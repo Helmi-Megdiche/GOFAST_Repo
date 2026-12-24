@@ -277,3 +277,34 @@ describe("after sign-out", () => {
     expect(calls.every((c) => c.cache === "no-store")).toBe(true);
   });
 });
+
+describe("CMD-02: the map pin on the wire", () => {
+  const pin = { x: 10.181532, y: 36.806495 };
+  const input = { label: "Bureau", text: "12 Rue A", landmark: "" };
+  const contact = { name: "Sami Test", phone: "+21620111222", address: "3 Rue B", landmark: "" };
+
+  it("CMD-02: sends a value or null as given, and nothing when the caller gives none", async () => {
+    for (const sent of [{ ...input, pin }, { ...input, pin: null }, input]) {
+      const { calls, book } = setup(() => json(200, address({ pin })));
+      await book.createAddress(SESSION, sent);
+      await book.updateAddress(SESSION, ADDRESS_ID, sent);
+      expect(calls.map((c) => JSON.parse(c.body))).toEqual([sent, sent]);
+    }
+    for (const sent of [{ ...contact, pin }, { ...contact, pin: null }, contact]) {
+      const { calls, book } = setup(() => json(200, recipient({ pin })));
+      await book.createRecipient(SESSION, sent);
+      await book.updateRecipient(SESSION, RECIPIENT_ID, sent);
+      expect(calls.map((c) => JSON.parse(c.body))).toEqual([sent, sent]);
+    }
+  });
+
+  it("CMD-02: the list gives the stored pins back", async () => {
+    const { book } = setup((c) =>
+      json(200, c.path === "/v1/me/addresses" ? [address({ pin })] : [recipient({ pin: null })]),
+    );
+    expect(await book.list(SESSION)).toEqual({
+      addresses: [address({ pin })],
+      recipients: [recipient({ pin: null })],
+    });
+  });
+});

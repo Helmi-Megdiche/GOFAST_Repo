@@ -98,7 +98,12 @@ const write = (id: string, only?: Letter[]): Mapped => ({
  * The POST routes that are a read of the cahier: a visitor gets them (a price, a zone check, the contact form), so a V letter lets the role in.
  * The unit test fails on a POST mapped as a read that is not listed here, and on an entry that is not mapped as a read (M1, round 1 of #273).
  */
-export const POST_READS = ["createQuote", "createZoneCheck", "createContactRequest"] as const;
+export const POST_READS = [
+  "createQuote",
+  "createZoneCheck",
+  "createContactRequest",
+  "createAddressSearch",
+] as const;
 
 /** Every DR and EX row of recette.md, in its order. The unit test checks the letters against the file. */
 export const ROWS: Row[] = [
@@ -401,7 +406,7 @@ export const ROWS: Row[] = [
   {
     id: "DR32",
     letters: { Dir: "G", Ops: "G", Agt: "V", Log: "V", SC: "V", Cpt: "G", Adm: "G" },
-    operations: [read("getOrdersReport")],
+    operations: [read("getOrdersReport"), read("getDriversReport"), read("getDelaysReport")],
   },
   {
     id: "DR33",
@@ -451,6 +456,7 @@ export const ROWS: Row[] = [
       read("listServices"),
       read("listZoneOutlines"),
       read("createZoneCheck"),
+      read("createAddressSearch"),
       read("getCaptchaChallenge"),
       read("createContactRequest"),
     ],
@@ -695,6 +701,8 @@ export const NO_ROW: Record<string, string> = {
     "first launch of the driver app, no session yet, public by design (LIV-01, #189); driver-registration.int.test.ts",
   registerDriverPhone:
     "first launch of the driver app, the SMS code is the proof (LIV-01, #189); driver-registration.int.test.ts",
+  createPriceSimulation:
+    'BO-14 (XB5): management, operations and admin, the roles that prepare or approve a grid (DR15, DR17), a set no cahier row gives; `price-simulation.int.test.ts` "DR02 DR03" calls it as every role',
   stopPromoCode:
     'CMD-10 (XA2): management, operations and admin stop a code, a set no cahier row gives; `promo-codes.int.test.ts` "is stopped for good"',
   getMyBalance:

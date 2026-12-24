@@ -290,6 +290,11 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
       zone_id: null,
       address_archived: null,
     });
+    // CMD-02: the saved copy keeps the pin of the order
+    expect((await call("GET", "/v1/me/recipients", { cookie: who.cookie })).json()[0].pin).toEqual({
+      x: 10.15,
+      y: 36.05,
+    });
     expect([saved[0].id, saved[0].address_id]).not.toContain(r.recipient_id);
     expect(saved[0].address_id).not.toBe(r.delivery_address_id);
     expect(
@@ -300,6 +305,15 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
         )
       ).rows[0].n,
     ).toBe(1);
+    // CMD-02 R209: the text changed after the pin, the saved copy has none
+    const again = orderBody(await newQuote(), who);
+    const other = await place(who, {
+      ...again,
+      recipient: { ...again.recipient, name: "Autre Test", save: true, save_pin: false },
+    });
+    expect(other.statusCode).toBe(201);
+    const book = (await call("GET", "/v1/me/recipients", { cookie: who.cookie })).json();
+    expect(book.find((row: { name: string }) => row.name === "Autre Test").pin).toBeNull();
   });
 });
 
@@ -342,6 +356,7 @@ describe("GH-122 ESP-02: /v1/me/addresses", () => {
       label: "Maison",
       text: "12 Rue des Jasmins",
       landmark: "près du café",
+      pin: null,
     });
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([a]);
     // POST keeps the text only: no zone, no pin (R201), and the row belongs to the person, not to a company
@@ -363,6 +378,7 @@ describe("GH-122 ESP-02: /v1/me/addresses", () => {
       label: "Bureau",
       text: "3 Rue Neuve",
       landmark: "",
+      pin: null,
     });
     expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(204);
@@ -421,6 +437,7 @@ describe("GH-122 ESP-02: /v1/me/recipients", () => {
       address: "5 Avenue de la Liberté",
       landmark: "2e étage",
       locale: "ar",
+      pin: null,
     });
     const stored = (
       await q(
@@ -459,6 +476,7 @@ describe("GH-122 ESP-02: /v1/me/recipients", () => {
       address: "9 Rue Neuve",
       landmark: "",
       locale: "ar",
+      pin: null,
     });
 
     expect((await call("DELETE", `${RC}/${r.id}`, { cookie: who.cookie })).statusCode).toBe(204);
@@ -830,4 +848,61 @@ describe("GH-122 RV-22: a database refusal never reaches the client with its con
       await q("alter table core.addresses drop constraint zz_never_boom");
     }
   });
+});
+
+describe("CMD-02: a saved address and a saved recipient keep their map pin", () => {
+  const PIN = { x: 10.123456, y: 36.654321 };
+  const OTHER = { x: 10.000001, y: 36.999999 };
+  const kinds = [
+    ["address", AD, addr, "text"],
+    ["recipient", RC, rec, "address"],
+  ] as const;
+
+  it.each(kinds)(
+    "CMD-02 %s: round trip to 6 decimals; omitted keeps it only with the same text, null removes it, a value replaces it",
+    async (kind, url, make, line) => {
+      ip = kind === "address" ? "10.22.7.1" : "10.22.7.2";
+      const who = await customer();
+      const created = await call("POST", url, { cookie: who.cookie, body: make({ pin: PIN }) });
+      expect(created.statusCode).toBe(201);
+      expect(created.json().pin).toEqual(PIN);
+      const id = created.json().id as string;
+      const list = async () => (await call("GET", url, { cookie: who.cookie })).json()[0].pin;
+      const patch = async (over: Record<string, unknown>) => {
+        const res = await call("PATCH", `${url}/${id}`, { cookie: who.cookie, body: make(over) });
+        expect(res.statusCode).toBe(200);
+        expect(await list()).toEqual(res.json().pin);
+        return res.json().pin;
+      };
+      expect(await list()).toEqual(PIN);
+      // omitted, same text once trimmed (the landmark may change): kept
+      expect(await patch({ [line]: `  ${make()[line as never]} `, landmark: "autre" })).toEqual(
+        PIN,
+      );
+      expect(await patch({ pin: OTHER })).toEqual(OTHER);
+      expect(await patch({ pin: null })).toBeNull();
+      expect(await patch({ pin: PIN, [line]: "7 Rue Changée" })).toEqual(PIN);
+      // omitted with another text: the pin of another street is never kept (R209)
+      expect(await patch({ [line]: "8 Rue Ailleurs" })).toBeNull();
+      expect(await patch({ [line]: "8 Rue Ailleurs" })).toBeNull();
+    },
+  );
+
+  it.each(kinds)(
+    "CMD-02 %s: another account's row answers 404 and its pin does not move",
+    async (kind, url, make) => {
+      ip = kind === "address" ? "10.22.7.3" : "10.22.7.4";
+      const owner = await customer();
+      const id = (
+        await call("POST", url, { cookie: owner.cookie, body: make({ pin: PIN }) })
+      ).json().id as string;
+      const thief = await customer();
+      for (const body of [make({ pin: OTHER }), make({ pin: null })])
+        expect(
+          (await call("PATCH", `${url}/${id}`, { cookie: thief.cookie, body })).statusCode,
+        ).toBe(404);
+      expect((await call("GET", url, { cookie: owner.cookie })).json()[0].pin).toEqual(PIN);
+      expect((await call("GET", url, { cookie: thief.cookie })).json()).toEqual([]);
+    },
+  );
 });

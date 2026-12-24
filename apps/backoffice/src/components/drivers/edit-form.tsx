@@ -108,10 +108,9 @@ export function EditForm({
    */
   const incompleteDates = (formEl: HTMLFormElement) => {
     const found: Partial<Record<FormField, "incomplete">> = {};
-    for (const field of ["licence_until"] as const) {
-      const input = formEl.elements.namedItem(field);
-      if (input instanceof HTMLInputElement && input.validity.badInput) found[field] = "incomplete";
-    }
+    const input = formEl.elements.namedItem("licence_until");
+    if (input instanceof HTMLInputElement && input.validity.badInput)
+      found.licence_until = "incomplete";
     return found;
   };
 
@@ -200,7 +199,7 @@ export function EditForm({
           ) : null}
         </fieldset>
 
-        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:max-w-xs">
           <Field
             label={t("edit.licence")}
             hint={t("edit.dateHint")}

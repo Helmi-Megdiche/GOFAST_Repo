@@ -30,12 +30,16 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     for (const id of [""]) expect(await owners.allows(actor, op(id))).toBe(false);
   });
 
-  it.each(["listServices", "listZoneOutlines", "createZoneCheck", "createQuote", "getQuote"])(
-    "GH-10: %s (public pricing) is on the allow-list",
-    async (id) => {
-      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
-    },
-  );
+  it.each([
+    "listServices",
+    "listZoneOutlines",
+    "createZoneCheck",
+    "createQuote",
+    "getQuote",
+    "createAddressSearch",
+  ])("GH-10: %s (public pricing) is on the allow-list", async (id) => {
+    expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+  });
 
   it.each([
     "declareLoss",
@@ -159,7 +163,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 217 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 220 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -186,6 +190,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "confirmOrder",
       "countCashSession",
       "createAddress",
+      "createAddressSearch",
       "createCodPayout",
       "createContactRequest",
       "createContract",
@@ -205,6 +210,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createPickupPoint",
       "createPositions",
       "createPriceList",
+      "createPriceSimulation",
       "createPromoCode",
       "createQuote",
       "createRecipient",
@@ -246,6 +252,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getCreditNotePdf",
       "getCustomerRecord",
       "getDashboard",
+      "getDelaysReport",
       "getDispatchMap",
       "getDocumentFile",
       "getDriver",
@@ -257,6 +264,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getDriverPerformance",
       "getDriverProfile",
       "getDriverSession",
+      "getDriversReport",
       "getIndicators",
       "getInvoice",
       "getInvoiceDraft",

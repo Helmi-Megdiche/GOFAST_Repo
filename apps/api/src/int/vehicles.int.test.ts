@@ -303,7 +303,7 @@ describe("GES-03 DR19: the fleet", () => {
     for (const other of [
       randomUUID(),
       await account("agent"),
-      await await closedAccount(env.testDb, "driver", "closed"),
+      await closedAccount(env.testDb, "driver", "closed"),
     ]) {
       const gone = field(422, "RULE_REFUSED", "driver_id", "driverNotFound");
       expect(refusal(await patch(free.id, { driver_id: other }))).toEqual(gone);
@@ -509,6 +509,36 @@ describe("GES-03: the alerts before a paper ends", () => {
     expect(again[2]!.details.until).toBe(day(365));
     await changed(v.id, { in_service: false });
     expect(open(await pass(336))).toEqual([false, false, false]);
+  });
+
+  it("GES-03: an alert the server closed opens again when the wrong date is put right or the vehicle comes back", async () => {
+    await clearFleet();
+    const v = await vehicle({ insurance_until: day(5) });
+    const [first] = await pass(0);
+    expect(first!.open).toBe(true);
+    for (const [away, back] of [
+      [{ insurance_until: day(400) }, { insurance_until: day(5) }],
+      [{ in_service: false }, { in_service: true }],
+    ]) {
+      await changed(v.id, away!);
+      expect(open(await pass(0))).toEqual([false]);
+      await changed(v.id, back!);
+      const rows = await pass(0);
+      expect(rows.map((r) => [r.id, r.open])).toEqual([[first!.id, true]]);
+    }
+  });
+
+  it("GES-03: an alert that a person handled stays handled", async () => {
+    await clearFleet();
+    const v = await vehicle({ insurance_until: day(5) });
+    const [first] = await pass(0);
+    const done = await call("PATCH", `/v1/alerts/${first!.id}`, logistics, { handled: true });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(open(await pass(0))).toEqual([false]);
+    await changed(v.id, { insurance_until: day(400) });
+    await pass(0);
+    await changed(v.id, { insurance_until: day(5) });
+    expect(open(await pass(0))).toEqual([false]);
   });
 
   it("GES-03: a paper already ended when first seen alerts once; each paper has its own alert", async () => {

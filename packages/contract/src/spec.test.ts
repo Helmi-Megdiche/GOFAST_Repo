@@ -746,6 +746,23 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // XB3 (BO-17, DR32): the drivers and delays reports of A29.
+    [
+      "getDriversReport",
+      "GET",
+      "/v1/reports/drivers",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getDelaysReport",
+      "GET",
+      "/v1/reports/delays",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // BOR10 (GES-04, DR02): the basic indicators of A30.
     [
       "getIndicators",
@@ -1538,6 +1555,10 @@ describe("conventions", () => {
       "components.schemas.IndicatorPrevious.revenue_millimes",
       // RB1 (R706): counted minus expected, below 0 when the driver is short.
       "components.schemas.WeeklyCashGap.gap_millimes",
+      // XB5 (BO-14): new price minus current price, below 0 when the grid lowers prices.
+      "components.schemas.PriceSimulation.difference_millimes",
+      "components.schemas.PriceSimulationService.difference_millimes",
+      "components.schemas.PriceSimulationOrder.difference_millimes",
     ];
     const signedSeen: string[] = [];
     const isMoney = (schema: Json): boolean =>
@@ -1559,6 +1580,8 @@ describe("conventions", () => {
             bad.push(`${where}.${key} (negative outside a discount line)`);
         } else if (
           schema.$ref === ref("IndicatorSignedMoney") ||
+          (Array.isArray(schema.oneOf) &&
+            (schema.oneOf as Json[]).some((s) => s.$ref === ref("IndicatorSignedMoney"))) ||
           (`${where}.${key}` === "components.schemas.WeeklyCashGap.gap_millimes" &&
             schema.type === "integer")
         ) {
@@ -2584,6 +2607,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "getDriverCash",
       "getDriverPerformance",
       "getDriverProfile",
+      "getDriversReport", // XB3: /v1/reports/drivers
       "listDispatchChoices",
       "listDispatchDrivers",
       "listDispatchOffers",
@@ -4442,6 +4466,62 @@ describe("BOR9 BO-17 DR32: the orders report", () => {
   });
 });
 
+describe("BO-17 T31: the drivers and delays reports", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+  const period = { from: "2026-12-01", to: "2026-12-31", generated_at: "2026-12-22T10:00:00.000Z" };
+  const counts = {
+    missions: 1,
+    succeeded: 1,
+    deliveries: 1,
+    deliveries_timed: 1,
+    deliveries_on_time: 1,
+    deliveries_claimed: 0,
+  };
+  const driver = {
+    driver_id: "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11",
+    name: null,
+    has_page: false,
+    ...counts,
+  };
+  const drivers = { ...period, total: counts, by_driver: [driver] };
+  const tally = { orders: 1, on_time: 1, late: 0, awaited: 0 };
+  const zone = { zone_id: null, name: null, name_ar: null, name_en: null, ...tally };
+  const delays = {
+    ...period,
+    total: tally,
+    by_service: ["express", "standard", "scheduled"].map((service) => ({ service, ...tally })),
+    by_zone: [zone],
+  };
+
+  it("RV-14: requires all three offers", () => {
+    expect(check("DelaysReport", delays)).toBe(true);
+    expect(check("DelaysReport", { ...delays, by_service: delays.by_service.slice(1) })).toBe(
+      false,
+    );
+  });
+
+  it("a driver row says whether the driver still has a page", () => {
+    const without: Record<string, unknown> = { ...driver };
+    delete without.has_page;
+    expect(check("DriversReport", { ...drivers, by_driver: [without] })).toBe(false);
+  });
+
+  it("carries counts and names only: a phone or an amount is refused", () => {
+    expect(check("DriversReport", drivers)).toBe(true);
+    for (const extra of [{ phone: "+21620000000" }, { total_millimes: 1000 }]) {
+      expect(check("DriversReport", { ...drivers, by_driver: [{ ...driver, ...extra }] })).toBe(
+        false,
+      );
+      expect(check("DelaysReport", { ...delays, by_zone: [{ ...zone, ...extra }] })).toBe(false);
+    }
+  });
+});
+
 describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
   const check = (name: string, body: unknown) => {
     const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -4866,6 +4946,16 @@ describe("ADM2: the price grids (GES-01, BO-13, R206)", () => {
       check("PriceListCreate", { ...body, fees: { ...list.fees, weight_included_g: 2500 } }),
     ).not.toEqual([]);
     expect(check("PriceList", list)).toEqual([]);
+  });
+});
+
+describe("XB5 BO-14: the price simulation", () => {
+  const { op, method } = operations.find((o) => o.id === "createPriceSimulation")!;
+
+  it("DR02 DR14: the roles that prepare or approve a grid run it, and it takes no key: it stores nothing", () => {
+    expect(method.toUpperCase()).toBe("POST");
+    expect(op["x-roles"]).toEqual(["management", "operations", "admin"]);
+    expect(op["x-replay"]).toBe("none");
   });
 });
 

@@ -49,6 +49,8 @@ export type AddressDraft = {
   zoneId?: string;
   /** CMD-02: the street the pin was placed for; another one asks to check the pin. Absent: none typed yet. */
   pinText?: string;
+  /** CMD-02: the pin is a suggestion's, not yet moved by the customer: ask to move it to the door. */
+  suggested?: boolean;
 };
 
 /** What an API quote says that the domain Quote has no field for. */
@@ -222,6 +224,7 @@ const addressShape = z.object({
   landmark: z.string(),
   zoneId: z.string().optional(),
   pinText: z.string().optional(),
+  suggested: z.boolean().optional(),
 });
 const slotShape = z.object({ id: z.string(), startUtc: z.string(), endUtc: z.string() }).nullable();
 const millimes = z.number().int();

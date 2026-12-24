@@ -84,6 +84,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/address-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Places that match a typed address
+         * @description Addition to the cahier. CMD-02: up to 5 places for the text a customer types, best first, from the search server of GOFAST (OpenStreetMap data, ODbL: a screen that shows them shows "© OpenStreetMap contributors"). A POST because the text is personal data and must not be in a URL; it is neither stored nor logged. It is a help and never a condition of an order: when the search server is off or does not answer in time the answer is 200 with `available` false. A place may be out of the served zones (`zone_id` null): only a zone check says whether an address is served (R201). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+         */
+        post: operations["createAddressSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/alerts": {
         parameters: {
             query?: never;
@@ -1743,7 +1763,7 @@ export interface paths {
         put?: never;
         /**
          * Save an address
-         * @description Addition to the cahier. Only the text is kept, never a zone, the address is checked again when it is used (R201).
+         * @description Addition to the cahier. The text and the optional map pin are kept, never a zone, the address is checked again when it is used (R201).
          */
         post: operations["createAddress"];
         delete?: never;
@@ -2858,6 +2878,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/price-simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a price grid on past orders (nothing is stored)
+         * @description Addition to the cahier's table. BO-14: the effect of a price change before it applies. The orders of the last 30 days (provisional, XB5; the mockup A25 says 30) that are not canceled are priced twice by the rule that prices a quote (R204): on the grid in force now and on the grid of the body. What each order was made with stays: service, declared weights, options, zones, surcharges and promo code. The extra price after a weighing (R208) is not in either total. The general grid is tried on the orders of the customers who pay it today; the grid of a contract on the orders of its company (R206). Management gets the figures without the list of orders (DR02, DR03). Read only: no order, invoice, quote or grid is written, so there is no idempotency key. To apply the change, prepare the grid (`createPriceList`) and have it approved (`approvePriceList`). Refusals: 400 when two lines have the same service and zone (reason `duplicate`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `contractEnded`; 422 when a zone is unknown (reason `unknownZone`).
+         */
+        post: operations["createPriceSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/promo-codes": {
         parameters: {
             query?: never;
@@ -3026,6 +3066,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/delays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delays report for a period (screen A29)
+         * @description BO-17, DR32, T31. How the promised time (`eta_at`) was kept, by offer and by delivery zone, read in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. PROVISIONAL (XB3, the cahier sets none of these): an order belongs to the day its promised time ends (a promise that ends at midnight belongs to the day it closes) and counts once that time has passed. An order delivered in part is judged by its last hand-over. Canceled orders and those of which nothing is or can be handed over (returned, lost) are left out: a failure is not a delay. An Express or Standard order not picked up has no promised time, so it is not here. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getDelaysReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drivers report for a period (screen A29)
+         * @description BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read. The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. Ratings (ESP-07) are L2. PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on the same days; only drivers with a mission in the period are listed; the roles are those of DR32, although DR19 closes the driver files to some of them. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getDriversReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/orders": {
         parameters: {
             query?: never;
@@ -3035,7 +3115,7 @@ export interface paths {
         };
         /**
          * The orders report for a period (screen A29)
-         * @description BO-17, DR32, T31. Volumes by state, offer, zone and customer of the orders created in the period, read in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer, so the file always has the figures shown. The other reports of A29 (success and failures, drivers, delays, customers, satisfaction), Excel and the PDF are L2. Logistics gets the customer names too: DR32 gives it the report and DR03 already shows it the sender of each order; the customer record (DR12) stays closed to it. PROVISIONAL (BOR9, the cahier sets none of these): an order belongs to the day it was created; a period of at most 366 days; the 100 customers with the most orders are named, the others are counted together. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
+         * @description BO-17, DR32, T31. Volumes by state, offer, zone and customer of the orders created in the period, read in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer, so the file always has the figures shown. The drivers and delays reports have their own routes; the other reports of A29 (success and failures, customers, satisfaction), Excel and the PDF are L2. Logistics gets the customer names too: DR32 gives it the report and DR03 already shows it the sender of each order; the customer record (DR12) stays closed to it. PROVISIONAL (BOR9, the cahier sets none of these): an order belongs to the day it was created; a period of at most 366 days; the 100 customers with the most orders are named, the others are counted together. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
          */
         get: operations["getOrdersReport"];
         put?: never;
@@ -4045,6 +4125,25 @@ export interface components {
             /** @description The délégation picked from the list (`zones` of the catalog). Optional. */
             zone_id?: components["schemas"]["ResourceId"];
         };
+        AddressSearch: {
+            /** @description False when the search server is off or did not answer. The form then works as without a search. */
+            available: boolean;
+            suggestions: components["schemas"]["AddressSuggestion"][];
+        };
+        AddressSearchRequest: {
+            text: string;
+        };
+        AddressSuggestion: {
+            /** @description The quarter and town of the map, to tell two streets of the same name apart. May be empty. */
+            area: string;
+            /** @description The street, quarter or place, in the script the customer typed when the map has it. */
+            name: string;
+            pin: components["schemas"]["Pin"];
+            /** @description What the address field becomes when this place is picked. The door number and the details already typed are kept. */
+            text: string;
+            /** @description The served délégation around the pin, null outside every zone. */
+            zone_id: components["schemas"]["ResourceId"] | null;
+        };
         /** @description LIV-07, R401. A driver's request for an agent to validate the delivery of a parcel by phone, as the driver sees it (`POST /v1/parcels/{id}/validation-requests`). No staff name. */
         AgentValidation: {
             requested_at: components["schemas"]["UtcTimestamp"];
@@ -4988,6 +5087,63 @@ export interface components {
             /** @description R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist. */
             unconfirmed_too_long: components["schemas"]["DashboardCount"] | null;
         };
+        DelaysReport: {
+            /** @description Every offer, in the order of `ServiceCode`, zero included. Each count sums to that of `total`. */
+            by_service: components["schemas"]["DelaysReportService"][];
+            /** @description The delivery zones with at least one order, most orders first, then by French name (no zone last), then by id. Each count sums to that of `total`. */
+            by_zone: components["schemas"]["DelaysReportZone"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            total: components["schemas"]["DelaysReportCounts"];
+        };
+        DelaysReportCounts: {
+            /** @description Not delivered yet at the time of the read, though the promised time has passed. */
+            awaited: components["schemas"]["ReportCount"];
+            /** @description Delivered after the promised time. */
+            late: components["schemas"]["ReportCount"];
+            /** @description Delivered at or before the promised time. */
+            on_time: components["schemas"]["ReportCount"];
+            /** @description Orders whose promised time passed in the period. The sum of the three other counts. */
+            orders: components["schemas"]["ReportCount"];
+        };
+        DelaysReportService: {
+            /** @description Not delivered yet at the time of the read, though the promised time has passed. */
+            awaited: components["schemas"]["ReportCount"];
+            /** @description Delivered after the promised time. */
+            late: components["schemas"]["ReportCount"];
+            /** @description Delivered at or before the promised time. */
+            on_time: components["schemas"]["ReportCount"];
+            /** @description Orders whose promised time passed in the period. The sum of the three other counts. */
+            orders: components["schemas"]["ReportCount"];
+            service: components["schemas"]["ServiceCode"];
+        };
+        /** @description One delivery zone. */
+        DelaysReportZone: {
+            /** @description Not delivered yet at the time of the read, though the promised time has passed. */
+            awaited: components["schemas"]["ReportCount"];
+            /** @description Delivered after the promised time. */
+            late: components["schemas"]["ReportCount"];
+            /** @description The name in French. */
+            name: string | null;
+            name_ar: string | null;
+            name_en: string | null;
+            /** @description Delivered at or before the promised time. */
+            on_time: components["schemas"]["ReportCount"];
+            /** @description Orders whose promised time passed in the period. The sum of the three other counts. */
+            orders: components["schemas"]["ReportCount"];
+            /** @description Null for the orders with no delivery zone recorded; the three names are then null too. */
+            zone_id: string | null;
+        };
         /** @description One delivery proof, by `kind` (LIV-06, LIV-07, R401). `code`: the recipient's code. `photo`: one photo of the delivery, with the `position` of the request required (400 `required` on `position` when it is missing). `signatureAndPhoto`: the recipient's signature as an image and one photo, the `position` optional. Both images come from `POST /v1/missions/{id}/photos` of the delivery mission (jpeg or png, scanned), each usable once. The strongest proof wins (regles.md section 4): the kinds accepted by the parcel's `proof_level` are listed on `POST /v1/parcels/{id}/proofs`; a kind that the level does not take answers 422 `proofKindNotAllowed` on `proof.kind`. */
         DeliveryProof: components["schemas"]["DeliveryProofCode"] | components["schemas"]["DeliveryProofPhoto"] | components["schemas"]["DeliveryProofSignatureAndPhoto"];
         /** @description The recipient's code (LIV-06, R401, R402), checked online or offline. Accepted at every `proof_level`. */
@@ -5554,6 +5710,61 @@ export interface components {
              * @enum {string}
              */
             transport: "cookie" | "bearer";
+        };
+        DriversReport: {
+            /** @description The drivers with at least one mission, most missions first, then by name (no name last), then by id. Each count sums to that of `total`. */
+            by_driver: components["schemas"]["DriversReportDriver"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            /** @description All the drivers together. */
+            total: components["schemas"]["DriversReportCounts"];
+        };
+        DriversReportCounts: {
+            /** @description Of `missions`, the deliveries, failed ones included. */
+            deliveries: components["schemas"]["ReportCount"];
+            /** @description Of `deliveries`, those whose order has a claim, whatever its subject, its state and its date. A claim is about the order, so it is not proof of the driver's fault. */
+            deliveries_claimed: components["schemas"]["ReportCount"];
+            /** @description Of `deliveries_timed`, those handed over at or before the promised time. The others are late. */
+            deliveries_on_time: components["schemas"]["ReportCount"];
+            /** @description Of the successful deliveries, those whose order has a promised time. */
+            deliveries_timed: components["schemas"]["ReportCount"];
+            /** @description Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`. */
+            missions: components["schemas"]["ReportCount"];
+            /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
+            succeeded: components["schemas"]["ReportCount"];
+        };
+        DriversReportDriver: {
+            /** @description Of `missions`, the deliveries, failed ones included. */
+            deliveries: components["schemas"]["ReportCount"];
+            /** @description Of `deliveries`, those whose order has a claim, whatever its subject, its state and its date. A claim is about the order, so it is not proof of the driver's fault. */
+            deliveries_claimed: components["schemas"]["ReportCount"];
+            /** @description Of `deliveries_timed`, those handed over at or before the promised time. The others are late. */
+            deliveries_on_time: components["schemas"]["ReportCount"];
+            /** @description Of the successful deliveries, those whose order has a promised time. */
+            deliveries_timed: components["schemas"]["ReportCount"];
+            /**
+             * Format: uuid
+             * @description The account of the driver. It tells two drivers of the same name apart.
+             */
+            driver_id: string;
+            /** @description Whether the driver still has a page (screen A13). False for a closed account, for example. */
+            has_page: boolean;
+            /** @description Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`. */
+            missions: components["schemas"]["ReportCount"];
+            /** @description The name of the driver. Null when there is none, as after the account is closed. */
+            name: string | null;
+            /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
+            succeeded: components["schemas"]["ReportCount"];
         };
         DutyChange: {
             on_duty: boolean;
@@ -6880,6 +7091,8 @@ export interface components {
              * @default false
              */
             save: boolean;
+            /** @description With `save`: whether the saved recipient keeps the pin of `address`; omitted, it does. False when the text changed after the pin was placed: used later, nothing would say to check it (R209). The order keeps its pin either way. */
+            save_pin?: boolean;
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
         };
@@ -7492,6 +7705,70 @@ export interface components {
          * @enum {string}
          */
         PriceListStatus: "draft" | "approved";
+        /** @description What the past orders of the period would cost on the simulated grid, against the grid in force now, with the same volumes. Nothing is stored. Every total counts the compared orders only: those that both grids can price. */
+        PriceSimulation: {
+            current_millimes: components["schemas"]["Money"];
+            difference_millimes: components["schemas"]["IndicatorSignedMoney"];
+            /**
+             * Format: date
+             * @description The first day of the period, in Africa/Tunis.
+             */
+            from: string;
+            /** @description The orders the change moves most: those the simulated grid does not sell first, then the largest difference, then the newest. At most 50. Null for management, which reads the company's figures but not its orders (DR02, DR03). */
+            items: components["schemas"]["PriceSimulationOrder"][] | null;
+            /** @description The orders of the period that the grid in force cannot price, or whose data is not complete. They are in no other count. */
+            left_out: number;
+            /** @description The compared orders that would cost less. */
+            lowered: number;
+            /** @description The orders that the grid in force sells and the simulated grid does not (a service or an option without a price). */
+            not_offered: {
+                current_millimes: components["schemas"]["Money"];
+                orders: number;
+            };
+            /** @description The compared orders. */
+            orders: number;
+            /** @description The compared orders that would cost more. */
+            raised: number;
+            services: components["schemas"]["PriceSimulationService"][];
+            simulated_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description Today, in Africa/Tunis.
+             */
+            to: string;
+            unchanged: number;
+        };
+        /** @description One past order at both prices. It names no customer. */
+        PriceSimulationOrder: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The total of the order on the grid in force now, which is not always the grid it was charged on. */
+            current_millimes: components["schemas"]["Money"];
+            /** @description Null when `simulated_millimes` is null. */
+            difference_millimes: components["schemas"]["IndicatorSignedMoney"] | null;
+            id: components["schemas"]["ResourceId"];
+            service: components["schemas"]["ServiceCode"];
+            /** @description The total on the simulated grid. Null when that grid does not sell what the order used. */
+            simulated_millimes: components["schemas"]["Money"] | null;
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description A whole grid that is not stored: the content of `PriceListCreate` without its start day. The prices of a draft can be sent too. */
+        PriceSimulationRequest: {
+            /**
+             * Format: uuid
+             * @description The merchant contract the grid would belong to (R206). Absent or null for the general grid.
+             */
+            contract_id?: string | null;
+            fees?: components["schemas"]["PriceListFees"];
+            prices: components["schemas"]["PriceListLines"];
+        };
+        /** @description The compared orders of one service. */
+        PriceSimulationService: {
+            current_millimes: components["schemas"]["Money"];
+            difference_millimes: components["schemas"]["IndicatorSignedMoney"];
+            orders: number;
+            service: components["schemas"]["ServiceCode"];
+            simulated_millimes: components["schemas"]["Money"];
+        };
         /** @description Its content never changes and it is never deleted. */
         PromoCode: {
             /** @description Null for a `percent` code. */
@@ -8029,12 +8306,16 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             label: string;
             landmark: string;
+            /** @description The map pin kept with the address, null when none. */
+            pin: components["schemas"]["Pin"] | null;
             text: string;
         };
         SavedAddressInput: {
             label: string;
             /** @default  */
             landmark: string;
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
             text: string;
         };
         SavedRecipient: {
@@ -8045,6 +8326,8 @@ export interface components {
             locale: components["schemas"]["Locale"];
             name: string;
             phone: components["schemas"]["PhoneE164"];
+            /** @description The map pin kept with the address, null when none. */
+            pin: components["schemas"]["Pin"] | null;
         };
         SavedRecipientInput: {
             address: string;
@@ -8053,6 +8336,8 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             name: string;
             phone: components["schemas"]["PhoneE164"];
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`address`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
         };
         /** @description Prices, cut-off times, limits and fees are null until GOFAST sets them; the pages then show the placeholder ([PRIX], [HEURE], [LIMITE], [TARIF]). Nothing is invented. */
         ServiceCatalog: {
@@ -8863,9 +9148,9 @@ export interface components {
         };
         /** @description Only the fields sent change. At least one is required. Replay by state: sending the values the vehicle already has changes nothing and answers 200. */
         VehicleChange: {
-            /** @description Null takes the vehicle from its driver, who is then refused every assignment (R302). A mission already given stays. */
+            /** @description Null takes the vehicle from its driver, who is then refused every assignment (R302). A mission already given or offered stays. */
             driver_id?: components["schemas"]["ResourceId"] | null;
-            /** @description False takes it out of service and from its driver. True puts it back, with no driver unless `driver_id` is sent too. */
+            /** @description False takes it out of service and from its driver; a mission already given or offered stays. True puts it back, with no driver unless `driver_id` is sent too. */
             in_service?: boolean;
             inspection_until?: string | null;
             insurance_until?: string | null;
@@ -9491,6 +9776,33 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createAddressSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description The places found. Empty when nothing matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressSearch"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
@@ -14404,6 +14716,37 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createPriceSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description The effect of the grid on the orders of the period. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceSimulation"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listPromoCodes: {
         parameters: {
             query?: {
@@ -14707,6 +15050,64 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDelaysReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with no promise gives zeros and an empty list of zones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelaysReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriversReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with no mission gives zeros and an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriversReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

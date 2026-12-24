@@ -13,6 +13,7 @@ import {
   textbox,
   toReview,
   typeAddress,
+  addressBox,
 } from "./flow";
 import {
   ACCOUNTS,
@@ -367,7 +368,7 @@ for (const [name, reply] of [
     const api = await fakeApi(page);
     if (reply) api.plan("GET /v1/me", ...Array.from({ length: 5 }, () => reply));
     await untilMeDrawn(page, () => page.goto("/fr/commander/expediteur"));
-    await expect(textbox(page, "Adresse de collecte")).toBeVisible();
+    await expect(addressBox(page, "Adresse de collecte")).toBeVisible();
     await expect(h1(page)).not.toHaveText(SUSPENDED.fr.title);
   });
 }
@@ -376,7 +377,7 @@ test("BO-10: a guest is asked nothing about a suspension", async ({ page }) => {
   const api = await fakeApi(page);
   await page.addInitScript(() => localStorage.removeItem("fg.mock.session"));
   await start(page);
-  await expect(textbox(page, "Adresse de collecte")).toBeVisible();
+  await expect(addressBox(page, "Adresse de collecte")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(api.calls("GET /v1/me")).toHaveLength(0);
 });
@@ -413,7 +414,7 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
   const api = await fakeApi(page);
   await start(page);
   // No mock suggestion and no map: the address is text and a délégation.
-  await textbox(page, "Adresse de collecte").fill("Avenu");
+  await addressBox(page, "Adresse de collecte").fill("Avenu");
   await expect(main(page).getByText("Suggestions")).toHaveCount(0);
   await expect(main(page).getByRole("application")).toHaveCount(0);
   await toReview(page);
@@ -647,7 +648,7 @@ test("a quote that calls an address unconfirmed asks for its délégation again"
   await expect(page).toHaveURL(/\/commander\/destinataire$/);
   await expect(main(page).getByText("Choisissez la délégation de cette adresse.")).toBeVisible();
   await expect(page.getByLabel("Délégation")).toHaveValue("");
-  await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
+  await expect(addressBox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
 });
 
 test("a quote that fails shows no amount and can be asked again", async ({ page }) => {
@@ -826,7 +827,7 @@ for (const locale of ["fr", "ar"] as const) {
     };
     await main(page).locator("input").first().fill("12 rue de la Liberté");
     await select.selectOption(ZONES.tunis);
-    await expect(main(page).getByRole("status").first()).not.toBeEmpty();
+    await expect(main(page).getByRole("status").filter({ hasText: /\S/ })).not.toHaveCount(0);
     await check("w11");
 
     // A priced draft of this page, for W14 and W15.

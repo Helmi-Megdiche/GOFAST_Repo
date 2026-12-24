@@ -351,6 +351,23 @@ describe("the whole path", () => {
       decided_by: { id: staff.id, name: "Compte logistics" },
     });
     const driverId = done.json().driver_id as string;
+    // GES-03: the driver's vehicle, of the type applied with; its application papers follow it in the library (documents.int.test.ts)
+    const vehicles = await q(
+      `select kind, plate, driver_id, application_id, insurance_until, inspection_until, retired_at from core.vehicles
+        where driver_id = $1 or application_id = $2`,
+      [driverId, id],
+    );
+    expect(vehicles.rows).toEqual([
+      {
+        kind: "moto",
+        plate: null,
+        driver_id: driverId,
+        application_id: id,
+        insurance_until: null,
+        inspection_until: null,
+        retired_at: null,
+      },
+    ]);
     const drivers = await call("GET", "/v1/drivers?limit=100", { who: staff });
     expect(drivers.json().items.find((d: Json) => d.driver_id === driverId)).toMatchObject({
       name: "Sami Livreur",

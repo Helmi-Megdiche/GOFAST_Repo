@@ -18,6 +18,7 @@ import type { MemoryFileStore } from "../files/file-store.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { pushOptions } from "../push/wiring.ts";
+import { reportsOptions } from "../reports/wiring.ts";
 import { vehiclesOptions } from "../vehicles/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -33,7 +34,7 @@ export type Env = Awaited<ReturnType<typeof startDelivery>>;
 
 /** The database, redis and the app, with a clock the test moves (ahead of the database's now(), so a mission accepted an hour ago is before every event). */
 export async function startDelivery(
-  extra: { files?: MemoryFileStore; vapidPublicKey?: string } = {},
+  extra: { files?: MemoryFileStore; vapidPublicKey?: string; reports?: boolean } = {},
 ) {
   const testDb: TestDb = await startTestDb();
   const r = await startRedis();
@@ -66,6 +67,8 @@ export async function startDelivery(
     ...(extra.vapidPublicKey
       ? [meOptions(deps), pushOptions({ ...deps, publicKey: extra.vapidPublicKey })]
       : []),
+    // BO-17: the reports of screen A29, on the same clock.
+    ...(extra.reports ? [reportsOptions({ db, now: () => new Date(clock.now) })] : []),
   );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },

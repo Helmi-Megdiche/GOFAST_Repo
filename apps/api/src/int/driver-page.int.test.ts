@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { startDelivery, type Env } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
+import { at, missionSeed } from "./mission-seed.ts";
 
 // Slice RB4 (BO-11, screen A13; DR19, DR27): the papers to renew on the drivers list, what a driver did over 30 days and the cash they
 // hold. Fake names, Tunisian-format fake phones. The figures are worked out by hand in each test.
@@ -65,7 +66,6 @@ const day = (days = 0) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(h.clock.now + days * DAY);
 /** 00:00 in Tunis (UTC+1 all year) of the first day of the 30, as an instant in milliseconds. */
 const windowStart = () => Date.parse(`${day(-29)}T00:00:00+01:00`);
-const at = (ms: number) => new Date(ms).toISOString();
 
 describe("BO-11 DR19: the two driver-page reads by role", () => {
   it("DR19: the performance is read by Direction, Opérations, Logistique and Admin; 403 for every other role; 401 without a session", async () => {
@@ -225,51 +225,7 @@ describe("BO-11: the papers and the renewals of the drivers list", () => {
 });
 
 describe("BO-11: what a driver did over the last 30 days", () => {
-  const picked = (order: string, ms: number) =>
-    h.q(
-      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, occurred_at)
-       values ($1, 'order', $1, 'confirmed', 'picked_up', $2)`,
-      [order, at(ms)],
-    );
-  const finish = (
-    mission: string,
-    o: { kind?: string; from?: number; to: number; endReason?: string | null },
-  ) =>
-    h.q(
-      `update core.missions set kind = $2, status = 'finished', accepted_at = $3, finished_at = $4, end_reason = $5 where id = $1`,
-      [mission, o.kind ?? "delivery", at(o.from ?? o.to - HOUR), at(o.to), o.endReason ?? null],
-    );
-  const handed = (order: string, parcel: string, driver: string, ms: number) =>
-    h.q(
-      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
-       values ($1, 'parcel', $2, 'in_transit', 'handed_over', $3, $4)`,
-      [order, parcel, driver, at(ms)],
-    );
-  const failed = async (
-    m: { order: string; mission: string; parcels: string[] },
-    driver: string,
-    ms: number,
-  ) =>
-    h.q(
-      `insert into core.mission_failures (order_id, mission_id, parcel_id, driver_id, client_event_id, reason_code, photo_id, occurred_at, received_at)
-       values ($1, $2, $3, $4, $5, 'recipientAbsent', $6, $7, $7)`,
-      [
-        m.order,
-        m.mission,
-        m.parcels[0],
-        driver,
-        randomUUID(),
-        await h.photo(driver, m.mission),
-        at(ms),
-      ],
-    );
-  const mission = async (order: string, driver: string) =>
-    (
-      await h.one(
-        `insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'proposed', now()) returning id`,
-        [order, driver],
-      )
-    ).id as string;
+  const { picked, finish, handed, failed, mission } = missionSeed(() => h);
   const figures = async (driver: string) => {
     const r = await get(as("operations"), `/v1/drivers/${driver}/performance`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);

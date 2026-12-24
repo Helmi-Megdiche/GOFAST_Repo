@@ -629,6 +629,7 @@ declare
   v_alerts integer := 0;
   v_closed integer := 0;
   v_skipped integer := 0;
+  v_reopened integer := 0;
   r record;
 begin
   if p_at is null or p_first is null or p_last is null then
@@ -650,6 +651,14 @@ begin
     v_skipped := v_skipped + 1; -- this paper only: tried again by the next pass
    end;
   end loop;
+
+  -- An alert the server closed comes back when its paper needs it again: a wrong date put right, a vehicle back in service. The key lets it be
+  -- raised only once, so the same alert opens again. One that a person handled stays handled.
+  update gestion.staff_alerts a set handled_at = null
+   where a.handled_at is not null and a.handled_by is null and a.kind = 'vehiclePaperEnding'
+     and exists (select 1 from core.vehicle_papers_ending(p_at, p_first, p_last) e where e.dedupe_key = a.dedupe_key);
+  get diagnostics v_reopened = row_count;
+  v_alerts := v_alerts + v_reopened;
 
   -- A new date, a vehicle out of service, or the alert at p_last days that takes over from the one at p_first.
   update gestion.staff_alerts a set handled_at = p_at

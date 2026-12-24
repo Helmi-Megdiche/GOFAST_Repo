@@ -129,13 +129,13 @@ VehicleChange:
     kind: { $ref: "driver.yaml#/VehicleKind" }
     plate: { $ref: "#/VehiclePlate" }
     driver_id:
-      description: Null takes the vehicle from its driver, who is then refused every assignment (R302). A mission already given stays.
+      description: Null takes the vehicle from its driver, who is then refused every assignment (R302). A mission already given or offered stays.
       oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
     insurance_until: { oneOf: [{ type: string, format: date }, { type: "null" }] }
     inspection_until: { oneOf: [{ type: string, format: date }, { type: "null" }] }
     in_service:
       type: boolean
-      description: False takes it out of service and from its driver. True puts it back, with no driver unless `driver_id` is sent too.
+      description: False takes it out of service and from its driver; a mission already given or offered stays. True puts it back, with no driver unless `driver_id` is sent too.
 VehiclePaperAlert:
   type: object
   description: The paper a `vehiclePaperEnding` alert is about, as it was when the alert was raised.

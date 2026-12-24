@@ -46,6 +46,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const guarded = async (input: Request): Promise<Response> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // A caller's own abort (a search overtaken by the next keystroke) cuts the request too.
+    const cut = () => controller.abort();
+    if (input.signal.aborted) cut();
+    else input.signal.addEventListener("abort", cut, { once: true });
     try {
       const response = await send(new Request(input, { signal: controller.signal }));
       // A guest (no copy) has no session to end: their order draft stays (GH-125, CMD-03). A signed-in

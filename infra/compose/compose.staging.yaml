@@ -34,5 +34,5 @@ services:
     ports: !reset []
   web:
     ports: !reset []
-  # No db-setup on staging: it sits behind the `setup` profile, and the staging env file never sets
-  # COMPOSE_PROFILES, so `up` does not start it (check.sh staging asserts it). It is run by hand once.
+  # No db-setup on staging: it sits behind the `setup` profile, and the staging env file never puts
+  # `setup` in COMPOSE_PROFILES, so `up` does not start it (check.sh staging asserts it). It is run by hand once.

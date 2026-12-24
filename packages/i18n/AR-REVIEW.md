@@ -3259,6 +3259,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.form.packaging` | تغليف GOFAST (TND) | Emballage GOFAST (TND) | [ ] |
 | `backoffice.pricing.form.perKg` | لكل كيلوغرام إضافي (TND) | Par kilogramme en plus (TND) | [ ] |
 | `backoffice.pricing.form.priceRequired` | أدخل سعراً. | Saisissez un prix. | [ ] |
+| `backoffice.pricing.form.raise.apply` | تطبيق | Appliquer | [ ] |
+| `backoffice.pricing.form.raise.base` | صحّح أولا الأسعار الأساسية لهذا العرض. | Corrigez d'abord les prix de base de cette offre. | [ ] |
+| `backoffice.pricing.form.raise.done` | تم تحديث الأسعار الأساسية. | Prix de base mis à jour. | [ ] |
+| `backoffice.pricing.form.raise.hint` | القيمة السالبة تخفض الأسعار. | Une valeur négative baisse les prix. | [ ] |
+| `backoffice.pricing.form.raise.invalid` | أدخل نسبة مئوية صحيحة، مثل 10 أو -5.5. | Saisissez un pourcentage valide, par exemple 10 ou -5,5. | [ ] |
+| `backoffice.pricing.form.raise.percent` | الزيادة في السعر الأساسي (%) | Hausse de la base (%) | [ ] |
+| `backoffice.pricing.form.raise.service` | العرض المراد تعديله | Offre à ajuster | [ ] |
 | `backoffice.pricing.form.remove` | حذف | Retirer | [ ] |
 | `backoffice.pricing.form.removeOf` | حذف السطر {n} | Retirer la ligne {n} | [ ] |
 | `backoffice.pricing.form.removedService` | ستُحذف صيغة {service} من العرض. | La formule {service} sera retirée de l'offre. | [ ] |
@@ -3408,6 +3415,36 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.scopeLabel` | نطاق الجداول | Portée des grilles | [ ] |
 | `backoffice.pricing.scopes.contract` | جداول العقود | Grilles des contrats | [ ] |
 | `backoffice.pricing.scopes.general` | الجدول العام | Grille générale | [ ] |
+| `backoffice.pricing.simulation.columns.current` | الحالي | Actuel | [ ] |
+| `backoffice.pricing.simulation.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.pricing.simulation.columns.difference` | الفارق | Écart | [ ] |
+| `backoffice.pricing.simulation.columns.offer` | العرض | Offre | [ ] |
+| `backoffice.pricing.simulation.columns.order` | الطلب | Commande | [ ] |
+| `backoffice.pricing.simulation.columns.simulated` | الجديد | Nouveau | [ ] |
+| `backoffice.pricing.simulation.counts.compared` | {count, plural, zero {لا طلبات للمقارنة} one {طلب واحد تمت مقارنته} two {طلبان تمت مقارنتهما} few {<n>#</n> طلبات تمت مقارنتها} many {<n>#</n> طلبا تمت مقارنته} other {<n>#</n> طلب تمت مقارنته}} | {count, plural, one {<n>#</n> commande comparée} other {<n>#</n> commandes comparées}} | [ ] |
+| `backoffice.pricing.simulation.counts.lowered` | {count, plural, zero {لا طلبات بسعر أقل} one {طلب واحد بسعر أقل} two {طلبان بسعر أقل} few {<n>#</n> طلبات بسعر أقل} many {<n>#</n> طلبا بسعر أقل} other {<n>#</n> طلب بسعر أقل}} | {count, plural, one {<n>#</n> en baisse} other {<n>#</n> en baisse}} | [ ] |
+| `backoffice.pricing.simulation.counts.raised` | {count, plural, zero {لا طلبات بسعر أعلى} one {طلب واحد بسعر أعلى} two {طلبان بسعر أعلى} few {<n>#</n> طلبات بسعر أعلى} many {<n>#</n> طلبا بسعر أعلى} other {<n>#</n> طلب بسعر أعلى}} | {count, plural, one {<n>#</n> en hausse} other {<n>#</n> en hausse}} | [ ] |
+| `backoffice.pricing.simulation.counts.unchanged` | {count, plural, zero {لا طلبات دون تغيير} one {طلب واحد دون تغيير} two {طلبان دون تغيير} few {<n>#</n> طلبات دون تغيير} many {<n>#</n> طلبا دون تغيير} other {<n>#</n> طلب دون تغيير}} | {count, plural, one {<n>#</n> inchangée} other {<n>#</n> inchangées}} | [ ] |
+| `backoffice.pricing.simulation.current` | بالأسعار الحالية | Aux prix actuels | [ ] |
+| `backoffice.pricing.simulation.effect` | الأثر التقديري مع نفس حجم الطلبات | Effet estimé, volumes inchangés | [ ] |
+| `backoffice.pricing.simulation.empty` | لا توجد طلبات خلال الفترة: لا أثر يمكن تقديره. | Aucune commande sur la période : aucun effet à estimer. | [ ] |
+| `backoffice.pricing.simulation.emptyLeftOut` | لا يمكن للجدول المعمول به حساب أي طلب من هذه الفترة: لا أثر يمكن تقديره. | La grille en vigueur ne permet de calculer aucune commande de la période : aucun effet à estimer. | [ ] |
+| `backoffice.pricing.simulation.generalScope` | لا يُحتسب العملاء الذين لديهم جدول خاص بهم. | Les clients qui ont leur propre grille ne sont pas comptés. | [ ] |
+| `backoffice.pricing.simulation.hint` | اختبر الأثر قبل تطبيقه. | Testez l'effet avant de l'appliquer. | [ ] |
+| `backoffice.pricing.simulation.leftOut` | {count, plural, one {تعذّر حساب سعر طلب واحد من هذه الفترة، وهو غير محتسب.} two {تعذّر حساب سعر طلبين من هذه الفترة، وهما غير محتسبين.} few {تعذّر حساب سعر <n>#</n> طلبات من هذه الفترة، وهي غير محتسبة.} many {تعذّر حساب سعر <n>#</n> طلبا من هذه الفترة، وهي غير محتسبة.} other {تعذّر حساب سعر <n>#</n> طلب من هذه الفترة، وهي غير محتسبة.}} | {count, plural, one {<n>#</n> commande de la période n'a pas pu être calculée et n'est pas comptée.} other {<n>#</n> commandes de la période n'ont pas pu être calculées et ne sont pas comptées.}} | [ ] |
+| `backoffice.pricing.simulation.newTab` | (علامة تبويب جديدة) | (nouvel onglet) | [ ] |
+| `backoffice.pricing.simulation.notOffered` | غير متوفر | Non proposé | [ ] |
+| `backoffice.pricing.simulation.notOfferedWarning` | {count, plural, one {طلب واحد لا يقدمه هذا الجدول (<amount></amount> بالأسعار الحالية). لا يُحتسب في الفارق.} two {طلبان لا يقدمهما هذا الجدول (<amount></amount> بالأسعار الحالية). لا يُحتسبان في الفارق.} few {<n>#</n> طلبات لا يقدمها هذا الجدول (<amount></amount> بالأسعار الحالية). لا تُحتسب في الفارق.} many {<n>#</n> طلبا لا يقدمها هذا الجدول (<amount></amount> بالأسعار الحالية). لا تُحتسب في الفارق.} other {<n>#</n> طلب لا يقدمها هذا الجدول (<amount></amount> بالأسعار الحالية). لا تُحتسب في الفارق.}} | {count, plural, one {<n>#</n> commande n'est pas proposée par cette grille (<amount></amount> aux prix actuels). Elle n'est pas comptée dans l'écart.} other {<n>#</n> commandes ne sont pas proposées par cette grille (<amount></amount> aux prix actuels). Elles ne sont pas comptées dans l'écart.}} | [ ] |
+| `backoffice.pricing.simulation.note` | المقارنة مع الجدول المعمول به اليوم. الزيادة بعد الوزن غير محتسبة. لا يتم تغيير أو حفظ أي شيء. | La comparaison porte sur la grille en vigueur aujourd'hui. Le supplément après pesée n'est pas compté. Rien n'est modifié ni enregistré. | [ ] |
+| `backoffice.pricing.simulation.orders` | الطلبات الأكثر تغيّرا | Les commandes qui changent le plus | [ ] |
+| `backoffice.pricing.simulation.ordersHidden` | قائمة الطلبات مخصصة لمن يطّلعون على الطلبات. | La liste des commandes est réservée aux personnes qui consultent les commandes. | [ ] |
+| `backoffice.pricing.simulation.period` | خلال آخر 30 يوما، من <from></from> إلى <to></to> | Sur les 30 derniers jours, du <from></from> au <to></to> | [ ] |
+| `backoffice.pricing.simulation.run` | محاكاة الأثر | Simuler l'effet | [ ] |
+| `backoffice.pricing.simulation.running` | جارٍ الحساب… | Calcul en cours… | [ ] |
+| `backoffice.pricing.simulation.services` | حسب العرض | Par offre | [ ] |
+| `backoffice.pricing.simulation.simulated` | بالأسعار الجديدة | Aux nouveaux prix | [ ] |
+| `backoffice.pricing.simulation.stale` | تغيّرت الأسعار. أعد تشغيل المحاكاة. | Les prix ont changé. Relancez la simulation. | [ ] |
+| `backoffice.pricing.simulation.title` | محاكاة تغيير | Simuler un changement | [ ] |
 | `backoffice.pricing.since.inForce` | ساري منذ <date></date> | En vigueur depuis le <date></date> | [ ] |
 | `backoffice.pricing.since.past` | لم يعد ساريًا | N'est plus en vigueur | [ ] |
 | `backoffice.pricing.since.pending` | مسودة، البدء المطلوب في <date></date> | Brouillon, départ demandé le <date></date> | [ ] |
@@ -3481,6 +3518,48 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.csv.headers.orders` | الطلبات | Commandes | [ ] |
 | `backoffice.reports.csv.headers.share` | النسبة | Part | [ ] |
 | `backoffice.reports.csv.headers.to` | إلى | Au | [ ] |
+| `backoffice.reports.delays.cards.service` | حسب العرض | Par offre | [ ] |
+| `backoffice.reports.delays.cards.zone` | حسب منطقة التسليم | Par zone de livraison | [ ] |
+| `backoffice.reports.delays.columns.awaited` | لم تُسلَّم بعد | Pas encore livrées | [ ] |
+| `backoffice.reports.delays.columns.late` | سُلِّمت متأخرة | Livrées en retard | [ ] |
+| `backoffice.reports.delays.columns.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.delays.columns.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.delays.columns.service` | العرض | Offre | [ ] |
+| `backoffice.reports.delays.columns.zone` | المنطقة | Zone | [ ] |
+| `backoffice.reports.delays.csv.onTimeRate` | نسبة الالتزام بالموعد | Ponctualité | [ ] |
+| `backoffice.reports.delays.empty` | لا توجد طلبات منتظرة في هذه الفترة. | Aucune commande attendue sur cette période. | [ ] |
+| `backoffice.reports.delays.note` | يُحتسب الطلب في اليوم الذي ينتهي فيه وقته الموعود. الطلب الذي لم يُسلَّم بعد قد تجاوز وقته الموعود، والطلب الذي لم يحن وقته بعد لا يُحتسب. طلبات العرضين «سريع» و«عادي» التي لم تُستلم بعد ليس لها وقت موعود. لا تُحتسب هنا الطلبات الملغاة والمرتجعة والمفقودة. | Une commande compte le jour où son heure promise arrive à échéance. Une commande pas encore livrée a déjà dépassé son heure promise ; une commande dont l'heure n'est pas encore arrivée n'est pas comptée. Les commandes Express et Standard pas encore collectées n'ont pas d'heure promise. Les commandes annulées, retournées et perdues ne sont pas comptées ici. | [ ] |
+| `backoffice.reports.delays.subtitle` | الالتزام بالوقت الموعود حسب العرض ومنطقة التسليم | Respect de l'heure promise par offre et par zone de livraison | [ ] |
+| `backoffice.reports.delays.tiles.awaited` | لم تُسلَّم بعد | Pas encore livrées | [ ] |
+| `backoffice.reports.delays.tiles.late` | سُلِّمت متأخرة | Livrées en retard | [ ] |
+| `backoffice.reports.delays.tiles.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.delays.tiles.onTimeDetail` | في الموعد: <onTime></onTime> من <total></total> | À l'heure : <onTime></onTime> sur <total></total> | [ ] |
+| `backoffice.reports.delays.tiles.orders` | الطلبات المنتظرة | Commandes attendues | [ ] |
+| `backoffice.reports.delays.title` | المواعيد | Délais | [ ] |
+| `backoffice.reports.drivers.cards.driver` | حسب السائق | Par livreur | [ ] |
+| `backoffice.reports.drivers.columns.claimed` | تسليمات عليها شكوى | Livraisons avec réclamation | [ ] |
+| `backoffice.reports.drivers.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.reports.drivers.columns.late` | المتأخرة | En retard | [ ] |
+| `backoffice.reports.drivers.columns.missions` | المهام | Courses | [ ] |
+| `backoffice.reports.drivers.columns.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.drivers.columns.succeeded` | الناجحة | Réussies | [ ] |
+| `backoffice.reports.drivers.csv.deliveries` | التسليمات | Livraisons | [ ] |
+| `backoffice.reports.drivers.csv.group` | السائق | livreur | [ ] |
+| `backoffice.reports.drivers.csv.onTimeRate` | نسبة الالتزام بالموعد | Ponctualité | [ ] |
+| `backoffice.reports.drivers.csv.successRate` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.reports.drivers.csv.timed` | تسليمات بوقت موعود | Livraisons avec heure promise | [ ] |
+| `backoffice.reports.drivers.empty` | لا توجد مهام في هذه الفترة. | Aucune course sur cette période. | [ ] |
+| `backoffice.reports.drivers.note` | المهام: عمليات الاستلام والتسليم المنتهية بنتيجة. في الموعد: سُلِّم قبل الوقت الموعود أو عنده. التسليم الذي فشل كليًا أو جزئيًا لا يُحتسب في «في الموعد» ولا في «المتأخرة». تتعلق الشكوى بالطلب، ولا تثبت خطأ من السائق. لا يوجد تقييم للسائقين بعد. | Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Les livreurs ne sont pas encore notés. | [ ] |
+| `backoffice.reports.drivers.subtitle` | المهام والنجاح والتسليمات في الموعد والشكاوى حسب السائق | Courses, réussite, livraisons à l'heure et réclamations par livreur | [ ] |
+| `backoffice.reports.drivers.tiles.claimed` | تسليمات عليها شكوى | Livraisons avec réclamation | [ ] |
+| `backoffice.reports.drivers.tiles.claimedDetail` | من أصل <total></total> من التسليمات | {count, plural, one {sur <total></total> livraison} other {sur <total></total> livraisons}} | [ ] |
+| `backoffice.reports.drivers.tiles.late` | التسليمات المتأخرة | Livraisons en retard | [ ] |
+| `backoffice.reports.drivers.tiles.missions` | المهام | Courses | [ ] |
+| `backoffice.reports.drivers.tiles.onTime` | التسليمات في الموعد | Livraisons à l'heure | [ ] |
+| `backoffice.reports.drivers.tiles.onTimeDetail` | في الموعد: <onTime></onTime> من <total></total> بوقت موعود | À l'heure : <onTime></onTime> sur <total></total> avec une heure promise | [ ] |
+| `backoffice.reports.drivers.tiles.success` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.reports.drivers.tiles.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | Réussies : <succeeded></succeeded> sur <total></total> | [ ] |
+| `backoffice.reports.drivers.title` | السائقون | Livreurs | [ ] |
 | `backoffice.reports.empty` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
 | `backoffice.reports.error` | تعذّر تحميل التقرير. | Impossible de charger le rapport. | [ ] |
 | `backoffice.reports.export` | تصدير بصيغة CSV | Exporter en CSV | [ ] |
@@ -3488,6 +3567,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.kinds.company` | شركة | Entreprise | [ ] |
 | `backoffice.reports.kinds.person` | فرد | Particulier | [ ] |
 | `backoffice.reports.legend` | مفتاح الألوان | Légende | [ ] |
+| `backoffice.reports.links` | التقارير المتاحة | Rapports disponibles | [ ] |
 | `backoffice.reports.loading` | جارٍ تحميل التقرير… | Chargement du rapport… | [ ] |
 | `backoffice.reports.noName` | اسم غير مسجّل | Nom non renseigné | [ ] |
 | `backoffice.reports.noZone` | منطقة غير مسجّلة | Zone non renseignée | [ ] |
@@ -5778,6 +5858,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |
 | `order.address.map.help` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. من دون علامة، يؤكد أحد أعواننا العنوان معك. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous. | [ ] |
 | `order.address.map.label` | الخريطة: {field} | Carte : {field} | [ ] |
+| `order.address.map.moveToDoor` | كثيرًا ما يكون الاقتراح في وسط النهج: حرّك العلامة إلى الباب. | La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte. | [ ] |
 | `order.address.map.pin` | العلامة: {field}. حرّكها بمفاتيح الأسهم، واضغط على Shift للتحرك أسرع. | Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
 | `order.address.map.placeAtCentre` | ضع العلامة في وسط الخريطة | Placer le repère au centre de la carte | [ ] |
 | `order.address.map.placed` | تم وضع العلامة | Repère placé | [ ] |
@@ -5791,6 +5872,10 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `order.address.pinPosition` | العلامة على بُعد {x}% من اليسار و{y}% من الأعلى. اضغط Enter لتثبيتها. | Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer. | [ ] |
 | `order.address.pinText` | علامة على الخريطة | Repère placé sur la carte | [ ] |
+| `order.address.search.count` | {count, plural, zero {لا توجد اقتراحات} one {اقتراح واحد} two {اقتراحان} few {# اقتراحات} many {# اقتراحًا} other {# اقتراح}} | {count, plural, one {# suggestion} other {# suggestions}} | [ ] |
+| `order.address.search.listLabel` | اقتراحات العناوين | Suggestions d'adresses | [ ] |
+| `order.address.search.none` | لم نجد أي مكان. ضع العلامة على الخريطة. | Aucun lieu trouvé. Placez le repère sur la carte. | [ ] |
+| `order.address.search.noneNoMap` | لم نجد أي مكان. واصل بعنوانك. | Aucun lieu trouvé. Continuez avec votre adresse. | [ ] |
 | `order.address.suggestionsLabel` | اقتراحات | Suggestions | [ ] |
 | `order.address.unknown` | لم نتعرّف على العنوان. اختر اقتراحًا أو ضع علامة. | Adresse non reconnue. Choisissez une suggestion ou placez un repère. | [ ] |
 | `order.code.accountExists.googleText` | سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google. | Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google. | [ ] |

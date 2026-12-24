@@ -1010,7 +1010,14 @@
         "zoomOut": "Dézoomer",
         "gestureWindows": "Maintenez Ctrl et faites défiler pour zoomer",
         "gestureMac": "Maintenez ⌘ et faites défiler pour zoomer",
-        "gestureTouch": "Utilisez deux doigts pour déplacer la carte"
+        "gestureTouch": "Utilisez deux doigts pour déplacer la carte",
+        "moveToDoor": "La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte."
+      },
+      "search": {
+        "listLabel": "Suggestions d'adresses",
+        "count": "{count, plural, one {# suggestion} other {# suggestions}}",
+        "none": "Aucun lieu trouvé. Placez le repère sur la carte.",
+        "noneNoMap": "Aucun lieu trouvé. Continuez avec votre adresse."
       }
     },
     "sender": {
@@ -5598,7 +5605,16 @@
         "submit": "Préparer la grille",
         "sending": "Envoi…",
         "loading": "Chargement de la grille en vigueur…",
-        "error": "Impossible de charger les données du formulaire."
+        "error": "Impossible de charger les données du formulaire.",
+        "raise": {
+          "service": "Offre à ajuster",
+          "percent": "Hausse de la base (%)",
+          "apply": "Appliquer",
+          "hint": "Une valeur négative baisse les prix.",
+          "done": "Prix de base mis à jour.",
+          "base": "Corrigez d'abord les prix de base de cette offre.",
+          "invalid": "Saisissez un pourcentage valide, par exemple 10 ou -5,5."
+        }
       },
       "surcharges": {
         "on": "Activée",
@@ -5744,6 +5760,42 @@
           "unavailable": "Le service ne répond pas. Réessayez."
         },
         "given": "Remise accordée : <amount></amount>"
+      },
+      "simulation": {
+        "title": "Simuler un changement",
+        "hint": "Testez l'effet avant de l'appliquer.",
+        "run": "Simuler l'effet",
+        "running": "Calcul en cours…",
+        "stale": "Les prix ont changé. Relancez la simulation.",
+        "effect": "Effet estimé, volumes inchangés",
+        "period": "Sur les 30 derniers jours, du <from></from> au <to></to>",
+        "current": "Aux prix actuels",
+        "simulated": "Aux nouveaux prix",
+        "counts": {
+          "compared": "{count, plural, one {<n>#</n> commande comparée} other {<n>#</n> commandes comparées}}",
+          "raised": "{count, plural, one {<n>#</n> en hausse} other {<n>#</n> en hausse}}",
+          "lowered": "{count, plural, one {<n>#</n> en baisse} other {<n>#</n> en baisse}}",
+          "unchanged": "{count, plural, one {<n>#</n> inchangée} other {<n>#</n> inchangées}}"
+        },
+        "notOfferedWarning": "{count, plural, one {<n>#</n> commande n'est pas proposée par cette grille (<amount></amount> aux prix actuels). Elle n'est pas comptée dans l'écart.} other {<n>#</n> commandes ne sont pas proposées par cette grille (<amount></amount> aux prix actuels). Elles ne sont pas comptées dans l'écart.}}",
+        "leftOut": "{count, plural, one {<n>#</n> commande de la période n'a pas pu être calculée et n'est pas comptée.} other {<n>#</n> commandes de la période n'ont pas pu être calculées et ne sont pas comptées.}}",
+        "empty": "Aucune commande sur la période : aucun effet à estimer.",
+        "emptyLeftOut": "La grille en vigueur ne permet de calculer aucune commande de la période : aucun effet à estimer.",
+        "services": "Par offre",
+        "orders": "Les commandes qui changent le plus",
+        "ordersHidden": "La liste des commandes est réservée aux personnes qui consultent les commandes.",
+        "columns": {
+          "offer": "Offre",
+          "order": "Commande",
+          "date": "Date",
+          "current": "Actuel",
+          "simulated": "Nouveau",
+          "difference": "Écart"
+        },
+        "notOffered": "Non proposé",
+        "newTab": "(nouvel onglet)",
+        "note": "La comparaison porte sur la grille en vigueur aujourd'hui. Le supplément après pesée n'est pas compté. Rien n'est modifié ni enregistré.",
+        "generalScope": "Les clients qui ont leur propre grille ne sont pas comptés."
       }
     },
     "settings": {
@@ -5934,6 +5986,69 @@
           "pickup": "zone de collecte",
           "delivery": "zone de livraison",
           "customer": "client"
+        }
+      },
+      "links": "Rapports disponibles",
+      "drivers": {
+        "title": "Livreurs",
+        "subtitle": "Courses, réussite, livraisons à l'heure et réclamations par livreur",
+        "note": "Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Les livreurs ne sont pas encore notés.",
+        "empty": "Aucune course sur cette période.",
+        "tiles": {
+          "missions": "Courses",
+          "success": "Réussite",
+          "successDetail": "Réussies : <succeeded></succeeded> sur <total></total>",
+          "onTime": "Livraisons à l'heure",
+          "onTimeDetail": "À l'heure : <onTime></onTime> sur <total></total> avec une heure promise",
+          "late": "Livraisons en retard",
+          "claimed": "Livraisons avec réclamation",
+          "claimedDetail": "{count, plural, one {sur <total></total> livraison} other {sur <total></total> livraisons}}"
+        },
+        "cards": {
+          "driver": "Par livreur"
+        },
+        "columns": {
+          "driver": "Livreur",
+          "missions": "Courses",
+          "succeeded": "Réussies",
+          "onTime": "À l'heure",
+          "late": "En retard",
+          "claimed": "Livraisons avec réclamation"
+        },
+        "csv": {
+          "successRate": "Réussite",
+          "timed": "Livraisons avec heure promise",
+          "onTimeRate": "Ponctualité",
+          "group": "livreur",
+          "deliveries": "Livraisons"
+        }
+      },
+      "delays": {
+        "title": "Délais",
+        "subtitle": "Respect de l'heure promise par offre et par zone de livraison",
+        "note": "Une commande compte le jour où son heure promise arrive à échéance. Une commande pas encore livrée a déjà dépassé son heure promise ; une commande dont l'heure n'est pas encore arrivée n'est pas comptée. Les commandes Express et Standard pas encore collectées n'ont pas d'heure promise. Les commandes annulées, retournées et perdues ne sont pas comptées ici.",
+        "empty": "Aucune commande attendue sur cette période.",
+        "tiles": {
+          "orders": "Commandes attendues",
+          "onTime": "À l'heure",
+          "onTimeDetail": "À l'heure : <onTime></onTime> sur <total></total>",
+          "late": "Livrées en retard",
+          "awaited": "Pas encore livrées"
+        },
+        "cards": {
+          "service": "Par offre",
+          "zone": "Par zone de livraison"
+        },
+        "columns": {
+          "service": "Offre",
+          "zone": "Zone",
+          "orders": "Commandes",
+          "onTime": "À l'heure",
+          "late": "Livrées en retard",
+          "awaited": "Pas encore livrées"
+        },
+        "csv": {
+          "onTimeRate": "Ponctualité"
         }
       }
     },

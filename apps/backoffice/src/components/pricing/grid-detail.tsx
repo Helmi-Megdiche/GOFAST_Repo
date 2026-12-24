@@ -6,6 +6,7 @@ import { millimesInputText } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Badge, Button, Card, KeyValue, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { todayTunis } from "@/lib/dates";
+import { canSimulateGrid } from "@/lib/price-simulation";
 import {
   FEE_KEYS,
   approvePriceList,
@@ -22,6 +23,7 @@ import { ConfirmDialog } from "../confirm-dialog";
 import { DateOnly, DateTime, Money, Name } from "../format";
 import { useRole } from "../merchants/shared";
 import { useRead } from "../orders/use-read";
+import { PriceSimulation } from "./price-simulation";
 import { useSession } from "../session";
 import { GridStateBadge, usePriceStep, useZones, type Catalog } from "./shared";
 
@@ -44,6 +46,7 @@ export function GridDetail({
   onStale: () => void;
 }) {
   const t = useTranslations("backoffice.pricing");
+  const role = useRole();
   const state = gridState(grid, new Date(), idleContracts);
   const compared = state === "pending" || state === "upcoming";
   const { answer } = useRead(
@@ -101,6 +104,13 @@ export function GridDetail({
           <Fees grid={grid} diff={diff} />
           <People grid={grid} />
         </div>
+        {/* BO-14: the effect is read before the approval. */}
+        {grid.status === "draft" && role && canSimulateGrid(role) ? (
+          <PriceSimulation
+            headingAs="h3"
+            content={{ contract_id: grid.contract_id, prices: grid.prices, fees: grid.fees }}
+          />
+        ) : null}
         <Approval
           grid={grid}
           contractWaits={

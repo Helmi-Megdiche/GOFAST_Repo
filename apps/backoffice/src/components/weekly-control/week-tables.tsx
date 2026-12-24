@@ -1,27 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { formatMillimes, type Locale } from "@fastgo/i18n";
+import { useTranslations } from "next-intl";
 import { Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import type { WeeklyControl } from "@/lib/weekly-control";
 import { CashStatusBadge, WithoutDriverMark } from "../cash/cash-status";
-import { DateOnly, DateTime, Money, Name } from "../format";
+import { DateOnly, DateTime, Money, Name, SignedMoney } from "../format";
 import { LINK } from "../merchants/shared";
 
 type Gap = WeeklyControl["cash_gaps"][number];
-
-/** An amount with its sign, "+2,000 TND" or "-5,000 TND". */
-export function SignedMoney({ millimes }: { millimes: number }) {
-  const locale = useLocale() as Locale;
-  return (
-    <Ltr>
-      {millimes > 0 ? "+" : ""}
-      {formatMillimes(millimes, locale)}
-    </Ltr>
-  );
-}
 
 const bdi = (chunks: ReactNode) => <Name>{chunks}</Name>;
 /** Amounts and numbers never break over two lines. */

@@ -30,6 +30,7 @@ const PRICING = new Set([
   "createZoneCheck",
   "createQuote",
   "getQuote",
+  "createAddressSearch", // CMD-02: public, reads the zones only
 ]);
 
 /**
@@ -169,12 +170,14 @@ const VEHICLES = new Set(["listVehicles", "createVehicle", "getVehicle", "update
 const DASHBOARD = new Set(["getDashboard"]);
 
 /**
- * BOR9 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`, `gestion.indicators`,
- * `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
+ * BOR9 and XB3 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,
+ * `core.drivers_report`, `core.delays_report`, `gestion.indicators`, `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
  * again by `gestion.ledger_reader`.
  */
 const REPORTS = new Set([
   "getOrdersReport",
+  "getDriversReport",
+  "getDelaysReport",
   "getIndicators",
   "getAccountingJournal",
   "getAccountingLedger",
@@ -239,7 +242,13 @@ const CONTRACTS = new Set([
  * ADM2 (GES-01, DR14, DR15, DR17): the price grids. Staff only; the check is the RLS of `core.price_lists` (0083) and, for the two steps, the
  * definers, which read the stored role.
  */
-const PRICE_LISTS = new Set(["listPriceLists", "createPriceList", "approvePriceList"]);
+const PRICE_LISTS = new Set([
+  "listPriceLists",
+  "createPriceList",
+  "approvePriceList",
+  // BO-14 (XB5): reads the grids under that RLS, and the orders by the definer `core.orders_to_simulate` (0140), which reads the stored role.
+  "createPriceSimulation",
+]);
 
 /**
  * CMD-10 (XA2): the promo codes. Staff only; the check is the RLS of `core.promo_codes` (0131) and, for the three steps, the definers,

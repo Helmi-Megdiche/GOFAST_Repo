@@ -39,6 +39,7 @@ import { pushOptions } from "../push/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
+import { addressSearchOptions } from "../address-search/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { usersOptions } from "../users/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
@@ -130,6 +131,7 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
+    addressSearchOptions(deps),
     // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
     ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
@@ -1138,6 +1140,15 @@ const DEFS: Record<string, Def> = {
       body: { pin: { x: 10.05, y: 36.05 } },
     }),
   },
+  createAddressSearch: {
+    success: 200,
+    // CMD-02: no ADDRESS_SEARCH_URL here, so `available: false` with no network call.
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/address-searches",
+      body: { text: "rue de Marseille" },
+    }),
+  },
   getTracking: {
     success: 200,
     prepare: async () => ({
@@ -1601,6 +1612,21 @@ const DEFS: Record<string, Def> = {
     prepare: async () => ({
       method: "GET",
       url: "/v1/reports/orders?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  // XB3 (BO-17): the drivers and delays reports.
+  getDriversReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/drivers?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  getDelaysReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/delays?from=2026-12-01&to=2026-12-31",
     }),
   },
   cancelPayment: {

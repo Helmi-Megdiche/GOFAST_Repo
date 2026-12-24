@@ -52,7 +52,7 @@
   "CMD-02": {
    "state": "partial",
    "name": "Address search, map pin, landmark",
-   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Left: address search (CLX5b), the pin kept with a saved address, the tile file on a server"
+   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses and recipients keep their pin. Left: the tile file and the search server on a real machine, pins on merchant pickup points"
   },
   "CMD-03": {
    "state": "done",
@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "One report and CSV export"
+   "name": "Reports on orders, drivers and delays, with CSV export"
   },
   "LIV-01": {
    "state": "partial",
@@ -1221,6 +1221,13 @@
    "prs": [534]
   },
   {
+   "id": "XB3",
+   "group": "borest",
+   "title": "Reports on drivers and on delays, each with its CSV",
+   "state": "done",
+   "prs": [538]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
@@ -1242,11 +1249,25 @@
    "prs": [536]
   },
   {
+   "id": "XB1",
+   "group": "borest",
+   "title": "Vehicles with their insurance and inspection dates: alerts 30 and 7 days before a paper ends, and dispatch checks the driver's vehicle",
+   "state": "done",
+   "prs": [542]
+  },
+  {
    "id": "XB2",
    "group": "borest",
    "title": "Customer service is alerted when a claim passes its 48 h answer time",
    "state": "done",
    "prs": [535]
+  },
+  {
+   "id": "XB5",
+   "group": "borest",
+   "title": "A price change is tried on the orders of the last 30 days before it applies",
+   "state": "done",
+   "prs": [539]
   },
   {
    "id": "RA10",
@@ -1453,12 +1474,6 @@
    "on": "Helmi",
    "what": "Phone session for the driver app",
    "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
-  },
-  {
-   "on": "Helmi",
-   "what": "Decide the map pin",
-   "why": "Proposals are on the issues.",
-   "issue": 163
   },
   {
    "on": "Helmi",
