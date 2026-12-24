@@ -331,6 +331,29 @@ async function changePerson(page: Page, api: OrdersApi) {
   await expect(h1(page)).toHaveText(fill(t.clientApp.home.greetingName, { name: "Bechir" }));
 }
 
+test("APP-05 Back brings a search to the person who typed it, not to the next one", async ({
+  page,
+}) => {
+  const api = await ordersApi(page);
+  await openAt(page, list);
+  await button(page, t.orders.list.searchSubmit).click();
+  const field = page.getByRole("searchbox", { name: t.orders.list.searchLabel });
+  await field.fill("Nour");
+  await field.press("Enter");
+  await expect(rows(page)).toHaveCount(1);
+  await tab(page, "fr", "account").click();
+  await page.goBack();
+  await expect(field).toHaveValue("Nour");
+
+  await changePerson(page, api);
+  for (let steps = 0; steps < 4 && !page.url().includes("q=Nour"); steps += 1) await page.goBack();
+  await expect(page).toHaveURL(/q=Nour/);
+  await expect(h1(page)).toHaveText(t.account.nav.orders);
+  await expect(field).toHaveCount(0);
+  // Every order the filter shows, not the one that the search would find.
+  await expect(rows(page)).toHaveCount(sample().length);
+});
+
 test.describe("APP-05 late answers", () => {
   test("APP-05 a list that answers after another person signed in shows nothing of the first", async ({
     page,

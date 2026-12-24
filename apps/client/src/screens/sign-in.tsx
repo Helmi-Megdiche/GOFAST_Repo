@@ -24,6 +24,13 @@ type Proof = { phone: string; checkId: string };
 
 /** What was typed, in memory only: it survives a look at the legal pages and a change of number. */
 let draft = { phone: "", terms: false };
+/** The path without what was typed in a search: another person may sign in on this phone. */
+function withoutSearch(path: string): string {
+  const url = new URL(path, "https://app.invalid");
+  url.searchParams.delete("q");
+  return url.pathname + url.search + url.hash;
+}
+
 /**
  * A proved number whose sign-in did not go through (429, 500, lost answer), in memory only: the next tap tries it again instead of
  * asking for a second SMS. A lost answer may have used it: the server then says invalid, and a new code is asked.
@@ -122,7 +129,7 @@ export function SignInScreen() {
     // R902: the app takes the language saved on the account.
     writeStoredLocale(result.locale);
     const next = params.get("next");
-    const target = next === null ? "" : afterSignInPath(next, result.session);
+    const target = next === null ? "" : withoutSearch(afterSignInPath(next, result.session));
     void navigate(`/${result.locale}${target === "/" ? "" : target}`, { replace: true });
   }
 
