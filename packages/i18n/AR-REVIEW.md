@@ -3315,6 +3315,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.editor.queueError` | تعذّر تحميل الطلبيات في الانتظار. | Impossible de charger les commandes en attente. | [ ] |
 | `backoffice.rounds.editor.resend` | إعادة الإرسال | Renvoyer | [ ] |
 | `backoffice.rounds.editor.rides` | مهمات سائق الجولة | Courses du livreur de la tournée | [ ] |
+| `backoffice.rounds.editor.ridesError` | تعذّر تحميل مهمات السائق. | Impossible de charger les courses du livreur. | [ ] |
 | `backoffice.rounds.editor.save` | حفظ | Enregistrer | [ ] |
 | `backoffice.rounds.editor.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
 | `backoffice.rounds.editor.stops` | المحطات حسب الترتيب | Arrêts, dans l'ordre | [ ] |

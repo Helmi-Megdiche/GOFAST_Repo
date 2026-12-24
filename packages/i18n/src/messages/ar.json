@@ -6393,7 +6393,8 @@
         "nameRequired": "أعطِ اسمًا للجولة.",
         "dateRequired": "اختر اليوم.",
         "timeRequired": "اختر ساعة الانطلاق.",
-        "stopsRequired": "أضف محطة واحدة على الأقل."
+        "stopsRequired": "أضف محطة واحدة على الأقل.",
+        "ridesError": "تعذّر تحميل مهمات السائق."
       },
       "leave": {
         "title": "المغادرة دون حفظ؟",

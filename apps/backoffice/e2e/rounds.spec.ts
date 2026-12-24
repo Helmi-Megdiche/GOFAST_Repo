@@ -287,7 +287,10 @@ for (const [reason, name, status] of [
     await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
     await page.getByRole("button", { name: fr.detail.give }).click();
     await page.getByRole("dialog").getByRole("radio").check();
-    await page.getByRole("dialog").getByRole("button", { name: /^Donner à/ }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Donner à/ })
+      .click();
     const index = /^stops\.(\d)$/.exec(name)?.[1];
     const where = status === 409 ? notice(page) : page.getByRole("dialog");
     await expect(where).toContainText(fr.refusals[reason]);
@@ -341,4 +344,46 @@ test("BO-15 A07 the dispatch queue names the round of an order", async ({ page }
   await page.goto("/fr/dispatch");
   const link = page.getByRole("link", { name: /Dans la tournée La Marsa, 16/ });
   await expect(link).toHaveAttribute("href", new RegExp(`^/fr/tournees\\?.*tournee=${R_MARSA}`));
+});
+
+test("BO-15 A07 adds the rides of the round's driver and the next page of the queue", async ({
+  page,
+}) => {
+  const ride = {
+    mission_id: "9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4001",
+    order_id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b9050",
+    tracking_number: "FG-4RDE-2XYZ",
+    service: "express",
+    kind: "delivery",
+    status: "accepted",
+    driver_id: DRV_SAMI,
+    driver_name: "Sami T.",
+    pickup: LAC.stops[0]!.place,
+    delivery: { ...LAC.stops[0]!.place, zone_name: "Marina" },
+  };
+  const gone = { ...LAC.stops[3]!, state: "gone" as const };
+  await setup(page, {
+    rounds: { [R_LAC]: { ...LAC, stops: [...LAC.stops.slice(0, 3), gone] } },
+  });
+  await page.route("**/v1/dispatch/map", (route) =>
+    route.fulfill({
+      json: { at: `${DAY}T10:00:00Z`, lost_after_seconds: 300, drivers: [], rides: [ride] },
+    }),
+  );
+  await page.route("**/v1/dispatch/queue*", (route) =>
+    route.fulfill({
+      json: new URL(route.request().url()).searchParams.has("cursor")
+        ? { ...QUEUE, items: [{ ...QUEUE.items[1]!, tracking_number: "FG-6PGE-3TWO" }] }
+        : { ...QUEUE, items: [], next_cursor: "p2" },
+    }),
+  );
+  await open(page, `jour=${DAY}&tournee=${R_LAC}`);
+  await expect(panel(page).getByText(fr.detail.gone)).toBeVisible();
+  await page.getByRole("button", { name: fr.detail.reorder }).click();
+  await page.getByRole("button", { name: "Ajouter la commande FG-4RDE-2XYZ" }).click();
+  await expect(page.getByText("Arrêt ajouté, position 5 sur 5")).toBeAttached();
+  await page.getByRole("button", { name: fr.editor.more }).click();
+  await expect(
+    page.getByRole("button", { name: "Ajouter la commande FG-6PGE-3TWO" }),
+  ).toBeVisible();
 });

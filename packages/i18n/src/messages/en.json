@@ -6393,7 +6393,8 @@
         "nameRequired": "Give the round a name.",
         "dateRequired": "Choose the day.",
         "timeRequired": "Choose the start time.",
-        "stopsRequired": "Add at least one stop."
+        "stopsRequired": "Add at least one stop.",
+        "ridesError": "The driver's rides could not be loaded."
       },
       "leave": {
         "title": "Leave without saving?",

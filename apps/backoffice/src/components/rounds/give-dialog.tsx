@@ -88,7 +88,11 @@ export function GiveDialog({
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        // A pending attempt keeps its key; the next opening starts with no message.
+        setRefusal(null);
+        onClose();
+      }}
       locked={running}
       title={g("title")}
       actions={

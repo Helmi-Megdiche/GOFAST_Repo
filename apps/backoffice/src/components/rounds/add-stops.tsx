@@ -83,6 +83,9 @@ export function AddStops({
         {t("add")}
       </h3>
       {full ? <p className="text-sm font-medium">{t("full")}</p> : null}
+      {driverId && map.answer && map.answer.status !== "ok" ? (
+        <ReadError message={t("ridesError")} retry={retry("retry")} onRetry={map.reload} />
+      ) : null}
       {rides.length > 0 ? (
         <>
           <h4 className="text-sm font-semibold">{t("rides")}</h4>

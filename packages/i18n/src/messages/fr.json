@@ -6393,7 +6393,8 @@
         "nameRequired": "Donnez un nom à la tournée.",
         "dateRequired": "Choisissez le jour.",
         "timeRequired": "Choisissez l'heure de départ.",
-        "stopsRequired": "Ajoutez au moins un arrêt."
+        "stopsRequired": "Ajoutez au moins un arrêt.",
+        "ridesError": "Impossible de charger les courses du livreur."
       },
       "leave": {
         "title": "Quitter sans enregistrer ?",
