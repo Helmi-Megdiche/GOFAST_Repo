@@ -127,6 +127,12 @@ paths:
     $ref: paths/reports-delays.yaml
   /v1/reports/results:
     $ref: paths/reports-results.yaml
+  /v1/reports/customers:
+    $ref: paths/reports-customers.yaml
+  /v1/reports/satisfaction:
+    $ref: paths/reports-satisfaction.yaml
+  /v1/reports/pdf:
+    $ref: paths/reports-pdf.yaml
   /v1/indicators:
     $ref: paths/indicators.yaml
   /v1/weekly-controls/{week}:

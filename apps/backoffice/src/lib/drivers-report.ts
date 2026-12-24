@@ -1,9 +1,17 @@
 import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
-import { floorPercent, formatPercent } from "./drivers";
+import { floorPercent, formatPercent, formatStarsAverage } from "./drivers";
 import { readReport } from "./report";
 import { csvFileName, plainRate, tidyCsv } from "./report-csv";
+import {
+  averageCell,
+  countCell,
+  rateCell,
+  textCell,
+  type ColumnKind,
+  type ReportTables,
+} from "./report-tables";
 
 // BO-17 (A29, T31): the drivers report. The API sends counts; the lines, their rates and the late deliveries are worked out here, once, for
 // the screen and the CSV.
@@ -34,6 +42,9 @@ export type DriversRow = {
   late: number;
   deliveries: number;
   claimed: number;
+  ratings: number;
+  /** The average note, one decimal, rounded down (ESP-07). */
+  average: string | null;
 };
 
 export function driversRows(report: DriversReport, locale: Locale, labels: DriversLabels) {
@@ -54,6 +65,8 @@ export function driversRows(report: DriversReport, locale: Locale, labels: Drive
     late: c.deliveries_timed - c.deliveries_on_time,
     deliveries: c.deliveries,
     claimed: c.deliveries_claimed,
+    ratings: c.ratings,
+    average: formatStarsAverage(c.stars_total, c.ratings, locale),
   });
   return {
     total: row("total", labels.total, report.total),
@@ -75,7 +88,9 @@ export type DriversCsvLabels = {
     | "onTimeRate"
     | "late"
     | "deliveries"
-    | "claimed",
+    | "claimed"
+    | "ratings"
+    | "average",
     string
   >;
   groups: Record<"total" | "driver", string>;
@@ -100,6 +115,8 @@ export function driversReportCsv(
     String(r.late),
     String(r.deliveries),
     String(r.claimed),
+    String(r.ratings),
+    r.average ?? "",
   ];
   return tidyCsv(
     report,
@@ -117,9 +134,61 @@ export function driversReportCsv(
       h.late,
       h.deliveries,
       h.claimed,
+      h.ratings,
+      h.average,
     ],
     [line(groups.total, rows.total), ...rows.drivers.map((r) => line(groups.driver, r))],
   );
+}
+
+export type DriversTableLabels = {
+  title: string;
+  /** The column headers of the CSV file. */
+  headers: DriversCsvLabels["headers"] & { driver: string };
+};
+
+export function driversTables(
+  report: DriversReport,
+  locale: Locale,
+  rowLabels: DriversLabels,
+  { title, headers: h }: DriversTableLabels,
+): ReportTables {
+  const rows = driversRows(report, locale, rowLabels);
+  const column = (label: string, kind: ColumnKind) => ({ label, kind });
+  const count = (value: number) => countCell(value, locale);
+  return [
+    {
+      title,
+      columns: [
+        column(h.driver, "text"),
+        column(h.missions, "count"),
+        column(h.succeeded, "count"),
+        column(h.successRate, "rate"),
+        column(h.timed, "count"),
+        column(h.onTime, "count"),
+        column(h.onTimeRate, "rate"),
+        column(h.late, "count"),
+        column(h.deliveries, "count"),
+        column(h.claimed, "count"),
+        column(h.ratings, "count"),
+        column(h.average, "average"),
+      ],
+      rows: [rows.total, ...rows.drivers].map((r) => [
+        textCell(r.label),
+        count(r.missions),
+        count(r.succeeded),
+        rateCell(r.successRate),
+        count(r.timed),
+        count(r.onTime),
+        rateCell(r.onTimeRate),
+        count(r.late),
+        count(r.deliveries),
+        count(r.claimed),
+        count(r.ratings),
+        averageCell(r.average),
+      ]),
+    },
+  ];
 }
 
 export const driversReportFileName = (report: Pick<DriversReport, "from" | "to">): string =>

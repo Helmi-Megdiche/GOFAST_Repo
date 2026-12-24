@@ -12,18 +12,44 @@ import {
   type ReportLabels,
   type ReportRow,
 } from "@/lib/orders-report";
-import { ordersReportCsv, reportFileName, type ReportCsvLabels } from "@/lib/orders-report-csv";
+import {
+  ordersReportCsv,
+  ordersTables,
+  reportFileName,
+  type OrdersTableLabels,
+  type ReportCsvLabels,
+} from "@/lib/orders-report-csv";
 import { Name } from "../format";
 import { ReportCard, ReportHeader } from "./shared";
 
 /** Customers shown before "show all". */
 const CUSTOMERS_SHOWN = 10;
 
-function useLabels(): { rows: ReportLabels; csv: ReportCsvLabels } {
+function useLabels(): { rows: ReportLabels; csv: ReportCsvLabels; tables: OrdersTableLabels } {
   const t = useTranslations("backoffice.reports");
   const status = useTranslations("orders.status");
   const offers = useTranslations("offers");
   return {
+    tables: {
+      cards: {
+        status: t("cards.status"),
+        service: t("cards.service"),
+        zone: t("cards.zone"),
+        customer: t("cards.customer"),
+      },
+      columns: {
+        status: t("columns.status"),
+        service: t("columns.service"),
+        zone: t("columns.zone"),
+        customer: t("columns.customer"),
+        orders: t("columns.orders"),
+        share: t("columns.share"),
+        pickups: t("columns.pickups"),
+        deliveries: t("columns.deliveries"),
+      },
+      kindColumn: t("files.kind"),
+      kind: (k) => t(`kinds.${k}`),
+    },
     rows: {
       total: t("csv.groups.total"),
       status: (s) => status(s),
@@ -63,6 +89,8 @@ export function ReportView({ report }: { report: OrdersReport }) {
     <>
       <ReportHeader
         report={report}
+        name="orders"
+        tables={() => ordersTables(report, locale, labels.rows, labels.tables)}
         csv={() => ordersReportCsv(report, locale, labels.rows, labels.csv)}
         fileName={reportFileName(report)}
       />
