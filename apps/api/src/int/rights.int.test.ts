@@ -1520,7 +1520,15 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.ticket_contacts": {
     // 0164: locale, for email_contact_receipt_payload.
     c: {
-      SELECT: ["email", "locale", "name", "phone_e164", "request_type", "ticket_id", "tracking_code"],
+      SELECT: [
+        "email",
+        "locale",
+        "name",
+        "phone_e164",
+        "request_type",
+        "ticket_id",
+        "tracking_code",
+      ],
     },
   },
   // GH-413 (0110): a message takes its files; the verdict of a contact form's file.

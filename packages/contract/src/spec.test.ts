@@ -2261,7 +2261,7 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
     ).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(d).toMatch(/never links the ticket to a session/);
-    expect(d).toMatch(/SMS is sent/);
+    expect(d).toMatch(/No SMS is sent/);
     expect(d).toContain("`receipt_email: false`"); // R904
     const file = String(props("ContactRequestInput").file?.description);
     for (const s of [
