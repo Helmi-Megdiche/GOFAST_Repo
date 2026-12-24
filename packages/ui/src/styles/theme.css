@@ -105,6 +105,10 @@
 
   --color-map: var(--fg-map);
   --color-map-road: var(--fg-map-road);
+  --color-map-water: var(--fg-map-water);
+  --color-map-park: var(--fg-map-park);
+  --color-map-building: var(--fg-map-building);
+  --color-map-casing: var(--fg-map-casing);
   --color-google: var(--fg-google);
   --color-google-hover: var(--fg-google-hover);
   --color-google-border: var(--fg-google-border);

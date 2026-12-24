@@ -5349,6 +5349,19 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.governorates.tunis` | تونس | Tunis | [ ] |
 | `order.address.hint` | اختر اقتراحًا أو ضع علامة على الخريطة. | Choisissez une suggestion ou placez un repère sur la carte. | [ ] |
 | `order.address.inZone` | هذا العنوان ضمن مناطق الخدمة. | Adresse desservie. | [ ] |
+| `order.address.map.gestureMac` | اضغط على ⌘ ومرّر للتكبير | Maintenez ⌘ et faites défiler pour zoomer | [ ] |
+| `order.address.map.gestureTouch` | استعمل إصبعين لتحريك الخريطة | Utilisez deux doigts pour déplacer la carte | [ ] |
+| `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |
+| `order.address.map.help` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. من دون علامة، يؤكد أحد أعواننا العنوان معك. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous. | [ ] |
+| `order.address.map.label` | الخريطة: {field} | Carte : {field} | [ ] |
+| `order.address.map.pin` | العلامة: {field}. حرّكها بمفاتيح الأسهم، واضغط على Shift للتحرك أسرع. | Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
+| `order.address.map.placeAtCentre` | ضع العلامة في وسط الخريطة | Placer le repère au centre de la carte | [ ] |
+| `order.address.map.placed` | تم وضع العلامة | Repère placé | [ ] |
+| `order.address.map.placedNear` | تم وضع العلامة قرب {street} | Repère placé près de {street} | [ ] |
+| `order.address.map.remove` | إزالة العلامة | Retirer le repère | [ ] |
+| `order.address.map.unavailable` | الخريطة غير متاحة حاليًا. سيؤكد أحد أعواننا العنوان معك. | La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous. | [ ] |
+| `order.address.map.zoomIn` | تكبير | Zoomer | [ ] |
+| `order.address.map.zoomOut` | تصغير | Dézoomer | [ ] |
 | `order.address.mapInstructions` | انقر على الخريطة، أو استخدم الأسهم ثم Enter لوضع العلامة. | Cliquez sur la carte, ou utilisez les flèches puis Entrée pour placer le repère. | [ ] |
 | `order.address.mapLabel` | الخريطة: ضع علامة لـ{field} | Carte : placer un repère pour {field} | [ ] |
 | `order.address.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
