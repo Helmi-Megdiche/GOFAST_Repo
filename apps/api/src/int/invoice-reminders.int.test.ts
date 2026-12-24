@@ -556,6 +556,32 @@ describe("FIN-07: failures", () => {
   });
 });
 
+describe("FIN-07 R204: an invoice of 0", () => {
+  it("FIN-07 R204: an invoice of 0 is settled from the start: no reminder at any step, never late, not in the receivables", async () => {
+    const c = await company();
+    const zero = await invoice(c, { amount: 0 });
+    const f = fakes();
+    for (const day of [0, 15, 30]) expect(await pass(f, tunis(plus(day)))).toBe(0);
+    expect(await messages(zero.id)).toEqual([]);
+    expect(f.attempts.n).toBe(0);
+    const at = tunis(plus(40)).toISOString();
+    expect(await rows("select status from gestion.invoices where id = $1", [zero.id])).toEqual([
+      { status: "paid" },
+    ]);
+    expect(
+      await rows("select core.customer_overdue('merchant', $1, $2) as late", [c.id, at]),
+    ).toEqual([{ late: false }]);
+    expect(
+      await rows("select invoices, overdue_invoices from gestion.invoice_receivables($1)", [at]),
+    ).toEqual([{ invoices: "0", overdue_invoices: "0" }]);
+
+    // the same company with 1 millime to pay is reminded: the silence above is the amount
+    const one = await invoice(c, { amount: 1 });
+    expect(await pass(fakes(), tunis(DUE))).toBe(2);
+    expect(await messages(one.id)).toHaveLength(2);
+  });
+});
+
 describe("FIN-07: who sees and who writes", () => {
   it("FIN-07: the staff detail lists the reminders by step; the customer's has no `reminders`", async () => {
     const c = await company();

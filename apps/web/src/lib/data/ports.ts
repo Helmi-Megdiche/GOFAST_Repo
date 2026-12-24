@@ -201,11 +201,26 @@ export type QuoteAnswer =
   | { status: "promoRefused" }
   /** CMD-10: 429 for an ask with a code (too many wrong codes). A price without one may still be had. */
   | { status: "promoLimited" }
-  /** 429, 5xx, a cut or an answer with no meaning here: no amount is shown. */
+  /** 429 for an ask without a code: the visitor must wait. */
+  | { status: "limited" }
+  /** 5xx, a cut or an answer with no meaning here: no amount is shown. */
   | { status: "unavailable" };
 
 /** "limited": 429, the visitor must wait. "unavailable": any other answer with no meaning here. */
 export type ZoneAnswer = ZoneResult | { status: "limited" } | { status: "unavailable" };
+
+/** FE-10 (W05): a served délégation and its shape for the public map. Display only (R201). */
+export type ZoneOutline = {
+  id: string;
+  name: string;
+  nameAr: string;
+  nameEn: string;
+  governorate: string;
+  governorateAr: string;
+  governorateEn: string;
+  /** A GeoJSON MultiPolygon ([lng, lat]); null while the zone has none. */
+  outline: number[][][][] | null;
+};
 
 export interface PricingPort {
   readonly kind: "mock" | "api";
@@ -214,6 +229,8 @@ export interface PricingPort {
   /** Read once and kept; null when it cannot be read (the next call tries again). */
   loadCatalog(): Promise<Catalog | null>;
   forgetCatalog(): void;
+  /** Api: a good answer is kept for the page load; null when it cannot be read. Mock: null. */
+  loadOutlines(): Promise<ZoneOutline[] | null>;
   checkZone(address: Pick<AddressDraft, "text" | "pin" | "zoneId">): Promise<ZoneAnswer>;
   /** `at` is this device's time of the request (R205). */
   quote(ask: QuoteAsk, at: number): Promise<QuoteAnswer>;

@@ -420,6 +420,22 @@ describe("R707: overdue invoices are taken from the COD when the contract says s
     expect(await state(dueOnTheDay.id)).toEqual({ status: "paid", due_millimes: "0" });
   });
 
+  it("R707 R204: an old invoice of 0 is settled from the start and takes nothing from the COD", async () => {
+    const m = await codMerchant(testDb, { offsets: true });
+    const zero = await monthlyInvoice(testDb, m, { total: 0, dueOn: "2026-11-30" });
+    await codParcel(testDb, m, { cod: 40_000 });
+    const created = await prepare(m.company);
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json()).toMatchObject({
+      deducted_millimes: 0,
+      net_millimes: 40_000,
+      deductions: [],
+    });
+    expect(await rows("select status from gestion.invoices where id = $1", [zero.id])).toEqual([
+      { status: "paid" },
+    ]);
+  });
+
   it("R707: with cod_offsets_overdue false nothing is deducted", async () => {
     const m = await codMerchant(testDb);
     const invoice = await monthlyInvoice(testDb, m, { total: 30_000, dueOn: "2026-11-30" });

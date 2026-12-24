@@ -1092,6 +1092,10 @@ const DEFS: Record<string, Def> = {
     },
   },
   listServices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/services" }) },
+  listZoneOutlines: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/zone-outlines" }),
+  },
   createZoneCheck: {
     success: 200,
     prepare: async () => ({

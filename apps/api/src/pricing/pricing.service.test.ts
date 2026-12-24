@@ -4,6 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import {
   type PriceRow,
   type GridFees,
+  type OutlineRow,
   type PricingStore,
   type Settings,
   type ZoneRow,
@@ -85,6 +86,12 @@ class FakeStore implements PricingStore {
   ]);
   saved: Record<string, unknown>[] = [];
   priceListCalls: { at: Date; zoneId: string }[] = [];
+  outlineList: OutlineRow[] = [];
+  outlineReads = 0;
+  async outlines(): Promise<OutlineRow[]> {
+    this.outlineReads++;
+    return this.outlineList;
+  }
   async run<T>(fn: (tx: never) => Promise<T>): Promise<T> {
     return fn(undefined as never);
   }
@@ -701,6 +708,61 @@ describe("the catalog and the zone check", () => {
     });
     expect((await svc.createZoneCheck({ zone_id: BRAVO.id }, ctx)).zone_name).toBe("Bravo");
     expect((await svc.createZoneCheck({ zone_id: PAUSED_ID }, ctx)).status).toBe("out_of_zone");
+  });
+});
+
+describe("FE-10 the zone outlines of the coverage map", () => {
+  const OUTLINE = [
+    [
+      [
+        [10, 36],
+        [10.1, 36],
+        [10.1, 36.1],
+        [10, 36],
+      ],
+    ],
+  ];
+
+  it("FE-10 R201: names each zone as the catalog does, and keeps a null outline", async () => {
+    store.outlineList = [
+      { ...ALPHA, outline: OUTLINE },
+      { ...BRAVO, outline: null },
+    ];
+    expect(await service().listZoneOutlines(ctx)).toEqual({
+      items: [
+        {
+          id: ALPHA.id,
+          name: "Alpha",
+          name_ar: "ألفا",
+          name_en: "Alpha",
+          governorate: "Tunis",
+          governorate_ar: "تونس",
+          governorate_en: "Tunis",
+          outline: OUTLINE,
+        },
+        {
+          id: BRAVO.id,
+          name: "Bravo",
+          name_ar: "برافو",
+          name_en: "Bravo",
+          governorate: "Ariana",
+          governorate_ar: "أريانة",
+          governorate_en: "Ariana",
+          outline: null,
+        },
+      ],
+    });
+  });
+
+  it("FE-10: answers 429 before any database read, on its own counter", async () => {
+    const svc = service({ limit: 2, windowMs: 60_000 });
+    await svc.listZoneOutlines(ctx);
+    await svc.listZoneOutlines(ctx);
+    const e = await refusal(svc.listZoneOutlines(ctx));
+    expect(e.code).toBe("TOO_MANY_ATTEMPTS");
+    expect(e.retryAfterSeconds).toBeGreaterThan(0);
+    expect(store.outlineReads).toBe(2);
+    await svc.createZoneCheck({ zone_id: ALPHA.id }, ctx);
   });
 });
 

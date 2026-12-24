@@ -331,6 +331,15 @@
    "state": "done",
    "name": "Audience measurement after consent",
    "note": "Matomo not deployed yet"
+  },
+  "FE-10": {
+   "state": "done",
+   "name": "Price simulator and map of the zones",
+   "note": "No street background until #163"
+  },
+  "FE-11": {
+   "state": "done",
+   "name": "Merchants page with a quote request"
   }
  },
  "groups": [
@@ -1300,7 +1309,14 @@
    "group": "borest",
    "title": "Promo codes: rules, limits, dates, approval, discount line on the price and the invoice",
    "state": "done",
-   "prs": [520, 524]
+   "prs": [520, 524, 528]
+  },
+  {
+   "id": "XC1",
+   "group": "borest",
+   "title": "Price simulator, map of the served zones, quote request form for merchants",
+   "state": "done",
+   "prs": [527, 531]
   },
   {
    "id": "RC10",
