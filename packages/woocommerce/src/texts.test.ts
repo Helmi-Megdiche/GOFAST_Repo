@@ -32,6 +32,6 @@ describe("PRO-08 the texts of the plugin", () => {
       .map((file) => readFileSync(path.join(PLUGIN, file), "utf8").split("'gofast-delivery'"))
       .reduce((sum, parts) => sum + parts.length - 1, 0);
     // the four others: the slug of the page, the domain given to load_textdomain, the source of the log and the id of the box
-    expect(calls - inPhp().length).toBeLessThanOrEqual(5);
+    expect(calls - inPhp().length).toBe(4);
   });
 });

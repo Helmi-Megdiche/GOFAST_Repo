@@ -20,6 +20,7 @@ final class Sender {
 
 	const HOOK_SEND = 'gofast_send_order';
 	const HOOK_SYNC = 'gofast_sync_order';
+	const CRON      = 'gofast_find_interrupted';
 	const GROUP     = 'gofast';
 
 	// What an order keeps.
@@ -43,6 +44,11 @@ final class Sender {
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'on_processing' ), 20 );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'on_closed' ), 20 );
 		add_action( 'woocommerce_order_status_refunded', array( __CLASS__, 'on_closed' ), 20 );
+		add_action( 'woocommerce_order_refunded', array( __CLASS__, 'on_refund' ), 20 );
+		add_action( self::CRON, array( __CLASS__, 'find_interrupted' ) );
+		if ( ! wp_next_scheduled( self::CRON ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CRON );
+		}
 		add_action( self::HOOK_SEND, array( __CLASS__, 'run' ) );
 		add_action( self::HOOK_SYNC, array( __CLASS__, 'sync_later' ), 10, 2 );
 	}
@@ -54,10 +60,21 @@ final class Sender {
 	 */
 	public static function on_processing( $id ) {
 		$order = wc_get_order( $id );
-		if ( ! $order instanceof \WC_Order || '' !== (string) $order->get_meta( self::STATE ) ) {
+		if ( ! $order instanceof \WC_Order ) {
 			return;
 		}
-		if ( ! Settings::connection() || ! Settings::is_ready() || ! Settings::all()['auto'] || '' !== Payload::not_ours( $order ) ) {
+		// Closed before it was sent, then opened again: as a new one.
+		$reopened = 'refused' === $order->get_meta( self::STATE ) && 'orderClosed' === $order->get_meta( self::REASON );
+		if ( '' !== (string) $order->get_meta( self::STATE ) && ! $reopened ) {
+			return;
+		}
+		if ( ! Settings::is_ready() || ! Settings::all()['auto'] || '' !== Payload::not_ours( $order ) ) {
+			return;
+		}
+		if ( ! Settings::connection() ) {
+			if ( Settings::has_moved() ) {
+				self::refuse( $order, 'notConnected' );
+			}
 			return;
 		}
 		self::queue( $order );
@@ -75,6 +92,69 @@ final class Sender {
 		}
 		if ( ! in_array( $order->get_meta( self::STATUS ), array( 'delivered', 'returned', 'lost', 'canceled' ), true ) ) {
 			$order->add_order_note( __( 'This order was already sent to GOFAST. Cancel the delivery in your GOFAST space.', 'gofast-delivery' ) );
+		}
+	}
+
+	/**
+	 * A part was paid back after the order was sent: the driver still collects the former amount.
+	 *
+	 * @param int $id The WooCommerce order.
+	 */
+	public static function on_refund( $id ) {
+		$order = wc_get_order( $id );
+		if ( ! $order instanceof \WC_Order || $order->has_status( array( 'refunded', 'cancelled' ) ) || 'sent' !== $order->get_meta( self::STATE ) || 'yes' === $order->get_meta( self::TEST ) ) {
+			return;
+		}
+		$ended = in_array( $order->get_meta( self::STATUS ), array( 'delivered', 'partially_delivered', 'returned', 'lost', 'canceled' ), true );
+		if ( ! $ended && Payload::cod( $order ) !== (int) $order->get_meta( self::COD ) ) {
+			self::say_changed( $order );
+		}
+	}
+
+	/**
+	 * Tells the merchant that GOFAST has something else than the order says now. GOFAST has no route to change an order from a shop.
+	 *
+	 * @param \WC_Order $order A sent order.
+	 */
+	private static function say_changed( \WC_Order $order ) {
+		$text = __( 'This order changed after it was sent. GOFAST keeps what it received, and the driver will collect {amount}. If that is wrong, cancel the delivery in your GOFAST space, then send the order again.', 'gofast-delivery' );
+		$order->add_order_note( esc_html( Text::fill( $text, array( 'amount' => Text::money( $order->get_meta( self::COD ) ) ) ) ) );
+	}
+
+	/**
+	 * Every hour: an order that waits with no try planned (the plugin was off, or PHP stopped) goes back in the queue. After 20 hours
+	 * the merchant decides: nobody expects an old order to leave by itself.
+	 */
+	public static function find_interrupted() {
+		if ( ! Settings::connection() ) {
+			return;
+		}
+		$ids = wc_get_orders(
+			array(
+				'limit'      => -1,
+				'type'       => 'shop_order',
+				'return'     => 'ids',
+				'meta_key'   => self::STATE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Once an hour.
+				'meta_value' => 'queued', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+			)
+		);
+		foreach ( $ids as $id ) {
+			self::locked(
+				$id,
+				0,
+				static function ( \WC_Order $order ) use ( $id ) {
+					if ( 'queued' !== $order->get_meta( self::STATE ) || as_has_scheduled_action( self::HOOK_SEND, array( (int) $id ), self::GROUP ) ) {
+						return true;
+					}
+					$made    = $order->get_date_created();
+					$request = self::request( $order );
+					if ( $order->has_status( 'processing' ) && $made && time() - $made->getTimestamp() < self::GIVE_UP ) {
+						self::later( (int) $id, 1 );
+						return true;
+					}
+					return self::refuse( $order, $request && $request['maybe'] ? 'unknown' : 'interrupted' );
+				}
+			);
 		}
 	}
 
@@ -104,8 +184,8 @@ final class Sender {
 		if ( 'sent' !== $order->get_meta( self::STATE ) ) {
 			return true;
 		}
-		// Tried with a test key, for real now.
-		return 'yes' === $order->get_meta( self::TEST ) && 'live' === $c['mode'];
+		// Tried with a test key, for real now; or its delivery was canceled at GOFAST, which is final there.
+		return 'yes' === $order->get_meta( self::TEST ) ? 'live' === $c['mode'] : 'canceled' === $order->get_meta( self::STATUS );
 	}
 
 	/**
@@ -123,7 +203,7 @@ final class Sender {
 					return false;
 				}
 				$request = self::request( $order );
-				if ( 'unknown' === $order->get_meta( self::STATE ) && ! self::is_fresh( $request ) ) {
+				if ( 'unknown' === $order->get_meta( self::STATE ) && ! self::can_repeat( $request ) ) {
 					if ( ! $checked ) {
 						return false;
 					}
@@ -181,7 +261,7 @@ final class Sender {
 		if ( $order->has_status( array( 'cancelled', 'refunded', 'failed', 'trash' ) ) ) {
 			return self::refuse( $order, $doubt ? 'unknown' : 'orderClosed' );
 		}
-		if ( $request && ( $request['mode'] !== $c['mode'] || ! self::is_fresh( $request ) ) ) {
+		if ( $request && ! self::can_repeat( $request ) ) {
 			if ( $doubt && 'live' === $request['mode'] ) {
 				return self::refuse( $order, 'unknown' );
 			}
@@ -196,6 +276,7 @@ final class Sender {
 				'key'   => wp_generate_uuid4(),
 				'body'  => wp_json_encode( $body ),
 				'mode'  => $c['mode'],
+				'by'    => self::print_of( $c ),
 				'at'    => time(),
 				'until' => strtotime( $body['pickup']['end_at'] ),
 				'tries' => 0,
@@ -217,7 +298,18 @@ final class Sender {
 		if ( 201 === $status && self::is_id( $answer['data']['id'] ?? null ) ) {
 			as_unschedule_all_actions( self::HOOK_SEND, array( $id ), self::GROUP );
 			self::keep( $order, $answer['data'] );
-			// A status that changed before the line above was told to an order nobody knew here: read it once now.
+			// The merchant may have changed or closed the order since the body was written.
+			self::forget( $id );
+			$order = wc_get_order( $id );
+			if ( ! $order instanceof \WC_Order ) {
+				return true;
+			}
+			if ( $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
+				self::on_closed( $id );
+			} elseif ( 'yes' !== $order->get_meta( self::TEST ) && Payload::has_changed( $order, Settings::all(), json_decode( $request['body'], true ) ) ) {
+				self::say_changed( $order );
+			}
+			// A status that changed before keep() was told to an order nobody knew here: read it once now.
 			if ( ! self::sync( $order ) ) {
 				as_schedule_single_action( time() + 2 * MINUTE_IN_SECONDS, self::HOOK_SYNC, array( $id, 1 ), self::GROUP );
 			}
@@ -225,10 +317,12 @@ final class Sender {
 		}
 		$reason = Api::reason( $answer );
 		if ( 429 === $status ) {
-			// Nothing was read: this try leaves no doubt of its own.
-			$request['maybe'] = $before['maybe'];
-			$request['tries'] = $before['tries'];
-			$order->update_meta_data( self::REQUEST, wp_json_encode( $request ) );
+			// Nothing was read: this try leaves no doubt of its own. With no earlier doubt the next one is written anew, from the order as it is then.
+			if ( $before['maybe'] ) {
+				$order->update_meta_data( self::REQUEST, wp_json_encode( $before ) );
+			} else {
+				$order->delete_meta_data( self::REQUEST );
+			}
 			$order->save_meta_data();
 			self::later( $id, max( 5, $answer['retry_after'] ) + wp_rand( 0, 30 ) );
 			return true;
@@ -310,7 +404,7 @@ final class Sender {
 		if ( 200 !== $answer['status'] || ! isset( $answer['data']['status'] ) || ! is_string( $answer['data']['status'] ) || ! $answer['at'] ) {
 			return false;
 		}
-		self::apply( $order, $answer['data']['status'], $answer['at'] );
+		self::apply( $order, $answer['data']['status'], $answer['at'], true );
 		return true;
 	}
 
@@ -337,15 +431,25 @@ final class Sender {
 	}
 
 	/**
-	 * Takes a status of GOFAST, under the lock of the order. An older one never undoes a newer one.
+	 * Takes a status of GOFAST, under the lock of the order.
+	 *
+	 * What was read at GOFAST is the truth. An event can come late, and a proof made with no network carries the time of the driver's phone:
+	 * one that looks older than what is known is never taken as it is, nor dropped. The status is read again.
 	 *
 	 * @param \WC_Order $order  An order.
 	 * @param string    $status A status of the API.
 	 * @param int       $at     When, in microseconds on GOFAST's clock.
+	 * @param bool      $read   Whether it was just read at GOFAST; otherwise an event says it.
 	 */
-	public static function apply( \WC_Order $order, $status, $at ) {
+	public static function apply( \WC_Order $order, $status, $at, $read = false ) {
 		$status = sanitize_key( $status );
-		if ( '' === $status || $at < (int) $order->get_meta( self::STATUS_AT ) ) {
+		if ( '' === $status ) {
+			return;
+		}
+		if ( ! $read && $at < (int) $order->get_meta( self::STATUS_AT ) ) {
+			if ( $status !== $order->get_meta( self::STATUS ) ) {
+				as_enqueue_async_action( self::HOOK_SYNC, array( $order->get_id(), 1 ), self::GROUP );
+			}
 			return;
 		}
 		$changed = $status !== $order->get_meta( self::STATUS );
@@ -493,17 +597,29 @@ final class Sender {
 	 */
 	private static function request( \WC_Order $order ) {
 		$request = json_decode( (string) $order->get_meta( self::REQUEST ), true );
-		return is_array( $request ) && isset( $request['key'], $request['body'], $request['mode'], $request['at'], $request['until'], $request['tries'], $request['maybe'] ) ? $request : null;
+		return is_array( $request ) && isset( $request['key'], $request['body'], $request['mode'], $request['by'], $request['at'], $request['until'], $request['tries'], $request['maybe'] ) ? $request : null;
 	}
 
 	/**
-	 * Whether the key of a call still protects it from being done twice.
+	 * Whether GOFAST would still know a call it already received: not too old, and with the same API key. GOFAST remembers calls by company,
+	 * and another API key may be another company.
 	 *
 	 * @param array|null $request A call.
 	 * @return bool
 	 */
-	public static function is_fresh( $request ) {
-		return $request && time() - $request['at'] < self::GIVE_UP;
+	private static function can_repeat( $request ) {
+		$c = Settings::connection();
+		return $request && $c && self::print_of( $c ) === $request['by'] && time() - $request['at'] < self::GIVE_UP;
+	}
+
+	/**
+	 * Tells one API key from another without keeping it on the orders.
+	 *
+	 * @param array $c The connection.
+	 * @return string
+	 */
+	private static function print_of( array $c ) {
+		return substr( hash( 'sha256', $c['key'] ), 0, 16 );
 	}
 
 	/**
@@ -513,7 +629,7 @@ final class Sender {
 	 * @return bool
 	 */
 	public static function needs_check( \WC_Order $order ) {
-		return 'unknown' === $order->get_meta( self::STATE ) && ! self::is_fresh( self::request( $order ) );
+		return 'unknown' === $order->get_meta( self::STATE ) && ! self::can_repeat( self::request( $order ) );
 	}
 
 	/**

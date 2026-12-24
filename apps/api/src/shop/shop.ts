@@ -68,6 +68,8 @@ function wooZip(): string {
 
 export class Shop {
   fault: Fault = null;
+  /** What happens in the shop while its next order is on its way. */
+  meanwhile: (() => Promise<unknown>) | null = null;
   /** The calls of the shop to the API, as `POST /v1/partner/orders`. */
   readonly calls: string[] = [];
   private shopPort = 0;
@@ -77,7 +79,7 @@ export class Shop {
   private wp!: StartedTestContainer;
 
   constructor(private readonly apiPort: number) {
-    this.server = https.createServer(this.tls, (req, res) => this.forward(req, res));
+    this.server = https.createServer(this.tls, (req, res) => void this.forward(req, res));
   }
 
   get port() {
@@ -87,7 +89,7 @@ export class Shop {
     return this.tls.cert;
   }
 
-  private forward(req: http.IncomingMessage, res: http.ServerResponse) {
+  private async forward(req: http.IncomingMessage, res: http.ServerResponse) {
     const toApi = req.headers.host?.startsWith(API_HOST) ?? false;
     const fault = toApi && req.method === "POST" ? this.fault : null;
     if (toApi) this.calls.push(`${req.method} ${req.url}`);
@@ -96,6 +98,11 @@ export class Shop {
       return void res.end(
         JSON.stringify({ code: "TOO_MANY_ATTEMPTS", message: "", fields: [], trace_id: "t" }),
       );
+    }
+    const meanwhile = toApi && req.method === "POST" ? this.meanwhile : null;
+    if (meanwhile) {
+      this.meanwhile = null;
+      await meanwhile();
     }
     const up = http.request(
       {

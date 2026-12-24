@@ -88,7 +88,7 @@ final class Text {
 			'codCurrency'                      => __( 'The amount to collect must be in Tunisian dinars.', 'gofast-delivery' ),
 			'noSlot'                           => __( 'No pickup time is open in the next two weeks. Check the pickup days and hours.', 'gofast-delivery' ),
 			'orderClosed'                      => __( 'The order is canceled, failed or refunded.', 'gofast-delivery' ),
-			'unreachable'                      => __( 'GOFAST could not be reached. No delivery was created.', 'gofast-delivery' ),
+			'interrupted'                      => __( 'The sending was interrupted. Send the order again from the order actions.', 'gofast-delivery' ),
 			'key'                              => __( 'GOFAST refuses the key. It was revoked, or it is not the right one.', 'gofast-delivery' ),
 			'unknown'                          => __( 'GOFAST did not answer clearly: the delivery may exist already. Look in your GOFAST space before you send it again.', 'gofast-delivery' ),
 			'recipient.city:outOfZone'         => __( 'GOFAST does not know this city or does not deliver there. Choose the area below, then send the order again.', 'gofast-delivery' ),

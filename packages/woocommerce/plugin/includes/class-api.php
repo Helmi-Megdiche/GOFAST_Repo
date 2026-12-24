@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 /** One HTTPS call at a time, with the key of the merchant. Nothing here writes the key or a customer's data in a log. */
 final class Api {
 
-	const TIMEOUT = 20;
+	const TIMEOUT      = 20;
+	const READ_TIMEOUT = 8; // A person may be waiting for the page.
 
 	/**
 	 * One call. A status of 0 means no answer: the call may have been received.
@@ -46,7 +47,7 @@ final class Api {
 		}
 		$args = array(
 			'method'      => $method,
-			'timeout'     => self::TIMEOUT,
+			'timeout'     => 'GET' === $method ? self::READ_TIMEOUT : self::TIMEOUT,
 			// The key never follows a redirect to another address.
 			'redirection' => 0,
 			'user-agent'  => 'GOFAST-WooCommerce/' . GOFAST_PLUGIN_VERSION,

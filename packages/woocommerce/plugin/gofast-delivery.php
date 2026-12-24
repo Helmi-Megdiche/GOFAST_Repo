@@ -11,6 +11,7 @@
  * Author:               GOFAST
  * License:              GPL-2.0-or-later
  * Text Domain:          gofast-delivery
+ * Update URI:           false
  *
  * @package GoFast\WooCommerce
  */
@@ -28,6 +29,13 @@ foreach ( array( 'text', 'api', 'settings', 'payload', 'sender', 'webhook', 'set
 	require_once __DIR__ . '/includes/class-' . $gofast_file . '.php';
 }
 unset( $gofast_file );
+
+register_deactivation_hook(
+	__FILE__,
+	static function () {
+		wp_clear_scheduled_hook( 'gofast_find_interrupted' );
+	}
+);
 
 add_action( 'init', array( 'GoFast\WooCommerce\Text', 'load' ), 0 );
 

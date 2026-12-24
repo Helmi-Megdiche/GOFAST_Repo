@@ -270,6 +270,14 @@ const gofastOrders = async () =>
   Number(
     (await q("select count(*) as n from core.orders where owner_company_id = $1", [company]))[0].n,
   );
+const codAtGofast = async (id: string) =>
+  Number(
+    (await q("select sum(cod_millimes) as n from core.parcels where order_id = $1", [id]))[0].n,
+  );
+/** The merchant changes the number of articles on the order. */
+const setQuantity = (id: number, quantity: number) =>
+  shop.php(`$o = wc_get_order(${id}); foreach ($o->get_items() as $i) { $i->set_quantity(${quantity}); $i->set_subtotal(48.5 * ${quantity});
+    $i->set_total(48.5 * ${quantity}); $i->save(); } $o->calculate_totals(); $o->save();`);
 /** Everything GOFAST keeps of an order, as text. */
 const atGofast = async (id: string) =>
   JSON.stringify(
@@ -290,12 +298,17 @@ const waitingActions = async (id: number) =>
   ) as number[];
 
 /** The driver moves the order at GOFAST; the worker tells the shop, over TLS and signed. */
-async function move(gofastId: string, to: string) {
+async function move(gofastId: string, to: string, at = new Date()) {
   const [{ status: from }] = await q("select status from core.orders where id = $1", [gofastId]);
-  await q("update core.orders set status = $2 where id = $1", [gofastId, to]);
   await q(
-    "insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status) values ($1, 'order', $1, $2, $3)",
-    [gofastId, from, to],
+    `update core.orders set status = $2::text,
+       canceled_at = case when $2::text = 'canceled' then now() end,
+       cancel_fee = case when $2::text = 'canceled' then 'none' end where id = $1`,
+    [gofastId, to],
+  );
+  await q(
+    "insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, occurred_at) values ($1, 'order', $1, $2, $3, $4)",
+    [gofastId, from, to, at],
   );
 }
 const sender = new HttpsWebhookSender({
@@ -340,7 +353,9 @@ describe("PRO-08 a WooCommerce shop", () => {
     expect(words(page)).toContain("Connected. The orders are real deliveries.");
     expect(page).not.toContain(liveKey);
     // pasted again: no second address
+    const secret = await secretInShop();
     expect(words((await connect(liveKey)).body)).toContain("Connected.");
+    expect(await secretInShop()).toBe(secret);
     const hooks = await q("select mode, url from core.webhooks");
     expect(hooks).toEqual([{ mode: "live", url: `https://${SHOP_HOST}${EVENTS}` }]);
   });
@@ -443,16 +458,92 @@ describe("PRO-08 a WooCommerce shop", () => {
   });
 
   it("PRO-08: waits as long as GOFAST asks when there are too many requests", async () => {
-    const id = await buy();
+    const id = await buy({ quantity: 3 });
     shop.fault = "busy";
     await shop.runQueue();
     shop.fault = null;
     const [delay] = await waitingActions(id);
     expect(delay).toBeGreaterThanOrEqual(3);
     expect(delay).toBeLessThanOrEqual(37);
-    expect(JSON.parse((await inShop(id)).request)).toMatchObject({ maybe: false, tries: 0 });
+    // nothing was received: what the merchant corrects in the meantime is what GOFAST gets
+    await setQuantity(id, 1);
+    await shop.php(`GoFast\\WooCommerce\\Sender::run(${id});`);
+    const now = await inShop(id);
+    expect(now.state).toBe("sent");
+    expect(now.notes.join()).not.toContain("changed after it was sent");
+    expect(await codAtGofast(now.id)).toBe(48_500);
+  });
+
+  it("PRO-08: an order changed while its answer was lost is said to the merchant, as is a later refund", async () => {
+    const id = await buy({ quantity: 3 });
+    shop.fault = "lose";
+    await shop.runQueue();
+    shop.fault = null;
+    await setQuantity(id, 1);
+    await shop.php(`GoFast\\WooCommerce\\Sender::run(${id});`);
+    const now = await inShop(id);
+    expect(await codAtGofast(now.id)).toBe(145_500);
+    const said = (notes: string[]) =>
+      notes.filter((n) => n.includes("the driver will collect 145,500 TND"));
+    expect(said(now.notes)).toHaveLength(1);
+    await shop.php(`wc_create_refund(['order_id' => ${id}, 'amount' => '10']);`);
+    expect(said((await inShop(id)).notes)).toHaveLength(2);
+  });
+
+  it("PRO-08: an order closed while it is on its way is said to the merchant", async () => {
+    const id = await buy();
+    shop.meanwhile = () => shop.php(`wc_get_order(${id})->update_status('cancelled');`);
+    await shop.runQueue();
+    const now = await inShop(id);
+    expect(now).toMatchObject({ state: "sent", status: "cancelled" });
+    expect(now.notes.join()).toContain("Cancel the delivery in your GOFAST space.");
+  });
+
+  it("PRO-08: a lost answer is not asked again with the key of another company", async () => {
+    const id = await buy();
+    shop.fault = "lose";
+    await shop.runQueue();
+    shop.fault = null;
+    const before = await gofastOrders();
+    await shop.php(`$c = get_option('gofast_connection'); update_option('was', $c); $c['key'] = 'fg_live_${"1".repeat(64)}';
+      update_option('gofast_connection', $c, false); GoFast\\WooCommerce\\Sender::run(${id});`);
+    expect((await inShop(id)).state).toBe("unknown");
+    await shop.php(
+      "update_option('gofast_connection', get_option('was'), false); delete_option('was');",
+    );
+    expect(await gofastOrders()).toBe(before);
+  });
+
+  it("PRO-08: an order whose sending was interrupted goes back in the queue, an old one is said", async () => {
+    const [id, old] = [await buy(), await buy()];
+    await shop.php(`foreach ([${id}, ${old}] as $i) as_unschedule_all_actions('gofast_send_order', [$i], 'gofast');
+      $o = wc_get_order(${old}); $o->set_date_created(time() - 80000); $o->save();`);
+    expect(await waitingActions(id)).toEqual([]);
+    await shop.wpCli("cron", "event", "run", "gofast_find_interrupted");
+    expect(await waitingActions(id)).toHaveLength(1);
+    expect(await inShop(old)).toMatchObject({ state: "refused", reason: "interrupted" });
     await shop.php(`GoFast\\WooCommerce\\Sender::run(${id});`);
     expect((await inShop(id)).state).toBe("sent");
+  });
+
+  it("PRO-08: an order with no country is in the country of the shop", async () => {
+    const id = await buy({ pay: "bacs" });
+    await shop.php(`$o = wc_get_order(${id}); $o->set_billing_country(''); $o->set_shipping_country(''); $o->save();
+      $o->update_status('processing');`);
+    await shop.runQueue();
+    expect((await inShop(id)).state).toBe("sent");
+  });
+
+  it("PRO-08: a copy of the shop at another address sends nothing", async () => {
+    const before = await gofastOrders();
+    // The copy of WordPress knows another address, as after a copy to a staging site.
+    const [id, connected] = (
+      await shop.php(`add_filter('option_siteurl', fn() => 'https://staging.example'); $o = wc_get_order(${await buy({ pay: "bacs" })});
+        $o->update_status('processing'); echo $o->get_id(), ' ', GoFast\\WooCommerce\\Settings::connection() ? 'yes' : 'no';`)
+    ).split(" ");
+    expect(connected).toBe("no");
+    expect(await inShop(Number(id))).toMatchObject({ state: "refused", reason: "notConnected" });
+    expect(await gofastOrders()).toBe(before);
   });
 
   it("PRO-08: after 20 hours without an answer a person looks before it is sent again", async () => {
@@ -549,6 +640,34 @@ describe("PRO-08 a WooCommerce shop", () => {
     // an order of the company made elsewhere is received and left alone
     const other = transit.replace(order.id, "00000000-0000-4000-8000-000000000000");
     expect(await post(other, signed(other, { secret }))).toBe(200);
+  });
+
+  it("PRO-08: a delivery made with no network comes late, and is not lost after a status read by hand", async () => {
+    const id = await buy();
+    await shop.runQueue();
+    const { id: gofastId } = await inShop(id);
+    await move(gofastId, "in_transit");
+    await tell();
+    const handedOver = new Date();
+    await new Promise((r) => setTimeout(r, 2_100));
+    await orderAction(id, "gofast_refresh");
+    await move(gofastId, "delivered", handedOver);
+    await tell();
+    await shop.runQueue();
+    expect(await inShop(id)).toMatchObject({ status: "completed", gofast: "delivered" });
+  });
+
+  it("PRO-08: an order canceled at GOFAST can be sent again", async () => {
+    const id = await buy();
+    await shop.runQueue();
+    const old = await inShop(id);
+    await move(old.id, "canceled");
+    await tell();
+    expect((await inShop(id)).status).toBe("on-hold");
+    await orderAction(id, "gofast_send");
+    const now = await inShop(id);
+    expect(now).toMatchObject({ state: "sent", gofast: "received" });
+    expect(now.id).not.toBe(old.id);
   });
 
   it("PRO-08: a return puts the order on hold; an order the merchant closed is not reopened", async () => {

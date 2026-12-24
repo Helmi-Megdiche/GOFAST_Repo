@@ -7728,6 +7728,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.badKey` | هذا ليس مفتاح GOFAST. يبدأ المفتاح بـ fg_live_ أو fg_test_. | Ce n'est pas une clé GOFAST. Une clé commence par fg_live_ ou fg_test_. | [ ] |
 | `woocommercePlugin.badWeight` | لم يُحفظ: يجب أن يكون الوزن المعتاد غراما واحدا على الأقل. | Non enregistré : le poids habituel doit être d'au moins 1 gramme. | [ ] |
 | `woocommercePlugin.cashPickup` | نقدا عند الاستلام | Espèces à l'enlèvement | [ ] |
+| `woocommercePlugin.changedAfterSend` | تغيّر هذا الطلب بعد إرساله. تحتفظ GOFAST بما استلمته، وسيحصّل السائق {amount}. إذا كان ذلك غير صحيح، ألغِ التوصيل في فضائك لدى GOFAST ثم أعد إرسال الطلب. | Cette commande a changé après son envoi. GOFAST garde ce qu'il a reçu, et le livreur encaissera {amount}. Si ce n'est pas juste, annulez la livraison dans votre espace GOFAST, puis renvoyez la commande. | [ ] |
 | `woocommercePlugin.chooseArea` | اختر معتمدية | Choisir une délégation | [ ] |
 | `woocommercePlugin.cityOfOrder` | مدينة الطلب | La ville de la commande | [ ] |
 | `woocommercePlugin.closedAfterSend` | أُرسل هذا الطلب سابقا إلى GOFAST. ألغِ التوصيل من فضائك لدى GOFAST. | Cette commande était déjà envoyée à GOFAST. Annulez la livraison dans votre espace GOFAST. | [ ] |
@@ -7777,6 +7778,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.reason.country` | توصّل GOFAST داخل تونس فقط. | GOFAST livre en Tunisie seulement. | [ ] |
 | `woocommercePlugin.reason.credit` | بلغت سقف رصيدك لدى GOFAST. | Votre plafond d'encours GOFAST est atteint. | [ ] |
 | `woocommercePlugin.reason.heavy` | الطرد أثقل مما تقبله GOFAST. | Le colis est trop lourd pour GOFAST. | [ ] |
+| `woocommercePlugin.reason.interrupted` | انقطع الإرسال. أعد إرسال الطلب من إجراءات الطلب. | L'envoi a été interrompu. Renvoyez la commande depuis les actions de la commande. | [ ] |
 | `woocommercePlugin.reason.key` | ترفض GOFAST المفتاح. إما أنه أُلغي أو أنه ليس المفتاح الصحيح. | GOFAST refuse la clé. Elle a été révoquée, ou ce n'est pas la bonne. | [ ] |
 | `woocommercePlugin.reason.localPickup` | يستلم الحريف هذا الطلب من المتجر. | Le client retire cette commande en boutique. | [ ] |
 | `woocommercePlugin.reason.noSlot` | لا يوجد موعد استلام خلال الأسبوعين القادمين. تحقق من أيام الاستلام وساعاته. | Aucun créneau d'enlèvement dans les deux semaines à venir. Vérifiez les jours et les heures d'enlèvement. | [ ] |
@@ -7792,7 +7794,6 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.reason.slot` | موعد الاستلام غير ممكن. تحقق من أيام الاستلام وساعاته. | Le créneau d'enlèvement n'est pas possible. Vérifiez les jours et les heures d'enlèvement. | [ ] |
 | `woocommercePlugin.reason.suspended` | حسابك لدى GOFAST موقوف. | Votre compte GOFAST est suspendu. | [ ] |
 | `woocommercePlugin.reason.unknown` | لم تُجب GOFAST بوضوح: قد يكون التوصيل موجودا بالفعل. اطّلع على فضائك لدى GOFAST قبل إعادة الإرسال. | GOFAST n'a pas répondu clairement : la livraison existe peut-être déjà. Regardez dans votre espace GOFAST avant de la renvoyer. | [ ] |
-| `woocommercePlugin.reason.unreachable` | تعذّر الاتصال بـ GOFAST. لم يُنشأ أي توصيل. | GOFAST n'a pas pu être joint. Aucune livraison n'est créée. | [ ] |
 | `woocommercePlugin.refresh` | قراءة الحالة لدى GOFAST | Lire le statut GOFAST | [ ] |
 | `woocommercePlugin.refreshFailed` | تعذّرت قراءة الحالة لدى GOFAST. أعد المحاولة بعد بضع دقائق. | Le statut GOFAST n'a pas pu être lu. Réessayez dans quelques minutes. | [ ] |
 | `woocommercePlugin.save` | حفظ | Enregistrer | [ ] |

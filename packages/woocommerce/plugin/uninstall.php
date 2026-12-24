@@ -11,4 +11,5 @@ require_once __DIR__ . '/gofast-delivery.php';
 
 GoFast\WooCommerce\Settings::disconnect();
 delete_option( GoFast\WooCommerce\Settings::OPTION );
+wp_clear_scheduled_hook( GoFast\WooCommerce\Sender::CRON );
 delete_transient( 'gofast_cities' );

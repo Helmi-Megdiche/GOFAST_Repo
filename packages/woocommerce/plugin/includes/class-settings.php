@@ -91,13 +91,26 @@ final class Settings {
 	}
 
 	/**
-	 * The connection, or null: key, mode, webhook_id, webhook_secret.
+	 * The connection, or null: key, mode, webhook_id, webhook_secret, site.
+	 *
+	 * A copy of the shop at another address (a staging site) holds the same key: it is not connected, or it would order real deliveries.
 	 *
 	 * @return array|null
 	 */
 	public static function connection() {
 		$c = get_option( self::CONNECTION );
-		return is_array( $c ) && ! empty( $c['key'] ) && ! empty( $c['webhook_secret'] ) ? $c : null;
+		return is_array( $c ) && ! empty( $c['key'] ) && ! empty( $c['webhook_secret'] ) && self::site() === ( $c['site'] ?? '' ) ? $c : null;
+	}
+
+	/** Whether the shop was connected at another address. */
+	public static function has_moved() {
+		$c = get_option( self::CONNECTION );
+		return is_array( $c ) && self::site() !== ( $c['site'] ?? '' );
+	}
+
+	/** The address of the shop, http or https. */
+	private static function site() {
+		return untrailingslashit( preg_replace( '#^https?://#', '', (string) get_option( 'siteurl' ) ) );
 	}
 
 	/** Where GOFAST sends the status changes. */
@@ -125,10 +138,19 @@ final class Settings {
 		};
 		$answer = $add();
 		if ( 422 === $answer['status'] && 'url:alreadyExists' === Api::reason( $answer ) ) {
-			// This shop was connected before. Its signing secret is shown once, so the address is added again.
+			// This shop was connected before.
 			$list = Api::call( $key, 'GET', '/v1/partner/webhooks' );
 			foreach ( 200 === $list['status'] ? $list['data'] : array() as $hook ) {
-				if ( isset( $hook['id'], $hook['url'] ) && $url === $hook['url'] ) {
+				if ( ! isset( $hook['id'], $hook['url'] ) || $url !== $hook['url'] ) {
+					continue;
+				}
+				if ( $old && $old['webhook_id'] === $hook['id'] ) {
+					// The same company: only the key changes, and no status is missed.
+					update_option( self::CONNECTION, array_merge( $old, array( 'key' => $key ) ), false );
+					return 'connected';
+				}
+				// Its signing secret was shown once and is not known here, so the address is added again.
+				if ( is_string( $hook['id'] ) ) {
 					Api::call( $key, 'DELETE', '/v1/partner/webhooks/' . rawurlencode( $hook['id'] ) );
 				}
 			}
@@ -142,6 +164,7 @@ final class Settings {
 			'mode'           => $m[1],
 			'webhook_id'     => (string) $answer['data']['webhook']['id'],
 			'webhook_secret' => (string) $answer['data']['secret'],
+			'site'           => self::site(),
 		);
 		update_option( self::CONNECTION, $new, false );
 		// The address of the key used before, when it is another environment or another company. Best effort.

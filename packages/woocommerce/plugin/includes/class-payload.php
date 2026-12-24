@@ -101,6 +101,31 @@ final class Payload {
 	}
 
 	/**
+	 * Whether an order no longer says what a sent body says: who receives, what, and how much to collect.
+	 *
+	 * @param \WC_Order $order An order.
+	 * @param array     $s     The choices of the merchant.
+	 * @param array     $sent  The body.
+	 * @return bool
+	 */
+	public static function has_changed( \WC_Order $order, array $s, array $sent ) {
+		// The hour of the day has no say here: any pickup window will do.
+		$now = self::build(
+			$order,
+			array_merge(
+				$s,
+				array(
+					'pickup_days' => range( 1, 7 ),
+					'pickup_from' => '00:00',
+					'pickup_to'   => '23:59',
+				)
+			),
+			time()
+		);
+		return ! is_array( $now ) || $now['recipient'] !== $sent['recipient'] || $now['parcels'] !== $sent['parcels'] || $now['content'] !== $sent['content'];
+	}
+
+	/**
 	 * Who receives: the shipping address when the customer gave one, else the billing address.
 	 *
 	 * @param \WC_Order $order An order.
@@ -118,7 +143,8 @@ final class Payload {
 			'phone'   => '' !== $phone ? $phone : (string) $order->get_billing_phone(),
 			'address' => implode( ', ', array_filter( array( $get( 'address_1' ), $get( 'address_2' ), $get( 'postcode' ) ), 'strlen' ) ),
 			'city'    => $get( 'city' ),
-			'country' => $get( 'country' ),
+			// Some shops take the country off their form: it is then the one of the shop.
+			'country' => '' !== $get( 'country' ) ? $get( 'country' ) : WC()->countries->get_base_country(),
 		);
 	}
 
@@ -140,7 +166,7 @@ final class Payload {
 	 * @param \WC_Order $order An order.
 	 * @return int|null
 	 */
-	private static function cod( \WC_Order $order ) {
+	public static function cod( \WC_Order $order ) {
 		if ( 'cod' !== $order->get_payment_method() ) {
 			return 0;
 		}
@@ -175,15 +201,30 @@ final class Payload {
 			if ( $product && ! $product->needs_shipping() ) {
 				continue;
 			}
+			$count = self::count( $order, $item );
+			if ( $count <= 0 ) {
+				continue;
+			}
 			$one = $product ? (float) wc_get_weight( (float) $product->get_weight(), 'g' ) : 0.0;
 			if ( $one > 0 ) {
-				$sum += $one * $item->get_quantity();
+				$sum += $one * $count;
 			} else {
 				$missing = true;
 			}
 		}
 		$grams = (int) ceil( round( $sum, 3 ) );
 		return max( 1, $missing ? max( $grams, $usual ) : $grams );
+	}
+
+	/**
+	 * How many of an article leave: without those already paid back.
+	 *
+	 * @param \WC_Order      $order An order.
+	 * @param \WC_Order_Item $item  A line.
+	 * @return int|float
+	 */
+	private static function count( \WC_Order $order, \WC_Order_Item $item ) {
+		return $item->get_quantity() + $order->get_qty_refunded_for_item( $item->get_id() );
 	}
 
 	/**
@@ -195,7 +236,11 @@ final class Payload {
 	private static function content( \WC_Order $order ) {
 		$lines = array();
 		foreach ( $order->get_items() as $item ) {
-			$lines[] = $item->get_quantity() . ' x ' . wp_strip_all_tags( html_entity_decode( $item->get_name(), ENT_QUOTES, 'UTF-8' ) );
+			$count = self::count( $order, $item );
+			if ( $count <= 0 ) {
+				continue;
+			}
+			$lines[] = $count . ' x ' . wp_strip_all_tags( html_entity_decode( $item->get_name(), ENT_QUOTES, 'UTF-8' ) );
 		}
 		return self::cut( implode( ', ', $lines ) );
 	}
