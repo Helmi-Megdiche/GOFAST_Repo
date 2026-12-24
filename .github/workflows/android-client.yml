@@ -1,0 +1,38 @@
+# Debug APKs of the client app (APP-01): a mock one and one on a real API, built by android-apk.yml. It is not a required check.
+name: Android debug APK (client app)
+
+# A pull request runs it for the app itself and the native package. A push to main also runs it for the shared packages and for the
+# website's screens and data layer, which the app is built from (apps/client/CLAUDE.md), so the APK there is current.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/client/**"
+      - "packages/native/**"
+      - ".github/workflows/android-client.yml"
+      - ".github/workflows/android-apk.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/client/**"
+      - "apps/web/src/**"
+      - "packages/contract/**"
+      - "packages/domain/**"
+      - "packages/i18n/**"
+      - "packages/native/**"
+      - "packages/ui/**"
+      - ".github/workflows/android-client.yml"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    uses: ./.github/workflows/android-apk.yml
+    with:
+      app: client

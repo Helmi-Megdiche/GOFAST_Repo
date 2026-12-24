@@ -1,7 +1,7 @@
 import { CapacitorHttp, type HttpOptions } from "@capacitor/core";
 
 /**
- * The `fetch` of the API client in the native app (LIV-01): the API has no CORS, so requests go through Capacitor's native HTTP,
+ * The `fetch` of the API client in a native app (LIV-01, APP-01): the API has no CORS, so requests go through Capacitor's native HTTP,
  * called explicitly (the global fetch patch stays off). The bearer token goes only to the configured origin, never to a public route.
  * A rejection of the plugin is a lost answer (the client turns it into `NetworkError`). Nothing here logs.
  */
@@ -9,14 +9,10 @@ export type NativeFetchOptions = {
   /** `nativeApiOrigin`. Null: every request is rejected and nothing is sent. */
   origin: string | null;
   token: () => string | null;
+  /** True for a route that must not get the token (`method`, path). */
+  isPublicRoute?: (method: string, path: string) => boolean;
   http?: Pick<typeof CapacitorHttp, "request">;
 };
-
-export function isPublicRoute(method: string, path: string): boolean {
-  if (method === "POST")
-    return /^\/v1\/driver\/(sessions|registrations|registrations\/code)$/.test(path);
-  return method === "GET" && /^\/v1\/driver\/devices\/[^/]+$/.test(path);
-}
 
 /** `idempotency-key` to `Idempotency-Key`: Java reads `Content-Type` by that name. */
 const headerName = (name: string) => name.replace(/(^|-)[a-z]/g, (part) => part.toUpperCase());
@@ -29,7 +25,12 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export function createNativeFetch({ origin, token, http = CapacitorHttp }: NativeFetchOptions) {
+export function createNativeFetch({
+  origin,
+  token,
+  isPublicRoute = () => false,
+  http = CapacitorHttp,
+}: NativeFetchOptions) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     if (origin === null || url.origin !== origin) throw new TypeError("not the API origin");

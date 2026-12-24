@@ -300,6 +300,51 @@ export class AuthService {
     return this.open(accountId, role);
   }
 
+  // ---- the client app's sign-in (APP-01) ---------------------------------------------------------
+
+  /**
+   * The phone proof (purpose `appSignIn`) is the only credential. As the Google sign-up: the proof is looked at, then an account that
+   * may not use the app is refused (so nothing is said about an account without a proof, and the refusal costs no new SMS), then the
+   * proof is spent, once, then one definer signs the account in or makes a light one (0158).
+   */
+  async appSignIn(
+    body: components["schemas"]["AppSignInRequest"],
+    ctx: Ctx,
+  ): Promise<components["schemas"]["AppSignedIn"]> {
+    const byIp = await this.limit("app-signin-ip", ipKey(ctx.ip), LIMITS.signInPerIp);
+    if (!byIp.allowed) throw this.tooMany(byIp.retryAfterMs);
+    const phone = this.phoneOf(body.phone);
+    const invalid = () =>
+      new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
+    const notCustomer = () =>
+      new ApiError("RULE_REFUSED", [{ name: "phone", reason: "notCustomer" }]);
+    if (!(await this.d.checks.peek(body.phone_check_id, phone, "appSignIn"))) throw invalid();
+    const found = (
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(sql`select role, status from core.login_account(${phone}, null)`),
+      )
+    ).rows[0] as { role: Role; status: string } | undefined;
+    if (found && (found.role !== "individual" || found.status !== "active")) throw notCustomer();
+    if (!(await this.d.checks.consume(body.phone_check_id, phone, "appSignIn"))) throw invalid();
+    const account = (
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(
+          sql`select id, state from core.app_customer_account(${phone}, ${body.locale}, ${this.now().toISOString()}::timestamptz)`,
+        ),
+      )
+    ).rows[0] as { id: string | null; state: "ok" | "created" | "notCustomer" };
+    if (account.state === "notCustomer" || !account.id) throw notCustomer();
+    const { actor, validFrom } = await this.actorOf(account.id, "phone");
+    const token = await this.d.sessions.create(account.id, false, validFrom, { bearer: true });
+    await this.d.limiter.undo(byIp.key);
+    await this.audit(
+      ctx,
+      account.state === "created" ? "account.app.created" : "signin.app",
+      account.id,
+    );
+    return { session_token: token, me: await this.me(actor) };
+  }
+
   // ---- Google sign-in (R103, T07, GH-212) ------------------------------------------------------
 
   /**

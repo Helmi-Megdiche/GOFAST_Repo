@@ -133,10 +133,32 @@ describe("LIV-01 A1b session token", () => {
   );
 });
 
+describe("APP-01 a token with no device binding", () => {
+  it("APP-01 is stored alone and read back", async () => {
+    const { vault, state } = memoryVault();
+    await createSessionToken({ vault }).set("tok-9");
+    expect(state.stored).toEqual({ token: "tok-9" });
+    const next = createSessionToken({ vault });
+    await next.load();
+    expect(next.current()).toBe("tok-9");
+  });
+
+  it.each<[string, unknown]>([
+    ["an empty token", { token: "" }],
+    ["a string", "tok-1"],
+  ])("APP-01 wipes %s", async (_name, value) => {
+    const { vault, state } = memoryVault(value);
+    const tokens = createSessionToken({ vault });
+    await tokens.load();
+    expect(tokens.current()).toBeNull();
+    expect(state.stored).toBeNull();
+  });
+});
+
 describe("LIV-01 A1b keystore vault", () => {
   it("LIV-01 A1b refuses outside the native app and writes nothing (the web plugin uses localStorage)", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
-    const vault = createKeystoreVault();
+    const vault = createKeystoreVault({ prefix: "gofast.test." });
     await expect(vault.write(stored)).rejects.toThrow();
     await expect(vault.read()).rejects.toThrow();
     await expect(vault.clear()).rejects.toThrow();
@@ -149,8 +171,8 @@ describe("LIV-01 A1b keystore vault", () => {
   it("LIV-01 A1b keeps one key under its own prefix", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
     plugin.get.mockResolvedValue({ value: JSON.stringify(stored) });
-    const vault = createKeystoreVault();
-    const at = { key: "session", prefix: "gofast.driver." };
+    const vault = createKeystoreVault({ prefix: "gofast.test." });
+    const at = { key: "session", prefix: "gofast.test." };
     await vault.write(stored);
     expect(plugin.set).toHaveBeenCalledWith({ ...at, value: JSON.stringify(stored) });
     expect(await vault.read()).toEqual(stored);

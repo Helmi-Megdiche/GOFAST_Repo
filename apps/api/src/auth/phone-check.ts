@@ -20,6 +20,7 @@ export type Purpose =
   | "signUp"
   | "reset"
   | "googlePhone"
+  | "appSignIn"
   | "googleLink"
   | "emailConfirm"
   | "driverRegistration";

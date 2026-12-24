@@ -1,8 +1,9 @@
 import type { CapacitorHttp } from "@capacitor/core";
+import { createNativeFetch } from "@fastgo/native/native-fetch";
+import type { SessionToken } from "@fastgo/native/session-token";
 import { LIVE_PROTOCOL, liveUrl } from "../../live";
-import { createNativeFetch } from "./native-fetch";
 import type { NativePositionsOptions } from "./native-positions";
-import type { SessionToken } from "./session-token";
+import { isPublicRoute } from "./public-routes";
 
 /** What every API adapter of the native app shares: the API origin, the bearer token and the native HTTP. */
 export function createNativeWiring(options: {
@@ -13,7 +14,10 @@ export function createNativeWiring(options: {
   const { origin, tokens, http } = options;
   const token = () => tokens?.current() ?? null;
   return {
-    client: { baseUrl: origin ?? "", fetch: createNativeFetch({ origin, token, http }) },
+    client: {
+      baseUrl: origin ?? "",
+      fetch: createNativeFetch({ origin, token, http, isPublicRoute }),
+    },
     positions: {
       http,
       baseUrl: origin,

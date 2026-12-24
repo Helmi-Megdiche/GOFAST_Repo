@@ -24,7 +24,7 @@ describe("GH-205: the driver bearer", () => {
 
   it("is read only on the operations whose security lists driverBearer: the driver routes and the sign-out", () => {
     const withBearer = [...operations.values()]
-      .filter((o) => o.bearer)
+      .filter((o) => o.bearer.includes("driver"))
       .map((o) => o.operationId)
       .sort();
     expect(withBearer).toEqual(
@@ -32,7 +32,15 @@ describe("GH-205: the driver bearer", () => {
     );
     for (const id of withBearer)
       expect(id).not.toMatch(/^(getMe|updateMe|closeMe|createOrder|listOrders)$/);
-    expect(operations.get("getMe")!.bearer).toBe(false);
-    expect(operations.get("createDriverSession")!.bearer).toBe(false);
+    expect(operations.get("createDriverSession")!.bearer).toEqual([]);
+  });
+
+  it("APP-01: each operation says which bearer sessions it takes: driver, customer, both or none", () => {
+    for (const id of ["getMe", "updateMe", "closeMe", "createOrder", "listOrders"])
+      expect(operations.get(id)!.bearer, id).toEqual(["customer"]);
+    expect(operations.get("deleteSession")!.bearer).toEqual(["driver", "customer"]);
+    expect(operations.get("listMissions")!.bearer).toEqual(["driver"]);
+    for (const id of ["createAppSession", "createMyPushSubscription", "createSession"])
+      expect(operations.get(id)!.bearer, id).toEqual([]);
   });
 });

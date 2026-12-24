@@ -2,10 +2,13 @@ import type { HttpOptions, HttpResponse } from "@capacitor/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEVICE_ID_KEY } from "../device-id";
 import { createApiAuth } from "./auth";
-import { memoryVault } from "./fake-vault";
-import { createNativeFetch } from "./native-fetch";
-import { createSessionToken } from "./session-token";
+import { createNativeFetch as createSharedFetch } from "@fastgo/native/native-fetch";
+import { createSessionToken } from "@fastgo/native/session-token";
+import { memoryVault } from "@fastgo/native/testing";
+import { isPublicRoute } from "./public-routes";
 
+const createNativeFetch = (options: Parameters<typeof createSharedFetch>[0]) =>
+  createSharedFetch({ isPublicRoute, ...options });
 const ORIGIN = "https://api.test";
 const DEVICE = "11111111-1111-4111-8111-111111111111";
 const DRIVER = "22222222-2222-4222-8222-222222222222";

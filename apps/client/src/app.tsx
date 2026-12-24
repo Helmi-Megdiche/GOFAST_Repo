@@ -1,0 +1,49 @@
+import { Navigate, Route, Routes } from "react-router";
+import { getSession } from "@/lib/data/session";
+import { AndroidBack } from "~/components/android-back";
+import { LocaleLayout } from "~/components/locale-layout";
+import { TabShell } from "~/components/tab-shell";
+import { readStoredLocale, wasWelcomed } from "~/lib/locale";
+import { AccountScreen } from "~/screens/account";
+import { AppearanceScreen } from "~/screens/appearance";
+import { HomeScreen } from "~/screens/home";
+import { LanguageScreen } from "~/screens/language";
+import { LegalScreen } from "~/screens/legal";
+import { NotFoundScreen } from "~/screens/not-found";
+import { SignInScreen } from "~/screens/sign-in";
+import { WelcomeScreen } from "~/screens/welcome";
+
+/** `/`: the welcome screen at the first launch, then home, in the last chosen language. */
+function Start() {
+  const locale = readStoredLocale();
+  const first = !wasWelcomed() && getSession() === null;
+  return <Navigate to={first ? `/${locale}/bienvenue` : `/${locale}`} replace />;
+}
+
+/**
+ * The app keeps the website's paths (`/fr/compte`, `/fr/connexion`), so the links of its screens work. `ready`: the session has
+ * been read; until then every path shows the splash.
+ */
+export function App({ ready }: { ready: boolean }) {
+  return (
+    <>
+      <AndroidBack />
+      <Routes>
+        {ready ? <Route path="/" element={<Start />} /> : null}
+        <Route path="/:locale" element={<LocaleLayout ready={ready} />}>
+          <Route element={<TabShell />}>
+            <Route index element={<HomeScreen />} />
+            <Route path="compte" element={<AccountScreen />} />
+          </Route>
+          <Route path="bienvenue" element={<WelcomeScreen />} />
+          <Route path="connexion" element={<SignInScreen />} />
+          <Route path="compte/apparence" element={<AppearanceScreen />} />
+          <Route path="compte/langue" element={<LanguageScreen />} />
+          <Route path="legal/:doc" element={<LegalScreen />} />
+          <Route path="*" element={<NotFoundScreen />} />
+        </Route>
+        <Route path="*" element={<LocaleLayout ready={ready} />} />
+      </Routes>
+    </>
+  );
+}
