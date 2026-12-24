@@ -1104,7 +1104,8 @@ describe("GH-49 driver routes", () => {
     ];
     expect(required("Mission")).toEqual(fields);
     // RA14 (R304): `delivery_offered` is only in the answer to a `pickedUp` event, so it is not required
-    expect(Object.keys(props("Mission"))).toEqual([...fields, "delivery_offered"]);
+    // BO-15 (XA7): `round` only when the mission is in a round
+    expect(Object.keys(props("Mission"))).toEqual([...fields, "round", "delivery_offered"]);
     expect(props("Mission").delivery_offered).toMatchObject({ type: "boolean" });
     const mission = props("Mission");
     expect(mission.kind).toMatchObject({ $ref: schemaRef("MissionKind") });
@@ -2237,6 +2238,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
   it("BO-06: a queue item carries the fields of the plan, money is Money and the counts are the header's", () => {
     expect(Object.keys(props("DispatchQueueItem")).sort()).toEqual(
       [
+        "round",
         "order_id",
         "leg",
         "delivery_slot",
@@ -2606,6 +2608,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDispatchOffers",
       "listDispatchZones",
       "listDrivers",
+      "listRoundDrivers",
       "openDriverPhoneRegistration",
       "updateDriverProfile",
     ]);

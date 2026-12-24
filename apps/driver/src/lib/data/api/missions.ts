@@ -92,6 +92,17 @@ export function toMission(m: ContractMission): Mission {
     proofLevel: m.proof_level,
     offeredAt: m.offered_at,
     expiresAt: m.expires_at,
+    ...(m.round
+      ? {
+          round: {
+            roundId: m.round.round_id,
+            name: m.round.name,
+            startAt: m.round.start_at,
+            position: m.round.position,
+            stopCount: m.round.stop_count,
+          },
+        }
+      : {}),
   };
 }
 

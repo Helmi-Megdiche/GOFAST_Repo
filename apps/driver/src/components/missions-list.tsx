@@ -65,6 +65,18 @@ export function PointDirections({
   );
 }
 
+/** BO-15: "Arrêt 3 sur 8, Lac", for a mission of a round. */
+function RoundPlace({ mission }: { mission: Mission }) {
+  const t = useTranslations("driverApp.missions");
+  if (!mission.round) return null;
+  const { position, stopCount, name } = mission.round;
+  return (
+    <p className="text-sm font-semibold">
+      {t.rich("roundStop", { position, total: stopCount, name: () => <bdi>{name}</bdi> })}
+    </p>
+  );
+}
+
 function CurrentCard({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
   const locale = useLocale();
@@ -79,6 +91,7 @@ function CurrentCard({ mission }: { mission: Mission }) {
         <Badge tone="orange">{t("current")}</Badge>
         <Ltr mono>{mission.trackingCode}</Ltr>
       </div>
+      <RoundPlace mission={mission} />
       <p className="text-sm text-muted">
         {mission.kind === "pickup" ? t("stepPickup") : t("stepDelivery")}
       </p>
@@ -118,6 +131,7 @@ function NextItem({ mission }: { mission: Mission }) {
   const stop = stepStop(mission);
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+      <RoundPlace mission={mission} />
       <p className="font-semibold">
         <Link to={`/${locale}/missions/${mission.id}`} className="underline">
           {mission.kind === "pickup"
