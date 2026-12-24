@@ -61,6 +61,16 @@ export class RegistrationController {
     return this.page.performance(req.actor as Signed, id);
   }
 
+  @Get("drivers/:id/ratings")
+  @HttpCode(200)
+  @Operation("getDriverRatings")
+  getDriverRatings(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverRatings"]> {
+    return this.page.ratings(req.actor as Signed, id);
+  }
+
   @Get("drivers/:id/cash")
   @HttpCode(200)
   @Operation("getDriverCash")

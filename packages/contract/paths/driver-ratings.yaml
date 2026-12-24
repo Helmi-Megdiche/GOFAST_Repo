@@ -1,0 +1,24 @@
+get:
+  operationId: getDriverRatings
+  summary: Read the last ratings of a driver
+  description: >-
+    Addition to the cahier (ESP-07, BO-11, screen A13): the 20 latest ratings of the last 30 days, newest first, with their quick words and
+    comment. DR19, like the rest of the driver's page: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown
+    driver: 404. An item says whether the customer or the recipient rated, never their name. The average is in `getDriverPerformance`.
+  tags: [driver]
+  x-roles: [management, operations, logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/DriverId"
+  responses:
+    "200":
+      description: The ratings, `items` empty when there is none.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverRatings" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

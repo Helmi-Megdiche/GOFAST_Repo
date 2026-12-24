@@ -890,3 +890,21 @@ export const pushSubscriptions = core.table("push_subscriptions", {
   createdAt: createdAt(),
   refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
 });
+
+/** ESP-07 (0145): the one rating of a delivery. Written and read through definers only, never with this view. */
+export const deliveryRatings = core.table("delivery_ratings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id),
+  driverId: uuid("driver_id")
+    .notNull()
+    .references(() => accounts.id),
+  ratedBy: text("rated_by", { enum: ["customer", "recipient"] }).notNull(),
+  authorId: uuid("author_id").references(() => accounts.id),
+  stars: smallint("stars").notNull(),
+  tags: text("tags").array().notNull().default([]),
+  comment: text("comment").notNull().default(""),
+  ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
+});

@@ -3272,7 +3272,10 @@
           "onTime": "On time",
           "onTimeDetail": "{count, plural, one {<onTime></onTime> delivery out of <total></total> on time} other {<onTime></onTime> deliveries out of <total></total> on time}}",
           "noTimed": "No delivery with a promised time.",
-          "period": "From <from></from> to <to></to>."
+          "period": "From <from></from> to <to></to>.",
+          "rating": "Rating",
+          "ratingDetail": "{count, plural, one {from <n></n> rating} other {from <n></n> ratings}}",
+          "noRating": "No rating yet"
         },
         "cash": {
           "title": "Cash",
@@ -3295,7 +3298,26 @@
         "noVehicle": "No vehicle: this driver gets no mission until a vehicle is given.",
         "fleetLink": "Open the fleet",
         "vehicleUnnamed": "Vehicle",
-        "plateMissing": "plate to be filled in"
+        "plateMissing": "plate to be filled in",
+        "ratings": {
+          "title": "Latest ratings",
+          "hint": "Up to 20 ratings from the last 30 days. The driver does not see who rated.",
+          "loading": "Loading ratings…",
+          "error": "This driver's ratings cannot be loaded.",
+          "retry": "Retry",
+          "empty": "No rating in the last 30 days.",
+          "stars": "{count, plural, one {# star out of 5} other {# stars out of 5}}",
+          "by": {
+            "customer": "Customer",
+            "recipient": "Recipient"
+          },
+          "tags": {
+            "fast": "Fast",
+            "courteous": "Courteous",
+            "careful": "Careful",
+            "late": "Late"
+          }
+        }
       },
       "zone": {
         "label": "{name}, {governorate}",
@@ -8490,5 +8512,27 @@
       "title": "Order partly delivered",
       "body": "Part of your order {tracking_number} has been delivered."
     }
+  },
+  "rating": {
+    "question": "How did the delivery go?",
+    "stars": "{count, plural, one {# star} other {# stars}}",
+    "outOf": "{count, plural, one {# star out of 5} other {# stars out of 5}}",
+    "tagsLabel": "A few words (optional)",
+    "tags": {
+      "fast": "Fast",
+      "courteous": "Courteous",
+      "careful": "Careful",
+      "late": "Late"
+    },
+    "comment": "Comment (optional)",
+    "commentHint": "Do not write phone numbers or personal details.",
+    "privacy": "The driver will not see who rated. The rating cannot be changed.",
+    "send": "Send",
+    "noStar": "Choose a rating from 1 to 5 stars.",
+    "failed": "Sending failed. Try again.",
+    "thanks": "Thank you for your rating.",
+    "already": "This delivery has already been rated.",
+    "byRecipient": "The recipient has already rated this delivery.",
+    "closed": "The time to rate this delivery is over."
   }
 }

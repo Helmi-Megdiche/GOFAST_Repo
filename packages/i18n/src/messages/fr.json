@@ -3272,7 +3272,10 @@
           "onTime": "Dans le délai",
           "onTimeDetail": "{count, plural, one {<onTime></onTime> livraison sur <total></total> à l'heure} other {<onTime></onTime> livraisons sur <total></total> à l'heure}}",
           "noTimed": "Aucune livraison avec un délai promis.",
-          "period": "Du <from></from> au <to></to>."
+          "period": "Du <from></from> au <to></to>.",
+          "rating": "Note",
+          "ratingDetail": "{count, plural, one {sur <n></n> note} other {sur <n></n> notes}}",
+          "noRating": "Aucune note"
         },
         "cash": {
           "title": "Caisse",
@@ -3295,7 +3298,26 @@
         "noVehicle": "Aucun véhicule : ce livreur ne peut recevoir aucune mission tant qu'un véhicule ne lui est pas donné.",
         "fleetLink": "Ouvrir la flotte",
         "vehicleUnnamed": "Véhicule",
-        "plateMissing": "immatriculation à compléter"
+        "plateMissing": "immatriculation à compléter",
+        "ratings": {
+          "title": "Dernières notes",
+          "hint": "20 notes au plus, des 30 derniers jours. Le livreur ne voit pas qui a noté.",
+          "loading": "Chargement des notes…",
+          "error": "Impossible de charger les notes de ce livreur.",
+          "retry": "Réessayer",
+          "empty": "Aucune note sur les 30 derniers jours.",
+          "stars": "{count, plural, one {# étoile sur 5} other {# étoiles sur 5}}",
+          "by": {
+            "customer": "Client",
+            "recipient": "Destinataire"
+          },
+          "tags": {
+            "fast": "Rapide",
+            "courteous": "Courtois",
+            "careful": "Soigneux",
+            "late": "Retard"
+          }
+        }
       },
       "zone": {
         "label": "{name}, {governorate}",
@@ -8490,5 +8512,27 @@
       "title": "Commande livrée en partie",
       "body": "Une partie de votre commande {tracking_number} a été livrée."
     }
+  },
+  "rating": {
+    "question": "Comment s'est passée la livraison ?",
+    "stars": "{count, plural, one {# étoile} other {# étoiles}}",
+    "outOf": "{count, plural, one {# étoile sur 5} other {# étoiles sur 5}}",
+    "tagsLabel": "En quelques mots (facultatif)",
+    "tags": {
+      "fast": "Rapide",
+      "courteous": "Courtois",
+      "careful": "Soigneux",
+      "late": "Retard"
+    },
+    "comment": "Commentaire (facultatif)",
+    "commentHint": "N'écrivez pas de numéro de téléphone ni d'informations personnelles.",
+    "privacy": "Le livreur ne verra pas qui a noté. La note ne peut pas être modifiée.",
+    "send": "Envoyer",
+    "noStar": "Choisissez une note de 1 à 5 étoiles.",
+    "failed": "L'envoi a échoué. Réessayez.",
+    "thanks": "Merci pour votre note.",
+    "already": "Cette livraison a déjà été notée.",
+    "byRecipient": "Le destinataire a déjà noté cette livraison.",
+    "closed": "Le délai pour noter cette livraison est dépassé."
   }
 }

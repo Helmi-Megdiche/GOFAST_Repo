@@ -242,6 +242,9 @@ describe("BO-11: what a driver did over the last 30 days", () => {
       succeeded: 0,
       deliveries_timed: 0,
       deliveries_on_time: 0,
+      // ESP-07: nobody rated
+      ratings: 0,
+      stars_total: 0,
     });
   });
 

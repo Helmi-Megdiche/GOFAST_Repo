@@ -241,6 +241,8 @@ async function fakeApi(
     const found = state.orders.find((o) => path.startsWith(`/v1/orders/${o.id}`));
     if (found && path === `/v1/orders/${found.id}`) return ok({ ...found, events: [] });
     if (found && path.endsWith("/proofs")) return ok({ items: state.proofs ?? [] });
+    if (found && method === "GET" && path.endsWith("/rating"))
+      return ok({ state: "closed", open_until: null, rated_by: null, rating: null });
     if (found && method === "POST" && path.endsWith("/cancel")) {
       const fee = found.cancel_option.option === "withFee" ? "applies" : "none";
       const canceled: Order = {
