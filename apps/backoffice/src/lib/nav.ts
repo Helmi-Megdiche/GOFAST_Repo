@@ -1,4 +1,10 @@
-import { hasAccess, type BackofficeRole, type RightRow } from "@fastgo/domain";
+import {
+  DOCUMENT_ROLES,
+  hasAccess,
+  type BackofficeRole,
+  type DocumentRole,
+  type RightRow,
+} from "@fastgo/domain";
 import type { Messages } from "@fastgo/i18n";
 
 // GH-25 25b: the navigation of the back-office. Which screens a role is offered comes from the cahier's matrix (DR01 to DR36, p.51 and 52)
@@ -146,20 +152,32 @@ export const itemOfSlug = (slug: string): NavItem | undefined =>
 /** Pages with no sidebar item that every back-office role may open (RA7: each role reads its own alerts). */
 export const PAGES_FOR_ALL: readonly string[] = ["alertes"];
 
-export const canOpen = (role: BackofficeRole, slug: string): boolean => {
-  if (PAGES_FOR_ALL.includes(slug)) return true;
+/**
+ * Who has a shell: the back-office roles, and `hr` (ADM5), whose only screen for now is the documents (DR31). Every other rule of the
+ * back-office stays on `BackofficeRole`, so hr is refused by default.
+ */
+export type ShellRole = DocumentRole;
+export const isShellRole = (role: unknown): role is ShellRole =>
+  (DOCUMENT_ROLES as readonly unknown[]).includes(role);
+
+const HR_PAGES: readonly string[] = ["documents"];
+
+const sees = (role: ShellRole, item: NavItem): boolean =>
+  role === "hr" ? HR_PAGES.includes(item.slug) : hasAccess(role, item.rows);
+
+export const canOpen = (role: ShellRole, slug: string): boolean => {
+  if (role !== "hr" && PAGES_FOR_ALL.includes(slug)) return true;
   const item = itemOfSlug(slug);
-  return item !== undefined && hasAccess(role, item.rows);
+  return item !== undefined && sees(role, item);
 };
 
-export const visibleItems = (role: BackofficeRole): NavItem[] =>
-  NAV_ITEMS.filter((i) => hasAccess(role, i.rows));
+export const visibleItems = (role: ShellRole): NavItem[] => NAV_ITEMS.filter((i) => sees(role, i));
 
 /** The sidebar of a role: the groups that keep at least one item, in the mockup's order. */
-export const groupsFor = (role: BackofficeRole): { key: NavGroupKey; items: NavItem[] }[] =>
+export const groupsFor = (role: ShellRole): { key: NavGroupKey; items: NavItem[] }[] =>
   NAV_GROUPS.map((g) => ({
     key: g.key,
-    items: g.items.filter((i) => hasAccess(role, i.rows)),
+    items: g.items.filter((i) => sees(role, i)),
   })).filter((g) => g.items.length > 0);
 
 /**
@@ -167,7 +185,7 @@ export const groupsFor = (role: BackofficeRole): { key: NavGroupKey; items: NavI
  * not (DR01 is a dash for both), so each gets its own page: the accountant the invoices (DR25 G), the cashier the cash desks (DR28 A).
  * Written out, not derived: a rule like "the first item where the role acts" would send the accountant to A22 (DR29 D).
  */
-export const LANDING: Readonly<Record<BackofficeRole, string>> = {
+export const LANDING: Readonly<Record<BackofficeRole, string>> & { hr: string } = {
   management: "tableau-de-bord",
   operations: "tableau-de-bord",
   agent: "tableau-de-bord",
@@ -176,9 +194,10 @@ export const LANDING: Readonly<Record<BackofficeRole, string>> = {
   accountant: "factures",
   cashier: "caisses",
   admin: "tableau-de-bord",
+  hr: "documents",
 };
 
-export const landingSlug = (role: BackofficeRole): string => LANDING[role];
+export const landingSlug = (role: ShellRole): string => LANDING[role];
 
 /** The path of a screen, without the language: the slugs are French in every language. */
 export const pathOf = (slug: string): string => `/${slug}`;

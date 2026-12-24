@@ -1207,6 +1207,13 @@
    "prs": [519]
   },
   {
+   "id": "XA5",
+   "group": "borest",
+   "title": "Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set",
+   "state": "done",
+   "prs": [522, 525, 526, 529, 532]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",

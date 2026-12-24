@@ -272,8 +272,7 @@ export const ROWS: Row[] = [
       // RB4 (BO-11): what a driver did over 30 days (screen A13).
       read("getDriverPerformance"),
     ],
-    // Only the end dates of the papers are kept (RB4).
-    missing: { what: "the scans of the driver's documents", blockedBy: "GES-02 is L2" },
+    // The scans of the papers are read in the documents library: row DR31, narrowed by kind (documents.int.test.ts).
   },
   {
     id: "DR20",

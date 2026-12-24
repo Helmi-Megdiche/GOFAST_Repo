@@ -37,11 +37,14 @@ export function SettingValueText({
   const t = useTranslations("backoffice.settings");
   const shown = displayValue(value, unit, exact);
   if (shown.kind === "off") return <span>{t("off")}</span>;
+  if (shown.kind === "toSet") return <span>{t("toSet")}</span>;
   if (shown.kind === "money") return <Money millimes={shown.millimes} />;
   const n = () => <Ltr>{shown.n}</Ltr>;
-  if (shown.kind === "days")
+  if (shown.kind === "days" || shown.kind === "months")
     return (
-      <span>{t.rich("units.days", { count: shown.n, n: (chunks) => <Ltr>{chunks}</Ltr> })}</span>
+      <span>
+        {t.rich(`units.${shown.kind}`, { count: shown.n, n: (chunks) => <Ltr>{chunks}</Ltr> })}
+      </span>
     );
   return <span>{t.rich(`units.${shown.kind}`, { n })}</span>;
 }

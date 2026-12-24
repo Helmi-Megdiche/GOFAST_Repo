@@ -183,17 +183,33 @@ test("?next= is honoured for a screen of the role, and refused otherwise", async
   await expect(evil).toHaveURL(/\/fr\/tableau-de-bord$/);
 });
 
-test("A00 with a staff session that has no back-office role (null, hr) goes to the no-role page, not to the form and not to a landing page", async ({
+test("A00 with a staff session that has no back-office role (null, unknown) goes to the no-role page, not to the form and not to a landing page", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me(null) });
-  for (const role of [null, "hr", "root"]) {
+  for (const role of [null, "root"]) {
     api.me = me(role);
     await page.goto("/fr/connexion");
     await expect(page).toHaveURL(/\/fr\/sans-role$/);
-    await expect(page.locator("main h1")).toHaveText(
-      role === "hr" ? "Votre rôle est attribué" : "Aucun rôle attribué",
-    );
+    await expect(page.locator("main h1")).toHaveText("Aucun rôle attribué");
+  }
+});
+
+test("A00 with an hr session open goes to the documents, its only page (DR31)", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("hr"),
+    handlers: [
+      (c) =>
+        c.path === "/v1/documents"
+          ? { status: 200, body: { items: [], next_cursor: null } }
+          : undefined,
+    ],
+  });
+  for (const path of ["connexion", "sans-role"]) {
+    await page.goto(`/fr/${path}`);
+    await expect(page).toHaveURL(/\/fr\/documents$/);
   }
 });
 

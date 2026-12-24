@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import {
+  documentFiltersToSearch,
+  documentQuery,
+  iconOfDocument,
+  chipsFor,
+  linkPath,
+  linkSetOf,
+  matchKinds,
+  parseDocumentFilters,
+  removeRefusalOf,
+  retentionOf,
+  uploadDocumentRefusalOf,
+  uploadFieldOf,
+  keepsDocumentKey,
+  badExpiry,
+  createDocumentKeys,
+} from "./documents";
+
+// GES-02 A28 XA5 (DR31): the pure rules of the documents screen. Today is always passed in.
+
+describe("chips: only those that hold a kind the role reads", () => {
+  it("admin reads every kind, so every chip", () => {
+    expect(chipsFor("admin")).toEqual([
+      "all",
+      "factures",
+      "preuves",
+      "contrats",
+      "vehicules",
+      "autres",
+    ]);
+  });
+  it("hr reads driver documents only", () => {
+    expect(chipsFor("hr")).toEqual(["all", "autres"]);
+  });
+  it("agent reads proofs, order and customer documents", () => {
+    expect(chipsFor("agent")).toEqual(["all", "preuves", "autres"]);
+  });
+  it("the accountant reads invoices and contracts, not proofs or vehicles", () => {
+    expect(chipsFor("accountant")).toEqual(["all", "factures", "contrats", "autres"]);
+  });
+});
+
+describe("the address", () => {
+  it("keeps the chip and the trimmed text, and drops a chip the role does not have", () => {
+    const read = (s: string) => parseDocumentFilters(new URLSearchParams(s), "hr");
+    expect(read("vue=autres&q=%20rim%20")).toEqual({ view: "autres", q: "rim" });
+    expect(read("vue=factures")).toEqual({ view: "all", q: "" });
+    expect(
+      parseDocumentFilters(new URLSearchParams(`q=${"a".repeat(120)}`), "admin").q,
+    ).toHaveLength(100);
+    expect(documentFiltersToSearch({ view: "all", q: "" })).toBe("");
+    expect(documentFiltersToSearch({ view: "contrats", q: "rim" })).toBe("vue=contrats&q=rim");
+  });
+});
+
+const LABELS = {
+  invoice: "Facture",
+  credit_note: "Avoir",
+  delivery_proof: "Preuve de livraison",
+  order_document: "Document de commande",
+  customer_document: "Document client",
+  contract: "Contrat client",
+  driver_document: "Document livreur",
+  vehicle_document: "Document véhicule",
+} as const;
+const label = (kind: keyof typeof LABELS) => LABELS[kind];
+
+describe("match_kind: the typed text against the kind labels, accents and case ignored", () => {
+  it("finds a kind through its label, among the kinds the role reads", () => {
+    expect(matchKinds("VEHICULE", "admin", label)).toEqual(["vehicle_document"]);
+    expect(matchKinds("véhic", "admin", label)).toEqual(["vehicle_document"]);
+    expect(matchKinds("client", "admin", label)).toEqual(["customer_document", "contract"]);
+    expect(matchKinds("facture", "hr", label)).toEqual([]);
+  });
+  it("ignores Arabic vowel marks and hamza seats", () => {
+    expect(matchKinds("إثبات", "admin", () => "اثبات التسليم")).not.toEqual([]);
+  });
+  it("sends the chip's kinds and the matches with the text", () => {
+    expect(documentQuery({ view: "all", q: "" }, "admin", label)).toEqual({});
+    expect(documentQuery({ view: "factures", q: "avoir" }, "admin", label)).toEqual({
+      kind: ["invoice", "credit_note"],
+      q: "avoir",
+      match_kind: ["credit_note"],
+    });
+    expect(documentQuery({ view: "autres", q: "zzz" }, "hr", label)).toEqual({
+      kind: ["driver_document"],
+      q: "zzz",
+    });
+  });
+});
+
+describe("Conservation", () => {
+  const doc = (over: {
+    kind?: "contract" | "invoice";
+    expires_on?: string | null;
+    keep_months?: number | null;
+  }) => ({ kind: "invoice" as const, expires_on: null, keep_months: null, ...over });
+  const today = "2026-12-23";
+
+  it("an expiry date comes first, with a warning from 30 days before", () => {
+    const at = (expires_on: string) => retentionOf(doc({ expires_on, keep_months: 120 }), today);
+    expect(at("2026-12-30")).toEqual({ kind: "expiresIn", days: 7, soon: true });
+    expect(at("2027-01-22")).toEqual({ kind: "expiresIn", days: 30, soon: true });
+    expect(at("2027-01-23")).toEqual({ kind: "expiresIn", days: 31, soon: false });
+    expect(at("2026-12-23")).toEqual({ kind: "today" });
+    expect(at("2026-12-22")).toEqual({ kind: "expired", date: "2026-12-22" });
+  });
+  it("then the period: whole years, else months", () => {
+    expect(retentionOf(doc({ keep_months: 120 }), today)).toEqual({ kind: "years", count: 10 });
+    expect(retentionOf(doc({ keep_months: 12 }), today)).toEqual({ kind: "years", count: 1 });
+    expect(retentionOf(doc({ keep_months: 18 }), today)).toEqual({ kind: "months", count: 18 });
+  });
+  it("then not decided; a contract without a date runs for the contract", () => {
+    expect(retentionOf(doc({}), today)).toEqual({ kind: "unset" });
+    expect(retentionOf(doc({ kind: "contract" }), today)).toEqual({ kind: "contract" });
+  });
+});
+
+describe("Lié à: a link only where the role may open the page", () => {
+  it("goes to the order, the customer or the driver", () => {
+    expect(linkPath("admin", { type: "order", id: "o1" })).toBe("/commandes/o1");
+    expect(linkPath("admin", { type: "customer", id: "c1" })).toBe("/clients/c1");
+    expect(linkPath("admin", { type: "driver", id: "d1" })).toBe("/livreurs/d1");
+  });
+  it("is plain text otherwise", () => {
+    expect(linkPath("accountant", { type: "order", id: "o1" })).toBeNull();
+    expect(linkPath("customer_service", { type: "driver", id: "d1" })).toBeNull();
+    for (const type of ["order", "customer", "driver"] as const)
+      expect(linkPath("hr", { type, id: "x" })).toBeNull();
+  });
+});
+
+describe("the dialog", () => {
+  it("a chosen link stays only while the link type and the allowed set are the same (RV-05)", () => {
+    expect(linkSetOf("driver_document")).toBe(linkSetOf("vehicle_document"));
+    expect(linkSetOf("contract")).not.toBe(linkSetOf("customer_document"));
+    expect(linkSetOf("order_document")).not.toBe(linkSetOf("customer_document"));
+  });
+  it("names each refusal and its field", () => {
+    const body = (name: string, reason: string) => ({ error: { fields: [{ name, reason }] } });
+    expect(uploadDocumentRefusalOf(422, body("file", "infected"))).toBe("infected");
+    expect(uploadDocumentRefusalOf(400, body("file", "badType"))).toBe("badType");
+    expect(uploadDocumentRefusalOf(400, body("file", "tooLarge"))).toBe("tooLarge");
+    expect(uploadDocumentRefusalOf(422, body("link_id", "linkNotFound"))).toBe("linkNotFound");
+    expect(uploadDocumentRefusalOf(400, body("expires_on", "invalid"))).toBe("badDate");
+    expect(uploadDocumentRefusalOf(403, {})).toBe("forbidden");
+    expect(uploadDocumentRefusalOf(429, {})).toBe("rateLimited");
+    expect(uploadDocumentRefusalOf(503, {})).toBe("scanDown");
+    expect(uploadDocumentRefusalOf(409, { error: { code: "KEY_REUSED" } })).toBe("keyReused");
+    expect(uploadDocumentRefusalOf(409, {})).toBe("busy");
+    expect(uploadDocumentRefusalOf(500, {})).toBeNull();
+    expect(uploadFieldOf("infected")).toBe("file");
+    expect(uploadFieldOf("linkNotFound")).toBe("link");
+    expect(uploadFieldOf("badDate")).toBe("expiry");
+    expect(uploadFieldOf("forbidden")).toBeNull();
+  });
+  it("keeps the key while nothing is decided (R202)", () => {
+    for (const r of ["unavailable", "busy", "rateLimited", "scanDown"] as const)
+      expect(keepsDocumentKey(r), r).toBe(true);
+    for (const r of ["infected", "badType", "linkNotFound", "forbidden", "keyReused"] as const)
+      expect(keepsDocumentKey(r), r).toBe(false);
+  });
+  it("names a removal refusal", () => {
+    expect(removeRefusalOf(403)).toBe("forbidden");
+    expect(removeRefusalOf(404)).toBe("gone");
+    expect(removeRefusalOf(500)).toBeNull();
+  });
+  it("shows an icon by kind", () => {
+    expect(iconOfDocument("delivery_proof")).toBe("cam");
+    expect(iconOfDocument("vehicle_document")).toBe("shield");
+    expect(iconOfDocument("contract")).toBe("doc");
+    expect(iconOfDocument("invoice")).toBe("file");
+  });
+});
+
+describe("A28 review round 1", () => {
+  it("a key is kept for every content until that attempt ends", () => {
+    let n = 0;
+    const keys = createDocumentKeys(() => `k${++n}`);
+    expect([keys.forAttempt("a"), keys.forAttempt("b"), keys.forAttempt("a")]).toEqual([
+      "k1",
+      "k2",
+      "k1",
+    ]);
+    keys.done("b");
+    expect([keys.forAttempt("a"), keys.forAttempt("b")]).toEqual(["k1", "k3"]);
+  });
+
+  it("an expiry date typed in part or with a year of five digits is not sent", () => {
+    expect(badExpiry("", false)).toBe(false);
+    expect(badExpiry("2027-05-01", false)).toBe(false);
+    expect(badExpiry("", true)).toBe(true);
+    expect(badExpiry("12027-05-01", false)).toBe(true);
+  });
+
+  it("only a removal that surely did not happen is a refusal; the rest is a lost answer", () => {
+    expect(removeRefusalOf(503)).toBe("unavailable");
+    expect(removeRefusalOf(429)).toBe("unavailable");
+    expect(removeRefusalOf(500)).toBeNull();
+    expect(removeRefusalOf(504)).toBeNull();
+  });
+});

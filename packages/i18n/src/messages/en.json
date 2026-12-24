@@ -2218,9 +2218,7 @@
     },
     "noRole": {
       "title": "No role yet",
-      "text": "Your account has no role yet. Ask an administrator to give you one.",
-      "hrTitle": "Your role is set",
-      "hrText": "Your HR manager role is set. Its screens come later."
+      "text": "Your account has no role yet. Ask an administrator to give you one."
     },
     "placeholder": {
       "title": "This screen is coming soon",
@@ -5653,7 +5651,8 @@
         "promise": "Delivery promise",
         "other": "Others",
         "fees": "Fees",
-        "dispatch": "Dispatch"
+        "dispatch": "Dispatch",
+        "documents": "Document retention"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -5673,7 +5672,8 @@
         "number": "<n></n>",
         "meters": "<n></n> m",
         "hours": "<n></n> h",
-        "days": "{count, plural, one {<n>#</n> day} other {<n>#</n> days}}"
+        "days": "{count, plural, one {<n>#</n> day} other {<n>#</n> days}}",
+        "months": "{count, plural, one {<n>#</n> month} other {<n>#</n> months}}"
       },
       "request": {
         "title": "Ask for a change",
@@ -5689,7 +5689,8 @@
           "meters": "New value (metres)",
           "hours": "New value (hours)",
           "days": "New value (days)",
-          "number": "New value"
+          "number": "New value",
+          "months": "New period (months)"
         },
         "bounds": "Between <min></min> and <max></max>.",
         "disable": "Switch this rule off",
@@ -5702,7 +5703,9 @@
         "submit": "Send the request",
         "cancel": "Cancel",
         "sending": "Sending…",
-        "done": "Request sent. Nothing changes until management approves."
+        "done": "Request sent. Nothing changes until management approves.",
+        "noPeriod": "No period: nothing is erased",
+        "periodNote": "An approved period erases for good the files older than this period."
       },
       "requests": {
         "viewsLabel": "Filter the requests",
@@ -5738,7 +5741,8 @@
         "cancel": "Cancel",
         "sending": "Approving…",
         "done": "Change approved.",
-        "unknown": "Name not available"
+        "unknown": "Name not available",
+        "periodNote": "An approved period erases for good the files older than this period."
       },
       "errors": {
         "notPending": "This request is already approved. Reload the page.",
@@ -5755,7 +5759,8 @@
         "unavailable": "The service is not responding. Try again."
       },
       "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations.",
-      "autoDispatchNote": "An empty value switches automatic dispatch off: you offer each order yourself."
+      "autoDispatchNote": "An empty value switches automatic dispatch off: you offer each order yourself.",
+      "toSet": "To be set"
     },
     "reports": {
       "orders": {
@@ -6288,6 +6293,108 @@
         "agentValidationRequested": "Validation requested",
         "weightPriceWaiting": "Price after weighing",
         "noDriverFound": "No driver found"
+      }
+    },
+    "documents": {
+      "title": "Documents",
+      "add": "Add",
+      "search": "Number, name or type",
+      "viewsLabel": "Filter by type",
+      "views": {
+        "all": "All",
+        "factures": "Invoices",
+        "preuves": "Proofs",
+        "contrats": "Contracts",
+        "vehicules": "Vehicles",
+        "autres": "Others"
+      },
+      "caption": "Documents",
+      "listHeading": "Document list",
+      "columns": {
+        "document": "Document",
+        "type": "Type",
+        "linked": "Linked to",
+        "added": "Added",
+        "retention": "Retention",
+        "action": "Actions"
+      },
+      "kinds": {
+        "invoice": "Invoice",
+        "credit_note": "Credit note",
+        "delivery_proof": "Delivery proof",
+        "order_document": "Order document",
+        "customer_document": "Customer document",
+        "contract": "Customer contract",
+        "driver_document": "Driver document",
+        "vehicle_document": "Vehicle document"
+      },
+      "noName": "Name erased",
+      "empty": "No documents.",
+      "loading": "Loading…",
+      "error": "The documents could not be loaded.",
+      "retry": "Retry",
+      "open": "Open",
+      "openOf": "Open {name}",
+      "remove": "Remove",
+      "removeOf": "Remove {name}",
+      "retention": {
+        "expired": "Expired since <date></date>",
+        "today": "Expires today",
+        "expiresIn": "{count, plural, one {Expires in <n>#</n> day} other {Expires in <n>#</n> days}}",
+        "years": "{count, plural, one {<n>#</n> year} other {<n>#</n> years}}",
+        "months": "{count, plural, one {<n>#</n> month} other {<n>#</n> months}}",
+        "contract": "Life of the contract",
+        "unset": "To be set"
+      },
+      "failure": {
+        "gone": "This document is no longer available: it was removed or erased.",
+        "forbidden": "You are not allowed to open this document.",
+        "unavailable": "The file service is not answering. Try again in a moment."
+      },
+      "removal": {
+        "title": "Remove this document?",
+        "text": "The document leaves the list and can no longer be opened. The file is not erased now: it is kept until the end of its retention period, and for as long as no period is set.",
+        "confirm": "Remove",
+        "cancel": "Cancel",
+        "sending": "Removing…",
+        "done": "Document removed.",
+        "forbidden": "You are not allowed to remove this document.",
+        "gone": "This document no longer exists. Close this window to refresh the list.",
+        "unavailable": "The document was not removed. Try again.",
+        "lost": "No answer received: the document may have been removed. Close this window to read the list again."
+      },
+      "form": {
+        "title": "Add a document",
+        "kind": "Document type",
+        "link": {
+          "order": "Order (tracking number)",
+          "customer": "Customer (name or phone)",
+          "company": "Company (name or phone)",
+          "driver": "Driver (name)"
+        },
+        "linkHint": "Type at least 2 characters, then pick from the list.",
+        "searching": "Searching…",
+        "noResult": "No result.",
+        "results": "{count, plural, one {<n>#</n> result} other {<n>#</n> results}}",
+        "linkRequired": "Pick an item from the list.",
+        "searchFailed": "The search failed. Change the text to try again.",
+        "expiry": "Expiry date (optional)",
+        "expiryInvalid": "Enter a valid date.",
+        "file": "File",
+        "requiredLabel": "required",
+        "fileHint": "Image (JPEG, PNG, WebP) or PDF, {size} MB at most",
+        "choose": "Choose a file",
+        "change": "Change the file",
+        "fileRequired": "Choose a file.",
+        "submit": "Add",
+        "sending": "Sending and virus scan…",
+        "cancel": "Cancel",
+        "added": "Document added.",
+        "errors": {
+          "linkNotFound": "This item cannot be found. Pick another one.",
+          "forbidden": "You are not allowed to add this type of document.",
+          "scanDown": "The virus scan or the file store is not answering. Try again."
+        }
       }
     }
   },
