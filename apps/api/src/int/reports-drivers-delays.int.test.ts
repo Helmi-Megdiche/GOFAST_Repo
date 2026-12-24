@@ -410,16 +410,16 @@ describe("BO-17 T31: the delays report", () => {
     }
   });
 
-  it("BO-17: a promise longer than two days is still found", async () => {
+  it("BO-17: the longest promise the settings accept, 30 days, is still found", async () => {
     const setDays = (days: number) =>
       h.q(`update core.pricing_settings set promise_standard_days = $1`, [days]);
     const before = (await h.one(`select promise_standard_days as days from core.pricing_settings`))
       .days as number;
-    await setDays(10);
+    await setDays(30);
     try {
-      // picked up on 10 September, promised at the midnight ending the 19th
-      await order({ service: "standard", picked: "2026-09-10T09:00:00Z" });
-      expect((await delays("2026-09-19", "2026-09-19")).total).toEqual(tally(1, 0, 0, 1));
+      // picked up on 20 August, promised at the midnight ending 18 September
+      await order({ service: "standard", picked: "2026-08-20T09:00:00Z" });
+      expect((await delays("2026-09-18", "2026-09-18")).total).toEqual(tally(1, 0, 0, 1));
     } finally {
       await setDays(before);
     }
