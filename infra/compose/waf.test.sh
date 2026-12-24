@@ -185,6 +185,27 @@ else
   bad "On: caddy did not start"; tail -n 5 "$tmp/err.log"; stop
 fi
 
+# --- a secret in a path (#185): the driver phone's device id, the recipient link's token --------------------------------------
+# The WAF still blocks there, and no log line holds the secret: not Coraza's, not the audit log, not Caddy's own.
+ID=11111111-2222-4333-8444-555555555555
+SECRET_PATHS=("/v1/driver/devices/$ID" "/v1/recipient-links/fake-link-$ID" "/v1/recipient-links/fake-link-$ID/driver" "/fr/d/fake-link-$ID" "/ar/d/fake-link-$ID" "/en/d/fake-link-$ID")
+for m in On DetectionOnly; do
+  if start "$m"; then
+    want=403; [ "$m" = On ] || want=200
+    for p in "${SECRET_PATHS[@]}"; do
+      c=$(code "$(U "$p")"); [ "$c" = 200 ] && ok "$m: ${p%"$ID"*}... passes" || bad "$m: $p gave $c"
+      c=$(code -A sqlmap "$(U "$p")"); [ "$c" = "$want" ] && ok "$m: a scanner on ${p%"$ID"*}... -> $c" || bad "$m: a scanner on $p gave $c"
+      c=$(code "$(U "$p?q=%27%20OR%201%3D1--")"); [ "$c" = "$want" ] && ok "$m: SQL injection on ${p%"$ID"*}... -> $c" || bad "$m: SQLi on $p gave $c"
+    done
+    sleep 1; stop
+    grep -q "$ID" "$tmp/out.log" "$tmp/err.log" && bad "$m: a device id or a link token is in the logs" || ok "$m: no device id and no link token in the logs"
+    if [ "$m" = On ]; then
+      n=$(grep -c 'WAF rule violation detected.*"uri":"[^"]*/\*\*\*' "$tmp/err.log")
+      [ "$n" = 12 ] && ok "On: each blocked request leaves a line, its path masked" || bad "On: $n masked lines for 12 blocked requests"
+    fi
+  else bad "$m (secret paths): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+
 # --- On: an app 404 or 500 is not an audit line (the query string of a normal request must not reach the logs) ----------
 if start On; then
   c=$(code "$(U "/v1/auth/reset?token=fake-reset-token-789&phone=%2B21620123456")"); [ "$c" = 404 ] && ok "On: upstream 404 reaches the client" || bad "On: upstream 404 gave $c"
@@ -258,7 +279,16 @@ if start Off; then
   c=$(live -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(printf 'the sample nonce' | base64)")
   [ "$c" = 101 ] && ok "debug: /v1/live upgrade -> 101" || bad "debug: the /v1/live upgrade gave $c"
   c=$(live); [ "$c" = 200 ] && ok "debug: /v1/live without an upgrade -> 200" || bad "debug: /v1/live gave $c"
+  # Next sends the page's address again in two headers
+  for p in "${SECRET_PATHS[@]}"; do
+    c=$(code -H "Next-Url: $p" -H "Next-Router-State-Tree: %5B%22$ID%22%5D" "$(U "$p")"); [ "$c" = 200 ] || bad "debug: $p gave $c"
+  done
   sleep 0.5; stop
+  n=$(grep -c '"uri":"/[^"]*/\*\*\*' "$tmp/err.log")
+  [ "$n" -ge "${#SECRET_PATHS[@]}" ] && ok "debug: the paths that hold a secret are masked" || bad "debug: $n masked paths, nothing was checked"
+  # the stub sends the path back in its own header, which no real upstream does
+  sed 's/"X-Stub-Path":\["[^"]*"\]//g' "$tmp/err.log" > "$tmp/debug.log"
+  grep -q "$ID" "$tmp/out.log" "$tmp/debug.log" && bad "debug: a device id or a link token is in the logs" || ok "debug: no device id and no link token in the logs"
   if ! grep -q '"uri":"/v1/live"' "$tmp/err.log"; then bad "debug: the /v1/live request is not in the logs, nothing was checked"
   elif grep -q fake-token-789 "$tmp/out.log" "$tmp/err.log"; then bad "debug: the live channel token is in the logs"
   else ok "debug: no live channel token in the logs"; fi

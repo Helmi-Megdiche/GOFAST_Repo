@@ -18,8 +18,14 @@
 	# The Android driver app sends its session token in this header on /v1/live (live.md). Caddy hides Authorization and cookies in its
 	# own logs, not this one: remove it, whatever is logged. Both spellings: the names are case-sensitive here, and reverse_proxy
 	# rewrites the header of an upgrade to the second one. Tested in waf.test.sh.
+	# A secret in a path is masked (#185): the driver phone's device id and the recipient link's token. `request>uri` is in Caddy's own
+	# lines (a 502, debug), `uri` in the line of a request the WAF blocked. Next repeats the page's address in its two headers.
 	log {
 		format filter {
+			request>uri regexp "(/v1/driver/devices/|/v1/recipient-links/|/(?:fr|ar|en)/d/)[^/?#]+" "${1}***"
+			uri regexp "(/v1/driver/devices/|/v1/recipient-links/|/(?:fr|ar|en)/d/)[^/?#]+" "${1}***"
+			request>headers>Next-Url delete
+			request>headers>Next-Router-State-Tree delete
 			request>headers>Sec-Websocket-Protocol delete
 			request>headers>Sec-WebSocket-Protocol delete
 		}
@@ -37,10 +43,14 @@
 # Paranoia level 1, anomaly threshold 5 (the CRS defaults). Order matters: the recommended file sets its own values
 # first, ours come after and win.
 #   Body: SecRequestBodyLimit is 5.5 MiB (5 MiB attachment + multipart overhead); above it the answer is 413.
-#   One route takes more: /v1/order-imports (PRO-02, a 10 MB file), 10.5 MiB. The site imports this snippet twice, with the
-#   same rules: once for that exact path, once for everything else. A ctl:requestBodyLimit rule cannot do it: coraza-caddy
+#   One route takes more: /v1/order-imports (PRO-02, a 10 MB file), 10.5 MiB. The site imports this snippet three times, with the
+#   same rules: for that exact path, for the paths that hold a secret (below), and for everything else. A ctl:requestBodyLimit rule cannot do it: coraza-caddy
 #   keeps the buffer at SecRequestBodyLimit and answers 500.
-#   Arguments: the matcher, then the body limit in bytes.
+#   Arguments: the matcher, the body limit in bytes, what a matched rule logs, the audit engine.
+#   Paths that hold a secret (#185: the driver phone's device id, the recipient link's token): the same rules block the same
+#   requests, but Coraza writes the whole URI in its lines and cannot mask it, so it logs nothing there. What is left of a
+#   blocked request is Caddy's line "WAF rule violation detected", with the path masked (global `log` above).
+#   The two SecDefaultAction and the SecAction 900990 stand for crs-setup.conf.example, which has nothing else and fixes `log`.
 #   JSON and form fields have no separate limit: SecRequestBodyNoFilesLimit is not implemented in Coraza, so the
 #   total is the only one (the API enforces its own body limits).
 #   Audit log: JSON on stdout, only blocked (403, 413) or flagged transactions (a rule matched), never an app 4xx/5xx.
@@ -54,14 +64,16 @@
 		load_owasp_crs
 		directives `
 			Include @coraza.conf-recommended
-			Include @crs-setup.conf.example
+			SecDefaultAction "phase:1,{args[2]},pass"
+			SecDefaultAction "phase:2,{args[2]},pass"
+			SecAction "id:900990,phase:1,pass,t:none,nolog,setvar:tx.crs_setup_version=4250"
 			# CRS 911100 allows only GET HEAD POST OPTIONS by default (crs-setup, rule id 900200). The API contract uses PUT, PATCH
 			# and DELETE (packages/contract/paths); found by the smoke job in blocking mode (SMK-07, SMK-08). TRACE, CONNECT etc. stay blocked.
 			SecAction "id:900200,phase:1,pass,t:none,nolog,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
 			SecRuleEngine {$WAF_ENGINE}
 			SecRequestBodyLimit {args[1]}
 			SecRequestBodyLimitAction Reject
-			SecAuditEngine RelevantOnly
+			SecAuditEngine {args[3]}
 			SecAuditLog /dev/stdout
 			SecAuditLogFormat JSON
 			SecAuditLogParts AHZ
@@ -124,9 +136,11 @@ Disallow: /
 	import {$CADDY_TLS:acme}
 	import {$CADDY_MODE:open}
 	@order_import path /v1/order-imports
-	@not_order_import not path /v1/order-imports
-	import waf @order_import 11010048
-	import waf @not_order_import 5767168
+	@secret_path path /v1/driver/devices/* /v1/recipient-links/* /fr/d/* /ar/d/* /en/d/*
+	@any_other not path /v1/order-imports /v1/driver/devices/* /v1/recipient-links/* /fr/d/* /ar/d/* /en/d/*
+	import waf @order_import 11010048 "log,auditlog" RelevantOnly
+	import waf @secret_path 5767168 "nolog,noauditlog" Off
+	import waf @any_other 5767168 "log,auditlog" RelevantOnly
 
 	handle /v1/live {
 		reverse_proxy ws:4001 {
