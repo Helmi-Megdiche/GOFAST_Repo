@@ -158,7 +158,7 @@ StaffAlertKind:
     (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert
     names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable`
     (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting
-    because the day's sending limit is reached or the provider refuses to send; one alert a day, with no order and no driver).
+    because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).
   enum:
     - missionRefusals
     - ceilingWarn

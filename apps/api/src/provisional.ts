@@ -207,7 +207,8 @@ export const PROVISIONAL = {
   emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3] },
   /**
    * PROVISIONAL (team choice): how long no e-mail is tried after a failure (ms). `refusedMs` when the provider has no quota or refuses the
-   * account; else `firstMs`, doubling with each failure in a row, up to `maxMs`.
+   * account; else `firstMs`, doubling with each failure in a row, up to `maxMs`, where staff are alerted. A code never waits more than
+   * `firstMs`.
    */
   emailPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
   /**

@@ -11,6 +11,8 @@ const NEVER_CONNECTED = new Set([
   "ECONNREFUSED",
   "ENOTFOUND",
   "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
@@ -51,7 +53,8 @@ function refusalOf(status: number, code: string): RefusalReason | null {
     ].includes(code)
   )
     return "refused";
-  return status === 429 || status === 503 ? "busy" : null;
+  // a 503 without Brevo's own code may come from a gateway that had already passed the message on
+  return status === 429 || (status === 503 && code !== "") ? "busy" : null;
 }
 
 /** The e-mails through Brevo's API. Nothing of a message, of the answer's text or of the key is logged. */
@@ -80,8 +83,8 @@ export class BrevoEmailSender extends EmailSender {
       return new Error("e-mail outcome unknown");
     };
     const refused = (reason: RefusalReason) => {
-      // a key a refusal may have used up must not make the next try look sent
-      this.unsure.delete(email.ref);
+      // a key a refusal may have used up must not make the next try look sent; "busy" comes before the key is read
+      if (reason !== "busy") this.unsure.delete(email.ref);
       return new ProviderRefusal(reason);
     };
 
@@ -105,8 +108,7 @@ export class BrevoEmailSender extends EmailSender {
       const { name, cause } = error as Error & { cause?: { code?: unknown } };
       const code = typeof cause?.code === "string" ? cause.code : name;
       this.report(undefined, code);
-      // never connected: a key kept from an earlier try stays good
-      throw NEVER_CONNECTED.has(code) ? new ProviderRefusal("busy") : mayHaveLeft();
+      throw NEVER_CONNECTED.has(code) ? refused("busy") : mayHaveLeft();
     }
     // read in every case, so that the connection is freed; the status says enough when it cannot be
     const answer = await response.text().catch(() => "");

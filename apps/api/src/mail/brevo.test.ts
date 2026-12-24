@@ -134,7 +134,7 @@ describe("R904 CLX4: what an answer means", () => {
     [400, "unauthorized", "refused"],
     [400, "Authentication failed", "refused"],
     [429, undefined, "busy"],
-    [503, undefined, "busy"],
+    [503, "service_unavailable", "busy"],
   ])("%s %s: the provider takes nothing (%s)", async (status, code, reason) => {
     answer = reply(status, { code, message: "x" });
     const error = await failure(sender().send(email));
@@ -154,7 +154,7 @@ describe("R904 CLX4: what an answer means", () => {
     expect(error).not.toBeInstanceOf(MailHeldError);
   });
 
-  it.each([500, 502, 504])("%s: it may have left", async (status) => {
+  it.each([500, 502, 503, 504])("%s: it may have left", async (status) => {
     answer = reply(status, "<html>gateway</html>");
     const error = await failure(sender().send(email));
     expect(error).toBeInstanceOf(Error);
@@ -163,10 +163,7 @@ describe("R904 CLX4: what an answer means", () => {
 
   it("a timeout and a reset may have left", async () => {
     answer = () => undefined;
-    for (const s of [sender(local, 100)]) {
-      const error = await failure(s.send(email));
-      expect(error).not.toBeInstanceOf(NotSentError);
-    }
+    expect(await failure(sender(local, 100).send(email))).not.toBeInstanceOf(NotSentError);
     answer = (res) => res.socket!.destroy();
     expect(await failure(sender().send(email))).not.toBeInstanceOf(NotSentError);
     server.closeAllConnections();
@@ -183,11 +180,14 @@ describe("R904 CLX4: what an answer means", () => {
     expect(error).toMatchObject({ reason: "busy" });
   });
 
-  it.each(["ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"])("%s: busy", async (code) => {
-    const down: typeof fetch = () =>
-      Promise.reject(new TypeError("fetch failed", { cause: { code } }));
-    expect(await failure(sender(down).send(email))).toMatchObject({ reason: "busy" });
-  });
+  it.each(["ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"])(
+    "%s: busy",
+    async (code) => {
+      const down: typeof fetch = () =>
+        Promise.reject(new TypeError("fetch failed", { cause: { code } }));
+      expect(await failure(sender(down).send(email))).toMatchObject({ reason: "busy" });
+    },
+  );
 });
 
 describe("R904 CLX4: never twice (idempotency)", () => {
@@ -239,7 +239,7 @@ describe("R904 CLX4: never twice (idempotency)", () => {
     expect(keys()[1]).toBe(keys()[0]);
   });
 
-  it.each([400, 402, 429])("a definite refusal (%s) forgets the key", async (status) => {
+  it.each([400, 401, 402])("a definite refusal (%s) forgets the key", async (status) => {
     const s = sender();
     answer = reply(500);
     await failure(s.send(email));

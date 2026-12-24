@@ -2316,7 +2316,7 @@
           "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé",
           "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
           "driverUnavailable": "Un livreur signale une indisponibilité",
-          "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou envoi refusé"
+          "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",

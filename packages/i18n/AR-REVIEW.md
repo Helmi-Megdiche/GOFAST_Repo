@@ -4827,7 +4827,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
 | `backoffice.shell.alerts.kind.driverUnavailable` | سائق يُعلن أنه غير متاح | Un livreur signale une indisponibilité | [ ] |
-| `backoffice.shell.alerts.kind.emailsHeld` | رسائل إلكترونية في الانتظار: تم بلوغ الحد اليومي أو رُفض الإرسال | Des e-mails attendent : limite du jour atteinte ou envoi refusé | [ ] |
+| `backoffice.shell.alerts.kind.emailsHeld` | رسائل إلكترونية في الانتظار: تم بلوغ الحد اليومي أو خدمة الإرسال غير متاحة | Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |

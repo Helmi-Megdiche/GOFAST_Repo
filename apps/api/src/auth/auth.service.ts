@@ -31,6 +31,8 @@ export const LIMITS = {
   codeVerifyPerIp: { limit: 30, windowMs: 15 * MIN },
   /** PROVISIONAL (#213): e-mail codes of one person, and to one address whoever asks. */
   emailCodePerPerson: { limit: 10, windowMs: 15 * MIN },
+  /** PROVISIONAL (CLX4): the e-mails of a day are limited, and one person must not use them up. */
+  emailCodePerPersonDay: { limit: 15, windowMs: 24 * 60 * MIN },
   emailCodePerAddress: { limit: 10, windowMs: 15 * MIN },
   /** ADM5: the two public routes of a staff invitation, together. */
   invitationPerIp: { limit: 30, windowMs: 15 * MIN },
@@ -187,6 +189,7 @@ export class AuthService {
     for (const [scope, subject, cfg] of [
       ["code-ip", ipKey(ctx.ip), LIMITS.codeSendPerIp],
       ["email-code-person", actor.userId, LIMITS.emailCodePerPerson],
+      ["email-code-person-day", actor.userId, LIMITS.emailCodePerPersonDay],
       ["email-code-address", email, LIMITS.emailCodePerAddress],
     ] as const) {
       const hit = await this.limit(scope, subject, cfg);

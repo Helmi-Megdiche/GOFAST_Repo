@@ -132,7 +132,7 @@ describe("R904 CLX4: the pause after a failure", () => {
     r.state.at = end - 1;
     r.state.fail = undefined;
     const sent = r.state.sent;
-    expect(await r.send()).toBeInstanceOf(MailHeldError);
+    expect(await r.send("notice")).toBeInstanceOf(MailHeldError);
     expect(r.state.sent).toBe(sent);
     r.state.at = end;
   };
@@ -141,28 +141,68 @@ describe("R904 CLX4: the pause after a failure", () => {
     const r = rig(100);
     for (const seconds of [30, 60, 120, 240, 480, 900, 900]) {
       r.state.fail = seconds % 60 ? new ProviderRefusal("busy") : new Error("timeout");
-      await r.send();
+      await r.send("notice");
       await paused(r, seconds * 1000);
     }
-    expect(await r.send()).toBe("sent");
+    expect(await r.send("notice")).toBe("sent");
     r.state.fail = new Error("timeout");
-    await r.send();
+    await r.send("notice");
     await paused(r, PROVISIONAL.emailPause.firstMs);
   });
 
   it.each(["quota", "refused"] as const)("%s: 5 minutes, and the alert", async (reason) => {
     const r = rig();
     r.state.fail = new ProviderRefusal(reason);
-    await r.send();
+    await r.send("notice");
     expect((await alerts()).map((a) => a.details)).toEqual([{ reason }]);
     await paused(r, 5 * 60_000);
-    expect(await r.send()).toBe("sent");
+    expect(await r.send("notice")).toBe("sent");
+  });
+
+  it("a code waits 30 s at most, its failure makes the pause no longer, and its success ends it", async () => {
+    const r = rig(100);
+    for (const ms of [30_000, 60_000, 0]) {
+      r.state.fail = new Error("timeout");
+      await r.send("notice");
+      r.state.at += ms;
+    }
+    // paused 2 min for the notices
+    expect(await r.send("code")).toBeInstanceOf(MailHeldError);
+    r.state.at += 30_000;
+    expect(await r.send("code")).toBe(r.state.fail);
+    r.state.at += 30_000;
+    r.state.fail = undefined;
+    expect(await r.send("notice")).toBeInstanceOf(MailHeldError);
+    expect(await r.send("code")).toBe("sent");
+    expect(await r.send("notice")).toBe("sent");
+  });
+
+  it("failures of one moment count once", async () => {
+    const r = rig(100);
+    r.state.fail = new Error("timeout");
+    await Promise.all([r.send("notice"), r.send("invitation"), r.send("code")]);
+    await paused(r, 30_000);
+    expect(await r.send("notice")).toBe("sent");
+  });
+
+  it("the longest pause alerts staff once", async () => {
+    const r = rig(100);
+    r.state.fail = new Error("timeout");
+    for (const seconds of [30, 60, 120, 240, 480]) {
+      await r.send("notice");
+      r.state.at += seconds * 1000;
+    }
+    expect(await alerts()).toEqual([]);
+    await r.send("notice");
+    r.state.at += 900_000;
+    await r.send("notice");
+    expect((await alerts()).map((a) => a.details)).toEqual([{ reason: "down" }]);
   });
 
   it("a refused message makes no pause, and the limit none either", async () => {
     const r = rig(1);
     r.state.fail = new NotSentError("x");
-    await r.send();
+    await r.send("notice");
     r.state.fail = undefined;
     expect(await r.send("code")).toBe("sent");
     const s = rig(6);
@@ -176,7 +216,7 @@ describe("R904 CLX4: the pause after a failure", () => {
 });
 
 describe("R904 CLX4: the alert", () => {
-  it("one a Tunis day, for Exploitation", async () => {
+  it("one a Tunis day and reason, for Exploitation", async () => {
     const r = rig(0);
     await r.send();
     await r.send();
@@ -188,15 +228,15 @@ describe("R904 CLX4: the alert", () => {
         recipient_role: "operations",
         entity: "mail",
         details: { reason: "quota" },
-        dedupe_key: "mail:held:2027-01-05",
+        dedupe_key: "mail:held:quota:2027-01-05",
       },
     ]);
     // 23:00 UTC is already the next day in Tunis
     r.state.at = Date.parse("2027-01-05T23:00:00Z");
     await r.send();
     expect((await alerts()).map((a) => a.dedupe_key)).toEqual([
-      "mail:held:2027-01-05",
-      "mail:held:2027-01-06",
+      "mail:held:quota:2027-01-05",
+      "mail:held:quota:2027-01-06",
     ]);
   });
 

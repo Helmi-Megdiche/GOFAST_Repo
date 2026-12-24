@@ -3,7 +3,7 @@
 -- * Past the limit the provider may hold a message in its own queue and give no error: a sign-in code would arrive too late. PROVISIONAL (team
 --   choice): a rolling 24 hours, and a share of the limit per kind, so that a code is the last to wait.
 -- * `core.email_sends` holds no address and no row id: the kind and the time only. The worker alone reads and writes it.
--- * `emailsHeld` joins the alert kinds (the list of 0154, one more): one alert a Tunis day, for Exploitation.
+-- * `emailsHeld` joins the alert kinds (the list of 0154, one more): one alert a Tunis day and reason, for Exploitation.
 -- * A held reminder e-mail (FIN-07) goes back to the queue with its try, and the pass goes on with the SMS only.
 
 do $$
@@ -43,12 +43,12 @@ select set_config('role', 'fastgo_order_writer', true);
 create function core.email_held_alert(p_reason text, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 begin
-  if p_at is null or p_reason is null or p_reason not in ('quota', 'refused') then
+  if p_at is null or p_reason is null or p_reason not in ('quota', 'refused', 'down') then
     raise exception 'the reason or the time is missing' using errcode = 'invalid_parameter_value';
   end if;
   insert into gestion.staff_alerts (kind, rule, recipient_role, entity, details, dedupe_key, created_at)
   values ('emailsHeld', 'R904', 'operations', 'mail', jsonb_build_object('reason', p_reason),
-          'mail:held:' || to_char(p_at at time zone 'Africa/Tunis', 'YYYY-MM-DD'), p_at)
+          'mail:held:' || p_reason || ':' || to_char(p_at at time zone 'Africa/Tunis', 'YYYY-MM-DD'), p_at)
   on conflict do nothing;
 end $$;
 revoke execute on function core.email_held_alert(text, timestamptz) from public;

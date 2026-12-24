@@ -18,6 +18,8 @@ const logger = new Logger("worker");
  */
 export class CappedEmailSender extends EmailSender {
   private pausedUntil = 0;
+  /** A code lives 5 minutes: it waits a shorter pause, and its try tells whether the provider is back. */
+  private codePausedUntil = 0;
   private failures = 0;
 
   constructor(
@@ -31,7 +33,9 @@ export class CappedEmailSender extends EmailSender {
   }
 
   override async send(email: Email): Promise<void> {
-    if (this.now().getTime() < this.pausedUntil) throw new MailHeldError("e-mails paused");
+    const startedAt = this.now().getTime();
+    if (startedAt < (email.kind === "code" ? this.codePausedUntil : this.pausedUntil))
+      throw new MailHeldError("e-mails paused");
     // a claim that fails left nothing either: an error of unknown outcome would give a reminder up for good (FIN-07)
     const id = await this.claim(email.kind).catch((error: unknown) => {
       this.report("claim", error);
@@ -47,20 +51,30 @@ export class CappedEmailSender extends EmailSender {
     } catch (error) {
       // an error of unknown outcome keeps its place: the message may have left
       if (error instanceof NotSentError) await this.release(id);
+      const { firstMs, maxMs, refusedMs } = PROVISIONAL.emailPause;
       if (error instanceof ProviderRefusal && error.reason !== "busy") {
-        this.pause(PROVISIONAL.emailPause.refusedMs);
+        this.pause(refusedMs);
         await this.alert(error.reason);
       } else if (error instanceof ProviderRefusal || !(error instanceof NotSentError)) {
-        const { firstMs, maxMs } = PROVISIONAL.emailPause;
-        this.pause(Math.min(firstMs * 2 ** this.failures++, maxMs));
+        // the failures of one moment, or a code tried during the pause, make it no longer
+        if (startedAt < this.pausedUntil) this.pause(firstMs, true);
+        else {
+          const ms = Math.min(firstMs * 2 ** this.failures++, maxMs);
+          this.pause(ms);
+          if (ms === maxMs) await this.alert("down");
+        }
       }
       throw error;
     }
     this.failures = 0;
+    this.pausedUntil = 0;
+    this.codePausedUntil = 0;
   }
 
-  private pause(ms: number): void {
-    this.pausedUntil = Math.max(this.pausedUntil, this.now().getTime() + ms);
+  private pause(ms: number, codesOnly = false): void {
+    const at = this.now().getTime();
+    this.codePausedUntil = at + Math.min(ms, PROVISIONAL.emailPause.firstMs);
+    if (!codesOnly) this.pausedUntil = Math.max(this.pausedUntil, at + ms);
   }
 
   /** Takes a place under the limit and commits it, or returns nothing when the kind's share is full. */
@@ -96,7 +110,7 @@ export class CappedEmailSender extends EmailSender {
     await this.quietly("release", sql`delete from core.email_sends where id = ${id}`);
   }
 
-  private async alert(reason: "quota" | "refused"): Promise<void> {
+  private async alert(reason: "quota" | "refused" | "down"): Promise<void> {
     await this.quietly(
       "alert",
       sql`select core.email_held_alert(${reason}, ${this.now().toISOString()}::timestamptz)`,

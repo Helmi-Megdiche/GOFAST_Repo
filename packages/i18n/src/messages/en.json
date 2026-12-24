@@ -2316,7 +2316,7 @@
           "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue",
           "vehiclePaperEnding": "A vehicle paper is ending",
           "driverUnavailable": "A driver reports being unavailable",
-          "emailsHeld": "E-mails are waiting: daily limit reached or sending refused"
+          "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
