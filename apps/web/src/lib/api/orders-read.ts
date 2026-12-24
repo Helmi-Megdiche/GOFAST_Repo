@@ -24,7 +24,6 @@ import type {
   RecipientUpdateResult,
 } from "../data/recipient-links";
 import type { OrderRatingView } from "../data/rating";
-import { sessionEpoch } from "../data/session";
 import { NO_DRIVER, type DeliveryDriverView } from "../data/delivery-driver";
 import type { TrackingResult } from "../data/tracking";
 import { NO_CHAT, type OrderChatView, type SendChatResult } from "../data/chat";
@@ -423,8 +422,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
     async listOrders(session, query, options) {
       const period = options?.bounded ? periodOf(query.month, new Date()) : null;
       const range = period ? { from: period.from, to: period.to } : undefined;
-      // The session's epoch: a read that ran across a sign-out may hold the next person's pages.
-      const key = `${sessionEpoch()}|${session.userId}|${range ? `${range.from}|${range.to}` : "all"}`;
+      const key = `${session.userId}|${range ? `${range.from}|${range.to}` : "all"}`;
       if (!cached || cached.key !== key || options?.fresh) {
         const entry = { key, list: listAll(client, undefined, range) };
         cached = entry;

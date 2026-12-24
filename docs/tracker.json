@@ -1445,6 +1445,13 @@
    "prs": [570]
   },
   {
+   "id": "XC12",
+   "group": "clientextras",
+   "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
+   "state": "done",
+   "prs": [576]
+  },
+  {
    "id": "XC9",
    "group": "borest",
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",

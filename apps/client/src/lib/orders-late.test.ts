@@ -47,10 +47,9 @@ describe("APP-05 the list the orders port keeps", () => {
     });
     const orders = createApiOrders(client);
     adoptSession(person("a"));
-    const late = await orders.listOrders(person("a"), QUERY);
-    expect(late.rows.map((row) => row.recipientName)).toContain("B");
+    await expect(orders.listOrders(person("a"), QUERY)).rejects.toThrow();
 
-    // A signs in again: what was read with B's token is asked anew.
+    // A signs in again: nothing was kept, the list is asked anew.
     clearSessionCopy();
     adoptSession(person("a"));
     token = "a";
