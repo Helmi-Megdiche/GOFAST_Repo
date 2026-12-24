@@ -367,7 +367,10 @@ export function movedForm(form: FileForm, lost: FileForm, seen: StaffFile, next:
   const touched = (same: (a: FileForm, b: FileForm) => boolean): boolean =>
     !same(form, before) || !same(lost, before);
   const moved = { ...form };
-  for (const key of ["name", "job", "hiredOn", "leftOn"] as const)
+  // As they are stored: a space typed at the end is no edit.
+  if (!touched((a, b) => nameAsStored(a.name) === nameAsStored(b.name))) moved.name = now.name;
+  if (!touched((a, b) => a.job.trim() === b.job.trim())) moved.job = now.job;
+  for (const key of ["hiredOn", "leftOn"] as const)
     if (!touched((a, b) => a[key] === b[key])) moved[key] = now[key];
   if (!touched((a, b) => a.status === b.status)) moved.status = now.status;
   if (!touched((a, b) => a.account?.id === b.account?.id && a.accountText === b.accountText)) {

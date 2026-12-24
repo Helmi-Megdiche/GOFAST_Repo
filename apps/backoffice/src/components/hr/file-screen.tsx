@@ -236,6 +236,7 @@ function EditForm({
       if (read.status === "unauthorized") return reloadSession();
       if (read.status !== "ok")
         return setUnread(read.status === "notFound" ? "notFound" : "reread");
+      const before = base.current;
       const moved = movedForm(form, lost.current, base.current, read.item);
       lost.current = null;
       base.current = read.item;
@@ -244,7 +245,7 @@ function EditForm({
       made = fileChange(read.item, moved);
       if ("errors" in made) return write.setErrors(made.errors);
       // The lost save was applied: the server holds what the form says.
-      if (made.body === null && JSON.stringify(read.item) !== JSON.stringify(file))
+      if (made.body === null && JSON.stringify(read.item) !== JSON.stringify(before))
         return onSaved();
     }
     if (made.body === null) return setUnchanged(true);
