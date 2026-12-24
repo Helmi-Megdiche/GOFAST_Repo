@@ -3,7 +3,11 @@ import { project } from "./dispatch-map";
 import {
   canReadZones,
   canWriteZones,
+  CAPACITY_MAX,
   createBody,
+  followedLoads,
+  formOf,
+  parseCapacity,
   crossingSides,
   filterZones,
   formatCoordinate,
@@ -35,6 +39,9 @@ const zone = (over: Partial<ZoneOnMap> = {}): ZoneOnMap => ({
   points: SQUARE,
   drivers: 0,
   orders_today: 0,
+  daily_capacity: null,
+  stops_today: 0,
+  load: "none",
   ...over,
 });
 const form: ZoneForm = {
@@ -43,6 +50,7 @@ const form: ZoneForm = {
   name_en: "Medina",
   governorate: "Tunis",
   active: true,
+  capacity: "",
 };
 
 describe("BO-13 DR18 outline checks", () => {
@@ -86,7 +94,14 @@ describe("BO-13 coordinates", () => {
 
 describe("BO-13 DR18 bodies and rights", () => {
   it("creates with every field, names trimmed", () => {
-    expect(createBody({ ...form, name: "  Médina " }, SQUARE)).toEqual({ ...form, points: SQUARE });
+    expect(createBody({ ...form, name: "  Médina " }, SQUARE)).toEqual({
+      name: "Médina",
+      name_ar: form.name_ar,
+      name_en: form.name_en,
+      governorate: form.governorate,
+      active: form.active,
+      points: SQUARE,
+    });
   });
   it("sends only what changed", () => {
     expect(updateBody(zone(), { ...form, name_en: "Old town " })).toEqual({ name_en: "Old town" });
@@ -138,5 +153,39 @@ describe("ADM6 zoneNameTaken names each field", () => {
     expect(takenNames(body("name"))).toEqual(["name"]);
     expect(takenNames(body("points"))).toEqual(["name"]);
     expect(takenNames(undefined)).toEqual(["name"]);
+  });
+});
+
+describe("GES-09 the capacity of a zone", () => {
+  it("reads a whole number from 1 to 10000 in Latin or Arabic digits, empty as none", () => {
+    expect(parseCapacity("  ")).toBeNull();
+    expect(parseCapacity("30")).toBe(30);
+    expect(parseCapacity("٣٠")).toBe(30);
+    expect(parseCapacity("10000")).toBe(CAPACITY_MAX);
+    for (const bad of ["0", "10001", "1,5", "-2", "a"]) expect(parseCapacity(bad)).toBeUndefined();
+  });
+  it("is sent by a change only when it changed", () => {
+    const followed = zone({ daily_capacity: 30 });
+    expect(updateBody(followed, formOf(followed))).toEqual({});
+    expect(updateBody(followed, { ...formOf(followed), capacity: "" })).toEqual({
+      daily_capacity: null,
+    });
+    expect(updateBody(zone(), { ...formOf(zone()), capacity: "12" })).toEqual({
+      daily_capacity: 12,
+    });
+  });
+  it("lists the followed zones, the fullest first", () => {
+    const load = (name: string, daily_capacity: number | null, stops: number) => ({
+      zone_id: name,
+      name,
+      name_ar: name,
+      name_en: name,
+      daily_capacity,
+      stops,
+      load: "ok" as const,
+    });
+    expect(
+      followedLoads([load("A", 30, 3), load("B", null, 9), load("C", 10, 9)]).map((z) => z.name),
+    ).toEqual(["C", "A"]);
   });
 });
