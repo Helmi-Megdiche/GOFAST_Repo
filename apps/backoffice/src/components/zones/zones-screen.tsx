@@ -14,6 +14,7 @@ import {
   emptyForm,
   fetchZonesMap,
   formOf,
+  parseCapacity,
   samePoints,
   updateBody,
   updateZone,
@@ -166,7 +167,8 @@ function Zones({ canWrite }: { canWrite: boolean }) {
       ? d.zone.points
         ? !samePoints(d.corners, d.zone.points)
         : d.corners.length > 0
-      : d.corners.length > 0 || Boolean(d.form.name || d.form.name_ar || d.form.name_en);
+      : d.corners.length > 0 ||
+        Boolean(d.form.name || d.form.name_ar || d.form.name_en || d.form.capacity);
   const closeEdit = () => {
     setLeaving(null);
     setEdit(null);
@@ -381,7 +383,10 @@ function Zones({ canWrite }: { canWrite: boolean }) {
                 taken={taken}
                 onDirty={(form) => {
                   const body = updateBody(selected, { ...form, active: selected.active });
-                  setEdit({ id: selected.id, dirty: Object.keys(body).length > 0 });
+                  // A capacity that is not one is not in the body, and is still typed work.
+                  const dirty =
+                    Object.keys(body).length > 0 || parseCapacity(form.capacity) === undefined;
+                  setEdit({ id: selected.id, dirty });
                 }}
                 onCancel={() => {
                   closeEdit();
