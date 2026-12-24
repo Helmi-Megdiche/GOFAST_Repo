@@ -7601,7 +7601,8 @@
       "label": "Main navigation",
       "missions": "Missions",
       "cash": "Cash",
-      "profile": "Profile"
+      "profile": "Profile",
+      "history": "History"
     },
     "language": {
       "title": "Language",
@@ -8180,6 +8181,64 @@
       "continue": "Continue",
       "startDuty": "Start my shift",
       "link": "Permissions"
+    },
+    "activity": {
+      "back": "Back",
+      "offline": "No network. Check the connection and try again.",
+      "loadError": "Loading failed."
+    },
+    "history": {
+      "title": "My history",
+      "monthLabel": "Month shown",
+      "week": "This week",
+      "courses": "{count, plural, one {<n></n> trip} other {<n></n> trips}}",
+      "success": "<percent></percent> successful",
+      "monthHeading": "Whole month: {month}",
+      "rating": "Rating",
+      "ratingValue": "<value></value>",
+      "noRating": "No rating yet",
+      "onTime": "On time",
+      "noTimed": "No delivery with a promised time",
+      "daysLabel": "Days",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "daySucceeded": "{count, plural, =0 {none successful} one {<n></n> successful} other {<n></n> successful}}",
+      "empty": "No trips this month.",
+      "planning": "See my schedule",
+      "missionsLabel": "Trips of the day",
+      "pickup": "Pickup",
+      "delivery": "Delivery",
+      "succeeded": "Successful",
+      "failed": "Failed",
+      "dayEmpty": "No trips that day.",
+      "dayUnknown": "This day is not in your history.",
+      "backToHistory": "Back to history"
+    },
+    "planning": {
+      "title": "My schedule",
+      "daysLabel": "The next 14 days",
+      "today": "Today",
+      "hours": "<from></from> to <to></to>",
+      "hoursZones": "<from></from> to <to></to>, {zones}",
+      "off": "Day off",
+      "leave": "Leave",
+      "unavailable": "Unavailable",
+      "unplanned": "Hours not given yet",
+      "noHours": "Your hours are not given yet.",
+      "round": "Round {name} at <time></time>, {count, plural, one {<n></n> stop} other {<n></n> stops}}",
+      "declare": "Report unavailability",
+      "saved": "Your unavailable days are saved."
+    },
+    "unavailable": {
+      "title": "Unavailability",
+      "intro": "Tick the days you cannot work. Dispatch is told. Missions you already accepted do not change.",
+      "legend": "Days I cannot work",
+      "save": "Save",
+      "saving": "Sending…",
+      "offline": "No network: nothing is saved. Your choices are kept.",
+      "error": "Saving failed. Your choices are kept.",
+      "outOfRange": "The days have moved on. Check your choices, then save.",
+      "retry": "Try again"
     }
   },
   "pwa": {

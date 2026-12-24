@@ -5196,6 +5196,9 @@ native-speaker review before release (CLAUDE.md).
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
 | `driver.title` | وصّل مع GOFAST. | Livrez avec GOFAST. | [ ] |
+| `driverApp.activity.back` | رجوع | Retour | [ ] |
+| `driverApp.activity.loadError` | تعذّر التحميل. | Le chargement a échoué. | [ ] |
+| `driverApp.activity.offline` | لا توجد شبكة. تحقّق من الاتصال وأعد المحاولة. | Pas de réseau. Vérifiez la connexion et réessayez. | [ ] |
 | `driverApp.alert.accept` | قبول | Accepter | [ ] |
 | `driverApp.alert.back` | رجوع | Retour | [ ] |
 | `driverApp.alert.cash` | المبلغ المطلوب تحصيله | À encaisser | [ ] |
@@ -5485,6 +5488,31 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |
 | `driverApp.handover.waitingReceipt` | سيصلك هنا وصل بمجرد تأكيد التسليم. | Vous recevrez un reçu ici dès que la remise sera confirmée. | [ ] |
 | `driverApp.handover.waitingTitle` | توجّه إلى الصندوق | Présentez-vous à la caisse | [ ] |
+| `driverApp.history.backToHistory` | العودة إلى السجل | Retour à l'historique | [ ] |
+| `driverApp.history.courses` | {count, plural, zero {<n></n> مهمة} one {مهمة واحدة} two {مهمتان} few {<n></n> مهام} many {<n></n> مهمة} other {<n></n> مهمة}} | {count, plural, one {<n></n> course} other {<n></n> courses}} | [ ] |
+| `driverApp.history.dayEmpty` | لا توجد مهام في هذا اليوم. | Aucune course ce jour-là. | [ ] |
+| `driverApp.history.daySucceeded` | {count, plural, =0 {لم تنجح أي مهمة} one {مهمة ناجحة واحدة} two {مهمتان ناجحتان} few {<n></n> مهام ناجحة} many {<n></n> مهمة ناجحة} other {<n></n> مهمة ناجحة}} | {count, plural, =0 {aucune réussie} one {<n></n> réussie} other {<n></n> réussies}} | [ ] |
+| `driverApp.history.dayUnknown` | هذا اليوم غير موجود في سجلك. | Ce jour n'est pas dans votre historique. | [ ] |
+| `driverApp.history.daysLabel` | الأيام | Jours | [ ] |
+| `driverApp.history.delivery` | تسليم | Livraison | [ ] |
+| `driverApp.history.empty` | لا توجد مهام في هذا الشهر. | Aucune course ce mois-ci. | [ ] |
+| `driverApp.history.failed` | فاشلة | Échouée | [ ] |
+| `driverApp.history.missionsLabel` | مهام اليوم | Courses du jour | [ ] |
+| `driverApp.history.monthHeading` | كامل الشهر: {month} | Tout le mois : {month} | [ ] |
+| `driverApp.history.monthLabel` | الشهر المعروض | Mois affiché | [ ] |
+| `driverApp.history.noRating` | لا يوجد تقييم بعد | Pas encore de note | [ ] |
+| `driverApp.history.noTimed` | لا يوجد تسليم بموعد محدد | Aucune livraison avec une heure promise | [ ] |
+| `driverApp.history.onTime` | في الوقت | Dans le délai | [ ] |
+| `driverApp.history.pickup` | استلام | Collecte | [ ] |
+| `driverApp.history.planning` | عرض برنامجي | Voir mon planning | [ ] |
+| `driverApp.history.rating` | التقييم | Note | [ ] |
+| `driverApp.history.ratingValue` | <value></value> | <value></value> | [ ] |
+| `driverApp.history.succeeded` | ناجحة | Réussie | [ ] |
+| `driverApp.history.success` | نسبة النجاح <percent></percent> | <percent></percent> réussies | [ ] |
+| `driverApp.history.title` | سجلي | Mon historique | [ ] |
+| `driverApp.history.today` | اليوم | Aujourd'hui | [ ] |
+| `driverApp.history.week` | هذا الأسبوع | Cette semaine | [ ] |
+| `driverApp.history.yesterday` | أمس | Hier | [ ] |
 | `driverApp.home.activeMission` | لا يمكن الخروج من الخدمة أثناء وجود مهمة جارية. يرجى إنهاؤها أولاً. | Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord. | [ ] |
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
@@ -5637,6 +5665,19 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickupFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.pickupFail.title` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickupFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.planning.daysLabel` | الأيام الأربعة عشر القادمة | Les 14 prochains jours | [ ] |
+| `driverApp.planning.declare` | الإبلاغ عن عدم التوفر | Signaler une indisponibilité | [ ] |
+| `driverApp.planning.hours` | من <from></from> إلى <to></to> | <from></from> à <to></to> | [ ] |
+| `driverApp.planning.hoursZones` | من <from></from> إلى <to></to>، {zones} | <from></from> à <to></to>, {zones} | [ ] |
+| `driverApp.planning.leave` | عطلة | Congé | [ ] |
+| `driverApp.planning.noHours` | لم تُحدَّد أوقات عملك بعد. | Vos horaires ne sont pas encore indiqués. | [ ] |
+| `driverApp.planning.off` | راحة | Repos | [ ] |
+| `driverApp.planning.round` | جولة {name} على الساعة <time></time>، {count, plural, zero {<n></n> محطة} one {محطة واحدة} two {محطتان} few {<n></n> محطات} many {<n></n> محطة} other {<n></n> محطة}} | Tournée {name} à <time></time>, {count, plural, one {<n></n> arrêt} other {<n></n> arrêts}} | [ ] |
+| `driverApp.planning.saved` | تم حفظ أيام عدم توفرك. | Vos indisponibilités sont enregistrées. | [ ] |
+| `driverApp.planning.title` | برنامجي | Mon planning | [ ] |
+| `driverApp.planning.today` | اليوم | Aujourd'hui | [ ] |
+| `driverApp.planning.unavailable` | غير متاح | Indisponible | [ ] |
+| `driverApp.planning.unplanned` | لم تُحدَّد الأوقات بعد | Horaires pas encore indiqués | [ ] |
 | `driverApp.position.approximate` | لا يملك GOFAST سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق. | GOFAST n'a que votre position approximative. Autorisez la position exacte pour que le dispatch vous voie. | [ ] |
 | `driverApp.position.denied` | اسمح لـ GOFAST بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة. | Autorisez la localisation pour GOFAST. Sans elle, le dispatch ne vous voit pas pendant votre service. | [ ] |
 | `driverApp.position.iphoneKeep` | أبقِ GOFAST على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك. | Gardez GOFAST à l'écran. Si vous le quittez, le dispatch ne vous voit plus. | [ ] |
@@ -5690,9 +5731,19 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
 | `driverApp.sound.enable` | تفعيل الصوت | Activer le son | [ ] |
 | `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |
+| `driverApp.tabs.history` | السجل | Historique | [ ] |
 | `driverApp.tabs.label` | التنقل الرئيسي | Navigation principale | [ ] |
 | `driverApp.tabs.missions` | المهام | Missions | [ ] |
 | `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
+| `driverApp.unavailable.error` | تعذّر الحفظ. اختياراتك محفوظة. | L'enregistrement a échoué. Vos choix sont gardés. | [ ] |
+| `driverApp.unavailable.intro` | حدّد الأيام التي لا يمكنك العمل فيها. سيتم إبلاغ المنسق. المهام التي قبلتها لا تتغير. | Cochez les jours où vous ne pouvez pas travailler. Le dispatch est prévenu. Les missions déjà acceptées ne changent pas. | [ ] |
+| `driverApp.unavailable.legend` | الأيام التي لا يمكنني العمل فيها | Jours où je ne peux pas travailler | [ ] |
+| `driverApp.unavailable.offline` | لا توجد شبكة: لم يتم حفظ أي شيء. اختياراتك محفوظة. | Pas de réseau : rien n'est enregistré. Vos choix sont gardés. | [ ] |
+| `driverApp.unavailable.outOfRange` | تقدّمت الأيام. راجع اختياراتك ثم احفظ. | Les jours ont avancé. Vérifiez vos choix puis enregistrez. | [ ] |
+| `driverApp.unavailable.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.unavailable.save` | حفظ | Enregistrer | [ ] |
+| `driverApp.unavailable.saving` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.unavailable.title` | عدم التوفر | Indisponibilité | [ ] |
 | `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
 | `driverApp.unknownDevice.start` | أول تسجيل دخول | Première connexion | [ ] |
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |

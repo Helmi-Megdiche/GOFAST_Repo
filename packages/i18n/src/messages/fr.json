@@ -7601,7 +7601,8 @@
       "label": "Navigation principale",
       "missions": "Missions",
       "cash": "Caisse",
-      "profile": "Profil"
+      "profile": "Profil",
+      "history": "Historique"
     },
     "language": {
       "title": "Langue",
@@ -8180,6 +8181,64 @@
       "continue": "Continuer",
       "startDuty": "Commencer le service",
       "link": "Autorisations"
+    },
+    "activity": {
+      "back": "Retour",
+      "offline": "Pas de réseau. Vérifiez la connexion et réessayez.",
+      "loadError": "Le chargement a échoué."
+    },
+    "history": {
+      "title": "Mon historique",
+      "monthLabel": "Mois affiché",
+      "week": "Cette semaine",
+      "courses": "{count, plural, one {<n></n> course} other {<n></n> courses}}",
+      "success": "<percent></percent> réussies",
+      "monthHeading": "Tout le mois : {month}",
+      "rating": "Note",
+      "ratingValue": "<value></value>",
+      "noRating": "Pas encore de note",
+      "onTime": "Dans le délai",
+      "noTimed": "Aucune livraison avec une heure promise",
+      "daysLabel": "Jours",
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "daySucceeded": "{count, plural, =0 {aucune réussie} one {<n></n> réussie} other {<n></n> réussies}}",
+      "empty": "Aucune course ce mois-ci.",
+      "planning": "Voir mon planning",
+      "missionsLabel": "Courses du jour",
+      "pickup": "Collecte",
+      "delivery": "Livraison",
+      "succeeded": "Réussie",
+      "failed": "Échouée",
+      "dayEmpty": "Aucune course ce jour-là.",
+      "dayUnknown": "Ce jour n'est pas dans votre historique.",
+      "backToHistory": "Retour à l'historique"
+    },
+    "planning": {
+      "title": "Mon planning",
+      "daysLabel": "Les 14 prochains jours",
+      "today": "Aujourd'hui",
+      "hours": "<from></from> à <to></to>",
+      "hoursZones": "<from></from> à <to></to>, {zones}",
+      "off": "Repos",
+      "leave": "Congé",
+      "unavailable": "Indisponible",
+      "unplanned": "Horaires pas encore indiqués",
+      "noHours": "Vos horaires ne sont pas encore indiqués.",
+      "round": "Tournée {name} à <time></time>, {count, plural, one {<n></n> arrêt} other {<n></n> arrêts}}",
+      "declare": "Signaler une indisponibilité",
+      "saved": "Vos indisponibilités sont enregistrées."
+    },
+    "unavailable": {
+      "title": "Indisponibilité",
+      "intro": "Cochez les jours où vous ne pouvez pas travailler. Le dispatch est prévenu. Les missions déjà acceptées ne changent pas.",
+      "legend": "Jours où je ne peux pas travailler",
+      "save": "Enregistrer",
+      "saving": "Envoi en cours…",
+      "offline": "Pas de réseau : rien n'est enregistré. Vos choix sont gardés.",
+      "error": "L'enregistrement a échoué. Vos choix sont gardés.",
+      "outOfRange": "Les jours ont avancé. Vérifiez vos choix puis enregistrez.",
+      "retry": "Réessayer"
     }
   },
   "pwa": {
