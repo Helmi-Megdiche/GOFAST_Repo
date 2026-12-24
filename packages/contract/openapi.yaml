@@ -141,6 +141,8 @@ paths:
     $ref: paths/reports-pdf.yaml
   /v1/indicators:
     $ref: paths/indicators.yaml
+  /v1/indicators/breakdown:
+    $ref: paths/indicators-breakdown.yaml
   /v1/weekly-controls/{week}:
     $ref: paths/weekly-control.yaml
   /v1/weekly-controls/{week}/check:
