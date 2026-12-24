@@ -112,14 +112,17 @@ export async function runInvoiceReminders(
   let emailsHeld = false;
   for (let n = 0; n < BATCH; n++) {
     if (stopping() || !sendingHour(now())) break;
-    const row = await db.withWorker(
-      async (tx) =>
-        (
-          await tx.execute(
-            sql`select * from gestion.invoice_reminder_claim(${at}::timestamptz, ${now().toISOString()}::timestamptz, ${!emailsHeld})`,
-          )
-        ).rows[0] as Claimed | undefined,
-    );
+    const row = await db.withWorker(async (tx) => {
+      // one claim at a time: two passes at once would each skip the rows the other has locked, find nothing and both stop
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended('gestion.invoice_reminder_claim', 0))`,
+      );
+      return (
+        await tx.execute(
+          sql`select * from gestion.invoice_reminder_claim(${at}::timestamptz, ${now().toISOString()}::timestamptz, ${!emailsHeld})`,
+        )
+      ).rows[0] as Claimed | undefined;
+    });
     if (!row) break;
     const about: ReminderAbout = {
       locale: row.locale,
