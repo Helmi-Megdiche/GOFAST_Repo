@@ -135,6 +135,25 @@ test("APP-02 AC05: a pinned saved address starts at step 2, the sender filled", 
   await expect(page).toHaveURL(/\/fr$/);
 });
 
+test("APP-02 AC05: another address typed on home keeps nothing of the recipient before", async ({
+  page,
+}) => {
+  await orderApi(page);
+  await signedIn(page);
+  await open(page);
+  await sender(page);
+  await recipient(page);
+  await onStep(page, "colis", 3);
+  await page.goto("/fr");
+  await page.getByRole("combobox", { name: t.order.recipient.address }).fill("99 avenue Autre");
+  await homeContinue(page).click();
+  await page.waitForURL(/\/commander\/\w+$/);
+  const draft = await page.evaluate(() => JSON.stringify(Object.values(localStorage)));
+  expect(draft).toContain("99 avenue Autre");
+  expect(draft).not.toContain(RECIPIENT);
+  expect(draft).not.toContain(RECIPIENT_PHONE);
+});
+
 test("APP-02 AC05: the departure line opens step 1 with the sender filled", async ({ page }) => {
   const api = await orderApi(page);
   api.book.addresses.push(office({ pin: CENTRE }));
@@ -241,7 +260,7 @@ async function stubContacts(page: Page) {
 const contact = (page: Page, mode: "pick" | "cancel" | "fail") =>
   page.evaluate((value) => void ((window as { __contact?: string }).__contact = value), mode);
 
-test("APP-03 R902: a contact fills the recipient; cancel changes nothing; a failure says so", async ({
+test("APP-03: a contact fills the recipient; cancel changes nothing; a failure says so", async ({
   page,
 }) => {
   await orderApi(page);

@@ -11,6 +11,7 @@ import { orderAccountPort } from "@/lib/data";
 import { getQuote } from "@/lib/data/pricing";
 import { canPayOnAccount, getSession } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
+import { exampleAvailableSlots } from "@/lib/order/example-data";
 import {
   NEW_ATTEMPT_FEE_MILLIMES,
   RETURN_FEE_MILLIMES,
@@ -123,8 +124,10 @@ function Review({
     if (!focusTarget) return;
     const target = document.querySelector<HTMLElement>(focusTarget.selector);
     target?.focus();
-    // In the app the bottom bar covers the page: the group and its error are brought above it.
-    if (app) target?.closest("fieldset")?.scrollIntoView({ block: "center" });
+    // In the app the bottom bar covers the page: the control and its error are brought above it.
+    // The terms box is in the bar itself.
+    if (app && target && target.id !== "order-terms")
+      (target.closest("fieldset") ?? target).scrollIntoView({ block: "center" });
   }, [focusTarget, app]);
   const recalculating = useRef(false);
 
@@ -693,7 +696,25 @@ function Review({
           />
         </div>
       ) : (
-        <Alert tone="error">{t(`errors.${problem.code}` as "errors.network")}</Alert>
+        <Alert tone="error">
+          {t(`errors.${problem.code}` as "errors.network")}
+          {/* The app asks the slot on step 4, not on step 1. It opens on the next slot, in full view:
+              with the past one kept, the step guard would send back to step 1. */}
+          {app && problem.code === "slotPast" ? (
+            <button
+              type="button"
+              onClick={() => {
+                const slot = exampleAvailableSlots(now())[0] ?? null;
+                save((latest) => ({ ...latest, sender: { ...latest.sender, slot } }));
+                goTo("service");
+              }}
+              aria-label={t("editSection", { section: t("pickup") })}
+              className="flex min-h-12 cursor-pointer items-center font-semibold underline"
+            >
+              {t("edit")}
+            </button>
+          ) : null}
+        </Alert>
       )}
 
       {problem?.kind === "unavailable" ? (

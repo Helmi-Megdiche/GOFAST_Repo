@@ -28,8 +28,9 @@ AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23
 - `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.
 - The collection slot starts as the first one and is chosen on step 4 (AC09), which asks a new quote (R207).
 - Entry: `lib/prepare-sender.ts` fills the sender from the profile and the first saved address, so a pinned one opens step 2. `lib/frequent.ts` ranks the saved recipients by their orders of the last 30 days (PROVISIONAL).
-- Contacts: `ContactPickerPlugin.java` opens Android's picker for one number, so no permission (R902).
+- Contacts: `ContactPickerPlugin.java` opens Android's picker for one number, so no permission.
 - The map reads `/tiles/tunisia.pmtiles` from the API's server (`setTilesOrigin`); Caddy allows another origin on that file only.
+- Home is the root: Android Back leaves the app there (`lib/back.ts`).
 - Left to XC12: "Suivre" on home and on the confirmation, and the slip.
 
 ## Tests and CI

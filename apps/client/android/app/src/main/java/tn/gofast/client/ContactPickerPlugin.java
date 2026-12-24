@@ -16,7 +16,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
  * APP-03: the person picks one phone number in the contacts app. Android gives read access to that number only, so no permission is
- * asked (R902). The answer is { name, phone }, or { cancelled: true }.
+ * asked. The answer is { name, phone }, or { cancelled: true }.
  */
 @CapacitorPlugin(name = "ContactPicker")
 public class ContactPickerPlugin extends Plugin {

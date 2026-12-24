@@ -27,6 +27,7 @@ import {
 } from "./order-api";
 
 const t = text("fr");
+const BEFORE_SLOT = new Date(new Date(MORNING).setUTCHours(9, 55, 0, 0));
 
 test("APP-02 AC05: signed out, ordering asks for sign-in and comes back", async ({ page }) => {
   await orderApi(page);
@@ -253,6 +254,43 @@ test("APP-03: every step opens at its top and shows its errors above the bar", a
   await expect(next(page)).toHaveText(submitLabel(12_750));
   await next(page).click();
   await aboveBar(page, "payment-error");
+});
+
+test("APP-03 R607: the freight box and its error come above the bar", async ({ page }) => {
+  await orderApi(page);
+  await signedIn(page);
+  await toReview(page);
+  await main(page).getByRole("radio", { name: t.order.review.payments.cashDelivery.title }).check();
+  await bar(page).getByRole("checkbox").check();
+  // The box starts just under the bar's top edge, where the browser alone would leave it.
+  await page.evaluate(() => {
+    const top = document.querySelector("[data-app-order] .sticky.bottom-0")!;
+    const box = document.querySelector("#order-freight")!;
+    window.scrollBy(0, box.getBoundingClientRect().top - top.getBoundingClientRect().top - 30);
+  });
+  await next(page).click();
+  await expect(page.locator("#order-freight")).toBeFocused();
+  await aboveBar(page);
+});
+
+test("APP-03 R204: a slot that starts during the review leads back to step 4", async ({ page }) => {
+  await orderApi(page);
+  await signedIn(page);
+  // Five minutes before the first slot: the price still holds when the slot starts.
+  await page.clock.setSystemTime(BEFORE_SLOT);
+  await toReview(page);
+  await payAndAccept(page);
+  await page.clock.setSystemTime(BEFORE_SLOT.getTime() + 6 * 60_000);
+  await next(page).click();
+  const alert = bar(page).getByRole("alert");
+  await expect(alert).toContainText(t.order.review.errors.slotPast);
+  await alert.getByRole("button").click();
+  await onStep(page, "service", 4);
+  await expect(main(page).locator('select[name="pickup-slot"] option:checked')).toContainText(
+    "14 h 00",
+  );
+  await next(page).click();
+  await onStep(page, "verification", 5);
 });
 
 // The mock build (the DEV APK): no API call at all.

@@ -133,14 +133,16 @@ function SendCard({
       const suggestion = picked?.text === text ? picked : null;
       const map = suggestion ? await canDrawMap() : false;
       updateDraft((current) => {
-        const address = current.recipient.address;
-        if (!suggestion && typed === address.text) return current;
+        if (typed === current.recipient.address.text) return current;
+        // Another address is another recipient: nothing of the one before may go there.
+        const { recipient } = emptyDraft();
+        const address = recipient.address;
         const next = suggestion
           ? map
             ? withSuggestion(address, suggestion.text, suggestion.pin)
             : withDelegation({ ...address, text: suggestion.text }, suggestion.zoneId ?? "")
           : withDelegation({ ...address, text: typed }, "");
-        return { ...current, recipient: { ...current.recipient, address: next } };
+        return { ...current, recipient: { ...recipient, address: next } };
       });
     }
     void navigate(`/${locale}/commander`);

@@ -122,7 +122,7 @@ function RecipientForm({
     try {
       const contact = await pick();
       if (!contact) return;
-      setValue("name", contact.name, { shouldDirty: true });
+      if (contact.name) setValue("name", contact.name, { shouldDirty: true });
       setValue("phone", normalizePhone(contact.phone) ?? contact.phone, { shouldDirty: true });
       clearErrors(["name", "phone"]);
     } catch {

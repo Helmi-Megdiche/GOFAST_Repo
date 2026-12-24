@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
 import { checkZone } from "../data/zones";
-import { emptyDraft, loadDraft } from "./draft";
+import { emptyDraft, loadDraft, updateDraft } from "./draft";
 import { addressDraftFromSaved, confirmedText, seedFromSavedRecipient } from "./saved";
 
 const T0 = Date.parse("2026-11-04T08:30:00Z");
@@ -37,6 +37,10 @@ describe("saved addresses in the order flow (CMD-02, R201)", () => {
   });
 
   it("'Lui envoyer un colis' fills the recipient of the draft and nothing of the sender", async () => {
+    updateDraft((draft) => ({
+      ...draft,
+      recipient: { ...draft.recipient, name: "Salma K.", instructions: "code 1234" },
+    }));
     await seedFromSavedRecipient({
       id: "rcp-1",
       name: "Karim S.",
@@ -50,6 +54,7 @@ describe("saved addresses in the order flow (CMD-02, R201)", () => {
     expect(draft.recipient).toMatchObject({
       name: "Karim S.",
       phone: "+21622000110",
+      instructions: "",
       smsLanguage: "ar",
       save: false,
       address: { text: "Avenue Habib Bourguiba", confirmed: true, landmark: "2e étage" },

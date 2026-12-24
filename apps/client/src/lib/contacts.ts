@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-/** APP-03: one contact picked from the phone for the recipient. No permission is asked (R902). */
+/** APP-03: one contact picked from the phone for the recipient. No permission is asked. */
 
 type Contact = { name: string; phone: string };
 /** Null: the person cancelled. A rejection: nothing could be read. */
