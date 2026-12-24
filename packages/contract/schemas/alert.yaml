@@ -56,6 +56,9 @@ StaffAlert:
       type: [string, "null"]
       pattern: "^T-[0-9]{4,}$"
       description: The claim of a `claimAnswerLate` alert (R804); null for the other kinds.
+    vehicle_paper:
+      description: The paper of a `vehiclePaperEnding` alert (GES-03); null for the other kinds.
+      oneOf: [{ $ref: "vehicle.yaml#/VehiclePaperAlert" }, { type: "null" }]
     created_at: { type: string, format: date-time }
     state: { $ref: "#/StaffAlertState" }
     handled_at:

@@ -27,7 +27,7 @@ DocumentUploadKind:
 DocumentLinkType:
   type: string
   description: "`customer` is a customer record: a merchant company or a private account."
-  enum: [order, customer, driver]
+  enum: [order, customer, driver, vehicle]
 DocumentLink:
   type: object
   required: [type, id, label]
@@ -38,7 +38,8 @@ DocumentLink:
     label:
       type: string
       description:
-        The tracking number of the order, the name of the customer (of an invoice, its buyer as written) or the name of the driver. Empty when
+        The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the
+        driver of the vehicle, those it has. Empty when
         that name was erased.
 Document:
   type: object
@@ -101,7 +102,7 @@ DocumentInput:
     kind: { $ref: "#/DocumentUploadKind" }
     link_id:
       $ref: "common.yaml#/ResourceId"
-      description: The order, customer record or driver the kind is linked to.
+      description: The order, customer record, driver or vehicle the kind is linked to.
     expires_on:
       type: string
       format: date
@@ -114,7 +115,14 @@ DocumentLinkOption:
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
-    label: { type: string, description: A tracking number or a name. Never a phone number. }
+    label:
+      {
+        type: string,
+        description: A tracking number,
+        a name,
+        or the plate,
+        name and driver of a vehicle. Never a phone number.,
+      }
 DocumentLinkOptionList:
   type: object
   required: [items]

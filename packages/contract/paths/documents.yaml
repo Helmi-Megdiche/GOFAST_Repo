@@ -25,7 +25,7 @@ get:
     pagination.
 
     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its
-    period; the papers of a vehicle are linked to the driver until vehicles have a record.
+    period.
   tags: [documents]
   x-roles: [management, operations, agent, logistics, customer_service, accountant, admin, hr]
   x-replay: none
@@ -56,11 +56,11 @@ get:
         items: { $ref: "../schemas/document.yaml#/DocumentKind" }
     - name: link_type
       in: query
-      description: With `link_id`, keeps the documents of one order, customer or driver. One without the other is 400.
+      description: With `link_id`, keeps the documents of one order, customer, driver or vehicle. One without the other is 400.
       schema: { $ref: "../schemas/document.yaml#/DocumentLinkType" }
     - name: link_id
       in: query
-      description: The id of that order, customer record or driver. Goes with `link_type`.
+      description: The id of that order, customer record, driver or vehicle. Goes with `link_type`.
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
@@ -76,12 +76,12 @@ get:
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
 post:
   operationId: createDocument
-  summary: Add a document to an order, a customer or a driver
+  summary: Add a document to an order, a customer, a driver or a vehicle
   description: >-
     Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service,
     admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a
-    merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a driver, vehicles
-    have no record yet (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
+    merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in
+    service or not (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
     scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`:
     `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
     a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a

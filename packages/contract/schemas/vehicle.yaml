@@ -1,0 +1,148 @@
+# GES-03 (R302, DR19, screen A27): the vehicles and their papers. Names are unique across all schema files.
+VehicleRef:
+  type: object
+  description: A vehicle as named on the page of its driver.
+  required: [id, name, plate]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"], description: As in `Vehicle`. }
+    plate: { type: [string, "null"], description: As in `Vehicle`. }
+VehicleDriver:
+  type: object
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+VehiclePaper:
+  type: string
+  description: "The papers R302 checks: the insurance and the technical inspection (visite)."
+  enum: [insurance, inspection]
+VehiclePapers:
+  type: object
+  required: [insurance, inspection]
+  additionalProperties: false
+  properties:
+    insurance: { $ref: "driver.yaml#/PaperState" }
+    inspection: { $ref: "driver.yaml#/PaperState" }
+VehiclePaperRenewal:
+  type: object
+  description: A paper to renew, already ended or ending within 30 days (GES-03).
+  required: [paper, until, days_left]
+  additionalProperties: false
+  properties:
+    paper: { $ref: "#/VehiclePaper" }
+    until: { type: string, format: date, description: The last valid day. }
+    days_left:
+      type: integer
+      maximum: 30
+      description: Days from today in Africa/Tunis to `until`. 0 means today is the last valid day; below 0, the paper has ended.
+Vehicle:
+  type: object
+  description: >-
+    GES-03. A vehicle of the fleet, a driver's own or GOFAST's (the cahier does not tell them apart). PROVISIONAL: a vehicle has one driver at
+    most, and a driver one vehicle at most. Its kind is shown and never checked against a parcel (G-41).
+  required:
+    [id, name, kind, plate, in_service, driver, insurance_until, inspection_until, papers, renewals]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name:
+      type: [string, "null"]
+      description: The make and model as staff call it, for example `Moto Sym`. Null until typed.
+    kind:
+      description: Null until set, on a vehicle made from the papers a driver had before the vehicles existed.
+      oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
+    plate:
+      type: [string, "null"]
+      description: >-
+        The registration number, in capital letters with single spaces, for example `123 TU 4567`. Null until typed, on a vehicle made by the
+        acceptance of a driver application or from the papers a driver had before the vehicles existed.
+    in_service:
+      type: boolean
+      description: False once taken out of service. It then has no driver and raises no alert.
+    driver:
+      description: Who drives it. Null when nobody does.
+      oneOf: [{ $ref: "#/VehicleDriver" }, { type: "null" }]
+    insurance_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: >-
+        The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date: its driver
+        is refused every assignment (`insuranceExpired`).
+    inspection_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: The last day the technical inspection is valid (R302), same rules as `insurance_until` (`inspectionExpired`).
+    papers: { $ref: "#/VehiclePapers" }
+    renewals:
+      type: array
+      maxItems: 2
+      items: { $ref: "#/VehiclePaperRenewal" }
+      description: The papers to renew, the soonest end first. A paper with no date is not here, `papers` says `missing`.
+VehicleList:
+  type: object
+  required: [items, next_cursor, renewals_total]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Vehicle" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    renewals_total:
+      type: integer
+      minimum: 0
+      description: How many papers are to renew (`VehiclePaperRenewal`) over ALL the vehicles in service, whatever the page and the filter.
+VehicleName:
+  type: string
+  minLength: 1
+  maxLength: 60
+  description: Trimmed.
+VehiclePlate:
+  type: string
+  minLength: 2
+  maxLength: 30
+  description: >-
+    Letters, digits, spaces and dashes, 2 to 20 letters and digits. Stored in capital letters with single spaces. Two vehicles never have the
+    same one, case, spaces and dashes ignored. PROVISIONAL: no Tunisian format is imposed.
+VehicleCreate:
+  type: object
+  required: [kind, plate]
+  additionalProperties: false
+  properties:
+    name: { oneOf: [{ $ref: "#/VehicleName" }, { type: "null" }] }
+    kind: { $ref: "driver.yaml#/VehicleKind" }
+    plate: { $ref: "#/VehiclePlate" }
+    driver_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    insurance_until: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    inspection_until: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+VehicleChange:
+  type: object
+  description: >-
+    Only the fields sent change. At least one is required. Replay by state: sending the values the vehicle already has changes nothing and
+    answers 200.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { oneOf: [{ $ref: "#/VehicleName" }, { type: "null" }] }
+    kind: { $ref: "driver.yaml#/VehicleKind" }
+    plate: { $ref: "#/VehiclePlate" }
+    driver_id:
+      description: Null takes the vehicle from its driver, who is then refused every assignment (R302). A mission already given stays.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    insurance_until: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    inspection_until: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    in_service:
+      type: boolean
+      description: False takes it out of service and from its driver. True puts it back, with no driver unless `driver_id` is sent too.
+VehiclePaperAlert:
+  type: object
+  description: The paper a `vehiclePaperEnding` alert is about, as it was when the alert was raised.
+  required: [vehicle_id, plate, paper, until]
+  additionalProperties: false
+  properties:
+    vehicle_id: { $ref: "common.yaml#/ResourceId" }
+    plate: { type: [string, "null"] }
+    paper: { $ref: "#/VehiclePaper" }
+    until: { type: string, format: date, description: The last valid day. }
