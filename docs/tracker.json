@@ -43,7 +43,7 @@
   "FE-13": {
    "state": "partial",
    "name": "Installable web app (PWA)",
-   "note": "Invoices in the installed app and Web Push (#177) not done"
+   "note": "Invoices in the installed app not done; notifications built (#177), still to try on a real iPhone over HTTPS"
   },
   "CMD-01": {
    "state": "done",

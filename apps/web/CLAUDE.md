@@ -13,6 +13,7 @@ Playwright + axe-core for end-to-end checks. Everything runs on mock data for no
 ```
 apps/web/
 ├─ public/brand/            logo-dark.png (navy backgrounds), logo-light.png (light backgrounds), TEMP app icons (icon-192, icon-512, icon-maskable-512, apple-touch-icon)
+├─ public/sw.js             web push worker (IP02): push and notificationclick only, no fetch handler, no cache
 ├─ public/examples/         bon-de-commande-exemple.pdf (W16 sample slip, marked EXEMPLE, fake data)
 ├─ e2e/                     Playwright tests (ui, routing, public-site, order-flow, auth) + helpers.ts
 ├─ playwright.config.ts     builds and serves the app on :3100 with FG_DEV_UI=1
@@ -34,7 +35,7 @@ apps/web/
    │     │  ├─ connexion, inscription, code, mot-de-passe(/nouveau), google-telephone   W18 to W22, noindex
    │     │     │  └─ dev/ui/page.tsx  component showcase (see below)
    │     ├─ manifest.webmanifest/route.ts   web app manifest of the language (FE-13), static per locale
-   │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), noindex
+   │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), compte/notifications (IP02), noindex
    │     ├─ (pro)/          merchant space chrome, same parts: pro (P01), pro/commandes(/[code]) (C02 and C03 for a company), pro/reclamations, reclamations/nouvelle and reclamations/[ref] (C06, C07 for a company), pro/import (P02, P03), pro/cod and pro/cod/[id] (P04, P05), pro/releves (PRO-05), pro/points (P06), pro/equipe (P07), pro/entreprise (PRO-01, read only), pro/etiquettes (P09), noindex
    │     └─ (cmd)/          order chrome: logo, language, "Enregistrer et quitter", no nav or footer
    │        └─ commander/   entry (first incomplete step), expediteur, destinataire, colis, service,
@@ -53,7 +54,7 @@ apps/web/
       ├─ order/             draft (the one localStorage module), clock, example-data, schemas, steps (guard),
       │                     request, submit (idempotency). Unsourced values: packages/domain/src/order/constants.ts
       ├─ auth/              route guard, in-memory auth flow (safeNext is in packages/domain)
-      ├─ pwa/               manifest builder (pure), standalone detection (installed app or not)
+      ├─ pwa/               manifest builder (pure), standalone detection (installed app or not), web push (push.ts)
       ├─ seo.ts, page.ts    title/description/canonical/hreflang helper, locale + metadata helpers
       ├─ storage.ts         safe localStorage access (missing, full or broken storage never breaks a page)
       └─ the pure rules (phone, digits, tracking code, limits, constants, pricing, slots, proof, split,
@@ -156,7 +157,7 @@ apps/web/
 - The head links come from `generateMetadata` and `generateViewport` of `[locale]/layout.tsx` (manifest, `appleWebApp`, apple-touch-icon, theme-color).
 - `/[locale]/installer` (IP01) shows the iPhone (Safari) and Android (Chrome) steps, both always, server rendered, no detection. C01 shows a banner linking to it (`components/account/install-banner.tsx`), hidden when the page runs installed (`display-mode: standalone` or `navigator.standalone`).
 - The scope is per language: switching language inside the installed app leaves the scope (Chrome shows its bar). `/installer` is linked only from the C01 banner for now.
-- No service worker, on purpose: Chrome on Android 108+ installs from the menu without one. An in-page "Install" button (`beforeinstallprompt`) would need one, so it is not built. Offline mode and Web Push (IP02 notifications) are not built either; important messages still arrive by SMS (R102).
+- Service worker (`public/sw.js`, scope `/`): web push only (IP02, #177), registered from `/compte/notifications` activation, never on public pages; no fetch handler, so no offline mode. Chrome on Android 108+ installs from the menu without one, so there is still no in-page "Install" button. Every end of a session unsubscribes the browser (`lib/data/session.ts`, local only, not awaited); C01 in the installed app posts a kept subscription again and shows the invitation (`push-invite.tsx`). Push is best effort; important messages still arrive by SMS (R102).
 - The app icons in `public/brand/` are TEMP, made from the logo mark, until Helmi sends the real icon. Replace the four files with the same names and sizes.
 
 ## /dev/ui

@@ -13,7 +13,7 @@ import { startWorkerLoops } from "./worker-loops.ts";
 describe("#139: worker passes and the database limits", () => {
   const passWith = async (
     code: string,
-    job: "sms" | "cash" | "offers" | "audit" | "email_code" = "sms",
+    job: "sms" | "cash" | "offers" | "audit" | "email_code" | "push" = "sms",
   ) => {
     const failing = {
       withWorker: () =>
@@ -26,9 +26,14 @@ describe("#139: worker passes and the database limits", () => {
     const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     const loops = startWorkerLoops(
       failing,
-      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
+      {
+        sender: { send: vi.fn() } as never,
+        mailer: { send: vi.fn() },
+        ...(job === "push" ? { push: { send: vi.fn() } } : {}),
+      },
       {
         smsMs: job === "sms" ? 5 : 1_000_000,
+        pushMs: job === "push" ? 5 : 1_000_000,
         emailMs: job === "email_code" ? 5 : 1_000_000,
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
@@ -64,6 +69,12 @@ describe("#139: worker passes and the database limits", () => {
     const lines = await passWith("55P03", "cash");
     expect(lines.length).toBeGreaterThan(0);
     expect(JSON.parse(lines[0]!)).toEqual({ event: "worker_db_limit", job: "cash", code: "55P03" });
+  });
+
+  it("FE-13 the notifications are a loop named `push`, apart from the SMS", async () => {
+    const lines = await passWith("55P03", "push");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.parse(lines[0]!)).toEqual({ event: "worker_db_limit", job: "push", code: "55P03" });
   });
 
   it("R805 the sealing of the audit log is a loop named `audit`: a database limit leaves one line with that job", async () => {

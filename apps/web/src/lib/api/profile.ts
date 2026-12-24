@@ -1,6 +1,6 @@
 import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
-import { clearSessionCopy, getSession, signOut, type Session } from "../data/session";
+import { clearSessionCopy, getSession, isIndividual, signOut } from "../data/session";
 import type {
   CloseOutcome,
   EmailConfirmResult,
@@ -44,10 +44,6 @@ async function write(client: Client, body: MeChange): Promise<ProfileWrite> {
   if (response.status === 403) return { status: "forbidden" };
   return fail(response.status, error);
 }
-
-/** R105: only an individual customer closes an account here (the same test as the mock's closeBlocker). */
-const isIndividual = (session: Session) =>
-  session.kind === "customer" && session.role === null && session.userId === session.accountId;
 
 /**
  * The server says the session is gone (401 on DELETE /v1/me). The person has just confirmed erasing
@@ -165,7 +161,7 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
     closeBlocker: (session) => (isIndividual(session) ? null : "notAllowed"),
 
     /**
-     * R105, DELETE /v1/me. `x-replay: state`: no Idempotency-Key, and a second call answers 401, so this
+     * R105 (only an individual customer closes an account here), DELETE /v1/me. `x-replay: state`: no Idempotency-Key, and a second call answers 401, so this
      * is called once per confirmation and never retried. Only a 204 clears this device (the session as
      * a sign-out does, and the order draft, locked or not: it holds the person's names and phones).
      * Only the individual customer asks: any other session gets `forbidden` and no request leaves.

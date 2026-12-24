@@ -34,6 +34,7 @@ import type { FileStore } from "../files/file-store.ts";
 import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
+import { pushOptions } from "../push/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
@@ -130,6 +131,7 @@ beforeAll(async () => {
     // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
     ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
+    pushOptions(deps),
     driverOptions({
       ...deps,
       now: () => new Date(clock.now),

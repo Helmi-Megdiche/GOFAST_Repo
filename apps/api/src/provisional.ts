@@ -209,5 +209,11 @@ export const PROVISIONAL = {
    */
   invoiceReminderHours: { from: 9, to: 18 },
   /** Session cookie name. */
+  /**
+   * FE-13, PROVISIONAL (cahier silent): the browsers an account keeps for notifications, and how long after its moment a notification is
+   * still worth showing (seconds). "The driver has arrived" hours later would be wrong; "delivered" stays true for a day.
+   */
+  pushMaxSubscriptions: 10,
+  pushLifeSeconds: { departure: 3600, arrived: 3600, delivered: 86_400 },
   cookieName: "session",
 } as const;
