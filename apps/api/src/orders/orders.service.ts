@@ -54,6 +54,7 @@ export type OrderOut = components["schemas"]["Order"];
 export type OrderDetailOut = components["schemas"]["OrderDetail"];
 export type OrderListOut = components["schemas"]["OrderList"];
 export type TrackingOut = components["schemas"]["PublicTracking"];
+export type RecipientDriverOut = components["schemas"]["DeliveryDriver"];
 export type RecipientLinkOut = components["schemas"]["RecipientLink"];
 /** What `core.recipient_link_view` returns: the contract's fields, and for each parcel the sealed code (`sealed`) in place of `delivery_code`. */
 export type RecipientLinkRaw = Omit<RecipientLinkOut, "parcels"> & {
@@ -412,6 +413,7 @@ export interface OrdersPort {
    * SUI-03: ONE transaction: lock the order of the link, read the link, let `decide` check the body (it throws a refusal, which rolls back; it
    * answers what to write), write it, read the link again. Null for an unknown, expired or closed link.
    */
+  recipientDriver(tokenHash: string, at: Date): Promise<RecipientDriverOut | null>;
   recipientLinkUpdate(
     tokenHash: string,
     at: Date,
@@ -1496,6 +1498,17 @@ export class OrdersService {
       throw new ApiError("NOT_FOUND");
     }
     return this.recipientView(raw);
+  }
+
+  /** SUI-06, R406: the driver of the delivery under way. The gate, the 404 and the misses are `recipientLink`'s. */
+  async recipientLinkDriver(token: string, ctx: { ip: string }): Promise<RecipientDriverOut> {
+    const { missKey } = await this.trackingGate(ctx.ip, RECIPIENT_MISS_PREFIX);
+    const found = await this.d.port.recipientDriver(recipientTokenHash(token), this.now());
+    if (!found) {
+      await this.spendMiss(missKey);
+      throw new ApiError("NOT_FOUND");
+    }
+    return found;
   }
 
   /** The contract's RecipientLink from the view and its extra: the codes opened, the failure, the offer (the pure R503 rule) and the choice. */

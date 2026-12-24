@@ -5696,6 +5696,15 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
 | `driverApp.unknownDevice.start` | أول تسجيل دخول | Première connexion | [ ] |
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
+| `driverTracking.destination` | عنوان التسليم | Adresse de livraison | [ ] |
+| `driverTracking.driver` | عامل التوصيل | Livreur | [ ] |
+| `driverTracking.driverPosition` | موقع عامل التوصيل | Position du livreur | [ ] |
+| `driverTracking.mapLabel` | الخريطة: موقع عامل التوصيل | Carte : position du livreur | [ ] |
+| `driverTracking.noPosition` | موقع عامل التوصيل غير متاح حاليًا. | La position du livreur n'est pas disponible pour le moment. | [ ] |
+| `driverTracking.onTheWay` | <name></name>، عامل التوصيل، في الطريق إليك. | <name></name>, votre livreur, est en route. | [ ] |
+| `driverTracking.receivedAt` | تم استلام الموقع في <time></time> | Position reçue à <time></time> | [ ] |
+| `driverTracking.receivedOn` | تم استلام الموقع يوم <time></time> | Position reçue le <time></time> | [ ] |
+| `driverTracking.timeline` | <date></date>. عامل التوصيل: <name></name> | <date></date>. Livreur : <name></name> | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
 | `emailScreen.current` | البريد الحالي: <email></email> | E-mail actuel : <email></email> | [ ] |

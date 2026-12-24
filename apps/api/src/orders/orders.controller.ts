@@ -37,6 +37,7 @@ import {
   type OrderEditOut,
   type OrderOut,
   OrdersService,
+  type RecipientDriverOut,
   type RecipientLinkOut,
   type RecipientLinkUpdateIn,
   type TrackingOut,
@@ -217,6 +218,19 @@ export class OrdersController {
     // SUI-02: the answer holds the delivery codes: never kept by a cache (also set on the refusals, which hold nothing).
     void reply.header("Cache-Control", "no-store");
     return this.orders.recipientLink(token, { ip: req.ip });
+  }
+
+  @Get("recipient-links/:token/driver")
+  @HttpCode(200)
+  @Operation("getRecipientLinkDriver")
+  getRecipientLinkDriver(
+    @Param("token") token: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RecipientDriverOut> {
+    // SUI-06: a live position: never kept by a cache (also set on the refusals).
+    void reply.header("Cache-Control", "no-store");
+    return this.orders.recipientLinkDriver(token, { ip: req.ip });
   }
 
   @Patch("recipient-links/:token")
