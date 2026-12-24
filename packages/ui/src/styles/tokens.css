@@ -75,6 +75,11 @@
   --fg-on-selected: #ffffff;
   --fg-solid: #2a303c; /* disc with white text: avatar, step number (.av.n) */
   --fg-bar: #2a303c; /* bar of a chart or a progress track (.prog.k) */
+  --fg-bar-past: #8a93a3; /* the earlier period beside today's bars */
+
+  /* Which file of the logo shows on a light surface (logo.tsx, on-light). */
+  --fg-logo-navy: block;
+  --fg-logo-white: none;
 
   /* Placeholder map (fg.css .map) and the Google button (fg.css .gg, Google's own colors). */
   --fg-map: #e8ebef;
@@ -150,6 +155,10 @@
     --fg-on-selected: #1b202a;
     --fg-solid: #3b4352;
     --fg-bar: #aeb7c4;
+    --fg-bar-past: #7a8392;
+
+    --fg-logo-navy: none;
+    --fg-logo-white: block;
 
     color-scheme: dark;
   }

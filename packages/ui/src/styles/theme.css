@@ -109,6 +109,7 @@
   --color-on-selected: var(--fg-on-selected);
   --color-solid: var(--fg-solid);
   --color-bar: var(--fg-bar);
+  --color-bar-past: var(--fg-bar-past);
 
   --color-map: var(--fg-map);
   --color-map-road: var(--fg-map-road);

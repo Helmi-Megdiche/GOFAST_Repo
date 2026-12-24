@@ -58,6 +58,7 @@ const MARKS: [string, string[]][] = [
   ["orange-dark", GROUNDS],
   ["accent-on-inverse", ["inverse", "inverse-deep"]],
   ["bar", ["surface", "fill"]],
+  ["bar-past", ["surface"]],
   ["success", ["surface", "fill", "map"]],
   ["warning", ["surface", "fill", "map"]],
   ["danger", ["surface", "fill", "map"]],

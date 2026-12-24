@@ -92,6 +92,7 @@ const SWATCHES = [
   { name: "selected", className: "bg-selected" },
   { name: "solid", className: "bg-solid" },
   { name: "bar", className: "bg-bar" },
+  { name: "bar-past", className: "bg-bar-past" },
 ] as const;
 
 const STATUS_TONE: Record<(typeof data.orders)[number]["status"], BadgeTone> = {

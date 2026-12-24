@@ -17,20 +17,33 @@ export function Logo({
   alt = "GOFAST",
   className,
 }: {
-  /** on-dark: for navy backgrounds (header, footer). on-light: for light backgrounds. */
+  /**
+   * on-dark: for navy backgrounds (header, footer), the white logo in both modes.
+   * on-light: for the page and cards. They turn dark in dark mode (ESP-07), so both files are
+   * there and the tokens show the one that reads; paper (data-theme="light", print) keeps navy.
+   */
   variant?: LogoVariant;
   basePath?: string;
   alt?: string;
   className?: string;
 }) {
-  return (
-    // Plain <img>: packages/ui does not depend on next/image.
+  // Plain <img>: packages/ui does not depend on next/image. The hidden one is not in the
+  // accessibility tree, and lazy keeps the browser from loading it.
+  const image = (file: LogoVariant, extra?: { className: string; loading: "lazy" }) => (
     <img
-      src={`${basePath}/${FILES[variant]}`}
+      src={`${basePath}/${FILES[file]}`}
       width={657}
       height={135}
       alt={alt}
-      className={cn("block h-9 w-auto", className)}
+      loading={extra?.loading}
+      className={cn(extra?.className ?? "block", "h-9 w-auto", className)}
     />
+  );
+  if (variant === "on-dark") return image("on-dark");
+  return (
+    <>
+      {image("on-light", { className: "[display:var(--fg-logo-navy)]", loading: "lazy" })}
+      {image("on-dark", { className: "[display:var(--fg-logo-white)]", loading: "lazy" })}
+    </>
   );
 }
