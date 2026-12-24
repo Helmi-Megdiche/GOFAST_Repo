@@ -288,6 +288,27 @@ describe("ESP-01 R101: adding and changing the e-mail with a code", () => {
     expect((await ask(busy, nextEmail())).statusCode).toBe(429);
     await drain();
   });
+
+  it("CLX4: one person asks for 15 codes a day at most, whatever the address", async () => {
+    const who = await person();
+    const quarter = async () => {
+      const keys = (await redis.keys("*email-code-person*")).filter((k) => !k.includes("-day"));
+      expect(keys).not.toEqual([]);
+      await redis.del(...keys);
+    };
+    const first = nextEmail();
+    expect((await ask(who, first)).statusCode).toBe(202);
+    // refused: too early for the same address. It does not count in the day.
+    for (let i = 0; i < 9; i += 1) expect((await ask(who, first)).statusCode).toBe(429);
+    await quarter();
+    for (let i = 0; i < 9; i += 1) expect((await ask(who, nextEmail())).statusCode).toBe(202);
+    await quarter();
+    for (let i = 0; i < 5; i += 1) expect((await ask(who, nextEmail())).statusCode).toBe(202);
+    const refused = await ask(who, nextEmail());
+    expect(refused.statusCode).toBe(429);
+    expect(Number(refused.headers["retry-after"])).toBeGreaterThan(3600);
+    await drain();
+  });
 });
 
 /** Holds `run` in an open transaction of the app until another call waits on a lock, then commits it. */

@@ -1,6 +1,15 @@
 import { Logger } from "@nestjs/common";
 
-export type Email = { to: string; subject: string; text: string };
+export type Email = {
+  to: string;
+  subject: string;
+  text: string;
+  lang: "fr" | "ar" | "en";
+  /** Which share of the day's limit it may use: a code before an invitation, an invitation before a notice. */
+  kind: "code" | "invitation" | "notice";
+  /** The id of the row that asks for it: what says that two sends are the same message. */
+  ref: string;
+};
 
 export abstract class EmailSender {
   /** Throws `NotSentError` when the message certainly did not leave; any other error means it may have. */

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { MailHeldError } from "../mail/not-sent.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import type { Db } from "./db.ts";
 import { BUSY_CODES, pgCode } from "./retry.ts";
@@ -19,6 +20,10 @@ export type Send = (() => Promise<void>) | null;
  * an order does not last through the send. A database error is logged and counts a try (#188), except a database limit,
  * which stops the pass without counting one. After a send, or the third failed try, the payload is emptied.
  * A pass uses two connections of the pool at once. Returns how many rows were closed.
+ * `send` throwing `MailHeldError` leaves the row as it was (no try counted) and stops the pass.
+ *
+ * With `tryAfterSeconds`, a row is due only when nothing was tried yet or `created_at` + the delay of its next try has passed, and it
+ * closes after as many tries as there are delays. Without it, 3 tries, one a pass.
  *
  * SUI-07: a row WhatsApp is waiting on is not taken. With `afterWhatsapp` (WhatsApp on) a row is taken once WhatsApp failed,
  * once a send was already tried here, or once it is too old for WhatsApp; without it, also a waiting row past its limit
@@ -34,16 +39,24 @@ export async function runOutboxPass<P>(
     warn: (line: string) => void;
     /** SUI-07: WhatsApp is on and goes first. */
     afterWhatsapp?: boolean;
+    /** When each try is due, in seconds since the row was created. */
+    tryAfterSeconds?: readonly number[];
   },
   prepare: (row: OutboxRow<P>) => Promise<Send>,
 ): Promise<number> {
-  const { topics, job, now, warn, afterWhatsapp = false } = options;
+  const { topics, job, now, warn, afterWhatsapp = false, tryAfterSeconds } = options;
+  const maxAttempts = tryAfterSeconds?.length ?? MAX_ATTEMPTS;
   const { validSeconds, marginSeconds } = PROVISIONAL.whatsapp;
   const at = now();
-  const mine = afterWhatsapp
+  const forWhatsapp = afterWhatsapp
     ? sql`(whatsapp_state = 'failed' or (whatsapp_state is null
         and (attempts > 0 or created_at <= ${new Date(at.getTime() - (validSeconds + marginSeconds) * 1000)})))`
     : sql`(whatsapp_state is null or whatsapp_state = 'failed' or whatsapp_until <= ${at})`;
+  // only due rows, so that waiting ones never take the 20 places; a first try is always due (no clock skew with the database)
+  const delays = tryAfterSeconds && sql.raw(`array[${tryAfterSeconds.join(",")}]`);
+  const mine = delays
+    ? sql`${forWhatsapp} and (attempts = 0 or created_at + make_interval(secs => (${delays})[attempts + 1]) <= ${at})`
+    : forWhatsapp;
   // the rows of this pass, listed once: a row queued meanwhile waits for the next pass, a failed one is not tried twice
   const ids = await db.withWorker(async (tx) =>
     (
@@ -80,12 +93,13 @@ export async function runOutboxPass<P>(
         try {
           await send();
           done = true;
-        } catch {
+        } catch (error) {
+          if (error instanceof MailHeldError) return false;
           // the reason is not logged: it could hold a phone, an address or a code
         }
       }
       const attempts = row.attempts + 1;
-      if (done || attempts >= MAX_ATTEMPTS) {
+      if (done || attempts >= maxAttempts) {
         await tx.execute(
           sql`update core.outbox set attempts = ${attempts}, processed_at = ${now()}, payload = '{}'::jsonb where id = ${row.id}`,
         );

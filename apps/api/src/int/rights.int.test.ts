@@ -31,6 +31,8 @@ type Expect = { app: string[]; appCols?: Cols; ro: "no-hash" | "all" | "none"; r
 const REFERENCE: Expect = { app: ["SELECT"], ro: "all", rls: false };
 const OWNED: Expect = { app: ["INSERT", "SELECT", "UPDATE"], ro: "no-hash", rls: true };
 const EXPECTED: Record<string, Expect> = {
+  // CLX4 (0159): the count of the e-mails sent, the worker only: no address, no staff role reads it.
+  "core.email_sends": { app: [], ro: "none", rls: true },
   // LIV-07 (0111) RV-04: the requests for an agent's validation: written and read by definers only, nothing for the app or the read-only login.
   "core.agent_validations": { app: [], ro: "none", rls: true },
   // RA9 (0126): the reweighed prices, read under RLS (the customer and staff, never a driver); the definers of fastgo_order_writer write them.
@@ -427,6 +429,8 @@ const EXPECTED: Record<string, Expect> = {
 // listed gives them nothing.
 type Rights = { t?: string[]; c?: Cols };
 const WORKER: Record<string, Rights> = {
+  // CLX4 (0159): a send takes its place under the daily limit, gives it back, and the old ones are purged.
+  "core.email_sends": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.zones": { t: ["SELECT"] },
   "core.services": { t: ["SELECT"] },
   "core.pricing_settings": { t: ["SELECT"] },
@@ -1287,6 +1291,8 @@ const ORDER_WRITER: Record<string, Rights> = {
         "recipient_role",
         "rule",
       ],
+      // CLX4 (0159): the one alert of held e-mails (the policy takes that kind only).
+      INSERT: ["created_at", "dedupe_key", "details", "entity", "kind", "recipient_role", "rule"],
       UPDATE: ["handled_at", "handled_by"],
     },
   },

@@ -3,6 +3,7 @@ import {
   EXAMPLE_ALTCHA_HMAC_KEY,
   EXAMPLE_S3_SECRET_KEY,
   loadConfig,
+  requireEmail,
   requireBackends,
   requireContact,
   requireScanner,
@@ -317,5 +318,57 @@ describe("ADM5 PUBLIC_BACKOFFICE_URL (the link of the staff invitation)", () => 
 
   it("an empty value, as compose passes an unset variable, is unset", () => {
     expect(loadConfig({ PUBLIC_BACKOFFICE_URL: "" }).publicBackofficeUrl).toBeUndefined();
+  });
+});
+
+describe("CLX4: the e-mail settings", () => {
+  const brevo = {
+    EMAIL_PROVIDER: "brevo",
+    BREVO_API_KEY: "xkeysib-fake-key",
+    EMAIL_FROM_ADDRESS: "envoi@example.tn",
+  };
+
+  it("defaults: the fake sender, GOFAST, 300 a day; an empty string is unset", () => {
+    for (const env of [{}, { EMAIL_PROVIDER: "", BREVO_API_KEY: "", EMAIL_DAILY_LIMIT: "" }]) {
+      const config = loadConfig(env);
+      expect(config.emailProvider).toBe("fake");
+      expect(config.email).toEqual({ fromName: "GOFAST", dailyLimit: 300 });
+      expect(requireEmail(config)).toBeUndefined();
+    }
+  });
+
+  it("requireEmail gives the worker the complete set", () => {
+    const env = { ...brevo, EMAIL_FROM_NAME: "GOFAST Test", EMAIL_DAILY_LIMIT: "50" };
+    expect(requireEmail(loadConfig(env))).toEqual({
+      apiKey: "xkeysib-fake-key",
+      from: { email: "envoi@example.tn", name: "GOFAST Test" },
+      dailyLimit: 50,
+    });
+  });
+
+  it("the api loads with brevo and no key; the worker does not, and is told what is missing", () => {
+    const config = loadConfig({ EMAIL_PROVIDER: "brevo" });
+    expect(() => requireEmail(config)).toThrow(
+      "Missing environment: BREVO_API_KEY, EMAIL_FROM_ADDRESS",
+    );
+  });
+
+  it.each([
+    ["BREVO_API_KEY", "xkeysib secret"],
+    ["BREVO_API_KEY", "xkeysib-secret\n"],
+    ["BREVO_API_KEY", "xkeysib-secret\u0007"],
+    ["EMAIL_FROM_ADDRESS", "secret"],
+    ["EMAIL_FROM_NAME", "secret\r\nBcc: x"],
+    ["EMAIL_FROM_NAME", "s".repeat(71)],
+    ["EMAIL_DAILY_LIMIT", "0"],
+  ])("%s is refused by name, never with its value", (name, value) => {
+    let message = "";
+    try {
+      loadConfig({ ...brevo, [name]: value });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain(name);
+    expect(message).not.toContain("secret");
   });
 });

@@ -71,7 +71,7 @@
   "CMD-06": {
    "state": "done",
    "name": "Tracking number, order slip PDF, SMS and e-mail",
-   "note": "Real e-mail and SMS providers not chosen"
+   "note": "E-mails can leave through Brevo (CLX4); SMS provider not chosen"
   },
   "CMD-07": {
    "state": "done",
@@ -105,7 +105,7 @@
   "ESP-01": {
    "state": "done",
    "name": "Sign-up, sign-in, forgotten password",
-   "note": "The e-mail of an account is added or changed with a code; the e-mail sender is a fake until a provider is chosen"
+   "note": "The e-mail of an account is added or changed with a code; it leaves through Brevo once the server has the key (CLX4)"
   },
   "ESP-02": {
    "state": "done",
@@ -302,7 +302,7 @@
   "FIN-07": {
    "state": "done",
    "name": "Unpaid invoices list, automatic reminders",
-   "note": "Reminders on the due day, +15 and +30 days (level 2), on the fake e-mail and SMS senders"
+   "note": "Reminders on the due day, +15 and +30 days (level 2); e-mails through Brevo once set up (CLX4), SMS on the fake sender"
   },
   "FIN-08": {
    "state": "done",
@@ -1524,10 +1524,10 @@
   {
    "id": "CLX4",
    "group": "clientextras",
-   "title": "Real e-mail sender",
-   "state": "blocked",
-   "prs": [],
-   "note": "Waits on the choice of a provider"
+   "title": "Real e-mail sender: Brevo, counted under its daily limit",
+   "state": "done",
+   "prs": [569],
+   "note": "On once the server has the Brevo key and a verified sender; the fake stays the default"
   },
   {
    "id": "CLX5",

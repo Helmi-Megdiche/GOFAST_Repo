@@ -31,6 +31,8 @@ export const LIMITS = {
   codeVerifyPerIp: { limit: 30, windowMs: 15 * MIN },
   /** PROVISIONAL (#213): e-mail codes of one person, and to one address whoever asks. */
   emailCodePerPerson: { limit: 10, windowMs: 15 * MIN },
+  /** PROVISIONAL (CLX4): the e-mails of a day are limited, and one person must not use them up. */
+  emailCodePerPersonDay: { limit: 15, windowMs: 24 * 60 * MIN },
   emailCodePerAddress: { limit: 10, windowMs: 15 * MIN },
   /** ADM5: the two public routes of a staff invitation, together. */
   invitationPerIp: { limit: 30, windowMs: 15 * MIN },
@@ -183,21 +185,26 @@ export class AuthService {
     ctx: Ctx,
   ): Promise<{ expires_at: string; resend_at: string }> {
     const email = normalizeEmail(body.email);
-    let addressKey = "";
+    const undo: string[] = [];
     for (const [scope, subject, cfg] of [
       ["code-ip", ipKey(ctx.ip), LIMITS.codeSendPerIp],
       ["email-code-person", actor.userId, LIMITS.emailCodePerPerson],
+      ["email-code-person-day", actor.userId, LIMITS.emailCodePerPersonDay],
       ["email-code-address", email, LIMITS.emailCodePerAddress],
     ] as const) {
       const hit = await this.limit(scope, subject, cfg);
-      if (!hit.allowed) throw this.tooMany(hit.retryAfterMs);
-      if (scope === "email-code-address") addressKey = hit.key;
+      if (!hit.allowed) {
+        for (const key of undo) await this.d.limiter.undo(key);
+        throw this.tooMany(hit.retryAfterMs);
+      }
+      if (scope === "email-code-person-day" || scope === "email-code-address") undo.push(hit.key);
     }
     const code = sixDigitCode(CODE_LENGTH);
     const sent = await this.d.checks.send(email, "emailConfirm", code, actor.userId);
     if (!sent.ok) {
-      // Only a code really sent counts against the address: one person cannot use up the owner's sends with refused ones.
-      await this.d.limiter.undo(addressKey);
+      // Only a code really sent counts against the address and the person's day: one person cannot use up the owner's sends with
+      // refused ones, nor lose their day to early resends.
+      for (const key of undo) await this.d.limiter.undo(key);
       throw this.tooMany(sent.retryAfterMs);
     }
     // The e-mail goes through the outbox, in the account's language (R904); the worker sends it and then empties the payload.

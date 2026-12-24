@@ -6,7 +6,7 @@ import { formatMillimes } from "@fastgo/i18n/format";
 import { Db } from "../db/index.ts";
 import { reminderEmail, reminderSms, runInvoiceReminders } from "../invoices/invoice-reminders.ts";
 import { InvoicesRepo } from "../invoices/invoices.repo.ts";
-import { NotSentError } from "../mail/not-sent.ts";
+import { MailHeldError, NotSentError } from "../mail/not-sent.ts";
 import type { Email } from "../mail/sender.ts";
 import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
@@ -203,8 +203,10 @@ describe("FIN-07: the reminder steps", () => {
         const about = { locale, number: inv.number, dueMillimes: 48500, dueOn: DUE, overdue };
         expect(g.sent.sms.find((s) => s[0] === who.phone)![1]).toBe(reminderSms(about));
         const mail = g.sent.mail.find((m) => m.to === who.email)!;
-        expect({ to: mail.to, subject: mail.subject, text: mail.text }).toEqual({
+        expect(mail).toEqual({
           to: who.email,
+          kind: "notice",
+          ref: expect.any(String),
           ...reminderEmail({ ...about, webUrl: URL }),
         });
         expect(mail.text).toContain(`${URL}/${locale}/pro/releves`);
@@ -489,6 +491,36 @@ describe("FIN-07: what holds or ends a reminder", () => {
 });
 
 describe("FIN-07: failures", () => {
+  it("FIN-07 CLX4: held e-mails go back to the queue with their tries, the SMS still leave, and the next pass sends them", async () => {
+    const c = await company();
+    await member(c.id);
+    const inv = await invoice(c);
+    const f = fakes();
+    let asked = 0;
+    f.deps.mailer.send = async () => {
+      asked += 1;
+      throw new MailHeldError("held");
+    };
+    // several passes: a held message never runs out of tries
+    for (let i = 0; i < 4; i += 1) await pass(f, tunis(plus(0), `10:0${i}`));
+    expect([asked, f.sent.sms.length, f.warnings]).toEqual([4, 2, []]);
+    const state = async (channel: string) =>
+      (await messages(inv.id))
+        .filter((m) => m.channel === channel)
+        .map((m) => [m.status, m.attempts]);
+    expect(await state("email")).toEqual([
+      ["queued", 0],
+      ["queued", 0],
+    ]);
+    expect(await state("sms")).toEqual([
+      ["sent", 1],
+      ["sent", 1],
+    ]);
+    const g = fakes();
+    expect(await pass(g, tunis(plus(0), "11:00"))).toBe(2);
+    expect([g.sent.mail.length, g.sent.sms.length]).toEqual([2, 0]);
+  });
+
   it("FIN-07: a sender that fails: one try a pass, failed after three, one warn line with no address and no message", async () => {
     const inv = await invoice(await company());
     const f = fakes(() => true);
@@ -668,6 +700,7 @@ describe("FIN-07: who sees and who writes", () => {
       "select gestion.invoice_reminder_done(gen_random_uuid(), 'sent', null)",
       "select gestion.invoice_reminder_done(gen_random_uuid(), null, now())",
       "select gestion.invoice_reminder_done(gen_random_uuid(), 'other', now())",
+      "select gestion.invoice_reminder_done(gen_random_uuid(), 'held', null)",
     ])
       expect(await codeOf(asApp(db, null, text, [], "fastgo_worker")), text).toBe("22023");
   });

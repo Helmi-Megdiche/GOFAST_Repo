@@ -16,10 +16,11 @@ const templates = {
   en: en.apiEmail.emailCode,
 } as const;
 
-export function codeEmail(locale: string, code: string): Omit<Email, "to"> {
+export function codeEmail(locale: string, code: string): Pick<Email, "subject" | "text" | "lang"> {
   const lang = locale in templates ? (locale as keyof typeof templates) : "fr";
   const t = templates[lang];
   return {
+    lang,
     subject: t.subject,
     text: t.text.replace("{code}", code).replace("{minutes}", String(CODE_VALIDITY_MS / 60_000)),
   };
@@ -54,7 +55,12 @@ export async function runEmailCodes(
     if (!active || !expiresAt || Date.parse(expiresAt) <= now().getTime()) return null;
     return async () => {
       if (!email || !code) throw new Error("incomplete payload");
-      await sender.send({ to: email, ...codeEmail(locale ?? "fr", code) });
+      await sender.send({
+        to: email,
+        kind: "code",
+        ref: row.id,
+        ...codeEmail(locale ?? "fr", code),
+      });
     };
   });
 }

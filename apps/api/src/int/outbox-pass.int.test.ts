@@ -2,9 +2,13 @@ import { randomUUID } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { EMAIL_CODE_TOPIC, runEmailCodes } from "../auth/email-code.ts";
+import { runSmsOutbox, SMS_TOPIC } from "../auth/outbox-worker.ts";
 import { SmsSender } from "../auth/sms.ts";
 import { Db } from "../db/index.ts";
 import { runWeightSms, WEIGHT_SMS_TOPIC } from "../dispatch/weight-sms.ts";
+import { CappedEmailSender } from "../mail/capped.ts";
+import { MailHeldError } from "../mail/not-sent.ts";
+import type { Email } from "../mail/sender.ts";
 import { ORDER_EMAIL_TOPIC, runOrderEmails } from "../orders/order-email.ts";
 import { runRecipientSms } from "../orders/recipient-sms.ts";
 import { runSlotSms, SLOT_SMS_TOPIC } from "../orders/slot-sms.ts";
@@ -30,6 +34,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
+let phones = 1000;
 /** An active customer with an e-mail, an order with a sender and a recipient, and one weighed parcel. */
 async function seed() {
   seq += 1;
@@ -86,9 +91,15 @@ const sms = (onSend: (to: string) => Promise<void>): SmsSender =>
     }
   })();
 const mail = (onSend: (to: string) => Promise<void>) => ({
-  send: (m: { to: string }) => onSend(m.to),
+  send: (m: Email) => onSend(m.to),
 });
 const JOBS: Job[] = [
+  {
+    name: "sign-in code SMS",
+    topic: SMS_TOPIC,
+    payload: () => ({ phone: `+2162044${String((phones += 1))}`, code: "123456", locale: "fr" }),
+    run: (on, warn) => runSmsOutbox(worker, sms(on), undefined, warn),
+  },
   {
     name: "tracking SMS",
     topic: TRACKING_SMS_TOPIC,
@@ -182,6 +193,16 @@ describe.each(JOBS)("R406 R903 GH-335: the outbox pass of the $name", (job) => {
     expect([closed, free]).toEqual([2, [0, 0]]);
   });
 
+  it("R903 CLX4: a transaction a row: a sent row is recorded before the next one leaves", async () => {
+    const ids = await queue(job, 2);
+    const before: boolean[] = [];
+    let sent = 0;
+    await job.run(async () => {
+      if (sent++ === 1) before.push((await state(ids))[0]!.closed);
+    }, silent);
+    expect(before).toEqual([true]);
+  });
+
   it("R903 GH-335: two passes at the same time send each message once", async () => {
     await queue(job, 2);
     const sent: string[] = [];
@@ -217,5 +238,48 @@ describe.each(JOBS)("R406 R903 GH-335: the outbox pass of the $name", (job) => {
       { attempts: 1, closed: true },
       { attempts: 1, closed: true },
     ]);
+  });
+});
+
+describe("CLX4 R904: held e-mails", () => {
+  const job = (name: string) => JOBS.find((j) => j.name === name)!;
+
+  it("CMD-06: a held row keeps its tries, stops the pass, and leaves later", async () => {
+    const ids = await queue(job("order e-mail"), 2);
+    let tried = 0;
+    const closed = await job("order e-mail").run(async () => {
+      tried += 1;
+      throw new MailHeldError("held");
+    }, silent);
+    expect([closed, tried]).toEqual([0, 1]);
+    expect(await state(ids)).toEqual([
+      { attempts: 0, closed: false },
+      { attempts: 0, closed: false },
+    ]);
+    expect(await job("order e-mail").run(async () => undefined, silent)).toBe(2);
+  });
+
+  it("CMD-06: at the limit of the notices the confirmation waits while a code leaves", async () => {
+    const [order] = await queue(job("order e-mail"), 1);
+    const s = await seed();
+    await q("delete from core.outbox where id <> $1", [order]);
+    await q("insert into core.outbox (topic, payload) values ($1, $2)", [
+      EMAIL_CODE_TOPIC,
+      JSON.stringify(job("e-mail code").payload(s)),
+    ]);
+    await q("delete from core.email_sends");
+    await q(
+      "insert into core.email_sends (kind, sent_at) select 'code', now() from generate_series(1, 4)",
+    );
+    const kinds: string[] = [];
+    const capped = new CappedEmailSender(
+      worker,
+      { send: async (m: Email) => void kinds.push(m.kind) },
+      { dailyLimit: 6 },
+    );
+    expect(await runOrderEmails(worker, capped, WEB, undefined, silent)).toBe(0);
+    expect(await runEmailCodes(worker, capped, undefined, silent)).toBe(1);
+    expect(kinds).toEqual(["code"]);
+    expect(await state([order!])).toEqual([{ attempts: 0, closed: false }]);
   });
 });
