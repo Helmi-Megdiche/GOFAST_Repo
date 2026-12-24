@@ -19,6 +19,7 @@ import { seedFromSimulator, type AddressDraft, type DraftQuote } from "@/lib/ord
 import { totalLabel, zoneName } from "@/lib/order/funnel";
 import { parcelWeightsG } from "@/lib/order/schemas";
 
+const ORDER_BUTTON = "simulator-order";
 const TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
 
 /** What is shown under the form. `expired`: the price passed its validity (R205) and was taken off. */
@@ -146,7 +147,11 @@ export function PriceSimulator() {
   useEffect(() => {
     if (!expiresAt) return;
     const timer = setInterval(() => {
-      if (now() >= Date.parse(expiresAt)) setAnswer({ status: "expired" });
+      if (now() < Date.parse(expiresAt)) return;
+      // "Commander" goes away with the price: a keyboard that was on it goes to the button that asks again.
+      if (document.activeElement?.id === ORDER_BUTTON)
+        form.current?.querySelector<HTMLElement>('[type="submit"]')?.focus();
+      setAnswer({ status: "expired" });
     }, 1000);
     return () => clearInterval(timer);
   }, [expiresAt]);
@@ -247,7 +252,7 @@ export function PriceSimulator() {
         {quote ? <Price quote={quote} /> : null}
       </div>
       {quote ? (
-        <Button size="lg" fullWidth onClick={() => order(quote)}>
+        <Button id={ORDER_BUTTON} size="lg" fullWidth onClick={() => order(quote)}>
           {zonesT("inZone.order")}
         </Button>
       ) : null}

@@ -267,12 +267,14 @@ test("FE-10 R205: a price past its validity is taken off and said, and can be as
   await fill(page);
   await submit(page).click();
   await expect(estimate(page)).toBeVisible();
+  await simulator(page).getByRole("button", { name: "Commander" }).focus();
   await page.clock.fastForward("03:00:00");
   await expect(
     simulator(page).getByText("Le prix a expiré, il doit être recalculé."),
   ).toBeVisible();
   await expect(estimate(page)).toHaveCount(0);
   await expect(simulator(page).getByRole("button", { name: "Commander" })).toHaveCount(0);
+  await expect(submit(page)).toBeFocused();
   await submit(page).click();
   await expect(estimate(page)).toBeVisible();
   expect(api.quotes).toHaveLength(2);

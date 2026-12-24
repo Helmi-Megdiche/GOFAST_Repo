@@ -72,7 +72,9 @@ export function ZoneMap({
   const locale = useLocale();
   // undefined: being read; null: cannot be read.
   const [zones, setZones] = useState<ZoneOutline[] | null | undefined>(undefined);
+  // Read again once a catalog that failed is back: the retry of the list is the retry of the map.
   useEffect(() => {
+    if (failed) return;
     let active = true;
     void pricingPort()
       .loadOutlines()
@@ -82,7 +84,7 @@ export function ZoneMap({
     return () => {
       active = false;
     };
-  }, []);
+  }, [failed]);
   const drawing = useMemo(() => (zones && count !== null ? draw(zones) : null), [zones, count]);
 
   if (failed || zones === null || (zones && count !== null && !drawing)) {

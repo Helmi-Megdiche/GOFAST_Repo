@@ -196,9 +196,13 @@ test("FE-10 a catalog that cannot be read: no map to pick from, and the retry br
 }) => {
   const api = await fakeApi(page);
   api.catalog.push({ status: 500, body: apiError(500) });
+  // The outlines fail too, until the retry.
+  const good = api.outlines;
+  api.outlines = { status: 500, body: apiError(500) };
   await page.goto("/fr/zones");
   await expect(main(page).getByText("La carte ne peut pas être affichée.")).toBeVisible();
   await expect(map(page)).toHaveCount(0);
+  api.outlines = good;
   await main(page).getByRole("button", { name: "Réessayer" }).click();
   await expect(map(page)).toBeVisible();
   await expect(zoneButton(page, "La Marsa")).toBeVisible();
