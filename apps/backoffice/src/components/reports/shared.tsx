@@ -143,20 +143,41 @@ export function ReportHeader({
   );
 }
 
+/** Zones or drivers shown before "show all". */
+export const LINES_SHOWN = 10;
+
+// The first cell of a line: the heading of its block once the rows stack.
+export const LINE_CELL =
+  "font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start";
+
+export function ShowAll({ onClick }: { onClick: () => void }) {
+  const t = useTranslations("backoffice.reports");
+  return (
+    <div className="border-t border-line p-3">
+      <Button size="sm" variant="secondary" onClick={onClick}>
+        {t("showAll")}
+      </Button>
+    </div>
+  );
+}
+
 export function ReportCard({
   id,
   title,
+  level: Heading = "h4",
   children,
 }: {
   id: string;
   title: string;
+  /** The heading level of the title on its page. */
+  level?: "h2" | "h4";
   children: ReactNode;
 }) {
   return (
     <Card as="section" flush aria-labelledby={id} className="flex min-w-0 flex-col">
-      <h4 id={id} className="border-b border-line px-5 py-3.5 text-h4 max-sm:px-3">
+      <Heading id={id} className="border-b border-line px-5 py-3.5 text-h4 max-sm:px-3">
         {title}
-      </h4>
+      </Heading>
       {children}
     </Card>
   );

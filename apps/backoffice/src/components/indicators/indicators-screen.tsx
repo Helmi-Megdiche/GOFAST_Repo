@@ -7,11 +7,13 @@ import type { Locale } from "@fastgo/i18n";
 import { Field, PageHeader, Select } from "@fastgo/ui";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
+import { fetchBreakdown, type BreakdownAnswer } from "@/lib/indicators-breakdown";
 import { fetchIndicators, monthChoices, monthFault, type IndicatorsAnswer } from "@/lib/indicators";
 import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { WeeklyControlBanner } from "../weekly-control/banner";
+import { BreakdownView } from "./breakdown-view";
 import { IndicatorsView } from "./indicators-view";
 import { monthName, monthTitle } from "./month-name";
 
@@ -35,6 +37,12 @@ export function IndicatorsScreen() {
         : fetchIndicators(client, month),
     `indicators:${month}`,
   );
+  // Its own read, so the tiles never wait for it. A bad month is said by the first one, and this one asks nothing.
+  const breakdown = useRead<BreakdownAnswer>(
+    (client) =>
+      urlFault ? Promise.resolve({ status: "unavailable" }) : fetchBreakdown(client, month),
+    `indicators-breakdown:${month}`,
+  );
   const fault = urlFault ?? (answer?.status === "badMonth" ? answer.fault : null);
 
   const select = useRef<HTMLSelectElement>(null);
@@ -42,7 +50,8 @@ export function IndicatorsScreen() {
     if (fault) select.current?.focus();
   }, [month, fault]);
 
-  if (answer?.status === "forbidden") return <ForbiddenPage />;
+  if (answer?.status === "forbidden" || breakdown.answer?.status === "forbidden")
+    return <ForbiddenPage />;
   return (
     <>
       <PageHeader
@@ -89,7 +98,20 @@ export function IndicatorsScreen() {
       ) : answer.status !== "ok" ? (
         <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
       ) : (
-        <IndicatorsView indicators={answer.indicators} today={today} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <IndicatorsView indicators={answer.indicators} today={today} />
+          {breakdown.answer === null ? (
+            <Loading>{t("breakdown.loading")}</Loading>
+          ) : breakdown.answer.status !== "ok" ? (
+            <ReadError
+              message={t("breakdown.error")}
+              retry={t("retry")}
+              onRetry={breakdown.reload}
+            />
+          ) : (
+            <BreakdownView breakdown={breakdown.answer.breakdown} today={today} />
+          )}
+        </div>
       )}
     </>
   );
