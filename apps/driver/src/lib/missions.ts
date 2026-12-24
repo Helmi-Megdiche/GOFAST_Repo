@@ -16,8 +16,8 @@ export const MISSION_PLACE: Readonly<Record<MissionStatus, "list" | "alert" | "n
 };
 
 /**
- * AL04 groups: "En cours" is the first running mission, "Ensuite" the others in the order they were offered.
- * A mission already `arrived` goes first (the driver is there), then `accepted` ones by offer time.
+ * AL04 groups: "En cours" is the first running mission, "Ensuite" the others. A mission already `arrived` goes first (the driver is
+ * there). Then the missions of a round, in the order the dispatcher set (BO-15), then the others in the order they were offered.
  */
 export function groupMissions(missions: readonly Mission[]): {
   current: Mission | null;
@@ -26,10 +26,25 @@ export function groupMissions(missions: readonly Mission[]): {
   const running = missions.filter(
     (m) => MISSION_PLACE[m.status] === "list" && MISSION_ACTIVE.includes(m.status),
   );
-  const rank = (m: Mission) => (m.status === "arrived" ? 0 : 1);
+  // Several rounds: each stays together, the one whose work was offered first leads.
+  const roundStart = new Map<string, number>();
+  for (const m of running)
+    if (m.round)
+      roundStart.set(
+        m.round.roundId,
+        Math.min(roundStart.get(m.round.roundId) ?? Infinity, Date.parse(m.offeredAt)),
+      );
+  const rank = (m: Mission) => (m.status === "arrived" ? 0 : m.round ? 1 : 2);
+  const inRounds = (a: Mission, b: Mission) =>
+    a.round && b.round
+      ? roundStart.get(a.round.roundId)! - roundStart.get(b.round.roundId)! ||
+        a.round.roundId.localeCompare(b.round.roundId) ||
+        a.round.position - b.round.position
+      : 0;
   const sorted = [...running].sort(
     (a, b) =>
       rank(a) - rank(b) ||
+      inRounds(a, b) ||
       Date.parse(a.offeredAt) - Date.parse(b.offeredAt) ||
       a.id.localeCompare(b.id),
   );

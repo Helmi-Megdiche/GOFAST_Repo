@@ -51,6 +51,24 @@ describe("AL04 groups (RV-14)", () => {
     expect(next).toEqual([]);
   });
 
+  it("BO-15 A07: the missions of a round follow the round, after an arrived one and before the others", () => {
+    const inRound = (id: string, position: number, status: MissionStatus = "accepted") => ({
+      ...make(id, status, "2026-12-09T09:00:00Z"),
+      round: { roundId: "r1", name: "Lac", position, stopCount: 8 },
+    });
+    const alone = make("alone", "accepted", "2026-12-09T07:00:00Z");
+    const ids = (list: Mission[]) => {
+      const { current, next } = groupMissions(list);
+      return [current!, ...next].map((m) => m.id);
+    };
+    expect(ids([alone, inRound("third", 3), inRound("first", 1)])).toEqual([
+      "first",
+      "third",
+      "alone",
+    ]);
+    expect(ids([inRound("first", 1), inRound("there", 5, "arrived")])).toEqual(["there", "first"]);
+  });
+
   it("does not change its input", () => {
     const input = [
       make("b", "accepted", "2026-12-09T09:00:00Z"),
