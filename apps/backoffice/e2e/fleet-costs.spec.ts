@@ -297,72 +297,60 @@ test("GES-07 A27 expenses: the filters live in the address, the total and count 
   await expect(rows(page)).toHaveCount(3);
 });
 
-/** Holds every page change until `free` is called: two filters are then surely changed before the address follows the first. */
-async function slowAddress(page: Page) {
-  let free = () => {};
-  const held = new Promise<void>((done) => (free = done));
-  let waiting = 0;
+/** The server never answers a page change, and a reload would be seen: filters must need neither. */
+async function noPageChange(page: Page) {
   await page.route(
     (url) => url.searchParams.has("_rsc"),
-    async (route) => {
-      waiting += 1;
-      await held;
-      await route.continue().catch(() => {}); // the browser may have dropped it for a newer one
-    },
+    () => {}, // left without an answer
   );
-  return { free, waiting: () => waiting };
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  return () => page.evaluate(() => "sameDocument" in window);
 }
 
-test("GES-07 A27 a second filter changed before the address follows keeps the first one", async ({
+test("GES-07 A27 expenses: filters picked quickly one after the other are all kept", async ({
   page,
 }) => {
   await open(page, "operations", "/fr/flotte?vue=depenses");
   await expect(rows(page)).toHaveCount(3);
-  const address = await slowAddress(page);
+  const sameDocument = await noPageChange(page);
   await main(page).getByLabel("Catégorie").selectOption("maintenance");
-  await expect.poll(address.waiting).toBeGreaterThan(0);
-  await expect(main(page).getByLabel("Catégorie")).toHaveValue("maintenance"); // shown at once
   await main(page).getByLabel("Véhicule", { exact: true }).selectOption(V_MEHDI);
   await main(page).getByRole("checkbox", { name: "Sans justificatif seulement" }).click();
-  address.free();
-  await expect(page).toHaveURL(/vehicule=.*&categorie=maintenance.*justificatif=manquant/);
+  await expect(page).toHaveURL(/vehicule=.*&categorie=maintenance&justificatif=manquant/);
   await expect(main(page).getByLabel("Catégorie")).toHaveValue("maintenance");
   await expect(main(page).getByLabel("Véhicule", { exact: true })).toHaveValue(V_MEHDI);
   await expect(rows(page)).toHaveCount(1);
-  // Nothing is left pending: the screen follows the address again.
   await button(page, "Effacer les filtres").click();
-  await expect(page).not.toHaveURL(/categorie/);
+  await expect(rows(page)).toHaveCount(3);
   await page.goBack();
   await expect(main(page).getByLabel("Catégorie")).toHaveValue("maintenance");
   await expect(rows(page)).toHaveCount(1);
+  expect(await sameDocument()).toBe(true);
 });
 
-test("GES-07 A27 equipment: a second filter changed before the address follows keeps the first one", async ({
+test("GES-07 A27 equipment: filters picked quickly one after the other are all kept", async ({
   page,
 }) => {
   await open(page, "logistics", "/fr/flotte?vue=materiel");
   await expect(rows(page).first()).toBeVisible();
-  const equipment = await slowAddress(page);
+  const sameDocument = await noPageChange(page);
   await main(page).getByLabel("État").selectOption("toRepair");
-  await expect.poll(equipment.waiting).toBeGreaterThan(0);
   await main(page).getByLabel("Détenu par le véhicule").selectOption(V_MEHDI);
-  equipment.free();
-  await expect(page).toHaveURL(/vehicule=/);
-  await expect(page).toHaveURL(/etat=toRepair/);
+  await main(page).getByLabel("Nom ou référence").fill("zzz");
+  await expect(page).toHaveURL(/etat=toRepair&vehicule=.*&q=zzz/);
+  expect(await sameDocument()).toBe(true);
 });
 
-test("GES-07 A27 maintenance: a vehicle picked before the address follows keeps the view", async ({
+test("GES-07 A27 maintenance: a vehicle picked right after the view keeps the view", async ({
   page,
 }) => {
   await open(page, "logistics", "/fr/flotte?vue=entretiens");
   await expect(rows(page).first()).toBeVisible();
-  const address = await slowAddress(page);
+  const sameDocument = await noPageChange(page);
   await button(page, "Faits").click();
-  await expect.poll(address.waiting).toBeGreaterThan(0);
   await main(page).getByLabel("Véhicule", { exact: true }).selectOption(V_MEHDI);
-  address.free();
-  await expect(page).toHaveURL(/vehicule=/);
-  await expect(page).toHaveURL(/etat=faits/);
+  await expect(page).toHaveURL(/etat=faits&vehicule=/);
+  expect(await sameDocument()).toBe(true);
 });
 
 async function fillFuel(page: Page) {
