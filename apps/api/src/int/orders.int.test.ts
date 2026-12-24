@@ -298,6 +298,7 @@ describe("definer functions", () => {
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
       "answer_weight_price", // RA9 (0126): the merchant's answer
+      "api_keys_of", // XA3 (0151)
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_promo_code", // CMD-10 (0131)
@@ -335,6 +336,7 @@ describe("definer functions", () => {
       "contact_order_id",
       "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
+      "create_api_key", // XA3 (0151)
       "create_claim",
       "create_claim_staff", // BO-12 (0088)
       "create_claim_upload", // GH-413 (0110)
@@ -484,6 +486,7 @@ describe("definer functions", () => {
       "parcel_tab_counts",
       "parcel_tab_members",
       "parcel_weight_price_moved", // RA9 (0126): a trigger
+      "partner_key_actor", // XA3 (0151)
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
@@ -521,6 +524,7 @@ describe("definer functions", () => {
       "record_order_created",
       "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
+      "record_test_order", // XA3 (0151)
       "recurring_audit", // GES-09 (0146)
       "recurring_average", // GES-09 (0146)
       "recurring_check_companies", // GES-09 (0146)
@@ -548,6 +552,8 @@ describe("definer functions", () => {
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "results_report_missions", // XB12 (0144): as delays_report
       "results_report_orders",
+      "revoke_api_key", // XA3 (0151)
+      "revoke_member_api_keys", // XA3 (0151)
       "round_assign_lock", // BO-15 A07 (0138): the ordered rounds
       "round_audit", // BO-15 A07 (0138): the ordered rounds
       "round_busy", // BO-15 A07 (0138): the ordered rounds
@@ -818,6 +824,26 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_invoice_writer",
           app: !["contract_actor", "orders_promo"].includes(f.proname),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // XA3 (0151, PRO-07): the API keys and the test orders belong to fastgo_account_writer; the app calls all but the trigger.
+      if (
+        [
+          "api_keys_of",
+          "create_api_key",
+          "partner_key_actor",
+          "record_test_order",
+          "revoke_api_key",
+          "revoke_member_api_keys",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: f.proname !== "revoke_member_api_keys",
           ro: false,
           worker: false,
         });
