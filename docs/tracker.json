@@ -1357,9 +1357,11 @@
    "id": "CLX6",
    "group": "clientextras",
    "title": "Notifications in the installed app",
-   "state": "blocked",
-   "prs": [],
-   "note": "Launch or later: waits on a decision (#177)"
+   "state": "done",
+   "prs": [
+    530
+   ],
+   "note": "Off until the server has its keys; a real iPhone and Android phone still to try over HTTPS"
   },
   {
    "id": "CLX7",
