@@ -31,7 +31,7 @@ import { AddStops } from "./add-stops";
 import { useStopRefusal } from "./stop-refusal";
 
 /** Refusals after which what is on screen is wrong: the editor closes and the round is read again. */
-const STALE: RoundRefusal[] = ["roundChanged", "roundOver", "notFound"];
+const STALE: RoundRefusal[] = ["roundChanged", "roundOver", "stopStarted", "notFound"];
 
 type Draft = { name: string; date: string; time: string; stops: EditorStop[] };
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Card, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Button, Card, Ltr } from "@fastgo/ui";
 import { fetchQueue, type QueueItem } from "@/lib/dispatch";
 import { fetchMap, fetchZones } from "@/lib/dispatch-map";
 import {
@@ -64,7 +64,12 @@ export function AddStops({
   };
 
   const known = zones.answer?.status === "ok" ? zones.answer.zones : [];
-  const waiting = [...(page?.items ?? []), ...(more?.items ?? [])]
+  const items = [...(page?.items ?? []), ...(more?.items ?? [])];
+  // A06: the driver of the pickup who still has the parcels.
+  const holders = new Map(
+    items.flatMap((item) => (item.held_by ? [[stopKey(item), item.held_by.name] as const] : [])),
+  );
+  const waiting = items
     .filter((item) => !item.round || item.round.id === round?.id)
     .filter((item) => !listed.has(stopKey(item)))
     .map((item) => fromQueueItem(item, known));
@@ -100,7 +105,7 @@ export function AddStops({
       ) : waiting.length === 0 && !next ? (
         <p className="text-sm text-muted">{t("noneWaiting")}</p>
       ) : (
-        <Choices stops={waiting} disabled={full} onAdd={onAdd} />
+        <Choices stops={waiting} holders={holders} disabled={full} onAdd={onAdd} />
       )}
       {failed ? <Alert tone="error">{t("queueError")}</Alert> : null}
       {next ? (
@@ -114,14 +119,17 @@ export function AddStops({
 
 function Choices({
   stops,
+  holders,
   disabled,
   onAdd,
 }: {
   stops: EditorStop[];
+  holders?: ReadonlyMap<string, string>;
   disabled: boolean;
   onAdd: (stop: EditorStop) => void;
 }) {
   const t = useTranslations("backoffice.rounds.editor");
+  const queue = useTranslations("backoffice.dispatch.queue");
   return (
     <ul className="flex flex-col divide-y divide-line">
       {stops.map((stop) => (
@@ -133,6 +141,11 @@ function Choices({
                 code: () => <Ltr mono>{stop.tracking_number}</Ltr>,
               })}
             </span>
+            {holders?.has(stopKey(stop)) ? (
+              <Badge tone="info" className="self-start whitespace-normal">
+                {queue("heldBy", { name: `\u2068${holders.get(stopKey(stop))}\u2069` })}
+              </Badge>
+            ) : null}
           </div>
           <Button
             variant="secondary"

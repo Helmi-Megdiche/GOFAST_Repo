@@ -20,7 +20,7 @@ import {
   type RoundsView,
 } from "@/lib/rounds";
 import { ConfirmDialog } from "../confirm-dialog";
-import { DateOnly } from "../format";
+import { DateOnly, DateTime } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
@@ -262,6 +262,8 @@ function Detail({
   if (!round) return <ReadError message={d("error")} retry={t("retry")} onRetry={reload} />;
 
   const waiting = round.stops.some((s) => s.state === "waiting");
+  // A round is given on its own day only: before it, a sentence says when.
+  const early = tunisDay(round.start_at) > todayTunis();
   const given = round.stops.some((s) => s.state !== "waiting" && s.state !== "gone");
   const write = canAct && round.editable;
 
@@ -290,7 +292,14 @@ function Detail({
       <RoundStops round={round} />
       {write ? (
         <div className="flex flex-col gap-2">
-          {waiting ? (
+          {waiting && early ? (
+            <p className="text-sm text-muted">
+              {d.rich("giveFrom", {
+                date: () => <DateTime value={round.start_at} style="date" />,
+              })}
+            </p>
+          ) : null}
+          {waiting && !early ? (
             <Button
               onClick={() => {
                 onNotice(null);

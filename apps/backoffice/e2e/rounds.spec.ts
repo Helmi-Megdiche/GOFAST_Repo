@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me, type Call } from "./helpers";
 import {
@@ -12,7 +12,9 @@ import {
   R_MARSA,
   ZONES,
   refusal,
+  stop,
   summary,
+  ITEM_FREE,
 } from "./rounds-fixtures";
 
 // BO-15 A07 DR07 DR08: the rounds of a day, their stops, the editor and the give dialog, against a faked /v1 typed on the contract.
@@ -26,7 +28,9 @@ type Over = {
   write?: (call: Call) => { status: number; body?: unknown } | undefined;
 };
 
-const setup = (page: Page, over: Over = {}) => {
+const setup = async (page: Page, over: Over = {}) => {
+  // "Today" is the day of the fixtures (RV-08): a round of a later day has no "give" button.
+  await page.clock.setFixedTime(`${DAY}T10:00:00Z`);
   const rounds: Rounds = over.rounds ?? { [R_LAC]: LAC, [R_MARSA]: MARSA };
   return fakeApi(page, {
     me: me(over.role ?? "logistics"),
@@ -58,6 +62,34 @@ const writes = (api: Awaited<ReturnType<typeof fakeApi>>) =>
 const panel = (page: Page) => page.getByRole("region", { name: /Arrêts de la tournée/ });
 const notice = (page: Page) => page.locator('main [aria-live="polite"]').first();
 const stopNames = (page: Page) => page.locator("ol li span.text-muted");
+
+/** A faked /v1/live: `changed` says a mission moved, so the screen reads the round again. */
+async function fakeLive(page: Page) {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const send = (frame: unknown) => sockets[sockets.length - 1]!.send(JSON.stringify(frame));
+  const at = `${DAY}T10:00:00Z`;
+  return {
+    ready: async () => {
+      await expect.poll(() => sockets.length).toBeGreaterThan(0);
+      send({ type: "ready", at, heartbeat_seconds: 25 });
+    },
+    changed: () =>
+      send({
+        type: "event",
+        id: "00000000-0000-4000-a000-000000000001",
+        name: "mission.status",
+        at,
+        data: {},
+      }),
+  };
+}
+/** MARSA after a colleague added a stop. */
+const MARSA_CHANGED = { ...MARSA, revision: 2, stops: [...MARSA.stops, stop(8)] };
+const readsOf = (api: Awaited<ReturnType<typeof fakeApi>>, id: string) =>
+  api.calls.filter((c) => c.method === "GET" && c.path === `/v1/rounds/${id}`).length;
 
 for (const locale of ["fr", "ar"] as const) {
   for (const viewport of VIEWPORTS) {
@@ -261,6 +293,106 @@ test("BO-15 A07 DR08 BO-07 gives the round to a driver: who can, the body and th
   expect(second!.headers["idempotency-key"]).toBe(first!.headers["idempotency-key"]);
 });
 
+test("BO-15 A07 RV-39 a lost give is sent again as it was, after a live change and a closed dialog", async ({
+  page,
+}) => {
+  let n = 0;
+  const rounds: Rounds = { [R_MARSA]: MARSA };
+  const live = await fakeLive(page);
+  const api = await setup(page, {
+    rounds,
+    write: () => (n++ < 2 ? { status: 500, body: {} } : refusal(409, "round", "roundChanged")),
+  });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await live.ready();
+  await page.getByRole("button", { name: fr.detail.give }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio").check();
+  await dialog.getByRole("button", { name: /^Donner à/ }).click();
+  await expect(dialog).toContainText(fr.refusals.unavailable);
+  rounds[R_MARSA] = MARSA_CHANGED;
+  const before = readsOf(api, R_MARSA);
+  live.changed();
+  await expect.poll(() => readsOf(api, R_MARSA)).toBeGreaterThan(before);
+  await expect(page.getByText("Client 8")).toBeVisible();
+  await expect(dialog.getByRole("radio")).toBeDisabled();
+  await dialog.getByRole("button", { name: fr.give.resend }).click();
+  await expect.poll(() => writes(api).length).toBe(2);
+  await dialog.getByRole("button", { name: fr.give.cancel }).click();
+  await page.getByRole("button", { name: fr.detail.give }).click();
+  await expect(dialog).toContainText(fr.refusals.unavailable);
+  await expect(dialog.getByRole("radio")).toBeChecked();
+  await expect(dialog.getByRole("radio")).toBeDisabled();
+  await dialog.getByRole("button", { name: fr.give.resend }).click();
+  await expect(notice(page)).toContainText(fr.refusals.roundChanged);
+  const sent = writes(api);
+  expect(sent).toHaveLength(3);
+  for (const again of sent.slice(1)) {
+    expect(again.body).toEqual({ driver_id: DRV_SAMI, revision: 1 });
+    expect(again.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
+  }
+});
+
+test("BO-15 A07 a round changed while the dialog is open is given with the revision that was shown", async ({
+  page,
+}) => {
+  const rounds: Rounds = { [R_MARSA]: MARSA };
+  const live = await fakeLive(page);
+  const api = await setup(page, { rounds, write: () => refusal(409, "round", "roundChanged") });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await live.ready();
+  await page.getByRole("button", { name: fr.detail.give }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio").check();
+  rounds[R_MARSA] = MARSA_CHANGED;
+  const before = readsOf(api, R_MARSA);
+  live.changed();
+  await expect.poll(() => readsOf(api, R_MARSA)).toBeGreaterThan(before);
+  await expect(page.getByText("Client 8")).toBeVisible();
+  await dialog.getByRole("button", { name: /^Donner à/ }).click();
+  await expect(notice(page)).toContainText(fr.refusals.roundChanged);
+  expect(writes(api).map((c) => c.body)).toEqual([{ driver_id: DRV_SAMI, revision: 1 }]);
+});
+
+test("BO-15 A07 a round of a later day has no give button and says when it can be given", async ({
+  page,
+}) => {
+  await setup(page, { rounds: { [R_MARSA]: { ...MARSA, start_at: "2026-12-26T09:00:00Z" } } });
+  await open(page, `jour=2026-12-26&tournee=${R_MARSA}`);
+  await expect(page.getByText(/à partir du 26/)).toBeVisible();
+  await expect(page.getByRole("button", { name: fr.detail.reorder })).toBeVisible();
+  await expect(page.getByRole("button", { name: fr.detail.give })).toHaveCount(0);
+});
+
+test("BO-15 A07 a save refused because a stop started reads the round again", async ({ page }) => {
+  const api = await setup(page, { write: () => refusal(409, "stops", "stopStarted") });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await page.getByRole("button", { name: fr.detail.reorder }).click();
+  const before = readsOf(api, R_MARSA);
+  await page.getByRole("button", { name: fr.editor.save }).click();
+  await expect(notice(page)).toContainText(fr.refusals.stopStarted);
+  await expect.poll(() => readsOf(api, R_MARSA)).toBeGreaterThan(before);
+});
+
+test("BO-15 A07 a waiting order says who holds its parcels", async ({ page }) => {
+  await setup(page);
+  const held = { ...ITEM_FREE, held_by: { driver_id: DRV_SAMI, name: "Sami T." } };
+  await page.route("**/v1/dispatch/queue*", (route) =>
+    route.fulfill({ json: { ...QUEUE, items: [held] } }),
+  );
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await page.getByRole("button", { name: fr.detail.reorder }).click();
+  const heldBy = messages.fr.backoffice.dispatch.queue.heldBy.replace("{name}", "⁨Sami T.⁩");
+  await expect(page.getByText(heldBy)).toBeVisible();
+});
+
+test("BO-15 A07 the dispatch queue shows the date of a round of another day", async ({ page }) => {
+  await setup(page);
+  await page.clock.setFixedTime("2026-12-23T10:00:00Z");
+  await page.goto("/fr/dispatch");
+  await expect(page.getByRole("link", { name: /Dans la tournée La Marsa, 24.*16/ })).toBeVisible();
+});
+
 test("BO-15 A07 the current driver of the round is preselected", async ({ page }) => {
   await setup(page);
   await open(page, `jour=${DAY}&tournee=${R_LAC}`);
@@ -278,6 +410,7 @@ for (const [reason, name, status] of [
   ["cashNotRemitted", "stops.0", 422],
   ["notADriver", "driver_id", 422],
   ["roundOver", "round", 409],
+  ["tooEarly", "round", 409],
   ["nothingToGive", "round", 409],
   ["otherDriver", "round", 409],
 ] as const) {

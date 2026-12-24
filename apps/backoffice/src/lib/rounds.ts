@@ -191,6 +191,7 @@ export async function fetchRoundDrivers(
 type RuleRefusal =
   | "roundChanged"
   | "roundOver"
+  | "tooEarly"
   | "nothingToGive"
   | "otherDriver"
   | "roundGiven"
@@ -204,6 +205,7 @@ type RuleRefusal =
 const RULE_RECORD: Record<RuleRefusal, true> = {
   roundChanged: true,
   roundOver: true,
+  tooEarly: true,
   nothingToGive: true,
   otherDriver: true,
   roundGiven: true,

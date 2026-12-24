@@ -6,7 +6,6 @@ import { Alert, Badge, Button, Dialog, Ltr } from "@fastgo/ui";
 import { formatPhone } from "@fastgo/domain";
 import {
   assignRound,
-  dropsKey,
   fetchRoundDrivers,
   isFinal,
   positionOf,
@@ -19,13 +18,17 @@ import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { useStopRefusal } from "./stop-refusal";
 
-/** Attempts with no final answer, by round, driver and revision: each keeps its key for the retry (R202, RV-39). */
-export type Attempts = Map<string, string>;
+/**
+ * The give with no final answer of each round: it is sent again as it was (same key, driver and revision) until the server answers, even
+ * from a dialog opened again (R202, RV-39).
+ */
+export type Attempts = Map<string, { key: string; round: Round; driver: RoundDriver }>;
 
 /** Refusals about the round itself: the dialog closes, the screen says so and reads the round again. */
 const ABOUT_ROUND: RoundRefusal[] = [
   "roundChanged",
   "roundOver",
+  "tooEarly",
   "nothingToGive",
   "otherDriver",
   "notFound",
@@ -33,7 +36,7 @@ const ABOUT_ROUND: RoundRefusal[] = [
 
 /** A07, DR08, BO-07: the dispatcher calls a driver, then gives every waiting stop of the round at once. */
 export function GiveDialog({
-  round,
+  round: live,
   open,
   attempts,
   onClose,
@@ -55,41 +58,50 @@ export function GiveDialog({
     null,
   );
   const [drivers, setDrivers] = useState<RoundDriver[] | null>(null);
+  // The round as it was when the dialog opened: a live re-read behind it changes nothing here.
+  const [frozen, setFrozen] = useState<Round | null>(null);
+  if (open && !frozen) setFrozen(attempts.get(live.id)?.round ?? live);
+  if (!open && frozen) setFrozen(null);
+  const round = frozen ?? live;
+  const pending = attempts.get(round.id) ?? null;
   const picked =
-    drivers?.find((d) => d.driver_id === (chosen ?? round.driver?.driver_id) && d.eligible) ?? null;
-  const attemptId = picked ? `${round.id}|${picked.driver_id}|${round.revision}` : "";
-  const locked = running || refusal?.refusal === "busy" || refusal?.refusal === "unavailable";
+    pending?.driver ??
+    drivers?.find((d) => d.driver_id === (chosen ?? round.driver?.driver_id) && d.eligible) ??
+    null;
+  const locked = running || pending !== null;
+  // Opened again with an attempt still unanswered: say so.
+  const shown = refusal ?? (pending && !running ? { refusal: "unavailable", stop: null } : null);
   const { client, reload: reloadSession } = useSession();
   const stopRefusal = useStopRefusal();
 
   const send = async () => {
     if (!picked || running) return;
-    const key = attempts.get(attemptId) ?? crypto.randomUUID();
-    attempts.set(attemptId, key);
+    const attempt = pending ?? { key: crypto.randomUUID(), round, driver: picked };
+    attempts.set(round.id, attempt);
     setRunning(true);
     setRefusal(null);
-    const result = await assignRound(client, round.id, key, {
-      driver_id: picked.driver_id,
-      revision: round.revision,
+    const result = await assignRound(client, round.id, attempt.key, {
+      driver_id: attempt.driver.driver_id,
+      revision: attempt.round.revision,
     });
     setRunning(false);
     if (result.status === "unauthorized") {
       reloadSession();
       return;
     }
-    if (dropsKey(result)) attempts.delete(attemptId);
-    if (result.status === "ok") onGiven(picked);
+    if (isFinal(result)) attempts.delete(round.id);
+    if (result.status === "ok") onGiven(attempt.driver);
     else if (isFinal(result) && ABOUT_ROUND.includes(result.refusal)) onStale(result.refusal);
     else setRefusal({ refusal: result.refusal, stop: result.stop });
   };
 
-  const stop = refusal?.stop != null ? round.stops[refusal.stop] : undefined;
+  const stop = shown?.stop != null ? round.stops[shown.stop] : undefined;
 
   return (
     <Dialog
       open={open}
       onClose={() => {
-        // A pending attempt keeps its key; the next opening starts with no message.
+        // A pending attempt stays in `attempts`; the message of a final refusal goes.
         setRefusal(null);
         onClose();
       }}
@@ -103,7 +115,7 @@ export function GiveDialog({
           <Button disabled={!picked || running} onClick={() => void send()}>
             {running
               ? g("sending")
-              : locked
+              : pending
                 ? g("resend")
                 : picked
                   ? g("confirm", { name: `\u2068${picked.name}\u2069` })
@@ -116,22 +128,23 @@ export function GiveDialog({
         <div className="flex flex-col gap-3 text-start text-ink">
           <p>{g("text")}</p>
           <div role="alert">
-            {refusal ? (
+            {shown ? (
               <Alert tone="error">
-                {stop && refusal.stop !== null
+                {stop && shown.stop !== null
                   ? stopRefusal(
                       stop.tracking_number,
-                      positionOf(round.stops, refusal.stop),
-                      refusal.refusal,
+                      positionOf(round.stops, shown.stop),
+                      shown.refusal,
                     )
-                  : t(`refusals.${refusal.refusal}`)}
-                {refusal.refusal === "cashCeiling" ? <> {t("approveAlone")}</> : null}
+                  : t(`refusals.${shown.refusal}`)}
+                {shown.refusal === "cashCeiling" ? <> {t("approveAlone")}</> : null}
               </Alert>
             ) : null}
           </div>
           <Drivers
             round={round}
             picked={picked?.driver_id ?? null}
+            held={pending?.driver ?? null}
             disabled={locked}
             onLoad={setDrivers}
             onPick={(id) => {
@@ -149,12 +162,15 @@ export function GiveDialog({
 function Drivers({
   round,
   picked,
+  held,
   disabled,
   onLoad,
   onPick,
 }: {
   round: Round;
   picked: string | null;
+  /** The driver of an unanswered give: kept among the radios whatever the list says of them now. */
+  held: RoundDriver | null;
   disabled: boolean;
   onLoad: (drivers: RoundDriver[]) => void;
   onPick: (id: string) => void;
@@ -169,9 +185,11 @@ function Drivers({
   if (answer === null) return <Loading>{g("loading")}</Loading>;
   if (answer.status !== "ok")
     return <ReadError message={g("error")} retry={t("retry")} onRetry={reload} />;
-  if (answer.item.length === 0) return <p>{g("none")}</p>;
-  const eligible = answer.item.filter((d) => d.eligible);
-  const others = answer.item.filter((d) => !d.eligible);
+  if (answer.item.length === 0 && !held) return <p>{g("none")}</p>;
+  const isHeld = (d: RoundDriver) => d.driver_id === held?.driver_id;
+  const listed = held && !answer.item.some(isHeld) ? [held, ...answer.item] : answer.item;
+  const eligible = listed.filter((d) => d.eligible || isHeld(d));
+  const others = listed.filter((d) => !d.eligible && !isHeld(d));
   const current = round.driver?.driver_id;
   return (
     <>

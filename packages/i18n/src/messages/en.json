@@ -6453,7 +6453,8 @@
         "reorder": "Reorder the stops",
         "give": "Give to a driver",
         "remove": "Delete the round",
-        "place": "<zone></zone>, <contact></contact>"
+        "place": "<zone></zone>, <contact></contact>",
+        "giveFrom": "It can be given from <date></date>, the day it starts."
       },
       "remove": {
         "title": "Delete the round?",
@@ -6545,10 +6546,11 @@
       "refusals": {
         "roundChanged": "Someone else changed the round. It was reloaded and your changes were not saved.",
         "roundOver": "The day of the round is over.",
+        "tooEarly": "A round is given on the day it starts, and that day has not come.",
         "nothingToGive": "No stop is waiting for a driver.",
         "otherDriver": "Another driver still has stops of this round.",
         "roundGiven": "Stops were already given to a driver: the round can no longer be deleted.",
-        "stopStarted": "A started stop is missing from the list. Reload the round.",
+        "stopStarted": "A started stop was missing from the list. The round was reloaded and your changes were not saved.",
         "notAssignable": "The order no longer waits for a driver.",
         "inAnotherRound": "The order is already in another round.",
         "dayOver": "This day is over.",

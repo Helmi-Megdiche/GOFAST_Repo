@@ -6453,7 +6453,8 @@
         "reorder": "Réordonner les arrêts",
         "give": "Donner à un livreur",
         "remove": "Supprimer la tournée",
-        "place": "<zone></zone>, <contact></contact>"
+        "place": "<zone></zone>, <contact></contact>",
+        "giveFrom": "Elle pourra être donnée à partir du <date></date>, le jour de son départ."
       },
       "remove": {
         "title": "Supprimer la tournée ?",
@@ -6545,10 +6546,11 @@
       "refusals": {
         "roundChanged": "Quelqu'un d'autre a modifié la tournée. Elle a été rechargée et vos changements n'ont pas été enregistrés.",
         "roundOver": "La journée de la tournée est passée.",
+        "tooEarly": "Une tournée se donne le jour de son départ : ce jour n'est pas encore arrivé.",
         "nothingToGive": "Aucun arrêt n'attend de livreur.",
         "otherDriver": "Un autre livreur a encore des arrêts de cette tournée.",
         "roundGiven": "Des arrêts sont déjà chez un livreur : la tournée ne peut plus être supprimée.",
-        "stopStarted": "Un arrêt déjà commencé manque dans la liste. Rechargez la tournée.",
+        "stopStarted": "Un arrêt déjà commencé manquait dans la liste. La tournée a été rechargée et vos changements n'ont pas été enregistrés.",
         "notAssignable": "La commande n'attend plus de livreur.",
         "inAnotherRound": "La commande est déjà dans une autre tournée.",
         "dayOver": "Ce jour est passé.",

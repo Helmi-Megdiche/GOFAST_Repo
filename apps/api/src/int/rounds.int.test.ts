@@ -380,8 +380,7 @@ describe("BO-15 R302 R304: giving a round", () => {
       const res = await env.list(d);
       expect(res.statusCode).toBe(200);
       contract("/v1/missions", "get", 200, res.json());
-      for (const m of res.json().items as Json[])
-        expect(m.round?.start_at).toBe(round.start_at);
+      for (const m of res.json().items as Json[]) expect(m.round?.start_at).toBe(round.start_at);
       return Object.fromEntries(
         (res.json().items as Json[]).map((m) => [
           m.order_id,
@@ -536,7 +535,7 @@ describe("BO-15: the day of a round and a stop moved to another round", () => {
     expect((await queueItem(a))?.round.id).toBe(now.id);
     // the last stop leaves too: a round with no stop still reads, in the list as well
     await alone(b);
-    now = await updated(now, [pick(c), pick(a), pick(b)]);
+    await updated(now, [pick(c), pick(a), pick(b)]);
     left = await read(old.id);
     expect(left).toMatchObject({ stops: [], status: "unassigned" });
     const list = await call("GET", "/v1/rounds", logistics.cookie);

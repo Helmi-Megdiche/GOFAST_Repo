@@ -23,6 +23,7 @@ import {
 import { hasAccess, isBackofficeRole } from "@fastgo/domain";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { roundsSearch } from "@/lib/rounds";
+import { todayTunis } from "@/lib/dates";
 import {
   SERVICES,
   filtersToQueueQuery,
@@ -657,7 +658,13 @@ function RoundLine({ round }: { round: NonNullable<QueueItem["round"]> }) {
       <Link href={`/tournees?${search}`} className="underline">
         {t.rich("inRound", {
           name: () => <bdi>{round.name}</bdi>,
-          time: () => <DateTime value={round.start_at} style="time" />,
+          // the date too when the round is not today
+          time: () => (
+            <DateTime
+              value={round.start_at}
+              style={tunisDay(round.start_at) === todayTunis() ? "time" : "dateTime"}
+            />
+          ),
         })}
       </Link>
     </span>

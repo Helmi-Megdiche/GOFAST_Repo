@@ -3372,6 +3372,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.detail.failed` | فشلت | Échec | [ ] |
 | `backoffice.rounds.detail.failedAt` | فشلت على <time></time> | Échec à <time></time> | [ ] |
 | `backoffice.rounds.detail.give` | إسنادها إلى سائق | Donner à un livreur | [ ] |
+| `backoffice.rounds.detail.giveFrom` | يمكن إسنادها ابتداءً من <date></date>، يوم انطلاقها. | Elle pourra être donnée à partir du <date></date>, le jour de son départ. | [ ] |
 | `backoffice.rounds.detail.gone` | لم تعد مطلوبة ضمن هذه الجولة | Plus à faire dans cette tournée | [ ] |
 | `backoffice.rounds.detail.loading` | جارٍ تحميل المحطات… | Chargement des arrêts… | [ ] |
 | `backoffice.rounds.detail.noWindow` | بدون نافذة زمنية | Sans créneau | [ ] |
@@ -3476,7 +3477,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.refusals.roundChanged` | عدّل شخص آخر الجولة. أُعيد تحميلها ولم تُحفظ تغييراتك. | Quelqu'un d'autre a modifié la tournée. Elle a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
 | `backoffice.rounds.refusals.roundGiven` | أُسندت محطات إلى سائق: لم يعد بالإمكان حذف الجولة. | Des arrêts sont déjà chez un livreur : la tournée ne peut plus être supprimée. | [ ] |
 | `backoffice.rounds.refusals.roundOver` | انقضى يوم الجولة. | La journée de la tournée est passée. | [ ] |
-| `backoffice.rounds.refusals.stopStarted` | تنقص القائمة محطة انطلقت. أعد تحميل الجولة. | Un arrêt déjà commencé manque dans la liste. Rechargez la tournée. | [ ] |
+| `backoffice.rounds.refusals.stopStarted` | كانت تنقص القائمة محطة انطلقت. أُعيد تحميل الجولة ولم تُحفظ تغييراتك. | Un arrêt déjà commencé manquait dans la liste. La tournée a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
+| `backoffice.rounds.refusals.tooEarly` | لا تُسند الجولة إلا يوم انطلاقها، ولم يحن ذلك اليوم بعد. | Une tournée se donne le jour de son départ : ce jour n'est pas encore arrivé. | [ ] |
 | `backoffice.rounds.refusals.tooFar` | هذا اليوم بعيد جدًا: 30 يومًا على الأكثر. | Ce jour est trop loin : 30 jours au plus. | [ ] |
 | `backoffice.rounds.refusals.unavailable` | الخدمة لا تستجيب. ربما نُفّذ الطلب: أعد إرسال الطلب نفسه. | Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande. | [ ] |
 | `backoffice.rounds.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
