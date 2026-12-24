@@ -101,26 +101,27 @@ export function otpauthUri(o: { secret: Buffer; account: string; issuer: string 
 const NONCE = 12;
 const TAG = 16;
 
-/** TOTP_KEY: 32 bytes in base64. */
-export function parseTotpKey(value: string): Buffer {
+/** A key of the environment (TOTP_KEY, WEBHOOK_SECRET_KEY): 32 bytes in base64. */
+export function parseSecretKey(value: string, name = "TOTP_KEY"): Buffer {
   const key = /^[A-Za-z0-9+/]+={0,2}$/.test(value) ? Buffer.from(value, "base64") : Buffer.alloc(0);
-  if (key.length !== 32) throw new Error("TOTP_KEY must be 32 bytes in base64");
+  if (key.length !== 32) throw new Error(`${name} must be 32 bytes in base64`);
   return key;
 }
+export const parseTotpKey = (value: string): Buffer => parseSecretKey(value);
 
-/** nonce (12) + tag (16) + ciphertext. The account id is authenticated data: a secret copied to another account does not decrypt. */
-export function encryptSecret(secret: Buffer, key: Buffer, accountId: string): Buffer {
+/** nonce (12) + tag (16) + ciphertext. The owner's id (an account, a webhook) is authenticated data: a secret copied to another does not decrypt. */
+export function encryptSecret(secret: Buffer, key: Buffer, ownerId: string): Buffer {
   const nonce = randomBytes(NONCE);
   const cipher = createCipheriv("aes-256-gcm", key, nonce);
-  cipher.setAAD(Buffer.from(accountId, "utf8"));
+  cipher.setAAD(Buffer.from(ownerId, "utf8"));
   const body = Buffer.concat([cipher.update(secret), cipher.final()]);
   return Buffer.concat([nonce, cipher.getAuthTag(), body]);
 }
 
-export function decryptSecret(stored: Buffer, key: Buffer, accountId: string): Buffer {
+export function decryptSecret(stored: Buffer, key: Buffer, ownerId: string): Buffer {
   if (stored.length <= NONCE + TAG) throw new Error("the stored secret is too short");
   const decipher = createDecipheriv("aes-256-gcm", key, stored.subarray(0, NONCE));
-  decipher.setAAD(Buffer.from(accountId, "utf8"));
+  decipher.setAAD(Buffer.from(ownerId, "utf8"));
   decipher.setAuthTag(stored.subarray(NONCE, NONCE + TAG));
   return Buffer.concat([decipher.update(stored.subarray(NONCE + TAG)), decipher.final()]);
 }
