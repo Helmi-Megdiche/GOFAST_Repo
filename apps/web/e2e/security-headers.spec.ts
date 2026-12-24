@@ -3,9 +3,9 @@ import { openForm, watchCspViolations } from "./helpers";
 import { payAndAccept, start, toReview } from "./flow";
 
 /**
- * GH-162: security headers on web pages. The Content-Security-Policy is REPORT-ONLY: the browser
- * logs what it would block and blocks nothing. The policy must be right before it is enforced, so
- * the second half proves that normal pages and the order flow log no violation.
+ * GH-162: security headers on web pages. The Content-Security-Policy is ENFORCED: what it does not
+ * allow is blocked. One test proves that it blocks; others prove that normal pages and the order flow
+ * log no violation, so nothing the site needs is blocked.
  * The suite runs on a production build (`next start`), so script-src has no 'unsafe-eval'.
  */
 
@@ -35,15 +35,14 @@ async function signIn(page: Page, phone: string) {
 }
 
 function expectSecurityHeaders(headers: Record<string, string>) {
-  expect(headers["content-security-policy-report-only"]).toBe(CSP);
-  // Report-only: the enforcing header must stay absent until the policy is proven.
-  expect(headers["content-security-policy"]).toBeUndefined();
+  expect(headers["content-security-policy"]).toBe(CSP);
+  expect(headers["content-security-policy-report-only"]).toBeUndefined();
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(headers["x-frame-options"]).toBe("DENY");
 }
 
-test("GH-162: a public page carries the report-only CSP and the other security headers", async ({
+test("GH-162: a public page carries the enforced CSP and the other security headers", async ({
   page,
 }) => {
   for (const url of ["/fr", "/ar/services", "/en/contact"]) {
@@ -67,7 +66,47 @@ test("GH-162: an account page carries the same headers", async ({ page }) => {
 test("GH-162: static files are not given the page policy", async ({ request }) => {
   const response = await request.get("/brand/logo-dark.png");
   expect(response.status()).toBe(200);
-  expect(response.headers()["content-security-policy-report-only"]).toBeUndefined();
+  expect(response.headers()["content-security-policy"]).toBeUndefined();
+});
+
+test("GH-162: a script and a fetch to another origin are blocked by the policy", async ({
+  page,
+}) => {
+  const violations = watchCspViolations(page);
+  const script = "https://outside.example/outside.js";
+  const data = "https://outside.example/data";
+  // Both are answered here, CORS included: only the policy can stop them.
+  let asked = 0;
+  await page.route("https://outside.example/**", (route) => {
+    asked += 1;
+    return route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      contentType: "text/javascript",
+      body: "window.__outside = true;",
+    });
+  });
+  await page.goto("/fr");
+  const result = await page.evaluate(
+    async ([script, data]) => {
+      const loaded = await new Promise<boolean>((resolve) => {
+        const tag = document.createElement("script");
+        tag.src = script!;
+        tag.onload = () => resolve(true);
+        tag.onerror = () => resolve(false);
+        document.head.appendChild(tag);
+      });
+      const fetched = await fetch(data!).then(
+        () => true,
+        () => false,
+      );
+      return { loaded, fetched, ran: "__outside" in window };
+    },
+    [script, data],
+  );
+  expect(result).toEqual({ loaded: false, fetched: false, ran: false });
+  expect(asked).toBe(0);
+  await expect.poll(() => violations.join("\n")).toContain(script);
+  await expect.poll(() => violations.join("\n")).toContain(data);
 });
 
 test("GH-162: public pages log no CSP violation", async ({ page }) => {

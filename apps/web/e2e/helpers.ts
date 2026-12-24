@@ -109,14 +109,14 @@ export async function openBeforeScripts(page: Page, url: string) {
 }
 
 /**
- * Content-Security-Policy-Report-Only violations (GH-162). The browser logs each one to the console
- * ("[Report Only] Refused to ..."); returns the live list, to read after the page work is done.
+ * Content-Security-Policy violations (GH-162). The browser logs each blocked resource to the console;
+ * returns the live list, to read after the page work is done.
  */
 export function watchCspViolations(page: Page): string[] {
   const seen: string[] = [];
   page.on("console", (message) => {
     const text = message.text();
-    if (/report only|content security policy/i.test(text)) seen.push(text);
+    if (/content security policy/i.test(text)) seen.push(text);
   });
   return seen;
 }
