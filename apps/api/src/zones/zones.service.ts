@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { isStorableTimestamp, zoneLoadState } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { governorateNames } from "../pricing/pricing.service.ts";
@@ -9,13 +10,18 @@ import { governorateNames } from "../pricing/pricing.service.ts";
 export type ZoneListOut = components["schemas"]["ZoneList"];
 export type ZoneMapOut = components["schemas"]["ZoneMap"];
 export type ZoneSavedOut = components["schemas"]["ZoneSaved"];
+export type ZoneLoadListOut = components["schemas"]["ZoneLoadList"];
 export type ZoneCreateIn = components["schemas"]["ZoneCreate"];
 export type ZoneUpdateIn = components["schemas"]["ZoneUpdate"];
 
 type Named = "governorate_ar" | "governorate_en";
 /** What the database gives: the governorate's Arabic and English names come from the catalogs. */
 export type ZoneRow = Omit<components["schemas"]["ZoneStaff"], Named>;
-export type ZoneOnMapRow = Omit<components["schemas"]["ZoneOnMap"], Named>;
+export type ZoneOnMapRow = Omit<components["schemas"]["ZoneOnMap"], Named | "load">;
+export type ZoneLoadRows = {
+  day: string;
+  items: Omit<components["schemas"]["ZoneLoad"], "load">[];
+};
 export type ZoneSavedRow = { zone: ZoneOnMapRow; overlaps: ZoneSavedOut["overlaps"] };
 
 export interface ZonesPort {
@@ -25,6 +31,7 @@ export interface ZonesPort {
     q: { cursor?: string; limit: number },
   ): Promise<{ items: ZoneRow[]; next_cursor: string | null } | "badCursor">;
   map(actor: Actor, at: Date): Promise<ZoneOnMapRow[]>;
+  load(actor: Actor, at: Date, day: string | null): Promise<ZoneLoadRows>;
   create(actor: Actor, at: Date, body: ZoneCreateIn): Promise<ZoneSavedRow>;
   update(actor: Actor, at: Date, id: string, body: ZoneUpdateIn): Promise<ZoneSavedRow>;
 }
@@ -49,9 +56,10 @@ const stored = <T extends ZoneUpdateIn>(body: T): T => {
   return out;
 };
 
-const named = <T extends { governorate: string }>(zone: T) => ({
+const named = (zone: ZoneOnMapRow) => ({
   ...zone,
   ...governorateNames(zone.governorate || null),
+  load: zoneLoadState(zone.stops_today, zone.daily_capacity),
 });
 
 export class ZonesService {
@@ -64,11 +72,23 @@ export class ZonesService {
     const page = await this.d.port.list(actor, q);
     if (page === "badCursor")
       throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
-    return { items: page.items.map(named), next_cursor: page.next_cursor };
+    const items = page.items.map((z) => ({ ...z, ...governorateNames(z.governorate || null) }));
+    return { items, next_cursor: page.next_cursor };
   }
 
   async map(actor: Actor): Promise<ZoneMapOut> {
     return { items: (await this.d.port.map(actor, this.now())).map(named) };
+  }
+
+  /** GES-09: the stops of a day against the capacity of each active zone. */
+  async load(actor: Actor, day?: string): Promise<ZoneLoadListOut> {
+    if (day !== undefined && !isStorableTimestamp(`${day}T00:00:00Z`))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "day", reason: "invalid" }]);
+    const found = await this.d.port.load(actor, this.now(), day ?? null);
+    return {
+      day: found.day,
+      items: found.items.map((z) => ({ ...z, load: zoneLoadState(z.stops, z.daily_capacity) })),
+    };
   }
 
   async create(actor: Actor, body: ZoneCreateIn): Promise<ZoneSavedOut> {
