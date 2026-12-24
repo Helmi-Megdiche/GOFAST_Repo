@@ -297,6 +297,62 @@ test("GES-07 A27 expenses: the filters live in the address, the total and count 
   await expect(rows(page)).toHaveCount(3);
 });
 
+/** The server never answers a page change, and a reload would be seen: filters must need neither. */
+async function noPageChange(page: Page) {
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    () => {}, // left without an answer
+  );
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  return () => page.evaluate(() => "sameDocument" in window);
+}
+
+test("GES-07 A27 expenses: filters picked quickly one after the other are all kept", async ({
+  page,
+}) => {
+  await open(page, "operations", "/fr/flotte?vue=depenses");
+  await expect(rows(page)).toHaveCount(3);
+  const sameDocument = await noPageChange(page);
+  await main(page).getByLabel("Catégorie").selectOption("maintenance");
+  await main(page).getByLabel("Véhicule", { exact: true }).selectOption(V_MEHDI);
+  await main(page).getByRole("checkbox", { name: "Sans justificatif seulement" }).click();
+  await expect(page).toHaveURL(/vehicule=.*&categorie=maintenance&justificatif=manquant/);
+  await expect(main(page).getByLabel("Catégorie")).toHaveValue("maintenance");
+  await expect(main(page).getByLabel("Véhicule", { exact: true })).toHaveValue(V_MEHDI);
+  await expect(rows(page)).toHaveCount(1);
+  await button(page, "Effacer les filtres").click();
+  await expect(rows(page)).toHaveCount(3);
+  await page.goBack();
+  await expect(main(page).getByLabel("Catégorie")).toHaveValue("maintenance");
+  await expect(rows(page)).toHaveCount(1);
+  expect(await sameDocument()).toBe(true);
+});
+
+test("GES-07 A27 equipment: filters picked quickly one after the other are all kept", async ({
+  page,
+}) => {
+  await open(page, "logistics", "/fr/flotte?vue=materiel");
+  await expect(rows(page).first()).toBeVisible();
+  const sameDocument = await noPageChange(page);
+  await main(page).getByLabel("État").selectOption("toRepair");
+  await main(page).getByLabel("Détenu par le véhicule").selectOption(V_MEHDI);
+  await main(page).getByLabel("Nom ou référence").fill("zzz");
+  await expect(page).toHaveURL(/etat=toRepair&vehicule=.*&q=zzz/);
+  expect(await sameDocument()).toBe(true);
+});
+
+test("GES-07 A27 maintenance: a vehicle picked right after the view keeps the view", async ({
+  page,
+}) => {
+  await open(page, "logistics", "/fr/flotte?vue=entretiens");
+  await expect(rows(page).first()).toBeVisible();
+  const sameDocument = await noPageChange(page);
+  await button(page, "Faits").click();
+  await main(page).getByLabel("Véhicule", { exact: true }).selectOption(V_MEHDI);
+  await expect(page).toHaveURL(/etat=faits&vehicule=/);
+  expect(await sameDocument()).toBe(true);
+});
+
 async function fillFuel(page: Page) {
   await button(page, "Ajouter une dépense").click();
   await field(page, /^Catégorie/).selectOption("fuel");

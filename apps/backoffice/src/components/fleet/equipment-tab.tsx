@@ -21,7 +21,7 @@ import {
   Tr,
   type BadgeTone,
 } from "@fastgo/ui";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import type { ListAnswer } from "@/lib/answers";
 import { createDebounce } from "@/lib/debounce";
 import { createDocumentKeys } from "@/lib/documents";
@@ -52,6 +52,7 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
+import { useAddressFilters } from "./use-address-filters";
 
 const TONE: Record<EquipmentCondition, BadgeTone> = {
   good: "success",
@@ -74,9 +75,10 @@ export function EquipmentTab({
   const fleet = useTranslations("backoffice.fleet");
   const documents = useTranslations("backoffice.documents");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = parseEquipmentFilters(new URLSearchParams(params.toString()));
+  const [filters, move] = useAddressFilters(
+    parseEquipmentFilters(new URLSearchParams(params.toString())),
+    equipmentSearch,
+  );
   const choices = useVehicleChoices(true);
   const drivers = useRead((client) => fetchAllDrivers(client), "fleet:drivers");
   const driverList = drivers.answer?.status === "ok" ? drivers.answer.drivers : null;
@@ -90,7 +92,7 @@ export function EquipmentTab({
 
   const go = (next: EquipmentFilters, how: "push" | "replace" = "push") => {
     setDone(null);
-    router[how](`${pathname}?${equipmentSearch(next)}`, { scroll: false });
+    move(next, how);
   };
   // The field follows the address when it changes from elsewhere, not when the field itself wrote it.
   const [text, setText] = useState(filters.q);

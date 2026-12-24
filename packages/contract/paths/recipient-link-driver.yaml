@@ -1,0 +1,28 @@
+get:
+  operationId: getRecipientLinkDriver
+  summary: Read where the driver is during the delivery (recipient's link)
+  description: >-
+    Public, no account (SUI-06, R406, mockup D1). Addition to the cahier (its route table names no such route). The token, its 400, 404 and 429
+    and the miss counting are those of `getRecipientLink`. Outside the delivery `state` is `none` and everything else is null
+    (see `DeliveryDriver`). The answer carries `Cache-Control: no-store`.
+  tags: [recipient-links]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  parameters:
+    - $ref: "../parameters.yaml#/RecipientLinkTokenPath"
+  responses:
+    "200":
+      description: The driver of the delivery under way, if there is one.
+      headers:
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/DeliveryDriver" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

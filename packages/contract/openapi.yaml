@@ -157,6 +157,8 @@ paths:
     $ref: paths/order-slip.yaml
   /v1/orders/{id}/rating:
     $ref: paths/order-rating.yaml
+  /v1/orders/{id}/driver:
+    $ref: paths/order-driver.yaml
   /v1/orders/{id}/proofs:
     $ref: paths/order-proofs.yaml
   /v1/proofs/{id}/image:
@@ -319,6 +321,8 @@ paths:
     $ref: paths/tracking.yaml
   /v1/recipient-links/{token}:
     $ref: paths/recipient-links.yaml
+  /v1/recipient-links/{token}/driver:
+    $ref: paths/recipient-link-driver.yaml
   /v1/driver/devices/{device_id}:
     $ref: paths/driver-device.yaml
   /v1/driver/registrations/code:

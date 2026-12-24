@@ -30,13 +30,17 @@ import { PromoCodeText } from "@/components/order/promo-code";
 import { WeightPriceCard } from "./weight-price";
 import { useLoader } from "./use-loader";
 import { featureAvailable } from "./feature-available";
+import { DriverBlock } from "@/components/map/driver-block";
+import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
+import { NO_DRIVER } from "@/lib/data/delivery-driver";
+import { getSession } from "@/lib/data/session";
 
 /** C03 (ESP-04, SUI-05, CMD-08): one order of the account, from the event log. */
 export function OrderDetailView({ code, space }: { code: string; space: OrderSpace }) {
   const { base, merchant } = ORDER_SPACES[space];
   const m = useTranslations("merchantOrders");
   const t = useTranslations("orders.detail");
-  const { state, reload } = useLoader(
+  const { state, reload, refresh } = useLoader(
     (session) => ordersPort().getOrderDetail(session, code),
     code,
   );
@@ -71,17 +75,27 @@ export function OrderDetailView({ code, space }: { code: string; space: OrderSpa
       </Card>
     );
   }
-  return <Found order={state.data.order} space={space} onChanged={reload} />;
+  return (
+    <Found
+      order={state.data.order}
+      space={space}
+      onChanged={reload}
+      // SUI-06: quiet, so a failed read takes nothing off the screen.
+      onDeliveryOver={refresh}
+    />
+  );
 }
 
 function Found({
   order,
   space,
   onChanged,
+  onDeliveryOver,
 }: {
   order: OrderDetail;
   space: OrderSpace;
   onChanged: () => void;
+  onDeliveryOver: () => Promise<boolean>;
 }) {
   const { base, claims, merchant } = ORDER_SPACES[space];
   const m = useTranslations("merchantOrders");
@@ -94,6 +108,16 @@ function Found({
   const account = useTranslations("account");
   const status = useTranslations("orders.status");
   const failure = useTranslations("parcels.failure");
+  const d = useTranslations("driverTracking");
+  const driver = useDeliveryDriver({
+    id: order.code,
+    active: order.status === "in_transit",
+    read: async () => {
+      const session = getSession();
+      return session ? ordersPort().getOrderDriver(session, order.code) : NO_DRIVER;
+    },
+    onOver: onDeliveryOver,
+  });
   const accepted = merchant && order.weightPrice?.status === "accepted" ? order.weightPrice : null;
   const final = FINAL_ORDER_STATES.includes(order.status);
   const showEta = !final && order.status !== "pickup_failed";
@@ -173,6 +197,7 @@ function Found({
             <OrderStatusBadge status={order.status} />
           </div>
           {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
+          <DriverBlock driver={driver} />
           <Timeline aria-label={t("history")}>
             {timeline.map((entry, index) => (
               <TimelineItem
@@ -193,7 +218,18 @@ function Found({
                 </b>
                 <br />
                 <span className="text-muted">
-                  <DateTime value={entry.atUtc} />
+                  {index === 0 &&
+                  entry.kind === "order" &&
+                  entry.status === "in_transit" &&
+                  driver?.state === "onTheWay" &&
+                  driver.firstName ? (
+                    d.rich("timeline", {
+                      date: () => <DateTime value={entry.atUtc} />,
+                      name: () => <bdi>{driver.firstName}</bdi>,
+                    })
+                  ) : (
+                    <DateTime value={entry.atUtc} />
+                  )}
                 </span>
               </TimelineItem>
             ))}
