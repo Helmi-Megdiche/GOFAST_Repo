@@ -539,10 +539,6 @@ export function startContractApi(): void {
   });
 }
 
-/**
- * One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. `pathId` puts that value in every `{id}` of the
- * run (a config file), so a run can reach the success answers of one seeded resource instead of the 404 of a made-up id.
- */
 /** What `GET /v1/driver/session` answers to this bearer: 200 while its driver is signed in. */
 export async function driverSessionStatus(bearer: string): Promise<number> {
   const res = await fetch(`http://127.0.0.1:${port}/v1/driver/session`, {
@@ -551,6 +547,10 @@ export async function driverSessionStatus(bearer: string): Promise<number> {
   return res.status;
 }
 
+/**
+ * One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. `pathId` puts that value in every `{id}` of the
+ * run (a config file), so a run can reach the success answers of one seeded resource instead of the 404 of a made-up id.
+ */
 export async function schemathesis(
   ids: string[],
   excludeChecks: string[],

@@ -10,12 +10,13 @@ import {
 startContractApi();
 
 // A run with the seeded driver, who must still be signed in after it: a run that ends this session leaves every later one with 401 only,
-// and Schemathesis passes on those, because 401 is in the contract.
+// and Schemathesis passes on those, because 401 is in the contract. The Origin is for the session cookies Schemathesis makes up beside the
+// bearer: without it the cross-site guard answers 403 to most writes, before the route is reached.
 async function asDriver(ids: string[]): Promise<void> {
   await schemathesis(
     ids,
     ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
-    [`Authorization: Bearer ${c.driverBearer}`],
+    [`Authorization: Bearer ${c.driverBearer}`, `Origin: ${ORIGIN}`],
   );
   expect(await driverSessionStatus(c.driverBearer)).toBe(200);
 }
