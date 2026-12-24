@@ -1929,7 +1929,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  // XA9 (0137): the number of the cashier's receipt names a count in the journal.
+  // XA9 (0136): the number of the cashier's receipt names a count in the journal.
   "gestion.cash_receipts": { c: { SELECT: ["number", "party", "session_id"] } },
   // RB1 (0105): the mark of a week, inserted once by check_week.
   "gestion.weekly_checks": { t: ["INSERT", "SELECT"] },

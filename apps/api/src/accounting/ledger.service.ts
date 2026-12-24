@@ -12,7 +12,7 @@ import type { Actor } from "../http/session.ts";
 import { checkPeriod } from "./period.ts";
 
 // XA9 (GES-05, DR02): the accounting journals and the general ledger of A24. The guard has checked the role and the shape of the query; the
-// definers of 0137 work the entries out, and this service gives them the contract's shape.
+// definers of 0136 work the entries out, and this service gives them the contract's shape.
 
 type Schemas = components["schemas"];
 export type JournalOut = Schemas["AccountingJournal"];

@@ -5,7 +5,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { LedgerPort } from "./ledger.service.ts";
 
-/** XA9: one call of a definer of 0137, which checks the role itself (42501 = 403). One statement, so one snapshot. */
+/** XA9: one call of a definer of 0136, which checks the role itself (42501 = 403). One statement, so one snapshot. */
 export class LedgerRepo implements LedgerPort {
   constructor(private readonly db: Db) {}
 
