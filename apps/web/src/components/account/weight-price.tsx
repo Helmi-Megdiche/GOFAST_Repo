@@ -7,7 +7,7 @@ import type { Locale } from "@fastgo/i18n";
 import { formatKg } from "@fastgo/domain";
 import { DateTime, Money } from "@/components/money";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { ordersPort } from "@/lib/data";
 import type { OrderDetail, WeightPriceDecision, WeightPriceView } from "@/lib/data/account-orders";
 import { NetworkError } from "@/lib/data/orders";
@@ -81,7 +81,7 @@ export function WeightPriceCard({
       onChanged();
     } catch (error) {
       if (error instanceof AuthRequiredError) {
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
       if (!(error instanceof NetworkError || error instanceof ServerError)) throw error;

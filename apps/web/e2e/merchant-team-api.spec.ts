@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { LOCALES, VIEWPORTS, checkPage, noOverflow, axe } from "./helpers";
+import { LOCALES, VIEWPORTS, checkPage, leavesOnce, noOverflow, axe } from "./helpers";
 
 /**
  * MER6 (PRO-01, PRO-03, EX12): P06 pickup points and P07 team on the API adapter. Every /v1 call is
@@ -396,6 +396,18 @@ test("EX12: a 403 (demoted elsewhere) says so and removes the write buttons", as
   await dialog(page).getByRole("button", { name: "Oui, supprimer" }).click();
   await expect(main(page).getByRole("alert")).toContainText("Vous n'avez pas le droit");
   await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+test("PRO-03 S2: a 401 on a write leaves for sign-in once", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openPoints(page);
+  api.plan(`DELETE /v1/me/pickup-points/${POINT.id}`, { status: 401, body: err(401) });
+  await main(page).getByRole("button", { name: "Supprimer Dépôt Lac" }).click();
+  await leavesOnce(
+    page,
+    () => dialog(page).getByRole("button", { name: "Oui, supprimer" }).click(),
+    /\/fr\/connexion\?next=%2Fpro%2Fpoints$/,
+  );
 });
 
 test("EX12: a user reads both screens without any button", async ({ page }) => {

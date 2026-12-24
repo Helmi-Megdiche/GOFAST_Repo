@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { DateTime, Money } from "@/components/money";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { dayInstant } from "@/lib/data/merchant-math";
 import type { MerchantDashboard } from "@/lib/data/merchant-money";
 
@@ -36,5 +36,5 @@ export function CodDue({ cod }: { cod: MerchantDashboard["cod"] }) {
 
 /** A 401 in an action: sign in again and come back to this page. */
 export function signInAgain(locale: string) {
-  window.location.assign(signInUrl(locale, window.location.pathname));
+  leaveForSignInOnce(locale, window.location.pathname);
 }

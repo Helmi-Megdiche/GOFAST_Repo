@@ -11,7 +11,7 @@ import {
   type CancelRecord,
   type CancellableOffer,
 } from "@/lib/data/cancel-option";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce, signInUrl } from "@/lib/api/unauthorized";
 import { ordersPort, profilePort } from "@/lib/data";
 import { featureAvailable } from "@/components/account/feature-available";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
@@ -32,15 +32,18 @@ type Problem = "claimOnly" | "notCancellable" | "network" | null;
  * - a fee that appeared since (the driver arrived) re-opens the dialog with the fee line, and the
  *   button keeps opening with it until the page reads the order again (RV-37);
  * - after the pickup there is no cancel button, only a claim.
- * `onChanged` asks the page to read the order again.
+ * `onChanged` asks the page to read the order again. `guarded`: the page is behind the account guard (C03), which leaves for
+ * sign-in by itself when the session ends; W16 has no guard.
  */
 export function CancelPlacedOrder({
   code,
   offer,
+  guarded = false,
   onChanged,
 }: {
   code: string;
   offer: CancelOffer;
+  guarded?: boolean;
   onChanged: () => void;
 }) {
   const t = useTranslations("orders.cancel");
@@ -112,9 +115,9 @@ export function CancelPlacedOrder({
     } catch (error) {
       if (error instanceof AuthRequiredError) {
         // The session is gone: sign in again and come back to this page.
-        window.location.assign(
-          signInUrl(locale, window.location.pathname + window.location.search),
-        );
+        const here = window.location.pathname + window.location.search;
+        if (guarded) leaveForSignInOnce(locale, here);
+        else window.location.assign(signInUrl(locale, here));
         return;
       }
       if (!(error instanceof NetworkError || error instanceof ServerError)) throw error;
