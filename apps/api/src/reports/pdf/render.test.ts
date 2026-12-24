@@ -174,6 +174,22 @@ describe("BO-17 T31: the PDF of a report", () => {
     expect(texts().filter((t) => t === word)).toHaveLength(2);
   });
 
+  it("BO-17: a long word leaves no empty line, whatever the width of its column", async () => {
+    for (let n = 2; n <= 14; n++)
+      for (const length of [31, 45, 61, 90]) {
+        const word = "reference-2026".repeat(7).slice(0, length);
+        const rows = [Array.from({ length: n }, () => word)];
+        drawn.length = 0;
+        await renderReport(request({ tables: [{ title: "t", columns: columns(n), rows }] }));
+        expect(texts(), `${n} columns, ${length} characters`).not.toContain("");
+        // Every column shows the whole word, over at most 6 lines.
+        const shown = texts().filter((t) => t !== "" && word.includes(t));
+        expect(shown.join("").length, `${n} columns, ${length} characters`).toBeGreaterThanOrEqual(
+          n * Math.min(length, 40),
+        );
+      }
+  }, 30_000);
+
   it("BO-17: the same request gives the same bytes", async () => {
     const [a, b] = [await renderReport(request()), await renderReport(request())];
     expect(a.equals(b)).toBe(true);

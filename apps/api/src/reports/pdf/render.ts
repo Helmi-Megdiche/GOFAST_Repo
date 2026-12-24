@@ -37,8 +37,8 @@ const CELL_LINES = 6;
 const PIECE = 30;
 
 const LONG_WORD = new RegExp(`(\\S{${PIECE}})(?=\\S)`, "gu");
-/** Marks a cut inside a word (no font draws it), so that two pieces on one line are joined again without a space. */
-const CUT = "\uE000";
+/** Marks a cut inside a word (a noncharacter: no font has it, so it takes no width), so that two pieces on one line are joined again without a space. */
+const CUT = "\uFDD0";
 const pieces = (text: string): string => text.replaceAll(CUT, "").replace(LONG_WORD, `$1${CUT} `);
 const joined = (line: string): string => line.replaceAll(`${CUT} `, "").replaceAll(CUT, "");
 
