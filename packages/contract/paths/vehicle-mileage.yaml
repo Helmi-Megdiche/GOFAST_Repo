@@ -1,0 +1,62 @@
+get:
+  operationId: listVehicleMileage
+  summary: List the mileage readings of a vehicle
+  description: >-
+    Addition to the cahier (GES-07, screen A27). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. The
+    readings typed, those of the expenses with a `mileage_km` and those of the done maintenance with a `done_km`, in one list. Newest
+    day first, then the highest km, cursor pagination. Removed readings, expenses and maintenance are not here. Unknown vehicle: 404.
+    The current mileage of a vehicle (`Vehicle.mileage_km`) is the highest reading of the latest day.
+  tags: [driver]
+  x-roles: [management, operations, logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/VehicleId"
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/MileageReadingList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: addVehicleMileage
+  summary: Type a mileage reading
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404.
+    Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in
+    Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day)
+    or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not
+    compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. PROVISIONAL:
+    all of these rules.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/VehicleId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/fleet.yaml#/MileageReadingCreate" }
+  responses:
+    "201":
+      description: Recorded.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/MileageReading" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

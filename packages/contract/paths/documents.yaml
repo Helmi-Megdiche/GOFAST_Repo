@@ -13,15 +13,18 @@ get:
     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
-      admin (DR19).
+      admin (DR19); `expense_receipt` management, operations, logistics, accountant, admin (GES-07, those who read the expenses).
 
     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin;
-    `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add
+    `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics,
+    accountant, admin (DR31). Management and operations add
     and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it.
     The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every
     opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the
     periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its
-    `customer_document` uploads at once, whatever the period. Newest first (`added_at`, then `id`), cursor
+    `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an
+    invoice and never erased by a period (PROVISIONAL, no setting). The receipts of a removed expense are not listed and answer 404. Newest
+    first (`added_at`, then `id`), cursor
     pagination.
 
     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its
@@ -56,11 +59,11 @@ get:
         items: { $ref: "../schemas/document.yaml#/DocumentKind" }
     - name: link_type
       in: query
-      description: With `link_id`, keeps the documents of one order, customer, driver or vehicle. One without the other is 400.
+      description: With `link_id`, keeps the documents of one order, customer, driver, vehicle or expense. One without the other is 400.
       schema: { $ref: "../schemas/document.yaml#/DocumentLinkType" }
     - name: link_id
       in: query
-      description: The id of that order, customer record, driver or vehicle. Goes with `link_type`.
+      description: The id of that order, customer record, driver, vehicle or expense. Goes with `link_type`.
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
@@ -76,16 +79,17 @@ get:
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
 post:
   operationId: createDocument
-  summary: Add a document to an order, a customer, a driver or a vehicle
+  summary: Add a document to an order, a customer, a driver, a vehicle or an expense
   description: >-
     Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service,
     admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a
     merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in
-    service or not (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
+    service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per
+    expense, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
     scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`:
     `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
     a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a
-    closed private account, a closed company for `contract`, a driver who is not active); 4. the scan (422 `infected`, 503); 5. the store
+    closed private account, a closed company for `contract`, a driver who is not active, a removed expense); 4. the scan (422 `infected`, 503); 5. the store
     (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period
     of its kind; while that setting is null nothing is erased, except at the closing of a private
     account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take

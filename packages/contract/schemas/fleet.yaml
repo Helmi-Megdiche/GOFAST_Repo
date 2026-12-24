@@ -1,0 +1,335 @@
+# GES-07 (DR19, screen A27): mileage, maintenance, equipment and expenses of the fleet. All PROVISIONAL: the cahier has one line.
+# Names are unique across all schema files.
+OdometerKm:
+  type: integer
+  minimum: 0
+  maximum: 2000000
+  description: A reading of the odometer, in km.
+MileageReadingSource:
+  type: string
+  description: >-
+    Where the reading comes from: `typed` (`addVehicleMileage`), an expense with `mileage_km` (its `spent_on`) or a done maintenance with
+    `done_km` (its `done_on`). Nothing is copied from one to the other.
+  enum: [typed, expense, maintenance]
+MileageReading:
+  type: object
+  required: [id, source, km, read_on, can_remove]
+  additionalProperties: false
+  properties:
+    id:
+      $ref: "common.yaml#/ResourceId"
+      description: The id at its source (of the typed reading, the expense or the maintenance). With `source` it names the reading.
+    source: { $ref: "#/MileageReadingSource" }
+    km: { $ref: "#/OdometerKm" }
+    read_on: { type: string, format: date, description: "The day of the reading, in Africa/Tunis." }
+    can_remove:
+      type: boolean
+      description: True for a `typed` reading when the reader may remove it (logistics, admin). The others are corrected at their source.
+MileageReadingList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/MileageReading" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+MileageReadingCreate:
+  type: object
+  required: [read_on, km]
+  additionalProperties: false
+  properties:
+    read_on:
+      {
+        type: string,
+        format: date,
+        description: "In Africa/Tunis, not in the future (`futureDate`).",
+      }
+    km: { $ref: "#/OdometerKm" }
+MaintenanceState:
+  type: string
+  description: >-
+    Computed, never stored, from today in Africa/Tunis and the current mileage of the vehicle. `done`: it has a `done_on`. Else `overdue`:
+    `due_on` before today, or the mileage at or past `due_km`; else `soon`: `due_on` within 30 days, or 500 km or less before `due_km`;
+    else `planned`. With no known mileage only the date counts.
+  enum: [planned, soon, overdue, done]
+MaintenanceWork:
+  type: string
+  minLength: 1
+  maxLength: 120
+  description: What is to be done, or was done. Trimmed.
+FleetNote:
+  type: string
+  minLength: 1
+  maxLength: 500
+  description: Trimmed. Null for none. The audit log says only that it changed.
+NextMaintenance:
+  type: object
+  description: >-
+    The most urgent planned maintenance of a vehicle: `overdue` first, then `soon`, then `planned`; then `due_on` and `due_km` (the soonest
+    or lowest first, none last), then `id`.
+  required: [id, work, due_on, due_km, state]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    work: { type: string }
+    due_on: { type: [string, "null"], format: date }
+    due_km: { type: [integer, "null"] }
+    state:
+      type: string
+      enum: [planned, soon, overdue]
+      description: As `MaintenanceState`.
+Maintenance:
+  type: object
+  required: [id, vehicle, work, due_on, due_km, done_on, done_km, note, state]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    vehicle: { $ref: "vehicle.yaml#/VehicleRef" }
+    work: { type: string }
+    due_on: { type: [string, "null"], format: date }
+    due_km: { type: [integer, "null"] }
+    done_on: { type: [string, "null"], format: date, description: Null while it is planned. }
+    done_km: { type: [integer, "null"] }
+    note: { type: [string, "null"] }
+    state: { $ref: "#/MaintenanceState" }
+MaintenanceList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Maintenance" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+MaintenanceCreate:
+  type: object
+  description: Planned without `done_on` (then `due_on` or `due_km` is required), done with it.
+  required: [vehicle_id, work]
+  additionalProperties: false
+  properties:
+    vehicle_id: { $ref: "common.yaml#/ResourceId" }
+    work: { $ref: "#/MaintenanceWork" }
+    due_on: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    due_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    done_on: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    done_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    note: { oneOf: [{ $ref: "#/FleetNote" }, { type: "null" }] }
+MaintenanceChange:
+  type: object
+  description: >-
+    Only the fields sent change. At least one is required. The rules of `createVehicleMaintenance` hold for the record as it would be. Replay
+    by state: values it already has change nothing and answer 200.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    vehicle_id: { $ref: "common.yaml#/ResourceId" }
+    work: { $ref: "#/MaintenanceWork" }
+    due_on: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    due_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    done_on: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+    done_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    note: { oneOf: [{ $ref: "#/FleetNote" }, { type: "null" }] }
+EquipmentCondition:
+  type: string
+  description: "`lost` and `retired` have no holder. Equipment is never deleted: it is `retired`."
+  enum: [good, toRepair, lost, retired]
+EquipmentName:
+  type: string
+  minLength: 1
+  maxLength: 80
+  description: Trimmed.
+EquipmentReference:
+  type: string
+  minLength: 1
+  maxLength: 60
+  description: Trimmed. Two items never have the same one, letter case and spaces ignored (`referenceTaken`).
+Equipment:
+  type: object
+  description: An item of equipment. It is held by a driver, a vehicle or nobody, never both.
+  required: [id, name, reference, driver, vehicle, condition, note]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    reference: { type: [string, "null"] }
+    driver:
+      description: The driver who holds it, or null. One who is no longer active stays until the item is given to someone else.
+      oneOf: [{ $ref: "vehicle.yaml#/VehicleDriver" }, { type: "null" }]
+    vehicle:
+      description: The vehicle that holds it, or null. One taken out of service stays until the item is given to someone else.
+      oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }]
+    condition: { $ref: "#/EquipmentCondition" }
+    note: { type: [string, "null"] }
+EquipmentList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Equipment" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+EquipmentCreate:
+  type: object
+  required: [name]
+  additionalProperties: false
+  properties:
+    name: { $ref: "#/EquipmentName" }
+    reference: { oneOf: [{ $ref: "#/EquipmentReference" }, { type: "null" }] }
+    driver_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    vehicle_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    condition:
+      $ref: "#/EquipmentCondition"
+      description: "`good` when not sent."
+    note: { oneOf: [{ $ref: "#/FleetNote" }, { type: "null" }] }
+EquipmentChange:
+  type: object
+  description: >-
+    Only the fields sent change. At least one is required. Giving a `driver_id` frees the vehicle that held it and giving a `vehicle_id` frees
+    the driver. Replay by state: values it already has change nothing and answer 200.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { $ref: "#/EquipmentName" }
+    reference: { oneOf: [{ $ref: "#/EquipmentReference" }, { type: "null" }] }
+    driver_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    vehicle_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    condition: { $ref: "#/EquipmentCondition" }
+    note: { oneOf: [{ $ref: "#/FleetNote" }, { type: "null" }] }
+FleetExpenseCategory:
+  type: string
+  description: "`fuel`, `maintenance`, `insurance` and `inspection` require a vehicle."
+  enum: [fuel, maintenance, insurance, inspection, equipment, other]
+FuelMillilitres:
+  type: integer
+  minimum: 1
+  maximum: 10000000
+  description: The fuel bought, in millilitres (40500 = 40.50 litres, shown with 2 decimals). Only for `fuel`.
+ExpenseSupplier:
+  type: string
+  minLength: 1
+  maxLength: 80
+  description: Trimmed. Null for none. The audit log says only that it changed.
+FleetExpenseReceipt:
+  type: object
+  description: A receipt of the expense, a document of the library (kind `expense_receipt`, source `upload`).
+  required: [id, name, content_type]
+  additionalProperties: false
+  properties:
+    id:
+      $ref: "common.yaml#/ResourceId"
+      description: The id of the document; `getDocumentFile` opens it with `source` `upload`.
+    name: { type: string }
+    content_type:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf]
+FleetExpense:
+  type: object
+  required:
+    [
+      id,
+      category,
+      amount_millimes,
+      spent_on,
+      vehicle,
+      payment_method,
+      fuel_ml,
+      mileage_km,
+      supplier,
+      note,
+      receipts,
+      editable,
+      entered_by,
+      entered_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    category: { $ref: "#/FleetExpenseCategory" }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: Tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    spent_on: { type: string, format: date, description: "In Africa/Tunis." }
+    vehicle: { oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }] }
+    payment_method: { $ref: "payment.yaml#/PaymentMethod" }
+    fuel_ml: { oneOf: [{ $ref: "#/FuelMillilitres" }, { type: "null" }] }
+    mileage_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    supplier: { type: [string, "null"] }
+    note: { type: [string, "null"] }
+    receipts:
+      type: array
+      items: { $ref: "#/FleetExpenseReceipt" }
+      description: Those not removed, oldest first. Empty when none was added yet.
+    editable:
+      type: boolean
+      description: >-
+        False when the month of `spent_on` is closed, whoever reads. A receipt can still be added then. It says nothing of the role: only
+        logistics and admin change an expense.
+    entered_by: { $ref: "payment.yaml#/PaymentActor" }
+    entered_at: { $ref: "common.yaml#/UtcTimestamp" }
+FleetExpenseList:
+  type: object
+  required: [items, next_cursor, total_millimes, count]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/FleetExpense" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    total_millimes:
+      $ref: "common.yaml#/Money"
+      description: The sum over ALL the expenses that match the filters, not only this page.
+    count:
+      type: integer
+      minimum: 0
+      description: How many expenses match the filters, over all pages.
+FleetExpenseCreate:
+  type: object
+  required: [category, amount_millimes, spent_on, payment_method]
+  additionalProperties: false
+  properties:
+    category: { $ref: "#/FleetExpenseCategory" }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: Tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    spent_on: { type: string, format: date, description: "In Africa/Tunis, not in the future." }
+    vehicle_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    payment_method: { $ref: "payment.yaml#/PaymentMethod" }
+    fuel_ml: { oneOf: [{ $ref: "#/FuelMillilitres" }, { type: "null" }] }
+    mileage_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    supplier: { oneOf: [{ $ref: "#/ExpenseSupplier" }, { type: "null" }] }
+    note: { oneOf: [{ $ref: "#/FleetNote" }, { type: "null" }] }
+FleetExpenseChange:
+  type: object
+  description: >-
+    Only the fields sent change. At least one is required. The rules of `createFleetExpense` hold for the record as it would be: changing the
+    category away from `fuel` needs `fuel_ml: null` too, removing the vehicle needs `mileage_km: null` too. Replay by state: values it
+    already has change nothing and answer 200.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    category: { $ref: "#/FleetExpenseCategory" }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    spent_on: { type: string, format: date }
+    vehicle_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    payment_method: { $ref: "payment.yaml#/PaymentMethod" }
+    fuel_ml: { oneOf: [{ $ref: "#/FuelMillilitres" }, { type: "null" }] }
+    mileage_km: { oneOf: [{ $ref: "#/OdometerKm" }, { type: "null" }] }
+    supplier: { oneOf: [{ $ref: "#/ExpenseSupplier" }, { type: "null" }] }
+    note: { oneOf: [{ $ref: "#/FleetNote" }, { type: "null" }] }

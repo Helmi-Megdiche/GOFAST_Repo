@@ -1,0 +1,78 @@
+get:
+  operationId: listFleetExpenses
+  summary: List the expenses of the fleet
+  description: >-
+    Addition to the cahier (GES-07, screen A27, tab Dépenses). DR19 and DR31: Direction, Opérations, Logistique, Comptable and Admin
+    read; every other role gets 403. Newest `spent_on` first, then `id`, cursor pagination. `total_millimes` and `count` are over ALL
+    the matches, not only the page. Removed expenses are in neither.
+  tags: [driver]
+  x-roles: [management, operations, logistics, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: vehicle_id
+      in: query
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: category
+      in: query
+      schema: { $ref: "../schemas/fleet.yaml#/FleetExpenseCategory" }
+    - name: from
+      in: query
+      description: The first `spent_on` kept.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      description: The last `spent_on` kept.
+      schema: { type: string, format: date }
+    - name: receipt
+      in: query
+      description: "`missing` keeps the expenses with no receipt."
+      schema: { type: string, enum: [missing] }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/FleetExpenseList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createFleetExpense
+  summary: Record an expense
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. The receipt comes after, or later, with `createDocument` (kind
+    `expense_receipt`). Refusals, with nothing written: 400 VALIDATION_FAILED on `vehicle_id` with `required` (none for `fuel`,
+    `maintenance`, `insurance` or `inspection`), on `fuel_ml` with `invalid` (a category other than `fuel`) or on `mileage_km` with
+    `invalid` (no vehicle); then 422 RULE_REFUSED on `spent_on` with `futureDate` (after today in Africa/Tunis) or `monthClosed` (its
+    accounting month is closed, XA10), on `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on
+    `mileage_km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day),
+    over the readings of all three sources; two readings of one day are not compared. A vehicle out of service is accepted (a late
+    bill). No approval and no accounting entry is made (PROVISIONAL: the chart and the paying account are to be agreed with the
+    expert-comptable). Written in the audit log. PROVISIONAL: all of these rules.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/fleet.yaml#/FleetExpenseCreate" }
+  responses:
+    "201":
+      description: Recorded.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/FleetExpense" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

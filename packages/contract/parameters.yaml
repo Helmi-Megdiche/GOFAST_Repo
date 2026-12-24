@@ -316,3 +316,35 @@ TicketTemplateId:
   schema:
     type: string
     format: uuid
+MileageReadingId:
+  name: reading_id
+  in: path
+  required: true
+  description: The id of a typed mileage reading.
+  schema:
+    type: string
+    format: uuid
+MaintenanceId:
+  name: id
+  in: path
+  required: true
+  description: The id of a maintenance.
+  schema:
+    type: string
+    format: uuid
+EquipmentId:
+  name: id
+  in: path
+  required: true
+  description: The id of an item of equipment.
+  schema:
+    type: string
+    format: uuid
+FleetExpenseId:
+  name: id
+  in: path
+  required: true
+  description: The id of an expense of the fleet.
+  schema:
+    type: string
+    format: uuid

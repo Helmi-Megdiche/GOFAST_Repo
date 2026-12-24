@@ -1,0 +1,85 @@
+get:
+  operationId: getFleetExpense
+  summary: Read an expense
+  description: >-
+    Addition to the cahier (GES-07). DR19 and DR31: Direction, Opérations, Logistique, Comptable and Admin read; every other role gets
+    403. 404: unknown or removed.
+  tags: [driver]
+  x-roles: [management, operations, logistics, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/FleetExpenseId"
+  responses:
+    "200":
+      description: The expense.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/FleetExpense" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: updateFleetExpense
+  summary: Correct an expense
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. An expense dated in a closed accounting month cannot be changed,
+    nor moved into one: 422 on `spent_on`, `monthClosed`, whether the old or the new day is closed. Refusals, with nothing written: 400
+    VALIDATION_FAILED on `vehicle_id` with `required` (none for `fuel`, `maintenance`, `insurance` or `inspection`), on `fuel_ml` with
+    `invalid` (a category other than `fuel`) or on `mileage_km` with `invalid` (no vehicle); then 422 RULE_REFUSED on `spent_on` with
+    `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10), on `vehicle_id` with
+    `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on `mileage_km` with `mileageBelowEarlier` (below a reading of an
+    EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one
+    day are not compared. A vehicle out of service is accepted (a late bill). The checks are on the record as it would be, and its own
+    old reading is ignored. 404: unknown or removed. Replay by state: a call that changes nothing answers 200, closed month or not. The
+    audit log keeps the amount, the day, the category and the vehicle before and after; of the supplier and the note, only that they
+    changed.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/FleetExpenseId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/fleet.yaml#/FleetExpenseChange" }
+  responses:
+    "200":
+      description: As it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/FleetExpense" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: removeFleetExpense
+  summary: Remove an expense
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. Kept as removed: it leaves the lists, the totals, the mileage and
+    the count of expenses without a receipt, and its receipts are no longer listed or readable (their files are kept, as accounting
+    pieces, R105). 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404: unknown. Sent again,
+    204 and nothing is written. Written in the audit log.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/FleetExpenseId"
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

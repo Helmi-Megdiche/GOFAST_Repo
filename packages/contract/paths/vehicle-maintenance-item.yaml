@@ -1,0 +1,58 @@
+patch:
+  operationId: updateVehicleMaintenance
+  summary: Correct a maintenance, or mark it done
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. Sending `done_on` marks it done; `done_on: null` plans it again.
+    `work` is 1 to 120 characters. Planned (no `done_on`) needs `due_on` or `due_km`; done has `done_on`. Refusals, with nothing
+    written: 400 VALIDATION_FAILED on `due_on` with `required` (planned with neither `due_on` nor `due_km`) or on `done_km` with
+    `invalid` (`done_km` without `done_on`); then 422 RULE_REFUSED on `done_on` with `futureDate` (after today in Africa/Tunis), on
+    `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on `done_km` with `mileageBelowEarlier` (below a
+    reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two
+    readings of one day are not compared. A vehicle out of service is accepted: it keeps its history. The checks are on the record as it
+    would be, and its own old reading is ignored. 404: unknown or removed. Replay by state. Written in the audit log.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MaintenanceId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/fleet.yaml#/MaintenanceChange" }
+  responses:
+    "200":
+      description: As it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/Maintenance" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: removeVehicleMaintenance
+  summary: Remove a maintenance
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. Kept as removed: it leaves the lists, the next maintenance of its
+    vehicle and, when it was done with a `done_km`, the mileage. 404: unknown. Sent again, 204 and nothing is written. Written in the
+    audit log.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MaintenanceId"
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
