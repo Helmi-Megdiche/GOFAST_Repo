@@ -170,7 +170,7 @@ function ReturnReasons({ reasons }: { reasons: MerchantDashboard["return_reasons
               </span>
               <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-fill">
                 <span
-                  className="block h-full rounded-full bg-inverse"
+                  className="block h-full rounded-full bg-bar"
                   style={{ width: `${share.percent}%` }}
                 />
               </span>

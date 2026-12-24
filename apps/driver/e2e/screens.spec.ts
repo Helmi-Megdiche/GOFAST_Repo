@@ -59,6 +59,23 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al22");
     });
 
+    test("T35 AL21 appearance: follows the phone, then keeps the choice", async ({ page }) => {
+      const names = { fr: ["Automatique", "Sombre"], ar: ["تلقائي", "داكن"] }[locale.code];
+      const html = page.locator("html");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.goto(`/${locale.code}/apparence`);
+      await expect(html).toHaveAttribute("data-theme", "dark");
+      await expect(page.getByRole("radio", { name: names[0] })).toBeChecked();
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(html).toHaveAttribute("data-theme", "light");
+      await page.getByRole("radio", { name: names[1] }).check();
+      await expect(html).toHaveAttribute("data-theme", "dark");
+      await page.reload();
+      await expect(html).toHaveAttribute("data-theme", "dark");
+      await expect(page.getByRole("radio", { name: names[1] })).toBeChecked();
+      await checkScreen(page, locale, "al21");
+    });
+
     test("not-found, unknown path and unknown language", async ({ page }) => {
       await page.goto(`/${locale.code}/nimporte-quoi`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.notFound.title);

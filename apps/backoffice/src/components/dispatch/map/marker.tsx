@@ -11,7 +11,7 @@ export const MARKER_STATES: readonly MarkerState[] = ["onRun", "free", "offered"
 // Each state differs by its shape or ring as well as its colour: full disc (on a run), open ring (free), square (offer waiting). A lost
 // position keeps the shape of the state, muted, with a dashed ring. No position at all: a plain grey disc, only in the list.
 const LOOK: Record<MarkerState | "none", string> = {
-  onRun: "rounded-full border-2 border-surface bg-inverse text-on-inverse",
+  onRun: "rounded-full border-2 border-surface bg-ink text-surface",
   free: "rounded-full border-[3px] border-success bg-surface text-success",
   offered: "rounded-[5px] border-2 border-surface bg-warning text-surface",
   lost: "rounded-full border-2 border-dashed border-muted bg-fill text-ink",

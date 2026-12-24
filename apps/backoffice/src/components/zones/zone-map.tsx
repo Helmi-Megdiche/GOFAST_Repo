@@ -248,7 +248,7 @@ export function ZoneMapView({
                     className={cn(
                       state === "selected" && "fill-orange stroke-orange stroke-[3px]",
                       state === "active" && "fill-info stroke-info stroke-[1.5px]",
-                      state === "inactive" && "fill-navy stroke-muted stroke-[1.5px]",
+                      state === "inactive" && "fill-ink stroke-muted stroke-[1.5px]",
                     )}
                   />
                 );

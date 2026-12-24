@@ -22,7 +22,7 @@ export function AlertBell() {
           href="/alertes"
           aria-current={current ? "page" : undefined}
           aria-label={shown ? t("label", { count }) : t("none")}
-          className="flex size-11 items-center justify-center rounded-full border border-line bg-surface text-ink focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-navy aria-[current=page]:bg-navy aria-[current=page]:text-white"
+          className="flex size-11 items-center justify-center rounded-full border border-line bg-surface text-ink focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-selected aria-[current=page]:bg-selected aria-[current=page]:text-on-selected"
         >
           <Icon name="bell" />
         </Link>

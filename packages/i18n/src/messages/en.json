@@ -237,6 +237,18 @@
   "languageSwitcher": {
     "label": "Language"
   },
+  "theme": {
+    "title": "Appearance",
+    "toDark": "Switch to dark mode",
+    "toLight": "Switch to light mode",
+    "auto": "Automatic",
+    "light": "Light",
+    "dark": "Dark",
+    "autoHint": "Automatic follows the setting of your device.",
+    "back": "Back",
+    "autoPhone": "Follows the setting of your phone",
+    "darkNight": "Less glare when you drive at night"
+  },
   "devUi": {
     "title": "Component library",
     "intro": "Development page. Check every component left to right and right to left.",

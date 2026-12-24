@@ -3,7 +3,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { switcherOrder, type Locale } from "@fastgo/i18n";
-import { Alert, Badge, Button, Card, Checkbox, Chip, Field, Input, Ltr } from "@fastgo/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Ltr,
+  ThemeChips,
+} from "@fastgo/ui";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { NotificationPrefs } from "@/lib/data/accounts";
 import { profilePort, pushPort } from "@/lib/data";
@@ -97,6 +108,7 @@ function Sections({
             onFailed={failed}
           />
         ) : null}
+        <AppearanceCard />
         <LanguageCard port={port} session={session} onSaved={saved} onFailed={failed} />
         {port.closeAvailable ? <AccountCard session={session} /> : null}
         {!port.googleAvailable ? (
@@ -323,6 +335,23 @@ function GoogleCard({
  * R902: the language picked here is saved on the account and the page changes language at once.
  * It changes no order and no notification preference.
  */
+/** ESP-07 (C09): kept on this device, not on the account. */
+function AppearanceCard() {
+  const t = useTranslations("theme");
+  return (
+    <Card as="section" aria-labelledby="appearance-title" className="flex flex-col gap-3">
+      <h2 id="appearance-title" className="text-h4">
+        {t("title")}
+      </h2>
+      <ThemeChips
+        label={t("title")}
+        labels={{ auto: t("auto"), light: t("light"), dark: t("dark") }}
+      />
+      <p className="text-xs text-muted">{t("autoHint")}</p>
+    </Card>
+  );
+}
+
 function LanguageCard({
   port,
   session,

@@ -39,7 +39,7 @@ const VARIANTS = {
   "on-light": {
     box: "border-field-border",
     link: "text-ink",
-    active: "bg-navy font-bold text-white",
+    active: "bg-ink font-bold text-surface",
   },
 } as const;
 

@@ -6,7 +6,7 @@ export type CardTone = "default" | "navy" | "orange" | "flat";
 const TONES: Record<CardTone, string> = {
   default: "bg-surface border-line",
   // Secondary text inside a navy card switches to the light-on-dark muted color.
-  navy: "bg-inverse border-inverse text-on-inverse [--fg-muted:var(--fg-on-inverse-muted)]",
+  navy: "bg-inverse border-inverse-edge text-on-inverse [--fg-muted:var(--fg-on-inverse-muted)]",
   orange: "bg-orange-light border-orange-border",
   flat: "bg-page border-transparent",
 };

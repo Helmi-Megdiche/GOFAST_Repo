@@ -7,10 +7,11 @@ import { Link } from "@/i18n/navigation";
 import { HeaderAccountLink } from "./header-account-link";
 import { HeaderNav } from "./header-nav";
 import { LocaleSwitcher } from "./locale-switcher";
+import { ThemeToggle } from "./theme-toggle";
 
 /**
  * Below 900 px the header keeps the logo and one button. The panel holds the links, the language
- * choice and the two account buttons. Escape closes it and returns the focus to the button.
+ * choice, the light or dark mode and the two account buttons. Escape closes it and returns the focus to the button.
  */
 export function MobileMenu() {
   const t = useTranslations("nav");
@@ -52,8 +53,9 @@ export function MobileMenu() {
         >
           <Container className="flex flex-col gap-4 py-4">
             <HeaderNav linkClassName="px-3 py-3 text-md" onNavigate={close} />
-            <div>
+            <div className="flex items-center justify-between gap-3">
               <LocaleSwitcher variant="on-dark" />
+              <ThemeToggle />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <HeaderAccountLink onClick={close} />

@@ -15,7 +15,7 @@ export function DarkFrame({ children, back }: { children: ReactNode; back?: Reac
     <main
       id="main"
       data-inverse
-      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 bg-navy px-6 pt-[calc(1rem+var(--inset-top))] pb-[calc(1.5rem+var(--inset-bottom))] text-on-inverse"
+      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 bg-inverse px-6 pt-[calc(1rem+var(--inset-top))] pb-[calc(1.5rem+var(--inset-bottom))] text-on-inverse"
     >
       {back ?? (
         <Link

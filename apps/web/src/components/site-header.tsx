@@ -5,22 +5,27 @@ import { HeaderAccountLink } from "./header-account-link";
 import { HeaderNav } from "./header-nav";
 import { LocaleSwitcher } from "./locale-switcher";
 import { MobileMenu } from "./mobile-menu";
+import { ThemeToggle } from "./theme-toggle";
 
 /**
  * Navy header: logo, five links, language choice, "Connexion" (or "Mon compte" when signed in) and "Commander".
- * Below 1100 px the links and buttons move into the mobile menu. No dark-mode toggle (L2).
+ * Below 1100 px the links and buttons move into the mobile menu.
  */
 export function SiteHeader() {
   const t = useTranslations("nav");
 
   return (
-    <header data-inverse className="relative bg-inverse text-on-inverse">
+    <header
+      data-inverse
+      className="relative bg-inverse text-on-inverse shadow-[inset_0_-1px_0_var(--fg-inverse-edge)]"
+    >
       <Container className="flex items-center gap-4 py-2 min-[1100px]:py-3.5">
         <Link href="/" className="shrink-0 rounded-sm">
           <Logo variant="on-dark" className="h-[30px] min-[1100px]:h-[32px] lg:h-[42px]" />
         </Link>
         <HeaderNav className="hidden min-w-0 flex-1 min-[1100px]:block" />
         <div className="hidden items-center gap-3 min-[1100px]:flex">
+          <ThemeToggle />
           <LocaleSwitcher variant="on-dark" />
           {/* compact from 1100 px (burger menu below), the mockup size (h-11, 16 px text) from 1200 px */}
           <HeaderAccountLink

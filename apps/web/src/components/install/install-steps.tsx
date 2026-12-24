@@ -18,7 +18,7 @@ export function InstallSteps({ steps }: { steps: InstallStep[] }) {
               aria-hidden="true"
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-                last ? "bg-orange text-navy-deep" : "bg-inverse text-on-inverse",
+                last ? "bg-orange text-navy-deep" : "bg-solid text-white",
               )}
             >
               {index + 1}

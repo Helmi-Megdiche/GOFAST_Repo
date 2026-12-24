@@ -64,7 +64,7 @@ export function Sidebar({
 
   return (
     <>
-      <header className="flex h-14 items-center justify-between gap-3 bg-navy-deep px-4 md:hidden">
+      <header className="flex h-14 items-center justify-between gap-3 border-b border-sidebar-edge bg-sidebar px-4 md:hidden">
         <span className="flex items-center">{logo}</span>
         <button
           ref={menuButton}
@@ -91,7 +91,7 @@ export function Sidebar({
         aria-label={label}
         data-open={open ? "true" : "false"}
         className={cn(
-          "flex-col gap-2 overflow-y-auto bg-navy-deep p-3 text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:flex-none",
+          "flex-col gap-2 overflow-y-auto border-e border-sidebar-edge bg-sidebar p-3 text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:flex-none",
           open
             ? "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] md:static md:z-auto md:max-w-none"
             : "hidden",

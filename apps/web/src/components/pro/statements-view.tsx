@@ -89,7 +89,7 @@ function Balance({ balance }: { balance: CreditBalance }) {
           >
             <div
               className={
-                balance.account_payment === "allowed" ? "h-full bg-inverse" : "h-full bg-danger"
+                balance.account_payment === "allowed" ? "h-full bg-bar" : "h-full bg-danger"
               }
               style={{ width: `${percent}%` }}
             />
