@@ -21,6 +21,7 @@ import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
 import { documentsOptions } from "./documents/wiring.ts";
+import { fleetOptions } from "./fleet/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
 import { driverApplicationsOptions } from "./driver-applications/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
@@ -122,6 +123,8 @@ const documents = documentsOptions({ db, files, scanner });
 const zones = zonesOptions({ db });
 // GES-03: the vehicles and their papers (A27).
 const vehicles = vehiclesOptions({ db });
+// GES-07: mileage, maintenance, equipment and expenses of the fleet (A27).
+const fleet = fleetOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
 const staff = usersOptions({ db, redis, authSecret, totpKey });
 const merged = mergeOptions(
@@ -144,6 +147,7 @@ const merged = mergeOptions(
   audit,
   zones,
   vehicles,
+  fleet,
   drivers,
   driverApplications,
   documents,

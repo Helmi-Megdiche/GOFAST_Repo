@@ -64,6 +64,26 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each([
+    "listVehicleMileage",
+    "addVehicleMileage",
+    "removeVehicleMileage",
+    "listVehicleMaintenance",
+    "createVehicleMaintenance",
+    "updateVehicleMaintenance",
+    "removeVehicleMaintenance",
+    "listEquipment",
+    "createEquipment",
+    "updateEquipment",
+    "listFleetExpenses",
+    "createFleetExpense",
+    "getFleetExpense",
+    "updateFleetExpense",
+    "removeFleetExpense",
+  ])("GES-07: %s is on the allow-list (the contract roles and the definers decide)", async (id) => {
+    expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+  });
+
   it.each(["createOrder", "listOrders", "getOrder", "getOrderSlip", "cancelOrder", "confirmOrder"])(
     "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
     async (id) => {
@@ -163,7 +183,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 221 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 241 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -172,6 +192,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "acceptMission",
       "acceptStaffInvitation",
       "addDriverApplicationDocument",
+      "addVehicleMileage",
       "answerWeightPrice",
       "approveContract",
       "approveCreditNote",
@@ -200,6 +221,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createDriver",
       "createDriverApplication",
       "createDriverSession",
+      "createEquipment",
+      "createFleetExpense",
       "createMissionEvent",
       "createMissionPhoto",
       "createMyEmailCheck",
@@ -224,6 +247,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createTicketMessage",
       "createTicketTemplate",
       "createVehicle",
+      "createVehicleMaintenance",
       "createZone",
       "createZoneCheck",
       "decidePickupFee",
@@ -267,6 +291,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getDriverProfile",
       "getDriverSession",
       "getDriversReport",
+      "getFleetExpense",
       "getIndicators",
       "getInvoice",
       "getInvoiceDraft",
@@ -323,7 +348,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listDocuments",
       "listDriverApplications",
       "listDrivers",
+      "listEquipment",
       "listFailedPickups",
+      "listFleetExpenses",
       "listInvoiceDrafts",
       "listInvoices",
       "listMissions",
@@ -348,6 +375,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listTicketQueue",
       "listTicketTemplates",
       "listTickets",
+      "listVehicleMaintenance",
+      "listVehicleMileage",
       "listVehicles",
       "listZoneOutlines",
       "listZones",
@@ -358,7 +387,10 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "refuseDriverApplication",
       "refuseMission",
       "removeDocument",
+      "removeFleetExpense",
       "removeTeamMember",
+      "removeVehicleMaintenance",
+      "removeVehicleMileage",
       "reopenAccountingMonth",
       "reopenCustomerRecord",
       "reopenTicket",
@@ -378,6 +410,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateAddress",
       "updateCustomerRecord",
       "updateDriverProfile",
+      "updateEquipment",
+      "updateFleetExpense",
       "updateMe",
       "updatePickupPoint",
       "updateRecipient",
@@ -389,6 +423,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateTicket",
       "updateTicketTemplate",
       "updateVehicle",
+      "updateVehicleMaintenance",
       "updateZone",
       "uploadPaymentProof",
       "validateDelivery",
