@@ -574,3 +574,28 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
     });
   }
 }
+
+test("LIV-11 R302 A13 reads its planning again when this driver reports being unavailable", async ({
+  page,
+}) => {
+  const { live, api, path } = await driverPage(page, D_NEW);
+  const planning = `${path}/planning`;
+  await expect(page.locator('section[aria-labelledby="planning-title"] [data-day]')).toHaveCount(2);
+  const before = reads(api, planning);
+  const alert = (driver_id: string) =>
+    alertFrame("driverUnavailable", {
+      rule: "R302",
+      driver_id,
+      order_id: null,
+      tracking_number: null,
+    });
+
+  live.send(alert(D_SAMI));
+  await page.waitForTimeout(PAST_DEBOUNCE_MS);
+  expect(reads(api, planning)).toBe(before);
+  live.send(alert(D_NEW));
+  await expect.poll(() => reads(api, planning)).toBe(before + 1);
+  await expect(page.getByRole("list", { name: "Alertes" })).toContainText(
+    "Un livreur signale une indisponibilité",
+  );
+});

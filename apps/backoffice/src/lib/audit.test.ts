@@ -296,3 +296,26 @@ it("CMD-10 the days of a promo code are calendar dates", () => {
   expect(valueOf("ends_on", "2027-01-31")).toEqual({ kind: "date", on: "2027-01-31" });
   expect(valueOf("code", "2026-12-24")).toEqual({ kind: "text", text: "2026-12-24" });
 });
+
+describe("LIV-11 the weekly hours in the log", () => {
+  const shift = { weekday: 1, start_time: "08:00", end_time: "17:00", zone_ids: ["z1", "z2"] };
+
+  it("LIV-11: the action has a name", () => {
+    expect(ACTION_KEYS["driver.hours.updated"]).toBe("driver_hours_updated");
+  });
+
+  it("LIV-11: a week is read day by day, an empty one is none", () => {
+    expect(changeOf({ before: [], after: [shift] })).toEqual({
+      before: [{ key: null, value: { kind: "none" } }],
+      after: [
+        {
+          key: null,
+          value: {
+            kind: "shifts",
+            shifts: [{ weekday: 1, start: "08:00", end: "17:00", zones: 2 }],
+          },
+        },
+      ],
+    });
+  });
+});
