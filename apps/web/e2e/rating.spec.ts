@@ -9,6 +9,7 @@ const LANGS = [
   {
     code: "fr",
     question: "Comment s'est passée la livraison ?",
+    driver: "Sami a livré votre colis",
     send: "Envoyer",
     thanks: "Merci pour votre note.",
     stars: "4 étoiles",
@@ -17,6 +18,7 @@ const LANGS = [
   {
     code: "ar",
     question: "كيف كان التوصيل؟",
+    driver: "تم تسليم طردك عن طريق Sami",
     send: "إرسال",
     thanks: "شكرًا على تقييمك.",
     stars: /^4 نجوم$/,
@@ -25,6 +27,7 @@ const LANGS = [
   {
     code: "en",
     question: "How did the delivery go?",
+    driver: "Sami delivered your parcel",
     send: "Send",
     thanks: "Thank you for your rating.",
     stars: "4 stars",
@@ -58,6 +61,8 @@ for (const lang of LANGS) {
       const main = page.locator("main");
       const group = main.getByRole("group", { name: lang.question });
       await expect(group.getByRole("radio")).toHaveCount(5);
+      // AC15: who delivered, by first name only.
+      await expect(main.getByText(lang.driver, { exact: true })).toBeVisible();
       for (const label of await group.locator("label").all()) {
         const box = (await label.boundingBox())!;
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);

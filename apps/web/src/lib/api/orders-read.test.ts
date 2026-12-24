@@ -1274,12 +1274,14 @@ describe("ESP-07 api orders adapter: the rating of a delivery", () => {
   const given = {
     state: "rated",
     open_until: null,
+    driver_first_name: null,
     rated_by: "customer",
     rating: { stars: 4, tags: ["fast"], comment: "", rated_at: "2026-11-11T09:00:00Z" },
   };
   const view = {
     state: "rated",
     openUntilUtc: null,
+    driverFirstName: null,
     ratedBy: "customer",
     rating: { stars: 4, tags: ["fast"], comment: "", ratedAtUtc: "2026-11-11T09:00:00Z" },
   };

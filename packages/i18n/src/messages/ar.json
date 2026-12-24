@@ -8526,6 +8526,7 @@
     }
   },
   "rating": {
+    "deliveredBy": "{count, plural, zero {عامل التوصيل: <name></name>} one {تم تسليم طردك عن طريق <name></name>} two {عامل التوصيل: <name></name>} few {عامل التوصيل: <name></name>} many {عامل التوصيل: <name></name>} other {عامل التوصيل: <name></name>}}",
     "question": "كيف كان التوصيل؟",
     "stars": "{count, plural, zero {# نجمة} one {نجمة واحدة} two {نجمتان} few {# نجوم} many {# نجمة} other {# نجمة}}",
     "outOf": "{count, plural, zero {# نجمة من 5} one {نجمة واحدة من 5} two {نجمتان من 5} few {# نجوم من 5} many {# نجمة من 5} other {# نجمة من 5}}",

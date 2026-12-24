@@ -8526,6 +8526,7 @@
     }
   },
   "rating": {
+    "deliveredBy": "{count, plural, one {<name></name> delivered your parcel} other {Your driver: <name></name>}}",
     "question": "How did the delivery go?",
     "stars": "{count, plural, one {# star} other {# stars}}",
     "outOf": "{count, plural, one {# star out of 5} other {# stars out of 5}}",

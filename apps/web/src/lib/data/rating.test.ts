@@ -46,6 +46,7 @@ describe("ESP-07 rating of a delivery (mock)", () => {
     const open = await ratingOf();
     expect(open).toMatchObject({ state: "open", ratedBy: null, rating: null });
     expect(open!.openUntilUtc).toMatch(/^2026-12-02T/);
+    expect(open!.driverFirstName).toBe("Sami");
     expect(await ratingOf("FG-5A1C-0002")).toBeNull();
     expect(await linkRating(FIXTURE_RECIPIENT_TOKEN)).toBeNull();
   });
@@ -54,6 +55,7 @@ describe("ESP-07 rating of a delivery (mock)", () => {
     const stored = {
       state: "rated",
       openUntilUtc: null,
+      driverFirstName: null,
       ratedBy: "customer",
       rating: {
         stars: 4,
@@ -88,6 +90,7 @@ describe("ESP-07 rating of a delivery (mock)", () => {
     expect(await ratingOf()).toEqual({
       state: "rated",
       openUntilUtc: null,
+      driverFirstName: null,
       ratedBy: "recipient",
       rating: null,
     });

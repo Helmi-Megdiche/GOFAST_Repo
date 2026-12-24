@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, Chip, Field, Textarea } from "@fastgo/ui";
+import { Alert, Avatar, Button, Card, Chip, Field, Textarea } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
 import { signInUrl } from "@/lib/api/unauthorized";
@@ -17,7 +17,7 @@ type Outcome = { kind: "thanks"; stars: number } | { kind: "already" } | { kind:
 
 /**
  * ESP-07 (AC15), C03: the customer rates the delivery, once. Stays mounted whatever the state, so
- * what happened is still said after the order is read again. The driver is never named.
+ * what happened is still said after the order is read again. AC15 shows the driver's first name.
  */
 export function OrderRatingCard({
   order,
@@ -121,6 +121,21 @@ export function OrderRatingCard({
         noValidate
         className="mx-auto flex max-w-[480px] flex-col gap-4"
       >
+        {view.driverFirstName ? (
+          <div className="flex flex-col items-center gap-2 text-center">
+            {/* The name follows in the text: the initial is drawing only. */}
+            <span aria-hidden="true">
+              <Avatar name={view.driverFirstName} tone="navy" size="lg" />
+            </span>
+            <p className="max-w-full font-semibold break-words">
+              {/* Two drivers may have shared an order of several parcels: the text then says who is rated, not who delivered all of them. */}
+              {t.rich("deliveredBy", {
+                count: order.parcels.filter((p) => p.status === "handed_over").length,
+                name: () => <bdi>{view.driverFirstName}</bdi>,
+              })}
+            </p>
+          </div>
+        ) : null}
         <StarRating
           legend={<span className="text-h4">{t("question")}</span>}
           value={stars}
