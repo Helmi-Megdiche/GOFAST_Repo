@@ -52,7 +52,16 @@ describe("GES-04 DR02 the months of screen A30", () => {
     expect(monthFault("2026-12", "2026-12")).toBeNull();
     expect(monthFault("2020-01", "2026-12")).toBeNull();
     expect(monthFault("2027-01", "2026-12")).toBe("future");
-    for (const bad of ["", "0000-01", "1999-12", "2026-13", "2026-00", "2026-1", "2026-12-01", "abc"])
+    for (const bad of [
+      "",
+      "0000-01",
+      "1999-12",
+      "2026-13",
+      "2026-00",
+      "2026-1",
+      "2026-12-01",
+      "abc",
+    ])
       expect(monthFault(bad, "2026-12")).toBe("invalid");
   });
   it("GES-04 the running month is the month of the answer's time", () => {

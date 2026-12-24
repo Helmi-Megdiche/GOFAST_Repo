@@ -395,6 +395,14 @@ paths:
     $ref: paths/accounting-journal.yaml
   /v1/accounting-ledger:
     $ref: paths/accounting-ledger.yaml
+  /v1/accounting-balance:
+    $ref: paths/accounting-balance.yaml
+  /v1/accounting-months:
+    $ref: paths/accounting-months.yaml
+  /v1/accounting-months/{month}/close:
+    $ref: paths/accounting-month-close.yaml
+  /v1/accounting-months/{month}/reopen:
+    $ref: paths/accounting-month-reopen.yaml
   /v1/credit-notes:
     $ref: paths/credit-notes.yaml
   /v1/credit-notes/{id}/approve:

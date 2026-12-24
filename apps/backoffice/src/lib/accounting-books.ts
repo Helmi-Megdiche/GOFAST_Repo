@@ -11,7 +11,7 @@ import { failureOf, type Failure } from "./answers";
 import type { ApiClient } from "./api";
 import { currentMonthPeriod } from "./period";
 
-// GES-05 (A24): the journals and the general ledger, computed by the API. The address is the source of truth: tab, period, journal, account.
+// GES-05 (A24): the journals, the general ledger and the trial balance, computed by the API. The address is the source of truth: tab, period, journal, account.
 
 export type JournalEntry = components["schemas"]["JournalEntry"];
 export type LedgerLine = components["schemas"]["LedgerLine"];
@@ -19,13 +19,20 @@ export type LedgerTotals = components["schemas"]["LedgerTotals"];
 export type LedgerBalance = components["schemas"]["LedgerBalance"];
 export type AccountingSource = components["schemas"]["AccountingSource"];
 type Ledger = components["schemas"]["AccountingLedger"];
+export type TrialBalance = components["schemas"]["AccountingBalance"];
 
 export const canReadBooks = (role: BackofficeRole): boolean => rightOf(role, "DR02") !== "–";
 
 /** Shown while the expert-comptable has given no number to an account. */
 export const ACCOUNT_PLACEHOLDER = "[COMPTE]";
 
-export type BooksTab = "journal" | "ledger";
+export const BOOKS_TABS = ["journal", "ledger", "balance"] as const;
+export type BooksTab = (typeof BOOKS_TABS)[number];
+const TAB_PARAM: Record<BooksTab, string | null> = {
+  journal: null,
+  ledger: "grand-livre",
+  balance: "balance",
+};
 export type BooksFilters = {
   tab: BooksTab;
   from: string;
@@ -40,7 +47,7 @@ const oneOf = <T extends string>(list: readonly T[], value: string | null): T | 
 export function parseBooksFilters(params: URLSearchParams, today: string): BooksFilters {
   const month = currentMonthPeriod(today);
   return {
-    tab: params.get("onglet") === "grand-livre" ? "ledger" : "journal",
+    tab: BOOKS_TABS.find((tab) => TAB_PARAM[tab] === params.get("onglet")) ?? "journal",
     from: params.get("du") ?? month.from,
     to: params.get("au") ?? month.to,
     journal: oneOf(LEDGER_JOURNALS, params.get("journal")) ?? "",
@@ -51,7 +58,8 @@ export function parseBooksFilters(params: URLSearchParams, today: string): Books
 export function booksSearch(f: BooksFilters, today: string): string {
   const month = currentMonthPeriod(today);
   const search = new URLSearchParams();
-  if (f.tab === "ledger") search.set("onglet", "grand-livre");
+  const tab = TAB_PARAM[f.tab];
+  if (tab) search.set("onglet", tab);
   if (f.from !== month.from) search.set("du", f.from);
   if (f.to !== month.to) search.set("au", f.to);
   if (f.journal) search.set("journal", f.journal);
@@ -68,6 +76,9 @@ export const ledgerQuery = ({ from, to, account }: BooksFilters): LedgerQuery =>
   to,
   account,
 });
+
+export type BalanceQuery = { from: string; to: string };
+export const balanceQuery = ({ from, to }: BooksFilters): BalanceQuery => ({ from, to });
 
 type Paged<T> = { status: "ok"; items: T[]; nextCursor: string | null };
 type Refused = { status: "rejected" } | Failure;
@@ -108,6 +119,19 @@ export async function fetchLedger(
     if (!response.ok || !data) return refused(response.status);
     const { items, next_cursor, opening, closing, totals } = data;
     return { status: "ok", items, nextCursor: next_cursor, opening, closing, totals };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type BalanceAnswer = { status: "ok"; balance: TrialBalance } | Refused;
+
+/** GET /v1/accounting-balance. */
+export async function fetchBalance(client: ApiClient, query: BalanceQuery): Promise<BalanceAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/accounting-balance", { params: { query } });
+    if (!response.ok || !data) return refused(response.status);
+    return { status: "ok", balance: data };
   } catch {
     return { status: "unavailable" };
   }

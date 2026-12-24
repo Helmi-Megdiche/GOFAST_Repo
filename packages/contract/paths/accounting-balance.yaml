@@ -1,0 +1,32 @@
+get:
+  operationId: getAccountingBalance
+  summary: The trial balance of a period (screen A24)
+  description: >-
+    XA10 (GES-05, DR02). Every account of the ledger with its opening balance, its debits and credits over the period and its closing balance, from the
+    entries of `getAccountingJournal` (same provisional rules). Same refusals: 400 VALIDATION_FAILED on `from` or `to` (`invalid`, `tooLong` above 366 days).
+    The balances of a closed month are kept at its closing, so the opening does not reread the past.
+  tags: [invoices]
+  x-roles: [management, operations, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: The trial balance.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/accounting-months.yaml#/AccountingBalance" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
