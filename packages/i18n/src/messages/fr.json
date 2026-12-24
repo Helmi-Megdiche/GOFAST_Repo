@@ -6310,7 +6310,8 @@
       "list": {
         "label": "Tournées du jour",
         "empty": "Aucune tournée ce jour.",
-        "prompt": "Choisissez une tournée pour voir ses arrêts."
+        "prompt": "Choisissez une tournée pour voir ses arrêts.",
+        "separator": ", "
       },
       "card": {
         "title": "<name></name>, <time></time>",

@@ -3357,6 +3357,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.list.empty` | لا توجد جولة في هذا اليوم. | Aucune tournée ce jour. | [ ] |
 | `backoffice.rounds.list.label` | جولات اليوم | Tournées du jour | [ ] |
 | `backoffice.rounds.list.prompt` | اختر جولة لعرض محطاتها. | Choisissez une tournée pour voir ses arrêts. | [ ] |
+| `backoffice.rounds.list.separator` | ،  | ,  | [ ] |
 | `backoffice.rounds.loading` | جارٍ تحميل الجولات… | Chargement des tournées… | [ ] |
 | `backoffice.rounds.refusals.busy` | الخدمة مشغولة: لم يُسجّل شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
 | `backoffice.rounds.refusals.callOnly` | لا يمكن الوصول إلى هذا السائق إلا بالهاتف. | Ce livreur ne peut être joint que par téléphone. | [ ] |

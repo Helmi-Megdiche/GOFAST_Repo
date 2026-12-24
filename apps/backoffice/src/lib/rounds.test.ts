@@ -23,9 +23,7 @@ const error = (name: string, reason: string, code = "STATE_CONFLICT") => ({
 describe("BO-15 A07 rounds", () => {
   it("keeps the limits of the contract", () => {
     const schema = readFileSync(
-      fileURLToPath(
-        new URL("../../../../packages/contract/schemas/round.yaml", import.meta.url),
-      ),
+      fileURLToPath(new URL("../../../../packages/contract/schemas/round.yaml", import.meta.url)),
       "utf8",
     );
     expect(schema).toContain(`maxLength: ${NAME_MAX}`);

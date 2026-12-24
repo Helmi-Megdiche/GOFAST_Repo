@@ -6310,7 +6310,8 @@
       "list": {
         "label": "Rounds of the day",
         "empty": "No round on this day.",
-        "prompt": "Choose a round to see its stops."
+        "prompt": "Choose a round to see its stops.",
+        "separator": ", "
       },
       "card": {
         "title": "<name></name>, <time></time>",
