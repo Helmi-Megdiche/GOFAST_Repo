@@ -29,6 +29,12 @@ get:
       description: >-
         Keeps the shifts of one person.
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: open
+      in: query
+      description: >-
+        True keeps the clockings with no end (`ended_at` null), false those ended. Without it, all of them. With a period before the month
+        shown, true finds the clockings left open in an earlier month.
+      schema: { type: boolean }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

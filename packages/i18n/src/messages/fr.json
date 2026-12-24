@@ -7810,7 +7810,8 @@
           "tunis": "Heure de Tunis.",
           "submit": "Enregistrer",
           "since": "<name></name>, début : <start></start>"
-        }
+        },
+        "leftOpenTitle": "Toujours ouverts depuis un mois précédent"
       },
       "file": {
         "back": "Retour aux dossiers",
@@ -7859,7 +7860,7 @@
         "future": "L'heure ne peut pas être dans le futur.",
         "shiftTooLong": "Un pointage dure 24 heures au plus.",
         "shiftOutside": "Ce jour est hors de la période d'emploi de la personne.",
-        "shiftOverlap": "Ce pointage en chevauche un autre de la même personne.",
+        "shiftOverlap": "Ce pointage en chevauche un autre de la même personne. Vérifiez aussi qu'aucun pointage n'est resté ouvert.",
         "alreadyEnded": "Ce pointage est déjà terminé. Fermez cette fenêtre pour relire la liste."
       },
       "failures": {

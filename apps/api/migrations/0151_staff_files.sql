@@ -363,9 +363,9 @@ begin
 end $$;
 
 -- ---- clocking
--- The live shifts by work day, the latest start first. The first page of the list is written in the audit log.
+-- The live shifts by work day, the latest start first; p_open keeps those with no end (true) or those ended (false). The first page of the list is written in the audit log.
 create function gestion.staff_shift_rows(p_only uuid, p_from date, p_to date, p_file uuid, p_after_at timestamptz, p_after_id uuid,
-  p_limit integer)
+  p_limit integer, p_open boolean)
   returns table (id uuid, staff jsonb, work_day text, started_at text, ended_at text, minutes integer)
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 #variable_conflict use_column
@@ -390,6 +390,7 @@ begin
        and (p_only is null or s.id = p_only)
        and (p_only is not null or s.work_day between p_from and p_to)
        and (p_file is null or s.staff_file_id = p_file)
+       and (p_open is null or (s.ended_at is null) = p_open)
        and (p_after_id is null or s.started_at < p_after_at or (s.started_at = p_after_at and s.id > p_after_id))
      order by s.started_at desc, s.id
      limit p_limit;
@@ -501,7 +502,7 @@ revoke execute on function gestion.staff_file_actor(boolean), gestion.staff_audi
   gestion.staff_leaves_requested(), gestion.staff_file_accounts(text), gestion.save_staff_file(uuid, jsonb, timestamptz),
   gestion.staff_leave_rows(uuid, uuid, text[], date, uuid, integer), gestion.add_staff_leave(uuid, text, date, date, text, timestamptz),
   gestion.decide_staff_leave(uuid, text, timestamptz),
-  gestion.staff_shift_rows(uuid, date, date, uuid, timestamptz, uuid, integer), gestion.staff_hours(date, date),
+  gestion.staff_shift_rows(uuid, date, date, uuid, timestamptz, uuid, integer, boolean), gestion.staff_hours(date, date),
   gestion.add_staff_shift(uuid, timestamptz, timestamptz, timestamptz), gestion.end_staff_shift(uuid, timestamptz, timestamptz),
   gestion.remove_staff_shift(uuid, timestamptz) from public;
 grant execute on function
@@ -509,7 +510,7 @@ grant execute on function
   gestion.staff_leaves_requested(), gestion.staff_file_accounts(text), gestion.save_staff_file(uuid, jsonb, timestamptz),
   gestion.staff_leave_rows(uuid, uuid, text[], date, uuid, integer), gestion.add_staff_leave(uuid, text, date, date, text, timestamptz),
   gestion.decide_staff_leave(uuid, text, timestamptz),
-  gestion.staff_shift_rows(uuid, date, date, uuid, timestamptz, uuid, integer), gestion.staff_hours(date, date),
+  gestion.staff_shift_rows(uuid, date, date, uuid, timestamptz, uuid, integer, boolean), gestion.staff_hours(date, date),
   gestion.add_staff_shift(uuid, timestamptz, timestamptz, timestamptz), gestion.end_staff_shift(uuid, timestamptz, timestamptz),
   gestion.remove_staff_shift(uuid, timestamptz) to fastgo_app;
 

@@ -696,6 +696,36 @@ describe("GES-06 DR36: clocking and hours", () => {
     );
   });
 
+  it("GES-06: `open` keeps the clockings with no end, false those ended; absent, all of them", async () => {
+    await clear();
+    const f = await file();
+    const g = await file();
+    const done = await shift(f.id, "2029-06-03T08:00:00Z", "2029-06-03T12:00:00Z");
+    const forgotten = await shift(f.id, "2029-06-10T08:00:00Z");
+    const other = await shift(g.id, "2029-06-11T08:00:00Z");
+    const removed = await shift((await file()).id, "2029-06-12T08:00:00Z");
+    await removeShift(removed.id);
+    const ids = async (query: string) =>
+      (
+        (
+          await ok(
+            200,
+            "/v1/staff-shifts",
+            "get",
+            call("GET", `/v1/staff-shifts?from=2029-06-01&to=2029-06-30${query}`, management),
+          )
+        ).items as Json[]
+      ).map((s) => s.id);
+    expect(await ids("&open=true")).toEqual([other.id, forgotten.id]);
+    expect(await ids("&open=false")).toEqual([done.id]);
+    expect(await ids("")).toEqual([other.id, forgotten.id, done.id]);
+    expect(await ids(`&open=true&staff_file_id=${f.id}`)).toEqual([forgotten.id]);
+    expect(await ids("&open=true&limit=1")).toEqual([other.id]);
+    expect(
+      (await call("GET", "/v1/staff-shifts?from=2029-06-01&to=2029-06-30&open=1x", hr)).statusCode,
+    ).toBe(400);
+  });
+
   it("GES-06: the employment dates cannot leave out a live leave or shift; canceled, refused and removed ones do not count", async () => {
     await clear();
     const f = await file();

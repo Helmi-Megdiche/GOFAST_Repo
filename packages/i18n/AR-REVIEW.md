@@ -2473,6 +2473,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.hr.clocking.hoursColumns.open` | في العمل | Au travail | [ ] |
 | `backoffice.hr.clocking.hoursEmpty` | لا يوجد تسجيل حضور في هذا الشهر. | Aucun pointage ce mois-ci. | [ ] |
 | `backoffice.hr.clocking.hoursTitle` | الساعات لكل شخص | Heures par personne | [ ] |
+| `backoffice.hr.clocking.leftOpenTitle` | تسجيلات لا تزال مفتوحة من شهر سابق | Toujours ouverts depuis un mois précédent | [ ] |
 | `backoffice.hr.clocking.listTitle` | تسجيلات حضور الشهر | Pointages du mois | [ ] |
 | `backoffice.hr.clocking.listTitleOf` | تسجيلات حضور <name></name> | Pointages de <name></name> | [ ] |
 | `backoffice.hr.clocking.listTitleOne` | تسجيلات حضور شخص واحد | Pointages d'une personne | [ ] |
@@ -2527,7 +2528,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.hr.errors.personMissing` | اختر شخصًا. | Choisissez une personne. | [ ] |
 | `backoffice.hr.errors.sameFile` | يوجد ملف بهذا الاسم وبتاريخ الالتحاق نفسه. | Un dossier à ce nom et à cette date d'entrée existe déjà. | [ ] |
 | `backoffice.hr.errors.shiftOutside` | هذا اليوم خارج فترة عمل الشخص. | Ce jour est hors de la période d'emploi de la personne. | [ ] |
-| `backoffice.hr.errors.shiftOverlap` | يتداخل هذا التسجيل مع تسجيل آخر للشخص نفسه. | Ce pointage en chevauche un autre de la même personne. | [ ] |
+| `backoffice.hr.errors.shiftOverlap` | يتداخل هذا التسجيل مع تسجيل آخر للشخص نفسه. تحقق أيضًا من عدم بقاء أي تسجيل مفتوح. | Ce pointage en chevauche un autre de la même personne. Vérifiez aussi qu'aucun pointage n'est resté ouvert. | [ ] |
 | `backoffice.hr.errors.shiftTooLong` | لا يتجاوز تسجيل الحضور 24 ساعة. | Un pointage dure 24 heures au plus. | [ ] |
 | `backoffice.hr.errors.staffNotFound` | هذا الملف غير موجود. | Ce dossier est introuvable. | [ ] |
 | `backoffice.hr.errors.status` | هذه الصفة مرفوضة. | Ce statut est refusé. | [ ] |

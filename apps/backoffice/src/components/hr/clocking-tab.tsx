@@ -27,7 +27,7 @@ import {
   type StaffHoursRow,
   type StaffShift,
 } from "@/lib/staff";
-import { monthBounds, monthChoices, tunisDay } from "@/lib/tunis-time";
+import { monthBounds, monthChoices, openBefore, tunisDay } from "@/lib/tunis-time";
 import { ConfirmDialog } from "../confirm-dialog";
 import { Notice } from "../fleet/parts";
 import { DateOnly, DateTime, Name } from "../format";
@@ -39,7 +39,8 @@ import { Hours, useHrWrite, type Person } from "./shared";
 import { AddShift, EndShift, When } from "./shift-dialogs";
 
 /**
- * A26, tab Pointage: the hours of each person in a month of Africa/Tunis, then its clockings. The month and one person's id are in the
+ * A26, tab Pointage: the clockings still open from before the month, if any, then the hours of each person in a month of Africa/Tunis, then
+ * its clockings. The month and one person's id are in the
  * address, never a name. RH adds, ends and removes; a closed clocking is not edited.
  */
 export function ClockingTab({
@@ -68,11 +69,22 @@ export function ClockingTab({
     (client) => fetchShifts(client, query),
     `hr:shifts ${month} ${person ?? ""}`,
   );
+  // A forgotten end would otherwise be seen only by going back to its month.
+  const openQuery = {
+    ...openBefore(month),
+    open: true,
+    ...(person ? { staff_file_id: person } : {}),
+  };
+  const left = useRead(
+    (client) => fetchShifts(client, openQuery),
+    `hr:left-open ${month} ${person ?? ""}`,
+  );
   const [said, setSaid] = useState({ text: "", seq: 0 });
   const changed = (text: string | null) => {
     if (text) setSaid((s) => ({ text, seq: s.seq + 1 }));
     hours.reload();
     shifts.reload();
+    left.reload();
   };
   const name =
     (hours.answer?.status === "ok"
@@ -98,6 +110,29 @@ export function ClockingTab({
         </Select>
       </Field>
       <Notice text={said.text} seq={said.seq} />
+
+      {left.answer === null ||
+      (left.answer.status === "ok" && left.answer.items.length === 0) ? null : (
+        <Card flush as="section" aria-labelledby="left-open-title" className="flex flex-col">
+          <h2 id="left-open-title" className="px-5 pt-4 pb-2 text-h4">
+            {t("clocking.leftOpenTitle")}
+          </h2>
+          {left.answer.status !== "ok" ? (
+            <div className="px-5 pb-4">
+              <ReadError message={t("error")} retry={t("retry")} onRetry={left.reload} />
+            </div>
+          ) : (
+            <ShiftList
+              answer={left.answer}
+              query={openQuery}
+              label={t("clocking.leftOpenTitle")}
+              writes={writes}
+              showPerson={!person}
+              onChanged={changed}
+            />
+          )}
+        </Card>
+      )}
 
       <Card flush as="section" aria-labelledby="hours-title" className="flex flex-col">
         <h2 id="hours-title" className="px-5 pt-4 pb-2 text-h4">
@@ -143,6 +178,7 @@ export function ClockingTab({
           <ShiftList
             answer={shifts.answer}
             query={query}
+            label={t("clocking.listTitle")}
             writes={writes}
             showPerson={!person}
             onChanged={changed}
@@ -221,12 +257,14 @@ function HoursTable({
 function ShiftList({
   answer,
   query,
+  label,
   writes,
   showPerson,
   onChanged,
 }: {
   answer: Extract<ListAnswer<StaffShift>, { status: "ok" }>;
   query: Parameters<typeof fetchShifts>[1];
+  label: string;
   writes: boolean;
   showPerson: boolean;
   onChanged: (said: string | null) => void;
@@ -242,7 +280,7 @@ function ShiftList({
       {paged.items.length === 0 ? (
         <p className="px-5 pb-4 text-muted">{t("empty")}</p>
       ) : (
-        <Table label={t("listTitle")} caption={t("listTitle")} stacked>
+        <Table label={label} caption={label} stacked>
           <THead>
             <Tr>
               {showPerson ? <Th>{t("columns.person")}</Th> : null}

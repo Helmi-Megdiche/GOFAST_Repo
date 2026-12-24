@@ -123,12 +123,19 @@ export class StaffFilesController {
   @Operation("listStaffShifts")
   listStaffShifts(
     @Req() req: FastifyRequest,
-    @Query() query: Paging & { from: string; to: string; staff_file_id?: string },
+    @Query()
+    query: Paging & {
+      from: string;
+      to: string;
+      staff_file_id?: string;
+      open?: boolean | string;
+    },
   ): Promise<Schemas["StaffShiftList"]> {
     return this.staff.shifts(req.actor as Signed, {
       from: query.from,
       to: query.to,
       staffFileId: query.staff_file_id,
+      open: query.open === undefined ? undefined : String(query.open) === "true",
       cursor: query.cursor,
       limit: limitOf(query.limit),
     });

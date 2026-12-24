@@ -18320,6 +18320,8 @@ export interface operations {
                 from: string;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description True keeps the clockings with no end (`ended_at` null), false those ended. Without it, all of them. With a period before the month shown, true finds the clockings left open in an earlier month. */
+                open?: boolean;
                 /** @description Keeps the shifts of one person. */
                 staff_file_id?: components["schemas"]["ResourceId"];
                 /** @description Last work day (Africa/Tunis), included. Before `from`, or a period of more than 366 days, is a 400 (`invalid` on `to`). */

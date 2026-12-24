@@ -7810,7 +7810,8 @@
           "tunis": "Tunis time.",
           "submit": "Save",
           "since": "<name></name>, started: <start></start>"
-        }
+        },
+        "leftOpenTitle": "Still open from an earlier month"
       },
       "file": {
         "back": "Back to the files",
@@ -7859,7 +7860,7 @@
         "future": "The time cannot be in the future.",
         "shiftTooLong": "A clocking lasts 24 hours at most.",
         "shiftOutside": "This day is outside the person's employment.",
-        "shiftOverlap": "This clocking overlaps another one of the same person.",
+        "shiftOverlap": "This clocking overlaps another one of the same person. Check too that no clocking is still open.",
         "alreadyEnded": "This clocking has already ended. Close this window to read the list again."
       },
       "failures": {

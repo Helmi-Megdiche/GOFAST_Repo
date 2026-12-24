@@ -60,6 +60,13 @@ export const monthBounds = (month: string): { from: string; to: string } => ({
     .slice(0, 10),
 });
 
+/** Before a month, the 365 days in which a clocking left open is looked for (the API reads 366 at most). */
+export function openBefore(month: string): { from: string; to: string } {
+  const first = Date.parse(`${month}-01T00:00:00Z`);
+  const day = (at: number) => new Date(at).toISOString().slice(0, 10);
+  return { from: day(first - 365 * 86_400_000), to: day(first - 86_400_000) };
+}
+
 /** The months offered by the picker, newest first: the last `count` to the current one, and the chosen one when it is older. */
 export function monthChoices(chosen: string, today: string, count = 36): string[] {
   const current = today.slice(0, 7);

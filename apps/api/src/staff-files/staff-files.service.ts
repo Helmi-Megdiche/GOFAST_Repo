@@ -261,14 +261,22 @@ export class StaffFilesService {
 
   async shifts(
     actor: Actor,
-    q: { from: string; to: string; staffFileId?: string; cursor?: string; limit: number },
+    q: {
+      from: string;
+      to: string;
+      staffFileId?: string;
+      open?: boolean;
+      cursor?: string;
+      limit: number;
+    },
   ): Promise<Schemas["StaffShiftList"]> {
     periodOf(q.from, q.to);
     const after = cursorOf(q.cursor, isInstantKey);
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
         sql`select * from gestion.staff_shift_rows(null, ${q.from}::date, ${q.to}::date, ${q.staffFileId ?? null}::uuid,
-              ${after?.key ?? null}::timestamptz, ${after?.id ?? null}::uuid, ${q.limit + 1}::integer)`,
+              ${after?.key ?? null}::timestamptz, ${after?.id ?? null}::uuid, ${q.limit + 1}::integer,
+              ${q.open ?? null}::boolean)`,
       );
       return pageOf(r.rows as Shift[], q.limit, (s) => s.started_at);
     });
@@ -308,7 +316,7 @@ export class StaffFilesService {
 
   private async shift(tx: Tx, id: string): Promise<Shift> {
     const r = await tx.execute(
-      sql`select * from gestion.staff_shift_rows(${id}::uuid, null, null, null, null, null, 1)`,
+      sql`select * from gestion.staff_shift_rows(${id}::uuid, null, null, null, null, null, 1, null)`,
     );
     return r.rows[0] as Shift;
   }

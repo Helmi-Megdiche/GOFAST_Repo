@@ -113,6 +113,8 @@ export const SHIFTS: Shift[] = [
   shift(2, FILES[2]!, "2026-12-16T21:00:00Z", "2026-12-17T05:00:00Z"),
   shift(1, FILES[1]!, "2026-12-16T07:00:00Z", "2026-12-16T16:30:00Z"),
 ];
+/** A clocking of November that nobody ended. */
+export const FORGOTTEN: Shift = shift(4, FILES[1]!, "2026-11-20T07:00:00Z", null);
 export const HOURS: Schemas["StaffHoursRow"][] = [
   { staff: ref(FILES[1]!), minutes: 9150, days: 19, open: 0 },
   { staff: ref(FILES[2]!), minutes: 480, days: 2, open: 1 },
@@ -207,8 +209,18 @@ export function hrFake(
       Object.assign(found, body, { decided_at: HR_NOW });
       return ok(found);
     }
-    if (route === "staff-shifts" && call.method === "GET")
-      return page(state.shifts.filter((s) => !person || s.staff.id === person));
+    if (route === "staff-shifts" && call.method === "GET") {
+      const open = query.get("open");
+      return page(
+        state.shifts.filter(
+          (s) =>
+            (!person || s.staff.id === person) &&
+            s.work_day >= query.get("from")! &&
+            s.work_day <= query.get("to")! &&
+            (open === null || String(s.ended_at === null) === open),
+        ),
+      );
+    }
     if (route === "staff-shifts" && call.method === "POST") {
       const owner = state.files.find((f) => f.id === body.staff_file_id)!;
       const added = shift(9, owner, body.started_at!, body.ended_at ?? null);

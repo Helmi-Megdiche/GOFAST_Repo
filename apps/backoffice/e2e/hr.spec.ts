@@ -3,11 +3,13 @@ import {
   A_LINA,
   A_SAMI,
   FILES,
+  FORGOTTEN,
   F_HEDI,
   F_NADIA,
   F_NEW,
   F_SAMI,
   HR_NOW,
+  SHIFTS,
   S_OPEN,
   errorReply,
   hrFake,
@@ -341,7 +343,9 @@ test("GES-06 A26 Pointage: the current Tunis month, the hours, Tunis times, and 
   await expect(page.getByRole("combobox", { name: "Mois" })).toHaveValue("2026-12");
   await expect(hoursTable(page).locator("tbody tr").first()).toContainText("152 h 30");
   await expect(hoursTable(page).locator("tbody tr").nth(1)).toContainText("Toujours au travail");
-  const query = fake.state.calls.find((c) => c.path === "/v1/staff-shifts")!.query;
+  const monthReads = () =>
+    fake.state.calls.filter((c) => c.path === "/v1/staff-shifts" && !c.query.has("open"));
+  const query = monthReads()[0]!.query;
   expect([query.get("from"), query.get("to")]).toEqual(["2026-12-01", "2026-12-31"]);
   // 21:00 UTC to 05:00 UTC is 22 h 00 to 06 h 00 of Tunis, on the next day.
   const night = listTable(page).locator("tbody tr").nth(1);
@@ -360,7 +364,7 @@ test("GES-06 A26 Pointage: the current Tunis month, the hours, Tunis times, and 
   await expect(page).not.toHaveURL(/personne/);
   await page.getByRole("combobox", { name: "Mois" }).selectOption("2026-11");
   await expect(page).toHaveURL(/mois=2026-11/);
-  await expect.poll(() => fake.state.calls.at(-1)!.query.get("to")).toBe("2026-11-30");
+  await expect.poll(() => monthReads().at(-1)!.query.get("to")).toBe("2026-11-30");
 });
 
 test("GES-06 A26 a night shift is added in Tunis time and sent in UTC; its refusals are under the fields", async ({
@@ -419,6 +423,60 @@ test("GES-06 A26 the end of day of an open clocking, and a removal that says the
   await button(page, "Retirer le pointage").click();
   await expect(page.getByRole("status").filter({ hasText: "Pointage retiré." })).toBeFocused();
   await expect(listTable(page).locator("tbody tr")).toHaveCount(2);
+});
+
+test("GES-06 A26 clockings left open before the month shown are listed above the hours and can be closed", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "hr", "/fr/rh?onglet=pointage", {
+    shifts: [...SHIFTS, FORGOTTEN],
+  });
+  const card = page.getByRole("region", { name: "Toujours ouverts depuis un mois précédent" });
+  await expect(card.first().locator("tbody tr")).toHaveCount(1);
+  await expect(card.first()).toContainText("20 nov. 2026");
+  const asked = fake.state.calls.find((c) => c.query.get("open") === "true")!.query;
+  expect([asked.get("from"), asked.get("to"), asked.get("staff_file_id")]).toEqual([
+    "2025-12-01",
+    "2026-11-30",
+    null,
+  ]);
+  // above the hours
+  const headings = await page.locator("main h2").allTextContents();
+  expect(headings[0]).toBe("Toujours ouverts depuis un mois précédent");
+  await page.getByRole("button", { name: "Fin de journée de Nadia Exemple" }).first().click();
+  await expect(dialog(page).getByLabel("Jour de fin")).toHaveValue("2026-11-20");
+  await dialog(page).getByLabel("Heure de fin").fill("16:00");
+  await button(page, "Enregistrer").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Fin de journée enregistrée." }),
+  ).toBeFocused();
+  await expect(card).toHaveCount(0);
+});
+
+test("GES-06 A26 a clocking left open is offered for one person, and may be removed; the direction only reads it", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "hr", `/fr/rh?onglet=pointage&personne=${F_NADIA}`, {
+    shifts: [...SHIFTS, FORGOTTEN],
+  });
+  const title = "Toujours ouverts depuis un mois précédent";
+  const card = page.getByRole("region", { name: title });
+  await expect(card.first().locator("tbody tr")).toHaveCount(1);
+  expect(
+    fake.state.calls.find((c) => c.query.get("open") === "true")!.query.get("staff_file_id"),
+  ).toBe(F_NADIA);
+  await card.first().getByRole("button", { name: "Retirer le pointage de Nadia Exemple" }).click();
+  await button(page, "Retirer le pointage").click();
+  await expect(card).toHaveCount(0);
+});
+
+test("GES-06 A26 the direction sees a clocking left open and is offered no action", async ({
+  page,
+}) => {
+  await open(page, "management", "/fr/rh?onglet=pointage", { shifts: [...SHIFTS, FORGOTTEN] });
+  const card = page.getByRole("region", { name: "Toujours ouverts depuis un mois précédent" });
+  await expect(card.first().locator("tbody tr")).toHaveCount(1);
+  await expect(card.first().getByRole("button")).toHaveCount(0);
 });
 
 test("GES-06 A26 a lost answer: it may be saved, and the list is read again on closing", async ({

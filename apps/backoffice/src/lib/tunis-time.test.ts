@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   monthBounds,
+  openBefore,
   monthChoices,
   parseMonth,
   splitMinutes,
@@ -55,5 +56,13 @@ describe("GES-06 months", () => {
   it("offers the last months newest first, and an older chosen one", () => {
     expect(monthChoices("2026-12", "2026-12-24", 3)).toEqual(["2026-12", "2026-11", "2026-10"]);
     expect(monthChoices("2020-01", "2026-12-24", 2)).toEqual(["2026-12", "2026-11", "2020-01"]);
+  });
+});
+
+describe("GES-06 openBefore", () => {
+  it("GES-06: the 365 days that end the day before the month", () => {
+    expect(openBefore("2026-12")).toEqual({ from: "2025-12-01", to: "2026-11-30" });
+    // across 29 February 2028
+    expect(openBefore("2028-03")).toEqual({ from: "2027-03-02", to: "2028-02-29" });
   });
 });

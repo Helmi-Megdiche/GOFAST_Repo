@@ -128,7 +128,7 @@ export const fetchLeaves = (
 
 export const fetchShifts = (
   client: ApiClient,
-  query: { from: string; to: string; staff_file_id?: string },
+  query: { from: string; to: string; staff_file_id?: string; open?: boolean },
   cursor?: string,
 ) =>
   list<StaffShift>(() =>
