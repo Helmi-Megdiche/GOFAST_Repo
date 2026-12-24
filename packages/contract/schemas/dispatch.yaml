@@ -291,13 +291,13 @@ DispatchQueueItem:
       oneOf: [{ $ref: "round.yaml#/RoundLabel" }, { type: "null" }]
 AutoDispatchState:
   type: string
-  enum: [later, searching, nobody, manual, slotOver]
+  enum: [later, searching, nobody, manual, recurring, slotOver]
   description: >-
     BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an
     offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying.
     `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup
     still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer
-    for it). `slotOver`: the window ended, the server does not start a search.
+    for it). `recurring`: GES-09, a recurring round is to collect it, so the server makes no first offer before the start of that round, or before the round has a driver. `slotOver`: the window ended, the server does not start a search.
 ParcelHolder:
   type: object
   description: The driver who has the parcels of a delivery that waits.

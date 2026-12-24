@@ -12,6 +12,7 @@ import {
   type ZoneOnMap,
 } from "@/lib/zones";
 import { ViewChips } from "../merchants/shared";
+import { CapacityBadge } from "./capacity-badge";
 
 export function ZoneStateBadge({ active }: { active: boolean }) {
   const t = useTranslations("backoffice.zones.state");
@@ -96,7 +97,10 @@ export function ZoneList({
                     <span className="min-w-0 text-h4 break-words">
                       <bdi>{zoneName(zone, locale)}</bdi>
                     </span>
-                    <ZoneStateBadge active={zone.active} />
+                    <span className="flex flex-wrap justify-end gap-1">
+                      {zone.active ? <CapacityBadge load={zone.load} /> : null}
+                      <ZoneStateBadge active={zone.active} />
+                    </span>
                   </span>
                   <span className="text-sm text-muted">
                     <ZoneCounts zone={zone} />

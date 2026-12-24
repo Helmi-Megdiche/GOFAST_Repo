@@ -7,6 +7,7 @@ import {
   GOVERNORATES,
   NAME_FIELDS,
   NAME_MAX,
+  parseCapacity,
   type Governorate,
   type NameField,
   type ZoneForm,
@@ -24,7 +25,7 @@ export const GOVERNORATE_KEYS = {
 /** The names the server refused as taken, with what was sent: a field says it until it is changed. */
 export type TakenNames = { fields: NameField[]; form: ZoneForm };
 
-/** The names in the three languages and the governorate; `withActive` for a new zone. */
+/** The names in the three languages, the governorate and the capacity (GES-09); `withActive` for a new zone. */
 export function ZoneFields({
   form,
   onChange,
@@ -74,6 +75,20 @@ export function ZoneFields({
             </option>
           ))}
         </Select>
+      </Field>
+      <Field
+        label={t("form.capacity")}
+        hint={t("form.capacityHint")}
+        error={parseCapacity(form.capacity) === undefined ? t("form.capacityInvalid") : undefined}
+      >
+        <Input
+          dir="ltr"
+          inputMode="numeric"
+          autoComplete="off"
+          data-bad={parseCapacity(form.capacity) === undefined || undefined}
+          value={form.capacity}
+          onChange={(e) => onChange({ ...form, capacity: e.target.value })}
+        />
       </Field>
       {withActive ? (
         <Checkbox

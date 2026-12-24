@@ -187,6 +187,14 @@ paths:
     $ref: paths/round-drivers.yaml
   /v1/rounds/{id}/driver:
     $ref: paths/round-driver.yaml
+  /v1/recurring-rounds:
+    $ref: paths/recurring-rounds.yaml
+  /v1/recurring-rounds/due:
+    $ref: paths/recurring-rounds-due.yaml
+  /v1/recurring-rounds/merchants:
+    $ref: paths/recurring-round-merchants.yaml
+  /v1/recurring-rounds/{id}:
+    $ref: paths/recurring-round.yaml
   /v1/drivers:
     $ref: paths/drivers.yaml
   /v1/drivers/{id}:
@@ -209,6 +217,8 @@ paths:
     $ref: paths/zones.yaml
   /v1/zones/map:
     $ref: paths/zones-map.yaml
+  /v1/zones/load:
+    $ref: paths/zones-load.yaml
   /v1/zones/{id}:
     $ref: paths/zone.yaml
   /v1/drivers/{id}/profile:
