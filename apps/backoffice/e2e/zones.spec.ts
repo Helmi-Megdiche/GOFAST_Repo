@@ -789,6 +789,24 @@ test("BO-13 browser Back during a changed names edit drops the edit for good", a
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("BO-13 #537 browser Back asks for each edit, also for the entry an earlier edit was left for", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto(`/fr/zones?zone=${Z_CENTRE}`);
+  const dialog = page.getByRole("dialog", { name: fr.leave.editTitle });
+  for (let round = 0; round < 2; round++) {
+    await zonesLink(page).click();
+    await expect(page).toHaveURL(/\/fr\/zones$/);
+    await card(page, Z_LAC).click();
+    await button(page, fr.panel.edit).click();
+    await page.getByLabel(fr.panel.nameEn).fill("Lagoon");
+    await page.evaluate(() => history.back());
+    await dialog.getByRole("button", { name: fr.leave.confirm }).click();
+    await expect(page).toHaveURL(new RegExp(`zone=${Z_CENTRE}`));
+  }
+});
+
 test("BO-13 the Zones link during a changed redraw asks first, then leaves", async ({ page }) => {
   await setup(page);
   await page.goto(`/fr/zones?zone=${Z_CENTRE}`);

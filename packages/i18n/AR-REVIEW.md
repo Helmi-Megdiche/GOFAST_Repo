@@ -4723,6 +4723,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.result.created` | أُنشئت الجولة. | Tournée créée. | [ ] |
 | `backoffice.rounds.result.given` | أُسندت الجولة إلى {name}. | Tournée donnée à {name}. | [ ] |
 | `backoffice.rounds.result.givenStillWaiting` | أُسندت الجولة إلى {name}. {count, plural, zero {لا محطة في الانتظار} one {ما زالت محطة واحدة في الانتظار} two {ما زالت محطتان في الانتظار} few {ما زالت # محطات في الانتظار} many {ما زالت # محطة في الانتظار} other {ما زالت # محطة في الانتظار}}: أسندها من جديد. | Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau. | [ ] |
+| `backoffice.rounds.result.givenUnread` | أُسندت الجولة إلى {name}. تعذّرت إعادة قراءة محطاتها: تحقق من عدم بقاء أي محطة في الانتظار. | Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore. | [ ] |
 | `backoffice.rounds.result.removed` | حُذفت الجولة. | Tournée supprimée. | [ ] |
 | `backoffice.rounds.result.saved` | حُفظت الجولة. | Tournée enregistrée. | [ ] |
 | `backoffice.rounds.retry` | إعادة المحاولة | Réessayer | [ ] |

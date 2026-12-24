@@ -595,15 +595,15 @@ test("BO-15 A07 #537 a re-sent give that leaves a stop waiting says so", async (
   );
 });
 
-test("BO-15 A07 #537 when the read after a re-sent give fails, the round on screen counts", async ({
+test("BO-15 A07 #537 when the read after a re-sent give fails, the screen counts nothing and asks to check", async ({
   page,
 }) => {
   const rounds: Rounds = { [R_MARSA]: MARSA };
   await setup(page, { rounds, write: lostThenDone() });
   await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
   await giveTwice(page, () => delete rounds[R_MARSA]);
-  const waiting = MARSA.stops.filter((s) => s.state === "waiting").length;
-  await expect(notice(page)).toContainText(`${waiting} arrêts attendent encore`);
+  await expect(notice(page)).toContainText("Ses arrêts n'ont pas pu être relus");
+  await expect(notice(page)).not.toContainText("attendent encore");
 });
 
 test("BO-15 A07 #537 a first-try give reads the round no more than before", async ({ page }) => {

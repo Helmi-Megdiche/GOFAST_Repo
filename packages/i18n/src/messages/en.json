@@ -7208,7 +7208,8 @@
         "saved": "Round saved.",
         "removed": "Round deleted.",
         "given": "Round given to {name}.",
-        "givenStillWaiting": "Round given to {name}. {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again."
+        "givenStillWaiting": "Round given to {name}. {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again.",
+        "givenUnread": "Round given to {name}. Its stops could not be read again: check that none is still waiting."
       },
       "stopRefusal": "Stop {position}, <code></code>: <reason></reason>",
       "approveAlone": "The logistics manager can approve this order alone in Dispatch.",

@@ -7208,7 +7208,8 @@
         "saved": "Tournée enregistrée.",
         "removed": "Tournée supprimée.",
         "given": "Tournée donnée à {name}.",
-        "givenStillWaiting": "Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau."
+        "givenStillWaiting": "Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau.",
+        "givenUnread": "Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore."
       },
       "stopRefusal": "Arrêt {position}, <code></code> : <reason></reason>",
       "approveAlone": "Le responsable logistique peut approuver cette commande seule dans Dispatch.",

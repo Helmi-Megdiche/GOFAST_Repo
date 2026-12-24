@@ -34,6 +34,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except API routes, Next internals and files with an extension (logos, icons).
-  matcher: ["/((?!api|trpc|_next|_vercel|v1/|brand|.*\\..*).*)"],
+  // Everything except API routes, Next internals and files with an extension (logos, icons). A page under a language is a page, dot or not
+  // (`/fr/commandes/a.b`): it takes the policy too. Next reads this at build time, so the languages are written out.
+  matcher: ["/((?!api|trpc|_next|_vercel|v1/|brand|.*\\..*).*)", "/(fr|ar|en)/:path*"],
 };

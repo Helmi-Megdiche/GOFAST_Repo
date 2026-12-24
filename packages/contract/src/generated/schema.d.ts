@@ -4325,7 +4325,7 @@ export interface paths {
         };
         /**
          * Find the account a new HR file is for
-         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). For the form of `createStaffFile` and `updateStaffFile`: at most 10 active staff and driver accounts that have no file, whose name contains `q`, letter case ignored, by name. The answer holds ids, names and roles only, never a phone or an e-mail. DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. PROVISIONAL: RH finds a driver by name here, although the drivers list is closed to it (DR19).
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). For the form of `createStaffFile` and `updateStaffFile`: at most 10 active staff and driver accounts that have no file, whose name contains `q`, by name; letter case, accents, Arabic vowel marks and hamza are ignored. The answer holds ids, names and roles only, never a phone or an e-mail. DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. PROVISIONAL: RH finds a driver by name here, although the drivers list is closed to it (DR19).
          */
         get: operations["listStaffFileAccounts"];
         put?: never;
@@ -19955,7 +19955,7 @@ export interface operations {
     listStaffFileAccounts: {
         parameters: {
             query: {
-                /** @description The text to look for. Trimmed; only spaces finds nothing. */
+                /** @description The text to look for. Trimmed; only spaces finds nothing, nor does a text of fewer than 2 characters once its accents and marks are left out. */
                 q: string;
             };
             header?: never;
@@ -19988,7 +19988,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description True keeps the people with `left_on` null or on or after today in Africa/Tunis, false those who have left. Without it, all of them. */
                 present?: boolean;
-                /** @description Keeps the files whose `full_name` contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                /** @description Keeps the files whose `full_name` contains this text. Letter case, accents, Arabic vowel marks and hamza are ignored. Trimmed; only spaces is no filter, and a text of marks alone finds nothing. */
                 q?: string;
             };
             header?: never;

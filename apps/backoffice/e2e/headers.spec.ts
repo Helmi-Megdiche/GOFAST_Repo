@@ -101,8 +101,14 @@ for (const [saved, target] of [
   });
 }
 
+test("#438 a page with a dot in its address has the headers too", async ({ page }) => {
+  await fakeApi(page, { me: me("admin") });
+  for (const path of ["/fr/commandes/a.b", "/ar/livreurs/a.b"])
+    await checkDocument(await page.goto(path));
+});
+
 // An unknown section, and a path no route matches.
-for (const path of ["/fr/nimporte", "/ar/a/b/c"]) {
+for (const path of ["/fr/nimporte", "/ar/a/b/c", "/fr/x.y"]) {
   test(`#438 the 404 of ${path} has the headers and no violation`, async ({ page }) => {
     const violations = await watch(page);
     await fakeApi(page, { me: me("admin") });

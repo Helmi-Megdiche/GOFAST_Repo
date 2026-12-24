@@ -46,6 +46,8 @@ export function useLeaveGuard(
     leave.current = signOut;
   });
   useEffect(() => {
+    // A leave of an earlier edit, whose own listener was gone before its event, allows nothing now.
+    allowed.current = null;
     if (!active) return;
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     // Captured before the link's own handler, which leaves a prevented click alone.
