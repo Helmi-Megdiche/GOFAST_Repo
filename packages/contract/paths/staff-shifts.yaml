@@ -1,0 +1,77 @@
+get:
+  operationId: listStaffShifts
+  summary: List the clocked shifts
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets
+    403, admin and operations included. Nobody reads their own file as such (no self-service). The shifts whose `work_day` is in the period,
+    removed ones left out, the latest `started_at` first, then `id`, cursor pagination. An unknown `staff_file_id` gives an empty page. The
+    first page (no `cursor`) is written in the audit log (`staffShifts.read`, with the file id or `all`, `from` and `to`). The audit log
+    (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+  tags: [staff-files]
+  x-roles: [management, hr]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: >-
+        First work day (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: >-
+        Last work day (Africa/Tunis), included. Before `from`, or a period of more than 366 days, is a 400 (`invalid` on `to`).
+      schema: { type: string, format: date }
+    - name: staff_file_id
+      in: query
+      description: >-
+        Keeps the shifts of one person.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/staff-file.yaml#/StaffShiftList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createStaffShift
+  summary: Record a shift
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403,
+    management, admin and operations included. Clocking is typed by RH. Without `ended_at` the person is still at work. A break is two
+    shifts. PROVISIONAL: whole minutes, 24 hours at most, never in the future. Refusals, with nothing written: 400 VALIDATION_FAILED with
+    `invalid` on `started_at` or `ended_at` (seconds other than zero) or on `ended_at` (not after `started_at`); 422 RULE_REFUSED on
+    `staff_file_id` with `staffNotFound`, on `started_at` or `ended_at` with `future`, on `ended_at` with `tooLong` (more than 24 hours), or
+    on `started_at` with `outsideEmployment` (the work day is before `hired_on` or after `left_on`); 409 STATE_CONFLICT on `started_at` with
+    `shiftOverlap` (it shares time with another shift of the person; an open shift runs with no end). A call sent twice is stopped by
+    `shiftOverlap`. Written in the audit log (`staffShift.added`). The audit log (R805) is never erased and admin reads it although DR36
+    refuses admin, so it holds ids and field names only, never a value or a name.
+  tags: [staff-files]
+  x-roles: [hr]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/staff-file.yaml#/StaffShiftCreate" }
+  responses:
+    "201":
+      description: The shift is recorded.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/staff-file.yaml#/StaffShift" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
