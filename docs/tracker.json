@@ -321,7 +321,7 @@
   "GES-04": {
    "state": "done",
    "name": "Basic indicators",
-   "note": "Screen A30 (BOR10): margin and targets are GES-08, L2"
+   "note": "Screen A30 (BOR10). GES-08 (L2): the month by zone and by offer is there too (QB1); cost and margin wait for the driver pay rule, targets are not built"
   },
   "FE-08": {
    "state": "done",
@@ -1249,6 +1249,13 @@
    "prs": [544]
   },
   {
+   "id": "QB1",
+   "group": "borest",
+   "title": "Direction page: orders, revenue, delivery rate and on-time rate of a month by zone and by offer",
+   "state": "done",
+   "prs": [579]
+  },
+  {
    "id": "XB3",
    "group": "borest",
    "title": "Reports on drivers and on delays, each with its CSV",
@@ -1449,7 +1456,7 @@
    "group": "clientextras",
    "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
    "state": "done",
-   "prs": [576]
+   "prs": [576, 578]
   },
   {
    "id": "XC13",

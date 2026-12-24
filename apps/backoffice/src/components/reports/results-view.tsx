@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
+import { Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import { canOpen } from "@/lib/nav";
 import { formatCount } from "@/lib/orders-report";
@@ -23,10 +23,7 @@ import {
 } from "@/lib/results-report";
 import { Name } from "../format";
 import { useRole } from "../merchants/shared";
-import { ReportCard, ReportHeader, Tile } from "./shared";
-
-/** Zones or drivers shown before "show all". */
-const LINES_SHOWN = 10;
+import { LINE_CELL, LINES_SHOWN, ReportCard, ReportHeader, ShowAll, Tile } from "./shared";
 
 function useLabels(): { rows: ResultsLabels; csv: ResultsCsvLabels; tables: ResultsTableLabels } {
   const t = useTranslations("backoffice.reports");
@@ -191,10 +188,6 @@ function Rated({ count, rate }: { count: ReactNode; rate: string | null }) {
   );
 }
 
-// The first cell of a line: the heading of its block once the rows stack.
-const LINE_CELL =
-  "font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start";
-
 function ReasonsCard({ rows }: { rows: ReasonRow[] }) {
   const t = useTranslations("backoffice.reports.results");
   const count = useCount();
@@ -226,17 +219,6 @@ function ReasonsCard({ rows }: { rows: ReasonRow[] }) {
         </TBody>
       </Table>
     </ReportCard>
-  );
-}
-
-function ShowAll({ onClick }: { onClick: () => void }) {
-  const t = useTranslations("backoffice.reports");
-  return (
-    <div className="border-t border-line p-3">
-      <Button size="sm" variant="secondary" onClick={onClick}>
-        {t("showAll")}
-      </Button>
-    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
-import { indicators, type Indicators } from "./indicators-fixtures";
+import { breakdown, indicators, type Indicators } from "./indicators-fixtures";
 import { EMPTY, weeklyControl } from "./weekly-control-fixtures";
 
 // BOR10 GES-04 DR02 R708 (A30 Direction, the indicators of a month), against a faked /v1.
@@ -30,6 +30,12 @@ async function signIn(
         const week = /^\/v1\/weekly-controls\/([^/]+)$/.exec(call.path)?.[1];
         if (call.method !== "GET" || !week) return undefined;
         return { status: 200, body: weeklyControl(week, { ...EMPTY, recent_weeks: [] }) };
+      },
+      // GES-08: the sections under the cards (indicators-breakdown.spec.ts covers them).
+      (call: Call) => {
+        if (call.method !== "GET" || call.path !== `${PATH}/breakdown`) return undefined;
+        const month = new URLSearchParams(call.search).get("month")!;
+        return { status: 200, body: breakdown(month) };
       },
       (call: Call) => {
         if (call.method !== "GET" || call.path !== PATH) return undefined;
@@ -173,7 +179,9 @@ test("GES-04: a month before at 0 shows its figure, no percentage", async ({ pag
   await loaded(page);
   await expect(tile(page, "Chiffre d'affaires")).toContainText(/Octobre 2026 : 0,000\sTND/);
   await expect(tile(page, "Commandes créées")).toContainText("Octobre 2026 : 0");
-  await expect(main(page)).not.toContainText(/%|Infinity|NaN/);
+  // The tiles only: the breakdown under the cards has its own rates.
+  for (const label of ["Chiffre d'affaires", "Commandes créées"])
+    await expect(tile(page, label)).not.toContainText(/%|Infinity|NaN/);
 });
 
 test("GES-04: a month with no credit note shows a plain 0", async ({ page }) => {
@@ -357,7 +365,8 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
       await page.setViewportSize(viewport);
       const { fake } = await signIn(page, "management");
       await page.goto(`/${locale.code}/direction?month=2026-11`);
-      await expect(main(page).getByRole("region")).toHaveCount(4);
+      // The four cards, then each of the two breakdowns and its table.
+      await expect(main(page).getByRole("region")).toHaveCount(8);
       await checkPage(page, locale);
       expect(fake.unexpected).toEqual([]);
     });

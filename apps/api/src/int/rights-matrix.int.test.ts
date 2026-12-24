@@ -2411,6 +2411,11 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/indicators?month=2025-01" }),
   },
+  // QB1 (GES-08): the same month by delivery zone and offer.
+  getIndicatorsBreakdown: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/indicators/breakdown?month=2025-01" }),
+  },
   // BOR9 (BO-17): the orders report.
   getOrdersReport: {
     success: 200,
