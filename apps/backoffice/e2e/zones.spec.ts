@@ -76,7 +76,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${SHOTS}/zones-${name}.png`, fullPage: true });
 };
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-13 DR18 zones in ${locale.code} at ${viewport.width}px: list, map, panel, drawing, axe, no horizontal scroll`, async ({
       page,

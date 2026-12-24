@@ -81,18 +81,28 @@ for (const [screen, path] of ALL) {
   }
 }
 
-test("A20 in fr at 360 px with the credit note form open: no horizontal scroll, axe", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  const api = invoiceApi();
-  await signIn(page, api, "customer_service");
-  await page.goto(`/fr/factures/${INV_UNPAID}`);
-  await page.getByRole("button", { name: "Créer un avoir" }).click();
-  await page.getByRole("button", { name: "Envoyer pour validation" }).click();
-  await expect(page.getByText("Saisissez un montant supérieur à zéro")).toBeVisible();
-  await checkPage(page, LOCALES[0]);
-});
+for (const [locale, create, submit, invalid] of [
+  [
+    LOCALES[0],
+    "Créer un avoir",
+    "Envoyer pour validation",
+    "Saisissez un montant supérieur à zéro",
+  ],
+  [LOCALES[2], "Create a credit note", "Send for approval", "Enter an amount above zero"],
+] as const) {
+  test(`A20 in ${locale.code} at 360 px with the credit note form open: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const api = invoiceApi();
+    await signIn(page, api, "customer_service");
+    await page.goto(`/${locale.code}/factures/${INV_UNPAID}`);
+    await page.getByRole("button", { name: create }).click();
+    await page.getByRole("button", { name: submit }).click();
+    await expect(page.getByText(invalid)).toBeVisible();
+    await checkPage(page, locale);
+  });
+}
 
 test("DR25 A19 screenshots, A20 and A21 at 1440 px in fr and ar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -269,6 +279,7 @@ test("CMD-10 A20: a discounted line shows the transport before discount, then th
   for (const [locale, freight, discount] of [
     ["fr", "Livraison Standard", "Remise (code promo)"],
     ["ar", null, "تخفيض (الرمز الترويجي)"],
+    ["en", null, "Discount (promo code)"],
   ] as const) {
     await page.goto(`/${locale}/factures/${INV_UNPAID}`);
     const lines = page.locator("main tbody").first().getByRole("row");
@@ -279,7 +290,10 @@ test("CMD-10 A20: a discounted line shows the transport before discount, then th
     await expect(lines.nth(1)).toContainText(/-12[,.]000/);
     await expect(lines.nth(1)).toContainText("FG-7K4M-2QXP");
     await expect(page.locator("main dl").filter({ hasText: /1[\s\S]375[,.]630/ })).toBeVisible();
-    await checkPage(page, LOCALES[locale === "fr" ? 0 : 1]);
+    await checkPage(
+      page,
+      LOCALES.find((l) => l.code === locale)!,
+    );
   }
 });
 
@@ -859,7 +873,7 @@ for (const [id, kind, label] of [
   });
 }
 
-test("FIN-04 R604: an issued credit note shows where it is with TTN on A20, in fr and ar at 360 px", async ({
+test("FIN-04 R604: an issued credit note shows where it is with TTN on A20, in fr, ar and en at 360 px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -873,6 +887,9 @@ test("FIN-04 R604: an issued credit note shows where it is with TTN on A20, in f
   await page.goto(`/ar/factures/${INV_PAID}`);
   await expect(row).toContainText("مقبول");
   await checkPage(page, LOCALES[1]);
+  await page.goto(`/en/factures/${INV_PAID}`);
+  await expect(row).toContainText("Accepted");
+  await checkPage(page, LOCALES[2]);
   // not issued yet: nothing to say about TTN
   await page.goto(`/fr/factures/${INV_UNPAID}`);
   await expect(row).toContainText("Retard de livraison");
@@ -1157,7 +1174,7 @@ for (const role of ["management", "operations", "admin"] as const) {
   });
 }
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`${RA17} an 80-character name in ${locale.code} at ${viewport.width}px: two lines, full name in the title, no sideways scroll, axe`, async ({
       page,

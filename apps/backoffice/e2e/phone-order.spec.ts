@@ -1018,31 +1018,36 @@ test("CMD-10 the order refused with promoInvalid: message, code removed, new pri
   expect(calls(api, "POST", "/v1/orders")).toHaveLength(1);
 });
 
-for (const viewport of VIEWPORTS) {
-  test(`CMD-10 the promo code in ar at ${viewport.width}px: the discount line, no horizontal scroll, axe`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await promoSetup(page);
-    await page.goto("/ar/commandes/nouvelle");
-    await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
-    await page.locator("form").first().getByRole("button").click();
-    const fieldset = page.locator("#po-order");
-    await expect(fieldset.locator("> fieldset:not([disabled])")).toBeVisible();
-    const sections = fieldset.locator("section");
-    await sections.nth(0).locator("input").nth(2).fill("Avenue Habib Bourguiba");
-    await sections.nth(0).locator("select").first().selectOption(ZONE_LAC);
-    await sections.nth(1).locator("input").nth(2).fill("Rue du Bardo 12");
-    await sections.nth(1).locator("select").first().selectOption(ZONE_BARDO);
-    await sections.nth(2).locator("select").first().selectOption("small");
-    await sections.nth(2).locator("input[inputmode=decimal]").first().fill("2");
-    await sections.nth(2).getByRole("radio").nth(1).check();
-    const field = aside(page).getByRole("textbox");
-    await field.fill("BIENVENUE");
-    await field.press("Enter");
-    await expect(aside(page).locator("dt", { hasText: "BIENVENUE" })).toContainText("تخفيض");
-    await checkPage(page, LOCALES[1]);
-  });
+for (const [locale, discount] of [
+  [LOCALES[1], "تخفيض"],
+  [LOCALES[2], "Discount"],
+] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`CMD-10 the promo code in ${locale.code} at ${viewport.width}px: the discount line, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await promoSetup(page);
+      await page.goto(`/${locale.code}/commandes/nouvelle`);
+      await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
+      await page.locator("form").first().getByRole("button").click();
+      const fieldset = page.locator("#po-order");
+      await expect(fieldset.locator("> fieldset:not([disabled])")).toBeVisible();
+      const sections = fieldset.locator("section");
+      await sections.nth(0).locator("input").nth(2).fill("Avenue Habib Bourguiba");
+      await sections.nth(0).locator("select").first().selectOption(ZONE_LAC);
+      await sections.nth(1).locator("input").nth(2).fill("Rue du Bardo 12");
+      await sections.nth(1).locator("select").first().selectOption(ZONE_BARDO);
+      await sections.nth(2).locator("select").first().selectOption("small");
+      await sections.nth(2).locator("input[inputmode=decimal]").first().fill("2");
+      await sections.nth(2).getByRole("radio").nth(1).check();
+      const field = aside(page).getByRole("textbox");
+      await field.fill("BIENVENUE");
+      await field.press("Enter");
+      await expect(aside(page).locator("dt", { hasText: "BIENVENUE" })).toContainText(discount);
+      await checkPage(page, locale);
+    });
+  }
 }
 
 test("FE-03 BO-04 a parcel above the weight limit of its type is refused at its weight", async ({

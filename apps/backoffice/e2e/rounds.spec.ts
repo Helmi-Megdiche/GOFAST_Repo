@@ -93,7 +93,7 @@ const MARSA_CHANGED = { ...MARSA, revision: 2, stops: [...MARSA.stops, stop(8)] 
 const readsOf = (api: Awaited<ReturnType<typeof fakeApi>>, id: string) =>
   api.calls.filter((c) => c.method === "GET" && c.path === `/v1/rounds/${id}`).length;
 
-for (const locale of ["fr", "ar"] as const) {
+for (const locale of ["fr", "ar", "en"] as const) {
   for (const viewport of VIEWPORTS) {
     test(`BO-15 A07 list, stops, editor and give in ${locale} at ${viewport.width}px: no horizontal scroll, axe`, async ({
       page,

@@ -1,5 +1,6 @@
 import { CODE_MAX_ATTEMPTS } from "@fastgo/domain";
 import { expect, test, type Page } from "@playwright/test";
+import type { Locale } from "@fastgo/i18n/locales";
 import { WALID } from "../src/lib/data/fixtures/drivers";
 import {
   DRIVER_PIN_LENGTH,
@@ -21,7 +22,7 @@ const UNREGISTERED = "29999999";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 
-async function toCode(page: Page, locale: "fr" | "ar", number = NUMBER) {
+async function toCode(page: Page, locale: Locale, number = NUMBER) {
   const t = text(locale);
   await page.goto(`/${locale}/connexion`);
   await page.getByRole("link", { name: t.unknownDevice.start }).click();
@@ -30,7 +31,7 @@ async function toCode(page: Page, locale: "fr" | "ar", number = NUMBER) {
   await expect(heading(page)).toHaveText(t.firstLaunch.code.title);
 }
 
-async function enterCode(page: Page, locale: "fr" | "ar", code: string) {
+async function enterCode(page: Page, locale: Locale, code: string) {
   const t = text(locale);
   await page
     .getByLabel(fill(t.firstLaunch.code.label, { length: String(WALID.smsCode.length) }))
@@ -38,7 +39,7 @@ async function enterCode(page: Page, locale: "fr" | "ar", code: string) {
   await page.getByRole("button", { name: t.firstLaunch.code.submit }).click();
 }
 
-async function choosePin(page: Page, locale: "fr" | "ar", pin = PIN) {
+async function choosePin(page: Page, locale: Locale, pin = PIN) {
   const t = text(locale);
   await expect(heading(page)).toHaveText(t.firstLaunch.pin.choose);
   await typePin(page, pin);

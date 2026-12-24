@@ -3081,7 +3081,7 @@
           "noRide": "No ride in progress.",
           "rides": "Rides in progress",
           "order": "View the order",
-          "orderAria": "View order {code}",
+          "orderAria": "View the order {code}",
           "vehicleState": "{vehicle} · {state}",
           "pickupLine": "<code></code> · Pickup",
           "deliveryLine": "<code></code> · Delivery"

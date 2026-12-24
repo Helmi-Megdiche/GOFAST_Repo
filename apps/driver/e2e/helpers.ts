@@ -14,6 +14,7 @@ export const SHOTS = path.join(process.cwd(), "test-results", "shots");
 export const LOCALES = [
   { code: "fr", dir: "ltr" },
   { code: "ar", dir: "rtl" },
+  { code: "en", dir: "ltr" },
 ] as const satisfies readonly { code: Locale; dir: "ltr" | "rtl" }[];
 
 export type LocaleCase = (typeof LOCALES)[number];
