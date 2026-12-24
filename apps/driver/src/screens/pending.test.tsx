@@ -311,3 +311,71 @@ describe("LIV-10 #490 the phone has no room to store what waits", () => {
     expect(host.textContent).toBe("");
   });
 });
+
+describe("LIV-10 AL15 arrivals, pickups and failed pickups", () => {
+  const base = { missionId: "m1", trackingCode: "FG-7K4M-2QXP", queuedAt: proof.queuedAt };
+  const problem = (action: string, over: object) => ({
+    missionId: `m-${action}`,
+    parcelId: action === "arrival" ? "#arrival" : "#pickup",
+    trackingCode: "FG-7K4M-2QXP",
+    action,
+    problem: over,
+  });
+
+  it("LIV-10 one line each, in plain words, with the time and the photo size", async () => {
+    delivery.items = [
+      { ...base, kind: "arrival", event: { eventId: "1" } },
+      { ...base, kind: "pickup", event: { eventId: "2" }, cashMillimes: null },
+      {
+        ...base,
+        kind: "pickupFailure",
+        failure: { eventId: "3" },
+        photos: [{ key: "k", file: "f", bytes: 42_000, photoId: null }],
+      },
+    ];
+    await render(<PendingScreen />);
+    const lines = [...host.querySelectorAll("li")].map((li) => li.textContent);
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain("Arrivée FG-7K4M-2QXP");
+    expect(lines[1]).toContain("Colis récupérés FG-7K4M-2QXP");
+    expect(lines[2]).toContain("Collecte impossible FG-7K4M-2QXP");
+    for (const line of lines) expect(line).toContain(formatDate(proof.queuedAt, "fr", "time"));
+    expect(lines[2]).toContain("42");
+    delivery.items = [];
+  });
+
+  it("LIV-10 each refusal says what was not recorded and to report it", async () => {
+    delivery.problems = [
+      problem("arrival", { kind: "refusal", reason: "invalidTime" }),
+      problem("pickup", { kind: "refusal", reason: "unknownBarcode" }),
+      problem("pickupFailure", { kind: "photo", reason: "lost" }),
+    ];
+    await render(<PendingScreen />);
+    const text = host.textContent ?? "";
+    expect(text).toContain(t.refusedActionsHeading);
+    expect(text).toContain(t.actionProblem.arrival);
+    expect(text).toContain(messages.fr.driverApp.pickup.refusal.invalidTime);
+    expect(text).toContain(t.actionProblem.pickup);
+    expect(text).toContain(messages.fr.driverApp.pickup.refusal.unknownBarcode);
+    expect(text).toContain(t.actionProblem.photoLost);
+    delivery.problems = [];
+  });
+
+  it("R304 LIV-10 the delivery not offered is a notice to read, not a refusal", async () => {
+    delivery.problems = [problem("pickup", { kind: "notice", reason: "deliveryNotOffered" })];
+    await render(<PendingScreen />);
+    expect(host.textContent).toContain(messages.fr.driverApp.pickup.keepNotice);
+    expect(host.textContent).toContain(t.noticeHeading);
+    expect(host.textContent).not.toContain(t.refusedActionsHeading);
+    const dismiss = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent === t.refusedDismiss,
+    )!;
+    await act(async () => dismiss.click());
+    expect(delivery.clearProblem).toHaveBeenCalledWith("m-pickup", "#pickup");
+    act(() => root.unmount());
+    host.remove();
+    await render(<PendingBanner />);
+    expect(host.textContent).toContain(t.noticeBanner);
+    delivery.problems = [];
+  });
+});

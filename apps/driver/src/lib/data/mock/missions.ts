@@ -188,7 +188,7 @@ function offlineCheckOf(row: Row, parcelId: string): Mission["items"][number]["o
   };
 }
 
-/** Dev switch (e2e): the network is "down" for the writes of the delivery. */
+/** Dev switch (e2e): the network is "down" for the writes the phone's queue sends (LIV-10). */
 const mockOffline = () => readItem(OFFLINE_KEY) === "1";
 
 /** `expiresAt` null: no delay is set, the offer never expires. Set and past (or unreadable): fail closed, it can no longer be answered. */
@@ -401,6 +401,7 @@ export function createMockMissionPort(
     },
 
     async arrived(missionId) {
+      if (mockOffline()) return refused("offline");
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
       const { missions, row } = own;
@@ -415,6 +416,7 @@ export function createMockMissionPort(
     },
 
     async pickedUp(missionId, event) {
+      if (mockOffline()) return refused("offline");
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
       const { driverId, missions, row } = own;
@@ -471,6 +473,7 @@ export function createMockMissionPort(
     },
 
     async pickupFailed(missionId, failure) {
+      if (mockOffline()) return refused("offline");
       const own = ownRow(missionId);
       if (own === null) return refused("notFound");
       const { driverId, missions, row } = own;

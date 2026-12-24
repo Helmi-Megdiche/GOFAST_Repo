@@ -1,6 +1,7 @@
 import type {
   DeliveryFailure,
   MissionRefusal,
+  PickupFailure,
   ProofRefusal,
   ProofRejectReason,
   ProofRequest,
@@ -9,7 +10,7 @@ import { readItem, writeItem } from "./storage";
 
 /**
  * LIV-10: what the phone keeps until the server has the answer, in localStorage, one row per driver (`fg.driver.queue.<driverId>`).
- * A list of actions (parcel proofs, failed deliveries and mission cash entries), sent as one chain per mission
+ * A list of actions (arrivals, parcel proofs, pickups, failed pickups and deliveries, mission cash entries), sent as one chain per mission
  * (`lib/delivery-sender.ts`), each with its own event id or idempotency key kept in the item, so a resend is a replay. Also the wrong codes counted offline, the parcels sent to an agent (R401), the finished
  * deliveries that wait for their cash entry (AL12) and why an action sent later was refused. Photo bytes are not here: they are in
  * IndexedDB (`lib/photo-store.ts`), an item only names them.
@@ -73,27 +74,79 @@ export type QueuedCash = {
   queuedAt: string;
 };
 
-export type QueueItem = QueuedProof | QueuedFailure | QueuedCash;
+/** "Je suis arrivé": it always leaves first in its mission's chain, everything after it needs the mission `arrived`. */
+export type QueuedArrival = {
+  kind: "arrival";
+  missionId: string;
+  trackingCode: string;
+  event: { eventId: string; occurredAt: string };
+  queuedAt: string;
+  saving?: boolean;
+};
+
+/** "Colis récupéré" (R502). */
+export type QueuedPickup = {
+  kind: "pickup";
+  missionId: string;
+  trackingCode: string;
+  event: { eventId: string; occurredAt: string; barcodes: string[] };
+  /** The cash the pickup collects (null: none), for AL12 whichever tab sends it. */
+  cashMillimes: number | null;
+  queuedAt: string;
+  saving?: boolean;
+};
+
+/** "Collecte impossible" (R502). `failure.photoId` holds the key of the entry in `photos` until the upload. */
+export type QueuedPickupFailure = {
+  kind: "pickupFailure";
+  missionId: string;
+  trackingCode: string;
+  failure: PickupFailure;
+  photos: QueuedPhoto[];
+  queuedAt: string;
+  saving?: boolean;
+};
+
+/** Everything but the cash. */
+export type QueuedAction =
+  QueuedArrival | QueuedPickup | QueuedPickupFailure | QueuedProof | QueuedFailure;
+export type QueueItem = QueuedAction | QueuedCash;
+
+export const photosOf = (item: QueueItem): QueuedPhoto[] =>
+  "photos" in item ? (item.photos ?? []) : [];
 
 /** What identifies an item across rewrites of the queue (an item is replaced when a photo of it is uploaded). */
-export const itemId = (item: QueueItem): string =>
-  item.kind === "proof"
-    ? `p:${item.request.eventId}`
-    : item.kind === "failure"
-      ? `f:${item.failure.eventId}`
-      : `c:${item.idempotencyKey}`;
+export const itemId = (item: QueueItem): string => {
+  switch (item.kind) {
+    case "proof":
+      return `p:${item.request.eventId}`;
+    case "failure":
+      return `f:${item.failure.eventId}`;
+    case "arrival":
+      return `a:${item.event.eventId}`;
+    case "pickup":
+      return `k:${item.event.eventId}`;
+    case "pickupFailure":
+      return `x:${item.failure.eventId}`;
+    case "cash":
+      return `c:${item.idempotencyKey}`;
+  }
+};
 
 /** Why an action sent later did not go through. */
 export type ParcelProblem =
   | { kind: "rejected"; reason: ProofRejectReason }
   | { kind: "refusal"; reason: ProofRefusal | MissionRefusal }
-  | { kind: "photo"; reason: "refused" | "lost" };
+  | { kind: "photo"; reason: "refused" | "lost" }
+  /** Not a refusal: something the driver must still read (R304). */
+  | { kind: "notice"; reason: "deliveryNotOffered" };
 
 export type StoredProblem = {
   missionId: string;
+  /** A parcel id, or `#arrival` / `#pickup` for what is about the whole mission. */
   parcelId: string;
   trackingCode: string;
-  action: "proof" | "failure";
+  action: QueuedAction["kind"];
   /** The kind of the refused proof, for its words. Absent for a failed delivery and in older rows. */
   proof?: ProofRequest["proof"]["kind"];
   problem: ParcelProblem;
@@ -154,6 +207,9 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isStr = (v: unknown): v is string => typeof v === "string";
 const REASONS = ["paidLess", "paidMore", "noChange", "other"];
 
+const ACTIONS = ["proof", "failure", "arrival", "pickup", "pickupFailure"];
+const PROBLEMS = ["rejected", "refusal", "photo", "notice"];
+
 function isProofRequest(v: unknown): v is ProofRequest {
   if (!isObject(v) || !isStr(v.eventId) || !isStr(v.occurredAt) || !isObject(v.proof)) return false;
   const k = v.proof.kind;
@@ -167,6 +223,18 @@ const isPhoto = (v: unknown): v is QueuedPhoto =>
   typeof v.bytes === "number" &&
   (v.photoId === null || isStr(v.photoId));
 const isPhotos = (v: unknown): v is QueuedPhoto[] => Array.isArray(v) && v.every(isPhoto);
+
+const isEvent = (v: unknown): v is Record<string, unknown> & QueuedArrival["event"] =>
+  isObject(v) && isStr(v.eventId) && isStr(v.occurredAt);
+
+const isCash = (v: unknown): boolean =>
+  v === null || (typeof v === "number" && Number.isSafeInteger(v));
+
+const isPickupFailure = (v: unknown): v is PickupFailure =>
+  isEvent(v) &&
+  isStr(v.reasonCode) &&
+  isStr(v.photoId) &&
+  (v.reasonNote === undefined || isStr(v.reasonNote));
 
 const isFailure = (v: unknown): v is DeliveryFailure =>
   isObject(v) &&
@@ -188,9 +256,11 @@ const isProblem = (v: unknown): v is StoredProblem =>
   isStr(v.missionId) &&
   isStr(v.parcelId) &&
   isStr(v.trackingCode) &&
-  (v.action === "proof" || v.action === "failure") &&
+  isStr(v.action) &&
+  ACTIONS.includes(v.action) &&
   isObject(v.problem) &&
-  (v.problem.kind === "rejected" || v.problem.kind === "refusal" || v.problem.kind === "photo") &&
+  isStr(v.problem.kind) &&
+  PROBLEMS.includes(v.problem.kind) &&
   isStr(v.problem.reason);
 
 function isItem(v: unknown): v is QueueItem {
@@ -201,11 +271,18 @@ function isItem(v: unknown): v is QueueItem {
       isStr(v.parcelId) &&
       isProofRequest(v.request) &&
       (v.photos === undefined || isPhotos(v.photos)) &&
-      (v.cashMillimes === undefined ||
-        v.cashMillimes === null ||
-        (typeof v.cashMillimes === "number" && Number.isSafeInteger(v.cashMillimes)))
+      (v.cashMillimes === undefined || isCash(v.cashMillimes))
     );
   if (v.kind === "failure") return isFailure(v.failure) && isPhotos(v.photos);
+  if (v.kind === "arrival") return isEvent(v.event);
+  if (v.kind === "pickup")
+    return (
+      isEvent(v.event) &&
+      Array.isArray(v.event.barcodes) &&
+      v.event.barcodes.every(isStr) &&
+      isCash(v.cashMillimes)
+    );
+  if (v.kind === "pickupFailure") return isPickupFailure(v.failure) && isPhotos(v.photos);
   if (v.kind === "cash")
     return (
       isStr(v.idempotencyKey) &&

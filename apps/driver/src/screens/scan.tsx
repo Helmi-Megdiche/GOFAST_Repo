@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Field, Icon, Input, Ltr } from "@fastgo/ui";
 import { useMissions } from "@/components/missions-provider";
+import { useLeft } from "@/components/use-left";
 import { afterCash } from "./cash-entry";
 import {
   BackLink,
@@ -11,11 +12,10 @@ import {
   StepHeading,
   useRouteMission,
 } from "@/components/pickup-parts";
-import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
+import type { Mission, MissionRefusal } from "@/lib/data";
 import { createScanner, type ScannerStart } from "@/lib/scanner";
 
 type Note = "unknown" | "duplicate" | "added" | null;
-type Pending = { eventId: string; occurredAt: string; barcodes: string[] };
 
 /** The camera view. It starts when the screen shows and stops (tracks closed) when it leaves. Never blocks: the manual entry is always there. */
 function Camera({ onCode }: { onCode: (code: string) => void }) {
@@ -73,22 +73,30 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
   );
 }
 
-/** AL07 (LIV-05, R502, T21): scan the parcels of an arrived pickup, then "Colis récupéré" (`pickedUp`). */
-export function ScanStep({ mission }: { mission: Mission }) {
+/**
+ * AL07 (LIV-05, R502, T21): scan the parcels of an arrived pickup, then "Colis récupéré" (`pickedUp`). LIV-10: the sender keeps the
+ * pickup at the press; without an answer it is sent later. `onSending`: the mission may already show as finished, the screen stays.
+ */
+export function ScanStep({
+  mission,
+  onSending = () => {},
+}: {
+  mission: Mission;
+  onSending?: (sending: boolean) => void;
+}) {
   const t = useTranslations("driverApp.scan");
-  const tp = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { refresh, noteServerTime, delivery } = useMissions();
+  const { delivery } = useMissions();
+  const left = useLeft();
   const [scanned, setScanned] = useState<string[]>([]);
   const [note, setNote] = useState<Note>(null);
   const [code, setCode] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
-  // Set at the first send: the barcodes are part of the event, so a retry sends exactly this list and the screen is locked until a final answer.
-  const pending = useRef<Pending | null>(null);
-  const [locked, setLocked] = useState(false);
+  // The barcodes are part of the event: nothing is added while its outcome is waited for.
+  const sending = useRef(false);
   const known = useMemo(() => new Set(mission.items.map((i) => i.barcode)), [mission.items]);
   const total = mission.items.length;
   const missing = total - scanned.length;
@@ -97,8 +105,8 @@ export function ScanStep({ mission }: { mission: Mission }) {
   const take = useCallback(
     (raw: string) => {
       const value = raw.trim();
-      // Locked once the event is built: the camera callback may still fire, and a scan now would show a parcel that is not sent.
-      if (value === "" || pending.current !== null) return;
+      // The camera callback may still fire once the event is built: a scan then would show a parcel that is not sent.
+      if (value === "" || sending.current) return;
       if (!known.has(value)) setNote("unknown");
       else if (scannedRef.current.includes(value)) setNote("duplicate");
       else {
@@ -129,48 +137,49 @@ export function ScanStep({ mission }: { mission: Mission }) {
   }
 
   async function send() {
-    pending.current ??= {
-      eventId: crypto.randomUUID(),
-      occurredAt: new Date().toISOString(),
-      barcodes: scannedRef.current,
-    };
+    if (sending.current) return;
+    sending.current = true;
+    onSending(true);
     setBusy(true);
     setRefusal(null);
-    try {
-      setLocked(true);
-      const result = await missionPort().pickedUp(mission.id, pending.current);
-      noteServerTime(result.serverNow);
-      if (result.ok) {
-        const sentAt = pending.current?.occurredAt ?? new Date().toISOString();
-        pending.current = null;
-        if (mission.cashMillimes !== null) {
-          // LIV-08: a pickup that collects cash asks how much was received (AL12), then goes back to the list.
-          delivery.finish(mission.id, {
-            trackingCode: mission.trackingCode,
-            at: sentAt,
-            cashMillimes: mission.cashMillimes,
-            kind: "pickup",
-            deliveryOffered: result.deliveryOffered,
-          });
-          void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
-        } else {
-          const next = afterCash(locale, mission.id, "pickup", result.deliveryOffered);
-          void navigate(next.to, { state: next.state });
-        }
-        void refresh();
-        return;
+    const signal = left();
+    const out = await delivery.submit(
+      {
+        kind: "pickup",
+        missionId: mission.id,
+        trackingCode: mission.trackingCode,
+        event: {
+          eventId: crypto.randomUUID(),
+          occurredAt: new Date().toISOString(),
+          barcodes: scannedRef.current,
+        },
+        cashMillimes: mission.cashMillimes,
+      },
+      { left: signal },
+    );
+    if (signal.aborted) return;
+    if (out.kind === "done" || out.kind === "kept") {
+      // LIV-08: a pickup that collects cash asks how much was received (AL12), then goes back to the list.
+      if (out.due) void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
+      else if (out.kind === "kept" && mission.cashMillimes === null)
+        void navigate(`/${locale}/missions`, { state: { notice: "pickedUpKept" } });
+      else {
+        const offered = out.kind === "done" ? out.deliveryOffered : undefined;
+        const next = afterCash(locale, mission.id, "pickup", offered);
+        void navigate(next.to, { state: next.state });
       }
-      if (result.reason !== "unavailable") {
-        pending.current = null;
-        setLocked(false);
-      }
-      setRefusal(result.reason);
-      setConfirming(false);
-    } catch {
-      setRefusal("unavailable");
-    } finally {
-      setBusy(false);
+      return;
     }
+    if (out.kind !== "refused") {
+      // Another tab has it: the mission screen says what waits.
+      void navigate(`/${locale}/missions/${mission.id}`, { replace: true });
+      return;
+    }
+    sending.current = false;
+    onSending(false);
+    setBusy(false);
+    setRefusal(out.reason as MissionRefusal);
+    setConfirming(false);
   }
 
   const noteText =
@@ -189,7 +198,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
         {confirming ? t("partialTitle") : t("heading")}
       </StepHeading>
 
-      {confirming && !locked ? (
+      {confirming ? (
         <div className="flex flex-col gap-4">
           <Alert tone="warning" className="text-start">
             {t.rich("partialBody", { count: missing, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
@@ -236,15 +245,9 @@ export function ScanStep({ mission }: { mission: Mission }) {
             })}
           </ul>
 
-          {locked ? (
-            <Alert tone="warning" className="text-start">
-              {tp("pendingLocked")}
-            </Alert>
-          ) : (
-            <Camera onCode={takeCamera} />
-          )}
+          {busy ? null : <Camera onCode={takeCamera} />}
 
-          {locked ? null : (
+          {busy ? null : (
             <form
               onSubmit={submitManual}
               className="flex flex-col gap-2"
@@ -269,7 +272,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
             </form>
           )}
 
-          {locked ? null : noteText === null ? null : (
+          {busy ? null : noteText === null ? null : (
             <Alert
               tone={note === "unknown" ? "error" : note === "added" ? "success" : "warning"}
               className="text-start"
@@ -283,9 +286,9 @@ export function ScanStep({ mission }: { mission: Mission }) {
             size="lg"
             fullWidth
             disabled={scanned.length === 0 || busy}
-            onClick={() => (missing > 0 && !locked ? setConfirming(true) : void send())}
+            onClick={() => (missing > 0 ? setConfirming(true) : void send())}
           >
-            {locked ? tp("retry") : t("confirm")}
+            {t("confirm")}
           </Button>
         </>
       )}
@@ -298,7 +301,9 @@ export function ScanScreen() {
   const { id, mission } = useRouteMission();
   const locale = useLocale();
   const navigate = useNavigate();
+  const [sending, setSending] = useState(false);
   const notReady =
+    !sending &&
     mission !== undefined &&
     mission !== null &&
     (mission.kind !== "pickup" || mission.status !== "arrived");
@@ -307,7 +312,7 @@ export function ScanScreen() {
   }, [notReady, navigate, locale, id]);
   return (
     <MissionGate mission={notReady ? undefined : mission}>
-      {(m) => <ScanStep mission={m} />}
+      {(m) => <ScanStep mission={m} onSending={setSending} />}
     </MissionGate>
   );
 }

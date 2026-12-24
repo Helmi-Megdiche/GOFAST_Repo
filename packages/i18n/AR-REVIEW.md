@@ -6056,6 +6056,13 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
 | `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
 | `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
+| `driverApp.offline.actionProblem.arrival` | لم يتم تسجيل وصولك. أبلغ فريق التشغيل. | Votre arrivée n'a pas été enregistrée. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.actionProblem.photoLost` | لم تعد صورة تعذّر الاستلام في الهاتف، ولم يُسجَّل التصريح. أبلغ فريق التشغيل. | La photo de la collecte impossible n'est plus sur le téléphone : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.actionProblem.photoRefused` | رُفضت صورة تعذّر الاستلام، ولم يُسجَّل التصريح. أبلغ فريق التشغيل. | La photo de la collecte impossible a été refusée : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.actionProblem.pickup` | لم يتم تسجيل الاستلام. أبلغ فريق التشغيل. | La collecte n'a pas été enregistrée. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.actionProblem.pickupFailure` | لم يتم تسجيل تعذّر الاستلام. أبلغ فريق التشغيل. | La collecte impossible n'a pas été enregistrée. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.arrivalKept` | تم حفظ وصولك في الهاتف، وسيُرسل عند عودة الشبكة. | Arrivée enregistrée sur le téléphone, envoyée dès le retour du réseau. | [ ] |
+| `driverApp.offline.arrivalTitle` | الوصول <ltr>{code}</ltr> | Arrivée <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.back` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.offline.bannerKeepOpen` | أبقِ GOFAST مفتوحًا حتى يتم الإرسال. | Gardez GOFAST ouvert pour l'envoi. | [ ] |
 | `driverApp.offline.bannerOpen` | عرض | Voir | [ ] |
@@ -6071,9 +6078,15 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون GOFAST مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand GOFAST est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
 | `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
 | `driverApp.offline.noRoom` | لم يبقَ في الهاتف مكان لحفظ الصورة. أفرغ بعض المساحة، أو أعد المحاولة عند عودة الشبكة. | Le téléphone n'a plus de place pour garder la photo. Libérez de l'espace, ou réessayez quand le réseau revient. | [ ] |
+| `driverApp.offline.noticeBanner` | توجد تعليمات حول استلام يجب قراءتها | Une consigne sur une collecte est à lire | [ ] |
+| `driverApp.offline.noticeHeading` | للقراءة | À lire | [ ] |
 | `driverApp.offline.offlineTitle` | غير متصل | Hors ligne | [ ] |
 | `driverApp.offline.pending` | معلّق | En attente | [ ] |
 | `driverApp.offline.photoSub` | {time}، صورة، <ltr>{size}</ltr> ك.ب | {time}, photo, <ltr>{size}</ltr> Ko | [ ] |
+| `driverApp.offline.pickupFailureKept` | تم حفظ تعذّر الاستلام في الهاتف، وسيُرسل عند عودة الشبكة. | Collecte impossible enregistrée sur le téléphone, envoyée dès le retour du réseau. | [ ] |
+| `driverApp.offline.pickupFailureTitle` | تعذّر الاستلام <ltr>{code}</ltr> | Collecte impossible <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.pickupKept` | تم حفظ الاستلام في الهاتف، وسيُرسل عند عودة الشبكة. | Collecte enregistrée sur le téléphone, envoyée dès le retour du réseau. | [ ] |
+| `driverApp.offline.pickupTitle` | استلام الطرود <ltr>{code}</ltr> | Colis récupérés <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.proofCodeChecked` | {time}، تم التحقق من الرمز في الموقع | {time}, code vérifié sur place | [ ] |
 | `driverApp.offline.proofFirst` | هناك تسليم لم يُرسل بعد، ويجب إرساله أولًا. أعد المحاولة بعد لحظات. | Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant. | [ ] |
 | `driverApp.offline.proofSignatureSub` | {time}، التوقيع والصورة، <ltr>{size}</ltr> ك.ب | {time}, signature et photo, <ltr>{size}</ltr> Ko | [ ] |
@@ -6085,8 +6098,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.refusal.notOpen` | كان صندوقك قد سُلّم بالفعل: لم تتم إضافة هذا المبلغ. أبلغ فريق التشغيل. | Votre caisse était déjà remise : ce montant n'a pas été ajouté. Signalez-le à l'exploitation. | [ ] |
 | `driverApp.offline.refusal.other` | تعذّر تسجيل هذا المبلغ. أبلغ فريق التشغيل. | Ce montant n'a pas pu être enregistré. Signalez-le à l'exploitation. | [ ] |
 | `driverApp.offline.refusal.reasonRequired` | السبب مطلوب لهذا المبلغ. أبلغ فريق التشغيل. | Une raison est nécessaire pour ce montant. Signalez-le à l'exploitation. | [ ] |
-| `driverApp.offline.refusedActionsBanner` | لم يُسجَّل تسليم أو تصريح بتعذّر التسليم | Une remise ou un échec n'a pas été enregistré | [ ] |
-| `driverApp.offline.refusedActionsHeading` | تسليمات وتصريحات لم تُسجَّل | Remises et échecs non enregistrés | [ ] |
+| `driverApp.offline.refusedActionsBanner` | لم يتم تسجيل أحد الإجراءات | Une action n'a pas été enregistrée | [ ] |
+| `driverApp.offline.refusedActionsHeading` | إجراءات لم تُسجَّل | Actions non enregistrées | [ ] |
 | `driverApp.offline.refusedBanner` | لم يتم تسجيل مبلغ مقبوض | Un encaissement n'a pas été enregistré | [ ] |
 | `driverApp.offline.refusedDismiss` | فهمت | Compris | [ ] |
 | `driverApp.offline.refusedHeading` | تسجيلات نقدية لم تُسجَّل | Encaissements non enregistrés | [ ] |
@@ -6123,15 +6136,16 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.cashTitle` | المبلغ عند الاستلام | Espèces à la collecte | [ ] |
 | `driverApp.pickup.doneNotice` | تم تسجيل الاستلام. | Collecte enregistrée. | [ ] |
 | `driverApp.pickup.fail` | الاستلام غير ممكن | Collecte impossible | [ ] |
+| `driverApp.pickup.failedKeptNotice` | تم حفظ تعذّر الاستلام في الهاتف. سيتم إبلاغ المسؤول عند عودة الشبكة. | Collecte impossible enregistrée sur le téléphone. Le responsable sera prévenu dès le retour du réseau. | [ ] |
 | `driverApp.pickup.failedNotice` | تم إبلاغ المسؤول. | Le responsable est prévenu. | [ ] |
 | `driverApp.pickup.instruction` | تعليمات | Instruction | [ ] |
 | `driverApp.pickup.keepNotice` | تم تسجيل الاستلام. التسليم ليس لك في الوقت الحالي بسبب سقف النقد أو تسليم الصندوق. احتفظ بالطرود، وسيخبرك المنسق بما تفعله بها. لا تنسَ تسليم صندوقك. | Collecte enregistrée. La livraison n'est pas pour vous pour l'instant : le plafond d'espèces ou la remise de caisse l'empêche. Gardez les colis, le dispatch vous dira quoi en faire. Pensez à remettre votre caisse. | [ ] |
+| `driverApp.pickup.keptNotice` | تم حفظ الاستلام في الهاتف، وسيُرسل عند عودة الشبكة. | Collecte enregistrée sur le téléphone. Elle sera envoyée dès le retour du réseau. | [ ] |
 | `driverApp.pickup.loading` | جارٍ تحميل المهمة… | Chargement de la mission… | [ ] |
 | `driverApp.pickup.navigate` | التنقل | Naviguer | [ ] |
 | `driverApp.pickup.noCash` | لا يوجد | Aucune | [ ] |
 | `driverApp.pickup.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
 | `driverApp.pickup.parcelsTitle` | الطرود المطلوب استلامها | Colis à récupérer | [ ] |
-| `driverApp.pickup.pendingLocked` | الإرسال ينتظر الرد. ما أدخلتَه محفوظ ولا يمكن تغييره الآن: أعد المحاولة. | L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez. | [ ] |
 | `driverApp.pickup.photoPreparing` | جارٍ تجهيز الصورة… | Préparation de la photo… | [ ] |
 | `driverApp.pickup.refusal.eventReused` | هذا الإجراء مرتبط بمهمة أخرى. ارجع إلى القائمة. | Cette action est déjà liée à une autre mission. Revenez à la liste. | [ ] |
 | `driverApp.pickup.refusal.illegalMove` | لم تعد هذه المهمة في هذه الخطوة. ارجع إلى القائمة. | Cette mission n'est plus à cette étape. Revenez à la liste. | [ ] |

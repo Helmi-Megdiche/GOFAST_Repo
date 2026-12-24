@@ -104,7 +104,12 @@ export function CashEntryScreen() {
       ...(why_note === undefined ? {} : { reasonNote: why_note }),
     });
     const next = afterCash(locale, id, done.kind, done.deliveryOffered);
-    void navigate(next.to, { replace: true, state: next.state });
+    // LIV-10: the pickup itself still waits on the phone.
+    const kept = delivery.items.some((i) => i.kind === "pickup" && i.missionId === id);
+    void navigate(next.to, {
+      replace: true,
+      state: kept ? { notice: "pickedUpKept" } : next.state,
+    });
   }
 
   function submitDifferent(event: FormEvent) {

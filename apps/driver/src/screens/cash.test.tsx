@@ -178,6 +178,30 @@ describe("T27 LIV-08 AL12 cash entry", () => {
     expect(state).toEqual({ notice: "pickedUpKeep" });
   });
 
+  it("LIV-10 a pickup still kept on the phone ends on the line that says so, not on 'recorded'", async () => {
+    delivery.items = [{ kind: "pickup", missionId: "m1" }];
+    delivery.finished.mockReturnValue({
+      trackingCode: "FG-X",
+      at: "2026-12-16T09:00:00.000Z",
+      cashMillimes: 48_500,
+      kind: "pickup",
+      cashEntered: false,
+    });
+    let state: unknown;
+    function Probe() {
+      state = useLocation().state;
+      return null;
+    }
+    await render(
+      "/fr/missions/m1/especes",
+      "/:locale/missions/:id/especes",
+      <CashEntryScreen />,
+      <Probe />,
+    );
+    await click(button(t.cashEntry.asExpected));
+    expect(state).toEqual({ notice: "pickedUpKept" });
+  });
+
   it("T27 a different amount needs an amount and a reason, and nothing is queued before", async () => {
     await open();
     await click(button(t.cashEntry.submitDifferent));

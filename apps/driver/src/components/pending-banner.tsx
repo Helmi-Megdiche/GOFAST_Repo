@@ -10,9 +10,10 @@ export function PendingBanner() {
   const locale = useLocale();
   const { delivery } = useMissions();
   const count = delivery.items.length;
-  // What was refused for good has no queue item left: it still has to be read (AL15).
-  const actions = delivery.problems.length;
-  if (count === 0 && delivery.refusedCash.length === 0 && actions === 0) return null;
+  // What was refused for good has no queue item left: it still has to be read (AL15), like a notice (R304).
+  const actions = delivery.problems.filter((p) => p.problem.kind !== "notice").length;
+  if (count === 0 && delivery.refusedCash.length === 0 && delivery.problems.length === 0)
+    return null;
   return (
     <Link
       to={`/${locale}/en-attente`}
@@ -25,7 +26,9 @@ export function PendingBanner() {
             ? t("bannerTitle", { count })
             : actions > 0
               ? t("refusedActionsBanner")
-              : t("refusedBanner")}
+              : delivery.refusedCash.length > 0
+                ? t("refusedBanner")
+                : t("noticeBanner")}
         </span>
         {/* R407: the iPhone sends only while the app is open. */}
         {count > 0 && phonePlatform() === "ios" ? <span>{t("bannerKeepOpen")}</span> : null}

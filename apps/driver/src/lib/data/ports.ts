@@ -252,7 +252,7 @@ export type MissionRefusal =
   | "unknownParcel"
   /** `deliveryFailed` only: a parcel is not `in_transit`, for example already handed over (409 on `parcels[i].status`, `illegalMove`). */
   | "parcelState"
-  /** `deliveryFailed` only: no network (the request did not get an answer: cut, timeout). Same event id on the retry. A 401 or a 5xx is `unavailable`, never this. */
+  /** The mission events (`arrived`, `pickedUp`, `pickupFailed`, `deliveryFailed`): no network (the request did not get an answer: cut, timeout). Same event id on the retry. A 401 or a 5xx is `unavailable`, never this. */
   | "offline"
   /** Storage refused the write, or the answer was lost or unexpected: nothing is known to have changed, send it again. */
   | "unavailable";

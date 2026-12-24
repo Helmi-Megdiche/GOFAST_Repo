@@ -18,7 +18,10 @@ import {
   fill,
   goOnDuty,
   missionRows,
+  photoCount,
   putMissions,
+  queued,
+  setOffline,
   signIn,
   text,
   type LocaleCase,
@@ -48,31 +51,6 @@ async function wrongCode(parcelId: string) {
 const arrivedRow = (row: object = MIS2) => ({ ...row, status: "arrived" });
 const status = async (page: Page, id: string) =>
   (await missionRows(page)).find((m) => m.id === id)?.status;
-const setOffline = (page: Page, on: boolean) =>
-  page.evaluate((value) => {
-    if (value) localStorage.setItem("fg.driver.mock.offline", "1");
-    else localStorage.removeItem("fg.driver.mock.offline");
-  }, on);
-
-/** LIV-10: the files of the photo store. The database is only opened once the app made it (opening it first would leave it without a table). */
-const photoCount = (page: Page) =>
-  page.evaluate(async () => {
-    const made = (await indexedDB.databases()).some((d) => d.name === "fg.driver.photos");
-    if (!made) return 0;
-    return new Promise<number>((resolve, reject) => {
-      const request = indexedDB.open("fg.driver.photos");
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const count = db.transaction("photos").objectStore("photos").count();
-        count.onsuccess = () => {
-          db.close();
-          resolve(count.result);
-        };
-      };
-    });
-  });
-
 /** A signature drawn with the mouse. */
 async function sign(page: Page, label: string) {
   const pad = page.getByLabel(label);
@@ -711,6 +689,32 @@ for (const locale of LOCALES) {
       await expect(page.getByText(t.delivery.problem.photoLost)).toBeVisible();
       await page.getByRole("button", { name: t.offline.refusedDismiss }).click();
       await expect(page.getByText(t.delivery.problem.photoLost)).toHaveCount(0);
+    });
+
+    test("T16 LIV-10 a whole delivery without network: arrived, both codes, cash; sent with no tap once it is back", async ({
+      page,
+    }) => {
+      const row = { ...MIS2, status: "accepted", cashMillimes: 48_500 };
+      await open(page, locale, { "mis-2": row }, "/missions/mis-2");
+      await setOffline(page, true);
+      await page.getByRole("button", { name: t.pickup.arrive }).click();
+      await expect(page.getByText(t.offline.arrivalKept)).toBeVisible();
+      await checkScreen(page, locale, "al09-arrival-kept");
+      await hand(page, BARCODE_A).click();
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await hand(page, BARCODE_B).click();
+      await typeCode(page, codeOf(DELIVERY_PARCEL_B));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/especes$`));
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/termine$`));
+      expect((await queued(page)).items).toEqual(["arrival", "proof", "proof", "cash"]);
+      expect(await status(page, "mis-2")).toBe("accepted");
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect.poll(() => queued(page)).toEqual({ items: [], refused: [], problems: [] });
+      expect(await status(page, "mis-2")).toBe("finished");
     });
 
     test("LIV-06 'Je suis arrivé' comes first on an accepted delivery", async ({ page }) => {
