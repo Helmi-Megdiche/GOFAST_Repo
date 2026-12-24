@@ -32,7 +32,7 @@ import { ConfirmDialog } from "../confirm-dialog";
 import { Notice } from "../fleet/parts";
 import { DateOnly, DateTime, Name } from "../format";
 import { MoreFooter, usePagedList } from "../list";
-import { LINK } from "../merchants/shared";
+import { HIDE_EMPTY, LINK } from "../merchants/shared";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { Hours, useHrWrite, type Person } from "./shared";
@@ -207,10 +207,8 @@ function HoursTable({
             <Td label={t("hoursColumns.hours")} alignEnd>
               <Hours minutes={row.minutes} />
             </Td>
-            <Td
-              label={t("hoursColumns.open")}
-              className="group-data-stacked/table:@max-[600px]:empty:hidden"
-            >
+            {/* No label on an empty cell: it then takes no line on a phone. */}
+            <Td label={row.open > 0 ? t("hoursColumns.open") : undefined} className={HIDE_EMPTY}>
               {row.open > 0 ? <Badge tone="warning">{t("stillAtWork")}</Badge> : null}
             </Td>
           </Tr>

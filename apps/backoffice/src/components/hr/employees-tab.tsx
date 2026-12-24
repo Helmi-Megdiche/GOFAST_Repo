@@ -148,7 +148,11 @@ function FileRow({ file }: { file: StaffFile }) {
       <Td label={t("employees.columns.hiredOn")} className="whitespace-nowrap">
         <DateOnly value={file.hired_on} style="mediumDate" />
       </Td>
-      <Td label={t("employees.columns.leftOn")} className={`whitespace-nowrap ${HIDE_EMPTY}`}>
+      {/* No label on an empty cell: it then takes no line on a phone. */}
+      <Td
+        label={file.left_on ? t("employees.columns.leftOn") : undefined}
+        className={`whitespace-nowrap ${HIDE_EMPTY}`}
+      >
         {file.left_on ? <DateOnly value={file.left_on} style="mediumDate" /> : null}
       </Td>
     </Tr>
