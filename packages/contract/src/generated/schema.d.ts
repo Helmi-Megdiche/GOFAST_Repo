@@ -6101,7 +6101,7 @@ export interface components {
          */
         CompanyStatus: "active" | "closed";
         ContactRequestCreated: {
-            /** @description True when the acknowledgement e-mail was queued. False past the PROVISIONAL limit of receipts per address: the ticket is open all the same. */
+            /** @description True when the acknowledgement e-mail was queued: it leaves when the day's e-mail limit allows, and is dropped after 24 hours of waiting (PROVISIONAL). False past the PROVISIONAL limit of receipts per address: the ticket is open all the same. */
             receipt_email: boolean;
             /** Format: date-time */
             received_at: string;

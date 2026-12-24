@@ -43,7 +43,8 @@ export class CappedEmailSender extends EmailSender {
     });
     if (!id) {
       // no pause: a kind with a larger share may still pass
-      await this.alert("quota");
+      // FE-06: the public form must not be able to raise the day's one alert, nor use it up before a real one
+      if (email.kind !== "receipt") await this.alert("quota");
       throw new MailHeldError("daily e-mail limit reached");
     }
     try {
@@ -81,6 +82,8 @@ export class CappedEmailSender extends EmailSender {
   private claim(kind: Email["kind"]): Promise<string | undefined> {
     const [part, of] = PROVISIONAL.emailShare[kind];
     const allowed = Math.floor((this.options.dailyLimit * part) / of);
+    const [ownPart, ownOf] = PROVISIONAL.emailReceiptShare;
+    const receipts = Math.floor((this.options.dailyLimit * ownPart) / ownOf);
     return this.db.withWorker(async (tx) => {
       // one claim at a time, so that two senders never both take the last place
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('core.email_sends', 0))`);
@@ -89,14 +92,14 @@ export class CappedEmailSender extends EmailSender {
       await tx.execute(
         sql`delete from core.email_sends where sent_at < ${before(2 * DAY_MS)}::timestamptz`,
       );
-      const used = Number(
-        (
-          await tx.execute(
-            sql`select count(*) as n from core.email_sends where sent_at > ${before(DAY_MS + 60_000)}::timestamptz`,
-          )
-        ).rows[0]!.n,
-      );
-      if (used >= allowed) return undefined;
+      const used = (
+        await tx.execute(
+          sql`select count(*) as n, count(*) filter (where kind = 'receipt') as receipts
+                from core.email_sends where sent_at > ${before(DAY_MS + 60_000)}::timestamptz`,
+        )
+      ).rows[0]!;
+      if (Number(used.n) >= allowed) return undefined;
+      if (kind === "receipt" && Number(used.receipts) >= receipts) return undefined;
       return (
         await tx.execute(
           sql`insert into core.email_sends (kind, sent_at) values (${kind}, ${before(0)}::timestamptz) returning id`,

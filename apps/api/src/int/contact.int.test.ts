@@ -617,9 +617,9 @@ describe("FE-06 R904: the receipt of a contact request, from the form to the e-m
         "select payload, processed_at from core.outbox where topic = 'email.contactReceipt' order by created_at",
       )
     ).rows;
-  const pass = async () => {
+  const pass = async (at?: number) => {
     const sender = new CaptureEmail();
-    await runContactReceipts(workerDb, sender);
+    await runContactReceipts(workerDb, sender, at === undefined ? undefined : () => new Date(at));
     return sender.sent;
   };
   const address = () => `fictif-${randomUUID()}@example.test`;
@@ -699,5 +699,29 @@ describe("FE-06 R904: the receipt of a contact request, from the form to the e-m
     const keys = await redis.keys("rl:contact-receipt:*");
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.join()).not.toContain("fictif");
+  });
+
+  it("RV-22: sends refused by a store that is down do not use up the receipts of the address", async () => {
+    const to = address();
+    const file = { filename: "a.jpg", type: "image/jpeg", bytes: SAMPLES["image/jpeg"] };
+    const withFile = async () => send(multipartForm(fields(await solved(), { email: to }), [file]));
+    store.target = down;
+    try {
+      for (let i = 0; i < 3; i += 1) expect((await withFile()).statusCode).toBe(503);
+    } finally {
+      store.target = real;
+    }
+    const res = await withFile();
+    expect([res.statusCode, res.json().receipt_email]).toEqual([201, true]);
+    expect(await queued()).toHaveLength(1);
+  });
+
+  it("a receipt still waiting after 24 hours is dropped, one of 23 hours leaves", async () => {
+    await post(address());
+    const HOUR = 3_600_000;
+    expect(await pass(clock.now + 25 * HOUR)).toEqual([]);
+    expect(await queued()).toEqual([{ payload: {}, processed_at: expect.any(Date) }]);
+    await post(address());
+    expect(await pass(clock.now + 23 * HOUR)).toHaveLength(1);
   });
 });

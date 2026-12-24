@@ -46,6 +46,8 @@ export interface Limiter {
     limit: number,
     windowMs: number,
   ): Promise<{ allowed: boolean; retryAfterMs: number }>;
+  /** Takes a hit back. */
+  undo(key: string): Promise<void>;
 }
 
 export type Ctx = { ip: string };
@@ -69,7 +71,7 @@ export function nameProblem(name: string): "invalid" | "minLength" | "maxLength"
  * 5. the receipt is counted per address (FE-06: past the limit the ticket opens with no e-mail);
  * 6. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
  * Counters that cannot be read (Redis) are 503 (#241).
- * A refusal after the captcha gives the answer back (RV-22: nothing that cannot be undone before the last check), so the person can
+ * A refusal after the captcha gives the answer back, and the receipt's count with it (RV-22: nothing that cannot be undone before the last check), so the person can
  * send the same form again.
  */
 export class ContactService {
@@ -146,10 +148,16 @@ export class ContactService {
     const at = this.now();
     const spent = await this.counters(this.d.captcha.spend(input.altcha, at));
     if (!spent) throw new ApiError("RULE_REFUSED", [{ name: "captcha", reason: "failed" }]);
-    const giveBack = () =>
-      spent
+    let receiptKey: string | null = null;
+    const giveBack = async () => {
+      await spent
         .giveBack()
         .catch(() => this.log.warn("captcha answer not given back (it expires by itself)"));
+      if (receiptKey)
+        await this.d.limiter
+          .undo(receiptKey)
+          .catch(() => this.log.warn("receipt count not given back (it expires by itself)"));
+    };
 
     try {
       // 4. 422 tracking code (the domain validator; an empty value is no code).
@@ -166,10 +174,11 @@ export class ContactService {
       // 5. The receipt's count, per address (keyed hash: no address readable in Redis), before the file is stored so that a counter
       // that fails leaves no object. Past the limit the ticket opens with no e-mail.
       const rule = PROVISIONAL.contactReceiptsPerAddress;
-      const address = this.d.mac("contact-receipt", input.email.trim().toLowerCase());
+      const key = `rl:contact-receipt:${this.d.mac("contact-receipt", input.email.trim().toLowerCase())}`;
       const { allowed: receipt } = await this.counters(
-        this.d.limiter.hit(`rl:contact-receipt:${address}`, rule.limit, rule.windowMs),
+        this.d.limiter.hit(key, rule.limit, rule.windowMs),
       );
+      receiptKey = key;
 
       // 6. The file, then the definer.
       let file: ContactRow["file"] = null;

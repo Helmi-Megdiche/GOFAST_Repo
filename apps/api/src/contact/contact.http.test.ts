@@ -57,7 +57,7 @@ beforeAll(async () => {
     files,
     captcha,
     ceiling: { check: async () => undefined },
-    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }) },
+    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }), undo: async () => undefined },
     mac: (s, v) => `${s}:${v}`,
   });
   app = await createApp(

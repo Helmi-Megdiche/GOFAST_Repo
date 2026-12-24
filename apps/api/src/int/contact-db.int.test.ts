@@ -686,7 +686,12 @@ describe("FE-06 R904 (0164): the receipt's language, its outbox row and what the
     const id = (await ticketOf(ref)).id as string;
     expect(await localeOf(ref)).toBe("ar");
     expect(await receipts()).toEqual([{ payload: { ticket_id: id } }]);
-    expect(await payload(id)).toEqual({ email: "amel@example.test", locale: "ar", reference: ref });
+    expect(await payload(id)).toEqual({
+      email: "amel@example.test",
+      locale: "ar",
+      reference: ref,
+      created_at: expect.any(String),
+    });
     await full("en", false);
     expect(await receipts()).toHaveLength(1);
   });

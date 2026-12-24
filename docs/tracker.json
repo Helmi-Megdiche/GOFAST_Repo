@@ -35,7 +35,8 @@
   },
   "FE-06": {
    "state": "done",
-   "name": "Contact form with attachment and captcha"
+   "name": "Contact form with attachment and captcha",
+   "note": "The reference also leaves by e-mail (QA3); real sending needs the Brevo account"
   },
   "FE-07": {
    "state": "done",
@@ -1270,6 +1271,13 @@
    "title": "Back-office leftovers: leave warning in dispatch, ordered rounds, staff name search, security headers",
    "state": "done",
    "prs": [583]
+  },
+  {
+   "id": "QA3",
+   "group": "borest",
+   "title": "E-mail receipt of a contact request with its reference, in the language of the page",
+   "state": "done",
+   "prs": [586]
   },
   {
    "id": "XB3",

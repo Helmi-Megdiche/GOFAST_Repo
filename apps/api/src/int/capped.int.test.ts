@@ -89,12 +89,21 @@ describe("R904 CLX4: the daily limit", () => {
     expect([await count(), r.state.sent]).toEqual([6, 6]);
   });
 
-  it("FE-06: a receipt stops at half of it while a notice still passes", async () => {
-    const r = rig(6);
-    for (let i = 0; i < 3; i += 1) expect(await r.send("receipt")).toBe("sent");
-    expect(await r.send("receipt")).toBeInstanceOf(MailHeldError);
+  it("FE-06: receipts stop at a sixth of it, whatever the others sent, with no staff alert; the notices keep the rest", async () => {
+    const r = rig(12);
     expect(await r.send("notice")).toBe("sent");
-    expect(await count()).toBe(4);
+    for (let i = 0; i < 2; i += 1) expect(await r.send("receipt")).toBe("sent");
+    expect(await r.send("receipt")).toBeInstanceOf(MailHeldError);
+    expect(await alerts()).toEqual([]);
+    for (let i = 0; i < 5; i += 1) expect(await r.send("notice")).toBe("sent");
+    expect(await r.send("notice")).toBeInstanceOf(MailHeldError);
+    expect(await alerts()).toHaveLength(1);
+  });
+
+  it("FE-06: a receipt never passes the share of the notices", async () => {
+    const r = rig(12);
+    for (let i = 0; i < 8; i += 1) expect(await r.send("notice")).toBe("sent");
+    expect(await r.send("receipt")).toBeInstanceOf(MailHeldError);
   });
 
   it("two senders at once never pass the limit", async () => {

@@ -16,7 +16,9 @@ const templates = {
   en: en.apiEmail.contactReceipt,
 } as const;
 
-type Found = { p: { email: string; reference: string; locale: string } | null };
+type Found = {
+  p: { email: string; reference: string; locale: string; created_at: string } | null;
+};
 
 /**
  * FE-06 (R904): the acknowledgement of a contact request, in the language of the page it was sent from. The reference and nothing else:
@@ -40,7 +42,7 @@ const logger = new Logger("worker");
 
 /**
  * One pass over the contact receipts of the outbox (`runOutboxPass`, with the tries of the order confirmations). The row holds the ticket
- * id only; the address is read now, through `core.email_contact_receipt_payload`, in its own short transaction. Returns how many rows
+ * id only (a receipt older than `contactReceiptMaxAgeMs` is dropped); the address is read now, through `core.email_contact_receipt_payload`, in its own short transaction. Returns how many rows
  * were closed.
  */
 export async function runContactReceipts(
@@ -69,6 +71,9 @@ export async function runContactReceipts(
       );
       // nobody to write to: the row is closed and emptied
       if (!p) return null;
+      // held too long: dropped, the reference was shown on screen
+      if (now().getTime() - new Date(p.created_at).getTime() > PROVISIONAL.contactReceiptMaxAgeMs)
+        return null;
       return () =>
         sender.send({
           to: p.email,

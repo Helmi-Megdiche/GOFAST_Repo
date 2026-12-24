@@ -6,7 +6,7 @@
 --   `email.contactReceipt` outbox row holding the ticket id only, in the same transaction: no ticket, no e-mail, and a replay writes none.
 -- * core.email_contact_receipt_payload (owner fastgo_order_writer, which reads the contact rows since 0088): the worker asks for the address
 --   when it sends, never before.
--- * `receipt` joins the kinds of core.email_sends (0159): the public form needs no account, so its e-mails have their own, smallest share.
+-- * `receipt` joins the kinds of core.email_sends (0159): the public form needs no account, so its e-mails have their own, small cap.
 
 do $$
 begin
@@ -88,7 +88,7 @@ grant select (locale) on core.ticket_contacts to fastgo_order_writer;
 -- Null (nothing to send) unless the ticket is a contact request.
 create function core.email_contact_receipt_payload(p_ticket uuid) returns jsonb
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select jsonb_build_object('email', c.email, 'locale', c.locale, 'reference', t.ref)
+  select jsonb_build_object('email', c.email, 'locale', c.locale, 'reference', t.ref, 'created_at', t.created_at)
     from core.tickets t join core.ticket_contacts c on c.ticket_id = t.id
    where t.id = p_ticket and t.category = 'contact'
 $$;

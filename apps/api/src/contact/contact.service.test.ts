@@ -68,6 +68,7 @@ function setup(
         if (opts.ipDown) throw new Error("redis down");
         return { allowed: opts.limitAllowed ?? true, retryAfterMs: 61_000 };
       },
+      async undo() {},
     },
     mac: (s, v) => `${s}:${v}`,
     now: () => AT,

@@ -209,14 +209,20 @@ export const PROVISIONAL = {
    * E-mail limit, PROVISIONAL (team choice). The part of the day's limit each kind may fill, as [numerator, denominator]: what is left is
    * kept for the kinds above, so a sign-in code is the last to wait.
    */
-  // FE-06: `receipt` (the contact form's acknowledgement) has the smallest part: the public form needs no account, so its receipts stop first
-  // (at 150 e-mails of 300, all kinds counted) and always leave the last 50 places of the notices to the order confirmations.
-  emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3], receipt: [1, 2] },
+  // FE-06: `receipt` (the contact form's acknowledgement) fills what the notices may fill, and `emailReceiptShare` of the limit by itself.
+  emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3], receipt: [2, 3] },
+  /**
+   * FE-06, PROVISIONAL (team choice): the most receipts of the day's limit (50 of 300). The public form needs no account: without a cap of
+   * their own, one sender could use the places of the order confirmations.
+   */
+  emailReceiptShare: [1, 6],
   /**
    * FE-06, PROVISIONAL (team choice): anyone can type anyone's address on the contact form, so one address gets at most this many receipts;
    * the ticket always opens.
    */
   contactReceiptsPerAddress: { limit: 3, windowMs: 24 * 60 * 60_000 },
+  /** FE-06, PROVISIONAL (team choice): a receipt still waiting after this time is dropped, so a flood never leaves a queue behind it. */
+  contactReceiptMaxAgeMs: 24 * 60 * 60_000,
   /**
    * PROVISIONAL (team choice): how long no e-mail is tried after a failure (ms). `refusedMs` when the provider has no quota or refuses the
    * account; else `firstMs`, doubling with each failure in a row, up to `maxMs`, where staff are alerted. A code never waits more than
