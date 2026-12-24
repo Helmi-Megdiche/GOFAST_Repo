@@ -2547,6 +2547,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.hr.file.clockings` | عرض تسجيلات الحضور | Voir ses pointages | [ ] |
 | `backoffice.hr.file.documents` | عرض الوثائق | Voir ses documents | [ ] |
 | `backoffice.hr.file.driver` | فتح صفحة سائق التوصيل | Ouvrir la fiche livreur | [ ] |
+| `backoffice.hr.file.failures.notFound` | لم يعد هذا الملف موجودًا. ارجع إلى قائمة الملفات. | Ce dossier n'existe plus. Revenez à la liste des dossiers. | [ ] |
+| `backoffice.hr.file.failures.reread` | تعذّرت إعادة قراءة الملف: لم يُرسل أي شيء. أعد المحاولة. | Impossible de relire le dossier : rien n'a été envoyé. Réessayez. | [ ] |
+| `backoffice.hr.file.failures.unsure` | لم يصل أي رد: ربما تم حفظ الملف. احفظ مرة أخرى: ستتم إعادة قراءة الملف أولًا. | Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu. | [ ] |
 | `backoffice.hr.file.identity` | الهوية | Identité | [ ] |
 | `backoffice.hr.file.leaves` | العطل | Congés | [ ] |
 | `backoffice.hr.file.left` | غادر | Parti | [ ] |

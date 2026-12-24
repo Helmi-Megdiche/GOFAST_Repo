@@ -7827,7 +7827,12 @@
         "links": "Voir aussi",
         "clockings": "Voir ses pointages",
         "documents": "Voir ses documents",
-        "driver": "Ouvrir la fiche livreur"
+        "driver": "Ouvrir la fiche livreur",
+        "failures": {
+          "unsure": "Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu.",
+          "notFound": "Ce dossier n'existe plus. Revenez à la liste des dossiers.",
+          "reread": "Impossible de relire le dossier : rien n'a été envoyé. Réessayez."
+        }
       },
       "errors": {
         "nameMissing": "Indiquez le nom.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDateParts, type Locale } from "@fastgo/i18n";
 import {
@@ -23,6 +23,7 @@ import { dateOnlyToInstant, todayTunis } from "@/lib/dates";
 import {
   fetchHours,
   fetchShifts,
+  fetchStaffFile,
   removeShift,
   type StaffHoursRow,
   type StaffShift,
@@ -35,6 +36,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { HIDE_EMPTY, LINK } from "../merchants/shared";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useSession } from "../session";
 import { Hours, useHrWrite, type Person } from "./shared";
 import { AddShift, EndShift, When } from "./shift-dialogs";
 
@@ -86,13 +88,33 @@ export function ClockingTab({
     shifts.reload();
     left.reload();
   };
-  const name =
+  const carried =
     (hours.answer?.status === "ok"
       ? hours.answer.items.find((row) => row.staff.id === person)?.staff.name
       : undefined) ??
     (shifts.answer?.status === "ok" && person
       ? shifts.answer.items.find((shift) => shift.staff.id === person)?.staff.name
       : undefined);
+  // With no clocking that month the hours do not name the person: their file does (read, so written in the audit log). Never in the address.
+  const { client } = useSession();
+  const [fromFile, setFromFile] = useState<Person | null>(null);
+  const unnamed =
+    person !== null &&
+    !carried &&
+    hours.answer !== null &&
+    shifts.answer !== null &&
+    fromFile?.id !== person;
+  useEffect(() => {
+    if (!unnamed) return;
+    let live = true;
+    void fetchStaffFile(client, person).then((read) => {
+      if (live && read.status === "ok") setFromFile({ id: person, name: read.item.full_name });
+    });
+    return () => {
+      live = false;
+    };
+  }, [client, person, unnamed]);
+  const name = carried ?? (fromFile?.id === person ? fromFile?.name : undefined);
   const monthName = (value: string) =>
     formatDateParts(dateOnlyToInstant(`${value}-01`), locale, "month")
       .map((part) => part.text)

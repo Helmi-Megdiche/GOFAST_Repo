@@ -7827,7 +7827,12 @@
         "links": "See also",
         "clockings": "Show their clockings",
         "documents": "Show their documents",
-        "driver": "Open the driver page"
+        "driver": "Open the driver page",
+        "failures": {
+          "unsure": "No answer was received: the file may have been saved. Save again: it will be read first.",
+          "notFound": "This file no longer exists. Go back to the list of files.",
+          "reread": "The file could not be read again: nothing was sent. Try again."
+        }
       },
       "errors": {
         "nameMissing": "Enter the name.",

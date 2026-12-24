@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Badge, Button, Card, Icon, KeyValue, PageHeader } from "@fastgo/ui";
 import { readableKinds, rightOf, isBackofficeRole } from "@fastgo/domain";
@@ -21,6 +21,7 @@ import { DateOnly, Name } from "../format";
 import { LINK } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useSession } from "../session";
 import { FileFields } from "./file-form";
 import { useHrRole } from "./hr-screen";
 import { useAccountRole } from "./labels";
@@ -182,7 +183,11 @@ function Found({ file, role, onRead }: { file: StaffFile; role: ShellRole; onRea
   );
 }
 
-/** DR36, RH: PATCH sends only what changed; a refusal is said under its field. Replay is by state: sending again is safe. */
+/**
+ * DR36, RH: PATCH sends only what changed; a refusal is said under its field. Replay is by state: sending again is safe. The changes are
+ * those from the file as the server last said it: the one of the page, then the answer of a save. After a lost answer it is read again
+ * before anything is compared.
+ */
 function EditForm({
   file,
   onActivity,
@@ -193,27 +198,64 @@ function EditForm({
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.hr.form");
+  const failures = useTranslations("backoffice.hr.file.failures");
   const write = useHrWrite();
+  const { reload: reloadSession } = useSession();
+  const base = useRef(file);
+  const lost = useRef(false);
+  const checking = useRef(false);
+  const [reading, setReading] = useState(false);
+  const [unread, setUnread] = useState<"reread" | "notFound" | null>(null);
+  const busy = write.busy || reading;
   const [form, setForm] = useState<FileForm>(() => formFromFile(file));
   const [unchanged, setUnchanged] = useState(false);
   const fields = useFocusFirstError(write.errors);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (checking.current) return;
     onActivity();
     setUnchanged(false);
+    setUnread(null);
     write.clear();
     const incomplete = incompleteInputs(fields.current);
-    const made = fileChange(file, form);
+    let made = fileChange(base.current, form);
     if ("errors" in made || Object.keys(incomplete).length > 0) {
       write.setErrors({ ...("errors" in made ? made.errors : {}), ...incomplete });
       return;
     }
+    if (lost.current) {
+      checking.current = true;
+      setReading(true);
+      const read = await fetchStaffFile(write.client, file.id);
+      checking.current = false;
+      setReading(false);
+      if (read.status === "unauthorized") return reloadSession();
+      if (read.status !== "ok")
+        return setUnread(read.status === "notFound" ? "notFound" : "reread");
+      lost.current = false;
+      base.current = read.item;
+      made = fileChange(read.item, form);
+      if ("errors" in made) return write.setErrors(made.errors);
+      // The lost save was applied: the server holds what the form says.
+      if (made.body === null && JSON.stringify(read.item) !== JSON.stringify(file))
+        return onSaved();
+    }
     if (made.body === null) return setUnchanged(true);
     const body = made.body;
-    // As on the fleet page, a lost answer is said and the form stays: nothing is read over it.
-    if (await write.run((client) => updateStaffFile(client, file.id, body))) onSaved();
+    const done = await write.run(async (client) => {
+      const answer = await updateStaffFile(client, file.id, body);
+      if (answer.status === "unsure") lost.current = true;
+      return answer;
+    });
+    if (done) {
+      base.current = done.item;
+      onSaved();
+    }
   };
+  // A file has its own words for these: there is no window to close here.
+  const own =
+    unread ?? (write.problem === "unsure" || write.problem === "notFound" ? write.problem : null);
 
   return (
     <Card as="section" aria-labelledby="edit-title" className="flex flex-col gap-4">
@@ -221,7 +263,7 @@ function EditForm({
         {t("editTitle")}
       </h2>
       <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
-        <fieldset ref={fields} disabled={write.busy} className="min-w-0">
+        <fieldset ref={fields} disabled={busy} className="min-w-0">
           <FileFields
             departure
             form={form}
@@ -230,15 +272,20 @@ function EditForm({
               setForm((f) => ({ ...f, ...next }));
               write.clear();
               setUnchanged(false);
+              setUnread(null);
               onActivity();
             }}
           />
         </fieldset>
         {unchanged ? <Alert tone="info">{t("noChange")}</Alert> : null}
-        <ProblemAlert problem={write.problem} />
+        {own ? (
+          <Alert tone="error">{failures(own)}</Alert>
+        ) : (
+          <ProblemAlert problem={write.problem} />
+        )}
         <div>
-          <Button type="submit" disabled={write.busy}>
-            {write.busy ? t("sending") : t("save")}
+          <Button type="submit" disabled={busy}>
+            {busy ? t("sending") : t("save")}
           </Button>
         </div>
       </form>

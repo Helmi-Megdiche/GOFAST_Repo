@@ -240,6 +240,91 @@ test("GES-06 A26 the file: only what changed is sent, a departure that would cut
   await expect(page.getByRole("link", { name: "Ouvrir la fiche livreur" })).toHaveCount(0);
 });
 
+test("GES-06 A26 the file: after a lost answer it is read again first, so the old value typed back is sent", async ({
+  page,
+}) => {
+  let lose = true;
+  let down = false;
+  const { fake } = await open(page, "hr", `/fr/rh/${F_SAMI}`, {
+    reply: (call) => {
+      if (call.method === "PATCH" && lose) {
+        // applied, and the answer never arrives
+        lose = false;
+        Object.assign(
+          fake.state.files.find((f) => f.id === F_SAMI)!,
+          call.body,
+        );
+        return "abort";
+      }
+      return call.method === "GET" && down ? errorReply(503, "INTERNAL_ERROR") : undefined;
+    },
+  });
+  const job = page.getByLabel("Poste (facultatif)");
+  await job.fill("Livreur");
+  await button(page, "Enregistrer").click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    "Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu.",
+  );
+  await job.fill("Coursier");
+  down = true;
+  await button(page, "Enregistrer").click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    "Impossible de relire le dossier : rien n'a été envoyé. Réessayez.",
+  );
+  expect(sent(fake, "PATCH")).toHaveLength(1);
+  down = false;
+  await button(page, "Enregistrer").click();
+  await expect(page.getByRole("status").filter({ hasText: "Dossier enregistré." })).toBeFocused();
+  expect(sent(fake, "PATCH")).toEqual([
+    [`/v1/staff-files/${F_SAMI}`, { job: "Livreur" }],
+    [`/v1/staff-files/${F_SAMI}`, { job: "Coursier" }],
+  ]);
+});
+
+test("GES-06 A26 the file: a save followed by a failed reading does not put the old value back", async ({
+  page,
+}) => {
+  let down = false;
+  const { fake } = await open(page, "hr", `/fr/rh/${F_SAMI}`, {
+    reply: (call) =>
+      call.method === "GET" && down ? errorReply(503, "INTERNAL_ERROR") : undefined,
+  });
+  const job = page.getByLabel("Poste (facultatif)");
+  await job.fill("Livreur");
+  down = true;
+  await button(page, "Enregistrer").click();
+  await expect(page.getByRole("status").filter({ hasText: "Dossier enregistré." })).toBeFocused();
+  await job.fill("Coursier");
+  await button(page, "Enregistrer").click();
+  await expect.poll(() => sent(fake, "PATCH")).toHaveLength(2);
+  expect(sent(fake, "PATCH")[1]).toEqual([`/v1/staff-files/${F_SAMI}`, { job: "Coursier" }]);
+});
+
+test("GES-06 A26 the file: one that is gone says so in its own words", async ({ page }) => {
+  await open(page, "hr", `/fr/rh/${F_SAMI}`, {
+    reply: (call) => (call.method === "PATCH" ? errorReply(404, "NOT_FOUND") : undefined),
+  });
+  await page.getByLabel("Poste (facultatif)").fill("Livreur");
+  await button(page, "Enregistrer").click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    "Ce dossier n'existe plus. Revenez à la liste des dossiers.",
+  );
+});
+
+test("GES-06 A26 Pointage: a person with no clocking that month is still named and prefilled, never in the address", async ({
+  page,
+}) => {
+  // neither the hours nor the clockings of October name the person
+  await open(page, "hr", `/fr/rh?onglet=pointage&mois=2026-10&personne=${F_NADIA}`, {
+    hours: [],
+    shifts: [],
+  });
+  await expect(page.getByRole("heading", { name: "Pointages de Nadia Exemple" })).toBeVisible();
+  await button(page, "Ajouter un pointage").click();
+  await expect(person(page)).toHaveValue("Nadia Exemple");
+  await expect(page).toHaveURL(new RegExp(`\\?onglet=pointage&mois=2026-10&personne=${F_NADIA}$`));
+});
+
 test("GES-06 A26 the file leads to its clockings and its documents; an unknown one is not found", async ({
   page,
 }) => {
