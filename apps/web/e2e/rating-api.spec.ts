@@ -100,6 +100,7 @@ async function fakeApi(page: Page) {
   const state = {
     rating: () => ({ status: 200, body: open }) as Reply,
     put: () => ({ status: 200, body: rated }) as Reply,
+    order: () => order,
     puts: [] as unknown[],
     reads: 0,
     unexpected: [] as string[],
@@ -123,7 +124,6 @@ async function fakeApi(page: Page) {
   const fixed: Record<string, unknown> = {
     "GET /v1/me": me,
     "GET /v1/orders": { items: [order], next_cursor: null },
-    [`GET /v1/orders/${ID}`]: { ...order, events: [] },
     [`GET /v1/orders/${ID}/proofs`]: { items: [] },
     [`GET /v1/tracking/${CODE}`]: {
       status: "delivered",
@@ -145,7 +145,9 @@ async function fakeApi(page: Page) {
     } else if (key === `PUT ${RATING}`) {
       state.puts.push(request.postDataJSON());
       reply = state.put();
-    } else if (key in fixed) reply = { status: 200, body: fixed[key] };
+    } else if (key === `GET /v1/orders/${ID}`)
+      reply = { status: 200, body: { ...state.order(), events: [] } };
+    else if (key in fixed) reply = { status: 200, body: fixed[key] };
     if (!reply) {
       state.unexpected.push(key);
       return route.fulfill({
@@ -236,6 +238,20 @@ test("ESP-07 AC15 without a first name (closed account) the card still asks, and
   await expect(page.getByRole("radio")).toHaveCount(5);
   await expect(page.getByText(/livré votre colis|livré vos colis/)).toHaveCount(0);
   expect(await axe(page), "axe violations").toEqual([]);
+});
+
+test("ESP-07 AC15 with several parcels the card names the driver without saying they delivered them all", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  const two = {
+    ...order,
+    parcels: [order.parcels[0]!, { ...order.parcels[0]!, id: uuid(22), index: 2, barcode: "BC-2" }],
+  };
+  api.order = () => two;
+  await openOrder(page);
+  await expect(page.getByText("Votre livreur : Sami", { exact: true })).toBeVisible();
+  await expect(page.getByText(/a livré/)).toHaveCount(0);
 });
 
 test("ESP-07 a failed read shows the order and no card", async ({ page }) => {

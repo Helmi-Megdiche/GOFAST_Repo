@@ -128,6 +128,7 @@ export function OrderRatingCard({
               <Avatar name={view.driverFirstName} tone="navy" size="lg" />
             </span>
             <p className="max-w-full font-semibold break-words">
+              {/* Two drivers may have shared an order of several parcels: the text then says who is rated, not who delivered all of them. */}
               {t.rich("deliveredBy", {
                 count: order.parcels.filter((p) => p.status === "handed_over").length,
                 name: () => <bdi>{view.driverFirstName}</bdi>,

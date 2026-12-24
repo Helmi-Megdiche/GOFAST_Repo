@@ -201,6 +201,7 @@ describe("ESP-07 the customer rates the delivery", () => {
     expect((await read(o.owner, o.order)).body).toMatchObject({
       state: "closed",
       open_until: null,
+      driver_first_name: null,
     });
     expect(refused(await rate(o.owner, o.order, { stars: 5 }))).toEqual(
       conflict("stars", "ratingClosed"),
@@ -275,6 +276,7 @@ describe("ESP-07 the customer rates the delivery", () => {
     });
     expect(retried.status, JSON.stringify(retried.body)).toBe(200);
     const next = await env.driver();
+    await env.q("update core.accounts set full_name = 'Walid Test' where id = $1", [next.id]);
     await readyDriver(env.q, next.id, { seen: env.iso() });
     const assigned = await call("POST", "/v1/dispatch/assignments", await env.staff("logistics"), {
       order_id: o.order,
@@ -287,6 +289,7 @@ describe("ESP-07 the customer rates the delivery", () => {
     expect((await env.event(next, m2, { type: "arrived" })).statusCode).toBe(200);
     await env.setCode(p, GOOD);
     await handOver(next, p);
+    expect((await read(o.owner, o.order)).body.driver_first_name).toBe("Walid");
     expect((await rate(o.owner, o.order, { stars: 5 })).status).toBe(200);
     expect(await rowsOf(o.order)).toMatchObject([{ driver_id: next.id }]);
   });
