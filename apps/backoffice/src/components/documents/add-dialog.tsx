@@ -242,7 +242,7 @@ function FilePicker({
       className="flex min-w-0 flex-col gap-1.5"
     >
       <span id="document-file-label" className="text-xs font-medium text-ink">
-        {t("file")}
+        {t("file")} <span className="sr-only">{t("requiredLabel")}</span>
         <span aria-hidden="true" className="ms-0.5 text-danger">
           *
         </span>

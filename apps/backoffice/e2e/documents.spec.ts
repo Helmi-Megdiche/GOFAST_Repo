@@ -574,6 +574,43 @@ test("Retirer: the focus goes to the list heading after a removal", async ({ pag
   await expect(listHeading(page)).toBeFocused();
 });
 
+test("Retirer: the next click on a row works at once, and its failure clears the earlier success", async ({
+  page,
+}) => {
+  const api = await library(page, "admin", {
+    items: [...documents(), doc({ id: "a1", name: "autre.pdf", can_remove: true })],
+  });
+  await page.goto("/fr/documents");
+  const success = page.getByRole("status").filter({ hasText: "Document retiré." });
+  await askRemoval(page);
+  await expect(success).toBeVisible();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(listHeading(page)).toBeFocused();
+  // A press as a hand makes it: whatever moves between down and up loses the click.
+  const next = page.getByRole("button", { name: "Retirer autre.pdf" });
+  await next.scrollIntoViewIfNeeded();
+  const box = (await next.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+  await expect(dialog(page)).toBeVisible();
+  await expect(success).toHaveCount(0);
+  api.removeAnswer = 503;
+  await dialog(page).getByRole("button", { name: "Retirer", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(success).toHaveCount(0);
+});
+
+test("add: the file is announced as required (RV-16)", async ({ page }) => {
+  await openAdd(page);
+  await expect(
+    dialog(page).getByRole("group", { name: "Fichier obligatoire", exact: true }),
+  ).toBeVisible();
+});
+
 test("Retirer: the focus goes to the list heading when a refusal is closed", async ({ page }) => {
   const api = await library(page, "admin");
   api.removeAnswer = 403;

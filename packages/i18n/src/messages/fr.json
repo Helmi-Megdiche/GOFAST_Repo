@@ -6360,6 +6360,7 @@
         "expiry": "Date d'expiration (facultative)",
         "expiryInvalid": "Saisissez une date valide.",
         "file": "Fichier",
+        "requiredLabel": "obligatoire",
         "fileHint": "Image (JPEG, PNG, WebP) ou PDF, {size} Mo au maximum",
         "choose": "Choisir un fichier",
         "change": "Changer de fichier",

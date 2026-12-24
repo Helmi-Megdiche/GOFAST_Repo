@@ -6360,6 +6360,7 @@
         "expiry": "تاريخ انتهاء الصلاحية (اختياري)",
         "expiryInvalid": "أدخل تاريخًا صالحًا.",
         "file": "الملف",
+        "requiredLabel": "مطلوب",
         "fileHint": "صورة (JPEG أو PNG أو WebP) أو PDF، بحد أقصى {size} ميغابايت",
         "choose": "اختيار ملف",
         "change": "تغيير الملف",

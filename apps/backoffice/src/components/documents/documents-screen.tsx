@@ -186,11 +186,8 @@ function Documents({ role }: { role: ShellRole }) {
           }}
         />
       </div>
-      <h2
-        ref={listHeading}
-        tabIndex={-1}
-        className="sr-only focus:not-sr-only focus:text-sm focus:font-semibold"
-      >
+      {/* Never in the flow: a heading that goes away when it loses the focus would move the row under the next press. The list shows the focus. */}
+      <h2 ref={listHeading} tabIndex={-1} className="peer sr-only">
         {t("listHeading")}
       </h2>
       {answer === null ? (
@@ -198,11 +195,15 @@ function Documents({ role }: { role: ShellRole }) {
       ) : answer.status !== "ok" ? (
         <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
       ) : (
-        <Card flush className="flex flex-col">
+        <Card
+          flush
+          className="flex flex-col peer-focus:outline-2 peer-focus:outline-offset-2 peer-focus:outline-orange-dark"
+        >
           <DocumentTable
             answer={answer}
             query={query}
             role={role}
+            onRemoving={() => setDone(null)}
             onRemoved={() => {
               setDone("removed");
               rereadAfterRemoval();
@@ -240,12 +241,14 @@ function DocumentTable({
   answer,
   query,
   role,
+  onRemoving,
   onRemoved,
   onStale,
 }: {
   answer: Extract<ListAnswer<Document>, { status: "ok" }>;
   query: DocumentQuery;
   role: ShellRole;
+  onRemoving: () => void;
   onRemoved: () => void;
   onStale: () => void;
 }) {
@@ -282,7 +285,10 @@ function DocumentTable({
                 role={role}
                 today={today}
                 client={fileClient}
-                onRemove={() => setRemoving(doc)}
+                onRemove={() => {
+                  onRemoving();
+                  setRemoving(doc);
+                }}
               />
             ))}
           </TBody>

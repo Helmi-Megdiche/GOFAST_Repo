@@ -1550,6 +1550,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.linkHint` | أدخل حرفين على الأقل ثم اختر من القائمة. | Saisissez au moins 2 caractères, puis choisissez dans la liste. | [ ] |
 | `backoffice.documents.form.linkRequired` | اختر عنصرًا من القائمة. | Choisissez un élément dans la liste. | [ ] |
 | `backoffice.documents.form.noResult` | لا توجد نتائج. | Aucun résultat. | [ ] |
+| `backoffice.documents.form.requiredLabel` | مطلوب | obligatoire | [ ] |
 | `backoffice.documents.form.results` | {count, plural, zero {لا توجد نتائج} one {نتيجة واحدة} two {نتيجتان} few {<n>#</n> نتائج} many {<n>#</n> نتيجة} other {<n>#</n> نتيجة}} | {count, plural, one {<n>#</n> résultat} other {<n>#</n> résultats}} | [ ] |
 | `backoffice.documents.form.searchFailed` | تعذّر البحث. عدّل النص لإعادة المحاولة. | La recherche n'a pas abouti. Modifiez le texte pour réessayer. | [ ] |
 | `backoffice.documents.form.searching` | جارٍ البحث… | Recherche… | [ ] |
