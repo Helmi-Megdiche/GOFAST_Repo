@@ -24,6 +24,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounting-journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accounting journals of a period (screen A24)
+         * @description XA9 (GES-05, DR02). The balanced entries of the period, newest day first, whole entries on every page. Nothing is typed: each entry is worked out from a record the platform already keeps (an invoice, an issued credit note, a payment, its cancel, a refund, cash collected by a driver, a count, a COD payout), on that record's own day in Africa/Tunis. A canceled payment stays, and its cancel is a second entry on the day of the cancel (R608). An invoice of 0 gives no entry. A monthly draft (FIN-02) gives none until it is issued. PROVISIONAL (the cahier has one line for GES-05 and the mockup says "Plan comptable à valider avec l'expert-comptable"): the accounts and the posting rules; a credit note is taken whole from `revenue` while no VAT is decided (reponses-gofast.md:30); a check is on `bank` the day it is paid; the `cashGap` of a count stays there, whatever was decided on the gap. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), more than 366 days (`tooLong` on `to`), or a bad `cursor` (`invalid`).
+         */
+        get: operations["getAccountingJournal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account of the general ledger over a period (screen A24)
+         * @description XA9 (GES-05, DR02). The lines of one account, oldest first, with the balance after each, the opening and closing balances and the totals of the period. The lines are those of `getAccountingJournal` (same entries, same provisional rules). Same refusals.
+         */
+        get: operations["getAccountingLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounts": {
         parameters: {
             query?: never;
@@ -3779,6 +3819,50 @@ export interface components {
          * @enum {string}
          */
         AccountingExportKind: "invoices" | "creditNotes" | "payments" | "refunds";
+        AccountingJournal: {
+            items: components["schemas"]["JournalEntry"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description Of the whole period and journal asked for, not of the page. The two amounts are always equal. */
+            totals: components["schemas"]["LedgerTotals"];
+        };
+        /**
+         * @description The journal an entry is in. The mockup A24 names `sales` (Ventes) and `bank` (Banque). `cash` (Caisse) and `misc` (Opérations diverses) are PROVISIONAL.
+         * @enum {string}
+         */
+        AccountingJournalKey: "sales" | "bank" | "cash" | "misc";
+        AccountingLedger: {
+            account: components["schemas"]["LedgerAccountKey"];
+            account_code: components["schemas"]["LedgerAccountCode"];
+            /** @description The balance at the end of the last day. */
+            closing: components["schemas"]["LedgerBalance"];
+            items: components["schemas"]["LedgerLine"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description The balance at the start of the first day, from every earlier entry. */
+            opening: components["schemas"]["LedgerBalance"];
+            totals: components["schemas"]["LedgerTotals"];
+        };
+        /** @description The record behind an entry. */
+        AccountingSource: {
+            /** @description The invoice the record is about (the credit note for a refund). Null for collected cash, counts and payouts. */
+            document_number: string | null;
+            /**
+             * Format: uuid
+             * @description The invoice to open from the entry, when there is one.
+             */
+            invoice_id: string | null;
+            kind: components["schemas"]["AccountingSourceKind"];
+            /** @description The buyer as written on the invoice, or the company of a payout. Null for collected cash and counts (a driver is never named here). */
+            party: string | null;
+            /** @description What names the record: the number of the invoice or credit note, the reference typed with a payment, a refund or a transfer, the tracking number of an order whose cash was collected, the receipt number of a count. Null when it has none. */
+            reference: string | null;
+        };
+        /**
+         * @description The kind of record an entry comes from.
+         * @enum {string}
+         */
+        AccountingSourceKind: "invoice" | "creditNote" | "payment" | "paymentCancel" | "refund" | "freightCollected" | "codCollected" | "cashCount" | "codPayout";
         /**
          * @description Whether the company may order on account now (R104, R211). When several apply, the first wins: `contractRequired`, then `invoiceOverdue`, then `creditLimitReached`; `createOrder` refuses in the same order. `contractRequired`: no approved contract (R104). `invoiceOverdue`: a monthly invoice is unpaid after its `due_on`. `creditLimitReached`: nothing is left of the limit (`available_millimes` 0); an order is still refused when its own total is above what is left (`creditLimitExceeded` on `createOrder`, a different name on purpose: the order's refusal, not the company's state).
          * @enum {string}
@@ -5663,12 +5747,64 @@ export interface components {
             overdue: components["schemas"]["InvoiceAmountDue"];
             receivables: components["schemas"]["InvoiceAmountDue"];
         };
+        /** @description One balanced entry. The debits of its lines equal their credits. */
+        JournalEntry: {
+            /**
+             * Format: date
+             * @description The day of the entry in Africa/Tunis.
+             */
+            day: string;
+            /** @description Stable, made of the kind and the id of the record. */
+            id: string;
+            journal: components["schemas"]["AccountingJournalKey"];
+            lines: components["schemas"]["JournalLine"][];
+            source: components["schemas"]["AccountingSource"];
+        };
+        /** @description One side of an entry. Exactly one of the two amounts is above 0. */
+        JournalLine: {
+            account: components["schemas"]["LedgerAccountKey"];
+            account_code: components["schemas"]["LedgerAccountCode"];
+            credit_millimes: components["schemas"]["Money"];
+            debit_millimes: components["schemas"]["Money"];
+        };
         /** @description The body of a KEY_REUSED answer. The code is fixed by the status. */
         KeyReusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
                 /** @constant */
                 code?: "KEY_REUSED";
             };
+        };
+        /** @description The number of the account in the chart of accounts. Null while no number is agreed with the expert-comptable; the screen then shows `[COMPTE]`. */
+        LedgerAccountCode: string | null;
+        /**
+         * @description An account of the ledger, as a stable key (its number is `account_code`). `customers`, `bank`, `revenue`, `vat` and `stamp` are those of the mockup A24. The others are PROVISIONAL and carry no number until the expert-comptable gives the chart of accounts: `cashDesk` (the cash counted by the cashier), `driverCash` (cash the drivers hold, not counted yet), `cashToAllocate` (freight a driver collected, not put on an invoice yet), `merchantCod` (COD owed to the merchants), `cashGap` (difference found at a count).
+         * @enum {string}
+         */
+        LedgerAccountKey: "customers" | "bank" | "revenue" | "vat" | "stamp" | "cashDesk" | "driverCash" | "cashToAllocate" | "merchantCod" | "cashGap";
+        /** @description A balance, as an amount and the side it is on. */
+        LedgerBalance: {
+            amount_millimes: components["schemas"]["Money"];
+            /**
+             * @description Null when the amount is 0.
+             * @enum {string|null}
+             */
+            side: "debit" | "credit" | null;
+        };
+        LedgerLine: {
+            /** @description The balance of the account after this line. */
+            balance: components["schemas"]["LedgerBalance"];
+            credit_millimes: components["schemas"]["Money"];
+            /** Format: date */
+            day: string;
+            debit_millimes: components["schemas"]["Money"];
+            /** @description The entry of the journal this line belongs to. */
+            entry_id: string;
+            journal: components["schemas"]["AccountingJournalKey"];
+            source: components["schemas"]["AccountingSource"];
+        };
+        LedgerTotals: {
+            credit_millimes: components["schemas"]["Money"];
+            debit_millimes: components["schemas"]["Money"];
         };
         /** @description `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). The kept list is `GET /v1/alerts` (RA7). */
         LiveAlertCreated: {
@@ -8828,6 +8964,76 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAccountingJournal: {
+        parameters: {
+            query: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Keeps one journal. */
+                journal?: components["schemas"]["AccountingJournalKey"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingJournal"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAccountingLedger: {
+        parameters: {
+            query: {
+                /** @description The account to read. */
+                account: components["schemas"]["LedgerAccountKey"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingLedger"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

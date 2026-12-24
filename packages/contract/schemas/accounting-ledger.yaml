@@ -1,0 +1,159 @@
+# XA9 (GES-05): the accounting journals and the general ledger. Names are unique across all schema files.
+AccountingJournalKey:
+  type: string
+  description: >-
+    The journal an entry is in. The mockup A24 names `sales` (Ventes) and `bank` (Banque). `cash` (Caisse) and `misc` (Opérations diverses) are
+    PROVISIONAL.
+  enum: [sales, bank, cash, misc]
+LedgerAccountKey:
+  type: string
+  description: >-
+    An account of the ledger, as a stable key (its number is `account_code`). `customers`, `bank`, `revenue`, `vat` and `stamp` are those of the
+    mockup A24. The others are PROVISIONAL and carry no number until the expert-comptable gives the chart of accounts: `cashDesk` (the cash counted by
+    the cashier), `driverCash` (cash the drivers hold, not counted yet), `cashToAllocate` (freight a driver collected, not put on an
+    invoice yet), `merchantCod` (COD owed to the merchants), `cashGap` (difference found at a count).
+  enum:
+    [
+      customers,
+      bank,
+      revenue,
+      vat,
+      stamp,
+      cashDesk,
+      driverCash,
+      cashToAllocate,
+      merchantCod,
+      cashGap,
+    ]
+AccountingSourceKind:
+  type: string
+  description: The kind of record an entry comes from.
+  enum:
+    [
+      invoice,
+      creditNote,
+      payment,
+      paymentCancel,
+      refund,
+      freightCollected,
+      codCollected,
+      cashCount,
+      codPayout,
+    ]
+LedgerAccountCode:
+  type: [string, "null"]
+  description: The number of the account in the chart of accounts. Null while no number is agreed with the expert-comptable; the screen then shows `[COMPTE]`.
+LedgerBalance:
+  type: object
+  description: A balance, as an amount and the side it is on.
+  required: [amount_millimes, side]
+  additionalProperties: false
+  properties:
+    amount_millimes: { $ref: "common.yaml#/Money" }
+    side:
+      type: [string, "null"]
+      enum: [debit, credit, null]
+      description: Null when the amount is 0.
+LedgerTotals:
+  type: object
+  required: [debit_millimes, credit_millimes]
+  additionalProperties: false
+  properties:
+    debit_millimes: { $ref: "common.yaml#/Money" }
+    credit_millimes: { $ref: "common.yaml#/Money" }
+AccountingSource:
+  type: object
+  description: The record behind an entry.
+  required: [kind, reference, document_number, party, invoice_id]
+  additionalProperties: false
+  properties:
+    kind: { $ref: "#/AccountingSourceKind" }
+    reference:
+      type: [string, "null"]
+      description: >-
+        What names the record: the number of the invoice or credit note, the reference typed with a payment, a refund or a transfer, the
+        tracking number of an order whose cash was collected, the receipt number of a count. Null when it has none.
+    document_number:
+      type: [string, "null"]
+      description: The invoice the record is about (the credit note for a refund). Null for collected cash, counts and payouts.
+    party:
+      type: [string, "null"]
+      description: The buyer as written on the invoice, or the company of a payout. Null for collected cash and counts (a driver is never named here).
+    invoice_id:
+      type: [string, "null"]
+      format: uuid
+      description: The invoice to open from the entry, when there is one.
+JournalLine:
+  type: object
+  description: One side of an entry. Exactly one of the two amounts is above 0.
+  required: [account, account_code, debit_millimes, credit_millimes]
+  additionalProperties: false
+  properties:
+    account: { $ref: "#/LedgerAccountKey" }
+    account_code: { $ref: "#/LedgerAccountCode" }
+    debit_millimes: { $ref: "common.yaml#/Money" }
+    credit_millimes: { $ref: "common.yaml#/Money" }
+JournalEntry:
+  type: object
+  description: One balanced entry. The debits of its lines equal their credits.
+  required: [id, day, journal, source, lines]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      description: Stable, made of the kind and the id of the record.
+    day: { type: string, format: date, description: The day of the entry in Africa/Tunis. }
+    journal: { $ref: "#/AccountingJournalKey" }
+    source: { $ref: "#/AccountingSource" }
+    lines:
+      type: array
+      minItems: 2
+      items: { $ref: "#/JournalLine" }
+AccountingJournal:
+  type: object
+  required: [items, totals, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/JournalEntry" }
+    totals:
+      allOf: [{ $ref: "#/LedgerTotals" }]
+      description: Of the whole period and journal asked for, not of the page. The two amounts are always equal.
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+LedgerLine:
+  type: object
+  required: [entry_id, day, journal, source, debit_millimes, credit_millimes, balance]
+  additionalProperties: false
+  properties:
+    entry_id: { type: string, description: The entry of the journal this line belongs to. }
+    day: { type: string, format: date }
+    journal: { $ref: "#/AccountingJournalKey" }
+    source: { $ref: "#/AccountingSource" }
+    debit_millimes: { $ref: "common.yaml#/Money" }
+    credit_millimes: { $ref: "common.yaml#/Money" }
+    balance:
+      allOf: [{ $ref: "#/LedgerBalance" }]
+      description: The balance of the account after this line.
+AccountingLedger:
+  type: object
+  required: [account, account_code, opening, totals, closing, items, next_cursor]
+  additionalProperties: false
+  properties:
+    account: { $ref: "#/LedgerAccountKey" }
+    account_code: { $ref: "#/LedgerAccountCode" }
+    opening:
+      allOf: [{ $ref: "#/LedgerBalance" }]
+      description: The balance at the start of the first day, from every earlier entry.
+    totals: { $ref: "#/LedgerTotals" }
+    closing:
+      allOf: [{ $ref: "#/LedgerBalance" }]
+      description: The balance at the end of the last day.
+    items:
+      type: array
+      items: { $ref: "#/LedgerLine" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
