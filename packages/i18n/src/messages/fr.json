@@ -7740,5 +7740,47 @@
     "weighed": "Estimation tant que le colis n'est pas pesé.",
     "beforeOrder": "Le prix est recalculé avec votre créneau de collecte avant que vous confirmiez la commande.",
     "taxPending": "Montants de la TVA et du timbre fiscal à confirmer."
+  },
+  "push": {
+    "metaTitle": "Notifications",
+    "titleIphone": "Suivez vos colis sur votre iPhone",
+    "titlePhone": "Suivez vos colis sur votre téléphone",
+    "text": "Départ du livreur, arrivée, livraison : vous êtes prévenu au bon moment.",
+    "smsNote": "Sans notifications, vous recevez quand même les messages importants par SMS.",
+    "enable": "Activer les notifications",
+    "later": "Plus tard",
+    "loading": "Chargement…",
+    "on": "Les notifications sont activées sur ce téléphone.",
+    "disable": "Désactiver sur ce téléphone",
+    "back": "Retour à mon compte",
+    "blocked": "Les notifications de GOFAST sont bloquées. Autorisez-les dans les réglages de votre téléphone, puis revenez ici.",
+    "notInstalled": "Les notifications arrivent dans l'application GOFAST installée sur votre téléphone.",
+    "install": "Voir comment l'installer",
+    "unavailable": "Les notifications ne sont pas disponibles sur ce téléphone.",
+    "failed": "L'opération a échoué. Réessayez.",
+    "invite": {
+      "title": "Soyez prévenu au bon moment",
+      "text": "Départ du livreur, arrivée, livraison : une notification sur ce téléphone.",
+      "link": "Choisir"
+    },
+    "profileLink": "Notifications sur ce téléphone"
+  },
+  "apiPush": {
+    "departure": {
+      "title": "Le livreur est en route",
+      "body": "Votre commande {tracking_number} est partie."
+    },
+    "arrived": {
+      "title": "Le livreur est arrivé",
+      "body": "Commande {tracking_number} : le livreur est chez le destinataire."
+    },
+    "delivered": {
+      "title": "Commande livrée",
+      "body": "Votre commande {tracking_number} a été livrée."
+    },
+    "partiallyDelivered": {
+      "title": "Commande livrée en partie",
+      "body": "Une partie de votre commande {tracking_number} a été livrée."
+    }
   }
 }

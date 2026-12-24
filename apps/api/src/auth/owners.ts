@@ -14,6 +14,10 @@ const OWN_PROFILE = new Set([
   "getMyBalance",
   "createMyEmailCheck",
   "setMyEmail",
+  // FE-13: the caller's own browsers (the definers of 0135 take the account from the session).
+  "getMyPushSettings",
+  "createMyPushSubscription",
+  "deleteMyPushSubscription",
 ]);
 
 /**

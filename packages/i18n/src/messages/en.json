@@ -7740,5 +7740,47 @@
     "weighed": "An estimate until the parcel is weighed.",
     "beforeOrder": "The price is worked out again with your pickup slot before you confirm the order.",
     "taxPending": "VAT and stamp duty amounts to be confirmed."
+  },
+  "push": {
+    "metaTitle": "Notifications",
+    "titleIphone": "Follow your parcels on your iPhone",
+    "titlePhone": "Follow your parcels on your phone",
+    "text": "Driver on the way, arrival, delivery: you are told at the right moment.",
+    "smsNote": "Without notifications, you still get the important messages by SMS.",
+    "enable": "Turn on notifications",
+    "later": "Later",
+    "loading": "Loading…",
+    "on": "Notifications are on for this phone.",
+    "disable": "Turn off on this phone",
+    "back": "Back to my account",
+    "blocked": "GOFAST notifications are blocked. Allow them in your phone's settings, then come back here.",
+    "notInstalled": "Notifications arrive in the GOFAST app installed on your phone.",
+    "install": "See how to install it",
+    "unavailable": "Notifications are not available on this phone.",
+    "failed": "That did not work. Try again.",
+    "invite": {
+      "title": "Be told at the right moment",
+      "text": "Driver on the way, arrival, delivery: a notification on this phone.",
+      "link": "Choose"
+    },
+    "profileLink": "Notifications on this phone"
+  },
+  "apiPush": {
+    "departure": {
+      "title": "The driver is on the way",
+      "body": "Your order {tracking_number} has left."
+    },
+    "arrived": {
+      "title": "The driver has arrived",
+      "body": "Order {tracking_number}: the driver is at the recipient's address."
+    },
+    "delivered": {
+      "title": "Order delivered",
+      "body": "Your order {tracking_number} has been delivered."
+    },
+    "partiallyDelivered": {
+      "title": "Order partly delivered",
+      "body": "Part of your order {tracking_number} has been delivered."
+    }
   }
 }

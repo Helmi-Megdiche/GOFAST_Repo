@@ -15,7 +15,9 @@ import { enrol } from "../driver/enrol-cli.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import type { MemoryFileStore } from "../files/file-store.ts";
+import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { pushOptions } from "../push/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -29,7 +31,9 @@ export type Res = { statusCode: number; json: () => any }; // eslint-disable-lin
 export type Env = Awaited<ReturnType<typeof startDelivery>>;
 
 /** The database, redis and the app, with a clock the test moves (ahead of the database's now(), so a mission accepted an hour ago is before every event). */
-export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
+export async function startDelivery(
+  extra: { files?: MemoryFileStore; vapidPublicKey?: string } = {},
+) {
   const testDb: TestDb = await startTestDb();
   const r = await startRedis();
   const redis: Redis = createRedis(r.url);
@@ -56,6 +60,10 @@ export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
     alertsOptions({ db, now: () => new Date(clock.now) }),
     // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
     ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
+    // FE-13: the push routes and the account's own, for the file that asks for them.
+    ...(extra.vapidPublicKey
+      ? [meOptions(deps), pushOptions({ ...deps, publicKey: extra.vapidPublicKey })]
+      : []),
   );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },

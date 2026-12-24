@@ -1,4 +1,5 @@
 import { DRAFT_KEY, lockDraft, unlockDraft } from "../order/draft";
+import { dropPushSubscription } from "../pwa/push";
 import { readJson, removeKey, writeJson } from "../storage";
 
 /**
@@ -52,6 +53,13 @@ export function getSession(): Session | null {
   };
 }
 
+/** An individual customer: their own account (R105, IP02), not a company or a member of one. */
+export function isIndividual(session: Session): boolean {
+  return (
+    session.kind === "customer" && session.role === null && session.userId === session.accountId
+  );
+}
+
 /** True while somebody is signed in on this device, as far as the stored copy says. */
 export function hasSessionCopy(): boolean {
   return getSession() !== null;
@@ -88,6 +96,8 @@ export function adoptSession(session: Session): void {
   if (previous && previous.userId !== session.userId) {
     epoch += 1;
     removeKey(DRAFT_KEY);
+    // The last person's notifications (IP02): the next one chooses for themselves.
+    void dropPushSubscription();
   }
   unlockDraft(session.userId);
   setSession(session);
@@ -98,6 +108,7 @@ function dropSessionCopy(): void {
   epoch += 1;
   removeKey(SESSION_KEY);
   removeKey(GOOGLE_PENDING_KEY);
+  void dropPushSubscription();
   if (typeof window !== "undefined") window.dispatchEvent(new Event("storage"));
 }
 
@@ -131,6 +142,7 @@ export function signOut(): void {
   removeKey(SESSION_KEY);
   removeKey(GOOGLE_PENDING_KEY);
   removeKey(DRAFT_KEY);
+  void dropPushSubscription();
 }
 
 /** Where a signed-in person lands when no safe ?next= was given: the client or the pro space. */
