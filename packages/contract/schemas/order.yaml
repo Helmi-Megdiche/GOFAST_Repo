@@ -720,6 +720,75 @@ RecipientLink:
         SUI-03 (D2). When the recipient last shared a position through the link; null when never. The position itself is not sent
         back. Optional in this version of the contract; the API sends it from SUI-03 on.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    rating:
+      description: >-
+        ESP-07 (level 2, mockup D5). Null until the order has ended with a parcel handed over. `open`: the recipient may send `rating`.
+        `rated`: the delivery has its one rating; `stars` is what the recipient gave, null when the sender rated first.
+      oneOf: [{ $ref: "#/RecipientRating" }, { type: "null" }]
+RecipientRating:
+  type: object
+  required: [state, stars]
+  additionalProperties: false
+  properties:
+    state: { type: string, enum: [open, rated] }
+    stars:
+      oneOf: [{ $ref: "#/RatingStars" }, { type: "null" }]
+RatingStars:
+  type: integer
+  minimum: 1
+  maximum: 5
+  description: ESP-07. One to five stars (mockups AC15 and D5).
+RatingAuthor:
+  type: string
+  enum: [customer, recipient]
+  description: Who rated, the customer who ordered or the recipient through their link.
+RatingTags:
+  type: array
+  uniqueItems: true
+  maxItems: 4
+  description: The quick words of mockup AC15 (Rapide, Courtois, Soigneux, Retard).
+  items: { type: string, enum: [fast, courteous, careful, late] }
+OrderRating:
+  type: object
+  description: ESP-07. Whether the customer can rate the delivery of the order, and what they gave.
+  required: [state, open_until, rated_by, rating]
+  additionalProperties: false
+  properties:
+    state:
+      type: string
+      enum: [notDelivered, open, rated, closed]
+      description: >-
+        `notDelivered`: the order has not ended with a parcel handed over. `open`: it can be rated until `open_until`. `rated`: it has its one
+        rating. `closed`: nobody rated it in time.
+    open_until:
+      description: The end of the delay, null unless `state` is `open`.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    rated_by:
+      description: Null unless `state` is `rated`.
+      oneOf: [{ $ref: "#/RatingAuthor" }, { type: "null" }]
+    rating:
+      description: What the customer gave. Null when nobody rated, or when the recipient did.
+      oneOf: [{ $ref: "#/OrderRatingGiven" }, { type: "null" }]
+OrderRatingGiven:
+  type: object
+  required: [stars, tags, comment, rated_at]
+  additionalProperties: false
+  properties:
+    stars: { $ref: "#/RatingStars" }
+    tags: { $ref: "#/RatingTags" }
+    comment: { type: string, description: '"" when none.' }
+    rated_at: { $ref: "common.yaml#/UtcTimestamp" }
+OrderRatingInput:
+  type: object
+  required: [stars]
+  additionalProperties: false
+  properties:
+    stars: { $ref: "#/RatingStars" }
+    tags: { $ref: "#/RatingTags" }
+    comment:
+      type: string
+      maxLength: 500
+      description: Optional free text, trimmed. Left out, it is "" (the maximum is PROVISIONAL).
 RecipientFailure:
   type: object
   description: A failed delivery as the recipient sees it (SUI-03, D4).
@@ -771,6 +840,9 @@ RecipientLinkUpdate:
     slot:
       description: R503. One of `slot_offer.windows`, as sent by the API.
       $ref: "common.yaml#/TimeWindow"
+    rating:
+      description: ESP-07 (level 2, mockup D5). The stars the recipient gives to the delivery, once.
+      $ref: "#/RatingStars"
 RecipientPositionInput:
   type: object
   description: SUI-03 (D2). Where the recipient is, as the phone gave it, after a tap on "Partager ma position".

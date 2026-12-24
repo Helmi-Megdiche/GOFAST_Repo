@@ -3,7 +3,7 @@ get:
   summary: Read what a driver did over the last 30 days
   description: >-
     Addition to the cahier (BO-11, screen A13; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read;
-    every other role gets 403. Unknown driver: 404. The rating (ESP-07) and the earnings (LIV-11, GES-06) are L2 and not here.
+    every other role gets 403. Unknown driver: 404. The ratings (ESP-07) are counted here and listed by `getDriverRatings`. The earnings (LIV-11, GES-06) are L2 and not here.
   tags: [driver]
   x-roles: [management, operations, logistics, admin]
   x-replay: none
