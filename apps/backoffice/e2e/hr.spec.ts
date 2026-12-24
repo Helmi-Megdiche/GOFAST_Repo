@@ -49,7 +49,10 @@ test.describe("GES-06 screens", () => {
         page,
       }) => {
         await page.setViewportSize(viewport);
-        const { api } = await open(page, "hr", `/${locale.code}/rh`);
+        // with a clocking left open, so that its card is checked too
+        const { api } = await open(page, "hr", `/${locale.code}/rh`, {
+          shifts: [...SHIFTS, FORGOTTEN],
+        });
         for (const [onglet, ready] of [
           ["employes", "Nadia Exemple"],
           ["conges", "Mariage"],

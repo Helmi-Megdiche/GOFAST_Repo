@@ -77,16 +77,16 @@ export function ClockingTab({
     open: true,
     ...(person ? { staff_file_id: person } : {}),
   };
-  const left = useRead(
+  const earlier = useRead(
     (client) => fetchShifts(client, openQuery),
-    `hr:left-open ${month} ${person ?? ""}`,
+    `hr:open-before ${month} ${person ?? ""}`,
   );
   const [said, setSaid] = useState({ text: "", seq: 0 });
   const changed = (text: string | null) => {
     if (text) setSaid((s) => ({ text, seq: s.seq + 1 }));
     hours.reload();
     shifts.reload();
-    left.reload();
+    earlier.reload();
   };
   const carried =
     (hours.answer?.status === "ok"
@@ -133,19 +133,19 @@ export function ClockingTab({
       </Field>
       <Notice text={said.text} seq={said.seq} />
 
-      {left.answer === null ||
-      (left.answer.status === "ok" && left.answer.items.length === 0) ? null : (
-        <Card flush as="section" aria-labelledby="left-open-title" className="flex flex-col">
-          <h2 id="left-open-title" className="px-5 pt-4 pb-2 text-h4">
+      {earlier.answer === null ||
+      (earlier.answer.status === "ok" && earlier.answer.items.length === 0) ? null : (
+        <Card flush as="section" aria-labelledby="open-before-title" className="flex flex-col">
+          <h2 id="open-before-title" className="px-5 pt-4 pb-2 text-h4">
             {t("clocking.leftOpenTitle")}
           </h2>
-          {left.answer.status !== "ok" ? (
+          {earlier.answer.status !== "ok" ? (
             <div className="px-5 pb-4">
-              <ReadError message={t("error")} retry={t("retry")} onRetry={left.reload} />
+              <ReadError message={t("error")} retry={t("retry")} onRetry={earlier.reload} />
             </div>
           ) : (
             <ShiftList
-              answer={left.answer}
+              answer={earlier.answer}
               query={openQuery}
               label={t("clocking.leftOpenTitle")}
               writes={writes}
