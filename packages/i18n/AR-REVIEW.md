@@ -1688,6 +1688,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.confirm.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.dispatch.confirm.confirm` | تأكيد | Confirmer | [ ] |
 | `backoffice.dispatch.confirm.excess` | مقدار التجاوز | Dépassement | [ ] |
+| `backoffice.dispatch.confirm.onLeave` | لهذا السائق إجازة موافَق عليها يوم هذه المهمة. يمكنك إسنادها إليه رغم ذلك. | Ce livreur a un congé approuvé le jour de cette mission. Vous pouvez quand même la lui confier. | [ ] |
 | `backoffice.dispatch.confirm.reason` | السبب (اختياري) | Motif (facultatif) | [ ] |
 | `backoffice.dispatch.confirm.reasonHint` | {max} حرف كحد أقصى. لا يظهر للعميل أبدًا. | {max} caractères au plus. Jamais montré au client. | [ ] |
 | `backoffice.dispatch.confirm.retry` | إعادة إرسال الطلب نفسه | Renvoyer la même demande | [ ] |
@@ -1863,6 +1864,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.reasons.offDuty` | خارج الخدمة | Hors service | [ ] |
 | `backoffice.dispatch.reasons.offerPending` | لديه عرض دون رد | A déjà une offre sans réponse | [ ] |
 | `backoffice.dispatch.reasons.onDuty` | في الخدمة | En service | [ ] |
+| `backoffice.dispatch.reasons.onLeave` | في إجازة ذلك اليوم | En congé ce jour-là | [ ] |
 | `backoffice.dispatch.reasons.positionLost` | فُقد الموقع (آيفون) | Position perdue (iPhone) | [ ] |
 | `backoffice.dispatch.reasons.zoneNotCovered` | المنطقة غير مغطاة | Zone non couverte | [ ] |
 | `backoffice.dispatch.refresh` | تحديث | Actualiser | [ ] |
@@ -4016,8 +4018,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payouts.views.transferred` | محوّلة | Virés | [ ] |
 | `backoffice.payouts.viewsLabel` | التصفية حسب الحالة | Filtrer par statut | [ ] |
 | `backoffice.payouts.withDrivers` | لا تزال لدى المندوبين | Encore chez les livreurs | [ ] |
-| `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
-| `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.pricing.approve.action` | الموافقة على الجدول | Valider la grille | [ ] |
 | `backoffice.pricing.approve.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.pricing.approve.confirm` | الموافقة على الجدول | Valider la grille | [ ] |
@@ -4605,6 +4605,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.give.missions` | {count, plural, zero {لا مهمة جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهمات جارية} many {# مهمة جارية} other {# مهمة جارية}} | {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
 | `backoffice.rounds.give.none` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
 | `backoffice.rounds.give.noneEligible` | لا يمكن لأي سائق أخذها. | Aucun livreur ne peut la prendre. | [ ] |
+| `backoffice.rounds.give.onLeave` | لهذا السائق إجازة موافَق عليها يوم هذه الجولة. يمكنك إسنادها إليه رغم ذلك. | Ce livreur a un congé approuvé le jour de cette tournée. Vous pouvez quand même la lui confier. | [ ] |
 | `backoffice.rounds.give.others` | لا يمكنهم أخذها | Ne peuvent pas la prendre | [ ] |
 | `backoffice.rounds.give.resend` | إعادة الإرسال | Renvoyer | [ ] |
 | `backoffice.rounds.give.sending` | جارٍ الإرسال… | Envoi… | [ ] |
@@ -4733,6 +4734,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.remove.title` | حذف الجولة؟ | Supprimer la tournée ? | [ ] |
 | `backoffice.rounds.result.created` | أُنشئت الجولة. | Tournée créée. | [ ] |
 | `backoffice.rounds.result.given` | أُسندت الجولة إلى {name}. | Tournée donnée à {name}. | [ ] |
+| `backoffice.rounds.result.givenStillWaiting` | أُسندت الجولة إلى {name}. {count, plural, zero {لا محطة في الانتظار} one {ما زالت محطة واحدة في الانتظار} two {ما زالت محطتان في الانتظار} few {ما زالت # محطات في الانتظار} many {ما زالت # محطة في الانتظار} other {ما زالت # محطة في الانتظار}}: أسندها من جديد. | Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau. | [ ] |
+| `backoffice.rounds.result.givenUnread` | أُسندت الجولة إلى {name}. تعذّرت إعادة قراءة محطاتها: تحقق من عدم بقاء أي محطة في الانتظار. | Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore. | [ ] |
 | `backoffice.rounds.result.removed` | حُذفت الجولة. | Tournée supprimée. | [ ] |
 | `backoffice.rounds.result.saved` | حُفظت الجولة. | Tournée enregistrée. | [ ] |
 | `backoffice.rounds.retry` | إعادة المحاولة | Réessayer | [ ] |

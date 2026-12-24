@@ -14,6 +14,7 @@ import {
   type RoundDriver,
   type RoundRefusal,
 } from "@/lib/rounds";
+import { reasonTone, type DriverReason } from "@/lib/dispatch";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
@@ -48,7 +49,8 @@ export function GiveDialog({
   open: boolean;
   attempts: Attempts;
   onClose: () => void;
-  onGiven: (driver: RoundDriver) => void;
+  /** `resent`: an earlier try of this give had no answer, so this success may be that of the first one (#537). */
+  onGiven: (driver: RoundDriver, resent: boolean) => void;
   onStale: (refusal: RoundRefusal) => void;
 }) {
   const t = useTranslations("backoffice.rounds");
@@ -92,7 +94,7 @@ export function GiveDialog({
     }
     // RV-39: a 400, 403, 404 or KEY_REUSED proves nothing about the first send: the attempt stays.
     if (dropsKey(result)) attempts.delete(round.id);
-    if (result.status === "ok") onGiven(attempt.driver);
+    if (result.status === "ok") onGiven(attempt.driver, pending !== null);
     else if (isFinal(result) && ABOUT_ROUND.includes(result.refusal)) onStale(result.refusal);
     else setRefusal({ refusal: result.refusal, stop: result.stop });
   };
@@ -154,6 +156,7 @@ export function GiveDialog({
               setRefusal(null);
             }}
           />
+          {picked?.on_leave ? <Alert tone="warning">{g("onLeave")}</Alert> : null}
         </div>
       ) : null}
     </Dialog>
@@ -252,7 +255,7 @@ function Drivers({
   );
 }
 
-function Reason({ reason }: { reason: RoundDriver["refusals"][number]["reason"] }) {
+function Reason({ reason }: { reason: DriverReason }) {
   return useTranslations("backoffice.dispatch.reasons")(reason);
 }
 
@@ -264,6 +267,11 @@ function Who({ driver, current }: { driver: RoundDriver; current: boolean }) {
       <span className="font-semibold">
         <bdi>{driver.name}</bdi>
       </span>
+      {driver.on_leave ? (
+        <Badge tone={reasonTone("onLeave")} className="self-start whitespace-normal">
+          <Reason reason="onLeave" />
+        </Badge>
+      ) : null}
       {current ? <span>{g("current")}</span> : null}
       <span className="text-muted">
         {driver.vehicle_kind

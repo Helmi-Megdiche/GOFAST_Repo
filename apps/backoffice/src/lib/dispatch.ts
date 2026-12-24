@@ -67,6 +67,8 @@ const INFO_RECORD: Record<DriverReason, boolean> = {
   onDuty: true,
   free: true,
   busy: true,
+  // GES-06, provisional: warns, refuses nothing.
+  onLeave: true,
   offDuty: false,
   notAvailable: false,
   positionLost: false,
@@ -83,9 +85,12 @@ export const isInformation = (reason: DriverReason): boolean => INFO_RECORD[reas
 /** BO-15: the two reasons only automatic dispatch gives. A new code in the contract fails the typecheck. */
 const AUTO_REASON_RECORD: Record<AutoReason, true> = { alreadyAsked: true, offerPending: true };
 export const AUTO_REASONS = Object.keys(AUTO_REASON_RECORD) as AutoReason[];
-/** The badge of a reason: green for the good news, plain for information, red for what refused the driver. */
-export function reasonTone(reason: DriverReason | AutoReason): "success" | "neutral" | "danger" {
+/** The badge of a reason: green for the good news, orange for a leave, plain for information, red for what refused the driver. */
+export function reasonTone(
+  reason: DriverReason | AutoReason,
+): "success" | "warning" | "neutral" | "danger" {
   if (reason === "onDuty" || reason === "free") return "success";
+  if (reason === "onLeave") return "warning";
   return reason in INFO_RECORD && isInformation(reason as DriverReason) ? "neutral" : "danger";
 }
 
@@ -137,14 +142,14 @@ export type AssignRefusal =
   | "alreadyAssigned"
   | "notADriver"
   | "cashApprovalOutdated"
-  | Exclude<DriverReason, "onDuty" | "free" | "busy">;
+  | Exclude<DriverReason, "onDuty" | "free" | "busy" | "onLeave">;
 export const ASSIGN_REFUSALS: readonly AssignRefusal[] = [
   "notAssignable",
   "alreadyAssigned",
   "notADriver",
   "cashApprovalOutdated",
   ...DRIVER_REASONS.filter(
-    (r): r is Exclude<DriverReason, "onDuty" | "free" | "busy"> => !isInformation(r),
+    (r): r is Exclude<DriverReason, "onDuty" | "free" | "busy" | "onLeave"> => !isInformation(r),
   ),
 ];
 

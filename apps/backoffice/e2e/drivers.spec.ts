@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
   CASH,
@@ -1279,6 +1280,7 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
 
 // LIV-11 (XC5): the planning card of A13 and the weekly hours.
 
+const hours = messages.fr.backoffice.drivers.detail.planning.form;
 const planningCard = (page: Page) => cardOf(page, "planning-title");
 const weekday = (scope: Locator, n: number) => scope.locator(`[data-weekday="${n}"]`);
 const editButton = (page: Page) => page.getByRole("button", { name: "Modifier les horaires" });
@@ -1464,3 +1466,21 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+test("LIV-11 A13 #537 Back on changed hours asks before closing", async ({ page }) => {
+  await open(page, "logistics", null);
+  await page.getByRole("link", { name: "Sami T." }).click();
+  await editButton(page).click();
+  const dialog = dialogOf(page);
+  const start = weekday(dialog, 1).locator('input[type="time"]').first();
+  await start.fill("09:00");
+  await page.evaluate(() => history.back());
+  await expect(dialog).toContainText(hours.leave.title);
+  await dialog.getByRole("button", { name: hours.leave.keep }).click();
+  await expect(start).toHaveValue("09:00");
+  await expect(page).toHaveURL(new RegExp(`/fr/livreurs/${D_SAMI}$`));
+  await page.evaluate(() => history.back());
+  await dialog.getByRole("button", { name: hours.leave.confirm }).click();
+  await expect(page).toHaveURL(/\/fr\/livreurs$/);
+  await expect(dialog).toHaveCount(0);
+});

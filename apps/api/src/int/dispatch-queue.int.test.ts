@@ -877,3 +877,88 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
     }
   });
 });
+
+describe("GES-06 DR36 BO-06: a driver on leave is said, never refused", () => {
+  const day = (n: number) =>
+    new Date(clock.now + n * 24 * 60 * MIN + 60 * MIN).toISOString().slice(0, 10);
+  const leave = async (driverId: string, from: number, to = from, status = "approved") => {
+    const by = (await staff("hr")).id;
+    const file = (
+      await one(
+        "insert into gestion.staff_files (full_name, account_id, job, status, hired_on, created_at) values ($1, $2, 'driver', 'employee', '2020-01-01', now()) returning id",
+        [`Livreur ${driverId}`, driverId],
+      )
+    ).id as string;
+    await q(
+      `insert into gestion.staff_leaves (staff_file_id, kind, first_day, last_day, note, status, created_at, created_by, decided_at, decided_by)
+       values ($1, 'sick', $2, $3, 'Note privée', $4, now(), $5, case when $4 <> 'requested' then now() end, case when $4 <> 'requested' then $5::uuid end)`,
+      [file, day(from), day(to), status, by],
+    );
+  };
+  const ranked = async (orderId: string, d: Driver) =>
+    (await one("select reasons, eligible from core.dispatch_ranked($1, $2) where driver_id = $3", [
+      orderId,
+      at(0),
+      d.id,
+    ])) as { reasons: string[]; eligible: boolean };
+
+  it("GES-06: the day of the mission, approved leaves only, first and last day; the driver stays eligible and can be given the order", async () => {
+    const who = await staff("logistics");
+    const [today, tomorrow, later, past] = [
+      await order({ slotHours: 0 }),
+      await order({ slotHours: 24 }),
+      await order({ slotHours: 96 }),
+      await order({ slotHours: -48 }),
+    ];
+    const away = await ready({ name: "Leave Span" });
+    await leave(away.id, 1, 3);
+    const nowOnly = await ready({ name: "Leave Today" });
+    await leave(nowOnly.id, 0);
+    const asked = await ready({ name: "Leave Asked" });
+    await leave(asked.id, 1, 1, "requested");
+    const refusedOne = await ready({ name: "Leave Refused" });
+    await leave(refusedOne.id, 1, 1, "refused");
+    const off = await ready({ name: "Leave Off", onDuty: false });
+    await leave(off.id, 0, 1);
+
+    const res = await drivers(who.cookie, tomorrow);
+    expect(matchesContract("/v1/dispatch/drivers", "get", 200, res.json())).toBe(true);
+    expect(entry(res, away)).toMatchObject({
+      eligible: true,
+      reasons: ["onDuty", "free", "onLeave"],
+    });
+    expect(entry(res, nowOnly).reasons).toEqual(["onDuty", "free"]);
+    expect(entry(res, asked).reasons).toEqual(["onDuty", "free"]);
+    expect(entry(res, refusedOne).reasons).toEqual(["onDuty", "free"]);
+    expect(entry(res, off).reasons).toEqual(["onLeave", "offDuty"]);
+    expect(JSON.stringify(res.json())).not.toMatch(/sick|priv/);
+
+    // the slot today, the leave from tomorrow; a slot already past counts as today
+    for (const o of [today, past]) {
+      expect((await ranked(o, away)).reasons).toEqual(["onDuty", "free"]);
+      expect((await ranked(o, nowOnly)).reasons).toEqual(["onDuty", "free", "onLeave"]);
+    }
+    // day 4 is after the last day, day 1 is the first, day 3 the last
+    expect((await ranked(later, away)).reasons).toEqual(["onDuty", "free"]);
+    const last = await order({ slotHours: 72 });
+    expect((await ranked(last, away)).reasons).toEqual(["onDuty", "free", "onLeave"]);
+
+    expect((await assign(who.cookie, tomorrow, away)).statusCode).toBe(201);
+  });
+
+  it("GES-06: a delivery reads the day of its delivery slot, today without one", async () => {
+    const d = await ready({ name: "Leave Delivery" });
+    await leave(d.id, 2);
+    const o = await order({ slotHours: 0 });
+    await q(
+      "update core.orders set status = 'picked_up', delivery_slot_start = $2, delivery_slot_end = $3 where id = $1",
+      [o, at(48 * 60), at(50 * 60)],
+    );
+    expect((await ranked(o, d)).reasons).toContain("onLeave");
+    await q(
+      "update core.orders set delivery_slot_start = null, delivery_slot_end = null where id = $1",
+      [o],
+    );
+    expect((await ranked(o, d)).reasons).not.toContain("onLeave");
+  });
+});

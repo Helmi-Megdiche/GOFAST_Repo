@@ -489,6 +489,29 @@ describe("BO-15 R303: the setting", () => {
 });
 
 describe("BO-15 R302 R303 R304: the choice and its reasons", () => {
+  it("GES-06 DR36 BO-15: a leave is written in the choice and changes neither the offer nor its result", async () => {
+    const d = await ready({ name: "On leave" });
+    const file = (
+      await one(
+        "insert into gestion.staff_files (full_name, account_id, job, status, hired_on, created_at) values ('Livreur Test', $1, 'driver', 'employee', '2020-01-01', now()) returning id",
+        [d.id],
+      )
+    ).id as string;
+    await q(
+      `insert into gestion.staff_leaves (staff_file_id, kind, first_day, last_day, status, created_at, created_by, decided_at, decided_by)
+       values ($1, 'paid', current_date - 1, current_date + 7, 'approved', now(), $2, now(), $2)`,
+      [file, logistics.id],
+    );
+    const o = await order({ cod: [0] });
+    expect(await auto()).toEqual({ ...ZERO, offered: 1 });
+    const [choice] = (await choicesOf(o)).json().items as Json[];
+    expect(choice).toMatchObject({ outcome: "offered", driver_id: d.id });
+    expect((choice!.candidates as Json[]).find((c) => c.driver_id === d.id)).toMatchObject({
+      result: "chosen",
+      reasons: ["onDuty", "free", "onLeave"],
+    });
+  });
+
   it("BO-15 R302 R304: the nearest free eligible driver gets the offer, and the choice says why for every driver", async () => {
     const other = await order();
     const pending = await ready({ name: "Pending" });

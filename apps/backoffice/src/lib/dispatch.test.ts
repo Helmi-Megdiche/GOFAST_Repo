@@ -18,6 +18,7 @@ import {
   fetchChoices,
   formatKm,
   reasonTone,
+  isInformation,
   fetchDrivers,
   fetchQueue,
   dropsKey,
@@ -446,6 +447,14 @@ describe("BO-15 XA6 automatic dispatch", () => {
       expect(Object.keys(messages[locale].backoffice.dispatch.auto.state).sort()).toEqual(
         Object.keys(AUTO_STATE_TONE).sort(),
       );
+  });
+
+  it("GES-06 shows an approved leave as a warning that blocks nothing", () => {
+    expect(reasonTone("onLeave")).toBe("warning");
+    expect(isInformation("onLeave")).toBe(true);
+    expect(ASSIGN_REFUSALS).not.toContain("onLeave");
+    const driver = { eligible: true, reasons: ["onDuty", "free", "onLeave"] } as DispatchDriver;
+    expect(actionsOf(driver)).toEqual({ offer: true, call: false, phone: true });
   });
 
   it("colours the two automatic reasons as blocking, like the other refusals", () => {
