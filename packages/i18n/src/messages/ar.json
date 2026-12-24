@@ -7098,8 +7098,6 @@
       "maintenanceBanner": "{count, plural, one {<strong>صيانة واحدة قريبة أو متأخّرة.</strong>} two {<strong>صيانتان قريبتان أو متأخّرتان.</strong>} few {<strong><n>#</n> عمليات صيانة قريبة أو متأخّرة.</strong>} many {<strong><n>#</n> عملية صيانة قريبة أو متأخّرة.</strong>} other {<strong><n>#</n> عملية صيانة قريبة أو متأخّرة.</strong>}}",
       "maintenanceBannerLink": "عرض الصيانة",
       "vehicleRetired": "{vehicle} (خارج الخدمة)",
-      "vehiclesFailed": "تعذّر تحميل المركبات.",
-      "vehiclesLoading": "جارٍ تحميل المركبات…",
       "actions": {
         "cancel": "إلغاء",
         "save": "حفظ",

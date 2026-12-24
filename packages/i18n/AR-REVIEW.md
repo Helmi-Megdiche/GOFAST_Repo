@@ -2363,8 +2363,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.title` | الأسطول والمعدّات | Flotte et matériel | [ ] |
 | `backoffice.fleet.unnamed` | مركبة | Véhicule | [ ] |
 | `backoffice.fleet.vehicleRetired` | {vehicle} (خارج الخدمة) | {vehicle} (retiré) | [ ] |
-| `backoffice.fleet.vehiclesFailed` | تعذّر تحميل المركبات. | Impossible de charger les véhicules. | [ ] |
-| `backoffice.fleet.vehiclesLoading` | جارٍ تحميل المركبات… | Chargement des véhicules… | [ ] |
 | `backoffice.fleet.views.inService` | في الخدمة | En service | [ ] |
 | `backoffice.fleet.views.label` | تصفية المركبات | Filtrer les véhicules | [ ] |
 | `backoffice.fleet.views.retired` | خارج الخدمة | Retirés | [ ] |

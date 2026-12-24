@@ -7098,8 +7098,6 @@
       "maintenanceBanner": "{count, plural, one {<strong><n>#</n> maintenance job due soon or overdue.</strong>} other {<strong><n>#</n> maintenance jobs due soon or overdue.</strong>}}",
       "maintenanceBannerLink": "See the maintenance",
       "vehicleRetired": "{vehicle} (out of service)",
-      "vehiclesFailed": "Could not load the vehicles.",
-      "vehiclesLoading": "Loading the vehicles…",
       "actions": {
         "cancel": "Cancel",
         "save": "Save",

@@ -7098,8 +7098,6 @@
       "maintenanceBanner": "{count, plural, one {<strong><n>#</n> entretien à faire bientôt ou en retard.</strong>} other {<strong><n>#</n> entretiens à faire bientôt ou en retard.</strong>}}",
       "maintenanceBannerLink": "Voir les entretiens",
       "vehicleRetired": "{vehicle} (retiré)",
-      "vehiclesFailed": "Impossible de charger les véhicules.",
-      "vehiclesLoading": "Chargement des véhicules…",
       "actions": {
         "cancel": "Annuler",
         "save": "Enregistrer",
