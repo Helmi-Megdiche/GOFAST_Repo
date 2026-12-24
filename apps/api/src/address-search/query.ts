@@ -45,6 +45,12 @@ const SHORT: [RegExp, string][] = [
   [/^rte\.?(?=\s)\s*/iu, "route "],
 ];
 
+/** A door number: "12", "12bis", "5 bis", "12b", "12-14". */
+const NUMBER = "([\\d٠-٩]{1,4})(?:\\s*(?:bis|ter)|[a-z])?(?:-[\\d٠-٩]{1,4})?";
+const DOOR_ALONE = new RegExp(`^${NUMBER}$`, "iu");
+/** A door number that opens a text without a street word. */
+const DOOR_NUMBER = new RegExp(`^${NUMBER}(?=\\s+\\p{L})`, "iu");
+
 const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
 
 /** The street part of a typed address, letter for letter as typed (single spaces). */
@@ -56,7 +62,10 @@ function typedPart(text: string): string {
     .filter(Boolean);
   const part =
     parts.find((candidate) => WAY.test(`${candidate} `)) ??
-    parts.find((candidate) => /\p{L}/u.test(candidate.replace(DOOR, ""))) ??
+    parts.find((candidate) => {
+      const left = clean(candidate.replace(DOOR, ""));
+      return /\p{L}/u.test(left) && !DOOR_ALONE.test(left);
+    }) ??
     parts[0] ??
     "";
   const at = WAY.exec(`${part} `);
@@ -149,14 +158,28 @@ export function rank<C extends Candidate>(text: string, zones: SearchZone[], lis
     .map(({ candidate }) => candidate);
 }
 
-/** Escaped for a pattern. */
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-/** A door number that opens a text without a street word, with "bis" or "ter". */
-const DOOR_NUMBER = /^([\d٠-٩]{1,4})(?:\s*(?:bis|ter)(?!\p{L}))?(?=\s+\p{L})/iu;
+/** Between two pieces of a typed address. */
+const BETWEEN = /([,،;()\n]|\s[-–/]\s)/u;
+
+/** The pieces that are nothing but one of these names (a postcode or "à" beside it goes too), without the punctuation they leave. */
+function withoutNames(text: string, names: string[]): string {
+  const gone = new Set(names.map(fold));
+  const pieces = text.split(BETWEEN);
+  const kept = pieces.map((piece) => {
+    const name = fold(piece);
+    return gone.has(name) || gone.has(name.replace(/^a |^\d{4} | \d{4}$/gu, "")) ? " " : piece;
+  });
+  if (kept.every((piece, place) => piece === pieces[place])) return text;
+  return kept
+    .join("")
+    .replace(/\(\s*\)/gu, "")
+    .replace(/([,،;]|\s[-–/])(?:\s*[,،;]|\s+[-–/](?=\s))+/gu, "$1")
+    .replace(/(?:[,،;]|\s[-–/])\s*\)/gu, ")");
+}
 
 /**
  * What the field becomes: the place instead of the typed street; the door number, building and directions stay as typed. `elsewhere`:
- * the names of a délégation the text gives and the place is not in, which go.
+ * the names of a délégation the text gives and the place is not in, which go when they stand alone ("Résidence Carthage" stays).
  */
 export function pickedText(typed: string, name: string, elsewhere: string[] = []): string {
   const text = clean(typed);
@@ -166,19 +189,7 @@ export function pickedText(typed: string, name: string, elsewhere: string[] = []
   // "12 bourguiba": kept, unless the number is the place's own ("14 janvier").
   const number = DOOR_NUMBER.exec(part);
   const door = number && !fold(name).split(" ").includes(fold(number[1]!)) ? `${number[0]} ` : "";
-  const drop = (rest: string) =>
-    [...elsewhere]
-      .sort((a, b) => b.length - a.length)
-      .reduce(
-        (left, gone) =>
-          left.replace(
-            new RegExp(`(?<![\\p{L}\\p{N}])${literal(gone)}(?![\\p{L}\\p{N}])`, "giu"),
-            "",
-          ),
-        rest,
-      )
-      .replace(/([,،])(?:\s*[,،])+/gu, "$1");
-  const before = drop(text.slice(0, at)).replace(/^[\s,،-]+/u, "");
-  const after = drop(text.slice(at + part.length)).replace(/[\s,،-]+$/u, "");
+  const before = withoutNames(text.slice(0, at), elsewhere).replace(/^[\s,،;/–-]+/u, "");
+  const after = withoutNames(text.slice(at + part.length), elsewhere).replace(/[\s,،;/–-]+$/u, "");
   return clean(`${before}${door}${name}${after}`);
 }

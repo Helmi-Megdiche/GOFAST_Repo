@@ -80,6 +80,9 @@ describe("CMD-02: what the field becomes", () => {
     ["5 bis bourguiba", "Avenue Habib Bourguiba", "5 bis Avenue Habib Bourguiba"],
     ["١٢ بورقيبة", "شارع بورقيبة", "١٢ شارع بورقيبة"],
     ["12, bourguiba", "Avenue Habib Bourguiba", "12, Avenue Habib Bourguiba"],
+    ["12bis, bourguiba", "Avenue Habib Bourguiba", "12bis, Avenue Habib Bourguiba"],
+    ["12b bourguiba", "Avenue Habib Bourguiba", "12b Avenue Habib Bourguiba"],
+    ["12-14 bourguiba", "Avenue Habib Bourguiba", "12-14 Avenue Habib Bourguiba"],
     ["14 janvier", "Avenue du 14 Janvier", "Avenue du 14 Janvier"],
     ["Appt 4, El Menzah 6", "El Menzah 6", "Appt 4, El Menzah 6"],
   ])("CMD-02: %s", (typed, name, text) => {
@@ -91,7 +94,34 @@ describe("CMD-02: what the field becomes", () => {
     ["La Marsa, 12 rue de mars", "12 Rue de Marseille"],
     ["12 rue de mars - La Marsa", "12 Rue de Marseille"],
     ["12 rue de mars, la marsa (portail bleu)", "12 Rue de Marseille, (portail bleu)"],
+    ["12 rue de mars (La Marsa)", "12 Rue de Marseille"],
+    ["12 rue de mars / La Marsa", "12 Rue de Marseille"],
+    ["12 rue de mars; La Marsa", "12 Rue de Marseille"],
+    ["12 rue de mars, à La Marsa", "12 Rue de Marseille"],
+    ["12 rue de mars, 2070 La Marsa", "12 Rue de Marseille"],
+    ["12 rue de mars, المرسي", "12 Rue de Marseille"],
+    ["Bloc A, La Marsa, 12 rue de mars", "Bloc A, 12 Rue de Marseille"],
+    ["12 rue de mars, La Marsa, à 2 m - portail", "12 Rue de Marseille, à 2 m - portail"],
   ])("drops a typed délégation the place is not in: %s", (typed, text) => {
     expect(pickedText(typed, "Rue de Marseille", ["La Marsa", "المرسى"])).toBe(text);
+  });
+
+  it.each([
+    [
+      "12 rue de mars, résidence Carthage, 3e étage",
+      "12 Rue de Marseille, résidence Carthage, 3e étage",
+    ],
+    ["12 rue de mars, en face de Carthage Land", "12 Rue de Marseille, en face de Carthage Land"],
+    ["Résidence Carthage, 12 rue de mars", "Résidence Carthage, 12 Rue de Marseille"],
+    ["12 rue de mars, carthage", "12 Rue de Marseille"],
+  ])("keeps a building named after a délégation: %s", (typed, text) => {
+    expect(pickedText(typed, "Rue de Marseille", ["Carthage", "قرطاج"])).toBe(text);
+  });
+
+  it.each([
+    ["12 rue de mars, medina", ["Médina"]],
+    ["12 rue de mars, اريانة المدينة", ["أريانة المدينة"]],
+  ])("compares a délégation without accents: %s", (typed, names) => {
+    expect(pickedText(typed, "Rue de Marseille", names)).toBe("12 Rue de Marseille");
   });
 });
