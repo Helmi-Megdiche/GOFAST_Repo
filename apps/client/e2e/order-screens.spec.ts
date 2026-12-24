@@ -20,6 +20,7 @@ import {
   RECIPIENT,
   sender,
   service,
+  toService,
   signedIn,
   submitLabel,
   toReview,
@@ -264,7 +265,7 @@ test("APP-03 R607: the freight box and its error come above the bar", async ({ p
   await bar(page).getByRole("checkbox").check();
   // The box starts just under the bar's top edge, where the browser alone would leave it.
   await page.evaluate(() => {
-    const top = document.querySelector("[data-app-order] .sticky.bottom-0")!;
+    const top = document.querySelector("[data-app-bar]")!;
     const box = document.querySelector("#order-freight")!;
     window.scrollBy(0, box.getBoundingClientRect().top - top.getBoundingClientRect().top - 30);
   });
@@ -291,6 +292,35 @@ test("APP-03 R204: a slot that starts during the review leads back to step 4", a
   );
   await next(page).click();
   await onStep(page, "verification", 5);
+});
+
+test("APP-03 R204: a slot refused by the server while still to come is kept on step 4", async ({
+  page,
+}) => {
+  const api = await orderApi(page);
+  api.answers["POST /v1/orders"] = () => ({
+    status: 422,
+    body: {
+      error: {
+        code: "RULE_REFUSED",
+        message: "refused",
+        trace_id: "e2e",
+        fields: [{ name: "service.slot", reason: "slotInvalid" }],
+      },
+    },
+  });
+  await signedIn(page);
+  await toService(page);
+  const slot = main(page).locator('select[name="pickup-slot"]');
+  await slot.selectOption({ index: 2 });
+  const chosen = await slot.inputValue();
+  await service(page);
+  await onStep(page, "verification", 5);
+  await payAndAccept(page);
+  await next(page).click();
+  await bar(page).getByRole("alert").getByRole("button").click();
+  await onStep(page, "service", 4);
+  await expect(slot).toHaveValue(chosen);
 });
 
 // The mock build (the DEV APK): no API call at all.

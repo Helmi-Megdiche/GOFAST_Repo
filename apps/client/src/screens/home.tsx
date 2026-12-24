@@ -133,7 +133,8 @@ function SendCard({
       const suggestion = picked?.text === text ? picked : null;
       const map = suggestion ? await canDrawMap() : false;
       updateDraft((current) => {
-        if (typed === current.recipient.address.text) return current;
+        // A picked place always counts: two towns can have the same street name.
+        if (!suggestion && typed === current.recipient.address.text) return current;
         // Another address is another recipient: nothing of the one before may go there.
         const { recipient } = emptyDraft();
         const address = recipient.address;

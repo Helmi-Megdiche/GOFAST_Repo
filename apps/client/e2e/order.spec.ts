@@ -6,6 +6,7 @@ import {
   bar,
   CENTRE,
   delegation,
+  DROPOFF,
   field,
   main,
   money,
@@ -152,6 +153,40 @@ test("APP-02 AC05: another address typed on home keeps nothing of the recipient 
   expect(draft).toContain("99 avenue Autre");
   expect(draft).not.toContain(RECIPIENT);
   expect(draft).not.toContain(RECIPIENT_PHONE);
+});
+
+test("APP-02 R201: the same street name picked in another town replaces the recipient", async ({
+  page,
+}) => {
+  const api = await orderApi(page);
+  api.answers["POST /v1/address-searches"] = () => ({
+    status: 200,
+    body: {
+      available: true,
+      suggestions: [
+        {
+          name: DROPOFF,
+          area: "Bab Bhar, Tunis",
+          text: DROPOFF,
+          pin: CENTRE,
+          zone_id: ZONES.tunis,
+        },
+      ],
+    },
+  });
+  await signedIn(page);
+  await open(page);
+  await sender(page);
+  await recipient(page); // DROPOFF, at La Marsa
+  await onStep(page, "colis", 3);
+  await page.goto("/fr");
+  await page.getByRole("combobox", { name: t.order.recipient.address }).fill("Rue Ibn K");
+  await page.getByRole("option", { name: /Bab Bhar/ }).click();
+  await homeContinue(page).click();
+  await onStep(page, "destinataire", 2);
+  await expect(addressBox(page, "recipient")).toHaveValue(DROPOFF);
+  await expect(delegation(page)).toHaveValue(ZONES.tunis);
+  await expect(field(page, "name")).toHaveValue("");
 });
 
 test("APP-02 AC05: the departure line opens step 1 with the sender filled", async ({ page }) => {

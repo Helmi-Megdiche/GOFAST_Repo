@@ -125,8 +125,8 @@ function Review({
     const target = document.querySelector<HTMLElement>(focusTarget.selector);
     target?.focus();
     // In the app the bottom bar covers the page: the control and its error are brought above it.
-    // The terms box is in the bar itself.
-    if (app && target && target.id !== "order-terms")
+    // A control of the bar itself (terms, "Valider") moves nothing.
+    if (app && target && !target.closest("[data-app-bar]"))
       (target.closest("fieldset") ?? target).scrollIntoView({ block: "center" });
   }, [focusTarget, app]);
   const recalculating = useRef(false);
@@ -698,14 +698,17 @@ function Review({
       ) : (
         <Alert tone="error">
           {t(`errors.${problem.code}` as "errors.network")}
-          {/* The app asks the slot on step 4, not on step 1. It opens on the next slot, in full view:
-              with the past one kept, the step guard would send back to step 1. */}
+          {/* The app asks the slot on step 4, not on step 1. It opens on the next slot when the
+              chosen one is past: with it kept, the step guard would send back to step 1. */}
           {app && problem.code === "slotPast" ? (
             <button
               type="button"
               onClick={() => {
-                const slot = exampleAvailableSlots(now())[0] ?? null;
-                save((latest) => ({ ...latest, sender: { ...latest.sender, slot } }));
+                save((latest) => {
+                  if (isSlotInFuture(latest.sender.slot, now())) return latest;
+                  const slot = exampleAvailableSlots(now())[0] ?? null;
+                  return { ...latest, sender: { ...latest.sender, slot } };
+                });
                 goTo("service");
               }}
               aria-label={t("editSection", { section: t("pickup") })}

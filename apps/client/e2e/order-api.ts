@@ -133,7 +133,7 @@ export async function signedIn(page: Page, locale: Locale = "fr") {
 }
 
 export const main = (page: Page) => page.locator("main");
-export const bar = (page: Page) => page.locator("[data-app-order] .sticky.bottom-0");
+export const bar = (page: Page) => page.locator("[data-app-bar]");
 export const back = (page: Page, locale: Locale = "fr") =>
   page.getByRole("button", { name: text(locale).driverApp.language.back, exact: true });
 export const next = (page: Page) => bar(page).getByRole("button").last();

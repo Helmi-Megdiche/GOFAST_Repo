@@ -85,7 +85,10 @@ export function StepActions({
     return (
       <>
         {start}
-        <div className="sticky bottom-0 z-20 -mx-4 mt-auto flex flex-col gap-3 border-t border-line bg-surface px-4 pt-3 pb-[calc(1rem+var(--inset-bottom))]">
+        <div
+          data-app-bar=""
+          className="sticky bottom-0 z-20 -mx-4 mt-auto flex flex-col gap-3 border-t border-line bg-surface px-4 pt-3 pb-[calc(1rem+var(--inset-bottom))]"
+        >
           {price}
           {above}
           <Button {...action} id={id} size="lg" fullWidth aria-disabled={disabled || undefined}>
