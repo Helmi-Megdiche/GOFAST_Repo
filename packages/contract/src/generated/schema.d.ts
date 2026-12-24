@@ -3679,6 +3679,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/zone-outlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The served zones with their outline, for the public coverage map
+         * @description FE-10 (screen W05). Addition to the cahier. The active zones only, the same ones as `zones` of `GET /v1/services`, and nothing about drivers, orders or customers. The map is for display: only a zone check says whether an address is served (R201). Délégation outlines come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors". Reads are limited per IP (`TOO_MANY_ATTEMPTS`).
+         */
+        get: operations["listZoneOutlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/zones": {
         parameters: {
             query?: never;
@@ -8550,6 +8570,23 @@ export interface components {
             outline: components["schemas"]["MapPolygon"][] | null;
             /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can only be drawn again. */
             points: components["schemas"]["ZonePoints"] | null;
+        };
+        ZoneOutline: {
+            governorate: string;
+            governorate_ar: string;
+            governorate_en: string;
+            /** @description The `id` of the same zone in `ServiceCatalog.zones`, to use as `zone_id` of a zone check or a quote. */
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+            /** @description The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone has no outline: it is served all the same. */
+            outline: components["schemas"]["MapPolygon"][] | null;
+        };
+        ZoneOutlines: {
+            /** @description By governorate, then by French name. Not paged, the map needs all of them. */
+            items: components["schemas"]["ZoneOutline"][];
         };
         /** @description The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200. A shape wider or higher than 2 degrees is refused. */
         ZonePoints: components["schemas"]["MapPoint"][];
@@ -15172,6 +15209,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listZoneOutlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The served zones. Empty when none is active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOutlines"];
+                };
+            };
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
