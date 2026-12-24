@@ -4455,7 +4455,9 @@
         "redraw": "Redraw",
         "switchOff": "Switch off",
         "switchOn": "Switch on",
-        "close": "Close"
+        "close": "Close",
+        "stops": "{count, plural, one {<n>#</n> stop planned} other {<n>#</n> stops planned}} today out of <total></total>",
+        "noCapacity": "No capacity set"
       },
       "switchOff": {
         "title": "Switch off {name}?",
@@ -4469,7 +4471,10 @@
         "active": "Active zone",
         "save": "Save",
         "saving": "Saving",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "capacity": "Capacity (stops per day)",
+        "capacityHint": "A pickup and a delivery are one stop each. Empty: capacity is not followed.",
+        "capacityInvalid": "Enter a whole number from 1 to 10000, or leave it empty."
       },
       "governorates": {
         "tunis": "Tunis",
@@ -4524,6 +4529,10 @@
         "forbidden": "You are not allowed to change zones.",
         "notFound": "This zone no longer exists.",
         "unavailable": "Could not save. Check the connection and try again."
+      },
+      "load": {
+        "low": "Low capacity",
+        "full": "Capacity reached"
       }
     },
     "users": {
@@ -4921,7 +4930,10 @@
         "roundAssigned": "Round given to a driver",
         "roundCanceled": "Round deleted",
         "vehicle_created": "Vehicle added",
-        "vehicle_changed": "Vehicle changed"
+        "vehicle_changed": "Vehicle changed",
+        "recurringRoundCreated": "Recurring round created",
+        "recurringRoundUpdated": "Recurring round changed",
+        "recurringRoundStopped": "Recurring round stopped"
       },
       "entities": {
         "account": "Account",
@@ -4947,7 +4959,8 @@
         "promoCode": "Promo code",
         "document": "Document",
         "round": "Round",
-        "vehicle": "Vehicle"
+        "vehicle": "Vehicle",
+        "recurringRound": "Recurring round"
       },
       "fields": {
         "name": "Name",
@@ -4985,7 +4998,8 @@
         "starts_on": "First day",
         "ends_on": "Last day",
         "max_uses": "Total uses",
-        "max_uses_per_customer": "Uses per customer"
+        "max_uses_per_customer": "Uses per customer",
+        "daily_capacity": "Daily capacity"
       },
       "roles": {
         "driver": "Driver",
@@ -6650,7 +6664,8 @@
         "progressLabel": "Progress of round {name}",
         "driver": "<name></name>, {count, plural, one {# stop} other {# stops}}",
         "driverVehicle": "<name></name>, {vehicle}, {count, plural, one {# stop} other {# stops}}",
-        "unassignedStops": "Not assigned, {count, plural, one {# stop} other {# stops}}"
+        "unassignedStops": "Not assigned, {count, plural, one {# stop} other {# stops}}",
+        "titleRecurring": "<name></name>, <time></time>, recurring"
       },
       "status": {
         "unassigned": "No driver",
@@ -6796,7 +6811,105 @@
         "forbidden": "Your role cannot change rounds.",
         "notFound": "The round, order or driver no longer exists.",
         "invalid": "The request is invalid.",
-        "keyReused": "This request was already sent with other content. Reload the page."
+        "keyReused": "This request was already sent with other content. Reload the page.",
+        "notDue": "This recurring round is not due on this day: it was stopped or its days changed.",
+        "alreadyMade": "The round of this day was already made.",
+        "recurringRoundChanged": "Someone else changed the recurring round. The list was reloaded and your changes were not saved.",
+        "notAMerchant": "One of the merchants is no longer active."
+      },
+      "recurring": {
+        "button": "Recurring rounds",
+        "back": "Rounds of the day",
+        "create": "New recurring round",
+        "everyDay": "Every day",
+        "separator": ", ",
+        "days": {
+          "short": {
+            "1": "Mon",
+            "2": "Tue",
+            "3": "Wed",
+            "4": "Thu",
+            "5": "Fri",
+            "6": "Sat",
+            "7": "Sun"
+          },
+          "long": {
+            "1": "Monday",
+            "2": "Tuesday",
+            "3": "Wednesday",
+            "4": "Thursday",
+            "5": "Friday",
+            "6": "Saturday",
+            "7": "Sunday"
+          }
+        },
+        "average": "{count, plural, one {<n>#</n> parcel on average} other {<n>#</n> parcels on average}}",
+        "due": {
+          "label": "Recurring rounds of the day",
+          "title": "<name></name>, recurring",
+          "planned": "Planned",
+          "waiting": "{count, plural, =0 {No order to pick up for now} one {<n>#</n> order to pick up} other {<n>#</n> orders to pick up}}",
+          "prepare": "Prepare the round",
+          "add": "Add to the round",
+          "reading": "Opening…",
+          "error": "The recurring rounds of the day could not be loaded.",
+          "readError": "The round could not be opened. Try again."
+        },
+        "editor": {
+          "dateLocked": "The day is the one of the recurring round.",
+          "left": "{count, plural, one {<n>#</n> waiting order does not fit in the round} other {<n>#</n> waiting orders do not fit in the round}} (50 stops at most)."
+        },
+        "manage": {
+          "title": "Recurring rounds",
+          "label": "List of recurring rounds",
+          "loading": "Loading recurring rounds…",
+          "error": "The recurring rounds could not be loaded.",
+          "empty": "No recurring round yet.",
+          "edit": "Change",
+          "stop": "Stop",
+          "editAria": "Change the recurring round {name}",
+          "stopAria": "Stop the recurring round {name}"
+        },
+        "stopDialog": {
+          "title": "Stop the recurring round {name}?",
+          "text": "It will not be proposed on any day. The rounds already made stay.",
+          "confirm": "Stop",
+          "keep": "Keep",
+          "sending": "Stopping…"
+        },
+        "form": {
+          "titleNew": "New recurring round",
+          "titleEdit": "Change the recurring round <name></name>",
+          "days": "Days of the week",
+          "time": "Start time (Tunis time)",
+          "merchants": "Merchants to collect from",
+          "search": "Search a merchant",
+          "chosen": "{count, plural, =0 {No merchant chosen} one {<n>#</n> merchant chosen} other {<n>#</n> merchants chosen}} (20 at most)",
+          "noMatch": "No merchant matches.",
+          "noMerchants": "No active merchant.",
+          "loadingMerchants": "Loading merchants…",
+          "merchantsError": "The merchants could not be loaded.",
+          "daysRequired": "Choose at least one day.",
+          "merchantsRequired": "Choose at least one merchant.",
+          "create": "Create the recurring round",
+          "leaveText": "The changes to the recurring round will be lost.",
+          "notAMerchant": "<name></name> is no longer an active merchant. Untick them, then save.",
+          "notFound": "This recurring round no longer exists.",
+          "forbidden": "Your role cannot change recurring rounds."
+        },
+        "result": {
+          "created": "Recurring round created.",
+          "saved": "Recurring round saved.",
+          "stopped": "Recurring round stopped."
+        }
+      },
+      "load": {
+        "title": "Zone load on this day",
+        "warns": "This only warns: no order is refused.",
+        "loading": "Loading zone load…",
+        "error": "The zone load could not be loaded.",
+        "row": "<name></name>, {count, plural, one {<n>#</n> stop} other {<n>#</n> stops}} out of <total></total>",
+        "none": "Capacities are set on the <zones>Zones</zones> page."
       }
     },
     "fleet": {

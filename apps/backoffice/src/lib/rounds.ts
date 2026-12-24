@@ -201,6 +201,10 @@ type RuleRefusal =
   | "dayOver"
   | "tooFar"
   | "notADriver"
+  | "notDue"
+  | "alreadyMade"
+  | "recurringRoundChanged"
+  | "notAMerchant"
   | Exclude<DriverReason, "onDuty" | "free" | "busy">;
 const RULE_RECORD: Record<RuleRefusal, true> = {
   roundChanged: true,
@@ -215,6 +219,10 @@ const RULE_RECORD: Record<RuleRefusal, true> = {
   dayOver: true,
   tooFar: true,
   notADriver: true,
+  notDue: true,
+  alreadyMade: true,
+  recurringRoundChanged: true,
+  notAMerchant: true,
   offDuty: true,
   notAvailable: true,
   positionLost: true,
