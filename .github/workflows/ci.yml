@@ -105,6 +105,8 @@ jobs:
       - run: pnpm --filter @fastgo/driver check:dist
       # GH-49 A2: a build with auth on the API must not hold the fixture PINs.
       - run: pnpm --filter @fastgo/driver check:dist:api
+      # APP-01: the release bundle of the client app holds no mock data and no dev token store. `pnpm build` above made it.
+      - run: pnpm --filter @fastgo/client check:dist
 
   # On a push to main, the merge commit usually has the same git tree as the merge commit
   # that already passed e2e on its PR (main did not move in between). Same tree = same code,
@@ -445,14 +447,70 @@ jobs:
             apps/driver/playwright-report
           retention-days: 14
 
+  # APP-01: the client app e2e, set up as the driver's (apps/client/playwright.config.ts): two Vite builds served by `vite preview` on
+  # ports 3120 (the app on the API, `/v1` faked in the page) and 3121 (mock data), phone widths only, in two shards.
+  # The "E2E" check below includes its result.
+  e2e-client:
+    name: E2E client app shard ${{ matrix.shard }}/2
+    needs: [checks, changes, e2e-prior]
+    if: >-
+      ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
+      && needs.e2e-prior.outputs.passed != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pnpm (version from package.json)
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium and its packages
+        # 10 to 40 s. Bounded inside: 560 s at worst, with no cache and everything slow (CI4).
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
+        with:
+          app: apps/client
+
+      - name: Run this shard of the client app e2e
+        run: pnpm --filter @fastgo/client exec playwright test --shard=${{ matrix.shard }}/2
+
+      - name: Upload traces and screenshots of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-client-failures-${{ matrix.shard }}
+          path: |
+            apps/client/test-results
+            apps/client/playwright-report
+          retention-days: 14
+
   # The check name seen on a PR. The decision is .github/scripts/e2e-verdict.sh (tested, #114): green when the
-  # shards, the api-mode e2e, the back-office e2e and the driver app e2e passed, or were skipped on purpose (only docs, Markdown, infra or deploy.yml
+  # shards, the api-mode e2e, the back-office e2e, the driver app e2e and the client app e2e passed, or were skipped on purpose (only docs, Markdown, infra or deploy.yml
   # changed; or only apps/api changed, which skips the web shards but not api mode; or, push to main, the same
   # tree already passed e2e on its PR). Red on a failed or cancelled job, and also when a job did not run
   # although it should have (a failed `checks` or `changes` job).
   e2e:
     name: E2E (Playwright, axe-core)
-    needs: [changes, e2e-shard, e2e-api, e2e-backoffice, e2e-driver, e2e-prior]
+    needs: [changes, e2e-shard, e2e-api, e2e-backoffice, e2e-driver, e2e-client, e2e-prior]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -470,6 +528,7 @@ jobs:
           API: ${{ needs.e2e-api.result }}
           BACKOFFICE: ${{ needs.e2e-backoffice.result }}
           DRIVER: ${{ needs.e2e-driver.result }}
+          CLIENT: ${{ needs.e2e-client.result }}
           PRIOR: ${{ needs.e2e-prior.outputs.passed }}
         run: bash .github/scripts/e2e-verdict.sh
 

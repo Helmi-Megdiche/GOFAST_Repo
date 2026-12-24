@@ -20,4 +20,9 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - A display copy without a token is signed out. Storage keys: `fg.client.locale`, `fg.client.welcomed`, the website's `fg.mock.session` (display copy) and `fg.theme`.
 
 ## Screens
-AC01 to AC05 (base), AC19, AC22, AC23, legal documents, not found. No e2e yet, no CI job and no APK workflow.
+AC01 to AC05 (base), AC19, AC22, AC23, legal documents, not found.
+
+## Tests and CI
+- `pnpm --filter @fastgo/client test:e2e` (`e2e/`, 360 and 412 px): two builds side by side, the app on the API with `/v1` answered by `page.route` fakes (`e2e/helpers.ts`), and the mock build. CI job `e2e-client` (two shards); `apps/client/*` is "code only" in `.github/scripts/changes.sh`.
+- Screenshots of every screen (fr, ar, en, light and dark), on request: `CLIENT_SHOTS=<folder> pnpm exec playwright test shots --project=phone-360`.
+- APKs: the workflow "Android debug APK (client app)" (`.github/workflows/android-client.yml`, job in `android-apk.yml`), artifacts `gofast-client-DEV-mock-apk` and `gofast-client-DEV-api-apk`, kept 7 days, not a required check.

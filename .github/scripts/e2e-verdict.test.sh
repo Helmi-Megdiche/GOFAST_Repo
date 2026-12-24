@@ -10,11 +10,11 @@ REAL="${VERDICT_SH:-$HERE/e2e-verdict.sh}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 pass=0; fail=0
 
-# verdict <script> <name> <green|red> CODE WEB SHARDS API PRIOR [BACKOFFICE] [DRIVER]  (BACKOFFICE defaults to the value of API, DRIVER to the value of BACKOFFICE)
+# verdict <script> <name> <green|red> CODE WEB SHARDS API PRIOR [BACKOFFICE] [DRIVER] [CLIENT]  (BACKOFFICE defaults to the value of API, DRIVER to BACKOFFICE, CLIENT to DRIVER)
 verdict() {
   local s="$1" name="$2" want="$3"; shift 3
   local rc=0 got
-  CODE=$1 WEB=$2 SHARDS=$3 API=$4 PRIOR=$5 BACKOFFICE=${6-$4} DRIVER=${7-${6-$4}} bash "$s" > /dev/null 2>&1 || rc=$?
+  CODE=$1 WEB=$2 SHARDS=$3 API=$4 PRIOR=$5 BACKOFFICE=${6-$4} DRIVER=${7-${6-$4}} CLIENT=${8-${7-${6-$4}}} bash "$s" > /dev/null 2>&1 || rc=$?
   [ "$rc" = 0 ] && got=green || got=red
   if [ "$got" = "$want" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   $name"
   else fail=$((fail + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  FAIL $name: want $want got $got"; fi
@@ -71,6 +71,17 @@ suite() {
   verdict "$s" "docs only: driver skipped too"                  green  false false skipped    skipped    false  skipped  skipped
   verdict "$s" "push: driver skipped, tree passed"              green  true  true  skipped    skipped    true   skipped  skipped
   verdict "$s" "prior passed but driver e2e failed"             red    true  true  skipped    skipped    true   skipped  failure
+  # APP-01: the client app e2e is a fifth job with the same rules (last column = CLIENT; it defaults to the DRIVER value).
+  #       name                                                  want   CODE  WEB   SHARDS     API        PRIOR  BO       DRIVER   CLIENT
+  verdict "$s" "client e2e failed, the rest passed"             red    true  true  success    success    false  success  success  failure
+  verdict "$s" "client e2e cancelled, the rest passed"          red    true  true  success    success    false  success  success  cancelled
+  verdict "$s" "client e2e skipped although code changed"       red    true  true  success    success    false  success  success  skipped
+  verdict "$s" "client e2e empty (job missing)"                 red    true  true  success    success    false  success  success  ""
+  verdict "$s" "docs only: client skipped too"                  green  false false skipped    skipped    false  skipped  skipped  skipped
+  verdict "$s" "push: client skipped, tree passed"              green  true  true  skipped    skipped    true   skipped  skipped  skipped
+  verdict "$s" "prior passed but client e2e failed"             red    true  true  skipped    skipped    true   skipped  skipped  failure
+  verdict "$s" "driver skipped, client passed"                  red    true  true  success    success    false  success  skipped  success
+  verdict "$s" "all five passed"                                green  true  true  success    success    false  success  success  success
   verdict "$s" "all four passed"                                green  true  true  success    success    false  success  success
   verdict "$s" "web change, back-office skipped, driver passed" red    true  true  success    success    false  skipped  success
   verdict "$s" "api only: driver passed with the rest"          green  true  false skipped    success    false  success  success
@@ -111,7 +122,12 @@ twin dr-success-not-needed   '/# MUT-drsuccess$/d'
 twin drskip-always-ok        '/# MUT-drskip$/s/ \&\& \[ "\$CODE" = false \]//'
 twin drskip-never-ok         '/# MUT-drskip$/d'
 twin prior-no-dr-excuse      '/# MUT-priordr$/d'
-twin driver-not-in-verdict   's/ \&\& \[ "\$driver_ok" = true \]; then/; then/'
+twin cl-success-not-needed   '/# MUT-clsuccess$/d'
+twin clskip-always-ok        '/# MUT-clskip$/s/ \&\& \[ "\$CODE" = false \]//'
+twin clskip-never-ok         '/# MUT-clskip$/d'
+twin prior-no-cl-excuse      '/# MUT-priorcl$/d'
+twin client-not-in-verdict   's/ \&\& \[ "\$client_ok" = true \]; then/; then/'
+twin driver-not-in-verdict   's/ \&\& \[ "\$driver_ok" = true \] \&\&/ \&\&/'
 
 if [ "$twins_bad" != 0 ]; then echo "FAIL: $twins_bad twin(s) did not fail"; exit 1; fi
 echo "all good: $real_pass cases, $n twins failed as required"

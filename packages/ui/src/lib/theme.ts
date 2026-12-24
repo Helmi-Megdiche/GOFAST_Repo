@@ -13,8 +13,8 @@ export const THEME_STORAGE_KEY = "fg.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /**
- * Runs in the page before the first paint, so a dark page never flashes white. Same rule as `themeMode`. apps/driver/index.html holds a
- * copy (a test compares them); the Next.js apps write it from their root layout.
+ * Runs in the page before the first paint, so a dark page never flashes white. Same rule as `themeMode`. apps/driver/index.html and
+ * apps/client/index.html each hold a copy (a test compares them); the Next.js apps write it from their root layout.
  */
 export const THEME_SCRIPT = `(function(){var c=null;try{c=localStorage.getItem("${THEME_STORAGE_KEY}")}catch(e){}document.documentElement.dataset.theme=c==="dark"||(c!=="light"&&matchMedia("${DARK_QUERY}").matches)?"dark":"light"})()`;
 

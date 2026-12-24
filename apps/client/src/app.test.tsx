@@ -228,6 +228,11 @@ describe("APP-01 account", () => {
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/v1/sessions" });
   });
 
+  it("APP-01 isolates the name, so Arabic does not move its full stop to the front", async () => {
+    await signedIn();
+    expect(host.querySelector("h1 bdi")?.textContent).toBe("Amel B.");
+  });
+
   it("R902 saves the language on the account", async () => {
     await signedIn();
     await click(byText("a", "Langue"));

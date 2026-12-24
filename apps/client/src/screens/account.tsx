@@ -47,7 +47,7 @@ export function AccountScreen() {
         {session && name ? <Avatar name={name} tone="orange" size="lg" /> : null}
         <div className="flex min-w-0 flex-col">
           <Heading key={name} className="truncate text-xl font-semibold">
-            {(session && name) || t("clientApp.tabs.account")}
+            {session && name ? <bdi>{name}</bdi> : t("clientApp.tabs.account")}
           </Heading>
           {session?.maskedPhone ? (
             <Ltr className="self-start text-sm text-muted">{session.maskedPhone}</Ltr>

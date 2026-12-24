@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run && node scripts/test-shifted.mjs",
+    "test:e2e": "playwright test",
     "test:shifted": "node scripts/test-shifted.mjs",
     "check:dist": "node scripts/check-dist-no-dev.mjs",
     "android:devapk": "VITE_FG_DEV=1 VITE_FG_MOCK=1 vite build --outDir dist-devapk && FG_CAP_WEBDIR=dist-devapk cap sync android",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@capacitor/cli": "9.1.1",
     "@fastgo/config": "workspace:*",
+    "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "4.3.4",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
