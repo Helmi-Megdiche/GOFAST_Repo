@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 /**
  * While `active`, leaving the page asks first. A reload or a closed tab gets the browser's own question (`beforeunload`). A click on a
- * link to another page (sidebar, language), or to this one with another `?zone`, is held and `ask` receives what goes there. So is a
+ * link to another page (sidebar, language), or to this one with another `?zone` or `?vue`, is held and `ask` receives what goes there. So is a
  * click on the sign-out button (`data-sign-out`), for `ask` to run `signOut`. The browser's Back button is not caught.
  */
 export function useLeaveGuard(
@@ -39,9 +39,10 @@ export function useLeaveGuard(
       const url = new URL(link.href);
       if (url.origin !== window.location.origin) return;
       const here = new URLSearchParams(window.location.search);
+      // `zone` (A17) and `vue` (A07) say what is on screen.
       if (
         url.pathname === window.location.pathname &&
-        url.searchParams.get("zone") === here.get("zone")
+        ["zone", "vue"].every((name) => url.searchParams.get(name) === here.get(name))
       )
         return;
       e.preventDefault();

@@ -5151,7 +5151,13 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
         .filter((o) => /^\/v1\/zones(\/|$)/.test(o.path))
         .map((o) => `${o.method} ${o.path}`)
         .sort(),
-    ).toEqual(["GET /v1/zones", "GET /v1/zones/map", "PATCH /v1/zones/{id}", "POST /v1/zones"]);
+    ).toEqual([
+      "GET /v1/zones",
+      "GET /v1/zones/load",
+      "GET /v1/zones/map",
+      "PATCH /v1/zones/{id}",
+      "POST /v1/zones",
+    ]);
     for (const id of ["createZone", "updateZone"])
       expect(roles(id), id).toEqual(["admin", "logistics", "operations"]);
     expect(roles("getZonesMap")).toEqual(roles("listZones"));
@@ -5334,6 +5340,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
       "searching",
       "nobody",
       "manual",
+      "recurring",
       "slotOver",
     ]);
   });

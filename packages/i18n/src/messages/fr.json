@@ -3081,6 +3081,7 @@
           "nobody": "Aucun livreur possible",
           "later": "Recherche avant le créneau",
           "manual": "À proposer à la main",
+          "recurring": "Attend la tournée récurrente",
           "slotOver": "Créneau dépassé"
         }
       },
@@ -4552,7 +4553,9 @@
         "redraw": "Redessiner",
         "switchOff": "Désactiver",
         "switchOn": "Activer",
-        "close": "Fermer"
+        "close": "Fermer",
+        "stops": "{count, plural, one {<n>#</n> arrêt prévu} other {<n>#</n> arrêts prévus}} aujourd'hui sur <total></total>",
+        "noCapacity": "Capacité non définie"
       },
       "switchOff": {
         "title": "Désactiver {name} ?",
@@ -4566,7 +4569,10 @@
         "active": "Zone active",
         "save": "Enregistrer",
         "saving": "Enregistrement",
-        "cancel": "Annuler"
+        "cancel": "Annuler",
+        "capacity": "Capacité (arrêts par jour)",
+        "capacityHint": "Une collecte et une livraison comptent chacune pour un arrêt. Vide : la capacité n'est pas suivie.",
+        "capacityInvalid": "Saisissez un nombre entier de 1 à 10000, ou laissez vide."
       },
       "governorates": {
         "tunis": "Tunis",
@@ -4621,6 +4627,10 @@
         "forbidden": "Vous n'avez pas le droit de modifier les zones.",
         "notFound": "Cette zone n'existe plus.",
         "unavailable": "Enregistrement impossible. Vérifiez la connexion puis réessayez."
+      },
+      "load": {
+        "low": "Capacité basse",
+        "full": "Capacité atteinte"
       }
     },
     "users": {
@@ -5020,7 +5030,10 @@
         "accountingMonthClosed": "Mois comptable clôturé",
         "accountingMonthReopened": "Mois comptable rouvert",
         "vehicle_created": "Véhicule ajouté",
-        "vehicle_changed": "Véhicule modifié"
+        "vehicle_changed": "Véhicule modifié",
+        "recurringRoundCreated": "Tournée récurrente créée",
+        "recurringRoundUpdated": "Tournée récurrente modifiée",
+        "recurringRoundStopped": "Tournée récurrente arrêtée"
       },
       "entities": {
         "account": "Compte",
@@ -5047,7 +5060,8 @@
         "document": "Document",
         "round": "Tournée",
         "accountingMonth": "Mois comptable",
-        "vehicle": "Véhicule"
+        "vehicle": "Véhicule",
+        "recurringRound": "Tournée récurrente"
       },
       "fields": {
         "name": "Nom",
@@ -5085,7 +5099,8 @@
         "starts_on": "Premier jour",
         "ends_on": "Dernier jour",
         "max_uses": "Utilisations au total",
-        "max_uses_per_customer": "Utilisations par client"
+        "max_uses_per_customer": "Utilisations par client",
+        "daily_capacity": "Capacité par jour"
       },
       "roles": {
         "driver": "Livreur",
@@ -6801,7 +6816,8 @@
         "progressLabel": "Avancement de la tournée {name}",
         "driver": "<name></name>, {count, plural, one {# arrêt} other {# arrêts}}",
         "driverVehicle": "<name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}}",
-        "unassignedStops": "Non affectée, {count, plural, one {# arrêt} other {# arrêts}}"
+        "unassignedStops": "Non affectée, {count, plural, one {# arrêt} other {# arrêts}}",
+        "titleRecurring": "<name></name>, <time></time>, récurrente"
       },
       "status": {
         "unassigned": "Sans livreur",
@@ -6947,7 +6963,108 @@
         "forbidden": "Votre rôle ne peut pas modifier les tournées.",
         "notFound": "La tournée, la commande ou le livreur n'existe plus.",
         "invalid": "La demande est invalide.",
-        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page."
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+        "notDue": "Cette tournée récurrente n'est pas prévue ce jour : elle a été arrêtée ou ses jours ont changé.",
+        "alreadyMade": "La tournée de ce jour a déjà été préparée.",
+        "recurringDay": "Une tournée récurrente reste sur son jour. Changez seulement l'heure.",
+        "recurringRoundChanged": "Quelqu'un d'autre a modifié la tournée récurrente. La liste a été rechargée et vos changements n'ont pas été enregistrés.",
+        "notAMerchant": "Un des commerçants n'est plus actif."
+      },
+      "recurring": {
+        "button": "Tournées récurrentes",
+        "back": "Tournées du jour",
+        "create": "Nouvelle tournée récurrente",
+        "everyDay": "Tous les jours",
+        "separator": ", ",
+        "days": {
+          "short": {
+            "1": "lun.",
+            "2": "mar.",
+            "3": "mer.",
+            "4": "jeu.",
+            "5": "ven.",
+            "6": "sam.",
+            "7": "dim."
+          },
+          "long": {
+            "1": "Lundi",
+            "2": "Mardi",
+            "3": "Mercredi",
+            "4": "Jeudi",
+            "5": "Vendredi",
+            "6": "Samedi",
+            "7": "Dimanche"
+          }
+        },
+        "facts": "{days}, <time></time>",
+        "factsAverage": "{days}, <time></time>, {count, plural, one {<n>#</n> colis en moyenne} other {<n>#</n> colis en moyenne}}",
+        "due": {
+          "label": "Tournées récurrentes du jour",
+          "title": "<name></name>, récurrente",
+          "planned": "Planifiée",
+          "waiting": "{count, plural, =0 {Aucune commande à collecter pour le moment} one {<n>#</n> commande à collecter} other {<n>#</n> commandes à collecter}}",
+          "prepare": "Préparer la tournée",
+          "add": "Ajouter à la tournée",
+          "reading": "Ouverture…",
+          "error": "Impossible de charger les tournées récurrentes du jour.",
+          "readError": "Impossible d'ouvrir la tournée. Réessayez."
+        },
+        "editor": {
+          "dateLocked": "Le jour est celui de la tournée récurrente.",
+          "left": "{count, plural, one {<n>#</n> commande en attente ne tient pas dans la tournée} other {<n>#</n> commandes en attente ne tiennent pas dans la tournée}} (50 arrêts au plus)."
+        },
+        "manage": {
+          "title": "Tournées récurrentes",
+          "label": "Liste des tournées récurrentes",
+          "loading": "Chargement des tournées récurrentes…",
+          "error": "Impossible de charger les tournées récurrentes.",
+          "empty": "Aucune tournée récurrente pour le moment.",
+          "edit": "Modifier",
+          "stop": "Arrêter",
+          "editAria": "Modifier la tournée récurrente {name}",
+          "stopAria": "Arrêter la tournée récurrente {name}"
+        },
+        "stopDialog": {
+          "title": "Arrêter la tournée récurrente {name} ?",
+          "text": "Elle ne sera plus proposée aucun jour. Les tournées déjà préparées restent.",
+          "confirm": "Arrêter",
+          "keep": "Garder",
+          "sending": "Arrêt en cours…"
+        },
+        "form": {
+          "nameHint": "60 caractères au plus.",
+          "titleNew": "Nouvelle tournée récurrente",
+          "titleEdit": "Modifier la tournée récurrente <name></name>",
+          "days": "Jours de la semaine",
+          "time": "Heure de départ (heure de Tunis)",
+          "merchants": "Commerçants chez qui collecter",
+          "search": "Chercher un commerçant",
+          "chosen": "{count, plural, =0 {Aucun commerçant choisi} one {<n>#</n> commerçant choisi} other {<n>#</n> commerçants choisis}} (20 au plus)",
+          "noMatch": "Aucun commerçant ne correspond.",
+          "noMerchants": "Aucun commerçant actif.",
+          "loadingMerchants": "Chargement des commerçants…",
+          "merchantsError": "Impossible de charger les commerçants.",
+          "daysRequired": "Choisissez au moins un jour.",
+          "merchantsRequired": "Choisissez au moins un commerçant.",
+          "create": "Créer la tournée récurrente",
+          "leaveText": "Les changements de la tournée récurrente seront perdus.",
+          "notAMerchant": "<name></name> n'est plus un commerçant actif. Décochez ce commerçant puis enregistrez.",
+          "notFound": "Cette tournée récurrente n'existe plus.",
+          "forbidden": "Votre rôle ne peut pas modifier les tournées récurrentes."
+        },
+        "result": {
+          "created": "Tournée récurrente créée.",
+          "saved": "Tournée récurrente enregistrée.",
+          "stopped": "Tournée récurrente arrêtée."
+        }
+      },
+      "load": {
+        "title": "Charge des zones ce jour",
+        "warns": "Indication seulement : aucune commande n'est refusée.",
+        "loading": "Chargement de la charge des zones…",
+        "error": "Impossible de charger la charge des zones.",
+        "row": "<name></name>, {count, plural, one {<n>#</n> arrêt} other {<n>#</n> arrêts}} sur <total></total>",
+        "none": "Les capacités se définissent sur la page <zones>Zones</zones>."
       }
     },
     "fleet": {

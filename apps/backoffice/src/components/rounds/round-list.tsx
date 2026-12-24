@@ -8,8 +8,8 @@ import { DateTime } from "../format";
 /** "{name}, 14 h" of a round, the name isolated inside Arabic text. */
 export function useRoundTitle() {
   const t = useTranslations("backoffice.rounds.card");
-  return (round: { name: string; start_at: string }) =>
-    t.rich("title", {
+  return (round: { name: string; start_at: string; recurring_round_id?: string | null }) =>
+    t.rich(round.recurring_round_id ? "titleRecurring" : "title", {
       name: () => <bdi>{round.name}</bdi>,
       time: () => <DateTime value={round.start_at} style="time" />,
     });
