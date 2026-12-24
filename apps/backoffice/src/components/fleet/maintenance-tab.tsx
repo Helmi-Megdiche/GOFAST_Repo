@@ -18,7 +18,6 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import type { ListAnswer } from "@/lib/answers";
 import { todayTunis } from "@/lib/dates";
 import { createDocumentKeys } from "@/lib/documents";
@@ -54,6 +53,7 @@ import {
   When,
   useVehicleChoices,
 } from "./parts";
+import { useAddressFilters } from "./use-address-filters";
 
 type Editing = { item: Maintenance | null; mode: "edit" | "done" } | null;
 type Done = "added" | "saved" | "removed";
@@ -74,9 +74,10 @@ export function MaintenanceTab({
   const t = useTranslations("backoffice.fleet.maintenance");
   const fleet = useTranslations("backoffice.fleet");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = parseMaintenanceFilters(new URLSearchParams(params.toString()));
+  const [filters, move] = useAddressFilters(
+    parseMaintenanceFilters(new URLSearchParams(params.toString())),
+    maintenanceSearch,
+  );
   const choices = useVehicleChoices(true);
   const state = filters.done ? ("done" as const) : ("todo" as const);
   const query = { state, ...(filters.vehicle ? { vehicle_id: filters.vehicle } : {}) };
@@ -95,8 +96,7 @@ export function MaintenanceTab({
   };
   const go = (next: MaintenanceFilters) => {
     setDone(null);
-    const search = maintenanceSearch(next);
-    router.push(`${pathname}?${search}`, { scroll: false });
+    move(next);
   };
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
