@@ -8,8 +8,10 @@ export const SEARCH_DEBOUNCE_MS = 300;
 export const SEARCH_MAX_WAIT_MS = 2000;
 
 /**
- * The text field of a search kept in the address. `write` puts the text in the address at each key, never later: a late write would
- * cancel a link pressed right after typing. Only the read waits for the typing to stop: ask the API for `settled`, not for `q`.
+ * The text field of a search kept in the address. `write` puts the text in the address once the typing stops, and not at each key: Safari
+ * breaks the page after about a hundred writes in a few seconds. A click does not wait: it writes the text first, because a write that comes
+ * after a link was pressed would cancel it. The list is asked for `settled`, which moves only once the typing stops, so that a click on
+ * a row does not find the list gone.
  */
 export function useSearchField(q: string, write: (q: string) => void) {
   const [text, setText] = useState(q);
@@ -17,39 +19,53 @@ export function useSearchField(q: string, write: (q: string) => void) {
   const [settled, setSettled] = useState(q);
   // The address changed from elsewhere (back, a link, a reset), not from the field: the field follows it.
   if (q !== written) {
-    setText(q);
+    if (q !== text.trim()) setText(q); // a space typed at the end stays
     setWritten(q);
     setSettled(q);
   }
-  const latest = useRef(written);
+  const flush = () => {
+    const next = text.trim();
+    if (next === written) return;
+    setWritten(next);
+    write(next);
+  };
+  const latest = useRef({ text, flush });
   useEffect(() => {
-    latest.current = written;
+    latest.current = { text, flush };
   });
   const debounce = useRef<ReturnType<typeof createDebounce> | null>(null);
   useEffect(() => {
     const d = createDebounce(
-      () => setSettled(latest.current),
+      () => {
+        latest.current.flush();
+        setSettled(latest.current.text.trim());
+      },
       SEARCH_DEBOUNCE_MS,
       SEARCH_MAX_WAIT_MS,
     );
     debounce.current = d;
-    return () => d.cancel();
+    // On the window and on the way down: before the link, the tab or the chip hears of it.
+    const onClick = () => latest.current.flush();
+    window.addEventListener("click", onClick, true);
+    return () => {
+      d.cancel();
+      window.removeEventListener("click", onClick, true);
+    };
   }, []);
   return {
     text,
     settled,
     type: (typed: string) => {
-      const next = typed.trim();
       setText(typed);
       debounce.current?.call();
-      if (next === written) return;
-      setWritten(next);
-      write(next);
     },
-    /** Another filter is picked: the read does not wait any more. */
-    settle: () => {
+    /** Another filter is picked: the search does not wait any more. The text to write with that filter. */
+    settle: (): string => {
       debounce.current?.cancel();
-      setSettled(written);
+      const next = text.trim();
+      setWritten(next);
+      setSettled(next);
+      return next;
     },
   };
 }

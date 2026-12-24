@@ -20,6 +20,7 @@ import { DAY, summary, LAC, MARSA } from "./rounds-fixtures";
 // one filter in its address, and a click made right after typing in a search must win over the search.
 
 const main = (page: Page) => page.locator("main");
+const rows = (page: Page) => page.locator("main tbody tr");
 const button = (page: Page, name: string | RegExp) =>
   main(page).getByRole("button", { name, exact: true });
 /** The new ticket beside the queue has a "Sujet" too, in a form. */
@@ -363,6 +364,62 @@ test("#554 the same filters asked twice are one page to go back through", async 
   await button(page, "Filtrer").click();
   await page.goBack();
   await expect(page).toHaveURL(/\/fr\/commandes$/);
+});
+
+test("#554 an answer that comes after the person has left writes nothing in the address of the next page", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("accountant"), handlers: [invoiceApi().handler] });
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/v1/payments", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  await expect(main(page).getByLabel("Montant (TND)")).toHaveValue(/^1\s638,000$/);
+  await main(page).getByRole("textbox", { name: "Référence" }).fill("VIR-554");
+  await button(page, "Enregistrer").click();
+  await page
+    .getByRole("navigation", { name: "Back-office" })
+    .getByRole("link", { name: "Factures", exact: true })
+    .click();
+  await button(page, "Non réglées").click();
+  await expect(page).toHaveURL(/\/fr\/factures\?vue=unpaid$/);
+  const answered = page.waitForResponse((r) => r.request().method() === "POST");
+  answer();
+  await (await answered).finished();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+  await expect(page).toHaveURL(/\/fr\/factures\?vue=unpaid$/);
+});
+
+test("#554 a long search writes the address a few times, not at each key (Safari refuses a hundred writes in a row)", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("operations"), handlers: [customersApi().handler] });
+  await page.goto("/fr/clients");
+  const search = page.getByRole("searchbox", { name: "Rechercher un client" });
+  await expect(button(page, "Commerçants")).toBeVisible();
+  await page.evaluate(() => {
+    const counted = Object.assign(window, { writes: 0 });
+    const native = History.prototype.replaceState;
+    History.prototype.replaceState = function (...args) {
+      counted.writes++;
+      return native.apply(this, args);
+    };
+  });
+  const typed = "Boutique Yasmine de la rue de Marseille";
+  await search.pressSequentially(typed, { delay: 30 });
+  await expect(page).toHaveURL(new RegExp(`q=${typed.replaceAll(" ", "\\+")}$`));
+  expect(
+    await page.evaluate(() => (window as unknown as { writes: number }).writes),
+  ).toBeLessThanOrEqual(8);
+  await expect(search).toHaveValue(typed);
+  // A pause after a space: the address holds no space at the end, the field keeps it.
+  await search.fill("rim ");
+  await expect(page).toHaveURL(/q=rim$/);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(search).toHaveValue("rim ");
 });
 
 const SEARCHES = [

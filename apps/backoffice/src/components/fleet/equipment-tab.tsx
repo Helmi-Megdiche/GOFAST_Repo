@@ -121,8 +121,11 @@ export function EquipmentTab({
           <Select
             value={filters.condition}
             onChange={(e) => {
-              field.settle();
-              go({ ...filters, condition: e.target.value as EquipmentFilters["condition"] });
+              go({
+                ...filters,
+                q: field.settle(),
+                condition: e.target.value as EquipmentFilters["condition"],
+              });
             }}
           >
             <option value="">{t("allConditions")}</option>
@@ -137,8 +140,7 @@ export function EquipmentTab({
           <Select
             value={filters.driver}
             onChange={(e) => {
-              field.settle();
-              go({ ...filters, driver: e.target.value });
+              go({ ...filters, q: field.settle(), driver: e.target.value });
             }}
           >
             <option value="">{t("allDrivers")}</option>
@@ -153,8 +155,7 @@ export function EquipmentTab({
           <Select
             value={filters.vehicle}
             onChange={(e) => {
-              field.settle();
-              go({ ...filters, vehicle: e.target.value });
+              go({ ...filters, q: field.settle(), vehicle: e.target.value });
             }}
           >
             <option value="">{t("allVehicles")}</option>

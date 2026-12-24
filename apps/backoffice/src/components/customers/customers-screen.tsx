@@ -91,8 +91,7 @@ function Customers({ role }: { role: BackofficeRole }) {
           current={filters.view}
           text={viewText}
           onPick={(view) => {
-            field.settle();
-            go({ ...filters, view });
+            go({ ...filters, q: field.settle(), view });
           }}
         />
         <Field label={t("search")} hint={t("searchHint")} className="max-w-md">

@@ -148,8 +148,7 @@ function Documents({ role }: { role: ShellRole }) {
           current={filters.view}
           text={(view) => t(`views.${view}`)}
           onPick={(view) => {
-            field.settle();
-            go({ ...filters, view });
+            go({ ...filters, q: field.settle(), view });
           }}
         />
       </div>
