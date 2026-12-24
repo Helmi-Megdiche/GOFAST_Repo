@@ -27,6 +27,7 @@ describe("a saved recipient and address picked in the order flow (RV-24)", () =>
       address: "Avenue Habib Bourguiba",
       landmark: "2e étage",
       locale: "ar",
+      pin: null,
     });
     const draft = loadDraft(T0)!;
     const request = buildOrderRequest({ ...draft, sender: { ...draft.sender, address } }, true);

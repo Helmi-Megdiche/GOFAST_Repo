@@ -3,6 +3,9 @@ import { useMemoryStorage } from "../storage";
 import type { Catalog } from "../data/ports";
 import { loadDraft, saveDraft } from "./draft";
 import {
+  withDelegation,
+  withPin,
+  withSuggestion,
   delegationGroups,
   missingOptions,
   priceRows,
@@ -220,5 +223,34 @@ describe("a quote that refuses an address", () => {
     });
     expect(next.sender.address.zoneId).toBeUndefined();
     expect(redirectFor(next, "review", T0)).toBe("sender");
+  });
+});
+
+describe("CMD-02: a picked suggestion", () => {
+  const address = { text: "rue de", confirmed: false, pin: null, zone: null, landmark: "" };
+  const pin = { x: 10.180512345, y: 36.798812345 };
+
+  it("CMD-02: fills the text, rounds its pin and asks to move it", () => {
+    expect(withSuggestion(address, "Rue de Rome, Tunis", pin)).toMatchObject({
+      text: "Rue de Rome, Tunis",
+      pin: { x: 10.180512, y: 36.798812 },
+      pinText: "Rue de Rome, Tunis",
+      suggested: true,
+      confirmed: true,
+    });
+  });
+
+  it("CMD-02: a pin moved by hand or a délégation picked no longer asks", () => {
+    const picked = withSuggestion(address, "Rue de Rome", pin);
+    expect(withPin(picked, { x: 10.2, y: 36.8 }).suggested).toBeUndefined();
+    expect(withDelegation(picked, "a").suggested).toBeUndefined();
+  });
+
+  it("CMD-02: the draft keeps the request to move the pin over a reload", () => {
+    useMemoryStorage();
+    const draft = apiReadyDraft(Date.now());
+    draft.sender.address = withSuggestion(draft.sender.address, "Rue de Rome", pin);
+    saveDraft(draft);
+    expect(loadDraft()?.sender.address.suggested).toBe(true);
   });
 });

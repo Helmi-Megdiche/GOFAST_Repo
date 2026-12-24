@@ -52,7 +52,7 @@
   "CMD-02": {
    "state": "partial",
    "name": "Address search, map pin, landmark",
-   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Left: address search (CLX5b), the pin kept with a saved address, the tile file on a server"
+   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses and recipients keep their pin. Left: the tile file and the search server on a real machine, pins on merchant pickup points"
   },
   "CMD-03": {
    "state": "done",
@@ -1256,6 +1256,13 @@
    "prs": [535]
   },
   {
+   "id": "XB5",
+   "group": "borest",
+   "title": "A price change is tried on the orders of the last 30 days before it applies",
+   "state": "done",
+   "prs": [539]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
@@ -1460,12 +1467,6 @@
    "on": "Helmi",
    "what": "Phone session for the driver app",
    "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
-  },
-  {
-   "on": "Helmi",
-   "what": "Decide the map pin",
-   "why": "Proposals are on the issues.",
-   "issue": 163
   },
   {
    "on": "Helmi",

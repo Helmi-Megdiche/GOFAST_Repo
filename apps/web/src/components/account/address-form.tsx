@@ -1,11 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input } from "@fastgo/ui";
+import { usesApi } from "@/lib/api/domains";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
+import { roundPin, type Pin } from "@/lib/order/map-pin";
+import { AddressCombobox } from "../order/address-combobox";
+import { useSuggestionPick } from "../order/use-suggestion-pick";
 
-export type AddressValues = { label: string; text: string; landmark: string };
+const PinMap = dynamic(() => import("../order/pin-map"), { ssr: false });
+
+/** `pin` (CMD-02) is there only when the form has its map. */
+export type AddressValues = { label: string; text: string; landmark: string; pin?: Pin | null };
 
 /** What a save tells the form: keep it open with errors, or close it. */
 export type SaveOutcome =
@@ -18,8 +26,9 @@ export type SaveOutcome =
 
 /**
  * Add or edit one address: a name, the address and an optional landmark. The zone is checked when it
- * is used (R201). Also the form of a merchant's pickup points (P06): `namespace` holds the wording,
- * `limits` the lengths the contract sets.
+ * is used (R201). On the API the book's address has an optional map pin (CMD-02). Also the form of a
+ * merchant's pickup points (P06), which have none: `namespace` holds the wording, `limits` the
+ * lengths the contract sets.
  */
 export function AddressForm({
   namespace,
@@ -29,7 +38,7 @@ export function AddressForm({
   onCancel,
 }: {
   namespace: "addressBook.form" | "pickupPoints.form";
-  limits?: Record<keyof AddressValues, number>;
+  limits?: Record<"label" | "text" | "landmark", number>;
   initial: AddressValues | null;
   onSave: (values: AddressValues) => Promise<SaveOutcome>;
   onCancel: () => void;
@@ -45,6 +54,28 @@ export function AddressForm({
     text: initial?.text ?? "",
     landmark: initial?.landmark ?? "",
   });
+  const withMap = namespace === "addressBook.form" && usesApi("pricing");
+  const [pin, setPin] = useState(initial?.pin ?? null);
+  // The street the pin was placed for, as in the order form: another one asks to check the pin.
+  const [pinText, setPinText] = useState(initial?.pin ? initial.text.trim() : undefined);
+  const [suggested, setSuggested] = useState(false);
+  const suggestion = useSuggestionPick(
+    values.text,
+    (text) => {
+      setValues((current) => ({ ...current, text }));
+      setPin(null);
+      setPinText(undefined);
+      setSuggested(false);
+    },
+    ({ text, pin: at }, hasMap) => {
+      setValues((current) => ({ ...current, text }));
+      // With no map no pin: never one the customer cannot see; an earlier one was for elsewhere.
+      setPin(hasMap ? roundPin(at) : null);
+      setPinText(hasMap ? text.trim() : undefined);
+      setSuggested(hasMap);
+    },
+  );
+  const toCheck = pin != null && pinText !== undefined && pinText !== values.text.trim();
   const [errors, setErrors] = useState<{ label?: string; text?: string }>({});
   const [failed, setFailed] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -64,7 +95,8 @@ export function AddressForm({
     if (next.label) return labelRef.current?.focus();
     if (next.text) return textRef.current?.focus();
     setBusy(true);
-    const outcome = await onSave(values);
+    // A pin of another street is not kept: used later, nothing would say to check it (R209).
+    const outcome = await onSave(withMap ? { ...values, pin: toCheck ? null : pin } : values);
     // "ok" and "gone" close the form (it unmounts); the other answers keep it, filled (R202 spirit).
     if (outcome.status === "ok" || outcome.status === "gone") return;
     // "auth": the page is leaving for sign-in; the form stays as it is and shows nothing new.
@@ -91,7 +123,7 @@ export function AddressForm({
 
   return (
     <form noValidate aria-labelledby={headingId} onSubmit={onSubmit}>
-      <Card className="flex flex-col gap-4">
+      <Card className="group/address flex flex-col gap-4">
         <h3 id={headingId} className="text-h4">
           {initial ? t("editTitle") : t("addTitle")}
         </h3>
@@ -105,13 +137,28 @@ export function AddressForm({
           />
         </Field>
         <Field label={t("text")} error={message(errors.text)} required>
-          <Input
-            maxLength={limits?.text}
-            ref={textRef}
-            value={values.text}
-            autoComplete="street-address"
-            onChange={(event) => setValues({ ...values, text: event.target.value })}
-          />
+          {withMap ? (
+            <AddressCombobox
+              maxLength={limits?.text}
+              ref={textRef}
+              value={values.text}
+              autoComplete="street-address"
+              hasMap={suggestion.hasMap}
+              onType={(text) => setValues((current) => ({ ...current, text }))}
+              onPick={suggestion.pick}
+              onBlur={() => {
+                if (pin && !pinText) setPinText(values.text.trim() || undefined);
+              }}
+            />
+          ) : (
+            <Input
+              maxLength={limits?.text}
+              ref={textRef}
+              value={values.text}
+              autoComplete="street-address"
+              onChange={(event) => setValues({ ...values, text: event.target.value })}
+            />
+          )}
         </Field>
         <Field label={t("landmark")}>
           <Input
@@ -120,6 +167,21 @@ export function AddressForm({
             onChange={(event) => setValues({ ...values, landmark: event.target.value })}
           />
         </Field>
+        {withMap ? (
+          <PinMap
+            label={t("text")}
+            toCheck={toCheck}
+            zoneId={undefined}
+            pin={pin}
+            suggested={suggested}
+            onMap={suggestion.onMap}
+            onPin={(next) => {
+              setSuggested(false);
+              setPin(next && roundPin(next));
+              setPinText((next && values.text.trim()) || undefined);
+            }}
+          />
+        ) : null}
         {failed ? <Alert tone="error">{t("network")}</Alert> : null}
         {forbidden ? <Alert tone="error">{tErrors("ACCESS_DENIED")}</Alert> : null}
         <div className="flex flex-wrap gap-3">

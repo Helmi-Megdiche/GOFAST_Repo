@@ -1,0 +1,36 @@
+AddressSearchRequest:
+  type: object
+  required: [text]
+  additionalProperties: false
+  properties:
+    text: { type: string, minLength: 3, maxLength: 200 }
+AddressSearch:
+  type: object
+  required: [available, suggestions]
+  additionalProperties: false
+  properties:
+    available:
+      type: boolean
+      description: False when the search server is off or did not answer. The form then works as without a search.
+    suggestions:
+      type: array
+      maxItems: 5
+      items: { $ref: "#/AddressSuggestion" }
+AddressSuggestion:
+  type: object
+  required: [name, area, text, pin, zone_id]
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      description: The street, quarter or place, in the script the customer typed when the map has it.
+    area:
+      type: string
+      description: The quarter and town of the map, to tell two streets of the same name apart. May be empty.
+    text:
+      type: string
+      description: What the address field becomes when this place is picked. The door number and the details already typed are kept.
+    pin: { $ref: "common.yaml#/Pin" }
+    zone_id:
+      description: The served délégation around the pin, null outside every zone.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]

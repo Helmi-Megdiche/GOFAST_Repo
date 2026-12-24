@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/address-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Places that match a typed address
+         * @description Addition to the cahier. CMD-02: up to 5 places for the text a customer types, best first, from the search server of GOFAST (OpenStreetMap data, ODbL: a screen that shows them shows "© OpenStreetMap contributors"). A POST because the text is personal data and must not be in a URL; it is neither stored nor logged. It is a help and never a condition of an order: when the search server is off or does not answer in time the answer is 200 with `available` false. A place may be out of the served zones (`zone_id` null): only a zone check says whether an address is served (R201). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+         */
+        post: operations["createAddressSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/alerts": {
         parameters: {
             query?: never;
@@ -1823,7 +1843,7 @@ export interface paths {
         put?: never;
         /**
          * Save an address
-         * @description Addition to the cahier. Only the text is kept, never a zone, the address is checked again when it is used (R201).
+         * @description Addition to the cahier. The text and the optional map pin are kept, never a zone, the address is checked again when it is used (R201).
          */
         post: operations["createAddress"];
         delete?: never;
@@ -2932,6 +2952,26 @@ export interface paths {
          * @description ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is approved gets the grid of that contract in force on the day of the order; without one it gets the general grid (provisional, ADM2: a new contract therefore needs its own grid). When two grids of one scope start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts (provisional, ADM2). The step is written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approvePriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/price-simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a price grid on past orders (nothing is stored)
+         * @description Addition to the cahier's table. BO-14: the effect of a price change before it applies. The orders of the last 30 days (provisional, XB5; the mockup A25 says 30) that are not canceled are priced twice by the rule that prices a quote (R204): on the grid in force now and on the grid of the body. What each order was made with stays: service, declared weights, options, zones, surcharges and promo code. The extra price after a weighing (R208) is not in either total. The general grid is tried on the orders of the customers who pay it today; the grid of a contract on the orders of its company (R206). Management gets the figures without the list of orders (DR02, DR03). Read only: no order, invoice, quote or grid is written, so there is no idempotency key. To apply the change, prepare the grid (`createPriceList`) and have it approved (`approvePriceList`). Refusals: 400 when two lines have the same service and zone (reason `duplicate`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `contractEnded`; 422 when a zone is unknown (reason `unknownZone`).
+         */
+        post: operations["createPriceSimulation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4190,6 +4230,25 @@ export interface components {
             text: string;
             /** @description The délégation picked from the list (`zones` of the catalog). Optional. */
             zone_id?: components["schemas"]["ResourceId"];
+        };
+        AddressSearch: {
+            /** @description False when the search server is off or did not answer. The form then works as without a search. */
+            available: boolean;
+            suggestions: components["schemas"]["AddressSuggestion"][];
+        };
+        AddressSearchRequest: {
+            text: string;
+        };
+        AddressSuggestion: {
+            /** @description The quarter and town of the map, to tell two streets of the same name apart. May be empty. */
+            area: string;
+            /** @description The street, quarter or place, in the script the customer typed when the map has it. */
+            name: string;
+            pin: components["schemas"]["Pin"];
+            /** @description What the address field becomes when this place is picked. The door number and the details already typed are kept. */
+            text: string;
+            /** @description The served délégation around the pin, null outside every zone. */
+            zone_id: components["schemas"]["ResourceId"] | null;
         };
         /** @description LIV-07, R401. A driver's request for an agent to validate the delivery of a parcel by phone, as the driver sees it (`POST /v1/parcels/{id}/validation-requests`). No staff name. */
         AgentValidation: {
@@ -7141,6 +7200,8 @@ export interface components {
              * @default false
              */
             save: boolean;
+            /** @description With `save`: whether the saved recipient keeps the pin of `address`; omitted, it does. False when the text changed after the pin was placed: used later, nothing would say to check it (R209). The order keeps its pin either way. */
+            save_pin?: boolean;
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
         };
@@ -7753,6 +7814,70 @@ export interface components {
          * @enum {string}
          */
         PriceListStatus: "draft" | "approved";
+        /** @description What the past orders of the period would cost on the simulated grid, against the grid in force now, with the same volumes. Nothing is stored. Every total counts the compared orders only: those that both grids can price. */
+        PriceSimulation: {
+            current_millimes: components["schemas"]["Money"];
+            difference_millimes: components["schemas"]["IndicatorSignedMoney"];
+            /**
+             * Format: date
+             * @description The first day of the period, in Africa/Tunis.
+             */
+            from: string;
+            /** @description The orders the change moves most: those the simulated grid does not sell first, then the largest difference, then the newest. At most 50. Null for management, which reads the company's figures but not its orders (DR02, DR03). */
+            items: components["schemas"]["PriceSimulationOrder"][] | null;
+            /** @description The orders of the period that the grid in force cannot price, or whose data is not complete. They are in no other count. */
+            left_out: number;
+            /** @description The compared orders that would cost less. */
+            lowered: number;
+            /** @description The orders that the grid in force sells and the simulated grid does not (a service or an option without a price). */
+            not_offered: {
+                current_millimes: components["schemas"]["Money"];
+                orders: number;
+            };
+            /** @description The compared orders. */
+            orders: number;
+            /** @description The compared orders that would cost more. */
+            raised: number;
+            services: components["schemas"]["PriceSimulationService"][];
+            simulated_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description Today, in Africa/Tunis.
+             */
+            to: string;
+            unchanged: number;
+        };
+        /** @description One past order at both prices. It names no customer. */
+        PriceSimulationOrder: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The total of the order on the grid in force now, which is not always the grid it was charged on. */
+            current_millimes: components["schemas"]["Money"];
+            /** @description Null when `simulated_millimes` is null. */
+            difference_millimes: components["schemas"]["IndicatorSignedMoney"] | null;
+            id: components["schemas"]["ResourceId"];
+            service: components["schemas"]["ServiceCode"];
+            /** @description The total on the simulated grid. Null when that grid does not sell what the order used. */
+            simulated_millimes: components["schemas"]["Money"] | null;
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description A whole grid that is not stored: the content of `PriceListCreate` without its start day. The prices of a draft can be sent too. */
+        PriceSimulationRequest: {
+            /**
+             * Format: uuid
+             * @description The merchant contract the grid would belong to (R206). Absent or null for the general grid.
+             */
+            contract_id?: string | null;
+            fees?: components["schemas"]["PriceListFees"];
+            prices: components["schemas"]["PriceListLines"];
+        };
+        /** @description The compared orders of one service. */
+        PriceSimulationService: {
+            current_millimes: components["schemas"]["Money"];
+            difference_millimes: components["schemas"]["IndicatorSignedMoney"];
+            orders: number;
+            service: components["schemas"]["ServiceCode"];
+            simulated_millimes: components["schemas"]["Money"];
+        };
         /** @description Its content never changes and it is never deleted. */
         PromoCode: {
             /** @description Null for a `percent` code. */
@@ -8290,12 +8415,16 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             label: string;
             landmark: string;
+            /** @description The map pin kept with the address, null when none. */
+            pin: components["schemas"]["Pin"] | null;
             text: string;
         };
         SavedAddressInput: {
             label: string;
             /** @default  */
             landmark: string;
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
             text: string;
         };
         SavedRecipient: {
@@ -8306,6 +8435,8 @@ export interface components {
             locale: components["schemas"]["Locale"];
             name: string;
             phone: components["schemas"]["PhoneE164"];
+            /** @description The map pin kept with the address, null when none. */
+            pin: components["schemas"]["Pin"] | null;
         };
         SavedRecipientInput: {
             address: string;
@@ -8314,6 +8445,8 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             name: string;
             phone: components["schemas"]["PhoneE164"];
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`address`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
         };
         /** @description Prices, cut-off times, limits and fees are null until GOFAST sets them; the pages then show the placeholder ([PRIX], [HEURE], [LIMITE], [TARIF]). Nothing is invented. */
         ServiceCatalog: {
@@ -9770,6 +9903,33 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createAddressSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description The places found. Empty when nothing matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressSearch"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
@@ -14680,6 +14840,37 @@ export interface operations {
             403: components["responses"]["AccessDeniedOrSameActor"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPriceSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description The effect of the grid on the orders of the period. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceSimulation"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -71,6 +71,9 @@ export const PROVISIONAL = {
   /** List pages. */
   pageSize: 20,
   maxPageSize: 100,
+  /** BO-14: the days of past orders a price simulation looks at, today included (mockup A25), and the most orders it lists. */
+  priceSimulationDays: 30,
+  priceSimulationItems: 50,
   /** Digits of an SMS code, also of the Google link code. */
   codeLength: 6,
   /** How long an Idempotency-Key is kept (hours). */

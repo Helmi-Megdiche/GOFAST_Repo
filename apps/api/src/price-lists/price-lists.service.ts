@@ -28,7 +28,7 @@ export interface PriceListsPort {
 }
 
 /** The 400s of a new grid: two lines for one service and zone, or an amount that is not a whole number of millimes JS can hold. */
-export function refusalsOf(body: PriceListCreateIn): FieldError[] {
+export function refusalsOf(body: Pick<PriceListCreateIn, "prices" | "fees">): FieldError[] {
   const found: FieldError[] = [];
   const money = (v: unknown, name: string) => {
     if (v !== null && v !== undefined && !(Number.isSafeInteger(v) && (v as number) >= 0))

@@ -76,7 +76,11 @@ export function governorateNames(governorate: string | null): {
 }
 
 /** PROVISIONAL (not in the cahier): the default limit of the two public routes that cost a lookup, per caller (account if signed in, else IP). The setting is PRICING_LIMIT_PER_MINUTE. */
-export const PRICING_LIMITS = { perIp: { limit: 120, windowMs: 60_000 } } as const;
+export const PRICING_LIMITS = {
+  perIp: { limit: 120, windowMs: 60_000 },
+  /** CMD-02, PROVISIONAL (not in the cahier): typing an address sends several searches. */
+  addressSearchPerIp: { limit: 60, windowMs: 60_000 },
+} as const;
 
 export type ZoneRow = {
   id: string;
@@ -660,6 +664,11 @@ export class PricingService {
         Math.max(base.validFrom.getTime(), spec.packaging ? packagingRow!.validFrom.getTime() : 0),
       ),
     };
+  }
+
+  /** BO-14: the price of `spec` on a grid the caller already read, stored or not. Writes and reads nothing. */
+  priceOn(platform: Settings, spec: PriceSpec, list: PriceList): Priced {
+    return this.compute(platform, spec, keyed(list));
   }
 
   /** GH-22 (R206): what the same inputs cost today. The order compares it with the quote it was made from. */

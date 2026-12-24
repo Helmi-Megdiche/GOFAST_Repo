@@ -12,6 +12,8 @@ export type Setting = components["schemas"]["Setting"];
 export type SettingChange = components["schemas"]["SettingChange"];
 type Contract = components["schemas"]["Contract"];
 export type PromoCode = components["schemas"]["PromoCode"];
+type Simulation = components["schemas"]["PriceSimulation"];
+type SimulationRequest = components["schemas"]["PriceSimulationRequest"];
 type Reply = { status: number; body?: unknown } | "abort";
 
 export const GENERAL = "bd1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0001";
@@ -200,6 +202,66 @@ const SETTINGS = [
   setting("brand_new_setting", "furlongs", 7),
 ];
 
+/** The orders of the last 30 days that the fake simulation prices: base of the service, plus packaging when the order took it. */
+const PAST_ORDERS = [
+  { n: 1, service: "standard", packaged: true, day: "2026-12-21" },
+  { n: 2, service: "standard", packaged: false, day: "2026-12-18" },
+  { n: 3, service: "express", packaged: false, day: "2026-12-12" },
+  { n: 4, service: "express", packaged: false, day: "2026-12-05" },
+  { n: 5, service: "scheduled", packaged: false, day: "2026-11-29" },
+] as const;
+
+/** A toy of the server's rule: enough to see the grid of the body against the grid in force. */
+function simulate(body: SimulationRequest, inForce: PriceList, orders: boolean): Simulation {
+  const priceOn = (prices: PriceList["prices"], o: (typeof PAST_ORDERS)[number]) => {
+    const found = prices.find((p) => p.service === o.service && p.zone_id === null);
+    return found ? found.base_millimes + (o.packaged ? (found.packaging_millimes ?? 0) : 0) : null;
+  };
+  const priced = PAST_ORDERS.map((o) => {
+    const current = priceOn(inForce.prices, o)!;
+    const simulated = priceOn(body.prices as PriceList["prices"], o);
+    return {
+      id: `cd1d7c1e-0a52-4c0e-9b6a-1c1a1f5b000${o.n}`,
+      tracking_number: `FG-7K4M-2QX${o.n}`,
+      created_at: `${o.day}T09:00:00Z`,
+      service: o.service,
+      current_millimes: current,
+      simulated_millimes: simulated,
+      difference_millimes: simulated === null ? null : simulated - current,
+    };
+  });
+  const compared = priced.filter((o) => o.simulated_millimes !== null);
+  const gone = priced.filter((o) => o.simulated_millimes === null);
+  const total = (list: typeof priced, key: "current_millimes" | "simulated_millimes") =>
+    list.reduce((sum, o) => sum + (o[key] ?? 0), 0);
+  const sums = (list: typeof priced) => ({
+    current_millimes: total(list, "current_millimes"),
+    simulated_millimes: total(list, "simulated_millimes"),
+    difference_millimes: total(list, "simulated_millimes") - total(list, "current_millimes"),
+  });
+  const services = [...new Set(compared.map((o) => o.service))].map((service) => {
+    const own = compared.filter((o) => o.service === service);
+    return { service, orders: own.length, ...sums(own) };
+  });
+  const move = (o: (typeof priced)[number]) =>
+    o.difference_millimes === null ? Infinity : Math.abs(o.difference_millimes);
+  return {
+    from: "2026-11-25",
+    to: "2026-12-24",
+    orders: compared.length,
+    raised: compared.filter((o) => o.difference_millimes! > 0).length,
+    lowered: compared.filter((o) => o.difference_millimes! < 0).length,
+    unchanged: compared.filter((o) => o.difference_millimes === 0).length,
+    ...sums(compared),
+    not_offered: { orders: gone.length, current_millimes: total(gone, "current_millimes") },
+    left_out: 1,
+    services,
+    items: orders
+      ? priced.sort((a, b) => move(b) - move(a) || b.created_at.localeCompare(a.created_at))
+      : null,
+  };
+}
+
 export function pricingApi(
   init: {
     grids?: PriceList[];
@@ -227,6 +289,10 @@ export function pricingApi(
     forceSameActor: false,
     /** The next creation of a grid is done, but its answer is lost. */
     loseNext: false,
+    /** The body of each POST /v1/price-simulations. */
+    simulations: [] as SimulationRequest[],
+    /** The next simulation is refused with this answer. */
+    refuseSimulation: null as { status: number; code: string; reason?: string } | null,
     /** Idempotency-Key -> first answer (R202). */
     replies: new Map<string, Reply>(),
     seq: 0,
@@ -362,6 +428,25 @@ export function pricingApi(
         return "abort";
       }
       return reply;
+    }
+    if (method === "POST" && path === "/v1/price-simulations") {
+      const body = call.body as SimulationRequest;
+      state.simulations.push(body);
+      const refusal = state.refuseSimulation;
+      if (refusal) {
+        state.refuseSimulation = null;
+        return error(refusal.status, refusal.code, refusal.reason);
+      }
+      const inForce = state.grids.find(
+        (g) => g.in_force && g.contract_id === (body.contract_id ?? null),
+      );
+      return ok(
+        simulate(
+          body,
+          inForce ?? state.grids.find((g) => g.in_force && g.contract_id === null)!,
+          state.actor !== "acc-management",
+        ),
+      );
     }
     const approve = /^\/v1\/price-lists\/([^/]+)\/approve$/.exec(path);
     if (method === "POST" && approve) {

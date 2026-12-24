@@ -1,5 +1,6 @@
 import type { Locale } from "@fastgo/i18n";
 import { normalizePhone } from "@fastgo/domain";
+import type { Pin } from "../order/map-pin";
 import { isClosedSession } from "./accounts";
 import { readTable, removeRow, writeRow } from "./mock-db";
 import type { Session } from "./session";
@@ -7,13 +8,20 @@ import type { Session } from "./session";
 /**
  * The address book of an account (CMD-02, C08): `addresses` and `recipients` of the cahier. Every
  * reader and writer is scoped by `session.accountId`: another account's row answers like a missing
- * one. Only the text is kept, never a zone: a saved address is checked again when it is used (R201).
+ * one. The text and the optional map pin are kept, never a zone: a saved address is checked again when it is used (R201).
  * There is no limit on saved items (H8).
  */
 export const ADDRESSES = "fg.mock.addresses";
 export const RECIPIENTS = "fg.mock.recipients";
 
-export type SavedAddress = { id: string; label: string; text: string; landmark: string };
+export type SavedAddress = {
+  id: string;
+  label: string;
+  text: string;
+  landmark: string;
+  /** CMD-02: the map pin kept with the address. */
+  pin: Pin | null;
+};
 export type SavedRecipient = {
   id: string;
   name: string;
@@ -23,12 +31,23 @@ export type SavedRecipient = {
   landmark: string;
   /** R903: the language of the SMS and the link this recipient gets. */
   locale: Locale;
+  pin: Pin | null;
 };
 
 type AddressRow = SavedAddress & { accountId: string };
 type RecipientRow = SavedRecipient & { accountId: string };
 
-const strip = <T extends { accountId: string }>({ accountId: _account, ...rest }: T) => rest;
+// Rows written before pins were kept have none.
+const strip = <T extends { accountId: string; pin: Pin | null }>({
+  accountId: _account,
+  ...rest
+}: T) => ({ ...rest, pin: rest.pin ?? null });
+
+/** As the api: an omitted pin stays only while the address text is the same. */
+const nextPin = (pin: Pin | null | undefined, stored: Pin | null, sameText: boolean) =>
+  pin !== undefined ? pin : sameText ? (stored ?? null) : null;
+
+type NewAddress = Omit<SavedAddress, "id" | "pin"> & { pin?: Pin | null };
 
 export function listAddresses(session: Session): SavedAddress[] {
   return Object.values(readTable<AddressRow>(ADDRESSES))
@@ -38,7 +57,7 @@ export function listAddresses(session: Session): SavedAddress[] {
 
 export type SaveAddressResult = { status: "saved"; address: SavedAddress } | { status: "notFound" };
 
-export function saveAddress(session: Session, input: Omit<SavedAddress, "id">): SaveAddressResult {
+export function saveAddress(session: Session, input: NewAddress): SaveAddressResult {
   // R105: a closed account writes nothing. Every writer of this file starts with this check.
   if (isClosedSession(session)) return { status: "notFound" };
   const row: AddressRow = {
@@ -47,6 +66,7 @@ export function saveAddress(session: Session, input: Omit<SavedAddress, "id">): 
     label: input.label.trim(),
     text: input.text.trim(),
     landmark: input.landmark.trim(),
+    pin: input.pin ?? null,
   };
   writeRow(ADDRESSES, row.id, row);
   return { status: "saved", address: strip(row) };
@@ -57,7 +77,7 @@ export type BookResult = { status: "ok" } | { status: "notFound" };
 export function updateAddress(
   session: Session,
   id: string,
-  patch: Partial<Omit<SavedAddress, "id">>,
+  patch: Partial<NewAddress>,
 ): BookResult {
   // R105: a closed account writes nothing. Every writer of this file starts with this check.
   if (isClosedSession(session)) return { status: "notFound" };
@@ -68,6 +88,7 @@ export function updateAddress(
     label: patch.label?.trim() ?? row.label,
     text: patch.text?.trim() ?? row.text,
     landmark: patch.landmark?.trim() ?? row.landmark,
+    pin: nextPin(patch.pin, row.pin, (patch.text?.trim() ?? row.text) === row.text),
   });
   return { status: "ok" };
 }
@@ -90,7 +111,7 @@ export function savedRecipients(session: Session): SavedRecipient[] {
 /** One recipient per phone and account (the same phone in another format is the same person). */
 export function saveRecipient(
   session: Session,
-  input: Omit<SavedRecipient, "id">,
+  input: Omit<SavedRecipient, "id" | "pin"> & { pin?: Pin | null },
 ):
   | { status: "saved"; recipient: SavedRecipient }
   | { status: "invalidPhone" }
@@ -110,6 +131,7 @@ export function saveRecipient(
     address: input.address.trim(),
     landmark: input.landmark.trim(),
     locale: input.locale,
+    pin: nextPin(input.pin, existing?.pin ?? null, existing?.address === input.address.trim()),
   };
   writeRow(RECIPIENTS, row.id, row);
   return { status: "saved", recipient: strip(row) };
@@ -120,7 +142,10 @@ export type RecipientWrite =
   | { status: "invalid"; fields: string[] }
   | { status: "notFound" };
 
-type RecipientFields = Omit<SavedRecipient, "id" | "locale"> & { locale?: Locale };
+type RecipientFields = Omit<SavedRecipient, "id" | "locale" | "pin"> & {
+  locale?: Locale;
+  pin?: Pin | null;
+};
 
 /** The inputs the book screen refuses, as the api names them (name, phone, address). */
 function recipientProblems(input: RecipientFields): string[] {
@@ -147,6 +172,7 @@ export function addRecipient(session: Session, input: RecipientFields): Recipien
     address: input.address.trim(),
     landmark: input.landmark.trim(),
     locale: input.locale ?? "fr",
+    pin: input.pin ?? null,
   };
   writeRow(RECIPIENTS, row.id, row);
   return { status: "ok", recipient: strip(row) };
@@ -170,6 +196,7 @@ export function editRecipient(
     address: input.address.trim(),
     landmark: input.landmark.trim(),
     locale: input.locale ?? row.locale,
+    pin: nextPin(input.pin, row.pin, input.address.trim() === row.address),
   };
   writeRow(RECIPIENTS, id, next);
   return { status: "ok", recipient: strip(next) };

@@ -238,7 +238,7 @@ export class PricingRepo implements PricingStore<Tx> {
   }
 }
 
-const termsOf = (p: Raw): PromoTerms =>
+export const termsOf = (p: Raw): PromoTerms =>
   p.kind === "percent"
     ? {
         kind: "percent",

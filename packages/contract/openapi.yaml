@@ -109,6 +109,8 @@ paths:
     $ref: paths/services.yaml
   /v1/zone-checks:
     $ref: paths/zone-checks.yaml
+  /v1/address-searches:
+    $ref: paths/address-searches.yaml
   /v1/zone-outlines:
     $ref: paths/zone-outlines.yaml
   /v1/quotes:
@@ -437,6 +439,8 @@ paths:
     $ref: paths/price-lists.yaml
   /v1/price-lists/{id}/approve:
     $ref: paths/price-list-approve.yaml
+  /v1/price-simulations:
+    $ref: paths/price-simulations.yaml
   /v1/promo-codes:
     $ref: paths/promo-codes.yaml
   /v1/promo-codes/{id}/approve:

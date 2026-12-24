@@ -21,11 +21,14 @@ import {
   type GridScope,
   type PriceList,
 } from "@/lib/price-grids";
+import { canSimulateGrid, simulationContent } from "@/lib/price-simulation";
 import { LINK, useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { ContractPick } from "./contract-pick";
 import { FeeFields, LineFields } from "./grid-fields";
+import { PriceSimulation } from "./price-simulation";
+import { RaiseBase } from "./raise-base";
 import { usePriceStep, type Catalog } from "./shared";
 
 /** DR15: the page of a new grid. */
@@ -75,6 +78,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
   const offers = useTranslations("offers");
   const locale = useLocale() as Locale;
   const router = useRouter();
+  const role = useRole();
   const today = todayTunis();
   const [scope, setScope] = useState<GridScope>("general");
   const [company, setCompany] = useState<Company | null>(null);
@@ -112,6 +116,30 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
 
   const edit = (patch: Partial<Omit<GridForm, "effectiveOn">>) => {
     if (shown) setEdited({ lines: shown.lines, fees: shown.fees, ...patch });
+  };
+
+  const content =
+    shown && !(scope === "contract" && !contract)
+      ? simulationContent(shown, contractId || null, locale, today)
+      : null;
+
+  // BO-14: the simulation shows the field errors as the submit does, without the start date, which it does not need.
+  const check = () => {
+    if (!shown) return;
+    const missing = scope === "contract" && !contract;
+    const parsed = parseGridForm(
+      { effectiveOn: today, lines: shown.lines, fees: shown.fees },
+      contractId || null,
+      locale,
+      today,
+    );
+    setNoContract(missing);
+    setErrors((before) => {
+      const effectiveOn = before?.effectiveOn;
+      if (!parsed.ok) return { ...parsed.errors, effectiveOn };
+      return effectiveOn ? { effectiveOn, lines: [], fees: {} } : null;
+    });
+    if (!parsed.ok || missing) setAttempt((n) => n + 1);
   };
 
   async function submit(event: FormEvent) {
@@ -201,6 +229,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
             <h2 id="grid-lines" className="text-h4">
               {t("lines")}
             </h2>
+            <RaiseBase lines={shown.lines} onChange={(lines) => edit({ lines })} />
             <LineFields
               lines={shown.lines}
               errors={errors?.lines ?? []}
@@ -230,6 +259,14 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
               onChange={(fees) => edit({ fees })}
             />
           </Card>
+        </>
+      )}
+      {/* Outside the branch above, so a result already asked for says it is stale while another scope loads. */}
+      {role && canSimulateGrid(role) ? (
+        <PriceSimulation content={content} disabled={shown === null} onAsk={check} />
+      ) : null}
+      {shown === null ? null : (
+        <>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
           <Button type="submit" className="self-start" disabled={step.busy} aria-busy={step.busy}>
             {step.busy ? t("sending") : t("submit")}

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
+import { addressSearchOptions } from "./address-search/wiring.ts";
 import { createApp } from "./app.ts";
 import { JoseGoogleVerifier } from "./auth/google.ts";
 import { bootAuth } from "./auth/wiring.ts";
@@ -52,6 +53,8 @@ const pricing = pricingOptions({
   authSecret,
   limitPerMinute: config.pricingLimitPerMinute,
 });
+// CMD-02: the address search; off without ADDRESS_SEARCH_URL.
+const addressSearch = addressSearchOptions({ db, redis, authSecret, url: config.addressSearchUrl });
 const me = meOptions({ db, redis });
 // FE-13: web push. The api holds the public key only; without one it is off.
 const push = pushOptions({ db, publicKey: config.vapid.publicKey });
@@ -121,6 +124,7 @@ const staff = usersOptions({ db, redis, authSecret, totpKey });
 const merged = mergeOptions(
   auth,
   pricing,
+  addressSearch,
   orders,
   me,
   push,

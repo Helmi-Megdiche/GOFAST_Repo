@@ -1010,7 +1010,14 @@
         "zoomOut": "Zoom out",
         "gestureWindows": "Hold Ctrl and scroll to zoom",
         "gestureMac": "Hold ⌘ and scroll to zoom",
-        "gestureTouch": "Use two fingers to move the map"
+        "gestureTouch": "Use two fingers to move the map",
+        "moveToDoor": "A suggestion is often the middle of the street: move the pin to the door."
+      },
+      "search": {
+        "listLabel": "Address suggestions",
+        "count": "{count, plural, one {# suggestion} other {# suggestions}}",
+        "none": "No place found. Place the pin on the map.",
+        "noneNoMap": "No place found. Continue with your address."
       }
     },
     "sender": {
@@ -5660,7 +5667,16 @@
         "submit": "Prepare the grid",
         "sending": "Sending…",
         "loading": "Loading the grid in force…",
-        "error": "The form data could not be loaded."
+        "error": "The form data could not be loaded.",
+        "raise": {
+          "service": "Offer to adjust",
+          "percent": "Base price increase (%)",
+          "apply": "Apply",
+          "hint": "A negative value lowers the prices.",
+          "done": "Base prices updated.",
+          "base": "First correct the base prices of this offer.",
+          "invalid": "Enter a valid percentage, for example 10 or -5.5."
+        }
       },
       "surcharges": {
         "on": "On",
@@ -5806,6 +5822,42 @@
           "unavailable": "The service is not responding. Try again."
         },
         "given": "Discount given: <amount></amount>"
+      },
+      "simulation": {
+        "title": "Simulate a change",
+        "hint": "Test the effect before applying it.",
+        "run": "Simulate the effect",
+        "running": "Calculating…",
+        "stale": "The prices have changed. Run the simulation again.",
+        "effect": "Estimated effect, same volumes",
+        "period": "Over the last 30 days, from <from></from> to <to></to>",
+        "current": "At current prices",
+        "simulated": "At the new prices",
+        "counts": {
+          "compared": "{count, plural, one {<n>#</n> order compared} other {<n>#</n> orders compared}}",
+          "raised": "{count, plural, one {<n>#</n> more expensive} other {<n>#</n> more expensive}}",
+          "lowered": "{count, plural, one {<n>#</n> cheaper} other {<n>#</n> cheaper}}",
+          "unchanged": "{count, plural, one {<n>#</n> unchanged} other {<n>#</n> unchanged}}"
+        },
+        "notOfferedWarning": "{count, plural, one {<n>#</n> order is not offered by this grid (<amount></amount> at current prices). It is not counted in the difference.} other {<n>#</n> orders are not offered by this grid (<amount></amount> at current prices). They are not counted in the difference.}}",
+        "leftOut": "{count, plural, one {<n>#</n> order of the period could not be priced and is not counted.} other {<n>#</n> orders of the period could not be priced and are not counted.}}",
+        "empty": "No order in the period: there is no effect to estimate.",
+        "emptyLeftOut": "The grid in force cannot price any order of the period: there is no effect to estimate.",
+        "services": "By offer",
+        "orders": "The orders that change most",
+        "ordersHidden": "The list of orders is for the people who read orders.",
+        "columns": {
+          "offer": "Offer",
+          "order": "Order",
+          "date": "Date",
+          "current": "Current",
+          "simulated": "New",
+          "difference": "Difference"
+        },
+        "notOffered": "Not offered",
+        "newTab": "(new tab)",
+        "note": "The comparison is with the grid in force today. The extra price after weighing is not counted. Nothing is changed or saved.",
+        "generalScope": "Customers with their own grid are not counted."
       }
     },
     "settings": {

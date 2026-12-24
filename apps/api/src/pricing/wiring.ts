@@ -6,6 +6,9 @@ import type { Db } from "../db/index.ts";
 import { PricingController } from "./pricing.controller.ts";
 import { PricingRepo } from "./pricing.repo.ts";
 import { PRICING_LIMITS, PricingService } from "./pricing.service.ts";
+import { SimulationController } from "./simulation.controller.ts";
+import { SimulationRepo } from "./simulation.repo.ts";
+import { SimulationService } from "./simulation.service.ts";
 import { SurchargesController } from "./surcharges.controller.ts";
 import { SurchargesService } from "./surcharges.service.ts";
 
@@ -18,8 +21,9 @@ export function pricingOptions(deps: {
   limitPerMinute?: number;
   now?: () => Date;
 }): Pick<AppOptions, "controllers" | "providers"> {
+  const repo = new PricingRepo(deps.db);
   const service = new PricingService({
-    store: new PricingRepo(deps.db) as never,
+    store: repo as never,
     keys: new Keys(deps.authSecret),
     limiter: new RateLimiter(deps.redis),
     limit:
@@ -29,9 +33,17 @@ export function pricingOptions(deps: {
     now: deps.now,
   });
   return {
-    controllers: [PricingController, SurchargesController],
+    controllers: [PricingController, SurchargesController, SimulationController],
     providers: [
       { provide: PricingService, useValue: service },
+      {
+        provide: SimulationService,
+        useValue: new SimulationService({
+          port: new SimulationRepo(deps.db, repo),
+          pricing: service,
+          now: deps.now,
+        }),
+      },
       { provide: SurchargesService, useValue: new SurchargesService(deps) },
     ],
   };
