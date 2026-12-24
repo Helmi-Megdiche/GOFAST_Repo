@@ -6811,6 +6811,16 @@ native-speaker review before release (CLAUDE.md).
 | `team.roles.user` | مستخدم | Utilisateur | [ ] |
 | `team.tableLabel` | أعضاء الفريق | Membres de l'équipe | [ ] |
 | `team.title` | الفريق | Équipe | [ ] |
+| `theme.auto` | تلقائي | Automatique | [ ] |
+| `theme.autoHint` | يتبع الوضع التلقائي إعداد جهازك. | Automatique suit le réglage de votre appareil. | [ ] |
+| `theme.autoPhone` | يتبع إعداد هاتفك | Suit le réglage de votre téléphone | [ ] |
+| `theme.back` | رجوع | Retour | [ ] |
+| `theme.dark` | داكن | Sombre | [ ] |
+| `theme.darkNight` | وهج أقل عند القيادة ليلًا | Moins d'éblouissement quand vous conduisez de nuit | [ ] |
+| `theme.light` | فاتح | Clair | [ ] |
+| `theme.title` | المظهر | Apparence | [ ] |
+| `theme.toDark` | التبديل إلى الوضع الداكن | Passer en mode sombre | [ ] |
+| `theme.toLight` | التبديل إلى الوضع الفاتح | Passer en mode clair | [ ] |
 | `tracking.arrival` | الوصول المقدّر | Arrivée estimée | [ ] |
 | `tracking.empty.text` | أدخل الرقم الذي وصلك برسالة نصية أو بالبريد الإلكتروني. | Saisissez le numéro reçu par SMS ou par e-mail. | [ ] |
 | `tracking.empty.title` | أين طردك؟ | Où est votre colis ? | [ ] |

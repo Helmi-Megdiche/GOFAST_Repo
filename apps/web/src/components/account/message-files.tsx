@@ -138,7 +138,7 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
               src={picture.url}
               alt={picture.name}
               onError={() => setBroken(true)}
-              className="mx-auto max-h-[70vh] max-w-full rounded-md object-contain"
+              className="mx-auto max-h-[70vh] max-w-full rounded-md bg-white object-contain"
             />
           )}
         </Dialog>

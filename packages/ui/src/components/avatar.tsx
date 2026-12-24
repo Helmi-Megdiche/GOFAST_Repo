@@ -6,7 +6,7 @@ export type AvatarSize = "md" | "lg";
 const TONES: Record<AvatarTone, string> = {
   neutral: "bg-fill text-ink",
   orange: "bg-orange text-navy-deep",
-  navy: "bg-navy text-white",
+  navy: "bg-solid text-white",
   soft: "bg-orange-light text-orange-dark",
 };
 

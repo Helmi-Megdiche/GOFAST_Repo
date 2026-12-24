@@ -6,8 +6,8 @@ import { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR } from "./pwa-colors";
 
 const tokens = readFileSync(path.join(import.meta.dirname, "styles/tokens.css"), "utf8");
 
-/** The light `:root { ... }` block: from `:root` to its closing brace (the dark theme comes after). */
-const rootStart = tokens.search(/:root\s*\{/);
+/** The light `:root { ... }` block: from `:root,` to its closing brace (the dark theme comes after). */
+const rootStart = tokens.search(/:root,/);
 const root = tokens.slice(rootStart, tokens.indexOf("}", rootStart));
 
 /** Value of a variable declared in that block. */

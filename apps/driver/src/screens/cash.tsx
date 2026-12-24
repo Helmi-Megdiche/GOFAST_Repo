@@ -115,7 +115,7 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
   const ceilings = session.ceilings;
   return (
     <>
-      <header className="flex flex-col gap-2 bg-navy px-4 py-5 text-on-inverse">
+      <header className="flex flex-col gap-2 bg-inverse px-4 py-5 text-on-inverse">
         <h1 className="text-sm text-on-inverse-muted">{t("title")}</h1>
         <p className="font-display text-4xl font-bold" data-testid="cash-total">
           <Money millimes={session.expected.total} />
@@ -133,7 +133,7 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={share(c)}
-                      className="h-2 overflow-hidden rounded-full bg-navy-3"
+                      className="h-2 overflow-hidden rounded-full bg-inverse-line"
                     >
                       <div
                         className={cn("h-full rounded-full", BAR[c.state])}

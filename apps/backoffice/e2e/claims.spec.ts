@@ -408,7 +408,12 @@ test("BO-12 DR21: the proof of delivery, per parcel", async ({ page }) => {
     "src",
     `/v1/tickets/T-2041/proofs/${PHOTO}/image`,
   );
-  await expect(dialog.getByRole("img", { name: "Signature, colis 2" })).toBeVisible();
+  const signature = dialog.getByRole("img", { name: "Signature, colis 2" });
+  await expect(signature).toBeVisible();
+  // T35: black strokes on a transparent image, so the paper behind them is white in dark mode too.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(signature).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await dialog.getByRole("button", { name: "Fermer" }).click();
   await page.goto("/fr/reclamations/T-2039");
   await page.getByRole("button", { name: "Voir la preuve de remise" }).click();

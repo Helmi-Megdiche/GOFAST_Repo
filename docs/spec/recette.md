@@ -14,22 +14,22 @@ Owner: Helmi (`@Helmi-Megdiche`), testing. Built on 20 Nov 2026 from `main` at `
 
 | Group | Rows | Status |
 |---|---|---|
-| T | 61 | Covered 44, Partial 9, Not covered 2, Blocked 6 |
-| DR | 36 | Covered 32, Partial 2, Not covered 2 |
+| T | 61 | Covered 45, Partial 9, Not covered 1, Blocked 6 |
+| DR | 36 | Covered 33, Partial 2, Not covered 1 |
 | EX | 17 | Covered 16, Not covered 1 |
 | CC | 4 | Covered 3, Partial 1 |
-| **All** | **118** | **Covered 95, Partial 12, Not covered 5, Blocked 6** |
+| **All** | **118** | **Covered 97, Partial 12, Not covered 3, Blocked 6** |
 
 Before this reading the total was Covered 73, Partial 31, Not covered 6, Blocked 8. On 8 Nov it was Covered 10, Partial 15, Not covered 22, Blocked 71.
 
-What is left, 23 rows:
+What is left, 21 rows:
 
 - Phones and field tests: T01, T02, T13, T16, T21, T27.
 - Staging server: T57, T58, T59, T60, T61, and a real Google token for T07.
 - GOFAST's accountant (VAT and stamp rates): DR34, CC3.
 - Reading by people: T32 (native speakers), T33 (screen reader), T51 (texts and CGV signed).
 - Rules not fully built: DR06 (logistics limited to its own work), T29 (the rows below with no route).
-- L2: T35, DR31, DR36, EX13.
+- L2: DR36, EX13.
 
 ## Status
 
@@ -140,7 +140,7 @@ Web rows follow the plan `docs/superpowers/plans/2026-11-05-prompt-4-umbrella.md
 | T32 | On parcourt le site, le back-office et les applications en arabe et en anglais → Tous les textes sont traduits, le choix de langue est conservé et la mise en page reste correcte (Site) | E2E | P2 | G3 | All | Partial | Web pages in fr, ar, en: `apps/web/e2e/languages.spec.ts` and the public pages. Back-office: `apps/backoffice/e2e/pages.spec.ts` and the screen specs in fr, ar and en for the main screens, the language kept: `navigation.spec.ts` "the user menu changes the language on the same page". Driver app: `apps/driver/e2e/screens.spec.ts` "AL22 language", most screens in fr and ar. Missing: every screen in English (many specs run fr and ar only), and the reading by native speakers of Arabic and English |
 | T33 | On audite l'inscription, la commande et le suivi → Pas de blocage d'accessibilité WCAG 2.1 AA (Qualité) | E2E (a11y) | P2 | G3 | All | Partial | axe-core on every public page and the order-flow and account pages, fr and ar, in the e2e shards on every PR. Text of the colour of its own background is caught too since #504 (axe files it apart). Manual screen-reader check not done |
 | T34 | On compare 20 écrans à la charte → Pas d'écart majeur (Charte graphique) | Manual | P3 | G3 | All | Covered | Twenty screens (11 web, 6 back-office, 3 driver app) set beside their mockups on 23 Dec 2026: `docs/spec/charte-20-ecrans.md`. One major gap found and fixed (#504, D1 white on white, guarded by `apps/web/e2e/recipient-link.spec.ts` "SUI-02 D1: ..."); the content missing from the mockups (first of all the customer name on A19) is listed there. The axe check of the three e2e suites is one file (`packages/config/e2e/axe.ts`); it fails on text in the colour of its background (#506, #515) and reads Arabic text, which axe left out of contrast until #515 (guarded by `apps/web/e2e/axe.spec.ts`). It cannot judge map labels or text axe sees as overlapped. Read by Claude on screenshots; GOFAST has not signed it |
-| T35 | L'utilisateur change d'apparence (L2) → Le choix reste enregistré et les contrastes tiennent dans les deux modes (Charte graphique) | Manual | P3 | Recette de L2 | L2 | Not covered | L2: dark mode not shipped in L1 |
+| T35 | L'utilisateur change d'apparence (L2) → Le choix reste enregistré et les contrastes tiennent dans les deux modes (Charte graphique) | E2E, unit | P3 | Recette de L2 | All | Covered | XC2 (#546, ESP-07). The choice stays (reload, other page, other language) and the page follows the device: `T35 ...` in `apps/web/e2e/theme.spec.ts`, `apps/backoffice/e2e/theme.spec.ts` and, for AL21, `apps/driver/e2e/screens.spec.ts`. Contrasts: `packages/ui/src/styles/contrast.test.ts` (each pair of colours in both modes), and the axe check of the three suites (`packages/config/e2e/axe.ts`) reads every page in light and in dark. Not checked: a real Android phone |
 | T36 | Un commerçant sans contrat validé choisit le règlement sur compte → Le serveur refuse, puis accepte après la validation (R104) | Integration | P2 | G3 | D | Covered | MER1: `apps/api/src/int/orders.api.int.test.ts` "T36 R104 MER1: a merchant on account gets contractRequired, a draft changes nothing, then after approval the same order passes"; the routes: `apps/api/src/int/contracts.int.test.ts` ("T36 R104: ..." create, approve by operations only, second approval ends the first, merchant reads its own company only); unit: `orders.service.test.ts`, `orders.phone.test.ts` (R104 T36). Back-office (MER9): `apps/backoffice/e2e/contracts.spec.ts` "T36 R104 DR15 DR16: ...". Missing: the merchant space screen |
 | T37 | Un client ferme son compte → Son identité disparaît et ses factures restent (R105) | Integration | P2 | G3 | B | Covered | Mock layer: `apps/web/src/lib/data/close-account.test.ts` "erases the identity, marks the account closed, and signs out", "keeps every invoice and credit note text byte for byte (buyerSnapshot, R602)"; `apps/web/e2e/profile.spec.ts` "close the account: sign-in fails, the same phone signs up again and sees nothing old (T37)". Real API (GH-23): `apps/api/src/int/close-account.int.test.ts` "204; the session and a second call answer 401; sign-in by phone and by e-mail fails; a reset sends nothing; sign-up again sees nothing old" and "scans every text, varchar and jsonb column…" (RV-18); the definer: `apps/api/src/int/close-account-db.int.test.ts`. Web on the API (GH-160): the C09 close card calls `DELETE /v1/me` once per confirmation (`apps/web/e2e/profile-api.spec.ts` "GH-160 …": 204, 409 activeOrder, 401, 403, 500, network cut, double click); the unit cases are in `apps/web/src/lib/api/profile.test.ts`. The mock also refuses on an amount due (R105 says nothing of it); the API does not, open question for GOFAST. Full stack (GH-183): `apps/web/e2e-smoke/smoke.spec.ts` SMK-08 (close the account, then sign-in fails): green in CI on `main` (#209, [run](https://github.com/Helmi-Megdiche/GOFAST_Repo/actions/runs/48900065115)). |
 | T38 | Une majoration s'applique → Son nom apparaît avant la validation et le plafond tient (R207) | Unit | P2 | G3 | Prompt 3 | Covered | `packages/domain/src/order/surcharges.test.ts` "T38: an amount %s the ceiling never passes it, for every code" (above, equal, below) and the night cases, decided by the start of the pickup slot (start edge, end edge, across midnight); Real API: `apps/api/src/int/surcharges.int.test.ts` "T38: the quote names each surcharge with its amount and ceiling, and the line is their sum", "T38: a pickup slot at %s (day %s), quoted at noon, pays %s", "T38: a day slot ordered in the middle of the night pays nothing", "T38: day to night adds the night of today and moves only the surcharge line and the total"; e2e `order-funnel-api.spec.ts` "T38 two surcharges are each named with their amount and ceiling (R207)". Amounts and ceilings in tests are fake: GOFAST has not given them |
@@ -253,7 +253,7 @@ Cahier key: V sees, M own data only (404 outside it), – no access.
 | No VAT and stamp rates | DR34, CC3 | The written answer of GOFAST's accountant |
 | Rule not fully built | DR06 (logistics limited to its own work) | The API |
 | No reading by people | T32, T33, T51 | Native speakers of Arabic and English, a screen-reader session, GOFAST for the CGV |
-| L2 | T35, DR31, DR36, EX13, and T29 for those rows | After launch |
+| L2 | DR36, EX13, and T29 for those rows | After launch |
 | Counts are manual | Every count here comes from reading the tests at one commit (RV-09) | Re-read at each update |
 
 ## How to update this file

@@ -163,7 +163,7 @@ export function FileTile<A extends OpenFileAnswer>({
           <img
             src={preview}
             alt={label}
-            className="max-h-[60vh] w-full rounded-md border border-line bg-fill-subtle object-contain"
+            className="max-h-[60vh] w-full rounded-md border border-line bg-white object-contain"
           />
         ) : null}
       </Dialog>

@@ -4,6 +4,7 @@ import { LocaleLayout } from "@/components/locale-layout";
 import { RequireSession } from "@/components/require-session";
 import { Shell } from "@/components/shell";
 import { readStoredLocale } from "@/lib/locale";
+import { AppearanceScreen } from "@/screens/appearance";
 import { CashScreen } from "@/screens/cash";
 import { CashEntryScreen } from "@/screens/cash-entry";
 import { DeliveryCodeScreen } from "@/screens/delivery-code";
@@ -27,7 +28,7 @@ import { SignInScreen } from "@/screens/sign-in";
 /**
  * Routes: / goes to the last chosen language (or fr); everything else lives under /:locale.
  * French slugs in every language, like apps/web (connexion, langue, missions, caisse, profil).
- * Public: connexion (AL01), premiere-connexion (first launch), langue (AL22), not-found. Every other screen is behind RequireSession.
+ * Public: connexion (AL01), premiere-connexion (first launch), langue (AL22), apparence (AL21), not-found. Every other screen is behind RequireSession.
  */
 export function App() {
   return (
@@ -39,6 +40,7 @@ export function App() {
           <Route path="connexion" element={<SignInScreen />} />
           <Route path="premiere-connexion" element={<FirstLaunchScreen />} />
           <Route path="langue" element={<LanguageScreen />} />
+          <Route path="apparence" element={<AppearanceScreen />} />
           {/*
           Dev-only enrolment, with no SMS code (a driver uses premiere-connexion): on in `vite dev` and in a build made with VITE_FG_DEV=1 (the e2e build).
           The condition is written inline on purpose: the bundler folds `import.meta.env` here and drops the screen from a production

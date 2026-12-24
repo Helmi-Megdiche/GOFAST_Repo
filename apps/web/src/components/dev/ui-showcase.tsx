@@ -37,6 +37,7 @@ import {
   Td,
   Textarea,
   Th,
+  ThemeChips,
   Timeline,
   TimelineItem,
   Tr,
@@ -44,6 +45,7 @@ import {
   type IconName,
 } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { DialogDemo } from "./dialog-demo";
 import { FileAttachDemo } from "./file-attach-demo";
 import { CodeInputDemo, GoogleDemo, MapDemo, RadioCardDemo } from "./order-components-demo";
@@ -86,6 +88,11 @@ const SWATCHES = [
   { name: "inverse", className: "bg-inverse" },
   { name: "inverse-deep", className: "bg-inverse-deep" },
   { name: "accent-on-inverse", className: "bg-accent-on-inverse" },
+  { name: "sidebar", className: "bg-sidebar" },
+  { name: "selected", className: "bg-selected" },
+  { name: "solid", className: "bg-solid" },
+  { name: "bar", className: "bg-bar" },
+  { name: "bar-past", className: "bg-bar-past" },
 ] as const;
 
 const STATUS_TONE: Record<(typeof data.orders)[number]["status"], BadgeTone> = {
@@ -97,6 +104,7 @@ const STATUS_TONE: Record<(typeof data.orders)[number]["status"], BadgeTone> = {
 export function UiShowcase() {
   const t = useTranslations("devUi");
   const b = useTranslations("backoffice");
+  const theme = useTranslations("theme");
   const sectionTitle = (key: keyof Messages["devUi"]["sections"]) => t(`sections.${key}`);
   const icons = Object.keys(ICONS) as IconName[];
 
@@ -477,6 +485,18 @@ export function UiShowcase() {
           <Chip aria-pressed="true">{t("more.chipOn")}</Chip>
           <Chip aria-pressed="false">{t("more.chipOff")}</Chip>
         </ChipNav>
+      </Section>
+
+      <Section id="theme" title={theme("title")}>
+        <div className="flex flex-wrap items-center gap-4">
+          <ThemeChips
+            label={theme("title")}
+            labels={{ auto: theme("auto"), light: theme("light"), dark: theme("dark") }}
+          />
+          <span data-inverse className="rounded-xl bg-inverse p-1 text-on-inverse">
+            <ThemeToggle />
+          </span>
+        </div>
       </Section>
 
       <Section id="admin-shell" title={sectionTitle("adminShell")}>

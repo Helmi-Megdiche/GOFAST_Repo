@@ -175,7 +175,7 @@ export function MarkerLayer({
         >
           <span
             aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-full border-2 border-surface bg-inverse text-sm font-bold text-on-inverse outline-2 outline-ink"
+            className="flex size-9 items-center justify-center rounded-full border-2 border-surface bg-ink text-sm font-bold text-surface outline-2 outline-ink"
           >
             <Ltr>{cluster.ids.length}</Ltr>
           </span>

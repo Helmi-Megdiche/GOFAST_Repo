@@ -49,4 +49,16 @@ export { NavGroup } from "./components/nav-group";
 export { Sidebar, type SidebarProps } from "./components/sidebar";
 export { PageHeader } from "./components/page-header";
 export { UserMenu } from "./components/user-menu";
-export { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR } from "./pwa-colors";
+export { ThemeButton, ThemeChips, ThemeSync, useTheme } from "./components/theme";
+export {
+  chooseTheme,
+  THEME_CHOICES,
+  THEME_SCRIPT,
+  THEME_STORAGE_KEY,
+  subscribeTheme,
+  themeMode,
+  watchTheme,
+  type ThemeChoice,
+  type ThemeMode,
+} from "./lib/theme";
+export { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR, PWA_THEME_COLOR_DARK } from "./pwa-colors";

@@ -281,7 +281,11 @@ function Preview({ order }: { order: LabelOrder | undefined }) {
         {t("title")}
       </h2>
       {order ? (
-        <div className="flex w-full max-w-72 flex-col gap-2 rounded-lg border border-ink bg-surface p-4 break-words">
+        <div
+          // Paper: the label is printed black on white in both modes.
+          data-theme="light"
+          className="flex w-full max-w-72 flex-col gap-2 rounded-lg border border-ink bg-surface p-4 break-words text-ink"
+        >
           <div className="border-b border-line pb-2">
             <Logo className="h-7" />
           </div>

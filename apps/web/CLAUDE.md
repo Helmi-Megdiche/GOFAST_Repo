@@ -149,7 +149,8 @@ apps/web/
 - Logical classes only: `ms-* me-* ps-* pe-* start-* end-* text-start text-end`. Never `ml-* mr-* left-* right-*`.
 - No hex values here. Use the token classes (`bg-orange`, `text-ink`, `border-line`...). The Tailwind
   palette is replaced by the GOFAST tokens, so default colors such as `bg-blue-500` do not exist.
-- Dark mode is L2: tokens are ready (`[data-theme="dark"]`), there is no toggle.
+- Dark mode (ESP-07): the button of the header and "Apparence" in the profile (C09). The choice is in `fg.theme` on the device; no component
+  asks which mode is on, except the street map, whose colours are not CSS.
 
 ## Installable app (GH-37, FE-13)
 

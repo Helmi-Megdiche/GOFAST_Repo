@@ -237,6 +237,18 @@
   "languageSwitcher": {
     "label": "Langue"
   },
+  "theme": {
+    "title": "Apparence",
+    "toDark": "Passer en mode sombre",
+    "toLight": "Passer en mode clair",
+    "auto": "Automatique",
+    "light": "Clair",
+    "dark": "Sombre",
+    "autoHint": "Automatique suit le réglage de votre appareil.",
+    "back": "Retour",
+    "autoPhone": "Suit le réglage de votre téléphone",
+    "darkNight": "Moins d'éblouissement quand vous conduisez de nuit"
+  },
   "devUi": {
     "title": "Bibliothèque de composants",
     "intro": "Page de développement. Vérifiez chaque composant de gauche à droite et de droite à gauche.",

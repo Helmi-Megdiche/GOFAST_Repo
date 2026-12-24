@@ -56,7 +56,8 @@ function Proofs({ ticketRef }: { ticketRef: string }) {
                 key={image.id}
                 src={proofImageHref(ticketRef, image.id)}
                 alt={t(image.kind, { number })}
-                className="w-full rounded-md border border-line"
+                /* The pad exports black strokes on nothing: paper stays white in dark mode (ESP-07). */
+                className="w-full rounded-md border border-line bg-white"
               />
             ))}
           </li>

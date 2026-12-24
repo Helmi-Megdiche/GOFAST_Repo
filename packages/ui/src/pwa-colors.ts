@@ -7,5 +7,8 @@
 /** Browser bar and splash accent: `--fg-navy`, the color of the site header. */
 export const PWA_THEME_COLOR = "#2a303c";
 
-/** Splash screen background: `--fg-page`, the page background in light mode (dark mode is L2). */
+/** The same bar in dark mode: the dark `--fg-inverse`. */
+export const PWA_THEME_COLOR_DARK = "#141921";
+
+/** Splash screen background: `--fg-page`, the page background. A manifest has one colour for both modes: the light one. */
 export const PWA_BACKGROUND_COLOR = "#f4f5f7";

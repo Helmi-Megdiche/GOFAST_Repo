@@ -1396,6 +1396,13 @@
    "prs": [541]
   },
   {
+   "id": "XC2",
+   "group": "borest",
+   "title": "Dark mode in the website, the spaces, the back office and the driver app, following the device",
+   "state": "done",
+   "prs": [546]
+  },
+  {
    "id": "RC10",
    "group": "borest",
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
