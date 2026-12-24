@@ -12,6 +12,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
+import { apiKeyHash } from "../merchants/partner/partner-keys.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { customersOptions } from "../customers/wiring.ts";
 import { Keys } from "../auth/crypto.ts";
@@ -66,6 +67,9 @@ export const c = {
   logisticsCookie: "",
   claimsStaffCookie: "",
   cashierCookie: "",
+  /** XA4: an admin of a merchant company, and a live API key of theirs. */
+  merchantCookie: "",
+  partnerKey: "",
   accountantCookie: "",
   adminCookie: "",
   managementCookie: "",
@@ -205,7 +209,12 @@ export function startContractApi(): void {
       cashOptions(deps),
       invoicesOptions(deps),
       paymentsOptions(deps),
-      merchantsOptions(deps),
+      // XA3, XA4: with `imports`, the partner routes; with a key, the webhooks can be created.
+      merchantsOptions({
+        ...deps,
+        imports: { redis, authSecret: deps.authSecret },
+        webhookSecretKey: Buffer.alloc(32, 9),
+      }),
       customersOptions(deps),
       auditOptions(deps),
       alertsOptions(deps),
@@ -306,6 +315,33 @@ export function startContractApi(): void {
       );
       c.adminCookie = await new SessionStore(redis).create(admin, true, "0");
       c.managementCookie = await new SessionStore(redis).create(boss, true, "0");
+    }
+    {
+      const company = (
+        await q("insert into core.companies (legal_name) values ('Boutique Contrat') returning id")
+      ).rows[0].id as string;
+      const merchant = (
+        await q(
+          `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'merchant', 'Commerçant Contrat', '+21620777006', now()) returning id`,
+        )
+      ).rows[0].id as string;
+      await q(
+        "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
+        [company, merchant],
+      );
+      const from = (
+        await q(
+          "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+          [merchant],
+        )
+      ).rows[0].v as string;
+      c.merchantCookie = await new SessionStore(redis).create(merchant, false, from);
+      c.partnerKey = `fg_live_${"c0".repeat(32)}`;
+      await q(
+        `insert into core.api_keys (company_id, created_by, name, mode, key_hash, last4, created_at)
+         values ($1, $2, 'Contrat', 'live', $3, 'c0c0', now())`,
+        [company, merchant, apiKeyHash(c.partnerKey)],
+      );
     }
     await stagingEnrol(testDb.superClient);
     // GH-205: a driver with a phone (the staging command's code), signed in with the bearer, and a Logistique member with the cookie.

@@ -150,7 +150,12 @@ beforeAll(async () => {
     refundsOptions({ db }),
     accountingOptions({ db }),
     reportsOptions({ db }),
-    merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
+    merchantsOptions({
+      db,
+      redis,
+      imports: { redis, authSecret: SECRET },
+      webhookSecretKey: Buffer.alloc(32, 9),
+    }),
     customersOptions({ db, redis, authSecret: SECRET }),
     auditOptions({ db }),
     alertsOptions({ db }),
@@ -942,6 +947,27 @@ const apiKeyState = async (where: string, values: unknown[]) =>
   JSON.stringify(
     (await q(`select id, revoked_at from core.api_keys where ${where} order by id`, values)).rows,
   );
+/** XA4: a webhook of the merchant's company, written by the owner; the cap of 5 is not this file's subject. */
+async function webhook(mode: "live" | "test" = "test") {
+  return (
+    await q(
+      `insert into core.webhooks (id, company_id, mode, url, secret_sealed, created_by, created_at)
+       values ($1, $2, $3, $4, $5, $6, now()) returning id`,
+      [
+        randomUUID(),
+        actors.merchant!.company,
+        mode,
+        `https://boutique.example/${randomUUID()}`,
+        Buffer.alloc(60),
+        actors.merchant!.id,
+      ],
+    )
+  ).rows[0].id as string;
+}
+const webhookState = async () =>
+  JSON.stringify((await q("select id from core.webhooks order by id")).rows);
+/** Under the cap, whatever this file made before. */
+const noWebhooks = () => q("delete from core.webhooks");
 const testOrderState = async () =>
   JSON.stringify((await q("select id from core.partner_test_orders order by id")).rows);
 const partnerBody = () => ({
@@ -1165,6 +1191,62 @@ const DEFS: Record<string, Def> = {
       url: `/v1/partner/orders/${shared.merchantOrder.id}`,
       apiKey: (await apiKey("live")).secret,
     }),
+  },
+  listWebhooks: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/me/webhooks" }) },
+  createWebhook: {
+    success: 201,
+    prepare: async () => {
+      await noWebhooks();
+      return {
+        method: "POST",
+        url: "/v1/me/webhooks",
+        body: { url: "https://boutique.example/matrice", mode: "test" },
+        snapshot: webhookState,
+      };
+    },
+  },
+  deleteWebhook: {
+    success: 204,
+    prepare: async () => {
+      const id = await webhook();
+      return { method: "DELETE", url: `/v1/me/webhooks/${id}`, snapshot: webhookState };
+    },
+  },
+  listPartnerWebhooks: {
+    success: 200,
+    partner: true,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/partner/webhooks",
+      apiKey: (await apiKey()).secret,
+    }),
+  },
+  createPartnerWebhook: {
+    success: 201,
+    partner: true,
+    prepare: async () => {
+      await noWebhooks();
+      return {
+        method: "POST",
+        url: "/v1/partner/webhooks",
+        body: { url: "https://boutique.example/matrice" },
+        apiKey: (await apiKey()).secret,
+        snapshot: webhookState,
+      };
+    },
+  },
+  deletePartnerWebhook: {
+    success: 204,
+    partner: true,
+    prepare: async () => {
+      const id = await webhook();
+      return {
+        method: "DELETE",
+        url: `/v1/partner/webhooks/${id}`,
+        apiKey: (await apiKey()).secret,
+        snapshot: webhookState,
+      };
+    },
   },
   listOrders: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/orders" }) },
   getOrder: {
@@ -3721,7 +3803,10 @@ for (const [operation, { rows }] of mappedOperations()) {
             expect(await prepared.snapshot(), "nothing was written").toBe(before);
           if (want.outcome !== "allow") return;
           const res = await send(undefined, { authorization: `Bearer ${prepared.apiKey}` });
-          expect(res.statusCode, JSON.stringify(res.json())).toBe(def.success);
+          // a 204 has no body to show
+          expect(res.statusCode, def.success === 204 ? operation : JSON.stringify(res.json())).toBe(
+            def.success,
+          );
           if (prepared.snapshot)
             expect(await prepared.snapshot(), "the write happened").not.toBe(before);
         });
