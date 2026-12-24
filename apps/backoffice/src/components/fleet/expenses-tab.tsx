@@ -20,7 +20,6 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import { createFileClient } from "@/lib/claim-files";
 import { dateOnlyToInstant } from "@/lib/dates";
 import { createDocumentKeys, openLibraryDocument } from "@/lib/documents";
@@ -52,6 +51,7 @@ import { ExpenseDialog } from "./expense-dialog";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Km, Litres, Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
 import { ReceiptPicker, useReceipt } from "./receipt";
+import { useAddressFilters } from "./use-address-filters";
 
 type Done = "added" | "addedWithoutReceipt" | "saved" | "removed" | "receiptAdded";
 
@@ -78,9 +78,10 @@ export function ExpensesTab({
   const t = useTranslations("backoffice.fleet.expenses");
   const fleet = useTranslations("backoffice.fleet");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = parseExpenseFilters(new URLSearchParams(params.toString()), role);
+  const [filters, move] = useAddressFilters(
+    parseExpenseFilters(new URLSearchParams(params.toString()), role),
+    expenseSearch,
+  );
   const choices = useVehicleChoices(readsFleet(role));
   const badPeriod = filters.from !== "" && filters.to !== "" && filters.to < filters.from;
   const query = expenseQuery(filters);
@@ -105,7 +106,7 @@ export function ExpensesTab({
   };
   const go = (next: ExpenseFilters, how: "push" | "replace" = "push") => {
     setDone(null);
-    router[how](`${pathname}?${expenseSearch(next)}`, { scroll: false });
+    move(next, how);
   };
   const closeForm = () => {
     setEditing(null);
