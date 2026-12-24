@@ -223,15 +223,20 @@ export function AddDocumentDialog({
 }
 
 /** The browser's own file control speaks its own language: ours is a button over a real input kept off screen. */
-function FilePicker({
+export function FilePicker({
   inputRef,
   file,
   error,
+  label,
+  required = true,
   onPick,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   file: File | null;
   error: string | null;
+  /** The name of the field, "Fichier" when not given. */
+  label?: string;
+  required?: boolean;
   onPick: (file: File) => void;
 }) {
   const t = useTranslations("backoffice.documents.form");
@@ -242,10 +247,16 @@ function FilePicker({
       className="flex min-w-0 flex-col gap-1.5"
     >
       <span id="document-file-label" className="text-xs font-medium text-ink">
-        {t("file")} <span className="sr-only">{t("requiredLabel")}</span>
-        <span aria-hidden="true" className="ms-0.5 text-danger">
-          *
-        </span>
+        {label ?? t("file")}
+        {required ? (
+          <>
+            {" "}
+            <span className="sr-only">{t("requiredLabel")}</span>
+            <span aria-hidden="true" className="ms-0.5 text-danger">
+              *
+            </span>
+          </>
+        ) : null}
       </span>
       <input
         ref={inputRef}

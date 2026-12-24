@@ -1,5 +1,6 @@
 import {
   DOCUMENT_ROLES,
+  EXPENSE_READERS,
   hasAccess,
   type BackofficeRole,
   type DocumentRole,
@@ -162,8 +163,14 @@ export const isShellRole = (role: unknown): role is ShellRole =>
 
 const HR_PAGES: readonly string[] = ["documents"];
 
+// GES-07: the expenses of the fleet (A27, tab Dépenses) are also read by the accountant, who has no DR19.
+const readsExpenses = (role: ShellRole, item: NavItem): boolean =>
+  item.slug === "flotte" && (EXPENSE_READERS as readonly string[]).includes(role);
+
 const sees = (role: ShellRole, item: NavItem): boolean =>
-  role === "hr" ? HR_PAGES.includes(item.slug) : hasAccess(role, item.rows);
+  role === "hr"
+    ? HR_PAGES.includes(item.slug)
+    : hasAccess(role, item.rows) || readsExpenses(role, item);
 
 export const canOpen = (role: ShellRole, slug: string): boolean => {
   if (role !== "hr" && PAGES_FOR_ALL.includes(slug)) return true;

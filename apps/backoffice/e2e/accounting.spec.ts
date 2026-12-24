@@ -560,7 +560,12 @@ test("GES-05 open cash is shown, linked to the cash desks and must be accepted",
         next: {
           month: "2026-10",
           ended: true,
-          checks: { open_cash_sessions: 3, undecided_counts: 1, ttn_pending: 0 },
+          checks: {
+            open_cash_sessions: 3,
+            undecided_counts: 1,
+            ttn_pending: 0,
+            expenses_without_receipt: 0,
+          },
         },
       },
     }),
@@ -735,7 +740,12 @@ const OPEN_CASH = {
   next: {
     month: "2026-10",
     ended: true,
-    checks: { open_cash_sessions: 3, undecided_counts: 2, ttn_pending: 2 },
+    checks: {
+      open_cash_sessions: 3,
+      undecided_counts: 2,
+      ttn_pending: 2,
+      expenses_without_receipt: 3,
+    },
   },
 };
 const SHOTS = process.env.SHOTS_DIR ?? "test-results/shots";

@@ -5,6 +5,8 @@ get:
     XA10 (GES-05, DR02). Up to which day the books are closed, the next month to close with what is still open in it ("Avant la clôture"), and the last 24
     closings, newest first, with those that were reopened. While a month is closed, no record dated in it can be written:
     `createPayment`, `createRefund` and `transferCodPayout` answer 422 `monthClosed` on their day, `createCodPayout` 409 `monthClosed`.
+    GES-07: `createFleetExpense` and `updateFleetExpense` answer 422 `monthClosed`, `removeFleetExpense` and the removal of a receipt
+    (`removeDocument`) 409 `monthClosed`; a receipt can still be added.
   tags: [invoices]
   x-roles: [management, operations, accountant, admin]
   x-replay: none

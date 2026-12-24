@@ -5905,12 +5905,129 @@ describe("GES-03 R302: the vehicles (screen A27)", () => {
     expect([...(schemas.Vehicle?.required as string[])].sort()).toEqual(
       Object.keys(props("Vehicle")).sort(),
     );
-    expect(schemas.VehicleList?.required).toEqual(["items", "next_cursor", "renewals_total"]);
+    expect(schemas.VehicleList?.required).toEqual([
+      "items",
+      "next_cursor",
+      "renewals_total",
+      "maintenance_total",
+    ]);
     expect(schemas.VehicleCreate?.required).toEqual(["kind", "plate"]);
     expect(schemas.VehicleChange?.minProperties).toBe(1);
     expect(Object.keys(props("VehicleChange")).sort()).toEqual(
       [...Object.keys(props("VehicleCreate")), "in_service"].sort(),
     );
     expect(schemas.VehiclePaper?.enum).toEqual(["insurance", "inspection"]);
+  });
+});
+
+describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR19, DR31)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const fleet = ["admin", "logistics", "management", "operations"];
+  const expenses = ["accountant", ...fleet].sort();
+  const writers = ["admin", "logistics"];
+  const ROUTES = [
+    ["listVehicleMileage", "GET", "/v1/vehicles/{id}/mileage", fleet, "none"],
+    ["addVehicleMileage", "POST", "/v1/vehicles/{id}/mileage", writers, "key"],
+    ["removeVehicleMileage", "DELETE", "/v1/vehicles/{id}/mileage/{reading_id}", writers, "state"],
+    ["listVehicleMaintenance", "GET", "/v1/vehicle-maintenance", fleet, "none"],
+    ["createVehicleMaintenance", "POST", "/v1/vehicle-maintenance", writers, "key"],
+    ["updateVehicleMaintenance", "PATCH", "/v1/vehicle-maintenance/{id}", writers, "state"],
+    ["removeVehicleMaintenance", "DELETE", "/v1/vehicle-maintenance/{id}", writers, "state"],
+    ["listEquipment", "GET", "/v1/equipment", fleet, "none"],
+    ["createEquipment", "POST", "/v1/equipment", writers, "key"],
+    ["updateEquipment", "PATCH", "/v1/equipment/{id}", writers, "state"],
+    ["listFleetExpenses", "GET", "/v1/fleet-expenses", expenses, "none"],
+    ["createFleetExpense", "POST", "/v1/fleet-expenses", writers, "key"],
+    ["getFleetExpense", "GET", "/v1/fleet-expenses/{id}", expenses, "none"],
+    ["updateFleetExpense", "PATCH", "/v1/fleet-expenses/{id}", writers, "state"],
+    ["removeFleetExpense", "DELETE", "/v1/fleet-expenses/{id}", writers, "state"],
+  ] as const;
+
+  it.each(ROUTES)("GES-07: %s %s %s", (id, method, path, roles, replay) => {
+    expect([op(id).method, op(id).path]).toEqual([method, path]);
+    expect(rolesOf(id)).toEqual(roles);
+    expect([op(id).op["x-replay"], op(id).op["x-cahier"]]).toEqual([replay, "addition"]);
+    expect(String(op(id).op.description)).toContain("GES-07");
+    if (method === "DELETE") expect(Object.keys(op(id).op.responses as Json)).toContain("204");
+  });
+
+  it("GES-07: every request is a closed object, a change takes at least one field, every text has a cap", () => {
+    for (const name of [
+      "MileageReadingCreate",
+      "MaintenanceCreate",
+      "MaintenanceChange",
+      "EquipmentCreate",
+      "EquipmentChange",
+      "FleetExpenseCreate",
+      "FleetExpenseChange",
+    ])
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    for (const name of ["MaintenanceChange", "EquipmentChange", "FleetExpenseChange"])
+      expect(schemas[name]?.minProperties, name).toBe(1);
+    expect(schemas.MaintenanceWork).toMatchObject({ minLength: 1, maxLength: 120 });
+    expect(schemas.FleetNote).toMatchObject({ maxLength: 500 });
+    expect(schemas.EquipmentName).toMatchObject({ minLength: 1, maxLength: 80 });
+    expect(schemas.EquipmentReference).toMatchObject({ minLength: 1, maxLength: 60 });
+    expect(schemas.ExpenseSupplier).toMatchObject({ minLength: 1, maxLength: 80 });
+    expect(schemas.OdometerKm).toMatchObject({ type: "integer", minimum: 0, maximum: 2_000_000 });
+  });
+
+  it("GES-07: the enums, and amounts in millimes, fuel in millilitres, days as dates", () => {
+    expect(schemas.FleetExpenseCategory?.enum).toEqual([
+      "fuel",
+      "maintenance",
+      "insurance",
+      "inspection",
+      "equipment",
+      "other",
+    ]);
+    expect(schemas.EquipmentCondition?.enum).toEqual(["good", "toRepair", "lost", "retired"]);
+    expect(schemas.MaintenanceState?.enum).toEqual(["planned", "soon", "overdue", "done"]);
+    expect(schemas.MileageReadingSource?.enum).toEqual(["typed", "expense", "maintenance"]);
+    for (const name of ["FleetExpense", "FleetExpenseCreate", "FleetExpenseChange"]) {
+      expect(props(name).amount_millimes, name).toMatchObject({
+        minimum: 1,
+        maximum: 100_000_000_000,
+      });
+      expect(JSON.stringify(props(name).spent_on), name).toContain('"format":"date"');
+      expect(JSON.stringify(props(name).fuel_ml), name).toContain("FuelMillilitres");
+    }
+    expect(schemas.FuelMillilitres).toMatchObject({ type: "integer", minimum: 1 });
+  });
+
+  it("GES-07: the vehicle carries its mileage and next maintenance, the list their total, the month its receipts", () => {
+    for (const key of ["mileage_km", "mileage_on", "next_maintenance"])
+      expect(schemas.Vehicle?.required).toContain(key);
+    expect(schemas.AccountingMonthChecks?.required).toContain("expenses_without_receipt");
+    expect(schemas.FleetExpenseList?.required).toEqual([
+      "items",
+      "next_cursor",
+      "total_millimes",
+      "count",
+    ]);
+  });
+
+  it("GES-07: the receipt is a document of the library, linked to an expense", () => {
+    expect(schemas.DocumentKind?.enum).toContain("expense_receipt");
+    expect(schemas.DocumentUploadKind?.enum).toContain("expense_receipt");
+    expect(schemas.DocumentLinkType?.enum).toContain("expense");
+    for (const id of ["listDocuments", "createDocument", "getDocumentFile", "listDocumentLinks"])
+      expect(String(op(id).op.description), id).toContain("expense_receipt");
+    expect(Object.keys(op("removeDocument").op.responses as Json)).toContain("409");
+    expect(String(op("removeDocument").op.description)).toContain("monthClosed");
+  });
+
+  it("GES-07: the refusals are named", () => {
+    const text = (id: string) => String(op(id).op.description);
+    for (const id of ["addVehicleMileage", "createVehicleMaintenance", "createFleetExpense"])
+      for (const reason of ["mileageBelowEarlier", "mileageAboveLater", "futureDate"])
+        expect(text(id), `${id} ${reason}`).toContain(reason);
+    for (const reason of ["referenceTaken", "notUsable", "driverNotFound", "vehicleNotFound"])
+      expect(text("createEquipment"), reason).toContain(reason);
+    expect(text("updateEquipment")).toContain("outOfService");
+    for (const id of ["createFleetExpense", "updateFleetExpense", "removeFleetExpense"])
+      expect(text(id), id).toContain("monthClosed");
   });
 });

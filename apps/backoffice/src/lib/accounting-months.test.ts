@@ -19,7 +19,13 @@ import {
 const next = (over: Partial<NextMonth["checks"]> = {}, ended = true): NextMonth => ({
   month: "2026-10",
   ended,
-  checks: { open_cash_sessions: 0, undecided_counts: 0, ttn_pending: 0, ...over },
+  checks: {
+    open_cash_sessions: 0,
+    undecided_counts: 0,
+    ttn_pending: 0,
+    expenses_without_receipt: 0,
+    ...over,
+  },
 });
 const closing = (month: string, reopened = false): Closing => ({
   month,

@@ -233,6 +233,22 @@ paths:
     $ref: paths/vehicles.yaml
   /v1/vehicles/{id}:
     $ref: paths/vehicle.yaml
+  /v1/vehicles/{id}/mileage:
+    $ref: paths/vehicle-mileage.yaml
+  /v1/vehicles/{id}/mileage/{reading_id}:
+    $ref: paths/vehicle-mileage-reading.yaml
+  /v1/vehicle-maintenance:
+    $ref: paths/vehicle-maintenance.yaml
+  /v1/vehicle-maintenance/{id}:
+    $ref: paths/vehicle-maintenance-item.yaml
+  /v1/equipment:
+    $ref: paths/equipment.yaml
+  /v1/equipment/{id}:
+    $ref: paths/equipment-item.yaml
+  /v1/fleet-expenses:
+    $ref: paths/fleet-expenses.yaml
+  /v1/fleet-expenses/{id}:
+    $ref: paths/fleet-expense.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
   /v1/drivers/{id}/ratings:
