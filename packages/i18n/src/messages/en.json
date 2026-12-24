@@ -9050,7 +9050,8 @@
     "create": {
       "title": "Create an order",
       "text": "The 201 answer gives the tracking number, the price and the parcels. Amounts are in millimes (48500 = 48.500 TND). Times are in UTC.",
-      "note": "Replace the dates of the example with an upcoming slot."
+      "note": "Replace the dates of the example with an upcoming slot.",
+      "fees": "The answer also gives <code>surcharges</code>, the surcharges inside the price with their ceiling, and <code>announced_fees</code>, the fees that may be added later: a new delivery attempt, a return, a pickup made impossible. Create the order with a test key first to see them before a real order."
     },
     "fields": {
       "title": "The fields",
@@ -9075,7 +9076,10 @@
       "phone": "Tunisian number: <code>+216</code> then 8 digits.",
       "recipientAddress": "Delivery address.",
       "instructions": "Instructions for the driver.",
-      "acceptedTotal": "Expected price in millimes. If it differs, no order is created (<code>quoteChanged</code>)."
+      "acceptedTotal": "Expected price in millimes. If it differs, no order is created (<code>quoteChanged</code>).",
+      "acceptedRetryFee": "Expected fee of a new delivery attempt, in millimes, as in <code>announced_fees</code>. If it differs, no order is created (<code>quoteChanged</code>).",
+      "acceptedReturnFee": "Expected fee of a parcel return, with the same rule.",
+      "acceptedTravelFee": "Expected fee of a pickup made impossible, with the same rule."
     },
     "idempotency": {
       "title": "Idempotency-Key",

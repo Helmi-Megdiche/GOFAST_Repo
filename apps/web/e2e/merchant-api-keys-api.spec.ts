@@ -42,6 +42,8 @@ const TEST_ORDER = {
   service: "standard",
   payment_mode: "cashPickup",
   total_millimes: 8000,
+  surcharges: [],
+  announced_fees: { retry_fee_millimes: 0, return_fee_millimes: 5000, travel_fee_millimes: 5000 },
   cod_total_millimes: 0,
   recipient_name: "Amel Ben Salah",
   created_at: "2026-11-03T14:05:00Z",
@@ -257,6 +259,38 @@ test("PRO-07: following a link while the key is shown asks first", async ({ page
   await main(page).getByRole("link", { name: "Retour aux clés" }).click();
   await expect(row(page, "Nouveau site")).toBeVisible();
   await expect(secretField(page)).toHaveCount(0);
+});
+
+test("PRO-07: going back while the key is shown asks first; a refused language link saves nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await open(page);
+  await main(page).getByRole("link", { name: "Documentation" }).click();
+  await main(page).getByRole("link", { name: "Retour aux clés" }).click();
+  await createKey(page, "Nouveau site");
+  await expect(secretField(page)).toHaveValue(SECRET);
+
+  const asked: string[] = [];
+  for (let i = 1; i <= 2; i += 1) {
+    page.once("dialog", (box) => {
+      asked.push(box.message());
+      void box.dismiss();
+    });
+    await page.evaluate(() => window.history.back());
+    await expect.poll(() => asked.length).toBe(i);
+    await expect(secretField(page)).toHaveValue(SECRET);
+    await expect(page).toHaveURL(/\/pro\/api$/);
+  }
+
+  page.once("dialog", (box) => void box.dismiss());
+  await page.locator('a[hreflang="en"], a[lang="en"]').first().click();
+  await expect(secretField(page)).toHaveValue(SECRET);
+
+  page.once("dialog", (box) => void box.accept());
+  await page.evaluate(() => window.history.back());
+  await expect(page).toHaveURL(/\/pro\/api\/documentation$/);
+  expect(api.calls("PATCH", "/v1/me")).toEqual([]);
 });
 
 test("PRO-07: revoke asks first, then the row is dated", async ({ page }) => {

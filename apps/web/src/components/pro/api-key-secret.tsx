@@ -7,7 +7,7 @@ import type { CreatedApiKey } from "@/lib/data/api-keys";
 
 /**
  * The one showing of a new key (PRO-07). The key is a prop held in React state by the parent and
- * written nowhere else. Closing or reloading the tab, or following a link, asks first, so it is not
+ * written nowhere else. Closing or reloading the tab, following a link or going back asks first, so it is not
  * lost by accident.
  */
 export function ApiKeySecret({ created, onDone }: { created: CreatedApiKey; onDone: () => void }) {
@@ -32,10 +32,32 @@ export function ApiKeySecret({ created, onDone }: { created: CreatedApiKey; onDo
       const link = (event.target as Element).closest?.("a[href]");
       const href = link?.getAttribute("href");
       if (!href || href.startsWith("#") || link?.getAttribute("target") === "_blank") return;
-      if (!window.confirm(t("leave"))) event.preventDefault();
+      if (window.confirm(t("leave"))) return;
+      // Stopped too: the language links also save the language in their own handler.
+      event.preventDefault();
+      event.stopPropagation();
     };
     window.addEventListener("click", ask, true);
     return () => window.removeEventListener("click", ask, true);
+  }, [t]);
+
+  // Going back changes page inside the app with no unload and no click. A second history entry of this same page takes the first
+  // step back, so the question comes while the key is still shown.
+  const guarded = useRef(false);
+  useEffect(() => {
+    const guard = () => window.history.pushState(window.history.state, "", window.location.href);
+    if (!guarded.current) {
+      guarded.current = true;
+      guard();
+    }
+    const ask = () => {
+      if (window.confirm(t("leave"))) {
+        window.removeEventListener("popstate", ask);
+        window.history.back();
+      } else guard();
+    };
+    window.addEventListener("popstate", ask);
+    return () => window.removeEventListener("popstate", ask);
   }, [t]);
 
   async function onCopy() {

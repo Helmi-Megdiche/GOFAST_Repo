@@ -25,17 +25,23 @@ export type TestOrdersPort = {
   ): Promise<PartnerOrderList | "badCursor">;
 };
 
+/** What the merchant is told of a price beside its total: the surcharges inside it (R207) and the fees that may follow (R504, R505). */
+export type Announced = Pick<PartnerOrderOut, "surcharges" | "announced_fees">;
+const FEES = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"] as const;
+
 type Deps = {
   /** Who sends the order: `OrderImportsRepo.sender`. */
   senders: { sender(actor: Actor): Promise<Sender | null> };
   orders: Pick<OrdersService, "check" | "create" | "findCreated" | "list" | "get">;
   pricing: Pick<PricingService, "quote" | "listServices">;
   tests: TestOrdersPort;
+  /** Read on real orders of the company, which keep them from their quote; by order id. */
+  announced(actor: Actor, orderIds: string[]): Promise<Map<string, Announced>>;
   now?: () => Date;
 };
 
 /** A real order as the merchant's software reads it. */
-export const partnerOrderOf = (o: OrderOut): PartnerOrderOut => ({
+export const partnerOrderOf = (o: OrderOut, announced: Announced): PartnerOrderOut => ({
   id: o.id,
   test: false,
   tracking_number: o.tracking_number,
@@ -43,6 +49,8 @@ export const partnerOrderOf = (o: OrderOut): PartnerOrderOut => ({
   service: o.service,
   payment_mode: o.payment_mode,
   total_millimes: o.total_millimes,
+  surcharges: announced.surcharges,
+  announced_fees: announced.announced_fees,
   cod_total_millimes: o.cod_total_millimes,
   recipient_name: o.recipient.name,
   created_at: o.created_at,
@@ -130,7 +138,7 @@ export class PartnerOrdersService {
       .digest("hex")}`;
     if (mode === "live") {
       const done = await this.d.orders.findCreated(actor, scope);
-      if (done) return partnerOrderOf(done);
+      if (done) return this.real(actor, done);
     } else {
       const done = await this.d.tests.byScope(actor, scope);
       if (done) return done;
@@ -172,7 +180,7 @@ export class PartnerOrdersService {
         ...(to ? [] : [{ name: "recipient.city", reason: "outOfZone" }]),
       ]);
 
-    const { body: order } = await named(() =>
+    const { body: order, ...announced } = await named(() =>
       priceCompanyOrder(
         this.d.pricing,
         actor,
@@ -204,19 +212,38 @@ export class PartnerOrdersService {
         },
       ),
     );
-    // RV-05: the price the shop expected.
-    if (
-      body.accepted_total_millimes !== undefined &&
-      body.accepted_total_millimes !== order.accepted_total_millimes
-    )
-      throw new ApiError("RULE_REFUSED", [
-        { name: "accepted_total_millimes", reason: "quoteChanged" },
-      ]);
+    // RV-05: every amount that is not the one the shop expected, together.
+    const expected = [
+      ["accepted_total_millimes", order.accepted_total_millimes] as const,
+      ...FEES.map((fee) => [`accepted_${fee}`, announced.fees[fee]] as const),
+    ];
+    const changed = expected.filter(
+      ([name, now]) => body[name] !== undefined && body[name] !== now,
+    );
+    if (changed.length > 0)
+      throw new ApiError(
+        "RULE_REFUSED",
+        changed.map(([name]) => ({ name, reason: "quoteChanged" })),
+      );
 
-    if (mode === "live") return partnerOrderOf(await this.createOnce(actor, order, scope));
+    if (mode === "live") return this.real(actor, await this.createOnce(actor, order, scope));
     await named(() => this.d.orders.check(actor, order));
     const at = this.now();
-    return this.d.tests.record(actor, scope, this.testOrder(body, order, at), at);
+    const told = { surcharges: announced.surcharges, announced_fees: announced.fees };
+    return this.d.tests.record(actor, scope, this.testOrder(body, order, told, at), at);
+  }
+
+  private async realAll(actor: Actor, orders: OrderOut[]): Promise<PartnerOrderOut[]> {
+    if (orders.length === 0) return [];
+    const announced = await this.d.announced(
+      actor,
+      orders.map((o) => o.id),
+    );
+    return orders.map((o) => partnerOrderOf(o, announced.get(o.id)!));
+  }
+
+  private async real(actor: Actor, order: OrderOut): Promise<PartnerOrderOut> {
+    return (await this.realAll(actor, [order]))[0]!;
   }
 
   /** No confirmation e-mail, as in the import (provisional). */
@@ -235,7 +262,12 @@ export class PartnerOrdersService {
     }
   }
 
-  private testOrder(body: PartnerOrderIn, order: OrderCreate, at: Date): PartnerOrderOut {
+  private testOrder(
+    body: PartnerOrderIn,
+    order: OrderCreate,
+    announced: Announced,
+    at: Date,
+  ): PartnerOrderOut {
     const tracking = testTracking();
     const cod = body.parcels.map((p) => p.cod_millimes ?? 0);
     return {
@@ -246,6 +278,7 @@ export class PartnerOrdersService {
       service: body.service,
       payment_mode: body.payment_mode,
       total_millimes: order.accepted_total_millimes,
+      ...announced,
       cod_total_millimes: cod.reduce((sum, c) => sum + c, 0),
       recipient_name: body.recipient.name,
       created_at: at.toISOString(),
@@ -264,7 +297,7 @@ export class PartnerOrdersService {
   async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<PartnerOrderList> {
     if (this.modeOf(actor) === "live") {
       const page = await this.d.orders.list(actor, q);
-      return { items: page.items.map(partnerOrderOf), next_cursor: page.next_cursor };
+      return { items: await this.realAll(actor, page.items), next_cursor: page.next_cursor };
     }
     const page = await this.d.tests.list(actor, q);
     if (page === "badCursor")
@@ -273,7 +306,7 @@ export class PartnerOrdersService {
   }
 
   async get(actor: Actor, id: string): Promise<PartnerOrderOut> {
-    if (this.modeOf(actor) === "live") return partnerOrderOf(await this.d.orders.get(actor, id));
+    if (this.modeOf(actor) === "live") return this.real(actor, await this.d.orders.get(actor, id));
     const order = await this.d.tests.get(actor, id);
     if (!order) throw new ApiError("NOT_FOUND");
     return order;

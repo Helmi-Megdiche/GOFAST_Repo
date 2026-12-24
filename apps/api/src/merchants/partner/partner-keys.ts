@@ -5,8 +5,8 @@ import { ApiError } from "../../http/errors.ts";
 import { type Actor, PartnerKeys } from "../../http/session.ts";
 import { PROVISIONAL } from "../../provisional.ts";
 
-/** The only form of a key. Anything else in the header is a wrong key. */
-const AUTHORIZATION = /^Bearer (fg_(?:live|test)_[0-9a-f]{64})$/;
+/** The only form of a key; the scheme name has no case (RFC 9110). Anything else in the header is a wrong key. */
+const AUTHORIZATION = /^bearer +(fg_(?:live|test)_[0-9a-f]{64})$/i;
 
 /** What the database keeps of a key: a key of 256 random bits needs no salt and no slow hash. */
 export const apiKeyHash = (key: string): string => createHash("sha256").update(key).digest("hex");

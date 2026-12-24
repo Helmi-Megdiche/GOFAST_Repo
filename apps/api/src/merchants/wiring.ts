@@ -93,11 +93,13 @@ export function merchantsOptions(deps: {
           pricing,
           now: deps.now,
         });
+        const partnerOrders = new PartnerOrdersRepo(deps.db);
         const partner = new PartnerOrdersService({
           senders: port,
           orders: service,
           pricing,
-          tests: new PartnerOrdersRepo(deps.db),
+          tests: partnerOrders,
+          announced: (actor, ids) => partnerOrders.announced(actor, ids),
           now: deps.now,
         });
         const partnerKeys = new ApiKeyResolver({

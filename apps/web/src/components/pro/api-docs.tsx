@@ -27,6 +27,9 @@ const FIELDS = [
   ["recipient.city", true, "city"],
   ["recipient.instructions", false, "instructions"],
   ["accepted_total_millimes", false, "acceptedTotal"],
+  ["accepted_retry_fee_millimes", false, "acceptedRetryFee"],
+  ["accepted_return_fee_millimes", false, "acceptedReturnFee"],
+  ["accepted_travel_fee_millimes", false, "acceptedTravelFee"],
 ] as const;
 
 const ERRORS = ["400", "401", "404", "409", "422", "429"] as const;
@@ -97,6 +100,7 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
           <p>{t("create.text")}</p>
           {sample("create")}
           <p className="text-sm text-muted">{t("create.note")}</p>
+          <p>{t.rich("create.fees", { code })}</p>
         </>,
       )}
       {section(

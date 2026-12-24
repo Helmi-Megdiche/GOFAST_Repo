@@ -33,7 +33,7 @@ export type CompanyOrder = {
 };
 
 /**
- * The quote of such an order: the body `createOrder` would get for it, and the fees the quote carries. THE one place: every check and
+ * The quote of such an order: the body `createOrder` would get for it, and the later fees and surcharges the quote carries. THE one place: every check and
  * price after it is `OrdersService`'s, so the import and the partner route cannot drift apart.
  */
 export async function priceCompanyOrder(
@@ -43,7 +43,7 @@ export async function priceCompanyOrder(
   o: CompanyOrder,
   /** R205, R207: the surcharges an import holds for its whole run; left out: those in force. */
   surcharges?: AppliedSurchargeOut[],
-): Promise<{ body: OrderCreate; fees: AnnouncedFees }> {
+): Promise<{ body: OrderCreate; fees: AnnouncedFees; surcharges: AppliedSurchargeOut[] }> {
   const parcels = o.parcels.map((p) => ({ weight_g: p.weightG }));
   const quote = await pricing.quote(
     {
@@ -88,5 +88,5 @@ export async function priceCompanyOrder(
     freight_payer_accepted: false,
     terms_accepted: true,
   };
-  return { body, fees: quote.announced_fees };
+  return { body, fees: quote.announced_fees, surcharges: quote.surcharges ?? [] };
 }

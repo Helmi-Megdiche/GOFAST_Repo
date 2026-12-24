@@ -108,6 +108,17 @@ PartnerOrderCreate:
         Optional (RV-05). The price the shop expects. When the order costs another amount, the answer is 422 `quoteChanged` on this field and no
         order is made. Without it the order takes the price in force, which the answer gives.
       $ref: "common.yaml#/Money"
+    accepted_retry_fee_millimes:
+      description: >-
+        Optional (RV-05, R504). The `retry_fee_millimes` of `announced_fees` the shop expects, as a test key or an earlier order gave it. When it
+        is another amount now, the answer is 422 `quoteChanged` on this field and no order is made.
+      $ref: "common.yaml#/Money"
+    accepted_return_fee_millimes:
+      description: Optional (RV-05, R504). The `return_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`.
+      $ref: "common.yaml#/Money"
+    accepted_travel_fee_millimes:
+      description: Optional (RV-05, R505). The `travel_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`.
+      $ref: "common.yaml#/Money"
 PartnerParcel:
   type: object
   required: [index, barcode, weight_g, status, cod_millimes]
@@ -130,6 +141,8 @@ PartnerOrder:
       service,
       payment_mode,
       total_millimes,
+      surcharges,
+      announced_fees,
       cod_total_millimes,
       recipient_name,
       created_at,
@@ -149,6 +162,14 @@ PartnerOrder:
     service: { $ref: "common.yaml#/ServiceCode" }
     payment_mode: { $ref: "common.yaml#/PaymentMode" }
     total_millimes: { $ref: "common.yaml#/Money" }
+    surcharges:
+      description: R207. Name, amount and ceiling of each surcharge inside `total_millimes`. A test key gives them before a real order.
+      $ref: "surcharge.yaml#/AppliedSurcharges"
+    announced_fees:
+      description: >-
+        R504, R505. The fees that may be added later, never part of `total_millimes`. The order keeps these amounts, whatever the settings become.
+        A test key gives them before a real order.
+      $ref: "quote.yaml#/AnnouncedFees"
     cod_total_millimes: { $ref: "common.yaml#/Money" }
     recipient_name: { type: [string, "null"] }
     created_at: { $ref: "common.yaml#/UtcTimestamp" }

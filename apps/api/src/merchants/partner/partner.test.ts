@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { FastifyRequest } from "fastify";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../http/errors.ts";
@@ -20,6 +21,30 @@ describe("PRO-07 the contract's partnerKey scheme", () => {
   it("PRO-07: marks the three partner routes and no other", () => {
     const marked = [...loadOperations().values()].filter((o) => o.partnerKey);
     expect(marked.map((o) => o.operationId).sort()).toEqual(PARTNER_OPERATIONS);
+  });
+});
+
+describe("RV-07 the limits written in the texts", () => {
+  it.each(["fr", "ar", "en"])("PRO-07: %s gives the values the server applies", (locale) => {
+    const file = new URL(
+      `../../../../../packages/i18n/src/messages/${locale}.json`,
+      import.meta.url,
+    );
+    const { apiDocs, apiKeys } = JSON.parse(readFileSync(file, "utf8"));
+    const numbers = (text: string) =>
+      (text.replace(/<[^>]*>/g, "").match(/\d+/g) ?? []).map(Number);
+    const P = PROVISIONAL;
+    expect(numbers(apiDocs.limits.rate)).toContain(P.partnerRequests.limit);
+    expect(P.partnerRequests.windowMs).toBe(60_000);
+    expect(numbers(apiDocs.limits.wrongKeys)).toEqual(
+      expect.arrayContaining([P.partnerMisses.limit, P.partnerMisses.windowMs / 60_000]),
+    );
+    expect(numbers(apiDocs.limits.keys)).toEqual([P.apiKeysPerCompany]);
+    expect(numbers(apiKeys.tooMany)).toEqual([P.apiKeysPerCompany]);
+    expect(numbers(apiDocs.limits.test)).toEqual([P.testOrderDays]);
+    expect(numbers(apiDocs.modes.test)).toEqual(
+      expect.arrayContaining([P.testOrderDays, P.testOrdersKept]),
+    );
   });
 });
 
@@ -69,10 +94,18 @@ describe("PRO-07 EX13 the key of a partner request", () => {
     const r = resolver();
     await expect(r.subject.resolve(undefined, "ip")).resolves.toBeNull();
     expect(r.limiter.hit).not.toHaveBeenCalled();
-    for (const header of [KEY, `Bearer ${KEY} `, `bearer ${KEY}`, `Bearer ${KEY}0`, "Basic x"])
+    for (const header of [KEY, `Bearer ${KEY} `, `Bearer${KEY}`, `Bearer ${KEY}0`, "Basic x"])
       await expect(r.subject.resolve(header, "ip")).resolves.toBeNull();
     expect(r.port.holderOf).not.toHaveBeenCalled();
     expect(r.limiter.hit).toHaveBeenCalledTimes(5);
+  });
+
+  it("PRO-07: the case of the scheme name does not matter (RFC 9110)", async () => {
+    const r = resolver();
+    await expect(r.subject.resolve(`bearer ${KEY}`, "ip")).resolves.toMatchObject({
+      accountId: "c",
+    });
+    expect(r.port.holderOf).toHaveBeenCalledWith(apiKeyHash(KEY), expect.any(Date));
   });
 
   it("PRO-07: after too many wrong keys, the next wrong one is 429", async () => {
@@ -192,6 +225,8 @@ const service = (create: () => Promise<never>) => {
         ({ zones: [{ id: "z", name: "Alpha", name_ar: "ألفا", name_en: "Alpha" }] }) as never,
     },
     tests: { byScope: vi.fn(), get: vi.fn(), record: vi.fn(), list: vi.fn() },
+    announced: async (_, ids) =>
+      new Map(ids.map((id) => [id, { surcharges: [], announced_fees: {} as never }])),
   });
   return { subject, orders };
 };

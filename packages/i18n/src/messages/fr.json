@@ -9050,7 +9050,8 @@
     "create": {
       "title": "Créer une commande",
       "text": "La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC.",
-      "note": "Les dates de l'exemple sont à remplacer par un créneau à venir."
+      "note": "Les dates de l'exemple sont à remplacer par un créneau à venir.",
+      "fees": "La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande."
     },
     "fields": {
       "title": "Les champs",
@@ -9075,7 +9076,10 @@
       "phone": "Numéro tunisien : <code>+216</code> puis 8 chiffres.",
       "recipientAddress": "Adresse de livraison.",
       "instructions": "Consignes pour le livreur.",
-      "acceptedTotal": "Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>)."
+      "acceptedTotal": "Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>).",
+      "acceptedRetryFee": "Frais attendus d'une nouvelle tentative de livraison, en millimes, comme dans <code>announced_fees</code>. S'ils diffèrent, aucune commande n'est créée (<code>quoteChanged</code>).",
+      "acceptedReturnFee": "Frais attendus du retour d'un colis, avec la même règle.",
+      "acceptedTravelFee": "Frais attendus d'un enlèvement rendu impossible, avec la même règle."
     },
     "idempotency": {
       "title": "Idempotency-Key",

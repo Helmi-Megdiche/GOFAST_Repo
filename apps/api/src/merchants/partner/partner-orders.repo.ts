@@ -4,8 +4,10 @@ import type { Db } from "../../db/index.ts";
 import { TIMED_CURSOR } from "../../http/cursor.ts";
 import type { Actor } from "../../http/session.ts";
 import { definerErrorOf } from "../../orders/orders.repo.ts";
+import { announcedFeesOf } from "../../pricing/pricing.repo.ts";
 import { PROVISIONAL } from "../../provisional.ts";
 import type {
+  Announced,
   PartnerOrderList,
   PartnerOrderOut,
   TestOrdersPort,
@@ -25,6 +27,26 @@ export class PartnerOrdersRepo implements TestOrdersPort {
       tx.execute(sql`select answer from core.partner_test_orders where ${where}`),
     );
     return ((r.rows[0] as Raw | undefined)?.answer as PartnerOrderOut | undefined) ?? null;
+  }
+
+  /** `announced` of the service: what the real orders keep from their quote, read under RLS (the company's own). */
+  async announced(actor: Actor, orderIds: string[]): Promise<Map<string, Announced>> {
+    const r = await this.db.withActor(actor, (tx) =>
+      tx.execute(sql`select id, surcharges, retry_fee_millimes, return_fee_millimes, travel_fee_millimes from core.orders
+         where id in (${sql.join(
+           orderIds.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )})`),
+    );
+    return new Map(
+      (r.rows as Raw[]).map((row) => [
+        row.id as string,
+        {
+          surcharges: row.surcharges as Announced["surcharges"],
+          announced_fees: announcedFeesOf(row),
+        },
+      ]),
+    );
   }
 
   byScope(actor: Actor, scope: string) {

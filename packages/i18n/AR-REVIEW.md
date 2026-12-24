@@ -99,6 +99,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
 | `apiDocs.base.text` | تبدأ كل العناوين هكذا. | Toutes les adresses commencent ainsi. | [ ] |
 | `apiDocs.base.title` | العنوان الأساسي | Adresse de base | [ ] |
+| `apiDocs.create.fees` | يعطي الرد أيضًا <code>surcharges</code>، أي الزيادات المشمولة في السعر مع سقفها، و<code>announced_fees</code>، أي الرسوم التي قد تضاف لاحقًا: محاولة توصيل جديدة، أو إرجاع، أو استلام تعذّر. أنشئ الطلب أولًا بمفتاح تجريبي لتراها قبل طلب حقيقي. | La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande. | [ ] |
 | `apiDocs.create.note` | استبدل تواريخ المثال بموعد قادم. | Les dates de l'exemple sont à remplacer par un créneau à venir. | [ ] |
 | `apiDocs.create.text` | يعطي الرد 201 رقم التتبع والسعر والطرود. المبالغ بالمليم (48500 = 48.500 دينار). الأوقات بالتوقيت العالمي UTC. | La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC. | [ ] |
 | `apiDocs.create.title` | إنشاء طلب | Créer une commande | [ ] |
@@ -112,7 +113,10 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.errors.status` | الحالة | Statut | [ ] |
 | `apiDocs.errors.text` | يعطي الخطأ رمزًا <code>code</code>، و<code>fields</code> تذكر الحقل والسبب. | Une erreur donne un <code>code</code>, et <code>fields</code> avec le champ et la raison. | [ ] |
 | `apiDocs.errors.title` | الأخطاء | Les erreurs | [ ] |
+| `apiDocs.fields.acceptedRetryFee` | الرسوم المتوقعة لمحاولة توصيل جديدة بالمليم، كما في <code>announced_fees</code>. إذا اختلفت، لا يُنشأ أي طلب (<code>quoteChanged</code>). | Frais attendus d'une nouvelle tentative de livraison, en millimes, comme dans <code>announced_fees</code>. S'ils diffèrent, aucune commande n'est créée (<code>quoteChanged</code>). | [ ] |
+| `apiDocs.fields.acceptedReturnFee` | الرسوم المتوقعة لإرجاع طرد، بالقاعدة نفسها. | Frais attendus du retour d'un colis, avec la même règle. | [ ] |
 | `apiDocs.fields.acceptedTotal` | السعر المنتظر بالمليم. إذا اختلف فلن يُنشأ أي طلب (<code>quoteChanged</code>). | Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>). | [ ] |
+| `apiDocs.fields.acceptedTravelFee` | الرسوم المتوقعة لاستلام تعذّر، بالقاعدة نفسها. | Frais attendus d'un enlèvement rendu impossible, avec la même règle. | [ ] |
 | `apiDocs.fields.city` | اسم معتمدية مخدومة بالفرنسية أو العربية أو الإنجليزية. | Nom d'une délégation desservie, en français, arabe ou anglais. | [ ] |
 | `apiDocs.fields.cod` | المبلغ المطلوب تحصيله عند التسليم بالمليم. القيمة الافتراضية 0. | Somme à encaisser à la livraison, en millimes. 0 par défaut. | [ ] |
 | `apiDocs.fields.content` | محتوى الإرسالية، 300 حرف على الأكثر. | Ce que contient l'envoi, 300 caractères au plus. | [ ] |

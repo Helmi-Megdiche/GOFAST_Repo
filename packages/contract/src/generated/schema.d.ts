@@ -8463,6 +8463,8 @@ export interface components {
         };
         /** @description XA3 (PRO-07). An order as the merchant's software reads it. */
         PartnerOrder: {
+            /** @description R504, R505. The fees that may be added later, never part of `total_millimes`. The order keeps these amounts, whatever the settings become. A test key gives them before a real order. */
+            announced_fees: components["schemas"]["AnnouncedFees"];
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The promised time, as in `Order`. Null for a test order. */
@@ -8473,6 +8475,8 @@ export interface components {
             recipient_name: string | null;
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["OrderStatus"];
+            /** @description R207. Name, amount and ceiling of each surcharge inside `total_millimes`. A test key gives them before a real order. */
+            surcharges: components["schemas"]["AppliedSurcharges"];
             /** @description True for an order made with a test key. Nobody picks it up and its status stays `received`. */
             test: boolean;
             total_millimes: components["schemas"]["Money"];
@@ -8481,8 +8485,14 @@ export interface components {
         };
         /** @description XA3 (PRO-07). One order sent by the merchant's own software. The sender is the company, with the verified phone of the person who created the key. There is no quote to ask for first: the server prices the order as `createQuote` does. */
         PartnerOrderCreate: {
+            /** @description Optional (RV-05, R504). The `retry_fee_millimes` of `announced_fees` the shop expects, as a test key or an earlier order gave it. When it is another amount now, the answer is 422 `quoteChanged` on this field and no order is made. */
+            accepted_retry_fee_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05, R504). The `return_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`. */
+            accepted_return_fee_millimes?: components["schemas"]["Money"];
             /** @description Optional (RV-05). The price the shop expects. When the order costs another amount, the answer is 422 `quoteChanged` on this field and no order is made. Without it the order takes the price in force, which the answer gives. */
             accepted_total_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05, R505). The `travel_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`. */
+            accepted_travel_fee_millimes?: components["schemas"]["Money"];
             content: string;
             /** @default false */
             fragile: boolean;

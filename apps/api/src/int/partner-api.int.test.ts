@@ -228,6 +228,7 @@ async function everything(): Promise<Record<string, number>> {
 }
 
 const PARTNER_ORDER_FIELDS = [
+  "announced_fees",
   "cod_total_millimes",
   "created_at",
   "eta_at",
@@ -237,6 +238,7 @@ const PARTNER_ORDER_FIELDS = [
   "recipient_name",
   "service",
   "status",
+  "surcharges",
   "test",
   "total_millimes",
   "tracking_number",
@@ -475,6 +477,67 @@ describe("PRO-07 EX13 a live order", () => {
     const sms = "topic = 'sms.tracking' and payload->>'order_id' = $1";
     expect(await count("core.outbox", sms, [made.id])).toBe(1);
     expect(await count("core.outbox", "topic = 'email.orderConfirmation'")).toBe(0);
+  });
+
+  it("PRO-07 R207 R504 R505: the surcharges and the later fees are told as on the web quote, with a test key first; the order keeps them", async () => {
+    const m = await merchant();
+    const [live, trial] = [await newKey(m, "live"), await newKey(m, "test")];
+    const settings =
+      "retry_fee_millimes, return_fee_millimes, travel_fee_millimes, demand_surcharge_millimes, demand_ceiling_millimes, demand_active";
+    const before = (await q(`select ${settings} from core.pricing_settings`)).rows[0];
+    const set = (values: unknown[]) =>
+      q(
+        `update core.pricing_settings set (${settings}) = ($1::bigint, $2::bigint, $3::bigint, $4::bigint, $5::bigint, $6::boolean)`,
+        values,
+      );
+    const fees = { retry_fee_millimes: 1100, return_fee_millimes: 2200, travel_fee_millimes: 3300 };
+    const surcharges = [{ code: "demand", millimes: 700, ceiling_millimes: 900 }];
+    try {
+      await set([1100, 2200, 3300, 700, 900, true]);
+      const quote = (
+        await web(m, "POST", "/v1/quotes", {
+          service: "standard",
+          parcel_type: "small",
+          parcels: [{ weight_g: 1500 }],
+          departure: { text: "12 Rue de la Boutique Fictive", zone_id: ZONES.alpha },
+          arrival: { text: "1 Rue Test", zone_id: ZONES.bravo },
+          pickup_start_at: SLOT.start_at,
+        })
+      ).json();
+      expect([quote.surcharges, quote.announced_fees]).toEqual([surcharges, fees]);
+      const told = { total_millimes: quote.total_millimes, surcharges, announced_fees: fees };
+
+      const tried = await send(trial.secret);
+      expect(tried.json(), tried.body).toMatchObject(told);
+      const accepted = {
+        accepted_total_millimes: tried.json().total_millimes,
+        accepted_retry_fee_millimes: 1100,
+        accepted_return_fee_millimes: 2200,
+        accepted_travel_fee_millimes: 3300,
+      };
+      const made = await send(live.secret, order(accepted));
+      expect(made.statusCode, made.body).toBe(201);
+      expect(made.json()).toMatchObject(told);
+
+      // the settings move: the order keeps its fees, and an amount the shop no longer expects makes no order
+      await set([1100, 2500, 3600, null, null, false]);
+      for (const url of [`/v1/partner/orders/${made.json().id}`, "/v1/partner/orders"]) {
+        const read = (await partner(live.secret, "GET", url)).json();
+        expect(read.items?.[0] ?? read).toEqual(made.json());
+      }
+      for (const k of [live, trial])
+        expect(problem(await send(k.secret, order(accepted)))).toEqual([
+          422,
+          [
+            "accepted_total_millimes:quoteChanged",
+            "accepted_return_fee_millimes:quoteChanged",
+            "accepted_travel_fee_millimes:quoteChanged",
+          ],
+        ]);
+      expect([await ordersOf(m), await testsOf(m)]).toEqual([1, 1]);
+    } finally {
+      await set(Object.values(before));
+    }
   });
 
   it("PRO-07: COD per parcel, and the grid of the merchant's contract", async () => {
