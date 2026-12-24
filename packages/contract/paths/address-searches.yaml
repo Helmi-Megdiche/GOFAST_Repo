@@ -1,0 +1,28 @@
+post:
+  operationId: createAddressSearch
+  summary: Places that match a typed address
+  description: >-
+    Addition to the cahier. CMD-02: up to 5 places for the text a customer types, best first, from the search server of GOFAST
+    (OpenStreetMap data, ODbL: a screen that shows them shows "© OpenStreetMap contributors"). A POST because the text is personal data and
+    must not be in a URL; it is neither stored nor logged. It is a help and never a condition of an order: when the search server is off or
+    does not answer in time the answer is 200 with `available` false. A place may be out of the served zones (`zone_id` null): only a zone
+    check says whether an address is served (R201). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+  tags: [pricing]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/address-search.yaml#/AddressSearchRequest" }
+  responses:
+    "200":
+      description: The places found. Empty when nothing matches.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/address-search.yaml#/AddressSearch" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

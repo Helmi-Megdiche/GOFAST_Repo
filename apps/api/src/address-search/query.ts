@@ -1,0 +1,137 @@
+/**
+ * CMD-02: what is asked of the search server for a typed address, and how its answers are ordered. Pure. People type more than a
+ * street ("12 rue X, imm. Y, 3e étage, en face de Z") and Photon answers nothing when one word is unknown, so the street is also asked
+ * alone, near the délégation the text names.
+ */
+
+/** A délégation as the search needs it: its names, and a box in degrees. */
+export type SearchZone = {
+  id: string;
+  names: string[];
+  box: { minLng: number; minLat: number; maxLng: number; maxLat: number };
+};
+export type Ask = { q: string; box?: SearchZone["box"] };
+export type Candidate = { name: string; street?: string; area: string; zoneId: string | null };
+
+export const isArabic = (text: string): boolean => /\p{Script=Arabic}/u.test(text);
+
+/** Lower case, no accents, one form for the Arabic letters people swap, single spaces. */
+export function fold(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, "")
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+const WAY = /(?:^|[\s\d])(rue|avenue|ave|av|route|rte|boulevard|bvd|bd|impasse|place|street|road|شارع|نهج|طريق|ساحة|زنقة)(?=[\s.])/iu;
+/** From here on the text says where the door is, not which street. */
+const DOOR =
+  /(?:^|\s)(?:imm(?:euble)?|r[ée]s(?:idence)?|bloc|app(?:t|artement)?|[ée]tage|magasin|local|bureau|lot|n[°o]|km|en face|face|pr[èe]s|[aà] c[oô]t[ée]|derri[èe]re|devant|proche|next to|near|behind|floor|عمارة|طابق|شقة|إقامة|اقامة|قرب|بجانب|أمام|امام|مقابل|خلف|وراء)(?=[\s.\d]|$).*$/iu;
+const GENERIC = new Set(
+  "rue avenue ave av route rte boulevard bvd bd impasse place street road de du des la le les l d el al cite the of شارع نهج طريق ساحه زنقه حي".split(
+    " ",
+  ),
+);
+const SHORT: [RegExp, string][] = [
+  [/^ave?\.?(?=\s)\s*/iu, "avenue "],
+  [/^b(?:v)?d\.?(?=\s)\s*/iu, "boulevard "],
+  [/^rte\.?(?=\s)\s*/iu, "route "],
+];
+
+const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
+
+/** The street (or the quarter, or the place) in a typed address, without door number, building and directions. */
+export function mainPart(text: string): string {
+  const parts = text
+    .replace(/\([^)]*\)?/gu, ",")
+    .split(/[,،;\n]|\s[-–/]\s/u)
+    .map(clean)
+    .filter(Boolean);
+  const part = parts.find((candidate) => WAY.test(`${candidate} `)) ?? parts[0] ?? "";
+  const at = WAY.exec(`${part} `);
+  let main = at ? part.slice(at.index).replace(/^[\s\d]+/u, "") : part;
+  main = clean(main.replace(DOOR, "")) || main;
+  for (const [short, long] of SHORT) main = main.replace(short, long);
+  // "شارع X 32" and "rue X 12": a door number. "Rue 8603" and "El Menzah 6" keep theirs.
+  if (at && words(main.replace(/\d+$/u, "")).length > 0) main = main.replace(/\s+\d{1,3}$/u, "");
+  return main;
+}
+
+/** The délégation a text names, the longest name first. */
+export function namedZone<Z extends SearchZone>(text: string, zones: Z[]): Z | null {
+  const whole = ` ${fold(text)} `;
+  let best: { zone: Z; length: number } | null = null;
+  for (const zone of zones)
+    for (const name of zone.names) {
+      const folded = fold(name);
+      if (folded.length > (best?.length ?? 2) && whole.includes(` ${folded} `))
+        best = { zone, length: folded.length };
+    }
+  return best?.zone ?? null;
+}
+
+const words = (text: string) => fold(text).split(" ").filter((word) => word && !GENERIC.has(word));
+
+/** The main part without the name of its délégation, unless nothing is left ("avenue de Carthage"). */
+function withoutZone(main: string, zone: SearchZone): string {
+  for (const name of [...zone.names].sort((a, b) => b.length - a.length)) {
+    const tail = main.length - name.length;
+    if (tail > 0 && fold(main.slice(tail)) === fold(name)) {
+      const rest = clean(main.slice(0, tail));
+      if (words(rest).length > 0) return rest;
+    }
+  }
+  return main;
+}
+
+/** At most three questions: the text as typed, its street in the named délégation, its street anywhere. */
+export function asks(text: string, zones: SearchZone[]): Ask[] {
+  const typed = clean(text);
+  const main = mainPart(text);
+  const zone = namedZone(text, zones);
+  const list: Ask[] = [{ q: typed }];
+  if (zone) list.push({ q: withoutZone(main, zone), box: zone.box });
+  if (fold(main) !== fold(typed)) list.push({ q: main });
+  return list;
+}
+
+/** Best first: the words of the street found in the name, then the named délégation, then the search server's own order. */
+export function rank<C extends Candidate>(text: string, zones: SearchZone[], lists: C[][]): C[] {
+  const zone = namedZone(text, zones);
+  const main = mainPart(text);
+  const wanted = words(zone ? withoutZone(main, zone) : main);
+  const score = (candidate: C, place: number) => {
+    const named = `${candidate.name} ${candidate.street ?? ""}`;
+    const have = words(`${named} ${candidate.area}`);
+    const found = wanted.filter((word) => have.some((other) => other.startsWith(word))).length;
+    // A name known only in the other script cannot be compared: half, the search server did match it.
+    const same = isArabic(named) === isArabic(main);
+    return (
+      (wanted.length ? Math.max(found / wanted.length, same ? 0 : 0.5) : 0) +
+      (zone && candidate.zoneId === zone.id ? 0.5 : 0) +
+      (candidate.zoneId ? 0.1 : 0) -
+      place * 0.02
+    );
+  };
+  return lists
+    .flatMap((list) => list.map((candidate, place) => ({ candidate, score: score(candidate, place) })))
+    .sort((a, b) => b.score - a.score)
+    .map(({ candidate }) => candidate);
+}
+
+/** What the field becomes: the text as typed when it says more than a street, else the place with the door number. */
+export function pickedText(typed: string, name: string): string {
+  const text = clean(typed);
+  const main = mainPart(text);
+  const rest = fold(text).replace(fold(main), " ").trim();
+  if (rest && !/^\d{1,4}( (bis|ter|[a-d]))?$/u.test(rest)) return text;
+  if (!rest) return name;
+  const number = clean(text).match(/^\s*(\d{1,4}(?:\s*(?:bis|ter|[a-d])\b)?)/iu)?.[1];
+  return number ? `${number} ${name}` : `${name} ${rest}`;
+}

@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/address-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Places that match a typed address
+         * @description Addition to the cahier. CMD-02: up to 5 places for the text a customer types, best first, from the search server of GOFAST (OpenStreetMap data, ODbL: a screen that shows them shows "© OpenStreetMap contributors"). A POST because the text is personal data and must not be in a URL; it is neither stored nor logged. It is a help and never a condition of an order: when the search server is off or does not answer in time the answer is 200 with `available` false. A place may be out of the served zones (`zone_id` null): only a zone check says whether an address is served (R201). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+         */
+        post: operations["createAddressSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/alerts": {
         parameters: {
             query?: never;
@@ -3820,6 +3840,25 @@ export interface components {
             text: string;
             /** @description The délégation picked from the list (`zones` of the catalog). Optional. */
             zone_id?: components["schemas"]["ResourceId"];
+        };
+        AddressSearch: {
+            /** @description False when the search server is off or did not answer. The form then works as without a search. */
+            available: boolean;
+            suggestions: components["schemas"]["AddressSuggestion"][];
+        };
+        AddressSearchRequest: {
+            text: string;
+        };
+        AddressSuggestion: {
+            /** @description The quarter and town of the map, to tell two streets of the same name apart. May be empty. */
+            area: string;
+            /** @description The street, quarter or place, in the script the customer typed when the map has it. */
+            name: string;
+            pin: components["schemas"]["Pin"];
+            /** @description What the address field becomes when this place is picked. The door number and the details already typed are kept. */
+            text: string;
+            /** @description The served délégation around the pin, null outside every zone. */
+            zone_id: components["schemas"]["ResourceId"] | null;
         };
         /** @description LIV-07, R401. A driver's request for an agent to validate the delivery of a parcel by phone, as the driver sees it (`POST /v1/parcels/{id}/validation-requests`). No staff name. */
         AgentValidation: {
@@ -8915,6 +8954,33 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createAddressSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description The places found. Empty when nothing matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressSearch"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
