@@ -17,6 +17,8 @@ export type OrderRatingView = {
   state: "notDelivered" | "open" | "rated" | "closed";
   openUntilUtc: string | null;
   ratedBy: "customer" | "recipient" | null;
+  /** AC15: the first name of the driver while it can be rated; null otherwise, or when they have none. */
+  driverFirstName: string | null;
   /** What the customer gave; null when nobody rated, or when the recipient did. */
   rating: { stars: number; tags: RatingTag[]; comment: string; ratedAtUtc: string } | null;
 };
@@ -33,6 +35,8 @@ export type RecipientRatingView = { state: "open" | "rated"; stars: number | nul
 export const RATINGS = "fg.mock.ratings";
 /** PROVISIONAL (cahier silent): the delay to rate after the order ends. */
 export const RATING_DAYS = 30;
+/** The mock orders carry no driver: the first name of the mockup, for every order. */
+const MOCK_DRIVER = "Sami";
 
 /** Row of fg.mock.ratings, keyed by the order code. */
 export type RatingRow = {
@@ -78,14 +82,20 @@ export function orderRatingView(
       state: "rated",
       openUntilUtc: null,
       ratedBy: row.by,
+      driverFirstName: null,
       rating: row.by === "customer" ? { stars, tags, comment, ratedAtUtc } : null,
     };
   }
   const ended = deliveredAt(order);
-  const none = { openUntilUtc: null, ratedBy: null, rating: null };
+  const none = { openUntilUtc: null, ratedBy: null, driverFirstName: null, rating: null };
   if (ended === null) return { state: "notDelivered", ...none };
   if (closesAt(ended) <= now) return { state: "closed", ...none };
-  return { state: "open", ...none, openUntilUtc: new Date(closesAt(ended)).toISOString() };
+  return {
+    state: "open",
+    ...none,
+    openUntilUtc: new Date(closesAt(ended)).toISOString(),
+    driverFirstName: MOCK_DRIVER,
+  };
 }
 
 /** The mock of the link's `rating`: the stars only when the recipient gave them. */

@@ -385,7 +385,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.driver_zones": { app: ["DELETE", "INSERT", "SELECT"], ro: "none", rls: true },
   // GES-03 (0142): the vehicles. No right for the app or the read-only login: the definers read and write.
   "core.vehicles": { app: [], ro: "none", rls: true },
-  // GES-07 (0147): mileage, maintenance, equipment and expenses of the fleet. The definers of fastgo_driver_writer read and write.
+  // GES-07 (0149): mileage, maintenance, equipment and expenses of the fleet. The definers of fastgo_driver_writer read and write.
   "core.vehicle_mileage": { app: [], ro: "none", rls: true },
   "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
   "core.equipment": { app: [], ro: "none", rls: true },
@@ -846,7 +846,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
     c: { INSERT: ["application_id", "created_at", "file_id", "kind", "turn"] },
   },
   "core.outbox": { c: { INSERT: ["payload", "topic"] } },
-  // GES-07 (0147): the fleet, and the receipts listed with an expense.
+  // GES-07 (0149): the fleet, and the receipts listed with an expense.
   "core.vehicle_mileage": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["removed_at", "removed_by"] },
@@ -1253,7 +1253,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "driver_id",
-        "expense_id", // GES-07 (0147)
+        "expense_id", // GES-07 (0149)
         "expires_on",
         "file_id",
         "id",
@@ -1268,7 +1268,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "driver_id",
-        "expense_id", // GES-07 (0147)
+        "expense_id", // GES-07 (0149)
         "expires_on",
         "file_id",
         "id",
@@ -1529,6 +1529,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       // SUI-03 (0057): sms_slot_payload reads the language of the sender's account
       SELECT: [
         "email", // CLX1 (0082): email_order_payload, the address of the confirmation e-mail
+        "first_name", // 0147: the driver, on the rating card (AC15)
         "full_name",
         "id",
         "kind",
@@ -1661,7 +1662,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.driver_profiles": { t: ["SELECT"] },
   // GES-03 (0142): R302 reads the vehicle of the driver. The UPDATE right is for FOR SHARE; the policy refuses every change.
   "core.vehicles": { t: ["SELECT"], c: { UPDATE: ["retired_at"] } },
-  // GES-07 (0147): the receipt of an expense; FOR SHARE needs the UPDATE right.
+  // GES-07 (0149): the receipt of an expense; FOR SHARE needs the UPDATE right.
   "gestion.fleet_expenses": {
     c: {
       SELECT: ["id", "removed_at", "spent_on", "supplier", "vehicle_id"],
@@ -2063,7 +2064,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { UPDATE: ["reopen_reason", "reopened_at", "reopened_by"] },
   },
   "gestion.accounting_closing_balances": { t: ["INSERT", "SELECT"] },
-  // GES-07 (0147): the closing counts the expenses with no receipt.
+  // GES-07 (0149): the closing counts the expenses with no receipt.
   "gestion.fleet_expenses": { c: { SELECT: ["id", "removed_at", "spent_on"] } },
   "core.documents": { c: { SELECT: ["expense_id", "removed_at"] } },
   "gestion.audit_events": {

@@ -19,18 +19,21 @@ type Rating = components["schemas"]["OrderRating"];
 const open: Rating = {
   state: "open",
   open_until: "2026-12-10T10:00:00Z",
+  driver_first_name: "Sami",
   rated_by: null,
   rating: null,
 };
 const rated: Rating = {
   state: "rated",
   open_until: null,
+  driver_first_name: null,
   rated_by: "customer",
   rating: { stars: 4, tags: ["fast"], comment: "Merci", rated_at: "2026-11-11T09:00:00Z" },
 };
 const byRecipient: Rating = {
   state: "rated",
   open_until: null,
+  driver_first_name: null,
   rated_by: "recipient",
   rating: null,
 };
@@ -97,6 +100,7 @@ async function fakeApi(page: Page) {
   const state = {
     rating: () => ({ status: 200, body: open }) as Reply,
     put: () => ({ status: 200, body: rated }) as Reply,
+    order: () => order,
     puts: [] as unknown[],
     reads: 0,
     unexpected: [] as string[],
@@ -120,7 +124,6 @@ async function fakeApi(page: Page) {
   const fixed: Record<string, unknown> = {
     "GET /v1/me": me,
     "GET /v1/orders": { items: [order], next_cursor: null },
-    [`GET /v1/orders/${ID}`]: { ...order, events: [] },
     [`GET /v1/orders/${ID}/proofs`]: { items: [] },
     [`GET /v1/tracking/${CODE}`]: {
       status: "delivered",
@@ -142,7 +145,9 @@ async function fakeApi(page: Page) {
     } else if (key === `PUT ${RATING}`) {
       state.puts.push(request.postDataJSON());
       reply = state.put();
-    } else if (key in fixed) reply = { status: 200, body: fixed[key] };
+    } else if (key === `GET /v1/orders/${ID}`)
+      reply = { status: 200, body: { ...state.order(), events: [] } };
+    else if (key in fixed) reply = { status: 200, body: fixed[key] };
     if (!reply) {
       state.unexpected.push(key);
       return route.fulfill({
@@ -167,6 +172,7 @@ const refusal = (reason: string): Reply => ({
 test("ESP-07 the PUT sends the stars, words and comment, and thanks", async ({ page }) => {
   const api = await fakeApi(page);
   await openOrder(page);
+  await expect(page.getByText("Sami a livré votre colis", { exact: true })).toBeVisible();
   await choose(page);
   await page.getByRole("button", { name: "Rapide" }).click();
   await page.getByRole("textbox", { name: "Commentaire (facultatif)" }).fill("Merci");
@@ -222,6 +228,31 @@ for (const [name, reply] of [
     await expect(page.getByText("Merci pour votre note.")).toBeVisible();
   });
 }
+
+test("ESP-07 AC15 without a first name (closed account) the card still asks, and names nobody", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.rating = () => ({ status: 200, body: { ...open, driver_first_name: null } });
+  await openOrder(page);
+  await expect(page.getByRole("radio")).toHaveCount(5);
+  await expect(page.getByText(/livré votre colis|livré vos colis/)).toHaveCount(0);
+  expect(await axe(page), "axe violations").toEqual([]);
+});
+
+test("ESP-07 AC15 with several parcels the card names the driver without saying they delivered them all", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  const two = {
+    ...order,
+    parcels: [order.parcels[0]!, { ...order.parcels[0]!, id: uuid(22), index: 2, barcode: "BC-2" }],
+  };
+  api.order = () => two;
+  await openOrder(page);
+  await expect(page.getByText("Votre livreur : Sami", { exact: true })).toBeVisible();
+  await expect(page.getByText(/a livré/)).toHaveCount(0);
+});
 
 test("ESP-07 a failed read shows the order and no card", async ({ page }) => {
   const api = await fakeApi(page);

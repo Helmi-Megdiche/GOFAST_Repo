@@ -893,7 +893,7 @@ export const pushSubscriptions = core.table("push_subscriptions", {
   refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
 });
 
-/** GES-07 (0147): the typed mileage readings. The four tables of the fleet are read and written by the definers only. */
+/** GES-07 (0149): the typed mileage readings. The four tables of the fleet are read and written by the definers only. */
 export const vehicleMileage = core.table("vehicle_mileage", {
   id: uuid("id").primaryKey().defaultRandom(),
   vehicleId: uuid("vehicle_id")

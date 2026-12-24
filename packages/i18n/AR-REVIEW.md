@@ -6882,6 +6882,7 @@ native-speaker review before release (CLAUDE.md).
 | `rating.closed` | انتهت مهلة تقييم هذا التوصيل. | Le délai pour noter cette livraison est dépassé. | [ ] |
 | `rating.comment` | تعليق (اختياري) | Commentaire (facultatif) | [ ] |
 | `rating.commentHint` | لا تكتب رقم هاتف أو معلومات شخصية. | N'écrivez pas de numéro de téléphone ni d'informations personnelles. | [ ] |
+| `rating.deliveredBy` | {count, plural, zero {عامل التوصيل: <name></name>} one {تم تسليم طردك عن طريق <name></name>} two {عامل التوصيل: <name></name>} few {عامل التوصيل: <name></name>} many {عامل التوصيل: <name></name>} other {عامل التوصيل: <name></name>}} | {count, plural, one {<name></name> a livré votre colis} other {Votre livreur : <name></name>}} | [ ] |
 | `rating.failed` | تعذّر الإرسال. حاول من جديد. | L'envoi a échoué. Réessayez. | [ ] |
 | `rating.noStar` | اختر تقييمًا من 1 إلى 5 نجوم. | Choisissez une note de 1 à 5 étoiles. | [ ] |
 | `rating.outOf` | {count, plural, zero {# نجمة من 5} one {نجمة واحدة من 5} two {نجمتان من 5} few {# نجوم من 5} many {# نجمة من 5} other {# نجمة من 5}} | {count, plural, one {# étoile sur 5} other {# étoiles sur 5}} | [ ] |

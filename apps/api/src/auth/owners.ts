@@ -174,7 +174,7 @@ const VEHICLES = new Set(["listVehicles", "createVehicle", "getVehicle", "update
 
 /**
  * GES-07 (DR19, DR31): the mileage, maintenance, equipment and expenses of the fleet, resources of the platform. The contract roles say who may
- * call; the definers of 0147 check the STORED role.
+ * call; the definers of 0149 check the STORED role.
  */
 const FLEET = new Set([
   "listVehicleMileage",

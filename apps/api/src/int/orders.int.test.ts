@@ -295,7 +295,7 @@ describe("definer functions", () => {
       "account_is_active", // 0103 (#213): the worker asks before it sends an e-mail code, owned by fastgo_account_writer
       "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "add_driver_application_file", // GH-62 (0121)
-      "add_mileage", // GES-07 (0147)
+      "add_mileage", // GES-07 (0149)
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
       "answer_weight_price", // RA9 (0126): the merchant's answer
@@ -414,7 +414,7 @@ describe("definer functions", () => {
       "drop_push_subscription", // CLX6 (0135): the worker only
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
-      "equipment_rows", // GES-07 (0147)
+      "equipment_rows", // GES-07 (0149)
       "erase_customer_documents", // GES-02 (0133)
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
@@ -424,8 +424,8 @@ describe("definer functions", () => {
       "failed_pickups", // BOR5 (0094)
       "find_customer",
       "finish_file_erasure", // CLX8 (0104): the same
-      "fleet_expense", // GES-07 (0147)
-      "fleet_expense_list", // GES-07 (0147)
+      "fleet_expense", // GES-07 (0149)
+      "fleet_expense_list", // GES-07 (0149)
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
@@ -448,13 +448,13 @@ describe("definer functions", () => {
       "lock_reschedule",
       "login_account",
       "loss_json",
-      "maintenance_due_total", // GES-07 (0147)
-      "maintenance_rows", // GES-07 (0147)
+      "maintenance_due_total", // GES-07 (0149)
+      "maintenance_rows", // GES-07 (0149)
       "make_delivery_codes",
       "map_stop", // BOR1 (0081): internal, one end of a ride
       "mark_phone_verified",
       "mark_signed_up", // R105 GH-214 (0123)
-      "mileage_list", // GES-07 (0147)
+      "mileage_list", // GES-07 (0149)
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
       "mission_cash_recorded_elsewhere", // R607 (0097): owned by fastgo_cash_writer, for the driver reads
@@ -546,10 +546,10 @@ describe("definer functions", () => {
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
       "remove_document", // GES-02 (0133)
       "remove_driver_device",
-      "remove_fleet_expense", // GES-07 (0147)
-      "remove_maintenance", // GES-07 (0147)
+      "remove_fleet_expense", // GES-07 (0149)
+      "remove_maintenance", // GES-07 (0149)
       "remove_member",
-      "remove_mileage", // GES-07 (0147)
+      "remove_mileage", // GES-07 (0149)
       "reopen_claim",
       "reply_claim",
       "reply_claim_staff", // BO-12 (0088)
@@ -581,9 +581,9 @@ describe("definer functions", () => {
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "run_vehicle_paper_alerts", // GES-03 (0142): the worker only
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
-      "save_equipment", // GES-07 (0147)
-      "save_fleet_expense", // GES-07 (0147)
-      "save_maintenance", // GES-07 (0147)
+      "save_equipment", // GES-07 (0149)
+      "save_fleet_expense", // GES-07 (0149)
+      "save_maintenance", // GES-07 (0149)
       "save_push_subscription", // CLX6 (0135)
       "save_vehicle", // GES-03 (0142): owned by fastgo_driver_writer, called by the app
       "session_account",
@@ -633,7 +633,7 @@ describe("definer functions", () => {
       "update_zone", // ADM6 (0084)
       "validate_delivery", // RA2 (0111): an agent validates by phone
       "validate_loss",
-      "vehicle_fleet_facts", // GES-07 (0147)
+      "vehicle_fleet_facts", // GES-07 (0149)
       "vehicle_renewals_total", // GES-03 (0142): the two reads of the fleet, fastgo_driver_writer
       "vehicle_rows",
       "weigh_parcel",
@@ -949,7 +949,7 @@ describe("definer functions", () => {
         "save_vehicle",
         "vehicle_renewals_total",
         "vehicle_rows",
-        // GES-07 (0147): the app calls them all
+        // GES-07 (0149): the app calls them all
         "mileage_list",
         "add_mileage",
         "remove_mileage",
