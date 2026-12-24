@@ -1,0 +1,69 @@
+post:
+  operationId: createPartnerOrder
+  summary: Create an order with an API key
+  description: >-
+    XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes
+    through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules):
+    the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is
+    kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due.
+    Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409
+    KEY_REUSED. The live and the test orders have their own keys.
+    422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the
+    phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and
+    the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`;
+    `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`).
+    401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company
+    (the live and the test keys are counted apart, reads and replays included), and after 20 wrong keys from one address in 15 minutes
+    (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/partner.yaml#/PartnerOrderCreate" }
+  responses:
+    "201":
+      description: The order is created. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/partner.yaml#/PartnerOrder" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+get:
+  operationId: listPartnerOrders
+  summary: List the orders of the company with an API key
+  description: >-
+    XA3 (PRO-07, EX13). Newest first. A `live` key lists every real order of the company, whoever placed it; a `test` key lists the test orders only.
+    Same key, limits and refusals as `createPartnerOrder`.
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: A page of orders.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/partner.yaml#/PartnerOrderList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

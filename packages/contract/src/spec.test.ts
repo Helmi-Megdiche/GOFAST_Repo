@@ -103,6 +103,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   driver: ["driver"],
   "driver on duty": ["driver"],
   "recipient with the link": ["public"], // SUI-02: the token is the only credential
+  "commerçant with api key": ["merchant"], // PRO-07: the key is the credential, checked in the XA3 block
   "any account": ROLES.filter((r) => r !== "public" && r !== "guest"),
 };
 const CAHIER_REPLAY: Record<string, string> = {
@@ -212,6 +213,10 @@ describe("operations", () => {
       } else if (roles.includes("guest")) {
         // #181: the cookie, or none (a guest)
         expect(op.security).toEqual([{ sessionCookie: [] }, {}]);
+      } else if ((op.tags as string[]).includes("partner")) {
+        // PRO-07: the API key alone, never a session
+        expect(roles).toEqual(["merchant"]);
+        expect(op.security).toEqual([{ partnerKey: [] }]);
       } else if (op.security !== undefined) {
         // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
         expect(roles).toContain("driver");
@@ -5806,5 +5811,45 @@ describe("GES-03 R302: the vehicles (screen A27)", () => {
       [...Object.keys(props("VehicleCreate")), "in_service"].sort(),
     );
     expect(schemas.VehiclePaper?.enum).toEqual(["insurance", "inspection"]);
+  });
+});
+
+describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const PARTNER = ["createPartnerOrder", "getPartnerOrder", "listPartnerOrders"];
+  const KEYS = ["createApiKey", "listApiKeys", "listTestOrders", "revokeApiKey"];
+
+  it("the API key opens the /v1/partner routes only, and they accept nothing else", () => {
+    const withKey = operations.filter((o) =>
+      JSON.stringify(o.op.security ?? []).includes("partnerKey"),
+    );
+    expect(withKey.map((o) => o.id).sort()).toEqual(PARTNER);
+    expect(
+      operations
+        .filter((o) => o.path.startsWith("/v1/partner/"))
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(PARTNER);
+    for (const id of PARTNER) expect(Object.keys(op(id).op.responses as Json), id).toContain("429");
+  });
+
+  it("a key is managed by a merchant session, and its creation is not replayed (a stored answer would keep it readable)", () => {
+    for (const id of KEYS) {
+      expect(op(id).op["x-roles"], id).toEqual(["merchant"]);
+      expect(op(id).op.security, id).toBeUndefined();
+    }
+    expect(op("createApiKey").op["x-replay"]).toBe("none");
+    expect(op("createPartnerOrder").op["x-replay"]).toBe("key");
+  });
+
+  it("only the creation answer holds the key", () => {
+    const holders = Object.entries(schemas).filter(([, s]) =>
+      Object.keys((s.properties ?? {}) as Json).includes("secret"),
+    );
+    expect(holders.map(([name]) => name)).toContain("ApiKeyCreated");
+    const listed = Object.keys(schemas.ApiKey?.properties as Json);
+    expect(listed.sort()).toEqual(
+      ["created_at", "id", "last4", "last_used_at", "mode", "name", "revoked_at"].sort(),
+    );
   });
 });
