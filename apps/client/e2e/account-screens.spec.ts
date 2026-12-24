@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fill, h1, text, type Answer } from "./helpers";
+import { fill, h1, refusal, text, type Answer } from "./helpers";
 import {
   accountApi,
   CREDIT_NOTE,
@@ -188,12 +188,39 @@ test("APP-06 ESP-06: a new claim with a camera photo and a PDF", async ({ page }
 
 test("APP-06 ESP-06: a photo that cannot be read says so and is not sent", async ({ page }) => {
   const api = await accountApi(page);
-  await openSignedIn(page, "/compte/reclamations/nouvelle");
+  api.answers["POST /v1/ticket-attachments"] = () =>
+    refusal(400, "badType", "file", "VALIDATION_FAILED");
+  await openSignedIn(page, `/compte/reclamations/nouvelle?commande=${ORDER_CODE}`);
+  await page.getByLabel(t.claims.new.category).selectOption("delay");
+  await page.getByLabel(t.claims.new.message).fill("Le colis est en retard.");
   await main(page)
     .locator("input[data-camera]")
     .setInputFiles({ name: "IMG.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no") });
   await expect(main(page)).toContainText(t.claims.new.errors.fileBadType);
-  expect(api.sent("POST /v1/ticket-attachments")).toEqual([]);
+  await button(page, t.claims.new.submit).click();
+  await expect(main(page)).toContainText(t.claims.new.errors.filesBlocked);
+  expect(api.sent("POST /v1/tickets")).toEqual([]);
+});
+
+test("APP-06 ESP-06: the picture of a claim is handed to the phone, not to a link", async ({
+  page,
+}) => {
+  const api = await accountApi(page);
+  const file = "00000000-0000-4000-8000-000000000901";
+  const claim = api.addClaim(ticket());
+  claim.messages[0]!.attachments = [
+    { id: file, name: "colis.jpg", content_type: "image/jpeg", size_bytes: 1_000 },
+  ];
+  api.answers[`GET /v1/tickets/${claim.ref}/attachments/${file}`] = () => ({
+    status: 200,
+    body: "picture",
+  });
+  await openSignedIn(page, `/compte/reclamations/${claim.ref}`);
+  await page.getByRole("button", { name: /colis\.jpg/ }).click();
+  const save = page.getByRole("dialog").getByRole("button", { name: t.claims.detail.save });
+  const saved = page.waitForEvent("download");
+  await save.click();
+  expect((await saved).suggestedFilename()).toBe("colis.jpg");
 });
 
 test("APP-06 R804: reply to a claim, and reopen a resolved one", async ({ page }) => {

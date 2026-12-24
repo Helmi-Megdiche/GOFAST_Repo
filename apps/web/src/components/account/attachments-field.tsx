@@ -38,7 +38,7 @@ export function AttachmentsField({
   const a = useTranslations("driverApp");
   const app = useAppFrame();
   const camera = useRef<HTMLInputElement>(null);
-  const [photo, setPhoto] = useState<"preparing" | "unreadable" | null>(null);
+  const [photo, setPhoto] = useState<"preparing" | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -56,9 +56,7 @@ export function AttachmentsField({
     ? t("errors.attachmentTooMany", { count: CLAIM_ATTACHMENT_MAX_FILES })
     : firstBad
       ? t("errors.filesBlocked")
-      : photo === "unreadable"
-        ? t("errors.fileBadType")
-        : null;
+      : null;
 
   /** App only: the camera's picture is shrunk before it is queued (the limit is 5 MB). */
   const takePhoto = (file: File | undefined) => {
@@ -68,10 +66,10 @@ export function AttachmentsField({
       app.preparePhoto(file).then((blob) => {
         // Gone meanwhile (left, or signed out): nothing is queued or sent.
         if (!mounted.current) return false;
-        setPhoto(blob ? null : "unreadable");
-        if (!blob) return false;
+        setPhoto(null);
+        // A picture that cannot be read is queued as it is: refused, its row says so and stops the send.
         const name = `photo-${Date.now()}.jpg`;
-        attachments.add([new File([blob], name, { type: "image/jpeg" })]);
+        attachments.add([blob ? new File([blob], name, { type: "image/jpeg" }) : file]);
         return true;
       }),
     );

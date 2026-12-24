@@ -3,7 +3,7 @@ import type { SavedRecipient } from "../data/address-book";
 import { checkZone } from "../data/zones";
 import type { Pin } from "./map-pin";
 import { type ZoneResult } from "@fastgo/domain";
-import { updateDraft, type AddressDraft } from "./draft";
+import { isDraftLocked, loadDraft, updateDraft, type AddressDraft } from "./draft";
 
 /**
  * A saved address used on W11 or W12 (CMD-02). Only its text was saved, so the zone is checked now:
@@ -39,10 +39,12 @@ export const confirmedText = (text: string, zone: ZoneResult | null) => ({
 
 /**
  * "Lui envoyer un colis" (C08): the recipient of the draft is this saved recipient; the sender is
- * untouched. The instructions (a door code) belonged to the person before: they go.
+ * untouched. The instructions (a door code) belonged to the person before: they go. A draft that waits
+ * for an order answer, or for its account, is not touched (R202, GH-143): /commander opens it as it is.
  */
 export async function seedFromSavedRecipient(recipient: SavedRecipient): Promise<void> {
   const address = await addressDraftFromSaved(recipient.address, recipient.landmark, recipient.pin);
+  if (isDraftLocked() || loadDraft()?.pendingSubmit) return;
   updateDraft((draft) => ({
     ...draft,
     recipient: {

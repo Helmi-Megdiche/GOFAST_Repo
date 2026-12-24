@@ -109,7 +109,10 @@ function Book({
   };
   useEffect(() => {
     if (!editing) return;
-    onForm?.(() => setEditing(null));
+    onForm?.(() => {
+      setEditing(null);
+      setTimeout(() => document.getElementById("address-add")?.focus());
+    });
     return () => onForm?.(null);
   }, [editing, onForm]);
 
