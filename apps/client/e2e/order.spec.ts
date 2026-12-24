@@ -38,7 +38,7 @@ const home = (page: Page) => page.getByRole("link", { name: t.notFound.home, exa
 const priceRow = (page: Page, label: string, millimes: number) =>
   expect(bar(page).locator("p").filter({ hasText: label })).toContainText(money(millimes));
 
-test("APP-02 APP-03: a whole order in five screens, the price on each, then one button home", async ({
+test("APP-02 APP-03: a whole order in five screens, the price on each, then the order's screen or home", async ({
   page,
 }) => {
   const api = await orderApi(page);
@@ -70,7 +70,15 @@ test("APP-02 APP-03: a whole order in five screens, the price on each, then one 
   await expect(h1(page)).toHaveText(t.clientApp.order.done);
   await expect(main(page)).toContainText(ORDER_NUMBER);
   await expect(home(page)).toBeVisible();
-  await expect(main(page).getByRole("link")).toHaveCount(1);
+  // APP-05: the order's own screen, and home.
+  await expect(main(page).getByRole("link")).toHaveText([
+    t.order.confirmation.track,
+    t.notFound.home,
+  ]);
+  await expect(main(page).getByRole("link", { name: t.order.confirmation.track })).toHaveAttribute(
+    "href",
+    `/fr/compte/commandes/${ORDER_NUMBER}`,
+  );
 
   const posts = api.sent("POST /v1/orders");
   expect(posts).toHaveLength(1);
@@ -271,7 +279,7 @@ test("APP-02 AC05: the three newest orders in progress, with the time only when 
   );
   await signedIn(page);
   await page.goto("/fr");
-  const cards = main(page).locator("div[data-inverse].rounded-xl");
+  const cards = main(page).locator("a[data-inverse].rounded-xl");
   await expect(cards).toHaveText([/FG-5A1C-0704/, /FG-5A1C-0703/, /FG-5A1C-0702/]);
   await expect(cards.first()).toContainText("14 h 20");
   await expect(cards.nth(1)).not.toContainText(/\d{1,2} h \d{2}/);
