@@ -37,6 +37,7 @@ const ACTIONS = [
   "cashResolved",
   "weeklyControlChecked",
   "claim.opened",
+  "autoDispatchOffered",
   "claim.reopened",
   "claim.updated",
   "codPayoutPrepared",

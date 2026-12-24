@@ -35,6 +35,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.agent_validations": { app: [], ro: "none", rls: true },
   // RA9 (0126): the reweighed prices, read under RLS (the customer and staff, never a driver); the definers of fastgo_order_writer write them.
   "core.order_weight_prices": { app: ["SELECT"], ro: "none", rls: true },
+  // BO-15 (0132) RV-21: why automatic dispatch chose; written and read by the definers of fastgo_order_writer only.
+  "core.auto_dispatch_choices": { app: [], ro: "none", rls: true },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
@@ -397,6 +399,8 @@ const WORKER: Record<string, Rights> = {
   "gestion.entry_keys": { t: ["DELETE"], c: { SELECT: ["expires_at"] } },
   // GH-293 (0046, D9): the purge of the positions older than 90 days: it reads the id and the time of those (the policy shows it nothing newer) and deletes them.
   "core.driver_positions": { t: ["DELETE"], c: { SELECT: ["id", "occurred_at"] } },
+  // BO-15 (0132, D9): the same purge for the choices of automatic dispatch.
+  "core.auto_dispatch_choices": { t: ["DELETE"], c: { SELECT: ["decided_at", "id"] } },
   // ADM1 (0080): the worker links the entries: the id, the time and the fingerprint of one, never its details.
   "gestion.audit_events": { t: ["INSERT"], c: { SELECT: ["at", "fingerprint", "id"] } },
   "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
@@ -1102,6 +1106,8 @@ const ORDER_WRITER: Record<string, Rights> = {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["accepted_millimes", "extra_millimes"] },
   },
+  // BO-15 (0132): the choices of automatic dispatch, written and read by its definers.
+  "core.auto_dispatch_choices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["candidates"] } },
   "core.order_weight_prices": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["answered_at", "answered_by", "status"] },
@@ -1392,6 +1398,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "offered_at",
         "order_id",
         "status",
+        "taken_back", // BO-15 (0132): auto_dispatch_state
       ],
       // GH-26 R4: assign_mission; GH-290: accepted_at (phone); GH-296 (0048): expires_at, the end of an app offer (R303, G-32)
       INSERT: [
@@ -1403,7 +1410,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
-      UPDATE: ["end_reason", "finished_at", "status"],
+      UPDATE: ["end_reason", "finished_at", "status", "taken_back"], // taken_back: BO-15 (0132), unassign_mission
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
@@ -1547,6 +1554,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.pricing_settings": {
     c: {
       SELECT: [
+        "auto_dispatch_lead_minutes", // BO-15 (0132)
         "confirm_alert_express_minutes", // BOR4 (0093): the delays of core.run_confirmation_alerts
         "confirm_alert_standard_minutes",
         "document_contract_months", // GES-02 (0133): keep_months of the library
@@ -1674,6 +1682,7 @@ const SETTING_COLUMNS = [
   "retry_fee_millimes",
   "return_fee_millimes",
   "travel_fee_millimes",
+  "auto_dispatch_lead_minutes", // BO-15 (0132)
   "cash_answer_hours", // GH-466 (0124)
   "cash_ceiling_b2b_millimes",
   "cash_ceiling_b2c_millimes",

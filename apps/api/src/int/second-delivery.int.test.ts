@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Db } from "../db/index.ts";
+import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Env, type Res, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
@@ -8,10 +10,16 @@ import { readyDriver } from "./driver-ready.ts";
 // #436 (a validated loss ends the delivery mission) and #437 (R501, R503: a waiting delivery is offered again). Fake names, fake phones.
 
 let env: Env;
+let workerDb: Db;
+/** One pass of the worker at the API clock: the expiry, then each offer to make again in its own transaction. */
+const workerPass = () => runOfferTimeouts(workerDb, () => new Date(env.iso()));
+
 beforeAll(async () => {
   env = await startDelivery();
+  workerDb = new Db(env.url("fastgo_worker"), 2);
 }, 240_000);
 afterAll(async () => {
+  await workerDb?.close();
   await env?.stop();
 });
 
@@ -456,12 +464,12 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
     const first = ok(await assign(order, a), 201).json();
     const b = await available();
     env.clock.now += 121_000;
-    await env.q("select core.run_offer_timeouts($1::timestamptz)", [env.iso()]);
+    await workerPass();
     expect((await mission(first.mission_id)).status).toBe("expired");
     expect(await active(order)).toMatchObject([{ driver_id: b.id, status: "proposed" }]);
     // b lets it end too: nobody is left, the order goes back to the queue with its two refusals
     env.clock.now += 121_000;
-    await env.q("select core.run_offer_timeouts($1::timestamptz)", [env.iso()]);
+    await workerPass();
     expect(await active(order)).toEqual([]);
     expect(await queued(order)).toMatchObject({ leg: "delivery", refusals: 2 });
   });
@@ -475,8 +483,8 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
       ok(await refuse(d, m));
       await onlyNewDrivers();
     }
-    await env.q("select core.run_offer_timeouts($1::timestamptz)", [env.iso()]);
-    await env.q("select core.run_offer_timeouts($1::timestamptz)", [env.iso()]);
+    await workerPass();
+    await workerPass();
     expect(
       await rows(
         "select dedupe_key, details from gestion.staff_alerts where entity_id = $1 and kind = 'missionRefusals'",

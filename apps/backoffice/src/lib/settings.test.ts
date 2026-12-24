@@ -111,6 +111,29 @@ describe("DR34 the cards of A33", () => {
       ["promise", ["promise_express_hours"]],
     ]);
   });
+  it("BO-15 XA6: the dispatch settings have their own card, after the fees", () => {
+    const groups = groupSettings([
+      setting("driver_presence_seconds"),
+      setting("mission_refusals_alert"),
+      setting("mission_offer_seconds"),
+      setting("auto_dispatch_lead_minutes"),
+      setting("travel_fee_millimes"),
+      setting("driver_alerts_escalate_count"),
+    ]);
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      ["fees", ["travel_fee_millimes"]],
+      [
+        "dispatch",
+        [
+          "auto_dispatch_lead_minutes",
+          "mission_offer_seconds",
+          "mission_refusals_alert",
+          "driver_presence_seconds",
+        ],
+      ],
+      ["alerts", ["driver_alerts_escalate_count"]],
+    ]);
+  });
   it("R209 BO-05: the two values of the refusals are on the risk card", () => {
     const groups = groupSettings([
       setting("auto_confirm_refusals_days", { unit: "days" }),

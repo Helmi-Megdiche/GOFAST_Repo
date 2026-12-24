@@ -37,10 +37,14 @@ const GROUPS = {
   ],
   // R212, R504, R505 (BO-13): 0 is free.
   fees: ["cancel_fee_millimes", "retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"],
-  alerts: [
+  // BO-15, R302, R303: what drives the offers.
+  dispatch: [
+    "auto_dispatch_lead_minutes",
     "mission_offer_seconds",
     "mission_refusals_alert",
     "driver_presence_seconds",
+  ],
+  alerts: [
     "driver_alerts_escalate_count",
     "driver_alerts_window_hours",
     "confirm_alert_express_minutes",
