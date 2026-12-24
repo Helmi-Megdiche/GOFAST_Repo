@@ -1209,11 +1209,13 @@ const ORDER_WRITER: Record<string, Rights> = {
         "null_lines", // RA9 (0126): the base of a reweigh price
         "owner_account_id",
         "owner_company_id",
+        "packaging", // XB5 (0140): orders_to_simulate
         "payment_mode", // GH-293 (0046): the dispatch queue
         "pickup_address_id", // GH-290 (0044): the zone of the pickup address when the order has none of its own
         "pickup_slot_end",
         "pickup_slot_start",
         "price_list_valid_from", // ADM4 (0092): the edit writes it back when only the night moved
+        "promo_code_id", // XB5 (0140)
         "recipient_id",
         "recipient_locale",
         "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
@@ -1221,6 +1223,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
         "status",
+        "surcharges", // XB5 (0140): the surcharges a past order keeps in a price simulation
         "total_millimes",
         "tracking_number",
         "travel_fee_millimes", // BOR5 (0094): the fee the order announced
