@@ -17,9 +17,9 @@
 --     and a difference shows at the count. It is not a plain refusal, because a session its driver never declares cannot be counted (0035);
 --   - invoices still waiting for TTN do not stop it: their amounts never change (R602, R604);
 --   - "dépenses sans justificatif" of A24 is left out: the platform keeps no expense;
---   - a late correction is a new entry in the open month: a cancel (R608) and a credit note (R603) are dated the day they are made. A driver's cash put on an
---     invoice issued after the closing (`cashSession`, written by the platform, which must not refuse a delivery) keeps its real day in `paid_on`
---     and is booked the day it is written.
+--   - a late correction is a new entry in the open month: a cancel (R608) and a credit note (R603) are dated the day they are made. The cash of
+--     a driver is never refused, or a delivery made offline (0115, 0118: dated by the phone) could not be sent once its month is closed: the
+--     collection, and the payment the platform makes of it (`cashSession`), keep their real day and are booked in the open month (`accounting_on`).
 
 do $$
 begin
@@ -92,8 +92,12 @@ grant update (reopened_by, reopened_at, reopen_reason) on gestion.accounting_clo
 create policy invoice_writer_all on gestion.accounting_closings for all to fastgo_invoice_writer using (true) with check (true);
 create policy invoice_writer_all on gestion.accounting_closing_balances for all to fastgo_invoice_writer using (true) with check (true);
 
--- The day a payment is booked when it is not `paid_on` (see the header). NULL is the rule.
+-- The day a payment or a collection is booked when its own day was closed (see the header). NULL is the rule.
 alter table gestion.payments add column accounting_on date;
+alter table gestion.cash_entries add column accounting_on date;
+grant select (accounting_on) on gestion.cash_entries to fastgo_invoice_writer;
+comment on column gestion.cash_entries.accounting_on is
+  'XA10: day of the accounting entry when collected_at was in a closed month; set by gestion.collection_books_guard only.';
 comment on column gestion.payments.accounting_on is
   'XA10: day of the accounting entry when paid_on was in a closed month; set by gestion.payment_books_guard only.';
 
@@ -101,7 +105,7 @@ comment on column gestion.payments.accounting_on is
 create index payments_booked on gestion.payments ((coalesce(accounting_on, paid_on)));
 create index payments_cash_entry on gestion.payments (cash_entry_id) where cash_entry_id is not null;
 create index refunds_refunded_on on gestion.refunds (refunded_on);
-create index cash_entries_collected_at on gestion.cash_entries (collected_at);
+create index cash_entries_booked on gestion.cash_entries ((coalesce(accounting_on, (collected_at at time zone 'Africa/Tunis')::date)));
 create index cod_payouts_transferred_on on gestion.cod_payouts (transferred_on) where status = 'transferred';
 
 grant create on schema gestion to fastgo_invoice_writer;
@@ -144,11 +148,13 @@ begin
     end if;
     return new;
   end if;
-  new.accounting_on := null;
-  if not gestion.books_closed_on(new.paid_on) then return new; end if;
+  -- Never before the collection it takes the cash from.
+  new.accounting_on := (select e.accounting_on from gestion.cash_entries e where e.id = new.cash_entry_id);
+  if not gestion.books_closed_on(coalesce(new.accounting_on, new.paid_on)) then return new; end if;
   if new.source = 'cashSession' then
-    new.accounting_on := (new.entered_at at time zone 'Africa/Tunis')::date;
-    if not gestion.books_closed_on(new.accounting_on) then return new; end if;
+    -- The day it is written; that day can be closed too, for cash sent late (0123 writes it at the time of the collection).
+    new.accounting_on := greatest((new.entered_at at time zone 'Africa/Tunis')::date, gestion.books_closed_through() + 1);
+    return new;
   elsif new.source = 'codPayout' then
     -- The payout is refused as a whole, as its other conflicts are (0075: 55000): the next Tuesday takes the same parcels.
     raise exception 'the accounting month of % is closed', new.paid_on using errcode = '55000', hint = 'monthClosed';
@@ -156,6 +162,28 @@ begin
   raise exception 'the accounting month of % is closed', new.paid_on using errcode = 'invalid_parameter_value', hint = 'monthClosed';
 end $$;
 
+-- A collection of a closed day is booked on the first open day; the driver's correction of it (0054) restates the day it is booked on.
+create function gestion.collection_books_guard() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
+declare
+  v_day date := (new.collected_at at time zone 'Africa/Tunis')::date;
+begin
+  if tg_op = 'INSERT' then
+    new.accounting_on := null;
+    if gestion.books_closed_on(v_day) then new.accounting_on := gestion.books_closed_through() + 1; end if;
+    return new;
+  end if;
+  if new.accounting_on is distinct from old.accounting_on then
+    raise exception 'the accounting day of a collection never changes' using errcode = 'restrict_violation';
+  end if;
+  if new.collected_millimes is distinct from old.collected_millimes and gestion.books_closed_on(coalesce(new.accounting_on, v_day)) then
+    raise exception 'the accounting month of % is closed', coalesce(new.accounting_on, v_day)
+      using errcode = 'invalid_parameter_value', hint = 'monthClosed';
+  end if;
+  return new;
+end $$;
+
+revoke execute on function gestion.collection_books_guard() from public;
 revoke execute on function gestion.books_closed_through() from public;
 revoke execute on function gestion.books_closed_on(date) from public;
 revoke execute on function gestion.books_guard() from public;
@@ -163,6 +191,7 @@ revoke execute on function gestion.payment_books_guard() from public;
 -- The migrator creates the triggers below.
 grant execute on function gestion.books_guard() to fastgo_migrator;
 grant execute on function gestion.payment_books_guard() to fastgo_migrator;
+grant execute on function gestion.collection_books_guard() to fastgo_migrator;
 
 -- ---- the entries: 0136's accounting_lines, with `accounting_on` and its payments in two branches (one OR over two columns read them all) ------
 -- A driver's corrected cash (0067, 0123: canceled by no one) restates the collection on its own day, so the payment it replaces is left out with
@@ -221,11 +250,11 @@ create or replace function gestion.accounting_lines(p_from date, p_to date)
      where r.refunded_on between p_from and p_to
     union all
     -- Cash a driver collected: freight waits for its invoice, COD is owed to the merchant (R701 to R704).
-    select case e.kind when 'cod' then 'codCollected' else 'freightCollected' end, e.id, null, e.collected_at, 'cash', o.tracking_number, null, null, null,
+    select case e.kind when 'cod' then 'codCollected' else 'freightCollected' end, e.id, e.accounting_on, e.collected_at, 'cash', o.tracking_number, null, null, null,
            array['driverCash', case e.kind when 'cod' then 'merchantCod' else 'cashToAllocate' end],
            array[e.collected_millimes, -e.collected_millimes]
-      from gestion.cash_entries e join core.orders o on o.id = e.order_id, bounds b
-     where e.collected_at >= b.t_from and e.collected_at < b.t_to
+      from gestion.cash_entries e join core.orders o on o.id = e.order_id
+     where coalesce(e.accounting_on, (e.collected_at at time zone 'Africa/Tunis')::date) between p_from and p_to
     union all
     -- The count of a session (R702, R703): the driver is cleared of what was expected, the cash desk gets what was counted, the rest is the gap.
     select 'cashCount', s.id, null, s.counted_at, 'cash', (select r.number from gestion.cash_receipts r where r.session_id = s.id and r.party = 'cashier'),
@@ -332,7 +361,8 @@ create function gestion.accounting_month_checks(p_month date) returns table (ope
   language sql stable set search_path = pg_catalog, gestion, pg_temp as $$
   with b as (select ((p_month + interval '1 month')::date)::timestamp at time zone 'Africa/Tunis' as t_to)
   select (select count(*) from gestion.cash_sessions s, b
-           where s.counted_at is null and exists (select 1 from gestion.cash_entries e where e.session_id = s.id and e.collected_at < b.t_to))::integer,
+           where s.counted_at is null and exists (select 1 from gestion.cash_entries e where e.session_id = s.id
+                          and coalesce(e.accounting_on, (e.collected_at at time zone 'Africa/Tunis')::date) < (p_month + interval '1 month')::date))::integer,
          (select count(*) from gestion.cash_sessions s, b where s.counted_at < b.t_to and s.status <> 'closed')::integer,
          (select count(*) from gestion.ttn_submissions t
             left join gestion.invoices i on i.id = t.invoice_id left join gestion.credit_notes c on c.id = t.credit_note_id, b
@@ -486,9 +516,6 @@ create trigger payments_books_cancel before update on gestion.payments
 create trigger refunds_books before insert on gestion.refunds for each row execute function gestion.books_guard('refunded_on');
 create trigger cod_payouts_books before update on gestion.cod_payouts
   for each row when (new.status = 'transferred' and old.status is distinct from 'transferred') execute function gestion.books_guard('transferred_on');
--- A collection, and the driver's correction of it (0054), which restates the day it was collected.
-create trigger cash_entries_books before insert on gestion.cash_entries for each row execute function gestion.books_guard('collected_at');
-create trigger cash_entries_books_amend before update on gestion.cash_entries
-  for each row when (new.collected_millimes is distinct from old.collected_millimes) execute function gestion.books_guard('collected_at');
+create trigger cash_entries_books before insert or update on gestion.cash_entries for each row execute function gestion.collection_books_guard();
 create trigger cash_sessions_books before update on gestion.cash_sessions
   for each row when (new.counted_at is not null and old.counted_at is null) execute function gestion.books_guard('counted_at');

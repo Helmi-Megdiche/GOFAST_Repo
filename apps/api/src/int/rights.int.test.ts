@@ -1900,6 +1900,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.cash_entries": {
     c: {
       SELECT: [
+        "accounting_on",
         "collected_at",
         "collected_millimes",
         "driver_id",

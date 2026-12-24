@@ -239,13 +239,15 @@ const issueNote = async (id: string, when: string) =>
     [id, when],
   );
 
-/** A driver's open cash session holding the freight of one order. */
-async function freight(total: number, when: string) {
-  const o = await seedOrder(testDb, {} as never, priv, {
-    segment: "b2c",
-    total,
-    paymentMode: "cashDelivery",
-  });
+/** A driver's open cash session holding the freight of one order (a new one, or `order`). */
+async function freight(total: number, when: string, order?: string) {
+  const o = order
+    ? { id: order }
+    : await seedOrder(testDb, {} as never, priv, {
+        segment: "b2c",
+        total,
+        paymentMode: "cashDelivery",
+      });
   const driver = await account(testDb, "driver");
   const mission = await seedMission(testDb, o.id, driver, { kind: "delivery" });
   const session = (
@@ -333,6 +335,9 @@ const world = {} as {
   lateInvoice: string;
   payout: string;
   deducted: CodMerchant;
+  /** Collected in January, sent once January was closed: one the driver corrects in February, one left alone. */
+  lateCorrected: Awaited<ReturnType<typeof freight>>;
+  lateKept: Awaited<ReturnType<typeof freight>>;
 };
 
 beforeAll(async () => {
@@ -453,6 +458,28 @@ const stored = async (month: string) =>
       )
     ).rows.map((r: any) => [r.account, Number(r.v)]),
   );
+/** The driver's entry of the cash received (AL12), signed in as that driver. */
+const correct = async (c: { mission: string; driver: string }) =>
+  post(
+    `/v1/missions/${c.mission}/cash`,
+    { collected_millimes: 2_000, reason: "paidLess" },
+    "driver",
+    await signIn(c.driver, "driver"),
+  );
+/** A cash entry with its two days: the collection (Tunis) and the day booked when that one was closed. */
+const entryOf = (mission: string) =>
+  one(
+    `select id, collected_millimes::int as collected, to_char(collected_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') as day,
+            to_char(accounting_on, 'YYYY-MM-DD') as accounting_on from gestion.cash_entries where mission_id = $1`,
+    [mission],
+  );
+/** `open_cash_sessions` of the list "Avant la clôture" of a month. */
+const openCash = (month: string) =>
+  num("select open_cash_sessions as v from gestion.accounting_month_checks($1::date)", [
+    `${month}-01`,
+  ]);
+const collectionLine = async (entry: string, query: string) =>
+  (await journal(query)).items.find((e: any) => e.id === `freightCollected:${entry}`);
 const ledgerOpenings = async (query: string) => {
   const out: Json = {};
   for (const name of LEDGER_ACCOUNTS) out[name] = signed((await ledger(name, query)).opening);
@@ -700,13 +727,6 @@ describe("GES-05 a closed month refuses a write", () => {
   });
 
   it("GES-05 a driver's correction of cash collected in it is 409 `notOpen`; cash of the open month is corrected", async () => {
-    const correct = async (c: { mission: string; driver: string }) =>
-      post(
-        `/v1/missions/${c.mission}/cash`,
-        { collected_millimes: 2_000, reason: "paidLess" },
-        "driver",
-        await signIn(c.driver, "driver"),
-      );
     await refused(async () =>
       expect(refusal(await correct(world.correction))).toEqual([409, "status", "notOpen"]),
     );
@@ -715,7 +735,7 @@ describe("GES-05 a closed month refuses a write", () => {
     expect(res.statusCode, res.body).toBe(200);
   });
 
-  it("GES-05 by direct SQL too: an invoice, a credit note, a cash entry, a count and a cancel dated in it", async () => {
+  it("GES-05 by direct SQL too: an invoice, a credit note, a count and a cancel dated in it", async () => {
     const order = (await delivered(4_000)).id;
     await declare(world.late, 900, "2026-02-05T09:00:00Z");
     const cancelAt = async (when: string) =>
@@ -729,16 +749,101 @@ describe("GES-05 a closed month refuses a write", () => {
     await refused(async () => {
       expect(await hintOf(issue(order, january))).toBe("monthClosed");
       expect(await hintOf(issueNote(world.approved[0], january))).toBe("monthClosed");
-      expect(await hintOf(freight(1_000, january).then(() => undefined))).toBe("monthClosed");
       expect(await hintOf(count(world.late.session, 900, january))).toBe("monthClosed");
       expect(await hintOf(cancelAt(january))).toBe("monthClosed");
     });
     const february = "2026-01-31T23:00:00Z"; // 1 February in Tunis
     await issue(order, february);
     await issueNote(world.approved[0], february);
-    await freight(1_000, february);
+    const open = await freight(1_000, february);
+    expect(await entryOf(open.mission)).toMatchObject({ day: "2026-02-01", accounting_on: null });
     await count(world.late.session, 900, "2026-02-05T10:00:00Z");
     await cancelAt(february);
+  });
+
+  it("GES-05 cash collected in it and sent later is accepted: its day is kept, its entry is on the first open day, January does not move", async () => {
+    const before = await balance(JAN);
+    const open = [await openCash("2026-01"), await openCash("2026-02")];
+    world.lateCorrected = await freight(3_000, "2026-01-31T22:59:00Z");
+    world.lateKept = await freight(3_000, "2026-01-15T10:00:00Z");
+    for (const [c, day] of [
+      [world.lateCorrected, "2026-01-31"],
+      [world.lateKept, "2026-01-15"],
+    ] as const) {
+      const entry = await entryOf(c.mission);
+      expect(entry).toMatchObject({ day, accounting_on: "2026-02-01", collected: 3_000 });
+      expect(await collectionLine(entry.id, FEB)).toMatchObject({ day: "2026-02-01" });
+      expect(await collectionLine(entry.id, JAN)).toBeUndefined();
+    }
+    // Their sessions are to count in February, where they are booked.
+    expect([await openCash("2026-01"), await openCash("2026-02")]).toEqual([open[0], open[1]! + 2]);
+    expect(await balance(JAN)).toEqual(before);
+    expect(await stored("2026-01")).toEqual(await derived("2026-01-31"));
+  });
+
+  it("GES-05 the driver corrects such a cash entry while its booked month is open: the booked day is restated", async () => {
+    const before = await balance(JAN);
+    const res = await correct(world.lateCorrected);
+    expect(res.statusCode, res.body).toBe(200);
+    const entry = await entryOf(world.lateCorrected.mission);
+    expect(entry).toMatchObject({
+      day: "2026-01-31",
+      accounting_on: "2026-02-01",
+      collected: 2_000,
+    });
+    const line = await collectionLine(entry.id, FEB);
+    expect([line.day, total(line.lines, "debit_millimes")]).toEqual(["2026-02-01", 2_000]);
+    expect(await balance(JAN)).toEqual(before);
+    expect(await stored("2026-01")).toEqual(await derived("2026-01-31"));
+  });
+
+  it("GES-05 late cash of an order already invoiced pays it, booked no earlier than the entry, and its correction too", async () => {
+    const order = (await delivered(3_000, "cashDelivery")).id;
+    const invoiceId = await issue(order, "2026-02-06T09:00:00Z");
+    const c = await freight(3_000, "2026-01-30T10:00:00Z", order);
+    const payments = async () =>
+      (
+        await q(
+          `select id, amount_millimes::int as amount, to_char(paid_on, 'YYYY-MM-DD') as paid_on,
+                  to_char(accounting_on, 'YYYY-MM-DD') as accounting_on, canceled_at is null as valid
+             from gestion.payments where invoice_id = $1 and source = 'cashSession' order by entered_at`,
+          [invoiceId],
+        )
+      ).rows;
+    const booked = { paid_on: "2026-01-30", accounting_on: "2026-02-01" };
+    expect(await payments()).toMatchObject([{ ...booked, amount: 3_000, valid: true }]);
+    const res = await correct(c);
+    expect(res.statusCode, res.body).toBe(200);
+    const after = await payments();
+    expect(after).toMatchObject([
+      { ...booked, amount: 3_000, valid: false },
+      { ...booked, amount: 2_000, valid: true },
+    ]);
+    // The replaced payment leaves the journal with its cancel; the new one is on the entry's day.
+    const lines = (await journal(FEB)).items.filter((e: any) =>
+      after.some((p: any) => e.id.endsWith(p.id)),
+    );
+    expect(lines.map((e: any) => [e.id, e.day])).toEqual([
+      [`payment:${after[1]!.id}`, "2026-02-01"],
+    ]);
+    expect(await stored("2026-01")).toEqual(await derived("2026-01-31"));
+  });
+
+  it("GES-05 the booked day of a cash entry and of a payment never changes", async () => {
+    const entry = await entryOf(world.lateKept.mission);
+    const payment = await one(
+      "select id from gestion.payments where source = 'cashSession' and accounting_on is not null limit 1",
+    );
+    for (const day of ["2026-02-02", "2026-01-15", null]) {
+      // An entry's other columns are frozen for every login (0054); a payment's booked day by the books guard.
+      await expect(
+        q("update gestion.cash_entries set accounting_on = $2 where id = $1", [entry.id, day]),
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        q("update gestion.payments set accounting_on = $2 where id = $1", [payment.id, day]),
+      ).rejects.toMatchObject({ code: "23001" });
+    }
+    expect((await entryOf(world.lateKept.mission)).accounting_on).toBe("2026-02-01");
   });
 
   it("GES-05 late corrections are entries of the open month: the closed month does not move", async () => {
@@ -795,6 +900,27 @@ describe("GES-05 a closed month refuses a write", () => {
     expect(await ledgerOpenings("from=2026-03-01&to=2026-03-31")).toEqual(openings);
     await balanceIsTheLedger("from=2026-03-01&to=2026-03-31");
     await balanceIsTheLedger(FEB);
+  });
+
+  it("GES-05 once the month a late cash entry is booked in is closed, its driver corrects it no more", async () => {
+    const before = await written();
+    expect(refusal(await correct(world.lateKept))).toEqual([409, "status", "notOpen"]);
+    // Below the definer, as the role it writes with: the books guard itself refuses.
+    await q("begin");
+    try {
+      await q("set local role fastgo_cash_writer");
+      expect(
+        await hintOf(
+          q(
+            "update gestion.cash_entries set collected_millimes = 1, reason = 'x' where mission_id = $1",
+            [world.lateKept.mission],
+          ),
+        ),
+      ).toBe("monthClosed");
+    } finally {
+      await q("rollback");
+    }
+    expect(await written()).toEqual(before);
   });
 });
 
