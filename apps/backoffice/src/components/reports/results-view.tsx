@@ -80,7 +80,7 @@ export function ResultsView({ report }: { report: ResultsReport }) {
         csv={() => resultsReportCsv(report, locale, labels.rows, labels.csv)}
         fileName={resultsReportFileName(report)}
       />
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Tile id="missions" label={t("tiles.missions")} value={count(missions.missions)} />
         <Tile
           id="success"
@@ -96,6 +96,19 @@ export function ResultsView({ report }: { report: ResultsReport }) {
           }
         />
         <Tile id="failed" label={t("tiles.failed")} value={count(missions.failed)} />
+        <Tile
+          id="orders"
+          label={t("tiles.orders")}
+          value={count(orders.orders)}
+          detail={
+            orders.orders > 0
+              ? t.rich("tiles.ordersDetail", {
+                  failed: () => count(orders.failed),
+                  awaited: () => count(orders.awaited),
+                })
+              : null
+          }
+        />
         <Tile
           id="delivered"
           label={t("tiles.delivered")}

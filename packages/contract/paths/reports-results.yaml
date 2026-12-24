@@ -3,8 +3,8 @@ get:
   summary: The success and failures report for a period (screen A29)
   description: >-
     BO-17, DR32, T31. The success rate and the failure reasons, by zone and by driver. `missions` and `orders` are each one consistent read, both
-    up to `generated_at`. The days are days in
-    Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer.
+    up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no
+    report route). The CSV of the screen is made from this answer.
     PROVISIONAL (XB12, the cahier sets none of these): `missions` counts what drivers did, by the rule and on the days of `getDriversReport`;
     `orders` counts how the orders ended, by the rule and on the days of `getDelaysReport`, with the orders returned or lost that it leaves
     out. Refusals: those of `getOrdersReport`.

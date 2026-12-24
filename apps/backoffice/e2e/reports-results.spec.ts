@@ -112,15 +112,18 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       expect(line.slice(0, 2)).toEqual(["2026-12-01", "2026-12-15"]);
 
     const [missions, succeeded, rate, failed] = total!.slice(4, 8);
-    const [, delivered, deliveredRate, orderFailed] = total!.slice(15);
+    const [orders, delivered, deliveredRate, orderFailed, awaited] = total!.slice(15);
     expect(
       (
         await Promise.all(
-          ["missions", "success", "failed", "delivered"].map((id) => tile(page, id)),
+          ["missions", "success", "failed", "orders", "delivered"].map((id) => tile(page, id)),
         )
       ).map(plain),
-    ).toEqual([missions, rate, failed, deliveredRate].map((v) => plain(v!)));
+    ).toEqual([missions, rate, failed, orders, deliveredRate].map((v) => plain(v!)));
     expect(await tileText(page, "success")).toContain(`Réussies:${succeeded}sur${missions}`);
+    expect(await tileText(page, "orders")).toContain(
+      `Nonlivrées:${orderFailed},encours:${awaited}`,
+    );
     expect(await tileText(page, "delivered")).toContain(
       `Livrées:${delivered}sur${Number(delivered) + Number(orderFailed)}terminées`,
     );

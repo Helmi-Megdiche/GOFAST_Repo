@@ -96,6 +96,16 @@ const lostOnRoad = (o: string, p: string, when: number) =>
     [o, p, at(when)],
   );
 
+/** A scheduled order never picked up, promised for `end`. */
+const slot = async (end: number) => {
+  const m = await order(amine);
+  await h.q(`update core.orders set service = 'scheduled', delivery_slot_end = $2 where id = $1`, [
+    m.order,
+    at(end),
+  ]);
+  await parcel(m.parcels[0]!, "to_collect");
+};
+
 beforeAll(async () => {
   h = await startDelivery({ reports: true });
   h.clock.now = NOW;
@@ -175,6 +185,11 @@ beforeAll(async () => {
   const waiting = await order(amine, { to: alpha });
   await seed.picked(waiting.order, ms("2026-12-10T08:00:00Z"));
   await parcel(waiting.parcels[0]!, "at_depot");
+
+  // Later than the read, on its own day: a mission and a promise that no figure below may count.
+  const later = await order(amine);
+  await seed.finish(later.mission, { kind: "pickup", to: NOW + 3_600_000 });
+  await slot(NOW + 3_600_000);
 }, 240_000);
 afterAll(async () => {
   await h?.stop();
@@ -268,6 +283,32 @@ describe("XB12 BO-17 T31: the success and failures report", () => {
     const fifth = await report("2026-12-05", "2026-12-05");
     expect(fifth.missions.total).toEqual(missions(1));
     expect(fifth.orders.total).toEqual(orders(0, 0, 0));
+  });
+
+  it("BO-17: the days are Tunis days at both ends; a promise that ends at midnight belongs to the day it closes", async () => {
+    // Midnight in Tunis is 23:00Z.
+    for (const end of [
+      "2026-11-10T22:59:59.999Z",
+      "2026-11-10T23:00:00Z",
+      "2026-11-11T23:30:00Z",
+    ]) {
+      const m = await order(amine);
+      await seed.finish(m.mission, { kind: "pickup", to: ms(end) });
+      await slot(ms(end));
+    }
+    const figures = async (day: string) => {
+      const r = await report(day, day);
+      return [r.missions.total.missions, r.orders.total.orders];
+    };
+    expect(await figures("2026-11-10")).toEqual([1, 2]);
+    expect(await figures("2026-11-11")).toEqual([1, 0]);
+    expect(await figures("2026-11-12")).toEqual([1, 1]);
+  });
+
+  it("BO-17: nothing after the read counts, though its day is in the period", async () => {
+    const today = await report("2026-12-15", "2026-12-15");
+    expect(today.missions.total).toEqual(missions(0));
+    expect(today.orders.total).toEqual(orders(0, 0, 0));
   });
 
   it("BO-17 RV-14: every reason of the domain has its own count", async () => {

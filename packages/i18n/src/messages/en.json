@@ -6054,7 +6054,7 @@
       "results": {
         "title": "Success and failures",
         "subtitle": "Rates and reasons, by zone and by driver",
-        "note": "Missions: pickups and deliveries finished with a result, counted on the day of that result. A delivery that fails, even for a single parcel, counts as failed. Each failed mission has one reason: the last one given. The zone is that of the pickup for a pickup, and that of the delivery for a delivery. Orders count on the day their promised time ends; canceled orders are not counted. “Not delivered”: returned or lost. “In progress”: they can still be delivered, and are not in the rate.",
+        "note": "Missions: pickups and deliveries finished with a result, counted on the day of that result. A delivery that fails, even for a single parcel, counts as failed. Each failed mission has one reason: the last one given, or “Parcel lost” when the driver gave none. The zone is that of the pickup for a pickup, and that of the delivery for a delivery. Orders count on the day their promised time ends; canceled orders are not counted. An order delivered in part counts as delivered. “Not delivered”: on its way back, returned or lost. “In progress”: they can still be delivered, and are not in the rate.",
         "empty": "No mission or order in this period.",
         "tiles": {
           "missions": "Missions",
@@ -6062,6 +6062,8 @@
           "successDetail": "Succeeded: <succeeded></succeeded> of <total></total>",
           "failed": "Failures",
           "delivered": "Orders delivered",
+          "orders": "Orders expected",
+          "ordersDetail": "Not delivered: <failed></failed>, in progress: <awaited></awaited>",
           "deliveredDetail": "Delivered: <delivered></delivered> of <total></total> finished"
         },
         "cards": {
