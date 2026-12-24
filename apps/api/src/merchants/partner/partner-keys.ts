@@ -29,7 +29,7 @@ export class ApiKeyResolver extends PartnerKeys {
   constructor(
     private readonly d: {
       port: PartnerKeyPort;
-      limiter: Pick<RateLimiter, "peek" | "hit">;
+      limiter: Pick<RateLimiter, "hit">;
       keys: Pick<Keys, "mac">;
       now?: () => Date;
     },
@@ -41,14 +41,17 @@ export class ApiKeyResolver extends PartnerKeys {
   override async resolve(authorization: string | undefined, ip: string): Promise<Actor | null> {
     // No header at all guesses nothing: a plain 401, not counted.
     if (authorization === undefined) return null;
-    const missKey = `rl:partner-miss:${this.d.keys.mac("partner-miss", ip)}`;
-    const { limit, windowMs } = PROVISIONAL.partnerMisses;
-    const misses = await this.d.limiter.peek(missKey);
-    if (misses.count >= limit) throw tooMany(misses.retryAfterMs);
     const key = AUTHORIZATION.exec(authorization)?.[1];
     const holder = key ? await this.d.port.holderOf(apiKeyHash(key), this.now()) : null;
     if (!holder) {
-      await this.d.limiter.hit(missKey, limit, windowMs);
+      // Only wrong keys are counted and refused: shops behind one address must not block each other's working keys.
+      const { limit, windowMs } = PROVISIONAL.partnerMisses;
+      const miss = await this.d.limiter.hit(
+        `rl:partner-miss:${this.d.keys.mac("partner-miss", ip)}`,
+        limit,
+        windowMs,
+      );
+      if (!miss.allowed) throw tooMany(miss.retryAfterMs);
       return null;
     }
     const requests = PROVISIONAL.partnerRequests;

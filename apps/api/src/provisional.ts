@@ -52,7 +52,7 @@ export const PROVISIONAL = {
   teamInvitesPerCompany: { limit: 20, windowMs: 60 * 60_000 },
   /** XA3 (PRO-07), PROVISIONAL (cahier silent): requests of the partner routes per company and key mode, reads and replays included. */
   partnerRequests: { limit: 60, windowMs: 60_000 },
-  /** XA3, PROVISIONAL: wrong keys from one address before every partner call from it is refused. */
+  /** XA3, PROVISIONAL: wrong keys from one address before the next wrong one is a 429; a working key is never refused for it. */
   partnerMisses: { limit: 20, windowMs: 15 * 60_000 },
   /** XA3, PROVISIONAL: working API keys of one company (revoked ones do not count). */
   apiKeysPerCompany: 10,

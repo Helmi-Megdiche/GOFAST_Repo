@@ -755,7 +755,7 @@ describe("PRO-07 EX13 the limits and the logs", () => {
     expect((await partner(k.secret, "GET", "/v1/partner/orders")).statusCode).toBe(200);
   });
 
-  it("EX13: after 20 wrong keys from one address every call from it is 429; a missing header is not counted", async () => {
+  it("EX13: the 21st wrong key from one address is 429; a missing header is not counted, a working key is never blocked", async () => {
     const m = await merchant();
     const k = await newKey(m, "live");
     const call = (key: string | null) =>
@@ -763,10 +763,10 @@ describe("PRO-07 EX13 the limits and the logs", () => {
     for (let i = 0; i < 25; i++) expect((await call(null)).statusCode).toBe(401);
     for (let i = 0; i < 20; i++)
       expect((await call(i % 2 ? `fg_live_${"0".repeat(64)}` : "faux")).statusCode).toBe(401);
-    const over = await call(k.secret);
+    const over = await call("faux");
     expect(code(over)).toEqual([429, "TOO_MANY_ATTEMPTS"]);
     expect(Number(over.headers["retry-after"])).toBeGreaterThan(0);
-    expect((await partner(k.secret, "GET", "/v1/partner/orders")).statusCode).toBe(200);
+    expect((await call(k.secret)).statusCode).toBe(200);
   });
 
   it("EX13: no log line holds a key or its hash, the 500 of a failed write included", async () => {

@@ -13,8 +13,8 @@ post:
     the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`;
     `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`).
     401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company
-    (the live and the test keys are counted apart, reads and replays included), and after 20 wrong keys from one address in 15 minutes
-    (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
+    (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a
+    working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
   tags: [partner]
   security:
     - partnerKey: []

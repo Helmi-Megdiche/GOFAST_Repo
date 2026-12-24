@@ -142,9 +142,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.limits.rate` | 60 طلبًا في الدقيقة لكل مؤسسة، يُحتسب الحقيقي والتجريبي كل على حدة، بما فيها القراءة. | 60 requêtes par minute pour une entreprise, comptées à part pour le réel et le test, lectures comprises. | [ ] |
 | `apiDocs.limits.test` | تُمحى الطلبات التجريبية بعد 30 يومًا. | Les commandes de test sont effacées après 30 jours. | [ ] |
 | `apiDocs.limits.title` | الحدود | Les limites | [ ] |
-| `apiDocs.limits.wrongKeys` | بعد 20 مفتاحًا خاطئًا من العنوان نفسه خلال 15 دقيقة تُرفض الطلبات (429). | Après 20 clés fausses depuis une même adresse en 15 minutes, les requêtes sont refusées (429). | [ ] |
+| `apiDocs.limits.wrongKeys` | بعد 20 مفتاحًا خاطئًا من العنوان نفسه خلال 15 دقيقة تكون الإجابة على المفتاح الخاطئ 429 بدلًا من 401. | Après 20 clés fausses depuis une même adresse en 15 minutes, une clé fausse reçoit 429 au lieu de 401. | [ ] |
 | `apiDocs.modes.live` | ينشئ مفتاح <code>fg_live_</code> طلبات حقيقية. | Une clé <code>fg_live_</code> crée de vraies commandes. | [ ] |
-| `apiDocs.modes.test` | يفحص مفتاح <code>fg_test_</code> الطلبات ويسعّرها كالحقيقية. لا تُسلَّم ولا تُفوتر ولا تُرسل بشأنها رسائل قصيرة. تُمحى بعد 30 يومًا، ولا يُحتفظ إلا بآخر 200 طلب. | Une clé <code>fg_test_</code> vérifie et chiffre les commandes comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées. | [ ] |
+| `apiDocs.modes.test` | يفحص مفتاح <code>fg_test_</code> الطلبات ويسعّرها كالحقيقية. لا تُسلَّم ولا تُفوتر ولا تُرسل بشأنها رسائل قصيرة. تُمحى بعد 30 يومًا، ولا يُحتفظ إلا بآخر 200 طلب. | Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées. | [ ] |
 | `apiDocs.modes.title` | التجريبي والحقيقي | Test et réel | [ ] |
 | `apiDocs.read.text` | اقرأ طلبًا بواسطة <code>id</code>، أو القائمة بدءًا بالأحدث. القيمة الافتراضية لـ <code>limit</code> هي 20 وأقصاها 100. للصفحة التالية مرّر <code>next_cursor</code> في <code>cursor</code>، وتكون قيمته <code>null</code> في الصفحة الأخيرة. يعرض المفتاح الحقيقي كل طلبات المؤسسة الحقيقية، والمفتاح التجريبي الطلبات التجريبية. | Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test. | [ ] |
 | `apiDocs.read.title` | قراءة الطلبات | Lire les commandes | [ ] |
@@ -222,7 +222,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiKeys.loading` | جارٍ تحميل مفاتيحك… | Chargement de vos clés… | [ ] |
 | `apiKeys.lost` | لم يصل الرد: ربما أُنشئ المفتاح. تحقّق من القائمة وأبطل كل مفتاح لم ينسخه أحد. | La réponse n'est pas arrivée : la clé a peut-être été créée. Vérifiez la liste et révoquez toute clé que personne n'a copiée. | [ ] |
 | `apiKeys.modeHints.live` | طلباتك حقيقية: تُستلم وتُسلَّم وتُفوتر. | Vos commandes sont réelles : enlevées, livrées et facturées. | [ ] |
-| `apiKeys.modeHints.test` | تُفحص الطلبات وتُسعَّر، ولا تُسلَّم ولا تُفوتر أبدًا. | Commandes vérifiées et chiffrées, jamais livrées ni facturées. | [ ] |
+| `apiKeys.modeHints.test` | تُفحص الطلبات وتُسعَّر، ولا تُسلَّم ولا تُفوتر أبدًا. | Commandes vérifiées, avec leur prix, mais jamais livrées ni facturées. | [ ] |
 | `apiKeys.modes.live` | حقيقي | Réelle | [ ] |
 | `apiKeys.modes.test` | تجريبي | Test | [ ] |
 | `apiKeys.neverUsed` | لم يُستعمل قط | Jamais utilisée | [ ] |

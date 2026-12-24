@@ -37,14 +37,13 @@ describe("PRO-07 EX13 the idempotency scope", () => {
   });
 });
 
-const resolver = (over: { misses?: number; holder?: boolean; allowed?: boolean } = {}) => {
+const resolver = (over: { holder?: boolean; allowed?: boolean } = {}) => {
   const port = {
     holderOf: vi.fn(async () =>
       (over.holder ?? true) ? { companyId: "c", accountId: "u", mode: "test" as const } : null,
     ),
   };
   const limiter = {
-    peek: vi.fn(async () => ({ count: over.misses ?? 0, retryAfterMs: 1500 })),
     hit: vi.fn(async () => ({ allowed: over.allowed ?? true, count: 1, retryAfterMs: 2500 })),
   };
   const keys = { mac: (_: string, v: string) => `mac(${v.length})` };
@@ -76,13 +75,17 @@ describe("PRO-07 EX13 the key of a partner request", () => {
     expect(r.limiter.hit).toHaveBeenCalledTimes(5);
   });
 
-  it("PRO-07: after too many wrong keys, 429 before any lookup", async () => {
-    const r = resolver({ misses: PROVISIONAL.partnerMisses.limit });
+  it("PRO-07: after too many wrong keys, the next wrong one is 429", async () => {
+    const r = resolver({ holder: false, allowed: false });
     await expect(r.subject.resolve(`Bearer ${KEY}`, "ip")).rejects.toMatchObject({
       code: "TOO_MANY_ATTEMPTS",
-      retryAfterSeconds: 2,
+      retryAfterSeconds: 3,
     });
-    expect(r.port.holderOf).not.toHaveBeenCalled();
+    expect(r.limiter.hit).toHaveBeenCalledWith(
+      expect.stringContaining("partner-miss"),
+      PROVISIONAL.partnerMisses.limit,
+      PROVISIONAL.partnerMisses.windowMs,
+    );
   });
 
   it("PRO-07: above the requests of a minute, 429", async () => {

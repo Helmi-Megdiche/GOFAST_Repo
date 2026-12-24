@@ -8706,7 +8706,7 @@
     "limits": {
       "title": "Limits",
       "rate": "60 requests a minute per company, live and test counted apart, reads included.",
-      "wrongKeys": "After 20 wrong keys from one address in 15 minutes, requests are refused (429).",
+      "wrongKeys": "After 20 wrong keys from one address in 15 minutes, a wrong key gets 429 instead of 401.",
       "keys": "10 active keys at most per company.",
       "test": "Test orders are erased after 30 days."
     },

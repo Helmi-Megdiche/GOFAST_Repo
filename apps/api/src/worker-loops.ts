@@ -226,10 +226,9 @@ export function startWorkerLoops(
     loop("staff_invitation", every.emailMs, () => runStaffInvitationEmails(db, deps.mailer, url));
   }
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
-  // XA3 (PRO-07): the same hourly pass erases the old test orders of the partner API.
-  loop("idempotency", every.idempotencyMs, () =>
-    purgeExpiredIdempotency(db).then(() => purgeTestOrders(db)),
-  );
+  loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
+  // XA3 (PRO-07): the old test orders of the partner API, at the same pace.
+  loop("test_orders", every.idempotencyMs, () => purgeTestOrders(db));
   // GH-234 (R304): a handover past its time raises one alert for logistics.
   loop("cash", every.cashMs, () => runCashReconcile(db));
   // D9 (GH-293): a position older than 90 days is deleted (personal data).

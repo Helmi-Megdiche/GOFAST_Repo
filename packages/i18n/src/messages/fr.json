@@ -8586,7 +8586,7 @@
     },
     "modeHints": {
       "live": "Vos commandes sont réelles : enlevées, livrées et facturées.",
-      "test": "Commandes vérifiées et chiffrées, jamais livrées ni facturées."
+      "test": "Commandes vérifiées, avec leur prix, mais jamais livrées ni facturées."
     },
     "neverUsed": "Jamais utilisée",
     "revoke": "Révoquer",
@@ -8650,7 +8650,7 @@
     },
     "modes": {
       "title": "Test et réel",
-      "test": "Une clé <code>fg_test_</code> vérifie et chiffre les commandes comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées.",
+      "test": "Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées.",
       "live": "Une clé <code>fg_live_</code> crée de vraies commandes."
     },
     "create": {
@@ -8706,7 +8706,7 @@
     "limits": {
       "title": "Les limites",
       "rate": "60 requêtes par minute pour une entreprise, comptées à part pour le réel et le test, lectures comprises.",
-      "wrongKeys": "Après 20 clés fausses depuis une même adresse en 15 minutes, les requêtes sont refusées (429).",
+      "wrongKeys": "Après 20 clés fausses depuis une même adresse en 15 minutes, une clé fausse reçoit 429 au lieu de 401.",
       "keys": "10 clés actives au maximum par entreprise.",
       "test": "Les commandes de test sont effacées après 30 jours."
     },
