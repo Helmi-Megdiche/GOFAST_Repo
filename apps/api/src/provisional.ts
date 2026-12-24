@@ -142,6 +142,11 @@ export const PROVISIONAL = {
   multipartReadDeadlineMs: 60_000,
   multipartReadsPerIp: { limit: 60, windowMs: 60 * 60_000 },
   /**
+   * #241, PROVISIONAL (technical cap): how many of the `multipartMaxInFlight` slots one address may hold on the contact form. Not 1:
+   * carriers put many people behind one address.
+   */
+  contactReadsMaxInFlightPerIp: 4,
+  /**
    * GH-221 (P2a, BO-04, DR12): customer lookups by phone (`findCustomer`), per staff user, so the route cannot be used to list accounts.
    * Provisional, admin-editable: not in the cahier, no GOFAST answer yet (counted with the other provisional values in #189).
    */
@@ -204,7 +209,14 @@ export const PROVISIONAL = {
    * E-mail limit, PROVISIONAL (team choice). The part of the day's limit each kind may fill, as [numerator, denominator]: what is left is
    * kept for the kinds above, so a sign-in code is the last to wait.
    */
-  emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3] },
+  // FE-06: `receipt` (the contact form's acknowledgement) has the smallest part: the public form needs no account, so its receipts stop first
+  // (150 of 300) and can never use up the places of the order confirmations.
+  emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3], receipt: [1, 2] },
+  /**
+   * FE-06, PROVISIONAL (team choice): anyone can type anyone's address on the contact form, so one address gets at most this many receipts;
+   * the ticket always opens.
+   */
+  contactReceiptsPerAddress: { limit: 3, windowMs: 24 * 60 * 60_000 },
   /**
    * PROVISIONAL (team choice): how long no e-mail is tried after a failure (ms). `refusedMs` when the provider has no quota or refuses the
    * account; else `firstMs`, doubling with each failure in a row, up to `maxMs`, where staff are alerted. A code never waits more than
