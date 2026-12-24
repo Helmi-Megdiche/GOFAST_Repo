@@ -6763,6 +6763,27 @@
         "drivers": "Chez les livreurs, pas encore compté",
         "driversNote": "Ce montant n'est pas dans le total.",
         "link": "Voir les reversements"
+      },
+      "breakdown": {
+        "zoneTitle": "Résultats par zone de livraison",
+        "offerTitle": "Résultats par offre",
+        "zone": "Zone",
+        "offer": "Offre",
+        "orders": "Commandes",
+        "delivered": "Livrées",
+        "revenue": "Chiffre d'affaires",
+        "deliveryRate": "Taux de livraison",
+        "onTime": "Dans les délais",
+        "counts": "<part></part> sur <total></total>",
+        "total": "Total",
+        "unassigned": "Avoirs sans commande précise",
+        "revenueNote": "Commandes et chiffre d'affaires sont comptés comme dans les chiffres ci-dessus, avant TVA et timbre.",
+        "ratesNote": "Les deux taux portent sur les commandes dont l'heure promise est arrivée à échéance dans le mois. Ce ne sont pas les mêmes que les commandes créées dans le mois.",
+        "loading": "Chargement des résultats par zone et par offre…",
+        "error": "Impossible de charger les résultats par zone et par offre.",
+        "empty": "Rien ce mois-ci.",
+        "delaysLink": "Voir le rapport des délais",
+        "resultsLink": "Voir réussite et échecs"
       }
     },
     "weeklyControl": {

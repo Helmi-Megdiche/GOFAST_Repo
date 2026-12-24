@@ -231,7 +231,7 @@ const DASHBOARD = new Set(["getDashboard"]);
 /**
  * BOR9, XB3 and XB12 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,
  * `core.drivers_report`, `core.delays_report`, `core.results_report_missions`, `core.results_report_orders`, `core.customers_report`, `core.satisfaction_report`, `gestion.indicators`,
- * `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
+ * `gestion.indicators_breakdown`, `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
  * again by `gestion.ledger_reader`. XA10: the trial balance and the month closing, checked again by the definers of 0143.
  */
 const REPORTS = new Set([
@@ -244,6 +244,7 @@ const REPORTS = new Set([
   // XB4: prints the tables sent; nothing of anyone is read.
   "createReportPdf",
   "getIndicators",
+  "getIndicatorsBreakdown",
   "getAccountingJournal",
   "getAccountingLedger",
   "getAccountingBalance",

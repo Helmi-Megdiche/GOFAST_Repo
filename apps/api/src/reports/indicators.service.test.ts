@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Actor } from "../http/session.ts";
 import {
   IndicatorsService,
+  type BreakdownFigures,
   type IndicatorFigures,
   type IndicatorsPort,
 } from "./indicators.service.ts";
@@ -25,6 +26,19 @@ const figures: IndicatorFigures = {
   },
 };
 
+const zeros = {
+  orders_created: 0,
+  orders_delivered: 0,
+  revenue_millimes: 0,
+  outcomes: { on_time: 0, late: 0, failed: 0, awaited: 0 },
+};
+const split: BreakdownFigures = {
+  total: zeros,
+  unassigned_credit_notes_millimes: 0,
+  by_zone: [],
+  by_service: [],
+};
+
 const make = (...times: string[]) => {
   const reads: unknown[] = [];
   let clockReads = 0;
@@ -32,6 +46,10 @@ const make = (...times: string[]) => {
     read: async (_actor, q) => {
       reads.push(q);
       return figures;
+    },
+    breakdown: async (_actor, q) => {
+      reads.push(q);
+      return split;
     },
   };
   // A second read of the clock would give the next time of the list.
@@ -74,5 +92,20 @@ describe("GES-04: the indicators service", () => {
     await service.indicators(actor, "2026-12");
     await service.indicators(actor, "2025-01");
     expect(reads).toHaveLength(2);
+  });
+
+  it("QB1 RV-08: the breakdown follows the same month rule and reads the clock once", async () => {
+    const { service, reads, clockReads } = make(
+      "2026-12-31T23:30:00.000Z",
+      "2027-03-01T00:00:00.000Z",
+    );
+    const out = await service.breakdown(actor, "2027-01");
+    expect(clockReads()).toBe(1);
+    expect(reads).toEqual([{ month: "2027-01-01", at: "2026-12-31T23:30:00.000Z" }]);
+    expect(out).toEqual({ month: "2027-01", generated_at: "2026-12-31T23:30:00.000Z", ...split });
+
+    const early = make("2026-12-31T22:59:59.999Z");
+    await expect(early.service.breakdown(actor, "2027-01")).rejects.toMatchObject(future);
+    expect(early.reads).toEqual([]);
   });
 });
