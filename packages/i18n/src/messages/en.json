@@ -214,6 +214,14 @@
       "proCompany": {
         "title": "My company | GOFAST",
         "description": "Your company information and your GOFAST contract."
+      },
+      "proApi": {
+        "title": "API | GOFAST",
+        "description": "Your company's GOFAST API keys."
+      },
+      "proApiDocs": {
+        "title": "API documentation | GOFAST",
+        "description": "Send your orders to GOFAST from your shop."
       }
     },
     "cityPage": {
@@ -1650,7 +1658,8 @@
       "company": "My company",
       "points": "Pickup points",
       "team": "Team",
-      "labels": "Labels"
+      "labels": "Labels",
+      "api": "API"
     },
     "home": {
       "title": "My account",
@@ -5013,6 +5022,8 @@
         "staffUser_invitationAccepted": "Invitation accepted",
         "staffUser_invitationSent": "Invitation sent",
         "staffUser_updated": "User changed",
+        "team_api_key_created": "API key created",
+        "team_api_key_revoked": "API key revoked",
         "team_member_invited": "Team member invited",
         "team_member_removed": "Team member removed",
         "team_role_set": "Team role changed",
@@ -5075,6 +5086,7 @@
       },
       "entities": {
         "account": "Account",
+        "api_key": "API key",
         "cash_session": "Cash desk",
         "weekly_control": "Weekly control",
         "codPayout": "COD payout",
@@ -9237,5 +9249,166 @@
     "destination": "Delivery address",
     "receivedAt": "Position received at <time></time>",
     "receivedOn": "Position received on <time></time>"
+  },
+  "apiKeys": {
+    "title": "Connect your shop",
+    "documentation": "Documentation",
+    "loading": "Loading your keys…",
+    "error": {
+      "title": "We could not load your keys.",
+      "retry": "Try again"
+    },
+    "heading": "API keys",
+    "create": "Create a key",
+    "adminOnly": "A company administrator manages the keys.",
+    "empty": "No keys yet.",
+    "columns": {
+      "name": "Name",
+      "mode": "Mode",
+      "key": "Key",
+      "created": "Created",
+      "lastUsed": "Last used",
+      "actions": "Actions"
+    },
+    "modes": {
+      "live": "Live",
+      "test": "Test"
+    },
+    "modeHints": {
+      "live": "Your orders are real: collected, delivered and billed.",
+      "test": "Orders are checked and priced, never delivered or billed."
+    },
+    "neverUsed": "Never used",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke {name}",
+    "revokedOn": "Revoked on <date></date>",
+    "leaveNote": "Keys created by a person stop working when that person leaves the company.",
+    "form": {
+      "title": "New key",
+      "name": "Name",
+      "nameHint": "For example, the name of the shop that will use it.",
+      "mode": "Mode",
+      "submit": "Create the key",
+      "cancel": "Cancel"
+    },
+    "tooMany": "10 active keys at most. Revoke one before creating another.",
+    "lost": "No answer arrived: the key may have been created. Check the list and revoke any key that nobody copied.",
+    "secret": {
+      "title": "Your new key “<name></name>”",
+      "label": "Secret key",
+      "copy": "Copy",
+      "copied": "Key copied.",
+      "copyFailed": "Copying failed. Select the key and copy it.",
+      "warning": "Copy it before you leave this page: it will never be shown again. Keep it on your server only, never in a web page or an app.",
+      "done": "I have copied the key",
+      "leave": "Leave this page? The key will never be shown again."
+    },
+    "revoked": "Key revoked.",
+    "gone": "This key no longer exists. The list has been updated.",
+    "revokeFailed": "The revocation was not confirmed. Check the list, then try again.",
+    "revokeDialog": {
+      "title": "Revoke this key?",
+      "text": "The key “<name></name>” stops working at once: the shop that uses it can no longer send orders. This cannot be undone.",
+      "confirm": "Yes, revoke",
+      "keep": "No, keep"
+    },
+    "test": {
+      "title": "Test environment",
+      "text": "Try without creating a real delivery. Orders sent with a test key appear here.",
+      "loading": "Loading test orders…",
+      "error": "We could not load the test orders.",
+      "empty": "No test orders. Create a test key and send an order from your shop.",
+      "tableLabel": "Latest test orders",
+      "tracking": "Tracking number",
+      "recipient": "Recipient",
+      "total": "Total",
+      "date": "Date",
+      "noName": "No name"
+    }
+  },
+  "apiDocs": {
+    "title": "API documentation",
+    "intro": "Send your orders to GOFAST from your shop or your software.",
+    "back": "Back to the keys",
+    "base": {
+      "title": "Base address",
+      "text": "Every address starts like this."
+    },
+    "auth": {
+      "title": "The key",
+      "text": "Send the key in the Authorization header of every request, from a server only. A browser session is not accepted."
+    },
+    "modes": {
+      "title": "Test and live",
+      "test": "A <code>fg_test_</code> key checks and prices orders like a real one. They are not delivered, billed or announced by SMS. They are erased after 30 days, and only the latest 200 are kept.",
+      "live": "A <code>fg_live_</code> key creates real orders."
+    },
+    "create": {
+      "title": "Create an order",
+      "text": "The 201 answer gives the tracking number, the price and the parcels. Amounts are in millimes (48500 = 48.500 TND). Times are in UTC.",
+      "note": "Replace the dates of the example with an upcoming slot.",
+      "fees": "The answer also gives <code>surcharges</code>, the surcharges inside the price with their ceiling, and <code>announced_fees</code>, the fees that may be added later: a new delivery attempt, a return, a pickup made impossible. Create the order with a test key first to see them before a real order."
+    },
+    "fields": {
+      "title": "The fields",
+      "field": "Field",
+      "required": "Required",
+      "meaning": "Meaning",
+      "yes": "Yes",
+      "no": "No",
+      "service": "<code>express</code> or <code>standard</code>.",
+      "parcelType": "<code>document</code>, <code>small</code>, <code>medium</code> or <code>large</code>.",
+      "parcels": "1 to 10 parcels.",
+      "weight": "Parcel weight in grams.",
+      "cod": "Cash to collect on delivery, in millimes. 0 by default.",
+      "content": "What the shipment contains, 300 characters at most.",
+      "fragile": "<code>true</code> if the shipment is fragile.",
+      "paymentMode": "<code>cashPickup</code> (cash at pickup) or <code>account</code> (on account, with an approved contract).",
+      "pickupAddress": "Pickup address.",
+      "landmark": "Landmark to find the address.",
+      "city": "Name of a served delegation, in French, Arabic or English.",
+      "slot": "Start and end of the pickup slot, in UTC.",
+      "recipientName": "Recipient name.",
+      "phone": "Tunisian number: <code>+216</code> then 8 digits.",
+      "recipientAddress": "Delivery address.",
+      "instructions": "Instructions for the driver.",
+      "acceptedTotal": "Expected price in millimes. If it differs, no order is created (<code>quoteChanged</code>).",
+      "acceptedRetryFee": "Expected fee of a new delivery attempt, in millimes, as in <code>announced_fees</code>. If it differs, no order is created (<code>quoteChanged</code>).",
+      "acceptedReturnFee": "Expected fee of a parcel return, with the same rule.",
+      "acceptedTravelFee": "Expected fee of a pickup made impossible, with the same rule."
+    },
+    "idempotency": {
+      "title": "Idempotency-Key",
+      "text": "Every creation needs a UUID in the Idempotency-Key header. After a network failure, send the same UUID again with the same body: the first answer comes back and nothing is created twice. With another body, the answer is 409 <code>KEY_REUSED</code>. The UUID is kept for 24 hours; test and live keys each have their own."
+    },
+    "read": {
+      "title": "Read the orders",
+      "text": "Read one order by its <code>id</code>, or the list, newest first. <code>limit</code> is 20 by default and 100 at most. For the next page, pass <code>next_cursor</code> as <code>cursor</code>; it is <code>null</code> on the last page. A live key lists every real order of the company, a test key lists the test orders."
+    },
+    "errors": {
+      "title": "Errors",
+      "text": "An error gives a <code>code</code>, and <code>fields</code> with the field and the reason.",
+      "status": "Status",
+      "meaning": "Meaning",
+      "s400": "A field is missing or invalid.",
+      "s401": "Missing, unknown or revoked key.",
+      "s404": "Unknown order: also another company's, or one of the other mode than the key.",
+      "s409": "<code>KEY_REUSED</code>: same Idempotency-Key with another body. <code>STATE_CONFLICT</code> (<code>busy</code>): send again with the same key.",
+      "s422": "A rule refuses the order. <code>fields</code> says where and why, for example <code>outOfZone</code>, <code>slotInvalid</code> or <code>quoteChanged</code>.",
+      "s429": "Too many requests. Wait the number of seconds in the <code>Retry-After</code> header."
+    },
+    "limits": {
+      "title": "Limits",
+      "rate": "60 requests a minute per company, live and test counted apart, reads included.",
+      "wrongKeys": "After 20 wrong keys from one address in 15 minutes, a wrong key gets 429 instead of 401.",
+      "keys": "10 active keys at most per company.",
+      "test": "Test orders are erased after 30 days."
+    },
+    "samples": {
+      "header": "Header",
+      "base": "Base address",
+      "create": "Creation example",
+      "read": "Read examples"
+    }
   }
 }

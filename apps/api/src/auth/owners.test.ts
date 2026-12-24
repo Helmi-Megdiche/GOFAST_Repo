@@ -201,7 +201,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 252 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 259 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -231,6 +231,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "countCashSession",
       "createAddress",
       "createAddressSearch",
+      "createApiKey",
       "createCodPayout",
       "createContactRequest",
       "createContract",
@@ -248,6 +249,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOrder",
       "createOrderImport",
       "createParcelProof",
+      "createPartnerOrder",
       "createPayment",
       "createPickupPoint",
       "createPositions",
@@ -337,6 +339,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getOrdersReport",
       "getParcel",
       "getParcelLabels",
+      "getPartnerOrder",
       "getPaymentProof",
       "getPhoto",
       "getProofImage",
@@ -360,6 +363,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "issueInvoiceDraft",
       "listAccountingMonths",
       "listAddresses",
+      "listApiKeys",
       "listAuditEvents",
       "listAuditFilters",
       "listCashSessions",
@@ -387,6 +391,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listMissions",
       "listOrders",
       "listParcels",
+      "listPartnerOrders",
       "listPayments",
       "listPickupPoints",
       "listPriceLists",
@@ -408,6 +413,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listStaffUsers",
       "listSurcharges",
       "listTeamMembers",
+      "listTestOrders",
       "listTicketAssignees",
       "listTicketQueue",
       "listTicketTemplates",
@@ -440,6 +446,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "resolveCashGap",
       "retryParcel",
       "returnParcel",
+      "revokeApiKey",
       "setDriverDuty",
       "setMyEmail",
       "startDriverApplication",

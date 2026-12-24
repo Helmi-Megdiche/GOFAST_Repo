@@ -981,3 +981,32 @@ export const deliveryRatings = core.table("delivery_ratings", {
   comment: text("comment").notNull().default(""),
   ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
 });
+
+/** XA3 (0152): the API keys of a company. No right for the app login: definers only, never read with this view. */
+export const apiKeys = core.table("api_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  name: text("name").notNull(),
+  mode: text("mode", { enum: ["live", "test"] }).notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  last4: text("last4").notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
+/** XA3 (0152): what a test key made. No order: nothing of delivery or money reads it. */
+export const partnerTestOrders = core.table("partner_test_orders", {
+  id: uuid("id").primaryKey(),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id),
+  scope: text("scope").notNull().unique(),
+  answer: jsonb("answer").notNull(),
+  createdAt: createdAt(),
+});

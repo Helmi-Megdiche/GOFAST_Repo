@@ -22,10 +22,15 @@ describe("space nav", () => {
         "/pro/releves",
         "/pro/points",
         "/pro/equipe",
+        "/pro/api",
         "/pro/reclamations",
         "/pro/entreprise",
       ]);
     }
+  });
+
+  it("PRO-07: the API entry stays current on its documentation", () => {
+    expect(isCurrent("merchant", "/pro/api", "/pro/api/documentation")).toBe(true);
   });
 
   it("lists every route of the umbrella, admin-only ones for the merchant admin", () => {
@@ -47,6 +52,7 @@ describe("space nav", () => {
       "/pro/releves",
       "/pro/points",
       "/pro/equipe",
+      "/pro/api",
       "/pro/reclamations",
       "/pro/entreprise",
     ]);

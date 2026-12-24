@@ -1396,6 +1396,13 @@
    "prs": [520, 524, 528]
   },
   {
+   "id": "XA3",
+   "group": "merchants",
+   "title": "API keys for merchants, a test environment and orders sent by a shop's own software",
+   "state": "done",
+   "prs": [552]
+  },
+  {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",
@@ -1415,6 +1422,13 @@
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
    "state": "done",
    "prs": [551]
+  },
+  {
+   "id": "XA11",
+   "group": "borest",
+   "title": "Staff files, leave and clocking, seen by Direction and RH only",
+   "state": "done",
+   "prs": [553]
   },
   {
    "id": "XC2",

@@ -4,6 +4,7 @@ import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
+import { PartnerKeys } from "../http/session.ts";
 import { orderServices } from "../orders/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { CodBalanceController } from "./cod-balance.controller.ts";
@@ -39,6 +40,13 @@ import { PromoCodesService } from "../promo-codes/promo-codes.service.ts";
 import { SettingsController } from "../settings/settings.controller.ts";
 import { SettingsRepo } from "../settings/settings.repo.ts";
 import { SettingsService } from "../settings/settings.service.ts";
+import { ApiKeysController } from "./partner/api-keys.controller.ts";
+import { ApiKeysRepo } from "./partner/api-keys.repo.ts";
+import { ApiKeysService } from "./partner/api-keys.service.ts";
+import { ApiKeyResolver } from "./partner/partner-keys.ts";
+import { PartnerOrdersController } from "./partner/partner-orders.controller.ts";
+import { PartnerOrdersRepo } from "./partner/partner-orders.repo.ts";
+import { PartnerOrdersService } from "./partner/partner-orders.service.ts";
 import { TeamController } from "./team.controller.ts";
 import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
@@ -55,7 +63,10 @@ export function merchantsOptions(deps: {
   /** The sessions of a removed member end here, and the invites of a company are counted here. */
   redis: Redis;
   now?: () => Date;
-  /** MER5: the import creates orders like createOrder, so it needs what they need; without it its two routes are not mounted. */
+  /**
+   * MER5: the import creates orders like createOrder, so it needs what they need; without it its two routes are not mounted, nor the
+   * partner routes (PRO-07), which create orders too and count their keys in this Redis.
+   */
   imports?: { redis: Redis; authSecret: string; newTrackingNumber?: () => string };
 }): Pick<AppOptions, "controllers" | "providers"> {
   const imports = deps.imports
@@ -68,8 +79,9 @@ export function merchantsOptions(deps: {
         const keys = new Keys(deps.imports!.authSecret);
         const limiter = new RateLimiter(deps.imports!.redis);
         const { limit, windowMs } = PROVISIONAL.orderImportsPerUser;
-        return new OrderImportsService({
-          port: new OrderImportsRepo(deps.db),
+        const port = new OrderImportsRepo(deps.db);
+        const importsService = new OrderImportsService({
+          port,
           // Review S2: per merchant user; the key is a keyed hash of the user id (RV-18).
           limit: (actor) =>
             limiter.hit(
@@ -81,6 +93,22 @@ export function merchantsOptions(deps: {
           pricing,
           now: deps.now,
         });
+        const partnerOrders = new PartnerOrdersRepo(deps.db);
+        const partner = new PartnerOrdersService({
+          senders: port,
+          orders: service,
+          pricing,
+          tests: partnerOrders,
+          announced: (actor, ids) => partnerOrders.announced(actor, ids),
+          now: deps.now,
+        });
+        const partnerKeys = new ApiKeyResolver({
+          port: new ApiKeysRepo(deps.db),
+          limiter,
+          keys,
+          now: deps.now,
+        });
+        return { service: importsService, partner, partnerKeys };
       })()
     : null;
   return {
@@ -96,7 +124,8 @@ export function merchantsOptions(deps: {
       CodBalanceController,
       CompaniesController,
       MerchantHomeController,
-      ...(imports ? [OrderImportsController] : []),
+      ApiKeysController,
+      ...(imports ? [OrderImportsController, PartnerOrdersController] : []),
     ],
     providers: [
       {
@@ -154,7 +183,18 @@ export function merchantsOptions(deps: {
         provide: MerchantHomeService,
         useValue: new MerchantHomeService({ port: new MerchantHomeRepo(deps.db), now: deps.now }),
       },
-      ...(imports ? [{ provide: OrderImportsService, useValue: imports }] : []),
+      {
+        provide: ApiKeysService,
+        useValue: new ApiKeysService({ port: new ApiKeysRepo(deps.db), now: deps.now }),
+      },
+      { provide: PartnerOrdersRepo, useValue: new PartnerOrdersRepo(deps.db) },
+      ...(imports
+        ? [
+            { provide: OrderImportsService, useValue: imports.service },
+            { provide: PartnerOrdersService, useValue: imports.partner },
+            { provide: PartnerKeys, useValue: imports.partnerKeys },
+          ]
+        : []),
     ],
   };
 }

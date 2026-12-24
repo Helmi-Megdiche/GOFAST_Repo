@@ -41,6 +41,7 @@ import {
   PROOF_ERASURE_FIRST_MS,
   runProofFileErasure,
 } from "./orders/proof-erasure.ts";
+import { purgeTestOrders } from "./merchants/partner/test-orders-purge.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runWeightSms } from "./dispatch/weight-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
@@ -226,6 +227,8 @@ export function startWorkerLoops(
   }
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
+  // XA3 (PRO-07): the old test orders of the partner API, at the same pace.
+  loop("test_orders", every.idempotencyMs, () => purgeTestOrders(db));
   // GH-234 (R304): a handover past its time raises one alert for logistics.
   loop("cash", every.cashMs, () => runCashReconcile(db));
   // D9 (GH-293): a position older than 90 days is deleted (personal data).

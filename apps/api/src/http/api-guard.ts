@@ -10,7 +10,7 @@ import type { FastifyRequest } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
-import { OwnerCheck, SessionResolver, type Actor } from "./session.ts";
+import { OwnerCheck, PartnerKeys, SessionResolver, type Actor } from "./session.ts";
 import {
   type InvalidInputHooks,
   ON_INVALID_INPUT,
@@ -76,7 +76,15 @@ export class ApiGuard implements CanActivate {
     @Inject(OwnerCheck) private readonly owners: OwnerCheck,
     @Optional() @Inject(ON_INVALID_INPUT) private readonly onInvalid?: InvalidInputHooks,
     @Optional() @Inject(CSRF_OPTIONS) private readonly csrf?: CsrfOptions,
+    @Optional() @Inject(PartnerKeys) private readonly partnerKeys?: PartnerKeys,
   ) {}
+
+  /** The role (403), then whether this actor may see what the path names (404). */
+  private async authorize(req: FastifyRequest, op: Op, actor: Actor): Promise<void> {
+    if (!op.roles.includes(actor.role)) throw new ApiError("ACCESS_DENIED");
+    const params = (req.params ?? {}) as Record<string, unknown>;
+    if (!(await this.owners.allows(actor, op, params))) throw new ApiError("NOT_FOUND");
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Deny by default. The boot audit (routes.ts) already refuses a route without a known
@@ -87,7 +95,12 @@ export class ApiGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<FastifyRequest>();
     req.operation = op;
 
-    if (!op.roles.includes("public")) {
+    if (op.partnerKey) {
+      // XA3 (PRO-07): the API key only. No cookie is read here, and no key is read anywhere else.
+      req.actor = (await this.partnerKeys?.resolve(req.headers.authorization, req.ip)) ?? null;
+      if (!req.actor) throw new ApiError("AUTH_REQUIRED");
+      await this.authorize(req, op, req.actor);
+    } else if (!op.roles.includes("public")) {
       const bearer = op.bearer ? bearerOf(req.headers.authorization) : null;
       if (bearer) req.bearerSession = bearer;
       req.actor = await this.sessions.resolve({
@@ -97,11 +110,7 @@ export class ApiGuard implements CanActivate {
       // #181: a route open to a guest takes a request with no live session; the handler sees `actor` null.
       if (!req.actor && op.roles.includes("guest")) req.actor = null;
       else if (!req.actor) throw new ApiError("AUTH_REQUIRED");
-      else {
-        if (!op.roles.includes(req.actor.role)) throw new ApiError("ACCESS_DENIED");
-        const params = (req.params ?? {}) as Record<string, unknown>;
-        if (!(await this.owners.allows(req.actor, op, params))) throw new ApiError("NOT_FOUND");
-      }
+      else await this.authorize(req, op, req.actor);
     }
 
     const fields: FieldError[] = [];

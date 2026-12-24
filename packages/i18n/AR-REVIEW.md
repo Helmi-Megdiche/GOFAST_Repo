@@ -38,6 +38,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.slots.toSettle` | المبالغ المستحقة | À régler | [ ] |
 | `account.home.title` | حسابي | Mon compte | [ ] |
 | `account.nav.addresses` | العناوين | Adresses | [ ] |
+| `account.nav.api` | API | API | [ ] |
 | `account.nav.claims` | الشكاوى | Réclamations | [ ] |
 | `account.nav.cod` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
 | `account.nav.company` | مؤسستي | Mon entreprise | [ ] |
@@ -93,6 +94,69 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
+| `apiDocs.auth.text` | أرسل المفتاح في ترويسة Authorization مع كل طلب، من خادم فقط. لا تُقبل جلسة المتصفح. | Envoyez la clé dans l'en-tête Authorization de chaque requête, depuis un serveur seulement. Une session de navigateur n'est pas acceptée. | [ ] |
+| `apiDocs.auth.title` | المفتاح | La clé | [ ] |
+| `apiDocs.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
+| `apiDocs.base.text` | تبدأ كل العناوين هكذا. | Toutes les adresses commencent ainsi. | [ ] |
+| `apiDocs.base.title` | العنوان الأساسي | Adresse de base | [ ] |
+| `apiDocs.create.fees` | يعطي الرد أيضًا <code>surcharges</code>، أي الزيادات المشمولة في السعر مع سقفها، و<code>announced_fees</code>، أي الرسوم التي قد تضاف لاحقًا: محاولة توصيل جديدة، أو إرجاع، أو استلام تعذّر. أنشئ الطلب أولًا بمفتاح تجريبي لتراها قبل طلب حقيقي. | La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande. | [ ] |
+| `apiDocs.create.note` | استبدل تواريخ المثال بموعد قادم. | Les dates de l'exemple sont à remplacer par un créneau à venir. | [ ] |
+| `apiDocs.create.text` | يعطي الرد 201 رقم التتبع والسعر والطرود. المبالغ بالمليم (48500 = 48.500 دينار). الأوقات بالتوقيت العالمي UTC. | La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC. | [ ] |
+| `apiDocs.create.title` | إنشاء طلب | Créer une commande | [ ] |
+| `apiDocs.errors.meaning` | المعنى | Signification | [ ] |
+| `apiDocs.errors.s400` | حقل ناقص أو غير صالح. | Un champ manque ou n'est pas valide. | [ ] |
+| `apiDocs.errors.s401` | مفتاح مفقود أو مجهول أو مُبطل. | Clé absente, inconnue ou révoquée. | [ ] |
+| `apiDocs.errors.s404` | طلب مجهول: ويشمل طلب مؤسسة أخرى أو طلبًا من الوضع الآخر غير وضع المفتاح. | Commande inconnue : aussi celle d'une autre entreprise, ou d'un autre mode que celui de la clé. | [ ] |
+| `apiDocs.errors.s409` | <code>KEY_REUSED</code>: المعرّف نفسه مع محتوى آخر. <code>STATE_CONFLICT</code> (<code>busy</code>): أعد الإرسال بالمعرّف نفسه. | <code>KEY_REUSED</code> : même Idempotency-Key avec un autre corps. <code>STATE_CONFLICT</code> (<code>busy</code>) : renvoyez avec la même clé. | [ ] |
+| `apiDocs.errors.s422` | قاعدة ترفض الطلب. تبيّن <code>fields</code> الموضع والسبب، مثل <code>outOfZone</code> أو <code>slotInvalid</code> أو <code>quoteChanged</code>. | Une règle refuse la commande. <code>fields</code> dit où et pourquoi, par exemple <code>outOfZone</code>, <code>slotInvalid</code> ou <code>quoteChanged</code>. | [ ] |
+| `apiDocs.errors.s429` | طلبات كثيرة جدًا. انتظر عدد الثواني المذكور في ترويسة <code>Retry-After</code>. | Trop de requêtes. Attendez le nombre de secondes de l'en-tête <code>Retry-After</code>. | [ ] |
+| `apiDocs.errors.status` | الحالة | Statut | [ ] |
+| `apiDocs.errors.text` | يعطي الخطأ رمزًا <code>code</code>، و<code>fields</code> تذكر الحقل والسبب. | Une erreur donne un <code>code</code>, et <code>fields</code> avec le champ et la raison. | [ ] |
+| `apiDocs.errors.title` | الأخطاء | Les erreurs | [ ] |
+| `apiDocs.fields.acceptedRetryFee` | الرسوم المتوقعة لمحاولة توصيل جديدة بالمليم، كما في <code>announced_fees</code>. إذا اختلفت، لا يُنشأ أي طلب (<code>quoteChanged</code>). | Frais attendus d'une nouvelle tentative de livraison, en millimes, comme dans <code>announced_fees</code>. S'ils diffèrent, aucune commande n'est créée (<code>quoteChanged</code>). | [ ] |
+| `apiDocs.fields.acceptedReturnFee` | الرسوم المتوقعة لإرجاع طرد، بالقاعدة نفسها. | Frais attendus du retour d'un colis, avec la même règle. | [ ] |
+| `apiDocs.fields.acceptedTotal` | السعر المنتظر بالمليم. إذا اختلف فلن يُنشأ أي طلب (<code>quoteChanged</code>). | Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>). | [ ] |
+| `apiDocs.fields.acceptedTravelFee` | الرسوم المتوقعة لاستلام تعذّر، بالقاعدة نفسها. | Frais attendus d'un enlèvement rendu impossible, avec la même règle. | [ ] |
+| `apiDocs.fields.city` | اسم معتمدية مخدومة بالفرنسية أو العربية أو الإنجليزية. | Nom d'une délégation desservie, en français, arabe ou anglais. | [ ] |
+| `apiDocs.fields.cod` | المبلغ المطلوب تحصيله عند التسليم بالمليم. القيمة الافتراضية 0. | Somme à encaisser à la livraison, en millimes. 0 par défaut. | [ ] |
+| `apiDocs.fields.content` | محتوى الإرسالية، 300 حرف على الأكثر. | Ce que contient l'envoi, 300 caractères au plus. | [ ] |
+| `apiDocs.fields.field` | الحقل | Champ | [ ] |
+| `apiDocs.fields.fragile` | <code>true</code> إذا كانت الإرسالية قابلة للكسر. | <code>true</code> si l'envoi est fragile. | [ ] |
+| `apiDocs.fields.instructions` | تعليمات للسائق. | Consignes pour le livreur. | [ ] |
+| `apiDocs.fields.landmark` | علامة للوصول إلى العنوان. | Repère pour trouver l'adresse. | [ ] |
+| `apiDocs.fields.meaning` | المعنى | Signification | [ ] |
+| `apiDocs.fields.no` | لا | Non | [ ] |
+| `apiDocs.fields.parcelType` | <code>document</code> أو <code>small</code> أو <code>medium</code> أو <code>large</code>. | <code>document</code>, <code>small</code>, <code>medium</code> ou <code>large</code>. | [ ] |
+| `apiDocs.fields.parcels` | من طرد إلى 10 طرود. | De 1 à 10 colis. | [ ] |
+| `apiDocs.fields.paymentMode` | <code>cashPickup</code> (نقدًا عند الاستلام) أو <code>account</code> (على الحساب، بعقد معتمد). | <code>cashPickup</code> (espèces à l'enlèvement) ou <code>account</code> (compte, avec un contrat validé). | [ ] |
+| `apiDocs.fields.phone` | رقم تونسي: <code>+216</code> ثم 8 أرقام. | Numéro tunisien : <code>+216</code> puis 8 chiffres. | [ ] |
+| `apiDocs.fields.pickupAddress` | عنوان الاستلام. | Adresse d'enlèvement. | [ ] |
+| `apiDocs.fields.recipientAddress` | عنوان التسليم. | Adresse de livraison. | [ ] |
+| `apiDocs.fields.recipientName` | اسم المرسل إليه. | Nom du destinataire. | [ ] |
+| `apiDocs.fields.required` | إلزامي | Obligatoire | [ ] |
+| `apiDocs.fields.service` | <code>express</code> أو <code>standard</code>. | <code>express</code> ou <code>standard</code>. | [ ] |
+| `apiDocs.fields.slot` | بداية ونهاية موعد الاستلام بتوقيت UTC. | Début et fin du créneau d'enlèvement, en UTC. | [ ] |
+| `apiDocs.fields.title` | الحقول | Les champs | [ ] |
+| `apiDocs.fields.weight` | وزن الطرد بالغرام. | Poids du colis en grammes. | [ ] |
+| `apiDocs.fields.yes` | نعم | Oui | [ ] |
+| `apiDocs.idempotency.text` | يتطلب كل إنشاء معرّف UUID في ترويسة Idempotency-Key. بعد انقطاع الشبكة أعد إرسال المعرّف نفسه مع المحتوى نفسه: يعود الرد الأول ولا يُنشأ شيء مرتين. ومع محتوى آخر يكون الرد 409 <code>KEY_REUSED</code>. يُحتفظ بالمعرّف 24 ساعة، ولكل من المفاتيح التجريبية والحقيقية معرّفاتها. | Chaque création demande un UUID dans l'en-tête Idempotency-Key. Après une coupure réseau, renvoyez le même UUID avec le même corps : la première réponse revient et rien n'est créé en double. Avec un autre corps, la réponse est 409 <code>KEY_REUSED</code>. Le UUID est gardé 24 heures ; les clés de test et réelles ont chacune les leurs. | [ ] |
+| `apiDocs.idempotency.title` | Idempotency-Key | Idempotency-Key | [ ] |
+| `apiDocs.intro` | أرسل طلباتك إلى GOFAST من متجرك أو برنامجك. | Envoyez vos commandes à GOFAST depuis votre boutique ou votre logiciel. | [ ] |
+| `apiDocs.limits.keys` | 10 مفاتيح فعّالة كحد أقصى لكل مؤسسة. | 10 clés actives au maximum par entreprise. | [ ] |
+| `apiDocs.limits.rate` | 60 طلبًا في الدقيقة لكل مؤسسة، يُحتسب الحقيقي والتجريبي كل على حدة، بما فيها القراءة. | 60 requêtes par minute pour une entreprise, comptées à part pour le réel et le test, lectures comprises. | [ ] |
+| `apiDocs.limits.test` | تُمحى الطلبات التجريبية بعد 30 يومًا. | Les commandes de test sont effacées après 30 jours. | [ ] |
+| `apiDocs.limits.title` | الحدود | Les limites | [ ] |
+| `apiDocs.limits.wrongKeys` | بعد 20 مفتاحًا خاطئًا من العنوان نفسه خلال 15 دقيقة تكون الإجابة على المفتاح الخاطئ 429 بدلًا من 401. | Après 20 clés fausses depuis une même adresse en 15 minutes, une clé fausse reçoit 429 au lieu de 401. | [ ] |
+| `apiDocs.modes.live` | ينشئ مفتاح <code>fg_live_</code> طلبات حقيقية. | Une clé <code>fg_live_</code> crée de vraies commandes. | [ ] |
+| `apiDocs.modes.test` | يفحص مفتاح <code>fg_test_</code> الطلبات ويسعّرها كالحقيقية. لا تُسلَّم ولا تُفوتر ولا تُرسل بشأنها رسائل قصيرة. تُمحى بعد 30 يومًا، ولا يُحتفظ إلا بآخر 200 طلب. | Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées. | [ ] |
+| `apiDocs.modes.title` | التجريبي والحقيقي | Test et réel | [ ] |
+| `apiDocs.read.text` | اقرأ طلبًا بواسطة <code>id</code>، أو القائمة بدءًا بالأحدث. القيمة الافتراضية لـ <code>limit</code> هي 20 وأقصاها 100. للصفحة التالية مرّر <code>next_cursor</code> في <code>cursor</code>، وتكون قيمته <code>null</code> في الصفحة الأخيرة. يعرض المفتاح الحقيقي كل طلبات المؤسسة الحقيقية، والمفتاح التجريبي الطلبات التجريبية. | Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test. | [ ] |
+| `apiDocs.read.title` | قراءة الطلبات | Lire les commandes | [ ] |
+| `apiDocs.samples.base` | العنوان الأساسي | Adresse de base | [ ] |
+| `apiDocs.samples.create` | مثال على الإنشاء | Exemple de création | [ ] |
+| `apiDocs.samples.header` | الترويسة | En-tête | [ ] |
+| `apiDocs.samples.read` | أمثلة على القراءة | Exemples de lecture | [ ] |
+| `apiDocs.title` | توثيق API | Documentation de l'API | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
 | `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.invoiceReminder.dueToday.subject` | GOFAST: يحلّ أجل الفاتورة {number} اليوم | GOFAST : la facture {number} arrive à échéance aujourd'hui | [ ] |
@@ -138,6 +202,64 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.termsRequired` | يرجى قبول الشروط والأحكام لإنشاء حسابك. | Acceptez les conditions générales pour créer votre compte. | [ ] |
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
+| `apiKeys.adminOnly` | يدير المفاتيح أحد مسؤولي المؤسسة. | Les clés sont gérées par un administrateur de l'entreprise. | [ ] |
+| `apiKeys.columns.actions` | الإجراءات | Actions | [ ] |
+| `apiKeys.columns.created` | تاريخ الإنشاء | Création | [ ] |
+| `apiKeys.columns.key` | المفتاح | Clé | [ ] |
+| `apiKeys.columns.lastUsed` | آخر استعمال | Dernière utilisation | [ ] |
+| `apiKeys.columns.mode` | الوضع | Mode | [ ] |
+| `apiKeys.columns.name` | الاسم | Nom | [ ] |
+| `apiKeys.create` | إنشاء مفتاح | Créer une clé | [ ] |
+| `apiKeys.documentation` | التوثيق | Documentation | [ ] |
+| `apiKeys.empty` | لا توجد مفاتيح بعد. | Aucune clé pour le moment. | [ ] |
+| `apiKeys.error.retry` | أعد المحاولة | Réessayer | [ ] |
+| `apiKeys.error.title` | تعذّر تحميل مفاتيحك. | Impossible de charger vos clés. | [ ] |
+| `apiKeys.form.cancel` | إلغاء | Annuler | [ ] |
+| `apiKeys.form.mode` | الوضع | Mode | [ ] |
+| `apiKeys.form.name` | الاسم | Nom | [ ] |
+| `apiKeys.form.nameHint` | مثلاً اسم المتجر الذي سيستعمله. | Par exemple le nom de la boutique qui l'utilisera. | [ ] |
+| `apiKeys.form.submit` | أنشئ المفتاح | Créer la clé | [ ] |
+| `apiKeys.form.title` | مفتاح جديد | Nouvelle clé | [ ] |
+| `apiKeys.gone` | لم يعد هذا المفتاح موجودًا. تم تحديث القائمة. | Cette clé n'existe plus. La liste a été mise à jour. | [ ] |
+| `apiKeys.heading` | مفاتيح API | Clés API | [ ] |
+| `apiKeys.leaveNote` | تتوقف المفاتيح التي أنشأها شخص عن العمل عند مغادرته المؤسسة. | Les clés créées par une personne cessent de fonctionner quand elle quitte l'entreprise. | [ ] |
+| `apiKeys.loading` | جارٍ تحميل مفاتيحك… | Chargement de vos clés… | [ ] |
+| `apiKeys.lost` | لم يصل الرد: ربما أُنشئ المفتاح. تحقّق من القائمة وأبطل كل مفتاح لم ينسخه أحد. | La réponse n'est pas arrivée : la clé a peut-être été créée. Vérifiez la liste et révoquez toute clé que personne n'a copiée. | [ ] |
+| `apiKeys.modeHints.live` | طلباتك حقيقية: تُستلم وتُسلَّم وتُفوتر. | Vos commandes sont réelles : enlevées, livrées et facturées. | [ ] |
+| `apiKeys.modeHints.test` | تُفحص الطلبات وتُسعَّر، ولا تُسلَّم ولا تُفوتر أبدًا. | Commandes vérifiées, avec leur prix, mais jamais livrées ni facturées. | [ ] |
+| `apiKeys.modes.live` | حقيقي | Réelle | [ ] |
+| `apiKeys.modes.test` | تجريبي | Test | [ ] |
+| `apiKeys.neverUsed` | لم يُستعمل قط | Jamais utilisée | [ ] |
+| `apiKeys.revoke` | إبطال | Révoquer | [ ] |
+| `apiKeys.revokeDialog.confirm` | نعم، أبطل | Oui, révoquer | [ ] |
+| `apiKeys.revokeDialog.keep` | لا، أبقِ | Non, garder | [ ] |
+| `apiKeys.revokeDialog.text` | يتوقف المفتاح «<name></name>» عن العمل فورًا: لن يتمكن المتجر الذي يستعمله من إرسال الطلبات. لا يمكن التراجع عن هذا الإجراء. | La clé « <name></name> » cesse de fonctionner tout de suite : la boutique qui l'utilise ne pourra plus envoyer de commandes. Cette action est définitive. | [ ] |
+| `apiKeys.revokeDialog.title` | إبطال هذا المفتاح؟ | Révoquer cette clé ? | [ ] |
+| `apiKeys.revokeFailed` | لم يتأكد الإبطال. تحقّق من القائمة ثم أعد المحاولة. | La révocation n'a pas été confirmée. Vérifiez la liste, puis réessayez. | [ ] |
+| `apiKeys.revokeLabel` | إبطال {name} | Révoquer {name} | [ ] |
+| `apiKeys.revoked` | تم إبطال المفتاح. | Clé révoquée. | [ ] |
+| `apiKeys.revokedOn` | أُبطل في <date></date> | Révoquée le <date></date> | [ ] |
+| `apiKeys.secret.copied` | تم نسخ المفتاح. | Clé copiée. | [ ] |
+| `apiKeys.secret.copy` | نسخ | Copier | [ ] |
+| `apiKeys.secret.copyFailed` | تعذّر النسخ. حدّد المفتاح وانسخه. | La copie a échoué. Sélectionnez la clé et copiez-la. | [ ] |
+| `apiKeys.secret.done` | لقد نسخت المفتاح | J'ai copié la clé | [ ] |
+| `apiKeys.secret.label` | المفتاح السري | Clé secrète | [ ] |
+| `apiKeys.secret.leave` | مغادرة هذه الصفحة؟ لن يُعرض المفتاح مرة أخرى. | Quitter cette page ? La clé ne sera plus jamais affichée. | [ ] |
+| `apiKeys.secret.title` | مفتاحك الجديد «<name></name>» | Votre nouvelle clé « <name></name> » | [ ] |
+| `apiKeys.secret.warning` | انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. احتفظ به على خادمك فقط، ولا تضعه أبدًا في صفحة ويب أو تطبيق. | Copiez-la avant de quitter cette page : elle ne sera plus jamais affichée. Gardez-la sur votre serveur seulement, jamais dans une page web ou une application. | [ ] |
+| `apiKeys.test.date` | التاريخ | Date | [ ] |
+| `apiKeys.test.empty` | لا توجد طلبات تجريبية. أنشئ مفتاحًا تجريبيًا وأرسل طلبًا من متجرك. | Aucune commande de test. Créez une clé de test et envoyez une commande depuis votre boutique. | [ ] |
+| `apiKeys.test.error` | تعذّر تحميل الطلبات التجريبية. | Impossible de charger les commandes de test. | [ ] |
+| `apiKeys.test.loading` | جارٍ تحميل الطلبات التجريبية… | Chargement des commandes de test… | [ ] |
+| `apiKeys.test.noName` | بدون اسم | Sans nom | [ ] |
+| `apiKeys.test.recipient` | المرسل إليه | Destinataire | [ ] |
+| `apiKeys.test.tableLabel` | آخر الطلبات التجريبية | Dernières commandes de test | [ ] |
+| `apiKeys.test.text` | جرّب دون إنشاء توصيل حقيقي. تظهر هنا الطلبات المرسلة بمفتاح تجريبي. | Essayez sans créer de vraie livraison. Les commandes envoyées avec une clé de test apparaissent ici. | [ ] |
+| `apiKeys.test.title` | بيئة التجربة | Environnement de test | [ ] |
+| `apiKeys.test.total` | المجموع | Total | [ ] |
+| `apiKeys.test.tracking` | رقم التتبع | Numéro de suivi | [ ] |
+| `apiKeys.title` | اربط متجرك | Connecter votre boutique | [ ] |
+| `apiKeys.tooMany` | 10 مفاتيح فعّالة كحد أقصى. أبطل أحدها قبل إنشاء مفتاح آخر. | 10 clés actives au maximum. Révoquez-en une avant d'en créer une autre. | [ ] |
 | `apiPdf.buyer` | الحريف | Client | [ ] |
 | `apiPdf.codPayout.columns.cod` | المبلغ المحصّل | COD collecté | [ ] |
 | `apiPdf.codPayout.columns.delivered` | تاريخ التسليم | Livré le | [ ] |
@@ -625,6 +747,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.staff_totp_emergency_reset` | إعادة تعيين طارئة للتحقق الثنائي | Double authentification réinitialisée d'urgence | [ ] |
 | `backoffice.audit.actions.staff_totp_enrolled` | ضبط التحقق الثنائي | Double authentification configurée | [ ] |
 | `backoffice.audit.actions.surchargeSwitched` | تفعيل زيادة أو إيقافها | Majoration activée ou désactivée | [ ] |
+| `backoffice.audit.actions.team_api_key_created` | إنشاء مفتاح API | Clé API créée | [ ] |
+| `backoffice.audit.actions.team_api_key_revoked` | إلغاء مفتاح API | Clé API révoquée | [ ] |
 | `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
 | `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
@@ -668,6 +792,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.empty` | لا توجد عمليات في هذه الفترة. | Aucune action sur cette période. | [ ] |
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
+| `backoffice.audit.entities.api_key` | مفتاح API | Clé API | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |
@@ -6565,6 +6690,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.privacy.title` | الخصوصية \| GOFAST | Confidentialité \| GOFAST | [ ] |
 | `meta.pages.pro.description` | مساحة التاجر الخاصة بك في GOFAST. | Votre espace commerçant GOFAST. | [ ] |
 | `meta.pages.pro.title` | مساحة التاجر \| GOFAST | Espace commerçant \| GOFAST | [ ] |
+| `meta.pages.proApi.description` | مفاتيح API الخاصة بمؤسستك لدى GOFAST. | Les clés API de votre entreprise chez GOFAST. | [ ] |
+| `meta.pages.proApi.title` | API \| GOFAST | API \| GOFAST | [ ] |
+| `meta.pages.proApiDocs.description` | أرسل طلباتك إلى GOFAST من متجرك. | Envoyez vos commandes à GOFAST depuis votre boutique. | [ ] |
+| `meta.pages.proApiDocs.title` | توثيق API \| GOFAST | Documentation de l'API \| GOFAST | [ ] |
 | `meta.pages.proClaim.description` | متابعة شكوى لمؤسستكم والمراسلات مع خدمة العملاء. | Le suivi d'une réclamation de votre entreprise et les échanges avec le service client. | [ ] |
 | `meta.pages.proClaim.title` | الشكوى \| GOFAST | Réclamation \| GOFAST | [ ] |
 | `meta.pages.proClaimNew.description` | فتح شكوى بخصوص طلب من طلبات مؤسستكم. | Ouvrir une réclamation liée à une commande de votre entreprise. | [ ] |
