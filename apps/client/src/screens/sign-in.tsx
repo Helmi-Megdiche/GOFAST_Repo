@@ -26,10 +26,9 @@ type Proof = { phone: string; checkId: string };
 let draft = { phone: "", terms: false };
 /** The path without what was typed in a search: another person may sign in on this phone. */
 function withoutSearch(path: string): string {
-  const [pathname = "", query = ""] = path.split("?");
-  const params = new URLSearchParams(query);
-  params.delete("q");
-  return params.size === 0 ? pathname : `${pathname}?${params}`;
+  const url = new URL(path, "https://app.invalid");
+  url.searchParams.delete("q");
+  return url.pathname + url.search + url.hash;
 }
 
 /**

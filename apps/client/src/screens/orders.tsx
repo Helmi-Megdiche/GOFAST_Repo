@@ -1,4 +1,5 @@
-import { useCallback, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useLocation } from "react-router";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "use-intl";
 import type { Locale } from "@fastgo/i18n";
@@ -11,7 +12,7 @@ import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { monthOf, type OrderFilter, type OrderRow } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { Heading } from "~/components/heading";
-import { APP_ORDERS_URL } from "~/lib/orders-url";
+import { APP_ORDERS_URL, signEntry } from "~/lib/orders-url";
 
 const BASE = "/compte/commandes";
 const FILTERS: OrderFilter[] = ["inProgress", "delivered", "failed", "all"];
@@ -34,6 +35,8 @@ export function OrdersScreen() {
   });
   const [searching, setSearching] = useState(false);
   const params = useSearchParams();
+  const { key } = useLocation();
+  useEffect(signEntry, [key]);
   const searchId = useId();
   const open = searching || query.q !== "";
   const page = state.status === "ready" ? state.data : null;
