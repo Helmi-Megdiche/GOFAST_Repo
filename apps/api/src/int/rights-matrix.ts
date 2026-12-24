@@ -146,6 +146,9 @@ export const ROWS: Row[] = [
       read("getDispatchMap"),
       read("listDispatchZones"),
       read("listDispatchOffers"),
+      // BO-15 (A07): the ordered rounds of a day.
+      read("listRounds"),
+      read("getRound"),
     ],
   },
   {
@@ -158,6 +161,12 @@ export const ROWS: Row[] = [
       read("listDispatchDrivers"),
       // BO-15: why automatic dispatch chose; the same three roles.
       read("listDispatchChoices"),
+      // BO-15 (A07): writing a round, its drivers and giving it.
+      write("createRound"),
+      write("updateRound"),
+      write("cancelRound"),
+      read("listRoundDrivers"),
+      write("assignRound"),
     ],
   },
   {
