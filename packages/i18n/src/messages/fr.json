@@ -2310,7 +2310,8 @@
           "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
           "noDriverFound": "Commande <n></n> : aucun livreur trouvé",
           "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé",
-          "vehiclePaperEnding": "Un document de véhicule arrive à échéance"
+          "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
+          "driverUnavailable": "Un livreur signale une indisponibilité"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -3338,6 +3339,52 @@
             "courteous": "Courtois",
             "careful": "Soigneux",
             "late": "Retard"
+          }
+        },
+        "planning": {
+          "title": "Planning",
+          "loading": "Chargement du planning…",
+          "error": "Impossible de charger le planning.",
+          "retry": "Réessayer",
+          "edit": "Modifier les horaires",
+          "none": "Aucun horaire renseigné.",
+          "off": "Repos",
+          "hours": "<start></start> à <end></end>",
+          "noZone": "Aucune zone précisée",
+          "separator": ", ",
+          "coming": "Les 14 prochains jours",
+          "comingNone": "Aucune indisponibilité ni tournée sur les 14 prochains jours.",
+          "day": "{weekday} <date></date>",
+          "unavailable": "Indisponible",
+          "round": "Tournée <name></name> à <time></time>, {count, plural, =0 {aucun arrêt} one {# arrêt} other {# arrêts}}",
+          "form": {
+            "title": "Modifier les horaires",
+            "hint": "Ces horaires informent le livreur. Ils n'empêchent pas de lui affecter une course.",
+            "works": "Travaille",
+            "start": "Début",
+            "end": "Fin",
+            "zones": "Zones",
+            "noProfileZone": "Ce livreur n'a aucune zone sur sa fiche : les horaires seront enregistrés sans zone.",
+            "missing": "Indiquez le début et la fin.",
+            "order": "La fin doit suivre le début.",
+            "notADriverZone": "Une de ces zones ne fait plus partie de la fiche du livreur. Décochez-la.",
+            "save": "Enregistrer",
+            "saving": "Enregistrement…",
+            "cancel": "Annuler",
+            "errors": {
+              "form": "Certaines valeurs sont refusées. Vérifiez les horaires.",
+              "forbidden": "Votre rôle ne permet pas de modifier ces horaires.",
+              "notFound": "Ce livreur n'existe plus.",
+              "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
+              "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
+              "unsure": "La connexion a été coupée : les horaires ne sont peut-être pas enregistrés. Réessayez, c'est sans risque."
+            },
+            "leave": {
+              "title": "Quitter sans enregistrer ?",
+              "text": "Les changements des horaires seront perdus.",
+              "confirm": "Quitter",
+              "keep": "Continuer"
+            }
           }
         }
       },
@@ -5073,6 +5120,7 @@
         "recurringRoundStopped": "Tournée récurrente arrêtée",
         "team_webhook_created": "Webhook ajouté",
         "team_webhook_deleted": "Webhook supprimé",
+        "driver_hours_updated": "Horaires d'un livreur modifiés",
         "staffFile_read": "Consultation d'un dossier RH",
         "staffFile_created": "Dossier RH créé",
         "staffFile_changed": "Dossier RH modifié",
@@ -5261,7 +5309,8 @@
         "payment_method_transfer": "Virement",
         "payment_method_check": "Chèque"
       },
-      "listSeparator": ", "
+      "listSeparator": ", ",
+      "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}"
     },
     "invitation": {
       "title": "Activer votre compte",
@@ -6863,7 +6912,8 @@
         "weightPriceWaiting": "Prix après pesée",
         "noDriverFound": "Aucun livreur trouvé",
         "claimAnswerLate": "Réponse en retard",
-        "vehiclePaperEnding": "Document de véhicule à échéance"
+        "vehiclePaperEnding": "Document de véhicule à échéance",
+        "driverUnavailable": "Indisponibilité d'un livreur"
       }
     },
     "documents": {
@@ -7901,7 +7951,8 @@
       "label": "Navigation principale",
       "missions": "Missions",
       "cash": "Caisse",
-      "profile": "Profil"
+      "profile": "Profil",
+      "history": "Historique"
     },
     "language": {
       "title": "Langue",
@@ -8480,6 +8531,64 @@
       "continue": "Continuer",
       "startDuty": "Commencer le service",
       "link": "Autorisations"
+    },
+    "activity": {
+      "back": "Retour",
+      "offline": "Pas de réseau. Vérifiez la connexion et réessayez.",
+      "loadError": "Le chargement a échoué."
+    },
+    "history": {
+      "title": "Mon historique",
+      "monthLabel": "Mois affiché",
+      "week": "Cette semaine",
+      "courses": "{count, plural, one {<n></n> course} other {<n></n> courses}}",
+      "success": "<percent></percent> réussies",
+      "monthHeading": "Tout le mois : {month}",
+      "rating": "Note",
+      "ratingValue": "<value></value>",
+      "noRating": "Pas encore de note",
+      "onTime": "Dans le délai",
+      "noTimed": "Aucune livraison avec une heure promise",
+      "daysLabel": "Jours",
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "daySucceeded": "{count, plural, =0 {aucune réussie} one {<n></n> réussie} other {<n></n> réussies}}",
+      "empty": "Aucune course ce mois-ci.",
+      "planning": "Voir mon planning",
+      "missionsLabel": "Courses du jour",
+      "pickup": "Collecte",
+      "delivery": "Livraison",
+      "succeeded": "Réussie",
+      "failed": "Échouée",
+      "dayEmpty": "Aucune course ce jour-là.",
+      "dayUnknown": "Ce jour n'est pas dans votre historique.",
+      "backToHistory": "Retour à l'historique"
+    },
+    "planning": {
+      "title": "Mon planning",
+      "daysLabel": "Les 14 prochains jours",
+      "today": "Aujourd'hui",
+      "hours": "<from></from> à <to></to>",
+      "hoursZones": "<from></from> à <to></to>, {zones}",
+      "off": "Repos",
+      "leave": "Congé",
+      "unavailable": "Indisponible",
+      "unplanned": "Horaires pas encore indiqués",
+      "noHours": "Vos horaires ne sont pas encore indiqués.",
+      "round": "Tournée {name} à <time></time>, {count, plural, one {<n></n> arrêt} other {<n></n> arrêts}}",
+      "declare": "Signaler une indisponibilité",
+      "saved": "Vos indisponibilités sont enregistrées."
+    },
+    "unavailable": {
+      "title": "Indisponibilité",
+      "intro": "Cochez les jours où vous ne pouvez pas travailler. Le dispatch est prévenu. Les missions déjà acceptées ne changent pas.",
+      "legend": "Jours où je ne peux pas travailler",
+      "save": "Enregistrer",
+      "saving": "Envoi en cours…",
+      "offline": "La connexion a été coupée : vos jours ne sont peut-être pas enregistrés. Vos choix sont gardés. Réessayez, c'est sans risque.",
+      "error": "L'enregistrement a échoué. Vos choix sont gardés.",
+      "outOfRange": "Les jours ont avancé. Vérifiez vos choix puis enregistrez.",
+      "retry": "Réessayer"
     }
   },
   "pwa": {

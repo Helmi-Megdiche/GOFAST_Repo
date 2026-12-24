@@ -47,6 +47,7 @@ const KINDS = [
   ["weightPriceWaiting", "R208", "agent"],
   ["noDriverFound", "R303", "logistics"],
   ["claimAnswerLate", "R804", "customer_service"],
+  ["driverUnavailable", "R302", "logistics"],
   ["vehiclePaperEnding", "R302", "logistics"],
 ] as const;
 

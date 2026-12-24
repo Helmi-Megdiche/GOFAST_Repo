@@ -388,3 +388,26 @@ describe("alertNames (#342): no two notices are named the same", () => {
     ).toEqual({ first: "Caisse, 10:00", second: "Caisse, 10:00 (2)" });
   });
 });
+
+describe("LIV-11 the alert of a driver who cannot work (R302)", () => {
+  const driver_id = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01";
+  const data = {
+    alert_id: "5f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b2003",
+    kind: "driverUnavailable",
+    rule: "R302",
+    recipient_role: "logistics",
+    driver_id,
+    order_id: null,
+    tracking_number: null,
+    created_at: "2026-12-24T09:00:00Z",
+  };
+
+  it("LIV-11: is read, and leads Logistique to the driver's page", () => {
+    const alert = parseAlert(data);
+    expect(alert).not.toBeNull();
+    expect(alertTarget(alert!, "logistics")).toEqual({
+      kind: "driver",
+      path: `/livreurs/${driver_id}`,
+    });
+  });
+});

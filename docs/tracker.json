@@ -1403,6 +1403,13 @@
    "prs": [552]
   },
   {
+   "id": "XA4",
+   "group": "merchants",
+   "title": "Signed notifications (webhooks) to a shop's own software when the status of an order changes, with retries",
+   "state": "done",
+   "prs": [559]
+  },
+  {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",
@@ -1422,6 +1429,13 @@
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
    "state": "done",
    "prs": [551]
+  },
+  {
+   "id": "XC5",
+   "group": "borest",
+   "title": "Driver app: history and planning, with the weekly hours typed on the driver page (no earnings yet)",
+   "state": "done",
+   "prs": [557]
   },
   {
    "id": "XA11",

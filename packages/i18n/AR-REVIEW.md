@@ -635,6 +635,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.claimAnswerLate` | رد متأخر | Réponse en retard | [ ] |
 | `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
 | `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
+| `backoffice.alerts.kinds.driverUnavailable` | عدم توفر سائق | Indisponibilité d'un livreur | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
 | `backoffice.alerts.kinds.noDriverFound` | لم يتم العثور على سائق | Aucun livreur trouvé | [ ] |
 | `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
@@ -713,6 +714,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
+| `backoffice.audit.actions.driver_hours_updated` | تعديل أوقات عمل سائق | Horaires d'un livreur modifiés | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
 | `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
@@ -1008,6 +1010,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.retry_fee_millimes` | رسوم محاولة توصيل جديدة | Frais d'un nouvel essai de livraison | [ ] |
 | `backoffice.audit.settings.return_fee_millimes` | رسوم الإرجاع إلى المرسل، لكل طرد | Frais de retour à l'expéditeur, par colis | [ ] |
 | `backoffice.audit.settings.travel_fee_millimes` | رسوم التنقل، تعذّر الاستلام | Frais de déplacement, collecte impossible | [ ] |
+| `backoffice.audit.shift` | {day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}} | {day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}} | [ ] |
 | `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
 | `backoffice.audit.system` | النظام | Système | [ ] |
 | `backoffice.audit.title` | سجل التدقيق | Journal d'audit | [ ] |
@@ -2197,6 +2200,44 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.notFound.title` | السائق غير موجود | Livreur introuvable | [ ] |
 | `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
 | `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.detail.planning.coming` | الأيام الـ14 القادمة | Les 14 prochains jours | [ ] |
+| `backoffice.drivers.detail.planning.comingNone` | لا يوجد غياب ولا جولة خلال الأيام الـ14 القادمة. | Aucune indisponibilité ni tournée sur les 14 prochains jours. | [ ] |
+| `backoffice.drivers.detail.planning.day` | {weekday} <date></date> | {weekday} <date></date> | [ ] |
+| `backoffice.drivers.detail.planning.edit` | تعديل أوقات العمل | Modifier les horaires | [ ] |
+| `backoffice.drivers.detail.planning.error` | تعذّر تحميل جدول العمل. | Impossible de charger le planning. | [ ] |
+| `backoffice.drivers.detail.planning.form.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.detail.planning.form.end` | النهاية | Fin | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.forbidden` | دورك لا يسمح بتعديل هذه الأوقات. | Votre rôle ne permet pas de modifier ces horaires. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.form` | تم رفض بعض القيم. راجع أوقات العمل. | Certaines valeurs sont refusées. Vérifiez les horaires. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.unsure` | انقطع الاتصال: قد لا تكون الأوقات قد حُفظت. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : les horaires ne sont peut-être pas enregistrés. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.planning.form.hint` | هذه الأوقات لإعلام السائق، ولا تمنع إسناد مهمة إليه. | Ces horaires informent le livreur. Ils n'empêchent pas de lui affecter une course. | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.confirm` | مغادرة | Quitter | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.keep` | متابعة التعديل | Continuer | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.text` | ستضيع التغييرات على أوقات العمل. | Les changements des horaires seront perdus. | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.title` | المغادرة دون حفظ؟ | Quitter sans enregistrer ? | [ ] |
+| `backoffice.drivers.detail.planning.form.missing` | أدخل وقت البداية ووقت النهاية. | Indiquez le début et la fin. | [ ] |
+| `backoffice.drivers.detail.planning.form.noProfileZone` | لا توجد أي منطقة في ملف هذا السائق: ستُحفظ الأوقات دون منطقة. | Ce livreur n'a aucune zone sur sa fiche : les horaires seront enregistrés sans zone. | [ ] |
+| `backoffice.drivers.detail.planning.form.notADriverZone` | إحدى هذه المناطق لم تعد ضمن ملف السائق. أزل علامة اختيارها. | Une de ces zones ne fait plus partie de la fiche du livreur. Décochez-la. | [ ] |
+| `backoffice.drivers.detail.planning.form.order` | يجب أن تكون النهاية بعد البداية. | La fin doit suivre le début. | [ ] |
+| `backoffice.drivers.detail.planning.form.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.drivers.detail.planning.form.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.drivers.detail.planning.form.start` | البداية | Début | [ ] |
+| `backoffice.drivers.detail.planning.form.title` | تعديل أوقات العمل | Modifier les horaires | [ ] |
+| `backoffice.drivers.detail.planning.form.works` | يعمل | Travaille | [ ] |
+| `backoffice.drivers.detail.planning.form.zones` | المناطق | Zones | [ ] |
+| `backoffice.drivers.detail.planning.hours` | من <start></start> إلى <end></end> | <start></start> à <end></end> | [ ] |
+| `backoffice.drivers.detail.planning.loading` | جارٍ تحميل جدول العمل… | Chargement du planning… | [ ] |
+| `backoffice.drivers.detail.planning.noZone` | لم تُحدَّد أي منطقة | Aucune zone précisée | [ ] |
+| `backoffice.drivers.detail.planning.none` | لم تُسجَّل أي أوقات عمل. | Aucun horaire renseigné. | [ ] |
+| `backoffice.drivers.detail.planning.off` | راحة | Repos | [ ] |
+| `backoffice.drivers.detail.planning.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.planning.round` | جولة <name></name> على الساعة <time></time>، {count, plural, =0 {بلا توقفات} one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | Tournée <name></name> à <time></time>, {count, plural, =0 {aucun arrêt} one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.drivers.detail.planning.separator` | ،  | ,  | [ ] |
+| `backoffice.drivers.detail.planning.title` | جدول العمل | Planning | [ ] |
+| `backoffice.drivers.detail.planning.unavailable` | غير متاح | Indisponible | [ ] |
 | `backoffice.drivers.detail.plateMissing` | رقم التسجيل يجب إكماله | immatriculation à compléter | [ ] |
 | `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
 | `backoffice.drivers.detail.ratings.by.customer` | العميل | Client | [ ] |
@@ -4782,6 +4823,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.claimAnswerLate` | الشكوى <n></n>: تم تجاوز مهلة الرد على العميل | Réclamation <n></n> : délai de réponse au client dépassé | [ ] |
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
+| `backoffice.shell.alerts.kind.driverUnavailable` | سائق يُعلن أنه غير متاح | Un livreur signale une indisponibilité | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |
@@ -5581,6 +5623,9 @@ native-speaker review before release (CLAUDE.md).
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
 | `driver.title` | وصّل مع GOFAST. | Livrez avec GOFAST. | [ ] |
+| `driverApp.activity.back` | رجوع | Retour | [ ] |
+| `driverApp.activity.loadError` | تعذّر التحميل. | Le chargement a échoué. | [ ] |
+| `driverApp.activity.offline` | لا توجد شبكة. تحقّق من الاتصال وأعد المحاولة. | Pas de réseau. Vérifiez la connexion et réessayez. | [ ] |
 | `driverApp.alert.accept` | قبول | Accepter | [ ] |
 | `driverApp.alert.back` | رجوع | Retour | [ ] |
 | `driverApp.alert.cash` | المبلغ المطلوب تحصيله | À encaisser | [ ] |
@@ -5870,6 +5915,31 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |
 | `driverApp.handover.waitingReceipt` | سيصلك هنا وصل بمجرد تأكيد التسليم. | Vous recevrez un reçu ici dès que la remise sera confirmée. | [ ] |
 | `driverApp.handover.waitingTitle` | توجّه إلى الصندوق | Présentez-vous à la caisse | [ ] |
+| `driverApp.history.backToHistory` | العودة إلى السجل | Retour à l'historique | [ ] |
+| `driverApp.history.courses` | {count, plural, zero {<n></n> مهمة} one {مهمة واحدة} two {مهمتان} few {<n></n> مهام} many {<n></n> مهمة} other {<n></n> مهمة}} | {count, plural, one {<n></n> course} other {<n></n> courses}} | [ ] |
+| `driverApp.history.dayEmpty` | لا توجد مهام في هذا اليوم. | Aucune course ce jour-là. | [ ] |
+| `driverApp.history.daySucceeded` | {count, plural, =0 {لم تنجح أي مهمة} one {مهمة ناجحة واحدة} two {مهمتان ناجحتان} few {<n></n> مهام ناجحة} many {<n></n> مهمة ناجحة} other {<n></n> مهمة ناجحة}} | {count, plural, =0 {aucune réussie} one {<n></n> réussie} other {<n></n> réussies}} | [ ] |
+| `driverApp.history.dayUnknown` | هذا اليوم غير موجود في سجلك. | Ce jour n'est pas dans votre historique. | [ ] |
+| `driverApp.history.daysLabel` | الأيام | Jours | [ ] |
+| `driverApp.history.delivery` | تسليم | Livraison | [ ] |
+| `driverApp.history.empty` | لا توجد مهام في هذا الشهر. | Aucune course ce mois-ci. | [ ] |
+| `driverApp.history.failed` | فاشلة | Échouée | [ ] |
+| `driverApp.history.missionsLabel` | مهام اليوم | Courses du jour | [ ] |
+| `driverApp.history.monthHeading` | كامل الشهر: {month} | Tout le mois : {month} | [ ] |
+| `driverApp.history.monthLabel` | الشهر المعروض | Mois affiché | [ ] |
+| `driverApp.history.noRating` | لا يوجد تقييم بعد | Pas encore de note | [ ] |
+| `driverApp.history.noTimed` | لا يوجد تسليم بموعد محدد | Aucune livraison avec une heure promise | [ ] |
+| `driverApp.history.onTime` | في الوقت | Dans le délai | [ ] |
+| `driverApp.history.pickup` | استلام | Collecte | [ ] |
+| `driverApp.history.planning` | عرض برنامجي | Voir mon planning | [ ] |
+| `driverApp.history.rating` | التقييم | Note | [ ] |
+| `driverApp.history.ratingValue` | <value></value> | <value></value> | [ ] |
+| `driverApp.history.succeeded` | ناجحة | Réussie | [ ] |
+| `driverApp.history.success` | نسبة النجاح <percent></percent> | <percent></percent> réussies | [ ] |
+| `driverApp.history.title` | سجلي | Mon historique | [ ] |
+| `driverApp.history.today` | اليوم | Aujourd'hui | [ ] |
+| `driverApp.history.week` | هذا الأسبوع | Cette semaine | [ ] |
+| `driverApp.history.yesterday` | أمس | Hier | [ ] |
 | `driverApp.home.activeMission` | لا يمكن الخروج من الخدمة أثناء وجود مهمة جارية. يرجى إنهاؤها أولاً. | Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord. | [ ] |
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
@@ -6022,6 +6092,19 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickupFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.pickupFail.title` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickupFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.planning.daysLabel` | الأيام الأربعة عشر القادمة | Les 14 prochains jours | [ ] |
+| `driverApp.planning.declare` | الإبلاغ عن عدم التوفر | Signaler une indisponibilité | [ ] |
+| `driverApp.planning.hours` | من <from></from> إلى <to></to> | <from></from> à <to></to> | [ ] |
+| `driverApp.planning.hoursZones` | من <from></from> إلى <to></to>، {zones} | <from></from> à <to></to>, {zones} | [ ] |
+| `driverApp.planning.leave` | عطلة | Congé | [ ] |
+| `driverApp.planning.noHours` | لم تُحدَّد أوقات عملك بعد. | Vos horaires ne sont pas encore indiqués. | [ ] |
+| `driverApp.planning.off` | راحة | Repos | [ ] |
+| `driverApp.planning.round` | جولة {name} على الساعة <time></time>، {count, plural, zero {<n></n> محطة} one {محطة واحدة} two {محطتان} few {<n></n> محطات} many {<n></n> محطة} other {<n></n> محطة}} | Tournée {name} à <time></time>, {count, plural, one {<n></n> arrêt} other {<n></n> arrêts}} | [ ] |
+| `driverApp.planning.saved` | تم حفظ أيام عدم توفرك. | Vos indisponibilités sont enregistrées. | [ ] |
+| `driverApp.planning.title` | برنامجي | Mon planning | [ ] |
+| `driverApp.planning.today` | اليوم | Aujourd'hui | [ ] |
+| `driverApp.planning.unavailable` | غير متاح | Indisponible | [ ] |
+| `driverApp.planning.unplanned` | لم تُحدَّد الأوقات بعد | Horaires pas encore indiqués | [ ] |
 | `driverApp.position.approximate` | لا يملك GOFAST سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق. | GOFAST n'a que votre position approximative. Autorisez la position exacte pour que le dispatch vous voie. | [ ] |
 | `driverApp.position.denied` | اسمح لـ GOFAST بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة. | Autorisez la localisation pour GOFAST. Sans elle, le dispatch ne vous voit pas pendant votre service. | [ ] |
 | `driverApp.position.iphoneKeep` | أبقِ GOFAST على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك. | Gardez GOFAST à l'écran. Si vous le quittez, le dispatch ne vous voit plus. | [ ] |
@@ -6075,9 +6158,19 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.skip` | الانتقال إلى المحتوى | Aller au contenu | [ ] |
 | `driverApp.sound.enable` | تفعيل الصوت | Activer le son | [ ] |
 | `driverApp.tabs.cash` | الصندوق | Caisse | [ ] |
+| `driverApp.tabs.history` | السجل | Historique | [ ] |
 | `driverApp.tabs.label` | التنقل الرئيسي | Navigation principale | [ ] |
 | `driverApp.tabs.missions` | المهام | Missions | [ ] |
 | `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
+| `driverApp.unavailable.error` | تعذّر الحفظ. اختياراتك محفوظة. | L'enregistrement a échoué. Vos choix sont gardés. | [ ] |
+| `driverApp.unavailable.intro` | حدّد الأيام التي لا يمكنك العمل فيها. سيتم إبلاغ المنسق. المهام التي قبلتها لا تتغير. | Cochez les jours où vous ne pouvez pas travailler. Le dispatch est prévenu. Les missions déjà acceptées ne changent pas. | [ ] |
+| `driverApp.unavailable.legend` | الأيام التي لا يمكنني العمل فيها | Jours où je ne peux pas travailler | [ ] |
+| `driverApp.unavailable.offline` | انقطع الاتصال: قد لا تكون أيامك قد حُفظت. اختياراتك باقية. أعد المحاولة دون أي خطر. | La connexion a été coupée : vos jours ne sont peut-être pas enregistrés. Vos choix sont gardés. Réessayez, c'est sans risque. | [ ] |
+| `driverApp.unavailable.outOfRange` | تقدّمت الأيام. راجع اختياراتك ثم احفظ. | Les jours ont avancé. Vérifiez vos choix puis enregistrez. | [ ] |
+| `driverApp.unavailable.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.unavailable.save` | حفظ | Enregistrer | [ ] |
+| `driverApp.unavailable.saving` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.unavailable.title` | عدم التوفر | Indisponibilité | [ ] |
 | `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
 | `driverApp.unknownDevice.start` | أول تسجيل دخول | Première connexion | [ ] |
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |

@@ -14,6 +14,8 @@ import { DeliveryPhotoScreen } from "@/screens/delivery-photo";
 import { DevScreen } from "@/screens/dev";
 import { FirstLaunchScreen } from "@/screens/first-launch";
 import { HandoverScreen } from "@/screens/handover";
+import { HistoryScreen } from "@/screens/history";
+import { HistoryDayScreen } from "@/screens/history-day";
 import { HomeScreen } from "@/screens/home";
 import { MissionDetailScreen } from "@/screens/mission-detail";
 import { LanguageScreen } from "@/screens/language";
@@ -21,13 +23,15 @@ import { NotFoundScreen } from "@/screens/not-found";
 import { PendingScreen } from "@/screens/pending";
 import { PermissionsScreen } from "@/screens/permissions";
 import { PickupFailedScreen } from "@/screens/pickup-failed";
+import { PlanningScreen } from "@/screens/planning";
 import { ProfileScreen } from "@/screens/profile";
 import { ScanScreen } from "@/screens/scan";
 import { SignInScreen } from "@/screens/sign-in";
+import { UnavailableScreen } from "@/screens/unavailable";
 
 /**
  * Routes: / goes to the last chosen language (or fr); everything else lives under /:locale.
- * French slugs in every language, like apps/web (connexion, langue, missions, caisse, profil).
+ * French slugs in every language, like apps/web (connexion, langue, missions, caisse, historique, planning, profil).
  * Public: connexion (AL01), premiere-connexion (first launch), langue (AL22), apparence (AL21), not-found. Every other screen is behind RequireSession.
  */
 export function App() {
@@ -63,6 +67,10 @@ export function App() {
               <Route path="missions/:id/termine" element={<DeliveryDoneScreen />} />
               <Route path="caisse" element={<CashScreen />} />
               <Route path="caisse/remise/:id" element={<HandoverScreen />} />
+              <Route path="historique" element={<HistoryScreen />} />
+              <Route path="historique/:day" element={<HistoryDayScreen />} />
+              <Route path="planning" element={<PlanningScreen />} />
+              <Route path="planning/indisponibilite" element={<UnavailableScreen />} />
               <Route path="en-attente" element={<PendingScreen />} />
               <Route path="autorisations" element={<PermissionsScreen />} />
               <Route path="profil" element={<ProfileScreen />} />

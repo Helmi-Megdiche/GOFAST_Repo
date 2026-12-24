@@ -25,6 +25,7 @@ import { CashCard } from "./cash-card";
 import { DevicesCard } from "./devices-card";
 import { DocumentsCard } from "./documents-card";
 import { EditForm } from "./edit-form";
+import { PlanningCard } from "./planning-card";
 import { RatingsCard } from "./ratings-card";
 
 /** What a write left to say after the screen has read the driver again. */
@@ -39,7 +40,7 @@ const seesCash = (role: string | null) =>
   role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, "DR27") !== "–";
 
 /**
- * A13 (BO-11, DR19, DR20, DR27): the figures of the last 30 days, the papers, the cash held, the latest ratings (ESP-07), then the zones,
+ * A13 (BO-11, DR19, DR20, DR27): the figures of the last 30 days, the papers, the cash held, the planning (LIV-11), the latest ratings (ESP-07), then the zones,
  * vehicle and phones of one driver.
  * The insurance and the inspection are the papers of the driver's vehicle (GES-03): they change on A27, the form keeps zones and licence.
  * The figures, the cash and the ratings are read on their own, so the page shows even when one of them fails. Not drawn: the earnings
@@ -163,6 +164,13 @@ function Found({
         <DocumentsCard item={item} profile={profile} wide={!canCash} />
         {canCash ? <CashCard driverId={item.driver_id} /> : null}
       </div>
+
+      <PlanningCard
+        driverId={item.driver_id}
+        profileZones={profile.zones}
+        zones={zoneList}
+        canEdit={canEdit}
+      />
 
       <RatingsCard driverId={item.driver_id} />
 

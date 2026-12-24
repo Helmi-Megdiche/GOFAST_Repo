@@ -6,13 +6,14 @@ import { OfferAlerts } from "@/components/offer-alert";
 import { PositionTracker } from "@/components/position-tracker";
 import { UnsavedWarning } from "@/components/unsaved-warning";
 
-const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile" }[] = [
+const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "history" | "profile" }[] = [
   { to: "missions", icon: "list", label: "missions" },
   { to: "caisse", icon: "cash", label: "cash" },
+  { to: "historique", icon: "clock", label: "history" },
   { to: "profil", icon: "user", label: "profile" },
 ];
 
-/** AL03 / AL20 chrome: top bar with the logo, the screen, and the bottom tab bar (list, caisse, profil only: the step screens AL06 to AL08, `missions/:id` and below, have no tab bar in the mockups, and it would cover their submit button). Both bars stick, so the navy top bar (inset included) always covers the transparent Android status bar. No Gains tab (LIV-11 is L2). */
+/** AL03 / AL20 chrome: top bar with the logo, the screen, and the bottom tab bar (list, caisse, historique, profil only: the step screens AL06 to AL08, `missions/:id` and below, the planning and its sub-screen, have no tab bar in the mockups, and it would cover their submit button). Both bars stick, so the navy top bar (inset included) always covers the transparent Android status bar. "Historique" takes the mockup's name "Gains" once earnings exist (XA12). */
 export function Shell() {
   return (
     <MissionsProvider>
@@ -31,7 +32,9 @@ function ShellFrame() {
   const inHandover = useMatch("/:locale/caisse/remise/:id") !== null;
   // AL02 / IP03 have their own button at the bottom and no tab bar.
   const inPermissions = useMatch("/:locale/autorisations") !== null;
-  const isStep = inMission || inHandover || inPermissions;
+  // AL19 has no tab bar in the mockup, and neither has its step screen.
+  const inPlanning = useMatch("/:locale/planning/*") !== null;
+  const isStep = inMission || inHandover || inPermissions || inPlanning;
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-inverse px-4 pt-[var(--inset-top)] shadow-[inset_0_-1px_0_var(--fg-inverse-edge)]">
@@ -44,7 +47,7 @@ function ShellFrame() {
       {!isStep && (
         <nav
           aria-label={t("tabs.label")}
-          className="sticky bottom-0 z-30 grid flex-none grid-cols-3 border-t border-line bg-surface pb-[var(--inset-bottom)]"
+          className="sticky bottom-0 z-30 grid flex-none grid-cols-4 border-t border-line bg-surface pb-[var(--inset-bottom)]"
         >
           {TABS.map((tab) => (
             <NavLink

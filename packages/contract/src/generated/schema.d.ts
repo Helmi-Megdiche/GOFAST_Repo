@@ -1333,6 +1333,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what the signed-in driver did in a month
+         * @description Addition to the cahier (LIV-11, screen AL18). Only the signed-in driver's own. The earnings are not here: the driver pay rule is not decided (GES-06). A month before `first_month` or after `last_month` is a 400 on `month` with `outOfRange`.
+         */
+        get: operations["getDriverHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/history/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the missions of one day of the signed-in driver
+         * @description Addition to the cahier (LIV-11). Only the signed-in driver's own finished missions with a result, as `getDriverHistory` counts them. A day outside its months is a 400 on `day` with `outOfRange`.
+         */
+        get: operations["getDriverHistoryDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/planning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in driver's planning
+         * @description Addition to the cahier (LIV-11, screen AL19). Only the signed-in driver's own: the weekly hours staff wrote, their approved leaves, the days they said they cannot work and the rounds given to them.
+         */
+        get: operations["getDriverPlanning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/registrations": {
         parameters: {
             query?: never;
@@ -1413,6 +1473,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/unavailable-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say which days the driver cannot work
+         * @description Addition to the cahier (LIV-11, the button "Signaler une indisponibilité" of AL19). Replay by state: the list the driver already has changes nothing. Days added raise one alert `driverUnavailable` for Logistique (R302); an alert whose days are all taken back is closed. It takes no mission away and does not change `on_duty`. A day outside the 14 days of the planning is a 422 RULE_REFUSED on `days.<n>` with `outOfRange`.
+         */
+        put: operations["setDriverUnavailableDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/drivers": {
         parameters: {
             query?: never;
@@ -1486,7 +1566,7 @@ export interface paths {
         };
         /**
          * Read what a driver did over the last 30 days
-         * @description Addition to the cahier (BO-11, screen A13; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404. The ratings (ESP-07) are counted here and listed by `getDriverRatings`. The earnings (LIV-11, GES-06) are L2 and not here.
+         * @description Addition to the cahier (BO-11, screen A13; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404. The ratings (ESP-07) are counted here and listed by `getDriverRatings`. The earnings (LIV-11, GES-06) are not here.
          */
         get: operations["getDriverPerformance"];
         put?: never;
@@ -1511,6 +1591,26 @@ export interface paths {
          * @description Addition to the cahier (LIV-01 "appareil reconnu"; team decision, #189: Logistique registers the phone in the back-office, an SMS code at the first launch, then the PIN; one phone per driver). DR19: Logistique and Admin only. For 72 hours (PROVISIONAL), one phone can be enrolled for this driver with the code sent to `phone` (`sendDriverRegistrationCode`, `registerDriverPhone`). No SMS leaves now. `phone` becomes the number of the driver when it differs (a new SIM card, a typing mistake). Calling again starts the 72 hours again and replaces the previous registration. Written in the audit log. Refusals, with nothing written: 404 for an unknown driver; 409 STATE_CONFLICT with the field `phone` and the reason `activePhone` while the driver has an enrolled phone: remove it first (`DELETE /v1/devices/{id}`, DR20); 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone (R101); 429, see `createDriver`.
          */
         post: operations["openDriverPhoneRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/planning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a driver's weekly hours and next 14 days
+         * @description Addition to the cahier (LIV-11, screen A13). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404.
+         */
+        get: operations["getDriverPlanningForStaff"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1554,6 +1654,26 @@ export interface paths {
          */
         get: operations["getDriverRatings"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/weekly-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write a driver's weekly hours
+         * @description Addition to the cahier (LIV-11, screen A13). DR19: Logistique and Admin only. The whole week, replacing the previous one. Replay by state. The hours are information for the driver: they open or close no right to a mission (R302 reads `on_duty`). The same weekday twice, or an end that is not after the start, is a 400. Unknown driver: 404. Refusal: 422 RULE_REFUSED on `shifts.<n>.zone_ids` with `notADriverZone`.
+         */
+        put: operations["setDriverWeeklyHours"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2382,7 +2502,7 @@ export interface paths {
         };
         /**
          * List the driver's missions
-         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired: an offer is still on at `expires_at` itself and over after it, as for accept and refuse; and whose order has not ended), `accepted` and `arrived`. No refused, expired or finished mission is listed (there is no history route in L1). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
+         * @description LIV-03, LIV-04. Only the signed-in driver's own live missions: `proposed` (not yet expired: an offer is still on at `expires_at` itself and over after it, as for accept and refuse; and whose order has not ended), `accepted` and `arrived`. No refused, expired or finished mission is listed (the finished ones: `getDriverHistory`). Oldest `offered_at` first, cursor pagination. The answer carries `server_time` so the phone reads the countdown to `expires_at` (when it is set) on the server's clock (every driver route also answers with the standard `Date` header, the same clock, failures included).
          */
         get: operations["listMissions"];
         put?: never;
@@ -6652,6 +6772,65 @@ export interface components {
             /** @description When the lock of this driver ends (the lock is per driver, see `POST /v1/driver/sessions`). Null when the driver is not locked. The phone shows the lock before the PIN is typed. */
             locked_until: components["schemas"]["UtcTimestamp"] | null;
         };
+        /** @description AL18. What the signed-in driver did in one month. Counts, never percentages and never an amount. */
+        DriverHistory: {
+            /** @description The days with at least one mission, newest first. Not paged (31 at most). */
+            days: components["schemas"]["DriverHistoryDayCount"][];
+            /** @description Of `deliveries_timed`, those handed over at or before the promised time. */
+            deliveries_on_time: number;
+            /** @description Of `succeeded`, the deliveries whose order has a promised time. */
+            deliveries_timed: number;
+            /** @description The oldest month that can be asked, the month the account was created and never more than 11 months before `last_month`. */
+            first_month: components["schemas"]["HistoryMonth"];
+            /** @description The current month. */
+            last_month: components["schemas"]["HistoryMonth"];
+            missions: components["schemas"]["MissionCount"];
+            month: components["schemas"]["HistoryMonth"];
+            /** @description ESP-07. The ratings received in the month. The driver reads the count and the total only, never one rating, its words or its author. */
+            ratings: number;
+            /** @description The sum of their stars. */
+            stars_total: number;
+            succeeded: components["schemas"]["SucceededCount"];
+            /** @description The current week, from Monday to now, whatever its month. Null when `month` is not the current one. */
+            week: components["schemas"]["DriverHistoryWeek"] | null;
+        };
+        /** @description The missions of one day of the signed-in driver, newest first. Not paged. No name, no phone, no street and no pin of a customer. */
+        DriverHistoryDay: {
+            /** Format: date */
+            day: string;
+            items: components["schemas"]["DriverHistoryMission"][];
+        };
+        DriverHistoryDayCount: {
+            /** Format: date */
+            day: string;
+            missions: components["schemas"]["MissionCount"];
+            succeeded: components["schemas"]["SucceededCount"];
+        };
+        DriverHistoryMission: {
+            /** @description When the mission got its result; it decides the day. */
+            done_at: components["schemas"]["UtcTimestamp"];
+            /** @enum {string} */
+            kind: "pickup" | "delivery";
+            mission_id: components["schemas"]["ResourceId"];
+            succeeded: boolean;
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description The délégation of the stop. Null when the address has none. */
+            zone: components["schemas"]["PlanningZone"] | null;
+        };
+        DriverHistoryWeek: {
+            /**
+             * Format: date
+             * @description The Monday.
+             */
+            from: string;
+            missions: components["schemas"]["MissionCount"];
+            succeeded: components["schemas"]["SucceededCount"];
+            /**
+             * Format: date
+             * @description Today.
+             */
+            to: string;
+        };
         DriverList: {
             items: components["schemas"]["DriverListItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -6745,6 +6924,18 @@ export interface components {
         DriverPhoneRegistrationRequest: {
             /** @description The number that receives the code. It becomes the driver's number when it differs. */
             phone: components["schemas"]["PhoneE164"];
+        };
+        /** @description AL19. The next 14 days, today first. */
+        DriverPlanning: {
+            days: components["schemas"]["PlanningDay"][];
+        };
+        /** @description The planning card of A13. */
+        DriverPlanningForStaff: {
+            /** @description As the driver sees them, except that a leave is not named (DR36); that day reads as if there were none. */
+            days: components["schemas"]["PlanningDay"][];
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description The weekly hours, from Monday. */
+            shifts: components["schemas"]["WeeklyShift"][];
         };
         /** @description What R302 needs to know about a driver besides the duty: where, and with which vehicle. Read by Direction, Opérations, Logistique and Admin; the zones and the licence are written by Logistique and Admin (DR19). The insurance and the inspection are the papers of the vehicle (GES-03): they change with `updateVehicle`. */
         DriverProfile: {
@@ -7153,6 +7344,8 @@ export interface components {
             /** @description GH-212 (x-cahier: addition, Helmi 13 Dec). Must be true when the call creates an account, otherwise 422 RULE_REFUSED with `terms_accepted` `termsRequired`; the time is stored on the account. Not needed to join an existing account. */
             terms_accepted?: boolean;
         };
+        /** @description A month, YYYY-MM, Africa/Tunis. */
+        HistoryMonth: string;
         HourCount: {
             /** @description Orders created in this hour today. Null for an hour that has not started yet (future hour). The current hour counts up to `generated_at`. */
             current: components["schemas"]["DashboardCount"] | null;
@@ -7922,6 +8115,8 @@ export interface components {
             reason?: components["schemas"]["MissionCashReason"];
             reason_note?: string;
         };
+        /** @description The missions finished with a result, pickups and deliveries, counted as `DriverPerformance.missions`. */
+        MissionCount: number;
         /** @description The driver is at the address. Moves the mission from `accepted` to `arrived`. */
         MissionEventArrived: {
             client_sent_at?: components["schemas"]["UtcTimestamp"];
@@ -9056,6 +9251,41 @@ export interface components {
         Pin: {
             x: number;
             y: number;
+        };
+        /** @description A round given to the driver (BO-15). A round has a driver only once it is given, which happens on its own day. */
+        PlannedRound: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            start_at: components["schemas"]["UtcTimestamp"];
+            stop_count: number;
+        };
+        /** @description The hours of a driver on one day, as staff wrote them in the weekly hours. */
+        PlannedShift: {
+            end_time: components["schemas"]["TimeOfDay"];
+            start_time: components["schemas"]["TimeOfDay"];
+            /** @description Where. Empty when staff named none. */
+            zones: components["schemas"]["PlanningZone"][];
+        };
+        PlanningDay: {
+            /** Format: date */
+            day: string;
+            rounds: components["schemas"]["PlannedRound"][];
+            /** @description The hours of that weekday, kept when the driver is on leave or unavailable. Null without hours. */
+            shift: components["schemas"]["PlannedShift"] | null;
+            /**
+             * @description The first that applies: `leave`, an approved leave (GES-06; answered to the driver only, since DR36 keeps leaves to Direction and RH); `unavailable`, the driver said so; `working`, there are hours that weekday; `off`, there are hours on other weekdays only; `unplanned`, staff wrote no weekly hours yet.
+             * @enum {string}
+             */
+            state: "working" | "off" | "leave" | "unavailable" | "unplanned";
+            /** @description The driver said they cannot work that day. */
+            unavailable: boolean;
+        };
+        PlanningZone: {
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
         };
         /** @description A batch of positions kept offline and sent together (LIV-10). Positions are personal data: they are kept for the period of D9 (90 days, PROVISIONAL, `reponses-gofast.md`), then deleted, are never shown to a customer or a recipient (R405). */
         PositionBatch: {
@@ -10327,10 +10557,10 @@ export interface components {
             vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -10772,6 +11002,8 @@ export interface components {
                 code?: "STATE_CONFLICT";
             };
         };
+        /** @description Of `missions`, those that succeeded, counted as `DriverPerformance.succeeded`. */
+        SucceededCount: number;
         /** @description One surcharge as staff read it. The amount, the ceiling and the night hours are null until GOFAST gives them ([PRIX], [PLAFOND], [HEURE]); they change by request and approval (`createSettingChange`, `SurchargeSettingName`). */
         Surcharge: {
             /** @description Switched on. Never true while a value of the surcharge is missing. `rain` and `demand` are then in every new price; `night` is in the price of an order whose pickup slot starts in the night hours. */
@@ -11035,6 +11267,8 @@ export interface components {
             /** @enum {string} */
             state?: "open" | "resolved";
         };
+        /** @description HH:MM, Africa/Tunis. */
+        TimeOfDay: string;
         /** @description A pickup window, as two UTC instants (R503 lists the windows GOFAST offers). */
         TimeWindow: {
             end_at: components["schemas"]["UtcTimestamp"];
@@ -11057,6 +11291,10 @@ export interface components {
          * @enum {string}
          */
         TwoFactorState: "to_configure" | "active" | "locked";
+        UnavailableDays: {
+            /** @description The whole list of the days the driver cannot work, among the 14 days of the planning. It replaces the previous one; empty takes everything back. */
+            days: string[];
+        };
         /**
          * Format: date-time
          * @description An instant in UTC. The client shows it in Africa/Tunis.
@@ -11233,6 +11471,8 @@ export interface components {
         };
         /** @description Where the events are sent, for example `https://boutique.example/gofast`. */
         WebhookUrl: string;
+        /** @description 1 for Monday to 7 for Sunday. */
+        Weekday: number;
         /** @description The days of the week, 1 for Monday to 7 for Sunday, each once. Answered in order. */
         Weekdays: number[];
         /** @description A payment canceled in the week (R608). */
@@ -11336,6 +11576,18 @@ export interface components {
             proposed_by: components["schemas"]["CashParty"];
             reason: string;
             total_millimes: components["schemas"]["Money"];
+        };
+        WeeklyHours: {
+            /** @description One per weekday worked, the whole week. A weekday that is not there is a day off; an empty list means no hours are written. Answered from Monday. */
+            shifts: components["schemas"]["WeeklyShift"][];
+        };
+        WeeklyShift: {
+            /** @description After `start_time`, the same day. */
+            end_time: components["schemas"]["TimeOfDay"];
+            start_time: components["schemas"]["TimeOfDay"];
+            weekday: components["schemas"]["Weekday"];
+            /** @description Among the zones of the driver's profile (R302). A zone taken off the profile leaves the hours too. */
+            zone_ids: components["schemas"]["ResourceId"][];
         };
         /** @description R208 (RA9). The price a merchant accepts before the delivery. `pending` and `refused` are open: no delivery is offered and the order keeps `previous_total_millimes`. `accepted`: the order is at `total_millimes`. */
         WeightPrice: {
@@ -13974,6 +14226,83 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getDriverHistory: {
+        parameters: {
+            query?: {
+                /** @description Without it, the current month. */
+                month?: components["schemas"]["HistoryMonth"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverHistory"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverHistoryDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An Africa/Tunis day. */
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The missions of that day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverHistoryDay"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverPlanning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The next 14 days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverPlanning"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     registerDriverPhone: {
         parameters: {
             query?: never;
@@ -14082,6 +14411,35 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setDriverUnavailableDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnavailableDays"];
+            };
+        };
+        responses: {
+            /** @description The planning as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverPlanning"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -14264,6 +14622,34 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getDriverPlanningForStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hours and the days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverPlanningForStaff"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDriverProfile: {
         parameters: {
             query?: never;
@@ -14349,6 +14735,39 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setDriverWeeklyHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeeklyHours"];
+            };
+        };
+        responses: {
+            /** @description The hours and the days as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverPlanningForStaff"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
