@@ -1303,6 +1303,13 @@
    "prs": [520, 524]
   },
   {
+   "id": "XA5",
+   "group": "borest",
+   "title": "Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set",
+   "state": "done",
+   "prs": [522, 525, 526, 529]
+  },
+  {
    "id": "RC10",
    "group": "borest",
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
