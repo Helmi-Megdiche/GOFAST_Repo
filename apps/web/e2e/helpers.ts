@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import { axe } from "@fastgo/config/e2e/axe";
 
 export { axe };
@@ -35,6 +35,27 @@ export async function checkPage(page: Page, locale: { code: string; dir: string 
   expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
   await shot(page, name);
   expect(await axe(page), "axe violations").toEqual([]);
+}
+
+/** A page load of sign-in, not the guard's move to it inside the app, nor the frame of the Google button. */
+export const loadsSignIn = (request: Request) =>
+  request.isNavigationRequest() && /\/connexion\?next=/.test(request.url());
+
+/**
+ * A write of a guarded page answered 401: `act` leads to sign-in by the account guard, inside the app. A page load of sign-in on top
+ * of it is a second leave, which wipes what the person already types there.
+ */
+export async function leavesOnce(page: Page, act: () => Promise<void>, url: RegExp) {
+  const loads: string[] = [];
+  const seen = (request: Request) => {
+    if (loadsSignIn(request)) loads.push(request.url());
+  };
+  page.on("request", seen);
+  await act();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByRole("button", { name: "Se connecter", exact: true })).toBeVisible();
+  page.off("request", seen);
+  expect(loads, "page loads of sign-in after the guard").toEqual([]);
 }
 
 /** 4 November 2026, 09:30 in Tunis: every example pickup slot from 11:00 is still ahead. */

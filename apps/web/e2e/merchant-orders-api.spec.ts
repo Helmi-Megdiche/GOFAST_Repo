@@ -2,7 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { CLOSED_CHAT, NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { LOCALES, VIEWPORTS, checkPage } from "./helpers";
+import { LOCALES, VIEWPORTS, checkPage, leavesOnce } from "./helpers";
 
 /**
  * RC1 (ESP-04, SUI-05, CMD-08 for merchants): /pro/commandes on the API adapter. Every /v1 call is
@@ -741,6 +741,21 @@ test("R208 RA9: refusing asks first, then the delivery is on hold and accepting 
     { decision: "refuse", total_millimes: 14_500 },
     { decision: "accept", total_millimes: 14_500 },
   ]);
+});
+
+test("R208 S2: a 401 on the answer leaves for sign-in once", async ({ page }) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
+  await expect(price(page)).toBeVisible();
+  api.state.next.set(`POST ${ANSWER}`, [{ status: 401, body: apiError(401) }]);
+  await leavesOnce(
+    page,
+    () =>
+      price(page)
+        .getByRole("button", { name: /Accepter/ })
+        .click(),
+    /\/fr\/connexion\?next=%2Fpro%2Fcommandes%2F/,
+  );
 });
 
 test("R208 RA9 RV-05: a price that changed is read again, and the next answer sends the new total", async ({

@@ -94,7 +94,7 @@ import {
   attachEmail,
 } from "./profile";
 import { closeAccount, closeBlocker } from "./close-account";
-import { getSession, setSession, signOut, type Session } from "./session";
+import { clearSessionCopy, getSession, setSession, signOut, type Session } from "./session";
 
 export function createMockOrders(): OrdersPort {
   return {
@@ -365,7 +365,8 @@ export function createMockContact(): ContactPort {
 function requireMember(session: Session): void {
   const row = currentMember(session);
   if (!row) {
-    signOut();
+    // With the event, as a 401 on the api: the account guard is what leaves for sign-in.
+    clearSessionCopy();
     throw new AuthRequiredError();
   }
   if (row.role !== session.role) setSession({ ...session, role: row.role });

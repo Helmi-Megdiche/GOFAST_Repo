@@ -172,7 +172,12 @@ function Found({
               {t("report")}
             </Button>
           ) : null}
-          <CancelPlacedOrder code={order.code} offer={order.cancelOffer} onChanged={onChanged} />
+          <CancelPlacedOrder
+            code={order.code}
+            offer={order.cancelOffer}
+            guarded
+            onChanged={onChanged}
+          />
         </div>
       </div>
 

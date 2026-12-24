@@ -40,6 +40,7 @@ export function signInUrl(locale: string, currentPath: string): string {
  * A write answered 401: leave for sign-in exactly once. The client ends the stored session on a 401,
  * and the account guard then replaces the route itself (with the query kept), so the writer only
  * navigates when the stored session is still there (the guard has nothing to react to).
+ * Only for what renders under `RequireSession`: elsewhere (W16, the order steps) nobody else would leave.
  */
 export function leaveForSignInOnce(
   locale: string,

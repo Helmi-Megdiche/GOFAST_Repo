@@ -7,7 +7,7 @@ import type { components } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { catalog, ZONES } from "./funnel-api";
-import { LOCALES, MORNING, VIEWPORTS, checkPage } from "./helpers";
+import { LOCALES, MORNING, VIEWPORTS, checkPage, leavesOnce } from "./helpers";
 
 /**
  * MER7 (PRO-02, PRO-04, PRO-05, P01): the merchant space on the API adapter. Every /v1 call is
@@ -719,6 +719,18 @@ test("PRO-02 R202: a 401 on the first send goes to sign-in without a question", 
   await button(page, CREATE).click();
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
   expect(asked).toBe(0);
+});
+
+test("PRO-04 S2: a 401 on the export leaves for sign-in once", async ({ page }) => {
+  const api = await fakeApi(page);
+  await page.goto("/fr/pro/cod");
+  await expect(button(page, "Exporter")).toBeEnabled();
+  api.plan("GET /v1/cod-payouts", { status: 401, body: err(401) });
+  await leavesOnce(
+    page,
+    () => button(page, "Exporter").click(),
+    /\/fr\/connexion\?next=%2Fpro%2Fcod$/,
+  );
 });
 
 test("T28 PRO-04: the list, the export of every page and the statement agree to the millime", async ({

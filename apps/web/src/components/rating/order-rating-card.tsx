@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, Avatar, Button, Card, Chip, Field, Textarea } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { ordersPort } from "@/lib/data";
 import type { OrderDetail } from "@/lib/data/account-orders";
 import { NetworkError } from "@/lib/data/orders";
@@ -68,7 +68,7 @@ export function OrderRatingCard({
       }
     } catch (error) {
       if (error instanceof AuthRequiredError) {
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
       if (!(error instanceof NetworkError || error instanceof ServerError)) throw error;
