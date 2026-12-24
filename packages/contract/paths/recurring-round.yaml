@@ -1,0 +1,50 @@
+put:
+  operationId: updateRecurringRound
+  summary: Change a recurring round
+  description: >-
+    GES-09, A07, DR08. Replaces the name, the days, the time and the merchants. The rounds already made keep their own. The same content sent again answers 200 and
+    changes nothing, whatever the `revision`. A merchant already in it may stay when suspended since. Unknown or stopped: 404. Refusals: 409 STATE_CONFLICT on
+    `recurring_round` with `recurringRoundChanged` (old `revision`); 422 RULE_REFUSED on `company_ids.<n>` with `notAMerchant`.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/RecurringRoundId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/recurring-round.yaml#/RecurringRoundUpdate" }
+  responses:
+    "200":
+      description: The recurring round after the change.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/recurring-round.yaml#/RecurringRound" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: stopRecurringRound
+  summary: Stop a recurring round
+  description: >-
+    GES-09, A07, DR08. It is due on no day any more. The rounds already made stay. One already stopped answers 204 again.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/RecurringRoundId"
+  responses:
+    "204":
+      description: Stopped.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

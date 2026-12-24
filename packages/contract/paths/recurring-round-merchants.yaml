@@ -1,0 +1,18 @@
+get:
+  operationId: listRecurringRoundMerchants
+  summary: The merchants a recurring round can collect from
+  description: >-
+    GES-09, A07, DR08. The name and nothing else: Logistique plans the rounds but does not read the customer files (DR12). Closed and suspended companies are left out.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The merchants by name.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/recurring-round.yaml#/RecurringRoundMerchantList" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

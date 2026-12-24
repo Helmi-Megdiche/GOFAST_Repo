@@ -3046,6 +3046,94 @@ export interface paths {
         patch: operations["updateRecipientLink"];
         trace?: never;
     };
+    "/v1/recurring-rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the recurring rounds
+         * @description GES-09, A07, DR07. The rounds that come back on fixed days, by name. The stopped ones are left out.
+         */
+        get: operations["listRecurringRounds"];
+        put?: never;
+        /**
+         * Create a recurring round
+         * @description GES-09, A07, DR08. Which days of the week, at what time, and from which merchants. It creates no round by itself: `GET /v1/recurring-rounds/due` says what there is to collect on a day, and the dispatcher makes that day's round with `POST /v1/rounds` and `recurring_round_id`. Until its start, automatic dispatch leaves the pickups of a day to it. Idempotent by key (R202). Refusal, with nothing written: 422 RULE_REFUSED on `company_ids.<n>` (from 0) with `notAMerchant` (unknown, closed or suspended).
+         */
+        post: operations["createRecurringRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-rounds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a recurring round
+         * @description GES-09, A07, DR08. Replaces the name, the days, the time and the merchants. The rounds already made keep their own. The same content sent again answers 200 and changes nothing, whatever the `revision`. A merchant already in it may stay when suspended since. Unknown or stopped: 404. Refusals: 409 STATE_CONFLICT on `recurring_round` with `recurringRoundChanged` (old `revision`); 422 RULE_REFUSED on `company_ids.<n>` with `notAMerchant`.
+         */
+        put: operations["updateRecurringRound"];
+        post?: never;
+        /**
+         * Stop a recurring round
+         * @description GES-09, A07, DR08. It is due on no day any more. The rounds already made stay. One already stopped answers 204 again.
+         */
+        delete: operations["stopRecurringRound"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-rounds/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recurring rounds of a day, with what there is to collect
+         * @description GES-09, A07, DR07. The recurring rounds that fall on `day` (Africa/Tunis, today without it), each with the pickups that wait for it: the orders of its merchants whose pickup slot starts that day and ends after the start of the round, still without a driver and in no other round. A past day has none.
+         */
+        get: operations["listDueRecurringRounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-rounds/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The merchants a recurring round can collect from
+         * @description GES-09, A07, DR08. The name and nothing else: Logistique plans the rounds but does not read the customer files (DR12). Closed and suspended companies are left out.
+         */
+        get: operations["listRecurringRoundMerchants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/refunds": {
         parameters: {
             query?: never;
@@ -3181,7 +3269,7 @@ export interface paths {
         put?: never;
         /**
          * Create a round
-         * @description BO-15, A07, DR08. An ordered list of stops, one per order and leg, with no driver yet: nothing is offered and no order changes state. Every stop must wait for a driver for that leg (the orders of `GET /v1/dispatch/queue`). While the day of the round lasts, automatic dispatch leaves its waiting orders to the dispatcher. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `stops.<n>` (from 0) with `notAssignable` (the order does not wait for this leg) or `inAnotherRound` (it is still to do in another round of today or later); 422 RULE_REFUSED on `start_at` with `dayOver` (a day before today) or `tooFar` (more than 30 days ahead, PROVISIONAL).
+         * @description BO-15, A07, DR08. An ordered list of stops, one per order and leg, with no driver yet: nothing is offered and no order changes state. Every stop must wait for a driver for that leg (the orders of `GET /v1/dispatch/queue`). While the day of the round lasts, automatic dispatch leaves its waiting orders to the dispatcher. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `stops.<n>` (from 0) with `notAssignable` (the order does not wait for this leg) or `inAnotherRound` (it is still to do in another round of today or later); 422 RULE_REFUSED on `start_at` with `dayOver` (a day before today) or `tooFar` (more than 30 days ahead, PROVISIONAL). With `recurring_round_id` (GES-09), 409 on `recurring_round_id` with `notDue` (unknown, stopped, or not one of its days) or `alreadyMade` (that day has its round).
          */
         post: operations["createRound"];
         delete?: never;
@@ -4031,6 +4119,26 @@ export interface paths {
         patch: operations["updateZone"];
         trace?: never;
     };
+    "/v1/zones/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stops planned in each zone on a day, against its capacity
+         * @description GES-09, DR18 (A07, A17). One row per active zone. A warning for staff only: a full zone refuses no order and no round (PROVISIONAL, the cahier gives no rule).
+         */
+        get: operations["listZoneLoads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/zones/map": {
         parameters: {
             query?: never;
@@ -4380,6 +4488,8 @@ export interface components {
          * @enum {string}
          */
         AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "slotOver";
+        /** @description The parcels picked up per round ("12 colis en moyenne"), to the nearest whole number: its rounds of the 30 days before today that picked up at least one parcel. Null without any. */
+        AverageParcels: number | null;
         /**
          * @description R212. `none` before the driver arrived; `applies` after (fee from the settings); `backOfficeDecides` after a failed pickup (R505).
          * @enum {string}
@@ -4723,6 +4833,8 @@ export interface components {
             /** @description Matricule fiscal (PRO-01). Null when the merchant gave none. */
             tax_number: string | null;
         };
+        /** @description The merchants whose orders the round collects. The same one twice is a 400. 20 is PROVISIONAL. */
+        CompanyIds: components["schemas"]["ResourceId"][];
         CompanyList: {
             items: components["schemas"]["Company"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -5765,6 +5877,28 @@ export interface components {
             name: string | null;
             /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
             succeeded: components["schemas"]["ReportCount"];
+        };
+        DueRecurringRound: {
+            average_parcels: components["schemas"]["AverageParcels"];
+            name: components["schemas"]["RoundName"];
+            recurring_round_id: components["schemas"]["ResourceId"];
+            /** @description The round already made for that day, else null. A canceled round does not count, so the day can be made again. */
+            round_id: components["schemas"]["ResourceId"] | null;
+            start_at: components["schemas"]["UtcTimestamp"];
+            /** @description The first 50 of them by pickup slot, ready for `POST /v1/rounds`. */
+            stops: components["schemas"]["RoundStop"][];
+            /** @description Every pickup that waits for it. Those already in the round are not counted. */
+            waiting_count: number;
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        DueRecurringRoundList: {
+            /**
+             * Format: date
+             * @description The day answered, in Africa/Tunis.
+             */
+            day: string;
+            /** @description By start, then name. */
+            items: components["schemas"]["DueRecurringRound"][];
         };
         DutyChange: {
             on_duty: boolean;
@@ -8086,6 +8220,40 @@ export interface components {
             answer_by: components["schemas"]["UtcTimestamp"];
             windows: components["schemas"]["TimeWindow"][];
         };
+        RecurringRound: {
+            average_parcels: components["schemas"]["AverageParcels"];
+            id: components["schemas"]["ResourceId"];
+            /** @description By name. */
+            merchants: components["schemas"]["RecurringRoundMerchant"][];
+            name: components["schemas"]["RoundName"];
+            revision: components["schemas"]["RoundRevision"];
+            start_time: components["schemas"]["StartTime"];
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringRoundList: {
+            items: components["schemas"]["RecurringRound"][];
+        };
+        RecurringRoundMerchant: {
+            company_id: components["schemas"]["ResourceId"];
+            name: string;
+        };
+        RecurringRoundMerchantList: {
+            /** @description Not paged. */
+            items: components["schemas"]["RecurringRoundMerchant"][];
+        };
+        RecurringRoundUpdate: {
+            company_ids: components["schemas"]["CompanyIds"];
+            name: components["schemas"]["RoundName"];
+            revision: components["schemas"]["RoundRevision"];
+            start_time: components["schemas"]["StartTime"];
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringRoundWrite: {
+            company_ids: components["schemas"]["CompanyIds"];
+            name: components["schemas"]["RoundName"];
+            start_time: components["schemas"]["StartTime"];
+            weekdays: components["schemas"]["Weekdays"];
+        };
         Refund: {
             amount_millimes: components["schemas"]["Money"];
             credit_note_id: components["schemas"]["ResourceId"];
@@ -8174,6 +8342,8 @@ export interface components {
             editable: boolean;
             id: components["schemas"]["ResourceId"];
             name: components["schemas"]["RoundName"];
+            /** @description GES-09. The recurring round it was made for ("récurrente"), else null. */
+            recurring_round_id: components["schemas"]["ResourceId"] | null;
             revision: components["schemas"]["RoundRevision"];
             start_at: components["schemas"]["UtcTimestamp"];
             status: components["schemas"]["RoundStatus"];
@@ -8263,6 +8433,8 @@ export interface components {
             driver: components["schemas"]["RoundDriverRef"] | null;
             id: components["schemas"]["ResourceId"];
             name: components["schemas"]["RoundName"];
+            /** @description GES-09. The recurring round it was made for ("récurrente"), else null. */
+            recurring_round_id: components["schemas"]["ResourceId"] | null;
             start_at: components["schemas"]["UtcTimestamp"];
             status: components["schemas"]["RoundStatus"];
             /** @description Every stop but those `gone`. */
@@ -8283,6 +8455,8 @@ export interface components {
         /** @description What the dispatcher decides about a round; the stops are in the order of the round. */
         RoundWrite: {
             name: components["schemas"]["RoundName"];
+            /** @description GES-09. The recurring round this one is made for, on the day of `start_at`. Never changes afterwards. */
+            recurring_round_id?: components["schemas"]["ResourceId"];
             /** @description The planned start. Its day in Africa/Tunis is the day of the round. */
             start_at: components["schemas"]["UtcTimestamp"];
             /** @description The same order and leg twice is a 400. 50 is PROVISIONAL. */
@@ -8818,6 +8992,8 @@ export interface components {
             name?: string;
             role?: components["schemas"]["StaffRole"];
         };
+        /** @description The planned start, HH:MM, Africa/Tunis. */
+        StartTime: string;
         /** @description The body of a STATE_CONFLICT answer. The code is fixed by the status. */
         StateConflictBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -9225,6 +9401,8 @@ export interface components {
             /** @description As in `Vehicle`. */
             plate: string | null;
         };
+        /** @description The days of the week, 1 for Monday to 7 for Sunday, each once. Answered in order. */
+        Weekdays: number[];
         /** @description A payment canceled in the week (R608). */
         WeeklyCanceledPayment: {
             amount_millimes: components["schemas"]["Money"];
@@ -9345,6 +9523,8 @@ export interface components {
             /** @description The new total the merchant saw (`weight_price.total_millimes`). Another one gives RULE_REFUSED `quoteChanged` (RV-05). */
             total_millimes: components["schemas"]["Money"];
         };
+        /** @description GES-09. The most stops staff want in the zone on one day, a pickup and a delivery being one stop each. Null: not followed. PROVISIONAL: the cahier says only "capacité par zone". */
+        ZoneCapacity: number | null;
         /** @description R201. `zone_id` and `zone_name` are null when out of zone, and then `services` is empty and `reason` is `outOfZone` (an `apiErrors` key in fr, ar and en). */
         ZoneCheck: {
             reason: "outOfZone" | null;
@@ -9366,6 +9546,7 @@ export interface components {
              * @default true
              */
             active: boolean;
+            daily_capacity?: components["schemas"]["ZoneCapacity"];
             governorate: components["schemas"]["ZoneGovernorate"];
             /** @description The name in French. */
             name: components["schemas"]["ZoneName"];
@@ -9383,6 +9564,29 @@ export interface components {
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
+        ZoneLoad: {
+            daily_capacity: components["schemas"]["ZoneCapacity"];
+            load: components["schemas"]["ZoneLoadState"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+            stops: components["schemas"]["ZoneStops"];
+            zone_id: components["schemas"]["ResourceId"];
+        };
+        ZoneLoadList: {
+            /**
+             * Format: date
+             * @description The day answered, in Africa/Tunis.
+             */
+            day: string;
+            items: components["schemas"]["ZoneLoad"][];
+        };
+        /**
+         * @description `none`: the zone has no capacity. `ok`. `low` ("Capacité basse", A17): 80 % of the capacity or more is planned (PROVISIONAL). `full`: all of it, or more.
+         * @enum {string}
+         */
+        ZoneLoadState: "none" | "ok" | "low" | "full";
         ZoneMap: {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["ZoneOnMap"][];
@@ -9393,12 +9597,14 @@ export interface components {
             active: boolean;
             /** @description A point inside the zone, to place its name. Null while the zone has no outline. */
             center: components["schemas"]["MapPoint"] | null;
+            daily_capacity: components["schemas"]["ZoneCapacity"];
             /** @description The drivers whose profile covers the zone (R302). */
             drivers: number;
             governorate: string;
             governorate_ar: string;
             governorate_en: string;
             id: components["schemas"]["ResourceId"];
+            load: components["schemas"]["ZoneLoadState"];
             /** @description The name in French. */
             name: string;
             name_ar: string;
@@ -9409,6 +9615,7 @@ export interface components {
             outline: components["schemas"]["MapPolygon"][] | null;
             /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can only be drawn again. */
             points: components["schemas"]["ZonePoints"] | null;
+            stops_today: components["schemas"]["ZoneStops"];
         };
         ZoneOutline: {
             governorate: string;
@@ -9453,8 +9660,11 @@ export interface components {
             name_ar: string;
             name_en: string;
         };
+        /** @description PROVISIONAL definition. The stops planned in the zone on the day (Africa/Tunis), done or not: the pickups whose slot starts that day, and the deliveries whose slot starts that day, or whose pickup does when the delivery has no slot. Canceled orders are left out. A second try is not counted again. */
+        ZoneStops: number;
         ZoneUpdate: {
             active?: boolean;
+            daily_capacity?: components["schemas"]["ZoneCapacity"];
             governorate?: components["schemas"]["ZoneGovernorate"];
             /** @description The name in French. */
             name?: components["schemas"]["ZoneName"];
@@ -9623,6 +9833,8 @@ export interface components {
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
+        /** @description The recurring round. */
+        RecurringRoundId: string;
         RoleChangeId: string;
         /** @description A day in Africa/Tunis. Today when absent. */
         RoundDay: string;
@@ -15020,6 +15232,172 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listRecurringRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring rounds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRoundList"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRecurringRound: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRoundWrite"];
+            };
+        };
+        responses: {
+            /** @description The recurring round. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRound"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateRecurringRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recurring round. */
+                id: components["parameters"]["RecurringRoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRoundUpdate"];
+            };
+        };
+        responses: {
+            /** @description The recurring round after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRound"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    stopRecurringRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recurring round. */
+                id: components["parameters"]["RecurringRoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDueRecurringRounds: {
+        parameters: {
+            query?: {
+                /** @description A day in Africa/Tunis. Today when absent. */
+                day?: components["parameters"]["RoundDay"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring rounds of the day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueRecurringRoundList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRecurringRoundMerchants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merchants by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRoundMerchantList"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createRefund: {
         parameters: {
             query?: never;
@@ -16770,6 +17148,33 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listZoneLoads: {
+        parameters: {
+            query?: {
+                /** @description A day in Africa/Tunis. Today when absent. */
+                day?: components["parameters"]["RoundDay"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active zones by French name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneLoadList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
