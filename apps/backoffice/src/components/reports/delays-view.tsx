@@ -1,9 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Card, KpiTile, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
+import { Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import {
   delaysReportCsv,
   delaysReportFileName,
@@ -15,7 +14,7 @@ import {
 } from "@/lib/delays-report";
 import { formatCount } from "@/lib/orders-report";
 import { Name } from "../format";
-import { ReportCard, ReportHeader } from "./shared";
+import { ReportCard, ReportHeader, Tile } from "./shared";
 
 function useLabels(): { rows: DelaysLabels; csv: DelaysCsvLabels } {
   const t = useTranslations("backoffice.reports");
@@ -92,24 +91,6 @@ export function DelaysView({ report }: { report: DelaysReport }) {
         </>
       )}
     </>
-  );
-}
-
-function Tile({
-  id,
-  label,
-  value,
-  detail,
-}: {
-  id: string;
-  label: string;
-  value: ReactNode;
-  detail?: ReactNode;
-}) {
-  return (
-    <div data-tile={id} className="grid">
-      <KpiTile label={label} value={value} detail={detail} />
-    </div>
   );
 }
 

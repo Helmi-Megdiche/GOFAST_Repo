@@ -529,6 +529,8 @@ describe("definer functions", () => {
       "request_agent_validation", // RA2 (0111): the driver asks
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "results_report_missions", // XB12 (0144): as delays_report
+      "results_report_orders",
       "round_assign_lock", // BO-15 A07 (0138): the ordered rounds
       "round_audit", // BO-15 A07 (0138): the ordered rounds
       "round_busy", // BO-15 A07 (0138): the ordered rounds
@@ -1053,6 +1055,10 @@ describe("definer functions", () => {
         "orders_to_simulate", // XB5 (0140): the past orders of a price simulation, owned by fastgo_order_writer; it checks the role, read only
         "drivers_report", // XB3 (0139)
         "delays_report",
+        "results_report_missions", // XB12 (0144)
+        "results_report_orders",
+        "promised_results", // XB12 (0144): internal, not a definer, as the next
+        "mission_outcomes",
         "mission_results", // XB3 (0139): internal, not a definer
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
