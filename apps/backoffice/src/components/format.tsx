@@ -10,6 +10,17 @@ export function Money({ millimes }: { millimes: number }) {
   return <Ltr>{formatMillimes(millimes, locale)}</Ltr>;
 }
 
+/** An amount with its sign, "+2,000 TND" or "-5,000 TND". */
+export function SignedMoney({ millimes }: { millimes: number }) {
+  const locale = useLocale() as Locale;
+  return (
+    <Ltr>
+      {millimes > 0 ? "+" : ""}
+      {formatMillimes(millimes, locale)}
+    </Ltr>
+  );
+}
+
 /** Rich-text tag `<n>…</n>` of the catalogs: a number kept left-to-right inside a sentence that follows the page direction. */
 export const ltrNumber = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
 

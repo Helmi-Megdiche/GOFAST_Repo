@@ -196,6 +196,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createPickupPoint",
       "createPositions",
       "createPriceList",
+      "createPriceSimulation",
       "createPromoCode",
       "createQuote",
       "createRecipient",
