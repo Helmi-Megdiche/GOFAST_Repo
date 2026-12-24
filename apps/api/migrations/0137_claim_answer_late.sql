@@ -65,7 +65,7 @@ begin
   end if;
 
   for r in select t.id from core.tickets t
-            where t.category <> 'contact' and t.waiting_since <= p_at - make_interval(secs => p_delay_s)
+            where t.status = 'open' and t.category <> 'contact' and t.waiting_since <= p_at - make_interval(secs => p_delay_s)
               and not exists (select 1 from gestion.staff_alerts a
                                where a.dedupe_key = 'R804:' || t.id::text || ':' || (extract(epoch from t.waiting_since) * 1000000)::bigint)
             order by t.waiting_since, t.id loop
