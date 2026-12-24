@@ -1019,6 +1019,44 @@ const DEFS: Record<string, Def> = {
       url: `/v1/proofs/${await newImageProof(ownerOf(actor))}/image`,
     }),
   },
+  // ESP-07: the order of the caller (the individual's or the merchant's).
+  getOrderRating: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/rating`,
+    }),
+  },
+  rateOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      // Only a delivered order can be rated: a new order, handed over by the driver as the database records it.
+      const order = await newOrder(ownerOf(actor));
+      const driver = actors.driver!.id;
+      await q(
+        `insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'finished', now())`,
+        [order.id, driver],
+      );
+      await q(
+        `insert into core.status_events (subject_type, subject_id, order_id, from_status, to_status, actor_id, occurred_at)
+         select 'parcel', p.id, p.order_id, 'in_transit', 'handed_over', $2, now() from core.parcels p where p.order_id = $1`,
+        [order.id, driver],
+      );
+      await q("update core.orders set status = 'delivered', ended_at = now() where id = $1", [
+        order.id,
+      ]);
+      return {
+        method: "PUT",
+        url: `/v1/orders/${order.id}/rating`,
+        body: { stars: 5 },
+        snapshot: async () =>
+          String(
+            (await q("select 1 from core.delivery_ratings where order_id = $1", [order.id]))
+              .rowCount,
+          ),
+      };
+    },
+  },
   confirmOrder: {
     success: 200,
     prepare: async () => {
@@ -1166,6 +1204,10 @@ const DEFS: Record<string, Def> = {
   getDriverPerformance: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/performance` }),
+  },
+  getDriverRatings: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/ratings` }),
   },
   getDriverCash: {
     success: 200,

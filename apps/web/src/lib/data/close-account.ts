@@ -7,6 +7,7 @@ import { amountDueMillimes } from "./amount-due";
 import { mockDelay } from "./delay";
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, CLOSED_ACCOUNT_NAME, OUTBOX, type AccountOrder } from "./order-model";
+import { RATINGS, type RatingRow } from "./rating";
 import type { OutboxMessage } from "./outbox";
 import type { CloseBlocker } from "./ports";
 import { signOut, type Session } from "./session";
@@ -89,10 +90,19 @@ export async function closeAccount(session: Session): Promise<CloseResult> {
     google: false,
   };
 
+  // R105: the free comment of a rating may name a person; the stars stay.
+  const ratings = Object.fromEntries(
+    Object.entries(readTable<RatingRow>(RATINGS)).map(([code, row]) => [
+      code,
+      row.authorId === account.id ? { ...row, comment: "" } : row,
+    ]),
+  );
+
   writeManyJson([
     [ACCOUNTS_TABLE, { ...readTable(ACCOUNTS_TABLE), [account.id]: closed }],
     [ACCOUNT_ORDERS, anonymousOrders],
     [OUTBOX, anonymousOutbox],
+    [RATINGS, ratings],
     ...addressBookWithout(account.id),
   ]);
   signOut();

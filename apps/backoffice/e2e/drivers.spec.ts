@@ -8,8 +8,10 @@ import {
   DEVICE,
   DEV_1,
   DRIVERS,
+  LONG_WORD,
   NEWBIE,
   PERFORMANCE,
+  RATINGS,
   READY,
   REGISTRATION_UNTIL,
   SAMI,
@@ -894,7 +896,6 @@ test("BO-11 DR19 A13 tiles: missions, success and on-time, rounded down, with th
   await expect(tiles).toContainText("166 livraisons sur 180 à l'heure");
   await expect(tiles).toContainText("16 novembre 2026");
   await expect(tiles).toContainText("15 décembre 2026");
-  await expect(tiles).not.toContainText("Note");
   expect(calls(api, "/performance")).toHaveLength(1);
 });
 
@@ -1147,3 +1148,95 @@ test("BO-11 DR19 A12 nothing to renew: the tile says 0 without the alert tone", 
   await expect(tile).toContainText("0");
   await expect(tile.locator("> div")).not.toHaveClass(/bg-danger-tint/);
 });
+
+// ESP-07: the note tile and the latest ratings of A13.
+
+const ratingsCard = (page: Page) => cardOf(page, "ratings-title");
+
+test("ESP-07 A13 the note tile is the average rounded down, with the count", async ({ page }) => {
+  await open(page, "logistics", D_SAMI);
+  await expect(activity(page)).toContainText("Note");
+  await expect(activity(page)).toContainText("4,8 / 5");
+  await expect(activity(page)).toContainText("sur 12 notes");
+});
+
+test("ESP-07 A13 with no rating: a dash, a sentence and one line in the card", async ({ page }) => {
+  await open(page, "logistics", D_SAMI, {
+    performance: [{ status: 200, body: { ...PERFORMANCE, ratings: 0, stars_total: 0 } }],
+    ratings: [{ status: 200, body: { items: [] } }],
+  });
+  await expect(activity(page)).toContainText("Aucune note");
+  await expect(activity(page)).not.toContainText("/ 5");
+  await expect(activity(page)).not.toContainText("NaN");
+  await expect(ratingsCard(page)).toContainText("Aucune note sur les 30 derniers jours.");
+});
+
+test("ESP-07 A13 the latest ratings: stars, date, author, words, comment as text, tracking number", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI);
+  const card = ratingsCard(page);
+  const items = card.locator("li[data-rating]");
+  await expect(items).toHaveCount(2);
+  const first = items.first();
+  await expect(first).toContainText("4 / 5");
+  await expect(first).toContainText("4 étoiles sur 5");
+  await expect(first).toContainText("14 décembre 2026");
+  await expect(first).toContainText("Client");
+  for (const word of ["Rapide", "Courtois", "Soigneux", "Retard"])
+    await expect(first).toContainText(word);
+  // Plain text: the markup is shown, not run, and the line break is kept.
+  await expect(first).toContainText("<b>Sonné deux fois</b>");
+  await expect(first.locator("b")).toHaveCount(0);
+  await expect(first.locator("[dir=auto]")).toHaveCSS("white-space", "pre-wrap");
+  await expect(first.getByRole("link", { name: "FG-7K4M-2QXP" })).toHaveAttribute(
+    "href",
+    `/fr/commandes/${RATINGS[0]!.order_id}`,
+  );
+  await expect(items.nth(1)).toContainText("Destinataire");
+  await expect(items.nth(1)).toContainText("1 étoile sur 5");
+  await expect(card).toContainText("Le livreur ne voit pas qui a noté.");
+  expect(calls(api, "/ratings")).toHaveLength(1);
+});
+
+test("ESP-07 A13 a role with no order page reads the tracking number as text", async ({ page }) => {
+  await open(page, "management", D_SAMI);
+  await expect(ratingsCard(page)).toContainText("FG-7K4M-2QXP");
+  await expect(ratingsCard(page).getByRole("link")).toHaveCount(0);
+});
+
+test("ESP-07 A13 a 403 on the ratings hides the card only", async ({ page }) => {
+  await open(page, "logistics", D_SAMI, { ratings: [errorReply(403, "ACCESS_DENIED")] });
+  await expect(activity(page)).toContainText("4,8 / 5");
+  await expect(page.locator("main form")).toBeVisible();
+  await expect(ratingsCard(page)).toHaveCount(0);
+});
+
+test("ESP-07 A13 a 503 on the ratings says so and retries while the page stays", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    ratings: [errorReply(503, "INTERNAL_ERROR"), { status: 200, body: { items: RATINGS } }],
+  });
+  await expect(ratingsCard(page)).toContainText("Impossible de charger les notes");
+  await expect(page.locator("main form")).toBeVisible();
+  await ratingsCard(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(ratingsCard(page).locator("li[data-rating]")).toHaveCount(2);
+});
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const viewport of VIEWPORTS) {
+    test(`ESP-07 A13 ratings with a very long word in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const fake = driversFake();
+      const api = await fakeApi(page, { me: me("logistics"), handlers: [fake.handler] });
+      await page.goto(`/${locale.code}/livreurs/${D_SAMI}`);
+      await expect(ratingsCard(page)).toContainText(LONG_WORD);
+      await expect(activity(page)).toContainText(/[.,]8 \/ 5/);
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}

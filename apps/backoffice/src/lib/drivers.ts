@@ -17,6 +17,8 @@ export type VehicleKind = components["schemas"]["VehicleKind"];
 export type PaperKind = components["schemas"]["DriverPaperKind"];
 export type DriverPerformance = components["schemas"]["DriverPerformance"];
 export type DriverCash = components["schemas"]["DriverCash"];
+export type DriverRatings = components["schemas"]["DriverRatings"];
+export type DriverRating = components["schemas"]["DriverRating"];
 
 const VEHICLE_RECORD: Record<VehicleKind, true> = {
   scooter: true,
@@ -65,6 +67,19 @@ export const floorPercent = (part: number, total: number): number | null =>
 
 export const formatPercent = (percent: number, locale: Locale): string =>
   new Intl.NumberFormat(NUMBER_LOCALE[locale], { style: "percent" }).format(percent / 100);
+
+/** ESP-07: the average note with one decimal, rounded down like the rates, worked in integers. Null when nobody rated. */
+export const formatStarsAverage = (
+  starsTotal: number,
+  ratings: number,
+  locale: Locale,
+): string | null =>
+  ratings > 0
+    ? new Intl.NumberFormat(NUMBER_LOCALE[locale], {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(Math.floor((starsTotal * 10) / ratings) / 10)
+    : null;
 
 /** How full the meter of a ceiling is, 0 to 100 (R701). */
 export const meterPercent = (held: number, ceiling: number): number =>
@@ -187,6 +202,12 @@ export const fetchDriverPerformance = (client: ApiClient, id: string) =>
 /** GET /v1/drivers/{id}/cash (DR27: not Admin, the screen does not ask): cash held, handover time and gaps. */
 export const fetchDriverCash = (client: ApiClient, id: string) =>
   readOwn<DriverCash>(() => client.GET("/v1/drivers/{id}/cash", { params: { path: { id } } }));
+
+/** GET /v1/drivers/{id}/ratings (DR19, ESP-07): the latest ratings of the last 30 days, newest first. */
+export const fetchDriverRatings = (client: ApiClient, id: string) =>
+  readOwn<DriverRatings>(() =>
+    client.GET("/v1/drivers/{id}/ratings", { params: { path: { id } } }),
+  );
 
 export type ZonesAnswer = { status: "ok"; zones: Zone[] } | Failure;
 

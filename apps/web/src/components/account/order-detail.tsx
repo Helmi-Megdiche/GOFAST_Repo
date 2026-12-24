@@ -24,6 +24,7 @@ import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
+import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { OrderStatusBadge } from "./order-status";
 import { PromoCodeText } from "@/components/order/promo-code";
 import { WeightPriceCard } from "./weight-price";
@@ -153,6 +154,8 @@ function Found({
       {order.status === "canceled" ? <CanceledNotice cancel={order.cancel} /> : null}
 
       {merchant ? <WeightPriceCard order={order} onChanged={onChanged} /> : null}
+
+      <OrderRatingCard key={order.code} order={order} onChanged={onChanged} />
 
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="flex min-w-0 flex-col gap-5">

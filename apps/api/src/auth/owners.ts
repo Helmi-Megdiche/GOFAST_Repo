@@ -44,6 +44,8 @@ const ORDERS = new Set([
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
   "getProofImage",
+  "getOrderRating", // ESP-07: the sender only, checked by the definers of 0143
+  "rateOrder",
   "cancelOrder",
   "answerWeightPrice", // RA9 (R208): the members of the company that owns the order (the definer)
   "confirmOrder",
@@ -348,6 +350,8 @@ const DRIVER = new Set([
   "refuseDriverApplication",
   // RB4 (BO-11): `core.driver_performance` reads the stored role (DR19) and answers 404 itself.
   "getDriverPerformance",
+  // ESP-07: `core.driver_ratings` reads the stored role (DR19) and answers 404 itself.
+  "getDriverRatings",
 ]);
 
 /**

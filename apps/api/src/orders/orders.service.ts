@@ -84,6 +84,8 @@ export type RecipientLinkWrite = {
   landmark: string | null;
   position: { lat: number; lng: number; accuracy_m: number } | null;
   slot: { start_at: string; end_at: string } | null;
+  /** ESP-07: the stars of the recipient, stored by `core.recipient_rate` (0143). */
+  rating: number | null;
 };
 /** SUI-02: the token of the personal link is 22 base64url characters (128 random bits); the database keeps its sha256 hex only. */
 export const RECIPIENT_TOKEN = /^[A-Za-z0-9_-]{22}$/;
@@ -1531,6 +1533,7 @@ export class OrdersService {
         ? { start_at: choice.start_at, end_at: choice.end_at, chosen_at: choice.chosen_at }
         : null,
       position_shared_at: extra?.position_shared_at ?? null,
+      rating: raw.rating ?? null,
     };
   }
 
@@ -1608,6 +1611,7 @@ export class OrdersService {
       landmark: body.landmark ?? null,
       position: body.position ?? null,
       slot,
+      rating: body.rating ?? null,
     };
   }
 

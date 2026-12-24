@@ -9,6 +9,7 @@ type Zone = components["schemas"]["ZoneStaff"];
 type Device = components["schemas"]["Device"];
 type DriverPerformance = components["schemas"]["DriverPerformance"];
 type DriverCash = components["schemas"]["DriverCash"];
+type DriverRating = components["schemas"]["DriverRating"];
 
 /** The fixtures' today in Africa/Tunis: no real clock anywhere. */
 export const TODAY = "2026-12-15";
@@ -160,7 +161,34 @@ export const PERFORMANCE: DriverPerformance = {
   succeeded: 208,
   deliveries_timed: 180,
   deliveries_on_time: 166,
+  ratings: 12,
+  stars_total: 58,
 };
+
+/** ESP-07: a customer with words and a comment (one very long word), then a recipient with stars only. */
+export const LONG_WORD = "Merciiiiiiii".repeat(20);
+export const RATINGS: DriverRating[] = [
+  {
+    id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1001",
+    order_id: "8c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1101",
+    tracking_number: "FG-7K4M-2QXP",
+    rated_by: "customer",
+    stars: 4,
+    tags: ["fast", "courteous", "careful", "late"],
+    comment: `Très bien.\n<b>Sonné deux fois</b> ${LONG_WORD}`,
+    rated_at: "2026-12-14T09:30:00Z",
+  },
+  {
+    id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1002",
+    order_id: "8c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1102",
+    tracking_number: "FG-3HNP-8WRT",
+    rated_by: "recipient",
+    stars: 1,
+    tags: [],
+    comment: "",
+    rated_at: "2026-12-10T16:00:00Z",
+  },
+];
 export const CASH: DriverCash = {
   driver_id: D_SAMI,
   ceilings: {
@@ -214,6 +242,8 @@ export function driversFake(
     /** GET /v1/drivers/{id}/performance and /cash: replies given in turn (the last one repeats); default is PERFORMANCE and CASH. */
     performance?: Reply[];
     cash?: Reply[];
+    /** GET /v1/drivers/{id}/ratings: replies given in turn (the last one repeats); default is RATINGS. */
+    ratings?: Reply[];
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
@@ -228,6 +258,7 @@ export function driversFake(
   };
   let performanceN = 0;
   let cashN = 0;
+  let ratingsN = 0;
   let createN = 0;
   let registerN = 0;
   let patchN = 0;
@@ -258,7 +289,7 @@ export function driversFake(
         : page(state.drivers, {
             renewals_total: state.drivers.reduce((n, d) => n + d.renewals.length, 0),
           });
-    const own = /^\/v1\/drivers\/([^/]+)\/(performance|cash)$/.exec(call.path);
+    const own = /^\/v1\/drivers\/([^/]+)\/(performance|cash|ratings)$/.exec(call.path);
     if (own && call.method === "GET") {
       const id = own[1]!;
       if (own[2] === "performance")
@@ -266,6 +297,13 @@ export function driversFake(
           options.performance?.[Math.min(performanceN++, options.performance.length - 1)] ?? {
             status: 200,
             body: { ...PERFORMANCE, driver_id: id },
+          }
+        );
+      if (own[2] === "ratings")
+        return (
+          options.ratings?.[Math.min(ratingsN++, options.ratings.length - 1)] ?? {
+            status: 200,
+            body: { items: RATINGS },
           }
         );
       return (

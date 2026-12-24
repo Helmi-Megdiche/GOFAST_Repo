@@ -27,6 +27,7 @@ import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import {
   answerWeightPrice,
+  rateOrder,
   getDashboard,
   getOrderDetail,
   listOrders,
@@ -115,6 +116,7 @@ export function createMockOrders(): OrdersPort {
     getOrderDetail,
     cancelOrder,
     answerWeightPrice,
+    rateOrder,
     listPricesToAnswer,
     lookupTracking,
     lookupRecipientLink,

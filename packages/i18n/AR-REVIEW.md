@@ -1788,10 +1788,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.activity.missions` | المهام خلال 30 يومًا | Courses 30 j | [ ] |
 | `backoffice.drivers.detail.activity.missionsDetail` | عمليات الاستلام والتسليم | Collectes et livraisons | [ ] |
 | `backoffice.drivers.detail.activity.noMission` | لا توجد مهمة منتهية خلال هذه الفترة. | Aucune course terminée sur la période. | [ ] |
+| `backoffice.drivers.detail.activity.noRating` | لا يوجد تقييم | Aucune note | [ ] |
 | `backoffice.drivers.detail.activity.noTimed` | لا يوجد تسليم بموعد محدَّد. | Aucune livraison avec un délai promis. | [ ] |
 | `backoffice.drivers.detail.activity.onTime` | في الموعد | Dans le délai | [ ] |
 | `backoffice.drivers.detail.activity.onTimeDetail` | تسليمات في الموعد: <onTime></onTime> من <total></total> | {count, plural, one {<onTime></onTime> livraison sur <total></total> à l'heure} other {<onTime></onTime> livraisons sur <total></total> à l'heure}} | [ ] |
 | `backoffice.drivers.detail.activity.period` | من <from></from> إلى <to></to>. | Du <from></from> au <to></to>. | [ ] |
+| `backoffice.drivers.detail.activity.rating` | التقييم | Note | [ ] |
+| `backoffice.drivers.detail.activity.ratingDetail` | {count, plural, zero {من <n></n> تقييم} one {من تقييم واحد (<n></n>)} two {من تقييمين (<n></n>)} few {من <n></n> تقييمات} many {من <n></n> تقييمًا} other {من <n></n> تقييم}} | {count, plural, one {sur <n></n> note} other {sur <n></n> notes}} | [ ] |
 | `backoffice.drivers.detail.activity.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.activity.success` | نسبة النجاح | Réussite | [ ] |
 | `backoffice.drivers.detail.activity.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | {count, plural, one {<succeeded></succeeded> réussie sur <total></total>} other {<succeeded></succeeded> réussies sur <total></total>}} | [ ] |
@@ -1894,6 +1897,19 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
 | `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
+| `backoffice.drivers.detail.ratings.by.customer` | العميل | Client | [ ] |
+| `backoffice.drivers.detail.ratings.by.recipient` | المستلم | Destinataire | [ ] |
+| `backoffice.drivers.detail.ratings.empty` | لا يوجد أي تقييم خلال آخر 30 يومًا. | Aucune note sur les 30 derniers jours. | [ ] |
+| `backoffice.drivers.detail.ratings.error` | تعذّر تحميل تقييمات هذا السائق. | Impossible de charger les notes de ce livreur. | [ ] |
+| `backoffice.drivers.detail.ratings.hint` | 20 تقييمًا على الأكثر خلال آخر 30 يومًا. لا يرى السائق من قيّمه. | 20 notes au plus, des 30 derniers jours. Le livreur ne voit pas qui a noté. | [ ] |
+| `backoffice.drivers.detail.ratings.loading` | جارٍ تحميل التقييمات… | Chargement des notes… | [ ] |
+| `backoffice.drivers.detail.ratings.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.ratings.stars` | {count, plural, zero {# نجمة من 5} one {نجمة واحدة من 5} two {نجمتان من 5} few {# نجوم من 5} many {# نجمة من 5} other {# نجمة من 5}} | {count, plural, one {# étoile sur 5} other {# étoiles sur 5}} | [ ] |
+| `backoffice.drivers.detail.ratings.tags.careful` | حريص | Soigneux | [ ] |
+| `backoffice.drivers.detail.ratings.tags.courteous` | لطيف | Courtois | [ ] |
+| `backoffice.drivers.detail.ratings.tags.fast` | سريع | Rapide | [ ] |
+| `backoffice.drivers.detail.ratings.tags.late` | تأخير | Retard | [ ] |
+| `backoffice.drivers.detail.ratings.title` | آخر التقييمات | Dernières notes | [ ] |
 | `backoffice.drivers.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
 | `backoffice.drivers.detail.until` | تاريخ الانتهاء: <date></date> | Valable jusqu'au <date></date> | [ ] |
@@ -6275,6 +6291,24 @@ native-speaker review before release (CLAUDE.md).
 | `push.unavailable` | الإشعارات غير متوفرة على هذا الهاتف. | Les notifications ne sont pas disponibles sur ce téléphone. | [ ] |
 | `pwa.name` | GOFAST | GOFAST | [ ] |
 | `pwa.shortName` | GOFAST | GOFAST | [ ] |
+| `rating.already` | تم تقييم هذا التوصيل من قبل. | Cette livraison a déjà été notée. | [ ] |
+| `rating.byRecipient` | قيّم المستلم هذا التوصيل من قبل. | Le destinataire a déjà noté cette livraison. | [ ] |
+| `rating.closed` | انتهت مهلة تقييم هذا التوصيل. | Le délai pour noter cette livraison est dépassé. | [ ] |
+| `rating.comment` | تعليق (اختياري) | Commentaire (facultatif) | [ ] |
+| `rating.commentHint` | لا تكتب رقم هاتف أو معلومات شخصية. | N'écrivez pas de numéro de téléphone ni d'informations personnelles. | [ ] |
+| `rating.failed` | تعذّر الإرسال. حاول من جديد. | L'envoi a échoué. Réessayez. | [ ] |
+| `rating.noStar` | اختر تقييمًا من 1 إلى 5 نجوم. | Choisissez une note de 1 à 5 étoiles. | [ ] |
+| `rating.outOf` | {count, plural, zero {# نجمة من 5} one {نجمة واحدة من 5} two {نجمتان من 5} few {# نجوم من 5} many {# نجمة من 5} other {# نجمة من 5}} | {count, plural, one {# étoile sur 5} other {# étoiles sur 5}} | [ ] |
+| `rating.privacy` | لن يعرف عامل التوصيل من قيّم. لا يمكن تغيير التقييم. | Le livreur ne verra pas qui a noté. La note ne peut pas être modifiée. | [ ] |
+| `rating.question` | كيف كان التوصيل؟ | Comment s'est passée la livraison ? | [ ] |
+| `rating.send` | إرسال | Envoyer | [ ] |
+| `rating.stars` | {count, plural, zero {# نجمة} one {نجمة واحدة} two {نجمتان} few {# نجوم} many {# نجمة} other {# نجمة}} | {count, plural, one {# étoile} other {# étoiles}} | [ ] |
+| `rating.tags.careful` | حريص | Soigneux | [ ] |
+| `rating.tags.courteous` | لطيف | Courtois | [ ] |
+| `rating.tags.fast` | سريع | Rapide | [ ] |
+| `rating.tags.late` | تأخير | Retard | [ ] |
+| `rating.tagsLabel` | بكلمات قليلة (اختياري) | En quelques mots (facultatif) | [ ] |
+| `rating.thanks` | شكرًا على تقييمك. | Merci pour votre note. | [ ] |
 | `recipientLink.address` | عنوان التسليم | Adresse de livraison | [ ] |
 | `recipientLink.arrival` | يصل طردك حوالي | Votre colis arrive vers | [ ] |
 | `recipientLink.code` | الرمز المطلوب تسليمه | Code à donner | [ ] |

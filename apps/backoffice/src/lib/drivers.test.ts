@@ -10,6 +10,8 @@ import {
   createDriver,
   fetchDriverCash,
   fetchDriverPerformance,
+  fetchDriverRatings,
+  formatStarsAverage,
   floorPercent,
   meterPercent,
   paperStatus,
@@ -182,6 +184,14 @@ describe("BO-11 the figures of a driver", () => {
     expect(floorPercent(0, 3)).toBe(0);
     expect(floorPercent(0, 0)).toBeNull();
   });
+  it("ESP-07 the average note has one decimal, rounded down, in the locale's sign", () => {
+    expect(formatStarsAverage(58, 12, "fr")).toBe("4,8");
+    expect(formatStarsAverage(499, 100, "fr")).toBe("4,9");
+    expect(formatStarsAverage(5, 1, "fr")).toBe("5,0");
+    expect(formatStarsAverage(58, 12, "en")).toBe("4.8");
+    expect(formatStarsAverage(58, 12, "ar")).toMatch(/^4[.,٫]8$/);
+    expect(formatStarsAverage(0, 0, "fr")).toBeNull();
+  });
   it("the meter is the held amount over the ceiling, never past the end", () => {
     expect(meterPercent(0, 500_000)).toBe(0);
     expect(meterPercent(180_000, 500_000)).toBe(36);
@@ -192,6 +202,7 @@ describe("BO-11 the figures of a driver", () => {
   it.each([
     ["fetchDriverPerformance", fetchDriverPerformance, `GET /v1/drivers/${ID}/performance`],
     ["fetchDriverCash", fetchDriverCash, `GET /v1/drivers/${ID}/cash`],
+    ["ESP-07 fetchDriverRatings", fetchDriverRatings, `GET /v1/drivers/${ID}/ratings`],
   ] as const)("%s reads its own route and maps the failures", async (_n, read, line) => {
     const { client, seen } = answering(200, { driver_id: ID });
     expect(await read(client, ID)).toEqual({ status: "ok", data: { driver_id: ID } });

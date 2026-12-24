@@ -14,6 +14,8 @@ import { OrdersRepo } from "./orders.repo.ts";
 import { OrdersService, RECIPIENT_TOKEN } from "./orders.service.ts";
 import { OrderProofsController } from "./proofs.controller.ts";
 import { OrderProofsService } from "./proofs.service.ts";
+import { OrderRatingsController } from "./ratings.controller.ts";
+import { OrderRatingsService } from "./ratings.service.ts";
 
 /** The order and pricing services of one process, for the order routes and the order import (MER5). */
 export function orderServices(deps: {
@@ -73,10 +75,15 @@ export function ordersOptions(deps: {
   };
   const proofs = deps.proofs ? new OrderProofsService({ db: deps.db, ...deps.proofs }) : null;
   return {
-    controllers: [OrdersController, ...(proofs ? [OrderProofsController] : [])],
+    controllers: [
+      OrdersController,
+      OrderRatingsController,
+      ...(proofs ? [OrderProofsController] : []),
+    ],
     providers: [
       ...(proofs ? [{ provide: OrderProofsService, useValue: proofs }] : []),
       { provide: OrdersService, useValue: service },
+      { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
       { provide: ON_INVALID_INPUT, useValue: hooks },
       ...(deps.guest
         ? [
