@@ -55,7 +55,6 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
       role="region"
       aria-label={t(`samples.${name}`)}
       // Focusable so a keyboard user can scroll a long line.
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       className="max-w-full overflow-x-auto rounded-md border border-line bg-fill-subtle p-3 text-start text-code text-ink"
     >

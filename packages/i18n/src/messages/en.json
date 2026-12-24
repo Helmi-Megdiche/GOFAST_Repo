@@ -8607,7 +8607,8 @@
       "copied": "Key copied.",
       "copyFailed": "Copying failed. Select the key and copy it.",
       "warning": "Copy it before you leave this page: it will never be shown again. Keep it on your server only, never in a web page or an app.",
-      "done": "I have copied the key"
+      "done": "I have copied the key",
+      "leave": "Leave this page? The key will never be shown again."
     },
     "revoked": "Key revoked.",
     "gone": "This key no longer exists. The list has been updated.",

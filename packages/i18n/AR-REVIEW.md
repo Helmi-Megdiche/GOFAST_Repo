@@ -240,6 +240,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiKeys.secret.copyFailed` | تعذّر النسخ. حدّد المفتاح وانسخه. | La copie a échoué. Sélectionnez la clé et copiez-la. | [ ] |
 | `apiKeys.secret.done` | لقد نسخت المفتاح | J'ai copié la clé | [ ] |
 | `apiKeys.secret.label` | المفتاح السري | Clé secrète | [ ] |
+| `apiKeys.secret.leave` | مغادرة هذه الصفحة؟ لن يُعرض المفتاح مرة أخرى. | Quitter cette page ? La clé ne sera plus jamais affichée. | [ ] |
 | `apiKeys.secret.title` | مفتاحك الجديد «<name></name>» | Votre nouvelle clé « <name></name> » | [ ] |
 | `apiKeys.secret.warning` | انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. احتفظ به على خادمك فقط، ولا تضعه أبدًا في صفحة ويب أو تطبيق. | Copiez-la avant de quitter cette page : elle ne sera plus jamais affichée. Gardez-la sur votre serveur seulement, jamais dans une page web ou une application. | [ ] |
 | `apiKeys.test.date` | التاريخ | Date | [ ] |

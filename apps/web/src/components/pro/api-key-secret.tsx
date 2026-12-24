@@ -7,7 +7,8 @@ import type { CreatedApiKey } from "@/lib/data/api-keys";
 
 /**
  * The one showing of a new key (PRO-07). The key is a prop held in React state by the parent and
- * written nowhere else. Closing or reloading the tab asks first, so it is not lost by accident.
+ * written nowhere else. Closing or reloading the tab, or following a link, asks first, so it is not
+ * lost by accident.
  */
 export function ApiKeySecret({ created, onDone }: { created: CreatedApiKey; onDone: () => void }) {
   const t = useTranslations("apiKeys.secret");
@@ -22,6 +23,20 @@ export function ApiKeySecret({ created, onDone }: { created: CreatedApiKey; onDo
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
   }, []);
+
+  // A link of the app changes page without unloading the tab, so it asks too. Next's <Link> does
+  // not follow a click whose default was prevented.
+  useEffect(() => {
+    const ask = (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element).closest?.("a[href]");
+      const href = link?.getAttribute("href");
+      if (!href || href.startsWith("#") || link?.getAttribute("target") === "_blank") return;
+      if (!window.confirm(t("leave"))) event.preventDefault();
+    };
+    window.addEventListener("click", ask, true);
+    return () => window.removeEventListener("click", ask, true);
+  }, [t]);
 
   async function onCopy() {
     setCopy("idle");

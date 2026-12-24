@@ -255,20 +255,29 @@ function KeyList({
               <Td label={t("columns.created")}>
                 <DateTime value={key.createdAt} style="mediumDate" />
               </Td>
-              <Td label={t("columns.lastUsed")}>
+              {/* A long date: the card's column name stays on one line and the date wraps. */}
+              <Td label={t("columns.lastUsed")} className="[&>span:first-child]:shrink-0">
                 {key.lastUsedAt ? <DateTime value={key.lastUsedAt} /> : t("neverUsed")}
               </Td>
               {isAdmin ? (
-                <Td alignEnd className={key.revokedAt ? "max-sm:hidden" : undefined}>
+                // A revoked key has no action: its card drops the empty cell.
+                <Td
+                  alignEnd
+                  className={
+                    key.revokedAt ? "group-data-stacked/table:@max-[600px]:hidden!" : undefined
+                  }
+                >
                   {key.revokedAt ? null : (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      aria-label={t("revokeLabel", { name: key.name })}
-                      onClick={() => onRevoke(key)}
-                    >
-                      {t("revoke")}
-                    </Button>
+                    <span className="ms-auto">
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        aria-label={t("revokeLabel", { name: key.name })}
+                        onClick={() => onRevoke(key)}
+                      >
+                        {t("revoke")}
+                      </Button>
+                    </span>
                   )}
                 </Td>
               ) : null}

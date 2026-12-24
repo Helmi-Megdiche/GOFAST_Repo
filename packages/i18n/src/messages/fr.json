@@ -8607,7 +8607,8 @@
       "copied": "Clé copiée.",
       "copyFailed": "La copie a échoué. Sélectionnez la clé et copiez-la.",
       "warning": "Copiez-la avant de quitter cette page : elle ne sera plus jamais affichée. Gardez-la sur votre serveur seulement, jamais dans une page web ou une application.",
-      "done": "J'ai copié la clé"
+      "done": "J'ai copié la clé",
+      "leave": "Quitter cette page ? La clé ne sera plus jamais affichée."
     },
     "revoked": "Clé révoquée.",
     "gone": "Cette clé n'existe plus. La liste a été mise à jour.",
