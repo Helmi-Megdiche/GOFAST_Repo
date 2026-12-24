@@ -11,6 +11,7 @@ import { createApiPush } from "../api/push";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
 import { createApiMerchant } from "../api/team";
+import { createApiApiKeys } from "../api/api-keys";
 import { createApiMoney } from "../api/merchant-money";
 import { createApiImport, IMPORT_TIMEOUT_MS } from "../api/order-import";
 import { ServerError } from "../api/errors";
@@ -22,6 +23,7 @@ import { contactClient, createApiContact } from "../api/contact";
 import { createApiDriverApplication, driverClient } from "../api/driver-application";
 import {
   createMockAddressBook,
+  createMockApiKeys,
   createMockClaims,
   createMockAuth,
   createMockContact,
@@ -37,6 +39,7 @@ import {
 } from "./mock-adapters";
 import type {
   AddressBookPort,
+  ApiKeysPort,
   AuthPort,
   ClaimsPort,
   ContactPort,
@@ -160,6 +163,16 @@ export function merchantPort(
   return usesApi("account", flag)
     ? createApiMerchant(createApiClient({ locale }))
     : createMockMerchant();
+}
+
+/** PRO-07 (P08): the API keys and test orders. Under `account`; the api adapter holds nothing. */
+export function apiKeysPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): ApiKeysPort {
+  return usesApi("account", flag)
+    ? createApiApiKeys(createApiClient({ locale }))
+    : createMockApiKeys();
 }
 
 /** MER7: the money and figures of the merchant space. Under `account`; the api adapter holds no rows. */
