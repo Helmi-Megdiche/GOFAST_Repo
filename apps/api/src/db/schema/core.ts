@@ -809,3 +809,14 @@ export const pickupFees = core.table("pickup_fees", {
     .references(() => accounts.id),
   decidedAt: tstz("decided_at").notNull(),
 });
+
+/** FE-13 (0135): the browsers an account is notified on. Secrets: reached through definers only, never read with this view. */
+export const pushSubscriptions = core.table("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: createdAt(),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
+});

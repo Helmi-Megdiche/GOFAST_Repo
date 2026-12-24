@@ -31,6 +31,7 @@ import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { compileValidators, loadOperations } from "./http/spec.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
+import { pushOptions } from "./push/wiring.ts";
 import { onShutdown } from "./shutdown.ts";
 import { usersOptions } from "./users/wiring.ts";
 import { zonesOptions } from "./zones/wiring.ts";
@@ -52,6 +53,8 @@ const pricing = pricingOptions({
   limitPerMinute: config.pricingLimitPerMinute,
 });
 const me = meOptions({ db, redis });
+// FE-13: web push. The api holds the public key only; without one it is off.
+const push = pushOptions({ db, publicKey: config.vapid.publicKey });
 // GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
 // missing (review B1); a store that is down does not stop the api: uploads answer 503 until it is back.
 const files = new S3FileStore(s3);
@@ -120,6 +123,7 @@ const merged = mergeOptions(
   pricing,
   orders,
   me,
+  push,
   claims,
   dispatch,
   cash,

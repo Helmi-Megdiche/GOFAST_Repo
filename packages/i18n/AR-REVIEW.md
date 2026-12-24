@@ -231,6 +231,14 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.ttn.queued` | الفاتورة في انتظار التسجيل على منصة El Fatoora. | Facture en attente d'enregistrement sur El Fatoora. | [ ] |
 | `apiPdf.ttn.registered` | الفاتورة مسجّلة على منصة El Fatoora. | Facture enregistrée sur El Fatoora. | [ ] |
 | `apiPdf.ttn.rejected` | رُفض تسجيل الفاتورة على منصة El Fatoora. | Enregistrement sur El Fatoora refusé. | [ ] |
+| `apiPush.arrived.body` | الطلب {tracking_number}: السائق عند عنوان المستلم. | Commande {tracking_number} : le livreur est chez le destinataire. | [ ] |
+| `apiPush.arrived.title` | وصل السائق | Le livreur est arrivé | [ ] |
+| `apiPush.delivered.body` | تم تسليم طلبك {tracking_number}. | Votre commande {tracking_number} a été livrée. | [ ] |
+| `apiPush.delivered.title` | تم تسليم الطلب | Commande livrée | [ ] |
+| `apiPush.departure.body` | انطلق طلبك {tracking_number}. | Votre commande {tracking_number} est partie. | [ ] |
+| `apiPush.departure.title` | السائق في الطريق | Le livreur est en route | [ ] |
+| `apiPush.partiallyDelivered.body` | تم تسليم جزء من طلبك {tracking_number}. | Une partie de votre commande {tracking_number} a été livrée. | [ ] |
+| `apiPush.partiallyDelivered.title` | تم تسليم الطلب جزئيًا | Commande livrée en partie | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
 | `apiSms.delivered` | GOFAST: تم تسليم الطرد {tracking_number}. | GOFAST : votre colis {tracking_number} a été livré. | [ ] |
 | `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |
@@ -5940,6 +5948,26 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
 | `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
+| `push.back` | العودة إلى حسابي | Retour à mon compte | [ ] |
+| `push.blocked` | إشعارات GOFAST محظورة. اسمح بها في إعدادات هاتفك، ثم عُد إلى هنا. | Les notifications de GOFAST sont bloquées. Autorisez-les dans les réglages de votre téléphone, puis revenez ici. | [ ] |
+| `push.disable` | إيقافها على هذا الهاتف | Désactiver sur ce téléphone | [ ] |
+| `push.enable` | تفعيل الإشعارات | Activer les notifications | [ ] |
+| `push.failed` | تعذّرت العملية. أعد المحاولة. | L'opération a échoué. Réessayez. | [ ] |
+| `push.install` | كيفية التثبيت | Voir comment l'installer | [ ] |
+| `push.invite.link` | اختيار | Choisir | [ ] |
+| `push.invite.text` | انطلاق السائق، وصوله، التسليم: إشعار على هذا الهاتف. | Départ du livreur, arrivée, livraison : une notification sur ce téléphone. | [ ] |
+| `push.invite.title` | كن على علم في الوقت المناسب | Soyez prévenu au bon moment | [ ] |
+| `push.later` | لاحقًا | Plus tard | [ ] |
+| `push.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `push.metaTitle` | الإشعارات | Notifications | [ ] |
+| `push.notInstalled` | تصل الإشعارات في تطبيق GOFAST المثبّت على هاتفك. | Les notifications arrivent dans l'application GOFAST installée sur votre téléphone. | [ ] |
+| `push.on` | الإشعارات مفعّلة على هذا الهاتف. | Les notifications sont activées sur ce téléphone. | [ ] |
+| `push.profileLink` | الإشعارات على هذا الهاتف | Notifications sur ce téléphone | [ ] |
+| `push.smsNote` | حتى بدون إشعارات، تصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
+| `push.text` | انطلاق السائق، وصوله، التسليم: نُعلمك في الوقت المناسب. | Départ du livreur, arrivée, livraison : vous êtes prévenu au bon moment. | [ ] |
+| `push.titleIphone` | تابع طرودك على جهاز iPhone | Suivez vos colis sur votre iPhone | [ ] |
+| `push.titlePhone` | تابع طرودك على هاتفك | Suivez vos colis sur votre téléphone | [ ] |
+| `push.unavailable` | الإشعارات غير متوفرة على هذا الهاتف. | Les notifications ne sont pas disponibles sur ce téléphone. | [ ] |
 | `pwa.name` | GOFAST | GOFAST | [ ] |
 | `pwa.shortName` | GOFAST | GOFAST | [ ] |
 | `recipientLink.address` | عنوان التسليم | Adresse de livraison | [ ] |

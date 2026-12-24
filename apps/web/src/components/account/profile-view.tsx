@@ -6,11 +6,11 @@ import { switcherOrder, type Locale } from "@fastgo/i18n";
 import { Alert, Badge, Button, Card, Checkbox, Chip, Field, Input, Ltr } from "@fastgo/ui";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { NotificationPrefs } from "@/lib/data/accounts";
-import { profilePort } from "@/lib/data";
+import { profilePort, pushPort } from "@/lib/data";
 import { createPrefsQueue } from "@/lib/data/prefs-queue";
 import type { PortProfile, ProfilePort } from "@/lib/data/ports";
 import { unlinkGoogle } from "@/lib/data/profile";
-import type { Session } from "@/lib/data/session";
+import { isIndividual, type Session } from "@/lib/data/session";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { formatPhone } from "@fastgo/domain";
 import { NetworkError } from "@/lib/api/errors";
@@ -222,6 +222,7 @@ function InfoCard({ port, session, profile, onChange, onSaved, onFailed }: CardP
 
 function NotificationsCard({ port, session, profile, onChange, onSaved, onFailed }: CardProps) {
   const t = useTranslations("profile.notifications");
+  const push = useTranslations("push");
   const keys = ["sms", "email", "offers"] as const;
   const toSignIn = useSignInRedirect();
   const [prefs, setPrefs] = useState(profile.notifications);
@@ -273,6 +274,11 @@ function NotificationsCard({ port, session, profile, onChange, onSaved, onFailed
           onChange={(event) => queue.set(key, event.target.checked)}
         />
       ))}
+      {pushPort().available && isIndividual(session) ? (
+        <Link href="/compte/notifications" className="py-1 text-sm font-semibold text-orange-dark">
+          {push("profileLink")}
+        </Link>
+      ) : null}
     </Card>
   );
 }

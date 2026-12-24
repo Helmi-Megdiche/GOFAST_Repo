@@ -52,6 +52,14 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // IP02: the push worker is asked for again at each check, never kept.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
       // SUI-02: the recipient's link holds a bearer token and the delivery codes: never cached, never sent on as a referrer.
       {
         source: "/:locale(fr|ar|en)/d/:token",

@@ -1,3 +1,4 @@
+import type { components } from "@fastgo/contract";
 import type { DriverDocumentCode, VehicleCode } from "./driver";
 import type { CompanyContract, CompanyProfile } from "./company";
 import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastgo/domain";
@@ -658,4 +659,13 @@ export interface DriverApplicationPort {
   upload(token: string, kind: DriverDocumentCode, file: File): Promise<DocumentUploadResult>;
   /** The same token again, after success, answers the same reference and ignores the rest. Never throws. */
   submit(input: DriverApplicationSubmission): Promise<ApplicationSubmitResult>;
+}
+
+/** IP02 (FE-13, #177): the browser's push subscription. There is no push without the API. */
+export interface PushPort {
+  readonly available: boolean;
+  /** The server's public VAPID key; null when notifications are off. */
+  publicKey(): Promise<string | null>;
+  save(subscription: components["schemas"]["PushSubscriptionInput"]): Promise<void>;
+  remove(endpoint: string): Promise<void>;
 }

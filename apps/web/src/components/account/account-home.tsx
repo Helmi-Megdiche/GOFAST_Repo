@@ -8,12 +8,13 @@ import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { homePort } from "@/lib/data";
 import type { HomeDashboard } from "@/lib/data/ports";
 import { InstallBanner } from "./install-banner";
+import { PushInvite } from "./push-invite";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
 
 /**
  * C01 (ESP-03): the greeting, the orders in progress, the last deliveries and the amount to settle.
- * Part B (frequent recipients) is still an empty named section; part G is the install banner (FE-13).
+ * Part B (frequent recipients) is still an empty named section; part G is the install banner (FE-13), or in the installed app the notifications invitation (IP02).
  */
 export function AccountHomeView() {
   const t = useTranslations("account.home");
@@ -189,6 +190,7 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
         </Card>
         <section data-slot="frequentRecipients" aria-label={t("slots.frequentRecipients")} />
         <InstallBanner />
+        <PushInvite />
       </div>
     </div>
   );
