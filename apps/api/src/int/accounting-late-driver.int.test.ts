@@ -310,4 +310,27 @@ describe("GES-05 XA10 cash collected offline in a month that is closed before it
         ),
     );
   });
+
+  it("GES-05 cash of an older month sent late does not ask for that month once M is reopened", async () => {
+    // A collection of about two months before M, received now: it is booked in M+1.
+    const old = new Date(Date.parse(`${month}T12:00:00Z`) - 45 * 86_400_000).toISOString();
+    const c = await env.one(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, parcel_id, segment, kind, expected_millimes, collected_millimes, collected_at)
+         select e.session_id, e.driver_id, e.mission_id, e.order_id, $2, e.segment, 'cod', 1000, 1000, $3
+           from gestion.cash_entries e where e.mission_id = $1 limit 1
+         returning to_char(accounting_on, 'YYYY-MM-DD') as accounting_on`,
+      [late.freight.mission, late.freight.parcels[0]!, old],
+    );
+    expect(c.accounting_on).toBe(nextMonth);
+    const manager = await account(env.testDb, "management");
+    await asApp(
+      env.testDb,
+      { user: manager, role: "management" },
+      "select gestion.reopen_accounting_month($1::date, 'Erreur', $2::timestamptz)",
+      [month, env.iso()],
+    );
+    expect(
+      (await env.one("select to_char(gestion.accounting_next_month(), 'YYYY-MM-DD') as v")).v,
+    ).toBe(month);
+  });
 });

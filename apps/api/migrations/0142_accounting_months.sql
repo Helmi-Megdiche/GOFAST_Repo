@@ -352,8 +352,8 @@ create function gestion.accounting_next_month() returns date
   language sql stable set search_path = pg_catalog, gestion, pg_temp as $$
   select coalesce(
     gestion.books_closed_through() + 1,
-    date_trunc('month', least((select min(i.issued_at) from gestion.invoices i), (select min(e.collected_at) from gestion.cash_entries e))
-                          at time zone 'Africa/Tunis')::date)
+    date_trunc('month', least((select (min(i.issued_at) at time zone 'Africa/Tunis')::date from gestion.invoices i),
+                              (select min(coalesce(e.accounting_on, (e.collected_at at time zone 'Africa/Tunis')::date)) from gestion.cash_entries e)))::date)
 $$;
 
 -- The list "Avant la clôture" for a month: what is dated up to its end.
