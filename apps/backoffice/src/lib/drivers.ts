@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import { normalizePhone } from "@fastgo/domain";
+import { floorPercent, floorStarsAverage, normalizePhone } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 import { NUMBER_LOCALE } from "./orders-report";
@@ -61,25 +61,25 @@ export function paperStatus(
   return renewal ? { kind: "ends", days: renewal.days_left } : { kind: state };
 }
 
-/** A part of a total as a whole percentage, rounded DOWN so that 99,6 % never reads as 100 %. Null when there is no total. */
-export const floorPercent = (part: number, total: number): number | null =>
-  total > 0 ? Math.floor((part * 100) / total) : null;
+export { floorPercent };
 
 export const formatPercent = (percent: number, locale: Locale): string =>
   new Intl.NumberFormat(NUMBER_LOCALE[locale], { style: "percent" }).format(percent / 100);
 
-/** ESP-07: the average note with one decimal, rounded down like the rates, worked in integers. Null when nobody rated. */
+/** ESP-07: the average note with one decimal, rounded down like the rates. Null when nobody rated. */
 export const formatStarsAverage = (
   starsTotal: number,
   ratings: number,
   locale: Locale,
-): string | null =>
-  ratings > 0
-    ? new Intl.NumberFormat(NUMBER_LOCALE[locale], {
+): string | null => {
+  const average = floorStarsAverage(starsTotal, ratings);
+  return average === null
+    ? null
+    : new Intl.NumberFormat(NUMBER_LOCALE[locale], {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
-      }).format(Math.floor((starsTotal * 10) / ratings) / 10)
-    : null;
+      }).format(average);
+};
 
 /** How full the meter of a ceiling is, 0 to 100 (R701). */
 export const meterPercent = (held: number, ceiling: number): number =>

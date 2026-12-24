@@ -15,6 +15,7 @@ export * from "./driver/application";
 export * from "./driver/constants";
 export * from "./driver/mission";
 export * from "./driver/offline-code";
+export * from "./driver/performance";
 export * from "./driver/pin";
 export * from "./fleet";
 export * from "./hash";

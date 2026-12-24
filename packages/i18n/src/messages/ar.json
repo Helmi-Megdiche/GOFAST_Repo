@@ -7601,7 +7601,8 @@
       "label": "التنقل الرئيسي",
       "missions": "المهام",
       "cash": "الصندوق",
-      "profile": "الملف الشخصي"
+      "profile": "الملف الشخصي",
+      "history": "السجل"
     },
     "language": {
       "title": "اللغة",
@@ -8180,6 +8181,64 @@
       "continue": "متابعة",
       "startDuty": "بدء الخدمة",
       "link": "الأذونات"
+    },
+    "activity": {
+      "back": "رجوع",
+      "offline": "لا توجد شبكة. تحقّق من الاتصال وأعد المحاولة.",
+      "loadError": "تعذّر التحميل."
+    },
+    "history": {
+      "title": "سجلي",
+      "monthLabel": "الشهر المعروض",
+      "week": "هذا الأسبوع",
+      "courses": "{count, plural, zero {<n></n> مهمة} one {مهمة واحدة} two {مهمتان} few {<n></n> مهام} many {<n></n> مهمة} other {<n></n> مهمة}}",
+      "success": "نسبة النجاح <percent></percent>",
+      "monthHeading": "كامل الشهر: {month}",
+      "rating": "التقييم",
+      "ratingValue": "<value></value>",
+      "noRating": "لا يوجد تقييم بعد",
+      "onTime": "في الوقت",
+      "noTimed": "لا يوجد تسليم بموعد محدد",
+      "daysLabel": "الأيام",
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "daySucceeded": "{count, plural, =0 {لم تنجح أي مهمة} one {مهمة ناجحة واحدة} two {مهمتان ناجحتان} few {<n></n> مهام ناجحة} many {<n></n> مهمة ناجحة} other {<n></n> مهمة ناجحة}}",
+      "empty": "لا توجد مهام في هذا الشهر.",
+      "planning": "عرض برنامجي",
+      "missionsLabel": "مهام اليوم",
+      "pickup": "استلام",
+      "delivery": "تسليم",
+      "succeeded": "ناجحة",
+      "failed": "فاشلة",
+      "dayEmpty": "لا توجد مهام في هذا اليوم.",
+      "dayUnknown": "هذا اليوم غير موجود في سجلك.",
+      "backToHistory": "العودة إلى السجل"
+    },
+    "planning": {
+      "title": "برنامجي",
+      "daysLabel": "الأيام الأربعة عشر القادمة",
+      "today": "اليوم",
+      "hours": "من <from></from> إلى <to></to>",
+      "hoursZones": "من <from></from> إلى <to></to>، {zones}",
+      "off": "راحة",
+      "leave": "عطلة",
+      "unavailable": "غير متاح",
+      "unplanned": "لم تُحدَّد الأوقات بعد",
+      "noHours": "لم تُحدَّد أوقات عملك بعد.",
+      "round": "جولة {name} على الساعة <time></time>، {count, plural, zero {<n></n> محطة} one {محطة واحدة} two {محطتان} few {<n></n> محطات} many {<n></n> محطة} other {<n></n> محطة}}",
+      "declare": "الإبلاغ عن عدم التوفر",
+      "saved": "تم حفظ أيام عدم توفرك."
+    },
+    "unavailable": {
+      "title": "عدم التوفر",
+      "intro": "حدّد الأيام التي لا يمكنك العمل فيها. سيتم إبلاغ المنسق. المهام التي قبلتها لا تتغير.",
+      "legend": "الأيام التي لا يمكنني العمل فيها",
+      "save": "حفظ",
+      "saving": "جارٍ الإرسال…",
+      "offline": "لا توجد شبكة: لم يتم حفظ أي شيء. اختياراتك محفوظة.",
+      "error": "تعذّر الحفظ. اختياراتك محفوظة.",
+      "outOfRange": "تقدّمت الأيام. راجع اختياراتك ثم احفظ.",
+      "retry": "إعادة المحاولة"
     }
   },
   "pwa": {

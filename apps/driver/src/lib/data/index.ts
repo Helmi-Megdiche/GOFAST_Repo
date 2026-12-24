@@ -1,12 +1,21 @@
 import { Capacitor } from "@capacitor/core";
-import type { CashPort, DriverAuthPort, DutyPort, MissionPort, PositionPort } from "./ports";
+import type {
+  ActivityPort,
+  CashPort,
+  DriverAuthPort,
+  DutyPort,
+  MissionPort,
+  PositionPort,
+} from "./ports";
 import { usesApi } from "./api-domains";
+import { createApiActivity } from "./api/activity";
 import { createApiAuth } from "./api/auth";
 import { createApiCash } from "./api/cash";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
 import { createNativePositions } from "./api/native-positions";
 import { createApiPositions } from "./api/positions";
+import { createMockActivityPort } from "./mock/activity";
 import { createMockAuthPort } from "./mock/auth";
 import { createMockCashPort } from "./mock/cash";
 import { createMockDutyPort } from "./mock/duty";
@@ -56,6 +65,11 @@ const cash: CashPort = usesApi("cash")
   ? createApiCash(auth, { ...wiring?.client, onUnauthorized })
   : createMockCashPort(auth);
 
+// LIV-11: the history and the planning are part of the `missions` domain.
+const activity: ActivityPort = usesApi("missions")
+  ? createApiActivity(auth, { ...wiring?.client, onUnauthorized })
+  : createMockActivityPort(auth);
+
 // The Android app sends natively: the WebView stops requests once it has left the screen.
 const apiPositions = () =>
   Capacitor.getPlatform() === "android"
@@ -79,13 +93,28 @@ export function cashPort(): CashPort {
   return cash;
 }
 
+export function activityPort(): ActivityPort {
+  return activity;
+}
+
 export function positionPort(): PositionPort {
   return positions;
 }
 
 export { DutyRefused } from "./ports";
 export { MISSION_CASH_REASONS } from "./ports";
+export { PLANNING_STATES } from "./ports";
 export type {
+  ActivityPort,
+  ActivityRefusal,
+  ActivityResult,
+  DriverHistory,
+  HistoryDay,
+  HistoryMission,
+  Planning,
+  PlanningDay,
+  PlanningState,
+  PlanningZone,
   CashCeiling,
   CashKind,
   CashSegment,

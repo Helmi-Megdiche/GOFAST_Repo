@@ -10,8 +10,8 @@ Vite 8, React 19, react-router 8 (`BrowserRouter`, SPA), use-intl 4 (the same ca
 Tailwind CSS v4 with the `@fastgo/ui` theme and components, TypeScript strict, vitest (happy-dom), Playwright + axe-core.
 The mock is the default everywhere. Since A1 (GH-49) the `auth` domain can run on the API (see "API adapter" below); duty and missions stay on the mock until A2. The driver routes are in `packages/contract` (merged, #186) and the mock answers like them.
 
-Not in D0 (later PRs; missions and the alert came with D1; scan, proof, cash and the offline queue came later, LIV-06 to LIV-10; location and the permission screens AL02 and IP03 came with A3 and RC7): IP06,
-earnings and planning (LIV-11 is L2: no "Gains" tab), the service worker and the web manifest (D5).
+Not in D0 (later PRs; missions and the alert came with D1; scan, proof, cash and the offline queue came later, LIV-06 to LIV-10; location and the permission screens AL02 and IP03 came with A3 and RC7; history and planning came with XC5, LIV-11): IP06,
+earnings (they wait for XA12), the service worker and the web manifest (D5).
 The native `android/` folder exists since GH-49 (see "Android debug APK"); the service worker stays in D5 (the offline queue is LIV-10, see below).
 
 ## Folder layout
@@ -122,6 +122,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 | `fg.driver.queue.<driverId>`                     | LIV-10, the persisted offline queue of one driver: `{items, refused, wrong, locked, finished, problems}`. `items` is the list of proofs, failed deliveries and cash entries, sent as one chain per mission, each with its own event id or Idempotency-Key; `problems` is why an action sent later was refused. A queued proof keeps the recipient code here until it is sent (the one allowed exception to "no code in storage", ruling LIV-10 / R402); it is removed with the item, never logged. Salt, offline check and photo bytes are never stored here. Another driver's row is never read or dropped, sign-out keeps it |
 | `fg.driver.photos` (IndexedDB, not localStorage) | LIV-10, the photos and signature images waiting to be uploaded (`lib/photo-store.ts`), one object store, key = file id, value `{driverId, type, bytes}` (ArrayBuffer). A file leaves once uploaded or once its item is dropped; the driver's unused files are swept at the provider's start, another driver's are never touched                                                                                                                                                                                                                                                                                                |
 | `fg.driver.mock.positions`                       | `{driverId: {received: string[] (event ids, last 500), recorded, ignored}}`: what the mock "server" received (LIV-02). Counts and ids only, never a coordinate. Points taken while the mock duty is off are `ignored`; `fg.driver.mock.offline` = `"1"` also makes it unreachable For the phone test it also keeps `firstAt`, `lastAt`, `maxGapS`, `arrivedAt` and `maxWaitS` (times and durations)                                                                                                                                                                                                                            |
+| `fg.driver.mock.unavailable`                     | `{driverId: ["YYYY-MM-DD"]}`: the days each driver said they cannot work (LIV-11). `fg.driver.mock.offline` = `"1"` also makes the history and planning mock answer `offline`                                                                                                                                                                                                                                                 |
 | `fg.driver.permissionsSeen`                      | `"1"` once the bottom button of the permissions screen (AL02, IP03) was pressed. Also kept in memory, so blocked storage cannot loop                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | _(removed)_ `fg.driver.mock.missionEvents`       | No longer written: accept and refuse replay by state, so there is no event id and no event table. An old value in a phone's storage is ignored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -138,7 +139,7 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
 - LIV-02: AL03 duty switch (hors service / en service), the position is read on duty only (see "What A3 covers"). Off duty the screen shows the
   mockup's line "Votre position sera alors partagée".
 - The Missions tab is AL03 (the duty screen); when on duty it is AL04 since D1. Caisse is a "not available yet" screen
-  until D4. There is no Gains tab.
+  until D4.
 
 ## API adapter (A1: sign-in, cookie transport)
 
@@ -255,6 +256,14 @@ device as known for the fake driver Sami, with no SMS code. It exists only in `v
 12. The proof level shown on the alert is the order's `proof_level` of the cahier (three levels), not the three words "code, signature, photo" of the plan.
 13. Answered by the contract: every driver route answers the standard `Date` header (failures included) and `GET /v1/missions` carries `server_time`.
     The API adapter feeds `serverNow` from them; the countdown keeps reading the server clock.
+
+## What XC5 covers (LIV-11)
+
+- Fourth tab "Historique" (`historique`, AL18 without money): month select (`?mois=YYYY-MM`), the week (or the past month) on the dark block, the month's note and on-time rate, its days; `historique/:day` lists the finished missions of a day. Percentages and the note are rounded down (`floorPercent`, `floorStarsAverage` in `@fastgo/domain`, shared with the back-office).
+- `planning` (AL19, no tab bar): 14 days; `planning/indisponibilite`: the whole list of days the driver cannot work is sent.
+- **Earnings wait for XA12** (the driver pay rule, GES-06). The big line of the dark block and the end of each day row are where they go, and the tab then takes the mockup's name "Gains".
+- Port `ActivityPort` (`historyDay`, `history`, `planning`, `setUnavailableDays`; the signed-in driver only, answers are `{ok, value | reason}` with `offline`, `unavailable`, `sessionEnded`, `outOfRange`). API adapter `lib/data/api/activity.ts`, part of the `missions` domain; mock `lib/data/mock/activity.ts` with fixtures relative to the clock (Sami has data, Amine none).
+- Days are Africa/Tunis calendar days (`lib/calendar.ts`), never read through the phone's time zone. Nothing is cached on the phone.
 
 ## What comes next
 
