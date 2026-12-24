@@ -7,15 +7,24 @@ import { Link } from "@/i18n/navigation";
 import { orderAccountPort } from "@/lib/data";
 import { getSession } from "@/lib/data/session";
 import { loadDraft } from "@/lib/order/draft";
+import { useAppChrome } from "./step-chrome";
 
 /**
  * BO-10, BOR8: a suspended customer is told before the form, not only at "Valider". The form shows at
  * once and is replaced if the answer says so; the draft is left as it is. An order that was sent and
  * got no answer may exist, so its screen and its retry stay (R202). The server is what refuses.
  */
-export function SuspendedGate({ children }: { children: ReactNode }) {
+export function SuspendedGate({
+  children,
+  onSuspended,
+}: {
+  children: ReactNode;
+  /** The app's header shows the step's title: it leaves it to the notice (APP-03). */
+  onSuspended?: () => void;
+}) {
   const [suspended, setSuspended] = useState<"customer" | "merchant" | null>(null);
 
+  const told = useRef(onSuspended);
   useEffect(() => {
     let mounted = true;
     void orderAccountPort()
@@ -23,6 +32,7 @@ export function SuspendedGate({ children }: { children: ReactNode }) {
       .then((yes) => {
         if (!mounted || !yes || loadDraft()?.pendingSubmit) return;
         setSuspended(getSession()?.kind === "merchant" ? "merchant" : "customer");
+        told.current?.();
       });
     return () => {
       mounted = false;
@@ -34,9 +44,25 @@ export function SuspendedGate({ children }: { children: ReactNode }) {
 
 function SuspendedNotice({ merchant }: { merchant: boolean }) {
   const t = useTranslations("order.suspended");
+  const app = useAppChrome();
+  const home = useTranslations("notFound");
   const heading = useRef<HTMLHeadingElement>(null);
   // It takes the place of the form, maybe while the person is on it: a screen reader reads it from its title.
   useEffect(() => heading.current?.focus(), []);
+
+  // The app has no contact page or order list yet, and its header leaves the title to this notice.
+  if (app)
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
+          {merchant ? t("companyTitle") : t("title")}
+        </h1>
+        <Alert tone="warning">{t("text")}</Alert>
+        <Button as={Link} href="/" size="lg" fullWidth>
+          {home("home")}
+        </Button>
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-4">

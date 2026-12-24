@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Before super.onCreate: it builds the bridge with the plugins known at that time.
+        registerPlugin(ContactPickerPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

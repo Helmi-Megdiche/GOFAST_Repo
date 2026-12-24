@@ -1438,6 +1438,13 @@
    "prs": [561]
   },
   {
+   "id": "XC11",
+   "group": "clientextras",
+   "title": "Android client app: home and order in five screens, contacts, street map (APP-02, APP-03)",
+   "state": "done",
+   "prs": [570]
+  },
+  {
    "id": "XC9",
    "group": "borest",
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",

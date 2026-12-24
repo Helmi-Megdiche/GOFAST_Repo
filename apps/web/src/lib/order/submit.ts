@@ -1,6 +1,6 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
-import { hasSessionCopy, sessionOwner } from "../data/session";
+import { hasSessionCopy, sessionEpoch, sessionOwner } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
 import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
@@ -25,7 +25,9 @@ export type SubmitResult =
   | { status: "unavailable" }
   | { status: "incomplete" }
   /** Another tab changed the order since this tab showed it: nothing was sent, show what is saved. */
-  | { status: "changed" };
+  | { status: "changed" }
+  /** The person signed out while the order was sent: the caller does nothing. */
+  | { status: "left" };
 
 /** An order exists for this key (placed here or in another tab): the draft is done. */
 async function existingOrder(idempotencyKey: string): Promise<SubmitResult | null> {
@@ -138,10 +140,17 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   };
   saveDraft(attempt);
 
+  // Signed out on this screen's own tab during the send (a session that only expired locks the draft):
+  // the answer is nobody's here any more, and must not move the screen of who comes next.
+  const epoch = sessionEpoch();
+  const left = () =>
+    sender !== null && sessionEpoch() !== epoch && !isDraftLocked(draft.idempotencyKey);
   let result;
   try {
     result = await port.createOrder(request, draft.idempotencyKey, body, asGuest);
+    if (left()) return { status: "left" };
   } catch (error) {
+    if (left()) return { status: "left" };
     if (error instanceof NetworkError) return { status: "lost" };
     if (error instanceof AuthRequiredError) return { status: "signIn" };
     // 5xx, 429 or 409 STATE_CONFLICT: the order may exist. Retrying with the same key and bytes is
@@ -153,7 +162,9 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   if (result.status === "created") {
     consumeVerification({ channel: "sms", value: request.sender.phone });
     forgetPhoneProof();
-    clearDraft();
+    // Not the draft of somebody who signed in during the send.
+    const held = loadDraft();
+    if (!held || held.idempotencyKey === draft.idempotencyKey) clearDraft();
     if (port.kind === "api") rememberKey(draft.idempotencyKey, result.code);
     if (asGuest) rememberPlaced(result.code);
     if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
@@ -180,7 +191,6 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // forgets it too and the code step (W20) is offered again instead of the same refusal. Any other
   // refusal comes before the server spends the proof: it is kept, no second SMS (RV-31).
   if (result.error === "phoneNotVerified") forgetPhoneProof();
-  const latest = loadDraft() ?? draft;
   // GH-158: the server no longer takes this quote. It is marked expired, so it is never sent again
   // (a new price comes first, also after a retry or the code step) and no cache gives it back.
   // CMD-10: a code the order was refused for comes off, and its quote is dead too.
@@ -190,6 +200,11 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     quoteDesk.forget();
     pricingPort().forgetCatalog();
   }
+  // The person signed out during the send, and somebody else may have started an order: the draft is
+  // never written back (their name, phone and addresses are in it).
+  const latest = loadDraft();
+  if (latest?.idempotencyKey !== draft.idempotencyKey)
+    return { status: "refused", error: result.error };
   let quote = latest.quote;
   if (dead && quote) {
     quote = { ...quote, expiresAt: new Date(now()).toISOString() };

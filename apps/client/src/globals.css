@@ -26,3 +26,15 @@
   --font-arabic: system-ui;
   --font-jetbrains-mono: ui-monospace;
 }
+
+/* APP-03: 48 px tap targets on the order screens, whose controls are the website's. */
+[data-app-order] :is(input:not([type="checkbox"], [type="radio"]), select) {
+  height: 3rem;
+}
+[data-app-order] button {
+  min-height: 3rem;
+}
+[data-app-order] label:has(> input[type="checkbox"]) {
+  min-height: 3rem;
+  align-items: center;
+}

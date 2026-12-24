@@ -14,9 +14,21 @@ import { draftPhoneProven, STEP_PATHS } from "@/lib/order/steps";
 import { clearRefusal, handOffRefusal, peekRefusal, submitOrder } from "@/lib/order/submit";
 import { maskPhone, normalizePhone } from "@fastgo/domain";
 import { StepBusy } from "./busy";
+import { StepCard, useAppChrome } from "./step-chrome";
 import { markStepChange } from "./step-heading";
 import { usePhoneState } from "./use-phone-state";
 import { useOrderStep } from "./use-order-step";
+
+/** The website centres the code in a card; the app's screen needs no frame. */
+function Frame({ app, children }: { app: boolean; children: ReactNode }) {
+  return app ? (
+    <div className="text-center">
+      <StepCard>{children}</StepCard>
+    </div>
+  ) : (
+    <Card className="flex flex-col gap-4 p-8 text-center">{children}</Card>
+  );
+}
 
 /**
  * W20 inside the order flow (CMD-03): the right code, then the order, exactly once (same
@@ -29,6 +41,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
   const { draft, goTo } = useOrderStep("review");
   const locale = useLocale() as Locale;
   const router = useRouter();
+  const app = useAppChrome();
   const started = useRef(false);
 
   const phone = draft ? normalizePhone(draft.sender.phone) : null;
@@ -78,6 +91,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
 
   async function placeOrder(verified: NonNullable<typeof draft>): Promise<ReactNode | void> {
     const result = await submitOrder(verified);
+    if (result.status === "left") return;
     if (result.status === "created") {
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);
@@ -94,7 +108,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[480px] flex-col gap-4">
-      <Card className="flex flex-col gap-4 p-8 text-center">
+      <Frame app={app !== null}>
         {heading}
         {draft && phone && needsCode ? (
           <CodeVerification
@@ -122,7 +136,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
         ) : (
           <StepBusy />
         )}
-      </Card>
+      </Frame>
     </div>
   );
 }

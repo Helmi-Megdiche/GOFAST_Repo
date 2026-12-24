@@ -31,7 +31,7 @@ test("APP-01 mock: a known customer signs in, keeps the session and signs out", 
 test("APP-01 mock: a new number gets an account with no name", async ({ page }) => {
   await askCode(page, "fr", "50 000 000");
   await typeCode(page, CODE);
-  await expect(page.getByRole("main")).toContainText(t.clientApp.home.soon);
+  await expect(page.getByRole("main")).toContainText(t.clientApp.home.where);
   await expect(h1(page)).toHaveText(t.clientApp.home.greeting);
 });
 

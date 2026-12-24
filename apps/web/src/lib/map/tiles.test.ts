@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hasTiles, resetTiles } from "./tiles";
+import { streetStyle } from "./style";
+import { hasTiles, resetTiles, setTilesOrigin, tilesUrl } from "./tiles";
 
 // CMD-02 (GH-163): no map without the tile file.
 const answer = (body: string, status = 206) => new Response(body, { status });
@@ -32,5 +33,20 @@ describe("the tile file probe", () => {
 
   it("is false when the request fails", async () => {
     expect(await hasTiles(async () => Promise.reject(new Error("cut")))).toBe(false);
+  });
+});
+
+describe("APP-03 the tile file's origin", () => {
+  it("is the page's own until the app names a server, for the probe and the style", async () => {
+    const source = () => streetStyle(() => "", "fr", "https://site.test").sources.base;
+    expect(tilesUrl()).toBe("/tiles/tunisia.pmtiles");
+    expect(source()).toMatchObject({ url: "pmtiles://https://site.test/tiles/tunisia.pmtiles" });
+    setTilesOrigin("https://api.test");
+    const fetcher = vi.fn(async () => answer("PMTiles"));
+    await hasTiles(fetcher);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith("https://api.test/tiles/tunisia.pmtiles", {
+      headers: { Range: "bytes=0-126" },
+    });
+    expect(source()).toMatchObject({ url: "pmtiles://https://api.test/tiles/tunisia.pmtiles" });
   });
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Field, Icon, RadioCard, Select } from "@fastgo/ui";
+import { Alert, Button, Field, RadioCard, Select } from "@fastgo/ui";
 import { isQuoteValid, isSlotInFuture, normalizePromoCode, type ServiceCode } from "@fastgo/domain";
 import { Money } from "@/components/money";
 import { pricingPort } from "@/lib/data";
@@ -14,8 +14,10 @@ import { exampleAvailableSlots } from "@/lib/order/example-data";
 import { handOffUnconfirmed, serviceCard, withZoneRefusal } from "@/lib/order/funnel";
 import { QUOTE_MARGIN_MS, quoteDesk } from "@/lib/order/quotes";
 import { quoteAskOf, quoteMatches, withNewQuote, withoutRefusedPromo } from "@/lib/order/steps";
+import { PickupSlotField } from "./pickup-slot-field";
 import { PromoCodeField, PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
+import { formClass, StepActions, useAppChrome } from "./step-chrome";
 import { useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
 import type { useOrderStep } from "./use-order-step";
@@ -51,7 +53,8 @@ export function ApiServiceForm({
   const t = useTranslations("order.service");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
-  const c = useTranslations("cmd");
+  const app = useAppChrome();
+  const [pickupError, setPickupError] = useState<string | undefined>();
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
   const promoT = useTranslations("order.promo");
@@ -276,6 +279,11 @@ export function ApiServiceForm({
       if (first) setFocusTarget({ selector: `#service-${first}` });
       return;
     }
+    if (app && !isSlotInFuture(draft.sender.slot, now())) {
+      setPickupError("slotPast");
+      setFocusTarget({ selector: 'select[name="pickup-slot"]' });
+      return;
+    }
     if (code === "scheduled" && !isSlotInFuture(draft.service.slot, now())) {
       setSlotError(draft.service.slot ? "slotPast" : "slotRequired");
       setFocusTarget({ selector: 'select[name="delivery-slot"]' });
@@ -329,7 +337,7 @@ export function ApiServiceForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={formClass(app)}>
       <fieldset
         className="flex flex-col gap-2"
         aria-describedby={error ? "service-error" : undefined}
@@ -379,6 +387,19 @@ export function ApiServiceForm({
           </p>
         ) : null}
       </fieldset>
+      {app ? (
+        <PickupSlotField
+          slot={draft.sender.slot}
+          error={pickupError}
+          onChange={(slot) => {
+            setPickupError(undefined);
+            save((latest) => ({ ...latest, sender: { ...latest.sender, slot } }));
+            // R207: the night surcharge follows the pickup slot: the prices are asked again.
+            setAnswers({});
+            setRound((n) => n + 1);
+          }}
+        />
+      ) : null}
       {unpriced ? (
         <Alert tone="error">
           <div className="flex flex-col items-start gap-2">
@@ -418,19 +439,13 @@ export function ApiServiceForm({
       <p className="sr-only" role="status">
         {announcement}
       </p>
-      <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          className="border-transparent text-orange-dark"
-          onClick={() => leave("parcel")}
-        >
-          {c("back")}
-        </Button>
-        <Button size="lg" aria-disabled={applying || undefined} onClick={() => void onContinue()}>
-          {t("submit")}
-          <Icon name="ar" />
-        </Button>
-      </div>
+      <StepActions
+        back={() => leave("parcel")}
+        onNext={() => void onContinue()}
+        disabled={applying}
+      >
+        {t("submit")}
+      </StepActions>
     </div>
   );
 }

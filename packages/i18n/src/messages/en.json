@@ -1073,7 +1073,9 @@
         "ar": "Arabic",
         "en": "English"
       },
-      "save": "Save this recipient"
+      "save": "Save this recipient",
+      "contacts": "Choose from my contacts",
+      "contactsFailed": "This contact could not be read."
     },
     "parcel": {
       "title": "What are we delivering?",
@@ -1169,7 +1171,8 @@
       "guaranteePlain": "Price guaranteed for 15 minutes.",
       "provisionalNoteApi": "The exact price shows at the Service step.",
       "changed": "The price changed from <previous></previous> to <next></next>.",
-      "discountWithCode": "Discount (<code></code>)"
+      "discountWithCode": "Discount (<code></code>)",
+      "fromLabel": "Price from"
     },
     "review": {
       "title": "Check and confirm",
@@ -1252,7 +1255,8 @@
       "returnBalance": {
         "title": "Return fees to settle",
         "text": "You owe <amount></amount> for returned parcels. This balance must be settled before a new cash order."
-      }
+      },
+      "submitAmount": "Confirm, <amount></amount>"
     },
     "code": {
       "accountExists": {
@@ -1290,7 +1294,8 @@
       "hint": "This address is not served yet.",
       "change": "Change the address",
       "zones": "See the areas",
-      "request": "Request this area"
+      "request": "Request this area",
+      "textApp": "Choose another address."
     },
     "saved": {
       "addressLabel": "Saved address",
@@ -9851,7 +9856,14 @@
       "greeting": "Hello",
       "greetingName": "Hello {name}",
       "signedOut": "Sign in to find your GOFAST account.",
-      "soon": "Ordering and tracking are coming to the app soon."
+      "where": "Where is your parcel going?",
+      "from": "From {label}, {address}",
+      "fromAddress": "From {address}",
+      "inProgress": "In progress, <code></code>",
+      "failed": "Your orders could not be loaded.",
+      "frequent": "Frequent recipients",
+      "newTitle": "New",
+      "newText": "Recipient"
     },
     "account": {
       "privacy": "Privacy and data",
@@ -9862,6 +9874,11 @@
     },
     "tabs": {
       "account": "Account"
+    },
+    "order": {
+      "stepOf": "{n} of {total}",
+      "when": "When?",
+      "done": "It is registered."
     }
   }
 }

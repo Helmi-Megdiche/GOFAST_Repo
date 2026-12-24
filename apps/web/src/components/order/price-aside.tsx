@@ -8,9 +8,10 @@ import { EXAMPLE_PRICE_ROWS } from "@/lib/data/fixtures/pricing";
 import { type LineAmount, type PriceLine } from "@fastgo/domain";
 import { exampleMakeQuote } from "@/lib/order/example-data";
 import type { DraftQuote } from "@/lib/order/draft";
-import { priceRows, zoneName } from "@/lib/order/funnel";
+import { priceRows, totalLabel, zoneName } from "@/lib/order/funnel";
 import { lowestFromPrice } from "@/lib/order/quotes";
 import { PromoCodeText } from "./promo-code";
+import { useAppChrome } from "./step-chrome";
 import { useCatalog } from "./use-catalog";
 
 /** Lowest example total, shown as "Dès …" once the delivery address is known (W12, W13). */
@@ -40,8 +41,26 @@ function lowestExample(zone: string): number {
   return lowest;
 }
 
+/** The app's one row (APP-03): the lowest price, or nothing. Never an invented amount. */
+function FromRow() {
+  const t = useTranslations("order.price");
+  const { api, catalog } = useCatalog();
+  // The mock's example prices do not depend on the zone.
+  const from = api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample("A");
+  if (from == null) return null;
+  return (
+    <p className="flex items-baseline justify-between gap-3">
+      <span className="text-sm text-muted">{t("fromLabel")}</span>
+      <span className="font-bold">
+        <Money millimes={from} />
+      </span>
+    </p>
+  );
+}
+
 export function PricePending() {
   const t = useTranslations("order.price");
+  if (useAppChrome()) return <FromRow />;
   return (
     <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
       <h2 className="text-h4">{t("title")}</h2>
@@ -55,6 +74,7 @@ export function PriceProvisional({ zone }: { zone: string }) {
   const { api, catalog } = useCatalog();
   // Api: the catalog's lowest "from" price, and no amount at all when it names none.
   const from = api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample(zone);
+  if (useAppChrome()) return <FromRow />;
   return (
     <Card
       as="aside"
@@ -74,6 +94,15 @@ export function PriceProvisional({ zone }: { zone: string }) {
 
 export function PriceTotal({ quote }: { quote: DraftQuote }) {
   const t = useTranslations("order.price");
+  if (useAppChrome())
+    return (
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-muted">{t(totalLabel(quote))}</span>
+        <span className="font-display text-2xl font-bold">
+          <Money millimes={quote.totalMillimes} />
+        </span>
+      </p>
+    );
   return (
     <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
       <h2 className="text-h4">{t("title")}</h2>

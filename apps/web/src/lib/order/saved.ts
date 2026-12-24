@@ -37,7 +37,10 @@ export const confirmedText = (text: string, zone: ZoneResult | null) => ({
   zone,
 });
 
-/** "Lui envoyer un colis" (C08): the recipient of the draft is this saved recipient; the sender is untouched. */
+/**
+ * "Lui envoyer un colis" (C08): the recipient of the draft is this saved recipient; the sender is
+ * untouched. The instructions (a door code) belonged to the person before: they go.
+ */
 export async function seedFromSavedRecipient(recipient: SavedRecipient): Promise<void> {
   const address = await addressDraftFromSaved(recipient.address, recipient.landmark, recipient.pin);
   updateDraft((draft) => ({
@@ -47,6 +50,7 @@ export async function seedFromSavedRecipient(recipient: SavedRecipient): Promise
       address,
       name: recipient.name,
       phone: recipient.phone,
+      instructions: "",
       smsLanguage: recipient.locale,
       save: false,
     },

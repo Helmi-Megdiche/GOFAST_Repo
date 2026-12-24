@@ -4,17 +4,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Button, Card, Checkbox, Field, Icon, Input, Select } from "@fastgo/ui";
+import { Button, Checkbox, Field, Icon, Input, Select } from "@fastgo/ui";
 import { getSession } from "@/lib/data/session";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import type { AddressDraft, OrderDraft } from "@/lib/order/draft";
 import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
+import { normalizePhone } from "@fastgo/domain";
 import { recipientFormSchema } from "@/lib/order/schemas";
 import { StepBusy } from "./busy";
 import { PricePending, PriceProvisional } from "./price-aside";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
 import { SavedAddressPicker, SavedRecipientPicker } from "./saved-picker";
+import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
 import { useOrderStep } from "./use-order-step";
 
 type Values = {
@@ -32,26 +34,27 @@ export function RecipientStep({ heading }: { heading: ReactNode }) {
   const step = useOrderStep("recipient");
   const zone = step.draft?.recipient.address.zone;
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        {heading}
-        {step.draft ? (
-          <RecipientForm
-            key={step.draft.idempotencyKey}
-            draft={step.draft}
-            save={step.save}
-            goTo={step.goTo}
-          />
+    <StepBody
+      heading={heading}
+      price={
+        zone?.status === "in-zone" && step.draft?.recipient.address.confirmed ? (
+          <PriceProvisional zone={zone.zone} />
         ) : (
-          <StepBusy />
-        )}
-      </div>
-      {zone?.status === "in-zone" && step.draft?.recipient.address.confirmed ? (
-        <PriceProvisional zone={zone.zone} />
+          <PricePending />
+        )
+      }
+    >
+      {step.draft ? (
+        <RecipientForm
+          key={step.draft.idempotencyKey}
+          draft={step.draft}
+          save={step.save}
+          goTo={step.goTo}
+        />
       ) : (
-        <PricePending />
+        <StepBusy />
       )}
-    </div>
+    </StepBody>
   );
 }
 
@@ -62,11 +65,13 @@ function RecipientForm({
 }: { draft: OrderDraft } & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo">) {
   const t = useTranslations("order.recipient");
   const c = useTranslations("cmd");
+  const app = useAppChrome();
+  const [contactsFailed, setContactsFailed] = useState(false);
   const message = useErrorMessage();
   // "Enregistrer ce destinataire" is mock only and needs a session (decision 23).
   const signedIn = getSession() != null;
 
-  const { control, register, handleSubmit, setValue, setError, subscribe, formState } =
+  const { control, register, handleSubmit, setValue, setError, clearErrors, subscribe, formState } =
     useForm<Values>({
       resolver: zodResolver(recipientFormSchema),
       defaultValues: {
@@ -111,13 +116,27 @@ function RecipientForm({
     });
   }, [subscribe, save]);
 
+  /** APP-03: name and number from the phone's contacts. Cancelled: nothing changes. */
+  async function fromContacts(pick: NonNullable<NonNullable<typeof app>["pickContact"]>) {
+    setContactsFailed(false);
+    try {
+      const contact = await pick();
+      if (!contact) return;
+      if (contact.name) setValue("name", contact.name, { shouldDirty: true });
+      setValue("phone", normalizePhone(contact.phone) ?? contact.phone, { shouldDirty: true });
+      clearErrors(["name", "phone"]);
+    } catch {
+      setContactsFailed(true);
+    }
+  }
+
   const onSubmit = handleSubmit((values) => {
     goTo(values.address.zone?.status === "out-of-zone" ? "outOfZone" : "parcel");
   });
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-      <Card className="flex flex-col gap-4">
+    <form noValidate onSubmit={onSubmit} className={formClass(app)}>
+      <StepCard>
         <SavedRecipientPicker
           onPick={(saved) => {
             void addressDraftFromSaved(saved.address, saved.landmark, saved.pin).then((address) => {
@@ -171,21 +190,26 @@ function RecipientForm({
             <option value="en">{t("languages.en")}</option>
           </Select>
         </Field>
+        {app?.pickContact ? (
+          <div className="flex flex-col gap-1.5">
+            <Button
+              variant="ghost"
+              className="self-start border-transparent px-1 text-orange-dark"
+              onClick={() => void fromContacts(app.pickContact!)}
+            >
+              <Icon name="users" />
+              {t("contacts")}
+            </Button>
+            {contactsFailed ? (
+              <p role="alert" className="text-2xs font-medium text-danger">
+                {t("contactsFailed")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {signedIn ? <Checkbox id="save-recipient" label={t("save")} {...register("save")} /> : null}
-      </Card>
-      <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          className="border-transparent text-orange-dark"
-          onClick={() => goTo("sender")}
-        >
-          {c("back")}
-        </Button>
-        <Button type="submit" size="lg">
-          {c("continue")}
-          <Icon name="ar" />
-        </Button>
-      </div>
+      </StepCard>
+      <StepActions back={() => goTo("sender")}>{c("continue")}</StepActions>
     </form>
   );
 }

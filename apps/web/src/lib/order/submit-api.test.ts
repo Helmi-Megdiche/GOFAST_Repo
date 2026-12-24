@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hasSessionCopy, setSession, type Session } from "../data/session";
+import { clearSessionCopy, hasSessionCopy, setSession, type Session } from "../data/session";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
-import { clearDraft, editDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { clearDraft, editDraft, emptyDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof, rememberPhoneProof } from "./phone-proof";
 import { placedHere } from "./placed-here";
 import { isQuoteValid, withNewQuote } from "./steps";
@@ -183,6 +183,33 @@ describe("submitOrder on the api adapter (R202, #20)", () => {
       expect((await submitOrder(accepted)).status).toBe("created");
       expect(calls[1]?.key).toBe(next.idempotencyKey);
       expect(calls[1]?.body).toContain("44444444-4444-4444-8444-444444444444");
+    },
+  );
+
+  it.each([
+    ["refused", () => json(422, { error: { code: "RULE_REFUSED" } })],
+    ["created", () => json(201, { tracking_number: "FG-5A1C-0158" })],
+  ])(
+    "GH-143: an answer (%s) after the person signed out leaves nothing of theirs, and the next one's draft alone",
+    async (_, late) => {
+      const draft = saved();
+      let next: OrderDraft | null = null;
+      answer = () => {
+        // Sent, then signed out: the draft goes with the session.
+        clearDraft();
+        return late();
+      };
+      await submitOrder(draft).catch(() => undefined);
+      expect(loadDraft()).toBeNull();
+
+      const again = saved();
+      answer = () => {
+        clearDraft();
+        next = saveDraft({ ...emptyDraft(T0), promoCode: "NEXT" }, T0);
+        return late();
+      };
+      await submitOrder(again).catch(() => undefined);
+      expect(loadDraft()).toEqual(next);
     },
   );
 
@@ -389,6 +416,28 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     await submitOrder(draft);
     expect(posts[1]).toEqual(posts[0]);
   });
+
+  it.each([
+    ["created", () => json(201, { tracking_number: "FG-5A1C-0158" })],
+    ["refused", () => json(422, { error: { code: "RULE_REFUSED" } })],
+    ["a 500", () => json(500, { error: { code: "INTERNAL_ERROR" } })],
+    ["lost", cut],
+  ])(
+    "GH-143: signed in, then out during the send (%s): the screen is told to do nothing",
+    async (_, late) => {
+      const draft = saved();
+      setSession(session("acc-1"));
+      account = me("acc-1");
+      answer = () => {
+        clearSessionCopy();
+        return late();
+      };
+      expect(await submitOrder(draft)).toEqual({ status: "left" });
+      expect(posts).toHaveLength(1);
+      expect(loadDraft()).toBeNull();
+      expect(placedHere("FG-5A1C-0158")).toBe(false);
+    },
+  );
 
   it("a live cookie with no copy is that account: the retry sends the cookie", async () => {
     const draft = await lose(null, "acc-1");

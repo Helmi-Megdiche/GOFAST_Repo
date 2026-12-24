@@ -156,6 +156,15 @@ if start On; then
   # CMD-02: the street map file, read in ranges; nothing else of its folder
   hdr=$(curl -s -D - -o "$tmp/part" -H 'Range: bytes=0-6' "$(U "/tiles/tunisia.pmtiles")" | tr -d '\r')
   { head -n 1 <<< "$hdr" | grep -q ' 206' && [ "$(cat "$tmp/part")" = PMTiles ]; } && ok "On: a range of the map file -> 206" || bad "On: map file: $(head -n 1 <<< "$hdr")"
+  # APP-03: the Android app reads the map file from https://localhost: cross-origin, for this one file only
+  hdr=$(curl -s -D - -o /dev/null -H 'Origin: https://localhost' -H 'Range: bytes=0-6' "$(U "/tiles/tunisia.pmtiles")" | tr -d '\r')
+  { grep -qix 'access-control-allow-origin: \*' <<< "$hdr" && grep -qix 'access-control-expose-headers: ETag, Content-Range, Content-Length' <<< "$hdr"; } &&
+    ok "On: the app may read the map file and its range headers" || bad "On: map file without CORS headers"
+  hdr=$(curl -s -D - -o /dev/null -X OPTIONS -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: range' "$(U "/tiles/tunisia.pmtiles")" | tr -d '\r')
+  { head -n 1 <<< "$hdr" | grep -q ' 204' && grep -qix 'access-control-allow-origin: \*' <<< "$hdr" && grep -qix 'access-control-allow-headers: Range' <<< "$hdr"; } &&
+    ok "On: preflight for a range of the map file -> 204" || bad "On: map file preflight: $(head -n 1 <<< "$hdr")"
+  hdr=$(curl -s -D - -o /dev/null -H 'Origin: https://localhost' "$(U "/v1/me")" | tr -d '\r')
+  grep -qi '^access-control-' <<< "$hdr" && bad "On: CORS headers outside the map file" || ok "On: no CORS header outside the map file"
   r=$(curl -s "$(U "/tiles/other.txt")"); [ "$r" = stub ] && ok "On: another name under /tiles is not read from the folder" || bad "On: /tiles/other.txt gave $r"
   rm "$tmp/srv/tiles/tunisia.pmtiles"
   c=$(code "$(U "/tiles/tunisia.pmtiles")"); [ "$c" = 404 ] && ok "On: no map file -> 404" || bad "On: no map file gave $c"

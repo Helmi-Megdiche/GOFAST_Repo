@@ -104,7 +104,7 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 | `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` reaches `/health` on the ws process. The WebSocket path for clients is `/ws/` |
 | `/stats/matomo.js`, `/stats/matomo.php` | `matomo:80`, the `/stats` prefix removed (FE-09, only with `compose.analytics.yaml`; otherwise 502) |
 | everything else under `/stats` | 404 (the Matomo admin is never public) |
-| `/tiles/tunisia.pmtiles` | the street map file in `TILES_DIR` (default `infra/compose/tiles`, empty: 404 and no map; see `infra/data/tiles/README.md`) |
+| `/tiles/tunisia.pmtiles` | the street map file in `TILES_DIR` (default `infra/compose/tiles`, empty: 404 and no map; see `infra/data/tiles/README.md`); readable cross-origin (CORS, `Range` preflight) for the Android client app |
 | everything else | `web:3000` |
 
 The address search (CMD-02) is not behind Caddy: the service `search` (profile `search`, off by default) is asked by the api only. Its data is in `SEARCH_DIR` (default `infra/compose/search`); see `infra/data/search/README.md`.

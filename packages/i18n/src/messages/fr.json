@@ -1073,7 +1073,9 @@
         "ar": "Arabe",
         "en": "Anglais"
       },
-      "save": "Enregistrer ce destinataire"
+      "save": "Enregistrer ce destinataire",
+      "contacts": "Choisir dans mes contacts",
+      "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
       "title": "Que livrons-nous ?",
@@ -1169,7 +1171,8 @@
       "guaranteePlain": "Prix garanti 15 minutes.",
       "provisionalNoteApi": "Le prix exact s'affiche à l'étape Service.",
       "changed": "Le prix a changé : <previous></previous> → <next></next>.",
-      "discountWithCode": "Remise (<code></code>)"
+      "discountWithCode": "Remise (<code></code>)",
+      "fromLabel": "Prix dès"
     },
     "review": {
       "title": "Vérifiez et validez",
@@ -1252,7 +1255,8 @@
       "returnBalance": {
         "title": "Frais de retour à régler",
         "text": "Vous devez <amount></amount> pour des colis retournés. Ce solde doit être réglé avant une nouvelle commande en espèces."
-      }
+      },
+      "submitAmount": "Valider, <amount></amount>"
     },
     "code": {
       "accountExists": {
@@ -1290,7 +1294,8 @@
       "hint": "Cette adresse n'est pas encore desservie.",
       "change": "Changer l'adresse",
       "zones": "Voir les zones",
-      "request": "Demander cette zone"
+      "request": "Demander cette zone",
+      "textApp": "Choisissez une autre adresse."
     },
     "saved": {
       "addressLabel": "Adresse enregistrée",
@@ -9851,7 +9856,14 @@
       "greeting": "Bonjour",
       "greetingName": "Bonjour {name}",
       "signedOut": "Connectez-vous pour retrouver votre compte GOFAST.",
-      "soon": "La commande et le suivi arrivent bientôt dans l'application."
+      "where": "Où part votre colis ?",
+      "from": "Depuis {label}, {address}",
+      "fromAddress": "Depuis {address}",
+      "inProgress": "En cours, <code></code>",
+      "failed": "Impossible de charger vos commandes.",
+      "frequent": "Destinataires fréquents",
+      "newTitle": "Nouveau",
+      "newText": "Destinataire"
     },
     "account": {
       "privacy": "Confidentialité et données",
@@ -9862,6 +9874,11 @@
     },
     "tabs": {
       "account": "Compte"
+    },
+    "order": {
+      "stepOf": "{n} sur {total}",
+      "when": "Quand ?",
+      "done": "C'est enregistré."
     }
   }
 }

@@ -11,6 +11,7 @@ import { orderAccountPort } from "@/lib/data";
 import { getQuote } from "@/lib/data/pricing";
 import { canPayOnAccount, getSession } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
+import { exampleAvailableSlots } from "@/lib/order/example-data";
 import {
   NEW_ATTEMPT_FEE_MILLIMES,
   RETURN_FEE_MILLIMES,
@@ -45,6 +46,7 @@ import { StepBusy } from "./busy";
 import { PriceLines } from "./price-aside";
 import { PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
+import { StepActions, useAppChrome } from "./step-chrome";
 import { markStepChange } from "./step-heading";
 import { FeeList, FeeText } from "./fee-list";
 import { useCatalog } from "./use-catalog";
@@ -56,9 +58,10 @@ import { useReturnBalance } from "./use-return-balance";
 /** W15: check everything, choose how to pay, accept the CGV, validate (CMD-04, CMD-05). */
 export function ReviewStep({ heading }: { heading: ReactNode }) {
   const step = useOrderStep("review");
+  const app = useAppChrome();
   return (
-    <div className="flex flex-col gap-4">
-      {heading}
+    <div className={app ? "flex flex-1 flex-col gap-4" : "flex flex-col gap-4"}>
+      {app ? null : heading}
       {step.draft ? (
         <Review draft={step.draft} save={step.save} goTo={step.goTo} reload={step.reload} />
       ) : (
@@ -92,6 +95,7 @@ function Review({
   const formErrors = useTranslations("forms.errors");
   const authNotices = useTranslations("auth.notices");
   const serviceT = useTranslations("order.service");
+  const app = useAppChrome();
   const apiErrors = useTranslations("apiErrors");
   const { api, reload: reloadCatalog } = useCatalog();
   const router = useRouter();
@@ -117,8 +121,14 @@ function Review({
   const [focusTarget, setFocusTarget] = useState<{ selector: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   useEffect(() => {
-    if (focusTarget) document.querySelector<HTMLElement>(focusTarget.selector)?.focus();
-  }, [focusTarget]);
+    if (!focusTarget) return;
+    const target = document.querySelector<HTMLElement>(focusTarget.selector);
+    target?.focus();
+    // In the app the bottom bar covers the page: the control and its error are brought above it.
+    // A control of the bar itself (terms, "Valider") moves nothing.
+    if (app && target && !target.closest("[data-app-bar]"))
+      (target.closest("fieldset") ?? target).scrollIntoView({ block: "center" });
+  }, [focusTarget, app]);
   const recalculating = useRef(false);
 
   const session = getSession();
@@ -285,6 +295,7 @@ function Review({
     const result = await submitOrder(draft);
     busyRef.current = false;
     setBusy(false);
+    if (result.status === "left") return;
     if (result.status === "created") {
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);
@@ -326,6 +337,7 @@ function Review({
     const result = await submitOrder(draft);
     busyRef.current = false;
     setBusy(false);
+    if (result.status === "left") return;
     if (result.status === "created") {
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);
@@ -378,7 +390,11 @@ function Review({
         onClick={() => markStepChange()}
         // Starts with the visible "Modifier" (label in name), then says which section.
         aria-label={t("editSection", { section })}
-        className="text-sm font-semibold text-orange-dark"
+        className={
+          app
+            ? "inline-flex min-h-12 items-center text-sm font-semibold text-orange-dark"
+            : "text-sm font-semibold text-orange-dark"
+        }
       >
         {t("edit")}
       </Link>
@@ -419,282 +435,378 @@ function Review({
   const minutesLeft = Math.ceil(left / 60_000);
   const clock = `${String(Math.floor(left / 60_000)).padStart(2, "0")}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, "0")}`;
 
+  const deliveryAndPayment = (
+    <>
+      <Card className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-h4">{t("delivery")}</h2>
+          {editLink("sender", t("delivery"))}
+        </div>
+        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-xs text-muted">{t("pickup")}</dt>
+            <dd>
+              {t("person", {
+                name: draft.sender.name,
+                address: addressText(draft.sender.address),
+              })}
+            </dd>
+            {pinNote(draft.sender.address)}
+            <dd className="text-muted">
+              {draft.sender.slot ? slotLabel(draft.sender.slot) : null}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">{t("dropoff")}</dt>
+            <dd>
+              {t("person", {
+                name: draft.recipient.name,
+                address: addressText(draft.recipient.address),
+              })}
+            </dd>
+            {pinNote(draft.recipient.address)}
+            <dd className="text-muted">{serviceLine}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">{t("parcel")}</dt>
+            <dd>
+              {t.rich("parcelSummary", {
+                w: (chunks) => <span dir="ltr">{chunks}</span>,
+                count,
+                type: draft.parcel.type ?? "none",
+                weight: draft.parcel.weights.slice(0, count).join(" + "),
+                packaging: draft.parcel.packaging ? "yes" : "no",
+                fragile: draft.parcel.fragile ? "yes" : "no",
+              })}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">{t("proof")}</dt>
+            <dd>{t(`proofs.${proof.rule}`)}</dd>
+          </div>
+        </dl>
+      </Card>
+
+      <fieldset
+        className="flex flex-col gap-2"
+        disabled={locked}
+        aria-describedby={fieldErrors.payment ? "payment-error" : undefined}
+      >
+        <legend className="text-h4 pb-2">{t("paymentLegend")}</legend>
+        {payments.map((code) => (
+          <RadioCard
+            key={code}
+            id={`payment-${code}`}
+            name="payment"
+            value={code}
+            checked={!accountRefused && draft.payment === code}
+            onChange={() => {
+              setFieldErrors((errors) => ({ ...errors, payment: undefined, freight: undefined }));
+              // Each way of paying is accepted on its own: a box ticked for port dû does not carry over.
+              save((latest) => ({ ...latest, payment: code, freightPayerAccepted: false }));
+            }}
+            title={t(`payments.${code}.title`)}
+            description={t(`payments.${code}.text`)}
+          />
+        ))}
+        {fieldErrors.payment ? (
+          <p id="payment-error" className="text-2xs font-medium text-danger">
+            {formErrors(fieldErrors.payment as "paymentRequired")}
+          </p>
+        ) : null}
+      </fieldset>
+
+      {draft.payment === "cashDelivery" && shownQuote && fees ? (
+        <Checkbox
+          id="order-freight"
+          checked={draft.freightPayerAccepted === true}
+          disabled={locked}
+          error={
+            fieldErrors.freight
+              ? formErrors(fieldErrors.freight as "freightPayerRequired")
+              : undefined
+          }
+          onChange={(event) => {
+            const checked = event.target.checked;
+            setFieldErrors((errors) => ({ ...errors, freight: undefined }));
+            save((latest) => ({ ...latest, freightPayerAccepted: checked }));
+          }}
+          label={t.rich("freight.accept", {
+            freight: () => <Money millimes={shownQuote.totalMillimes} />,
+            fee: () => <FeeText millimes={fees.returnFeeMillimes} freeWhenZero />,
+          })}
+        />
+      ) : null}
+
+      {/* It arrives after the page: the region is there first, so a screen reader says it. */}
+      <div aria-live="polite" className="empty:sr-only">
+        {returnBalance > 0 ? (
+          <Alert tone="warning">
+            <div className="flex flex-col gap-1">
+              <b>{t("returnBalance.title")}</b>
+              <span>
+                {t.rich("returnBalance.text", {
+                  amount: () => <Money millimes={returnBalance} />,
+                })}
+              </span>
+            </div>
+          </Alert>
+        ) : null}
+      </div>
+
+      <Card as="section" aria-labelledby="attempts-title" className="flex flex-col gap-3">
+        <h2 id="attempts-title" className="text-h4">
+          {t("attempts.title")}
+        </h2>
+        {/* The mock shows its return fee as an amount; an API return fee of 0 is "free". */}
+        {fees ? <FeeList fees={fees} freeReturn={api} /> : null}
+      </Card>
+    </>
+  );
+  const priceHead = (
+    <>
+      <h2 id="price-detail" className="text-h4">
+        {price("detail")}
+      </h2>
+      {quote && !shownQuote && !locked && problem?.kind !== "quoteFailed" ? (
+        <p className="text-sm text-muted" role="status">
+          {serviceT("pricing")}
+        </p>
+      ) : null}
+      {problem?.kind === "quoteFailed" ? (
+        <Alert tone="error">
+          <div className="flex flex-col items-start gap-2">
+            <span>
+              {problem.limited ? apiErrors("TOO_MANY_ATTEMPTS") : serviceT("quoteFailed")}
+            </span>
+            <Button variant="secondary" size="sm" onClick={() => void recalculate()}>
+              {serviceT("retry")}
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+      <PromoNotice notice={draft.promoNotice} />
+    </>
+  );
+  const timer = shownQuote ? (
+    <p className="text-2xs text-muted">
+      <span role="timer" aria-live="off">
+        {price("timeLeft", { time: clock })}
+      </span>{" "}
+      {shownQuote.api ? null : price("example")}
+      {/* Announced at a few thresholds only, not every second. */}
+      <span className="sr-only" role="status">
+        {minutesLeft === 5 || minutesLeft === 1
+          ? price("timeLeftShort", { minutes: minutesLeft })
+          : ""}
+      </span>
+    </p>
+  ) : null;
+  const newPrice =
+    shownQuote && !accepted ? (
+      <Alert tone="warning">
+        <div className="flex flex-col gap-2">
+          <b>{price("expired.title")}</b>
+          {!shownQuote.api ? (
+            <span>
+              {price.rich("expired.text", {
+                next: () => <Money millimes={shownQuote.totalMillimes} />,
+                previous: () =>
+                  draft.previousTotalMillimes != null ? (
+                    <Money millimes={draft.previousTotalMillimes} />
+                  ) : (
+                    p("price")
+                  ),
+              })}
+            </span>
+          ) : draft.previousTotalMillimes != null &&
+            draft.previousTotalMillimes !== shownQuote.totalMillimes ? (
+            // Api: the price can change without any expiry: old and new, then a new click.
+            <span>
+              {price.rich("changed", {
+                previous: () => <Money millimes={draft.previousTotalMillimes!} />,
+                next: () => <Money millimes={shownQuote.totalMillimes} />,
+              })}
+            </span>
+          ) : null}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            onClick={() => {
+              setProblem(null);
+              save((latest) => ({
+                ...latest,
+                acceptedQuoteId: latest.quote?.id ?? null,
+                promoNotice: null,
+              }));
+              // The alert and its button go away: the focus goes to the next action.
+              setAnnouncement(price("expired.accepted"));
+              setFocusTarget({ selector: "#order-submit" });
+            }}
+          >
+            {price("expired.accept")}
+          </Button>
+        </div>
+      </Alert>
+    ) : null;
+  const priceLines = shownQuote ? (
+    <>
+      <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
+      <hr className="border-line" />
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
+        <span className="font-display text-[30px] leading-tight font-bold">
+          <Money millimes={shownQuote.totalMillimes} />
+        </span>
+      </div>
+    </>
+  ) : null;
+  const terms = (
+    <>
+      <Checkbox
+        id="order-terms"
+        checked={draft.termsAccepted}
+        disabled={locked}
+        error={fieldErrors.terms ? formErrors(fieldErrors.terms as "termsRequired") : undefined}
+        onChange={(event) => {
+          const checked = event.target.checked;
+          setFieldErrors((errors) => ({ ...errors, terms: undefined }));
+          save((latest) => ({ ...latest, termsAccepted: checked }));
+        }}
+        label={t.rich("terms", {
+          link: (chunks) => (
+            <Link
+              href="/legal/cgv"
+              target="_blank"
+              className="font-semibold text-orange-dark underline"
+            >
+              {chunks}
+            </Link>
+          ),
+        })}
+      />
+    </>
+  );
+  const problems = (
+    <>
+      {problem?.kind !== "error" ? null : problem.code === "accountExists" ? (
+        // CMD-03: the same card as on the code step.
+        <div role="alert">
+          <AccountExists
+            signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
+          />
+        </div>
+      ) : (
+        <Alert tone="error">
+          {t(`errors.${problem.code}` as "errors.network")}
+          {/* The app asks the slot on step 4, not on step 1. It opens on the next slot when the
+              chosen one is past: with it kept, the step guard would send back to step 1. */}
+          {app && problem.code === "slotPast" ? (
+            <button
+              type="button"
+              onClick={() => {
+                save((latest) => {
+                  if (isSlotInFuture(latest.sender.slot, now())) return latest;
+                  const slot = exampleAvailableSlots(now())[0] ?? null;
+                  return { ...latest, sender: { ...latest.sender, slot } };
+                });
+                goTo("service");
+              }}
+              aria-label={t("editSection", { section: t("pickup") })}
+              className="flex min-h-12 cursor-pointer items-center font-semibold underline"
+            >
+              {t("edit")}
+            </button>
+          ) : null}
+        </Alert>
+      )}
+
+      {problem?.kind === "unavailable" ? (
+        <Alert tone="error">{authNotices("unavailable")}</Alert>
+      ) : null}
+
+      {problem?.kind === "lost" ? (
+        <Alert tone="warning">
+          <div className="flex flex-col gap-2">
+            <b>{t(problem.cause === "server" ? "lost.serverTitle" : "lost.title")}</b>
+            <span>{t("lost.text")}</span>
+            <span className="text-2xs">{t("lost.editBlocked")}</span>
+          </div>
+        </Alert>
+      ) : null}
+    </>
+  );
+  const tail = (
+    <>
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
+      {!proven && phoneState === "needsCode" ? (
+        <p className="text-2xs text-muted">{t("phoneCheckNote")}</p>
+      ) : null}
+    </>
+  );
+
+  // AC10: one column; the alerts that block, the terms box and the button stay in the bar.
+  if (app)
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        {deliveryAndPayment}
+        <Card as="section" aria-labelledby="price-detail" className="flex flex-col gap-4">
+          {priceHead}
+          {priceLines}
+          {accepted && shownQuote ? timer : null}
+        </Card>
+        {tail}
+        <StepActions
+          id={problem?.kind === "lost" ? undefined : "order-submit"}
+          onNext={() => void (problem?.kind === "lost" ? onRetry() : onValidate())}
+          disabled={busy || (problem?.kind !== "lost" && !accepted)}
+          above={
+            <>
+              {problems}
+              {newPrice}
+              {terms}
+            </>
+          }
+        >
+          {busy ? (
+            t("submitting")
+          ) : problem?.kind === "lost" ? (
+            t("lost.retry")
+          ) : shownQuote && accepted ? (
+            <span>
+              {t.rich("submitAmount", {
+                amount: () => <Money millimes={shownQuote.totalMillimes} />,
+              })}
+            </span>
+          ) : (
+            t("submit")
+          )}
+        </StepActions>
+      </div>
+    );
+
   return (
     <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        <Card className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-h4">{t("delivery")}</h2>
-            {editLink("sender", t("delivery"))}
-          </div>
-          <dl className="grid gap-4 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted">{t("pickup")}</dt>
-              <dd>
-                {t("person", {
-                  name: draft.sender.name,
-                  address: addressText(draft.sender.address),
-                })}
-              </dd>
-              {pinNote(draft.sender.address)}
-              <dd className="text-muted">
-                {draft.sender.slot ? slotLabel(draft.sender.slot) : null}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t("dropoff")}</dt>
-              <dd>
-                {t("person", {
-                  name: draft.recipient.name,
-                  address: addressText(draft.recipient.address),
-                })}
-              </dd>
-              {pinNote(draft.recipient.address)}
-              <dd className="text-muted">{serviceLine}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t("parcel")}</dt>
-              <dd>
-                {t.rich("parcelSummary", {
-                  w: (chunks) => <span dir="ltr">{chunks}</span>,
-                  count,
-                  type: draft.parcel.type ?? "none",
-                  weight: draft.parcel.weights.slice(0, count).join(" + "),
-                  packaging: draft.parcel.packaging ? "yes" : "no",
-                  fragile: draft.parcel.fragile ? "yes" : "no",
-                })}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t("proof")}</dt>
-              <dd>{t(`proofs.${proof.rule}`)}</dd>
-            </div>
-          </dl>
-        </Card>
-
-        <fieldset
-          className="flex flex-col gap-2"
-          disabled={locked}
-          aria-describedby={fieldErrors.payment ? "payment-error" : undefined}
-        >
-          <legend className="text-h4 pb-2">{t("paymentLegend")}</legend>
-          {payments.map((code) => (
-            <RadioCard
-              key={code}
-              id={`payment-${code}`}
-              name="payment"
-              value={code}
-              checked={!accountRefused && draft.payment === code}
-              onChange={() => {
-                setFieldErrors((errors) => ({ ...errors, payment: undefined, freight: undefined }));
-                // Each way of paying is accepted on its own: a box ticked for port dû does not carry over.
-                save((latest) => ({ ...latest, payment: code, freightPayerAccepted: false }));
-              }}
-              title={t(`payments.${code}.title`)}
-              description={t(`payments.${code}.text`)}
-            />
-          ))}
-          {fieldErrors.payment ? (
-            <p id="payment-error" className="text-2xs font-medium text-danger">
-              {formErrors(fieldErrors.payment as "paymentRequired")}
-            </p>
-          ) : null}
-        </fieldset>
-
-        {draft.payment === "cashDelivery" && shownQuote && fees ? (
-          <Checkbox
-            id="order-freight"
-            checked={draft.freightPayerAccepted === true}
-            disabled={locked}
-            error={
-              fieldErrors.freight
-                ? formErrors(fieldErrors.freight as "freightPayerRequired")
-                : undefined
-            }
-            onChange={(event) => {
-              const checked = event.target.checked;
-              setFieldErrors((errors) => ({ ...errors, freight: undefined }));
-              save((latest) => ({ ...latest, freightPayerAccepted: checked }));
-            }}
-            label={t.rich("freight.accept", {
-              freight: () => <Money millimes={shownQuote.totalMillimes} />,
-              fee: () => <FeeText millimes={fees.returnFeeMillimes} freeWhenZero />,
-            })}
-          />
-        ) : null}
-
-        {/* It arrives after the page: the region is there first, so a screen reader says it. */}
-        <div aria-live="polite" className="empty:sr-only">
-          {returnBalance > 0 ? (
-            <Alert tone="warning">
-              <div className="flex flex-col gap-1">
-                <b>{t("returnBalance.title")}</b>
-                <span>
-                  {t.rich("returnBalance.text", {
-                    amount: () => <Money millimes={returnBalance} />,
-                  })}
-                </span>
-              </div>
-            </Alert>
-          ) : null}
-        </div>
-
-        <Card as="section" aria-labelledby="attempts-title" className="flex flex-col gap-3">
-          <h2 id="attempts-title" className="text-h4">
-            {t("attempts.title")}
-          </h2>
-          {/* The mock shows its return fee as an amount; an API return fee of 0 is "free". */}
-          {fees ? <FeeList fees={fees} freeReturn={api} /> : null}
-        </Card>
-      </div>
+      <div className="flex min-w-0 flex-col gap-4">{deliveryAndPayment}</div>
 
       <Card
         as="aside"
         aria-labelledby="price-detail"
         className="flex flex-col gap-4 md:sticky md:top-4"
       >
-        <h2 id="price-detail" className="text-h4">
-          {price("detail")}
-        </h2>
-        {quote && !shownQuote && !locked && problem?.kind !== "quoteFailed" ? (
-          <p className="text-sm text-muted" role="status">
-            {serviceT("pricing")}
-          </p>
-        ) : null}
-        {problem?.kind === "quoteFailed" ? (
-          <Alert tone="error">
-            <div className="flex flex-col items-start gap-2">
-              <span>
-                {problem.limited ? apiErrors("TOO_MANY_ATTEMPTS") : serviceT("quoteFailed")}
-              </span>
-              <Button variant="secondary" size="sm" onClick={() => void recalculate()}>
-                {serviceT("retry")}
-              </Button>
-            </div>
-          </Alert>
-        ) : null}
-        <PromoNotice notice={draft.promoNotice} />
+        {priceHead}
         {shownQuote ? (
           <>
-            <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
-            <hr className="border-line" />
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
-              <span className="font-display text-[30px] leading-tight font-bold">
-                <Money millimes={shownQuote.totalMillimes} />
-              </span>
-            </div>
-            {accepted ? (
-              <p className="text-2xs text-muted">
-                <span role="timer" aria-live="off">
-                  {price("timeLeft", { time: clock })}
-                </span>{" "}
-                {shownQuote.api ? null : price("example")}
-                {/* Announced at a few thresholds only, not every second. */}
-                <span className="sr-only" role="status">
-                  {minutesLeft === 5 || minutesLeft === 1
-                    ? price("timeLeftShort", { minutes: minutesLeft })
-                    : ""}
-                </span>
-              </p>
-            ) : (
-              <Alert tone="warning">
-                <div className="flex flex-col gap-2">
-                  <b>{price("expired.title")}</b>
-                  {!shownQuote.api ? (
-                    <span>
-                      {price.rich("expired.text", {
-                        next: () => <Money millimes={shownQuote.totalMillimes} />,
-                        previous: () =>
-                          draft.previousTotalMillimes != null ? (
-                            <Money millimes={draft.previousTotalMillimes} />
-                          ) : (
-                            p("price")
-                          ),
-                      })}
-                    </span>
-                  ) : draft.previousTotalMillimes != null &&
-                    draft.previousTotalMillimes !== shownQuote.totalMillimes ? (
-                    // Api: the price can change without any expiry: old and new, then a new click.
-                    <span>
-                      {price.rich("changed", {
-                        previous: () => <Money millimes={draft.previousTotalMillimes!} />,
-                        next: () => <Money millimes={shownQuote.totalMillimes} />,
-                      })}
-                    </span>
-                  ) : null}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="self-start"
-                    onClick={() => {
-                      setProblem(null);
-                      save((latest) => ({
-                        ...latest,
-                        acceptedQuoteId: latest.quote?.id ?? null,
-                        promoNotice: null,
-                      }));
-                      // The alert and its button go away: the focus goes to the next action.
-                      setAnnouncement(price("expired.accepted"));
-                      setFocusTarget({ selector: "#order-submit" });
-                    }}
-                  >
-                    {price("expired.accept")}
-                  </Button>
-                </div>
-              </Alert>
-            )}
+            {priceLines}
+            {accepted ? timer : newPrice}
           </>
         ) : null}
 
-        <Checkbox
-          id="order-terms"
-          checked={draft.termsAccepted}
-          disabled={locked}
-          error={fieldErrors.terms ? formErrors(fieldErrors.terms as "termsRequired") : undefined}
-          onChange={(event) => {
-            const checked = event.target.checked;
-            setFieldErrors((errors) => ({ ...errors, terms: undefined }));
-            save((latest) => ({ ...latest, termsAccepted: checked }));
-          }}
-          label={t.rich("terms", {
-            link: (chunks) => (
-              <Link
-                href="/legal/cgv"
-                target="_blank"
-                className="font-semibold text-orange-dark underline"
-              >
-                {chunks}
-              </Link>
-            ),
-          })}
-        />
-
-        {problem?.kind !== "error" ? null : problem.code === "accountExists" ? (
-          // CMD-03: the same card as on the code step.
-          <div role="alert">
-            <AccountExists
-              signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
-            />
-          </div>
-        ) : (
-          <Alert tone="error">{t(`errors.${problem.code}` as "errors.network")}</Alert>
-        )}
-
-        {problem?.kind === "unavailable" ? (
-          <Alert tone="error">{authNotices("unavailable")}</Alert>
-        ) : null}
-
-        {problem?.kind === "lost" ? (
-          <Alert tone="warning">
-            <div className="flex flex-col gap-2">
-              <b>{t(problem.cause === "server" ? "lost.serverTitle" : "lost.title")}</b>
-              <span>{t("lost.text")}</span>
-              <span className="text-2xs">{t("lost.editBlocked")}</span>
-            </div>
-          </Alert>
-        ) : null}
-
+        {terms}
+        {problems}
         {problem?.kind === "lost" ? (
           <Button
             size="lg"
@@ -715,12 +827,7 @@ function Review({
             {busy ? t("submitting") : t("submit")}
           </Button>
         )}
-        <p className="sr-only" role="status">
-          {announcement}
-        </p>
-        {!proven && phoneState === "needsCode" ? (
-          <p className="text-2xs text-muted">{t("phoneCheckNote")}</p>
-        ) : null}
+        {tail}
       </Card>
     </div>
   );

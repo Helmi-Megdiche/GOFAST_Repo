@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CODE_RESEND_DELAY_MS } from "@fastgo/domain";
-import { SESSION_KEY, getSession, setSession, type Session } from "../data/session";
+import {
+  SESSION_KEY,
+  adoptSession,
+  clearSessionCopy,
+  getSession,
+  setSession,
+  type Session,
+} from "../data/session";
 import { useMemoryStorage } from "../storage";
 import type { components } from "@fastgo/contract";
 import { createApiAuth } from "./auth";
@@ -476,6 +483,19 @@ describe("api auth adapter: session copy", () => {
     const { auth } = setup(() => json(401, err("AUTH_REQUIRED")));
     expect(await auth.refreshSession()).toBeNull();
     expect(getSession()).toBeNull();
+  });
+
+  it("GH-143 refreshSession: an answer after the sign-out never comes back, over nobody or the next person", async () => {
+    for (const next of [null, { ...stored, accountId: "acc-next", userId: "usr-next" }]) {
+      setSession(stored);
+      const { auth } = setup(() => {
+        clearSessionCopy();
+        if (next) adoptSession(next);
+        return json(200, me({}));
+      });
+      expect(await auth.refreshSession()).toEqual(next);
+      expect(getSession()).toEqual(next);
+    }
   });
 
   it("refreshSession: a cut keeps the copy (nothing is known)", async () => {

@@ -10,8 +10,21 @@ import { HomeScreen } from "~/screens/home";
 import { LanguageScreen } from "~/screens/language";
 import { LegalScreen } from "~/screens/legal";
 import { NotFoundScreen } from "~/screens/not-found";
+import { OrderIndex, OrderLayout, OrderScreen } from "~/screens/order";
 import { SignInScreen } from "~/screens/sign-in";
 import { WelcomeScreen } from "~/screens/welcome";
+
+/** The website's paths under /commander. */
+const ORDER_SCREENS = [
+  ["expediteur", "sender"],
+  ["destinataire", "recipient"],
+  ["colis", "parcel"],
+  ["service", "service"],
+  ["verification", "review"],
+  ["code", "code"],
+  ["hors-zone", "outOfZone"],
+  ["confirmation", "confirmation"],
+] as const;
 
 /** `/`: the welcome screen at the first launch, then home, in the last chosen language. */
 function Start() {
@@ -34,6 +47,13 @@ export function App({ ready }: { ready: boolean }) {
           <Route element={<TabShell />}>
             <Route index element={<HomeScreen />} />
             <Route path="compte" element={<AccountScreen />} />
+          </Route>
+          <Route path="commander" element={<OrderLayout />}>
+            <Route index element={<OrderIndex />} />
+            {ORDER_SCREENS.map(([path, screen]) => (
+              // Keyed: each screen mounts its own heading, which then takes the focus.
+              <Route key={path} path={path} element={<OrderScreen key={path} screen={screen} />} />
+            ))}
           </Route>
           <Route path="bienvenue" element={<WelcomeScreen />} />
           <Route path="connexion" element={<SignInScreen />} />

@@ -9,7 +9,10 @@ export function setBackStep(leave: (() => void) | null): void {
 export const hasHistory = (): boolean =>
   ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
 
-export const canGoBack = (): boolean => step !== null || hasHistory();
+/** Home is the root of the app: Android Back leaves it, never into a sent order's steps. */
+const atHome = (): boolean => /^\/[a-z]{2}\/?$/.test(window.location.pathname);
+
+export const canGoBack = (): boolean => step !== null || (hasHistory() && !atHome());
 
 /** True when a step was left. */
 export function leaveStep(): boolean {
