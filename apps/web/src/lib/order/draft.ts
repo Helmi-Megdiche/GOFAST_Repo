@@ -18,6 +18,7 @@ import {
 import { usesApi } from "../api/domains";
 import { readJson, removeKey, writeJson } from "../storage";
 import { now } from "./clock";
+import { isMapPin } from "./map-pin";
 
 /**
  * The order draft (CMD-07, decision 3): the only module that touches it, one localStorage key.
@@ -61,6 +62,9 @@ export type ApiQuoteInfo = {
   /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
   unpricedLines: PriceLine[];
   taxBasis: "ttc" | "ht" | null;
+  /** CMD-02: the pins the quote was asked with. Absent: the side had none. */
+  departurePin?: { x: number; y: number } | null;
+  arrivalPin?: { x: number; y: number } | null;
   /** CMD-10: the promo code the API priced this quote with. Absent: none. */
   promoCode?: string | null;
   /**
@@ -264,6 +268,8 @@ const quoteShape = z
         unpricedLines: z.array(z.enum(PRICE_LINES)),
         taxBasis: z.enum(["ttc", "ht"]).nullable(),
         promoCode: z.string().nullable().optional(),
+        departurePin: pinShape.optional(),
+        arrivalPin: pinShape.optional(),
         announcedFees: z
           .object({
             retryFeeMillimes: millimes.nonnegative(),
@@ -406,12 +412,14 @@ function dropIncompleteQuote(draft: OrderDraft): OrderDraft {
 
 /**
  * GH-158: a draft written by the mock, opened on the API. An address with no délégation is not
- * confirmed and keeps its text only, and a mock quote is no price. Never while a submit waits (R202).
+ * confirmed and keeps its text only, and a mock quote is no price. A mock pin (outside Tunisia) goes;
+ * a real pin with no délégation is kept (CMD-02). Never while a submit waits (R202).
  */
 function dropMockAnswers(draft: OrderDraft): OrderDraft {
   if (draft.pendingSubmit || !usesApi("pricing")) return draft;
   const stale = (address: AddressDraft) =>
-    !address.zoneId && (address.confirmed || address.pin != null || address.zone != null);
+    (address.pin != null && !isMapPin(address.pin)) ||
+    (!address.zoneId && !address.pin && (address.confirmed || address.zone != null));
   const reset = (address: AddressDraft): AddressDraft =>
     stale(address) ? { ...address, confirmed: false, pin: null, zone: null } : address;
   const mockQuote = draft.quote != null && !draft.quote.api;

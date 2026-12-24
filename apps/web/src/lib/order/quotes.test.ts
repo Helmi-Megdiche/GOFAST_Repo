@@ -67,6 +67,22 @@ function slowPort() {
 }
 
 describe("quote desk (GH-158, no request storm, no stale answer)", () => {
+  it("asks again when a pin is placed or moved (CMD-02)", () => {
+    const { port, sent } = slowPort();
+    const desk = createQuoteDesk(
+      () => port,
+      () => T0,
+      () => null,
+    );
+    const ask = askFor("standard");
+    const pinned = (x: number) => ({
+      ...ask,
+      departure: { ...ask.departure, pin: { x, y: 36.8 } },
+    });
+    for (const one of [ask, pinned(10.1), pinned(10.2), pinned(10.2)]) void desk.ask(one);
+    expect(sent).toHaveLength(3);
+  });
+
   it("asks once per offer and key while the quote is valid", async () => {
     const { port, sent } = slowPort();
     let clock = T0;
