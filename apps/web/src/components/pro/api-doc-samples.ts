@@ -54,15 +54,21 @@ webhook-signature: v1,BASE64_SIGNATURE
   verifyNode: `const crypto = require("node:crypto");
 const http = require("node:http");
 
+// Do not start without the secret: with an empty key, anyone could sign a message.
+const secret = process.env.GOFAST_WEBHOOK_SECRET || "";
+if (!/^whsec_[A-Za-z0-9+/]{43}=$/.test(secret)) {
+  throw new Error("GOFAST_WEBHOOK_SECRET is missing or malformed");
+}
+const key = Buffer.from(secret.slice("whsec_".length), "base64"); // 32 bytes
+
 // rawBody: the body exactly as received, before any JSON parsing.
-function verifyWebhook(secret, headers, rawBody) {
+function verifyWebhook(headers, rawBody) {
   const id = headers["webhook-id"];
   const timestamp = headers["webhook-timestamp"];
   const signatures = headers["webhook-signature"];
   if (!id || !timestamp || !signatures) return false;
   // Refuse a message whose time is more than 5 minutes away.
   if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300)) return false;
-  const key = Buffer.from(secret.slice("whsec_".length), "base64");
   const expected = crypto
     .createHmac("sha256", key)
     .update(id + "." + timestamp + ".")
@@ -76,31 +82,43 @@ function verifyWebhook(secret, headers, rawBody) {
   });
 }
 
-const handled = new Set(); // Keep these in your database.
+// A real shop saves to its database, with the webhook-id as a unique key.
+const saved = new Map();
 
 http
   .createServer((request, response) => {
     const chunks = [];
-    request.on("data", (chunk) => chunks.push(chunk));
+    let size = 0;
+    request.on("data", (chunk) => {
+      size += chunk.length;
+      if (size <= 100_000) chunks.push(chunk); // Never keep more than 100 kB.
+    });
     request.on("end", () => {
+      if (size > 100_000) return response.writeHead(413).end();
       const rawBody = Buffer.concat(chunks);
-      const secret = process.env.GOFAST_WEBHOOK_SECRET;
-      if (!verifyWebhook(secret, request.headers, rawBody)) {
-        response.writeHead(400).end();
-        return;
-      }
-      response.writeHead(200).end(); // Answer first, then do the work.
+      if (!verifyWebhook(request.headers, rawBody)) return response.writeHead(400).end();
       const id = request.headers["webhook-id"];
-      if (handled.has(id)) return;
-      handled.add(id);
-      const event = JSON.parse(rawBody.toString("utf8"));
-      console.log(event.data.tracking_number, event.data.status);
+      if (saved.has(id)) return response.writeHead(200).end();
+      saved.set(id, JSON.parse(rawBody.toString("utf8"))); // Save first,
+      response.writeHead(200).end(); // then answer.
+      // Do long work later, from what you saved.
+      const { data } = saved.get(id);
+      console.log(data.tracking_number, data.status);
     });
   })
   .listen(3000);`,
   verifyPhp: `<?php
+// The key is the 32 bytes after whsec_. Without it, process nothing: with an empty key,
+// anyone could sign a message.
+$secret = (string) getenv('GOFAST_WEBHOOK_SECRET');
+$key = strncmp($secret, 'whsec_', 6) === 0 ? base64_decode(substr($secret, 6), true) : false;
+if ($key === false || strlen($key) !== 32) {
+    http_response_code(500);
+    exit;
+}
+
 // $body: the body exactly as received, before any JSON decoding.
-function verify_webhook(string $secret, array $headers, string $body): bool
+function verify_webhook(string $key, array $headers, string $body): bool
 {
     $id = $headers['webhook-id'] ?? '';
     $timestamp = $headers['webhook-timestamp'] ?? '';
@@ -109,7 +127,6 @@ function verify_webhook(string $secret, array $headers, string $body): bool
     if ($id === '' || !ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300) {
         return false;
     }
-    $key = base64_decode(substr($secret, strlen('whsec_')));
     $expected = 'v1,' . base64_encode(hash_hmac('sha256', "$id.$timestamp.$body", $key, true));
     foreach (explode(' ', $signatures) as $signature) {
         if (hash_equals($expected, $signature)) {
@@ -125,14 +142,27 @@ $headers = [
     'webhook-timestamp' => $_SERVER['HTTP_WEBHOOK_TIMESTAMP'] ?? '',
     'webhook-signature' => $_SERVER['HTTP_WEBHOOK_SIGNATURE'] ?? '',
 ];
-if (!verify_webhook((string) getenv('GOFAST_WEBHOOK_SECRET'), $headers, $body)) {
+if (!verify_webhook($key, $headers, $body)) {
     http_response_code(400);
     exit;
 }
-// If your database already has this webhook-id, stop here: it was handled.
-// Else save it with the event, answer 200, and do long work later.
-$event = json_decode($body, true);
-http_response_code(200);`,
+// A real shop saves to its database, with the webhook-id as a unique key.
+// This sample keeps one file per message, outside the public folder.
+$folder = dirname(__DIR__) . '/gofast-events';
+$file = $folder . '/' . hash('sha256', $headers['webhook-id']) . '.json';
+if (!is_file($file)) {
+    // Write then rename, so a crash never leaves half a message that looks saved.
+    if (
+        (!is_dir($folder) && !mkdir($folder, 0700) && !is_dir($folder))
+        || file_put_contents("$file.tmp", $body) !== strlen($body)
+        || !rename("$file.tmp", $file)
+    ) {
+        http_response_code(500); // Not saved: GOFAST will send it again.
+        exit;
+    }
+}
+http_response_code(200);
+// Do long work later (a queue or a cron job), from what you saved.`,
   webhookManage: `curl "{base}/partner/webhooks" \\
   -H "Authorization: Bearer $GOFAST_API_KEY"
 

@@ -211,6 +211,7 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
           <p>{t("webhooks.retries")}</p>
           <p>{t("webhooks.order")}</p>
           <p>{t.rich("webhooks.address", { code })}</p>
+          <p>{t("webhooks.noAnswer")}</p>
           <h3 className="font-semibold">{t("webhooks.manageTitle")}</h3>
           <p>{t.rich("webhooks.manage", { code })}</p>
           {sample("webhookManage")}

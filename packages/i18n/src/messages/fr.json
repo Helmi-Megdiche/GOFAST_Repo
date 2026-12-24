@@ -9539,14 +9539,15 @@
       "ruleTime": "Refusez un message dont l'heure diffère de plus de 5 minutes de la vôtre.",
       "standard": "Ce format suit la spécification <link>Standard Webhooks</link> : ses bibliothèques vérifient aussi nos messages.",
       "answerTitle": "Répondre",
-      "answer": "Répondez avec un statut 2xx en moins de 7 secondes. Faites les travaux longs après la réponse.",
-      "once": "Un même message peut arriver deux fois. Gardez les <code>webhook-id</code> déjà traités et ignorez-les.",
-      "retries": "Sans réponse 2xx, GOFAST renvoie le message après 1 min, 5 min, 30 min, 2 h, 5 h, 10 h puis 24 h : 8 essais en tout. Ensuite le message est abandonné.",
+      "answer": "Répondez avec un statut 2xx en moins de 7 secondes. Enregistrez d'abord le message, répondez, puis faites les travaux longs.",
+      "once": "Un même message peut arriver deux fois. Gardez les <code>webhook-id</code> déjà enregistrés et ignorez-les.",
+      "retries": "Sans réponse 2xx, GOFAST renvoie le message après 1 min, 5 min, 30 min, 2 h, 5 h, 10 h puis 24 h : 8 essais en tout. Ensuite le message est abandonné. Les délais sont des minimums. Quand votre serveur échoue, ses messages sont essayés un par un, jusqu'à ce que l'un soit reçu. Ils peuvent donc arriver plus tard.",
       "order": "Les messages d'une même commande arrivent dans l'ordre : le suivant attend que le précédent soit reçu ou abandonné.",
-      "address": "L'adresse est en <code>https://</code>, publique, avec un nom de domaine. Aucune redirection n'est suivie. 5 webhooks au maximum par entreprise, réels et de test ensemble.",
+      "address": "L'adresse est publique, avec un nom de domaine, en <code>https://</code> et sans numéro de port. Aucune redirection n'est suivie. 5 webhooks au maximum par entreprise, réels et de test ensemble.",
       "manageTitle": "Gérer les webhooks avec une clé",
       "manage": "Un administrateur les gère dans votre espace, ou avec une de ses clés : <code>GET</code> et <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. Le webhook prend le mode de la clé, et une clé ne voit que les webhooks de son mode. Le secret n'est donné qu'à la création.",
-      "try": "Pour essayer : ajoutez un webhook de test, puis créez une commande avec une clé de test. Un message arrive à ce webhook."
+      "try": "Pour essayer : ajoutez un webhook de test, puis créez une commande avec une clé de test. Un message arrive à ce webhook.",
+      "noAnswer": "« Pas de réponse » dans la liste peut vouloir dire : aucune réponse en 7 secondes, un nom introuvable, un certificat non valide, ou une adresse qui mène à un réseau privé."
     }
   },
   "webhooks": {
@@ -9604,7 +9605,7 @@
         "required": "Indiquez l'adresse.",
         "https": "L'adresse doit commencer par https://.",
         "invalid": "Cette adresse n'est pas valide. Vérifiez qu'elle est écrite en entier.",
-        "urlNotAllowed": "Cette adresse n'est pas acceptée. Donnez une adresse publique avec un nom de domaine, par exemple https://boutique.example/gofast.",
+        "urlNotAllowed": "Cette adresse n'est pas acceptée. Donnez une adresse publique en https, avec un nom de domaine et sans numéro de port, par exemple https://boutique.example/gofast.",
         "alreadyExists": "Cette adresse est déjà dans la liste pour ce mode.",
         "tooMany": "5 webhooks au maximum. Supprimez-en un avant d'en ajouter un autre.",
         "unavailable": "Ce service n'est pas disponible pour le moment. Réessayez plus tard."

@@ -9539,14 +9539,15 @@
       "ruleTime": "Refuse a message whose time is more than 5 minutes away from yours.",
       "standard": "This format follows the <link>Standard Webhooks</link> specification: its libraries verify our messages too.",
       "answerTitle": "Answer",
-      "answer": "Answer with a 2xx status within 7 seconds. Do long work after the answer.",
-      "once": "The same message may arrive twice. Keep the <code>webhook-id</code> values you have handled and ignore them.",
-      "retries": "Without a 2xx answer, GOFAST sends the message again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h then 24 h: 8 tries in all. Then the message is dropped.",
+      "answer": "Answer with a 2xx status within 7 seconds. Save the message first, then answer. Do long work after.",
+      "once": "The same message may arrive twice. Keep the <code>webhook-id</code> values you have saved and ignore them.",
+      "retries": "Without a 2xx answer, GOFAST sends the message again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h then 24 h: 8 tries in all. Then the message is dropped. These waits are minimums. When your server fails, its messages are tried one at a time until one is received. So they can arrive later.",
       "order": "The messages of one order arrive in order: the next one waits until the one before is received or dropped.",
-      "address": "The address uses <code>https://</code>, is public and has a domain name. No redirect is followed. 5 webhooks at most per company, live and test together.",
+      "address": "The address is public, has a domain name, uses <code>https://</code> and has no port number. No redirect is followed. 5 webhooks at most per company, live and test together.",
       "manageTitle": "Manage webhooks with a key",
       "manage": "An administrator manages them in your space, or with one of their keys: <code>GET</code> and <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. The webhook takes the mode of the key, and a key only sees the webhooks of its mode. The secret is given at creation only.",
-      "try": "To try it: add a test webhook, then create an order with a test key. One message arrives at that webhook."
+      "try": "To try it: add a test webhook, then create an order with a test key. One message arrives at that webhook.",
+      "noAnswer": "“No answer” in the list can mean: no answer within 7 seconds, a name that is not found, a certificate that is not valid, or an address that leads to a private network."
     }
   },
   "webhooks": {
@@ -9604,7 +9605,7 @@
         "required": "Enter the address.",
         "https": "The address must start with https://.",
         "invalid": "This address is not valid. Check that it is written in full.",
-        "urlNotAllowed": "This address is not accepted. Give a public address with a domain name, for example https://boutique.example/gofast.",
+        "urlNotAllowed": "This address is not accepted. Give a public https address, with a domain name and no port number, for example https://boutique.example/gofast.",
         "alreadyExists": "This address is already in the list for this mode.",
         "tooMany": "5 webhooks at most. Delete one before adding another.",
         "unavailable": "This service is not available now. Try again later."

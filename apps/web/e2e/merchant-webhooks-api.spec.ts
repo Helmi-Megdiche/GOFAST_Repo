@@ -332,7 +332,11 @@ const refused = (reason: string) => ({
   body: apiError(422, [{ name: "url", reason }]),
 });
 const REFUSALS = [
-  ["urlNotAllowed", refused("urlNotAllowed"), "Cette adresse n'est pas acceptée."],
+  [
+    "urlNotAllowed",
+    refused("urlNotAllowed"),
+    "Donnez une adresse publique en https, avec un nom de domaine et sans numéro de port",
+  ],
   ["alreadyExists", refused("alreadyExists"), "déjà dans la liste pour ce mode"],
   ["tooManyWebhooks", refused("tooManyWebhooks"), "5 webhooks au maximum."],
   [
@@ -416,6 +420,17 @@ test("PRO-07 EX13: the documentation gives the headers, both checks and the key 
     `${new URL(page.url()).origin}/v1/partner/webhooks`,
   );
   await expect(main(page)).toContainText("DELETE /v1/partner/webhooks/{id}");
+  for (const text of [
+    "Enregistrez d'abord le message, répondez, puis faites les travaux longs.",
+    "publique, avec un nom de domaine, en https:// et sans numéro de port",
+    "« Pas de réponse » dans la liste peut vouloir dire",
+    "aucune réponse en 7 secondes, un nom introuvable, un certificat non valide",
+    "une adresse qui mène à un réseau privé",
+    "Les délais sont des minimums",
+    "essayés un par un, jusqu'à ce que l'un soit reçu",
+  ]) {
+    await expect(main(page)).toContainText(text);
+  }
   const standard = main(page).getByRole("link", { name: "Standard Webhooks" });
   await expect(standard).toHaveAttribute("href", "https://www.standardwebhooks.com");
   await expect(standard).toHaveAttribute("target", "_blank");
