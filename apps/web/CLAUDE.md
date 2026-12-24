@@ -203,11 +203,11 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 ### The order funnel under `pricing` (GH-158)
 
 - Every amount comes from the API: `pricingPort()` reads the catalog once per page load, checks a zone and quotes. No amount is computed in the web. `lib/order/funnel.ts` holds what the screens derive from them.
-- W11, W12: free text and a délégation from the catalog (no suggestion, no map pin, so every order arrives "à confirmer"). Typing never changes the délégation; a saved address fills the text only. A draft left by the mock loses its zones and quote.
+- W11, W12: free text, a délégation from the catalog and an optional map pin (CMD-02, GH-163; no suggestion yet). The pin decides the délégation (R201), is sent instead of `zone_id` in the zone check, the quote and the order, and an order with two pins can be confirmed alone (R209); without one it arrives "à confirmer". Picking another délégation removes the pin; a changed street keeps it and asks to check it. Map: `components/map/street-map.tsx` (MapLibre, loaded only when `/tiles/tunisia.pmtiles` answers, see `infra/data/tiles/README.md`; no file or no WebGL: no map, never a pin on an empty ground). Typing never changes the délégation; a saved address fills the text only. A draft left by the mock loses its zones and quote.
 - W13: an option GOFAST has not priced cannot be ticked; one already ticked blocks Continue and is never removed silently. No "from" price: no amount.
 - W14: one quote per offer and key (`lib/order/quotes.ts`), asked again only when a priced field changes or 30 s before expiry. An offer not in the catalog is shown disabled.
 - W15: every price line (R204), `[PRIX]` for a line with no amount, "TTC" only when `tax_basis` says so. A new price (expiry, 404, 410, `quoteChanged`) shows old and new totals and waits for a click, with a new idempotency key.
-- A quote match compares both délégations and the declared value (RV-38). A new key only with proof that no order exists (RV-39): a replay refused with 404, 410 or 422. `KEY_REUSED`, 400 and 403 on a replay keep the key and the "lost" message.
+- A quote match compares both pins, or the délégations without them, and the declared value (RV-38). A new key only with proof that no order exists (RV-39): a replay refused with 404, 410 or 422. `KEY_REUSED`, 400 and 403 on a replay keep the key and the "lost" message.
 - Gaps: pickup and delivery slots are still fixtures (the API may answer `slotInvalid`); "15 minutes" is written in the catalogs while the validity is an API setting.
 
 ### The public pages under `pricing` (GH-164)

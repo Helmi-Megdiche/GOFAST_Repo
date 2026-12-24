@@ -191,7 +191,7 @@ export function DelegationAddressField({
           </div>
         </Alert>
       ) : null}
-      <PinMap label={label} zoneId={value.zoneId} pin={value.pin} onPin={place} />
+      <PinMap label={label} text={value.text} zoneId={value.zoneId} pin={value.pin} onPin={place} />
     </div>
   );
 }

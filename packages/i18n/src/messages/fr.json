@@ -1004,6 +1004,7 @@
         "remove": "Retirer le repère",
         "pin": "Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite.",
         "placed": "Repère placé",
+        "checkPin": "L'adresse a changé : vérifiez que le repère est toujours au bon endroit.",
         "placedNear": "Repère placé près de {street}",
         "zoomIn": "Zoomer",
         "zoomOut": "Dézoomer",

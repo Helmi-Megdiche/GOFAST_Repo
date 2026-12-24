@@ -222,6 +222,8 @@ export default function StreetMap({
         if (!open) give();
       });
       created.on("click", (event) => {
+        // The second click of a double click: the view is already moving to the first one.
+        if (event.originalEvent.detail > 1) return;
         const target = event.originalEvent.target as Element | null;
         if (target?.closest(".maplibregl-marker")) return;
         latest.current.onPin(inTunisia(event.lngLat));

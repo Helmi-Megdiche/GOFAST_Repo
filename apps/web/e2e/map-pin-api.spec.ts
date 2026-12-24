@@ -174,6 +174,18 @@ test("CMD-02 R201 W11: a pin placed by click, drag or keys decides the délégat
   const kept = (await stored(page)).pin;
   await textbox(page, "Adresse de collecte").fill("14 rue de Rome");
   expect((await stored(page)).pin).toEqual(kept);
+  // R209 could confirm an old pin with the new street: the person is asked to look, until the pin moves.
+  await expect(main(page).getByTestId("pin-placed")).toHaveText(
+    "L'adresse a changé : vérifiez que le repère est toujours au bon endroit.",
+  );
+  await marker(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(main(page).getByTestId("pin-placed")).toHaveText(/^Repère placé( près de .+)?$/);
+
+  // Two quick clicks are one pin.
+  const beforeDouble = checks(api).length;
+  await page.mouse.dblclick(box.x + box.width / 2 + 60, box.y + 40);
+  await expect.poll(() => checks(api).length).toBe(beforeDouble + 1);
   await delegation(page).selectOption(ZONES.marsa);
   await expect(marker(page)).toHaveCount(0);
   expect((await stored(page)).pin).toBeNull();

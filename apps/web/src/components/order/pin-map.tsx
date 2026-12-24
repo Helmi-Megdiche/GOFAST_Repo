@@ -15,12 +15,15 @@ import StreetMap, { type StreetMapHandle } from "../map/street-map";
  */
 export default function PinMap({
   label,
+  text,
   zoneId,
   pin,
   onPin,
 }: {
   /** The name of the address field. */
   label: string;
+  /** The typed address: when it changes after the pin, the pin has to be looked at again. */
+  text: string;
   zoneId: string | undefined;
   pin: Pin | null;
   onPin: (pin: Pin | null) => void;
@@ -33,6 +36,10 @@ export default function PinMap({
   const [unavailable, setUnavailable] = useState(false);
   const [placed, setPlaced] = useState("");
   const moves = useRef(0);
+  /** The address the pin was placed for (the saved draft's own at the opening). */
+  const [placedFor, setPlacedFor] = useState(text);
+  // An address typed after its pin (an empty field when it was placed) is not another address.
+  const textChanged = pin !== null && placedFor.trim() !== "" && text.trim() !== placedFor.trim();
 
   useEffect(() => {
     let active = true;
@@ -58,6 +65,7 @@ export default function PinMap({
   function move(next: Pin | null) {
     const run = ++moves.current;
     setPlaced("");
+    setPlacedFor(text);
     onPin(next);
     if (!next || !handle) return;
     // After the map has moved to the pin, if it has to.
@@ -73,7 +81,7 @@ export default function PinMap({
     // A pin placed before is still sent: said, and it can be taken off without the map.
     return pin ? (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-xs text-muted">{address("pinText")}</p>
+        <p className="text-xs text-muted">{textChanged ? t("checkPin") : address("pinText")}</p>
         <Button type="button" variant="secondary" size="sm" onClick={() => onPin(null)}>
           {t("remove")}
         </Button>
@@ -110,8 +118,12 @@ export default function PinMap({
           {pin ? t("remove") : t("placeAtCentre")}
         </Button>
       ) : null}
-      <p role="status" data-testid="pin-placed" className="text-xs text-muted">
-        {pin ? placed : ""}
+      <p
+        role="status"
+        data-testid="pin-placed"
+        className={`text-xs ${textChanged ? "font-medium text-ink" : "text-muted"}`}
+      >
+        {textChanged ? t("checkPin") : pin ? placed : ""}
       </p>
     </div>
   );

@@ -5349,6 +5349,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.governorates.tunis` | تونس | Tunis | [ ] |
 | `order.address.hint` | اختر اقتراحًا أو ضع علامة على الخريطة. | Choisissez une suggestion ou placez un repère sur la carte. | [ ] |
 | `order.address.inZone` | هذا العنوان ضمن مناطق الخدمة. | Adresse desservie. | [ ] |
+| `order.address.map.checkPin` | تغيّر العنوان: تحقق من أن العلامة ما زالت في المكان الصحيح. | L'adresse a changé : vérifiez que le repère est toujours au bon endroit. | [ ] |
 | `order.address.map.gestureMac` | اضغط على ⌘ ومرّر للتكبير | Maintenez ⌘ et faites défiler pour zoomer | [ ] |
 | `order.address.map.gestureTouch` | استعمل إصبعين لتحريك الخريطة | Utilisez deux doigts pour déplacer la carte | [ ] |
 | `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |

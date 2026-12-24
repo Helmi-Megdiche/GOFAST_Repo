@@ -186,7 +186,7 @@
   "BO-05": {
    "state": "partial",
    "name": "Risk score and automatic confirmation",
-   "note": "Works on amount, verified phone, late payment and refused orders; web orders have no map pin yet, so an agent still confirms them"
+   "note": "Works on amount, verified phone, late payment and refused orders; a web order with a map pin on both addresses (CLX5) can be confirmed alone once the map file is on the server"
   },
   "BO-06": {
    "state": "done",

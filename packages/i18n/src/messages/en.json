@@ -1004,6 +1004,7 @@
         "remove": "Remove the pin",
         "pin": "Pin: {field}. Arrow keys move it, hold Shift to move faster.",
         "placed": "Pin placed",
+        "checkPin": "The address changed: check that the pin is still in the right place.",
         "placedNear": "Pin placed near {street}",
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
