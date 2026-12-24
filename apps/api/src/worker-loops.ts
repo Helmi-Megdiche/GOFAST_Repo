@@ -30,6 +30,12 @@ import { runLiveOutbox } from "./live/outbox-live.ts";
 import { runWhatsappPass } from "./notices/run-whatsapp.ts";
 import type { WhatsappSender } from "./notices/whatsapp.ts";
 import type { EmailSender } from "./mail/sender.ts";
+import {
+  purgeWebhookDeliveries,
+  webhookRunner,
+  WEBHOOKS_EVERY_MS,
+} from "./merchants/webhooks/run-webhooks.ts";
+import type { WebhookSender } from "./merchants/webhooks/sender.ts";
 import { runStaffAlerts, STAFF_ALERTS_EVERY_MS } from "./alerts/staff-alerts.ts";
 import { PUSH_EVERY_MS, runPushOutbox } from "./push/run-push.ts";
 import type { PushSender } from "./push/sender.ts";
@@ -69,6 +75,8 @@ export type WorkerEvery = {
   auditMs: number;
   /** FE-13: the notifications; the constant when left out. */
   pushMs?: number;
+  /** XA4: the webhooks; the constant when left out. */
+  webhooksMs?: number;
   /** CLX8: the daily erasure of the old proof images, and its first pass after a start; the constants when left out. */
   proofFilesMs?: number;
   proofFilesFirstMs?: number;
@@ -94,6 +102,7 @@ export const WORKER_EVERY: WorkerEvery = {
   ttnMs: TTN_EVERY_MS,
   auditMs: AUDIT_SEAL_EVERY_MS,
   pushMs: PUSH_EVERY_MS,
+  webhooksMs: WEBHOOKS_EVERY_MS,
   proofFilesMs: PROOF_ERASURE_EVERY_MS,
   proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
   uploadsMs: PUBLIC_UPLOADS_EVERY_MS,
@@ -141,6 +150,8 @@ export function startWorkerLoops(
     publicUploads?: (figure: PublicUploadsFigure) => void;
     /** FE-13: given only when the VAPID keys are set; no keys, no loop. */
     push?: PushSender;
+    /** XA4 (PRO-07): given only when WEBHOOK_SECRET_KEY is set; no key, no loop. */
+    webhooks?: { sender: WebhookSender; key: Buffer };
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
   },
@@ -217,6 +228,9 @@ export function startWorkerLoops(
     const push = deps.push;
     loop("push", every.pushMs ?? PUSH_EVERY_MS, () => runPushOutbox(db, push));
   }
+  // XA4 (PRO-07): the signed webhooks, in their own loop. A pass does not wait for its sends: a slow shop holds nothing else.
+  const webhooks = deps.webhooks && webhookRunner(db, deps.webhooks.sender, deps.webhooks.key);
+  if (webhooks) loop("webhooks", every.webhooksMs ?? WEBHOOKS_EVERY_MS, () => webhooks.tick());
   // CLX1 (CMD-06): only with the web address, which the link needs.
   if (deps.publicWebUrl) {
     const url = deps.publicWebUrl;
@@ -250,6 +264,8 @@ export function startWorkerLoops(
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
   // XA3 (PRO-07): the old test orders of the partner API, at the same pace.
   loop("test_orders", every.idempotencyMs, () => purgeTestOrders(db));
+  // XA4 (PRO-07): the old sent and dropped webhook events, at the same pace.
+  loop("webhook_purge", every.idempotencyMs, () => purgeWebhookDeliveries(db));
   // GH-234 (R304): a handover past its time raises one alert for logistics.
   loop("cash", every.cashMs, () => runCashReconcile(db));
   // D9 (GH-293): a position older than 90 days is deleted (personal data).
@@ -341,6 +357,8 @@ export function startWorkerLoops(
       stopping = true;
       for (const h of handles) clearInterval(h);
       await Promise.all([...inFlight]);
+      // no pass runs any more, so no new send starts
+      await webhooks?.idle();
     },
   };
 }

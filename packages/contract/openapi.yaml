@@ -53,7 +53,7 @@ tags:
   - name: orders
     description: Create, list, read and cancel orders.
   - name: partner
-    description: The orders a merchant's own software sends and reads with an API key (PRO-07).
+    description: The orders a merchant's own software sends and reads with an API key, and its webhooks (PRO-07).
   - name: dispatch
     description: Staff dispatch and incidents on orders and parcels (26a).
   - name: dashboard
@@ -401,6 +401,10 @@ paths:
     $ref: paths/me-api-key.yaml
   /v1/me/test-orders:
     $ref: paths/me-test-orders.yaml
+  /v1/me/webhooks:
+    $ref: paths/me-webhooks.yaml
+  /v1/me/webhooks/{id}:
+    $ref: paths/me-webhook.yaml
   /v1/me/pickup-points:
     $ref: paths/me-pickup-points.yaml
   /v1/me/pickup-points/{id}:
@@ -517,6 +521,10 @@ paths:
     $ref: paths/partner-orders.yaml
   /v1/partner/orders/{id}:
     $ref: paths/partner-order.yaml
+  /v1/partner/webhooks:
+    $ref: paths/partner-webhooks.yaml
+  /v1/partner/webhooks/{id}:
+    $ref: paths/partner-webhook.yaml
   /v1/audit-events:
     $ref: paths/audit-events.yaml
   /v1/audit-events/filters:
@@ -567,6 +575,9 @@ paths:
     $ref: paths/alert.yaml
 components:
   schemas:
+    # XA4 (PRO-07): the body sent to a merchant's webhook. Not a route of this API, so not under `paths`.
+    WebhookEvent:
+      $ref: schemas/webhook.yaml#/WebhookEvent
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.
     LiveMessage:
       $ref: schemas/live.yaml#/LiveMessage

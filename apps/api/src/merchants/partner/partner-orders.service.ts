@@ -9,6 +9,7 @@ import { fold } from "../../text/fold.ts";
 import { priceCompanyOrder } from "../company-order.ts";
 import type { Sender } from "../import/imports.service.ts";
 import { zoneIndex } from "../import/lines.ts";
+import { keyModeOf } from "./partner-keys.ts";
 
 export type PartnerOrderIn = components["schemas"]["PartnerOrderCreate"];
 export type PartnerOrderOut = components["schemas"]["PartnerOrder"];
@@ -123,15 +124,9 @@ export class PartnerOrdersService {
     this.now = d.now ?? (() => new Date());
   }
 
-  private modeOf(actor: Actor): "live" | "test" {
-    if (actor.apiKeyMode !== "live" && actor.apiKeyMode !== "test")
-      throw new ApiError("ACCESS_DENIED");
-    return actor.apiKeyMode;
-  }
-
   /** `requestScope` is the company, route, mode and Idempotency-Key of the call (R202). */
   async create(actor: Actor, body: PartnerOrderIn, requestScope: string): Promise<PartnerOrderOut> {
-    const mode = this.modeOf(actor);
+    const mode = keyModeOf(actor);
     // From the content, as an import's id: a retry after a crash finds its order, and another body never finds it.
     const scope = `partner:${createHash("sha256")
       .update(canonical([requestScope, body]))
@@ -295,7 +290,7 @@ export class PartnerOrdersService {
 
   /** A live key lists the real orders of the company, a test key its test orders: never both. */
   async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<PartnerOrderList> {
-    if (this.modeOf(actor) === "live") {
+    if (keyModeOf(actor) === "live") {
       const page = await this.d.orders.list(actor, q);
       return { items: await this.realAll(actor, page.items), next_cursor: page.next_cursor };
     }
@@ -306,7 +301,7 @@ export class PartnerOrdersService {
   }
 
   async get(actor: Actor, id: string): Promise<PartnerOrderOut> {
-    if (this.modeOf(actor) === "live") return this.real(actor, await this.d.orders.get(actor, id));
+    if (keyModeOf(actor) === "live") return this.real(actor, await this.d.orders.get(actor, id));
     const order = await this.d.tests.get(actor, id);
     if (!order) throw new ApiError("NOT_FOUND");
     return order;

@@ -1410,6 +1410,13 @@
    "prs": [552]
   },
   {
+   "id": "XA4",
+   "group": "merchants",
+   "title": "Signed notifications (webhooks) to a shop's own software when the status of an order changes, with retries",
+   "state": "done",
+   "prs": [559]
+  },
+  {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",

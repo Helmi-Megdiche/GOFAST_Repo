@@ -23,21 +23,29 @@ import { DateTime } from "@/components/money";
 import { apiKeysPort, sharedAuthPort } from "@/lib/data";
 import type { ApiKey, ApiKeyInput, CreatedApiKey } from "@/lib/data/api-keys";
 import type { Session } from "@/lib/data/session";
+import type { CreatedWebhook } from "@/lib/data/webhooks";
 import { useSession } from "@/lib/data/use-session";
 import { ApiKeyForm, type ApiKeyFormOutcome } from "./api-key-form";
-import { ApiKeySecret } from "./api-key-secret";
+import { SecretOnce } from "./secret-once";
 import { TestOrdersCard } from "./api-test-orders";
 import { attempt } from "./attempt";
 import { LoadError, Loading } from "./load-state";
+import { WebhooksCard } from "./webhooks-card";
+
+/** The secret on screen: one at a time, of a key or of a webhook. */
+type Shown = { owner: string } & (
+  { kind: "key"; created: CreatedApiKey } | { kind: "webhook"; created: CreatedWebhook }
+);
 
 /**
- * P08 (PRO-07, EX13): the keys of the company. Every member reads them; only an admin creates and
- * revokes. A new key is held here, above the list, so that a list that fails to reload cannot take
- * it off the screen. Leaving the page drops it.
+ * P08 (PRO-07, EX13): the keys and webhooks of the company. Every member reads them; only an admin
+ * adds, revokes and deletes. A new secret is held here, above the lists, so that a list that fails
+ * to reload cannot take it off the screen. Leaving the page drops it.
  */
 export function ApiKeysView() {
   const t = useTranslations("apiKeys");
   const tErrors = useTranslations("apiErrors");
+  const tWebhooks = useTranslations("webhooks");
   const locale = useLocale();
   const session = useSession();
   const isAdmin = session?.role === "admin";
@@ -48,16 +56,17 @@ export function ApiKeysView() {
         .then((keys) => ({ session: current, keys })),
     "api-keys",
   );
-  const [creating, setCreating] = useState(false);
-  const [shown, setShown] = useState<{ owner: string; created: CreatedApiKey } | null>(null);
+  // One form at a time, and none while a secret is shown: a second answer would replace the first.
+  const [creating, setCreating] = useState<"key" | "webhook" | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const focusTitle = () => document.getElementById("api-title")?.focus();
   // Never under another person's session (signed in again in another tab).
-  const secret = shown && shown.owner === session?.userId ? shown.created : null;
+  const secret = shown && shown.owner === session?.userId ? shown : null;
 
-  // A page kept by the browser for "back" must not come back with the key on it.
+  // A page kept by the browser for "back" must not come back with the secret on it.
   useEffect(() => {
     const drop = () => setShown(null);
     window.addEventListener("pagehide", drop);
@@ -70,11 +79,18 @@ export function ApiKeysView() {
   }
 
   /** 403: the role changed elsewhere. Ask who we are again, so the write buttons go. */
+  const askWhoWeAre = () => void sharedAuthPort().refreshSession().then(reload);
+
   function refused() {
-    setCreating(false);
+    setCreating(null);
     setNotice(null);
     setProblem(tErrors("ACCESS_DENIED"));
-    void sharedAuthPort().refreshSession().then(reload);
+    askWhoWeAre();
+  }
+
+  function done(titleId: string) {
+    setShown(null);
+    document.getElementById(titleId)?.focus();
   }
 
   async function create(current: Session, input: ApiKeyInput): Promise<ApiKeyFormOutcome> {
@@ -86,8 +102,10 @@ export function ApiKeysView() {
     }
     if (result.status === "forbidden") refused();
     else if (result.status !== "auth") {
-      setCreating(false);
-      if (result.status === "ok") setShown({ owner: current.userId, created: result.value });
+      setCreating(null);
+      if (result.status === "ok") {
+        setShown({ owner: current.userId, kind: "key", created: result.value });
+      }
       // The answer is lost and the key may exist: the list shows it. Never sent again from here.
       else setProblem(t("lost"));
       reload();
@@ -103,7 +121,7 @@ export function ApiKeysView() {
     if (result.status === "auth") return;
     if (result.status === "forbidden") return refused();
     if (result.status === "ok" || result.status === "notFound") {
-      if (secret?.key.id === id) setShown(null);
+      if (secret?.kind === "key" && secret.created.key.id === id) setShown(null);
       setNotice(t(result.status === "ok" ? "revoked" : "gone"));
     } else setProblem(t("revokeFailed"));
     reload();
@@ -116,14 +134,37 @@ export function ApiKeysView() {
         {notice}
       </p>
       {problem ? <Alert tone="error">{problem}</Alert> : null}
-      {secret ? (
-        <ApiKeySecret
-          key={secret.key.id}
-          created={secret}
-          onDone={() => {
-            setShown(null);
-            focusTitle();
+      {secret?.kind === "key" ? (
+        <SecretOnce
+          key={secret.created.key.id}
+          secret={secret.created.secret}
+          texts={{
+            title: t.rich("secret.title", { name: () => <bdi>{secret.created.key.name}</bdi> }),
+            label: t("secret.label"),
+            copy: t("secret.copy"),
+            copied: t("secret.copied"),
+            copyFailed: t("secret.copyFailed"),
+            warning: t("secret.warning"),
+            done: t("secret.done"),
+            leave: t("secret.leave"),
           }}
+          onDone={() => done("api-title")}
+        />
+      ) : secret ? (
+        <SecretOnce
+          key={secret.created.webhook.id}
+          secret={secret.created.secret}
+          texts={{
+            title: tWebhooks("secret.title"),
+            label: tWebhooks("secret.label"),
+            copy: tWebhooks("secret.copy"),
+            copied: tWebhooks("secret.copied"),
+            copyFailed: tWebhooks("secret.copyFailed"),
+            warning: tWebhooks("secret.warning"),
+            done: tWebhooks("secret.done"),
+            leave: tWebhooks("secret.leave"),
+          }}
+          onDone={() => done("webhooks-heading")}
         />
       ) : null}
 
@@ -133,10 +174,10 @@ export function ApiKeysView() {
         <LoadError title={t("error.title")} retry={t("error.retry")} onRetry={reload} />
       ) : (
         <>
-          {isAdmin && creating ? (
+          {isAdmin && creating === "key" ? (
             <ApiKeyForm
               onSave={(input) => create(state.data.session, input)}
-              onCancel={() => setCreating(false)}
+              onCancel={() => setCreating(null)}
             />
           ) : null}
           <Card flush as="section" aria-labelledby="api-keys-heading">
@@ -144,14 +185,13 @@ export function ApiKeysView() {
               <h2 id="api-keys-heading" className="text-h4">
                 {t("heading")}
               </h2>
-              {/* One key on screen at a time: a second one would replace the first. */}
-              {isAdmin && !creating && !secret ? (
+              {isAdmin && creating === null && !secret ? (
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => {
                     clearMessages();
-                    setCreating(true);
+                    setCreating("key");
                   }}
                 >
                   <Icon name="plus" size="sm" />
@@ -193,6 +233,22 @@ export function ApiKeysView() {
           </Dialog>
         </>
       )}
+
+      <WebhooksCard
+        isAdmin={isAdmin}
+        creating={creating === "webhook"}
+        canAdd={creating === null && !secret}
+        onAdd={() => {
+          clearMessages();
+          setCreating("webhook");
+        }}
+        onClose={() => setCreating(null)}
+        onCreated={(owner, created) => setShown({ owner, kind: "webhook", created })}
+        onDeleted={(id) => {
+          if (secret?.kind === "webhook" && secret.created.webhook.id === id) setShown(null);
+        }}
+        onForbidden={askWhoWeAre}
+      />
 
       <TestOrdersCard />
     </div>

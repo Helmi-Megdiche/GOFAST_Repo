@@ -9,6 +9,7 @@ import { S3FileStore } from "./files/file-store.ts";
 import type { PublicUploadsFigure } from "./files/upload-watch.ts";
 import { serveHealth } from "./health-server.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
+import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
 import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
@@ -35,6 +36,11 @@ if (!files)
   new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
 // FE-13: web push, when the three VAPID values are set.
 const vapid = requireVapid(config);
+// XA4 (PRO-07): the signed webhooks, when the key that opens their secrets is set.
+const webhooks = config.webhookSecretKey
+  ? { sender: new HttpsWebhookSender(), key: config.webhookSecretKey }
+  : undefined;
+if (!webhooks) new Logger("worker").warn("WEBHOOK_SECRET_KEY not set: no webhook is sent");
 // #497: the last figure of the public uploads, absent until the first pass.
 let publicUploads: PublicUploadsFigure | undefined;
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
@@ -48,6 +54,7 @@ const loops = startWorkerLoops(db, {
   redis,
   files,
   push: vapid ? new WebPushSender(vapid) : undefined,
+  webhooks,
   publicUploads: (figure) => {
     publicUploads = figure;
   },

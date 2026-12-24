@@ -1050,3 +1050,42 @@ export const partnerTestOrders = core.table("partner_test_orders", {
   answer: jsonb("answer").notNull(),
   createdAt: createdAt(),
 });
+
+/** XA4 (0156): the webhooks of a company. No right for the app login: definers only, never read with this view. */
+export const webhooks = core.table("webhooks", {
+  id: uuid("id").primaryKey(),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id),
+  mode: text("mode", { enum: ["live", "test"] }).notNull(),
+  url: text("url").notNull(),
+  secretSealed: customType<{ data: Buffer }>({ dataType: () => "bytea" })(
+    "secret_sealed",
+  ).notNull(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: createdAt(),
+  lastAt: timestamp("last_at", { withTimezone: true }),
+  lastOk: boolean("last_ok"),
+  lastStatus: integer("last_status"),
+});
+
+/** XA4 (0156): one row per event and webhook (`id` is the `webhook-id`), written by triggers, sent by the worker. */
+export const webhookDeliveries = core.table("webhook_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  webhookId: uuid("webhook_id").notNull(), // no foreign key: 0156 says why
+  seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+  orderId: uuid("order_id").notNull(),
+  trackingNumber: text("tracking_number").notNull(),
+  status: text("status").notNull(),
+  previousStatus: text("previous_status"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  state: text("state", { enum: ["pending", "sent", "failed"] })
+    .notNull()
+    .default("pending"),
+});

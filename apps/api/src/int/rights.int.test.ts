@@ -366,6 +366,10 @@ const EXPECTED: Record<string, Expect> = {
   // company's own under RLS, written by `record_test_order`.
   "core.api_keys": { app: [], ro: "none", rls: true },
   "core.partner_test_orders": { app: ["SELECT"], ro: "none", rls: true },
+  // XA4 (0156, PRO-07): the webhooks (sealed secrets) and their deliveries: no right for the app or the read-only login; definers, triggers
+  // and the worker only.
+  "core.webhooks": { app: [], ro: "none", rls: true },
+  "core.webhook_deliveries": { app: [], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // XA1 (0130, FIN-07): the invoice reminders. The app reads five columns under RLS (the finance staff); the definers of fastgo_invoice_writer
@@ -453,6 +457,17 @@ const WORKER: Record<string, Rights> = {
   },
   // XA3 (0152): the purge of the test orders older than 30 days: it reads the id and the time, and deletes.
   "core.partner_test_orders": { t: ["DELETE"], c: { SELECT: ["created_at", "id"] } },
+  // XA4 (0156): the send of the webhooks: what one needs, the result of the last one, and the state of the events (purged after 30 days).
+  "core.webhooks": {
+    c: {
+      SELECT: ["id", "last_at", "last_ok", "mode", "secret_sealed", "url"],
+      UPDATE: ["last_at", "last_ok", "last_status"],
+    },
+  },
+  "core.webhook_deliveries": {
+    t: ["DELETE", "SELECT"],
+    c: { UPDATE: ["attempts", "done_at", "next_attempt_at", "state"] },
+  },
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.
   "core.orders": { c: { SELECT: ["id", "idempotency_scope"], UPDATE: ["idempotency_scope"] } },
 };
@@ -684,6 +699,9 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   // XA3 (0152, PRO-07): the API keys (never deleted) and the test orders (the oldest above the cap are).
   "core.api_keys": { t: ["INSERT", "SELECT"], c: { UPDATE: ["last_used_at", "revoked_at"] } },
   "core.partner_test_orders": { t: ["DELETE", "INSERT", "SELECT"] },
+  // XA4 (0156): the webhooks, deleted for good.
+  "core.webhooks": { t: ["DELETE", "INSERT", "SELECT"] },
+  "core.webhook_deliveries": { t: ["DELETE"], c: { SELECT: ["webhook_id"] } }, // they go with their webhook
   "core.accounts": {
     c: {
       SELECT: [
@@ -1231,6 +1249,9 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // XA4 (0156): the two enqueue triggers. The UPDATE of one column is what `for key share` asks.
+  "core.webhooks": { c: { SELECT: ["company_id", "id", "mode"] } },
+  "core.webhook_deliveries": { t: ["INSERT"] },
   // ESP-07 (0145): the definers that store and read the ratings; R105 empties the comment only.
   "core.delivery_ratings": { t: ["INSERT", "SELECT"], c: { UPDATE: ["comment"] } },
   // FE-13 (0135): the definers that store, send to and forget the browsers of an account.
