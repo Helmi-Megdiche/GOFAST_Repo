@@ -140,7 +140,7 @@ describe("CMD-10: the pricing adapter", () => {
     const limited = { error: { code: "TOO_MANY_ATTEMPTS", message: "x", trace_id: "t" } };
     expect(await port(429, limited).pricing.quote(ask(), T0)).toEqual({ status: "promoLimited" });
     const plain = { ...ask(), promoCode: null };
-    expect(await port(429, limited).pricing.quote(plain, T0)).toEqual({ status: "unavailable" });
+    expect(await port(429, limited).pricing.quote(plain, T0)).toEqual({ status: "limited" });
   });
 
   it("422 on the order maps to promoInvalid", () => {

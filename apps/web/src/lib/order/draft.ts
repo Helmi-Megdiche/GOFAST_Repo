@@ -591,6 +591,46 @@ export function seedFromHome(
   );
 }
 
+/** FE-10: what the price simulator of /services asks, kept for the order. */
+export type SimulatorChoice = {
+  departureZoneId: string;
+  arrivalZoneId: string;
+  parcelType: ParcelTypeCode;
+  /** The weight as typed ("2,5"), of the one parcel. */
+  weight: string;
+  service: ServiceCode;
+};
+
+/**
+ * "Commander" under the simulator's price (FE-10): the délégations, the parcel and the offer go into
+ * the draft. Nothing is confirmed: W11 and W12 still ask the street, and check the délégation when
+ * they open. The street typed for the same délégation is kept, another one's is dropped. The price is
+ * not kept: the order makes its own quote. Nothing changes while an order waits for its answer (R202).
+ */
+export function seedFromSimulator(choice: SimulatorChoice, at: number = now()): OrderDraft {
+  const stored = loadDraft(at);
+  if (stored?.pendingSubmit) return stored;
+  const address = (current: AddressDraft, zoneId: string): AddressDraft =>
+    current.zoneId === zoneId ? current : { ...emptyAddress(), zoneId };
+  return updateDraft(
+    (draft) => ({
+      ...draft,
+      sender: { ...draft.sender, address: address(draft.sender.address, choice.departureZoneId) },
+      recipient: {
+        ...draft.recipient,
+        address: address(draft.recipient.address, choice.arrivalZoneId),
+      },
+      parcel: { ...draft.parcel, type: choice.parcelType, count: "1", weights: [choice.weight] },
+      service: { code: choice.service, slot: null },
+      quote: null,
+      acceptedQuoteId: null,
+      previousTotalMillimes: null,
+      freightPayerAccepted: false,
+    }),
+    at,
+  );
+}
+
 /** The phone the code was checked for stays verified only while the draft keeps that phone. */
 export function withSenderPhone(draft: OrderDraft, phone: string): OrderDraft {
   const verifiedPhone =

@@ -8,7 +8,7 @@ Compared on 23 December 2026, in French, on production builds with example data:
 |---|---|---|---|
 | 1 | Main, home | No | No locate button in the "Départ" field |
 | 2 | W04 tracking | No | The date is written in full beside the time |
-| 3 | W05 zones | No | No coverage map (#163); the served cities are listed |
+| 3 | W05 zones | No | The coverage map draws the délégations without streets (#163); the list under it is ours |
 | 4 | W11 order, sender | No | None |
 | 5 | W14 order, service | No | Added since by XA2 (CMD-10): the promo code field |
 | 6 | W18 sign-in | No | None |

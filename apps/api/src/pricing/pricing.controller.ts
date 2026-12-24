@@ -10,11 +10,12 @@ import {
   type QuoteRequest,
   type ZoneCheckOut,
   type ZoneCheckRequest,
+  type ZoneOutlinesOut,
 } from "./pricing.service.ts";
 
 const base = (req: FastifyRequest): Ctx => ({ ip: req.ip, requestId: String(req.id) });
 
-/** The four public routes of issue #10. The guard has already checked the body against the contract. */
+/** The public pricing routes (issue #10, FE-10). The guard has already checked the body against the contract. */
 @Controller("v1")
 export class PricingController {
   constructor(
@@ -48,6 +49,13 @@ export class PricingController {
   ): Promise<CatalogOut> {
     // R206: a signed-in merchant sees the services and prices of its grid; the staff those of `customer_id`.
     return this.pricing.listServices((await this.ctxOf(req)).actor, customerId);
+  }
+
+  @Get("zone-outlines")
+  @HttpCode(200)
+  @Operation("listZoneOutlines")
+  async listZoneOutlines(@Req() req: FastifyRequest): Promise<ZoneOutlinesOut> {
+    return this.pricing.listZoneOutlines(await this.ctxOf(req));
   }
 
   @Post("zone-checks")

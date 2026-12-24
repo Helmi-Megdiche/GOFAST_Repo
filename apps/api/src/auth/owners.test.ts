@@ -27,7 +27,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     for (const id of [""]) expect(await owners.allows(actor, op(id))).toBe(false);
   });
 
-  it.each(["listServices", "createZoneCheck", "createQuote", "getQuote"])(
+  it.each(["listServices", "listZoneOutlines", "createZoneCheck", "createQuote", "getQuote"])(
     "GH-10: %s (public pricing) is on the allow-list",
     async (id) => {
       expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
@@ -313,6 +313,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listTicketQueue",
       "listTicketTemplates",
       "listTickets",
+      "listZoneOutlines",
       "listZones",
       "openDriverPhoneRegistration",
       "openStaffInvitation",

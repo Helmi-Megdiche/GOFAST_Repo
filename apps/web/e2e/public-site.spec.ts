@@ -451,25 +451,32 @@ test("contact: ?type=devis preselects Devis; the three request types exist", asy
   await expect(select).toHaveValue("question");
 });
 
-test("merchants: Demander un devis scrolls to the section and the button leads to /contact?type=devis", async ({
+test("merchants: Demander un devis scrolls to the section and its form sends a quote request", async ({
   page,
 }) => {
   await page.goto("/fr/commercants");
-  await expect(page.getByRole("link", { name: "Demander un devis" })).toHaveAttribute(
-    "href",
-    "#devis",
-  );
+  await page.waitForLoadState("networkidle"); // hydrated before the form is used (RV-10)
+  const quote = page.getByRole("link", { name: "Demander un devis" });
+  await expect(quote).toHaveAttribute("href", "#devis");
   await expect(page.locator("#devis")).toContainText("Parlons de vos volumes");
-  await expect(page.getByRole("link", { name: "Recevoir ma proposition" })).toHaveAttribute(
-    "href",
-    "/fr/contact?type=devis",
-  );
+  await quote.click();
+  await expect(page.locator("#devis form")).toBeInViewport();
+  await expect(page.locator('a[href*="/contact?type=devis"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Créer un compte" })).toHaveAttribute(
     "href",
     "/fr/inscription",
   );
   await expect(page.getByText("Bientôt disponibles")).toBeVisible();
-  await expect(page.locator("main form")).toHaveCount(0);
+
+  const form = page.locator("#devis");
+  await form.getByRole("textbox", { name: "Nom de la boutique" }).fill("Boutique Essai");
+  await form.getByRole("textbox", { name: "Téléphone" }).fill("+216 20 000 000");
+  await form.getByRole("textbox", { name: "E-mail" }).fill("boutique@example.com");
+  await form.getByRole("combobox", { name: "Colis par mois" }).selectOption("from50to200");
+  await tickCaptcha(page);
+  await form.getByRole("button", { name: "Recevoir ma proposition" }).click();
+  await expect(form.getByText("Votre demande est enregistrée.")).toBeVisible();
+  await expect(form.locator("form")).toHaveCount(0);
 });
 
 // ── Help, legal, services ─────────────────────────────────────────────────────────────────────

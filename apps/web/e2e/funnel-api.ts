@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import { MORNING } from "./helpers";
+import fixture from "./outlines-fixture.json" with { type: "json" };
 import { uuid } from "./contract-fixtures";
 
 /**
@@ -170,6 +171,47 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   ...over,
 });
 
+type Outlines = components["schemas"]["ZoneOutlines"];
+
+/** The id of a zone of outlines-fixture.json; Bab Bhar and La Marsa keep those of the catalog. */
+const mapId = (name: string, index: number) =>
+  name === "Bab Bhar" ? ZONES.tunis : name === "La Marsa" ? ZONES.marsa : uuid(400 + index);
+
+type FixtureZone = [string, string, string, keyof typeof fixture.governorates, number[][][][]];
+
+/**
+ * FE-10: the 48 délégations of the Grand Tunis, outlines simplified from
+ * infra/data/zones/delegations.geojson (© OpenStreetMap contributors, ODbL).
+ */
+export const mapOutlines = (): Outlines => ({
+  items: (fixture.zones as unknown as FixtureZone[]).map(
+    ([name, name_ar, name_en, governorate, outline], index) => ({
+      id: mapId(name, index),
+      name,
+      name_ar,
+      name_en,
+      governorate,
+      governorate_ar: fixture.governorates[governorate][0]!,
+      governorate_en: fixture.governorates[governorate][1]!,
+      outline,
+    }),
+  ),
+});
+
+/** The catalog of the same délégations. */
+export const mapCatalog = (): Catalog =>
+  catalog({
+    zones: mapOutlines().items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      name_ar: item.name_ar,
+      name_en: item.name_en,
+      governorate: item.governorate,
+      governorate_ar: item.governorate_ar,
+      governorate_en: item.governorate_en,
+    })),
+  });
+
 export type QuoteOptions = {
   id?: string;
   total?: number;
@@ -263,6 +305,7 @@ export const zoneCheck = (zoneId: string): ZoneCheck =>
 /** The default answer to a funnel call, or null when `key` is another route. */
 export function funnelReply(key: string, body: unknown): { status: number; body: unknown } | null {
   if (key === "GET /v1/services") return { status: 200, body: catalog() };
+  if (key === "GET /v1/zone-outlines") return { status: 200, body: mapOutlines() };
   if (key === "GET /v1/me/balance")
     return { status: 200, body: { return_balance_millimes: 0, amount_due_millimes: 0 } };
   if (key === "POST /v1/zone-checks")

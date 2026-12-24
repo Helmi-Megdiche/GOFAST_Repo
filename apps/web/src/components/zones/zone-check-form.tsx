@@ -11,14 +11,14 @@ import { checkZone } from "@/lib/data/zones";
 import { type ZoneResult } from "@fastgo/domain";
 import { zoneFormSchema, type ZoneFormValues } from "@/lib/forms/schemas";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
-import { ApiZoneCheckForm } from "./api-zone-check-form";
+import { ApiZoneCheck } from "./api-zone-check-form";
 import { InZone, OutOfZoneAnswer } from "./zone-answers";
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "done"; result: ZoneResult };
 
 /** Zone check (FE-04). On the API the délégation is picked (GH-164). */
 export function ZoneCheckForm() {
-  return usesApi("pricing") ? <ApiZoneCheckForm /> : <TextZoneCheckForm />;
+  return usesApi("pricing") ? <ApiZoneCheck /> : <TextZoneCheckForm />;
 }
 
 /** The mock: in zone, out of zone, or an address we do not recognise. */

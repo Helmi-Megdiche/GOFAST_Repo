@@ -308,7 +308,8 @@ export function ApiServiceForm({
   }
 
   const all = Object.values(answers);
-  const unpriced = failed || all.some((answer) => answer.status === "unavailable");
+  const limited = all.some((answer) => answer.status === "limited");
+  const unpriced = limited || failed || all.some((answer) => answer.status === "unavailable");
   const tooBig = all.some((answer) => answer.status === "parcelsRefused");
   // R207: every surcharge of the chosen quote, each with its own amount; nothing when it has none.
   const chosen = quoteMatches(draft) ? draft.quote : null;
@@ -381,7 +382,7 @@ export function ApiServiceForm({
       {unpriced ? (
         <Alert tone="error">
           <div className="flex flex-col items-start gap-2">
-            <span>{t("quoteFailed")}</span>
+            <span>{limited ? apiErrors("TOO_MANY_ATTEMPTS") : t("quoteFailed")}</span>
             <Button variant="secondary" size="sm" onClick={retry}>
               {t("retry")}
             </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import type { ServiceCode } from "@fastgo/domain";
 import { Alert, Button, Card, Field } from "@fastgo/ui";
@@ -17,22 +17,33 @@ const ORDER: ServiceCode[] = ["express", "standard", "scheduled"];
  * The zone check on the API (GH-164): a délégation from the catalog and nothing else, since the
  * check uses nothing else. The answer shown is always the one of the délégation selected.
  */
-export function ApiZoneCheckForm() {
+export function ApiZoneCheckForm({
+  catalog,
+  failed,
+  reload,
+  zoneId,
+  onPick,
+}: Pick<ReturnType<typeof useCatalog>, "catalog" | "failed" | "reload"> & {
+  /** The picked délégation, shared with the map of the zones page (FE-10). */
+  zoneId: string;
+  onPick: (zoneId: string) => void;
+}) {
   const t = useTranslations("zones");
   const a = useTranslations("order.address");
   const s = useTranslations("order.service");
   const apiError = useTranslations("apiErrors");
-  const { catalog, failed, reload } = useCatalog();
-  const [zoneId, setZoneId] = useState("");
   const [missing, setMissing] = useState(false);
   const [checking, setChecking] = useState(false);
   const [answer, setAnswer] = useState<ZoneAnswer | null>(null);
   // A new pick or a new check makes an answer still on its way worthless.
   const round = useRef(0);
-
-  function pick(next: string) {
+  useEffect(() => {
     round.current += 1;
-    setZoneId(next);
+  }, [zoneId]);
+  // The answer shown goes as soon as the pick changes, wherever it was made.
+  const [shownFor, setShownFor] = useState(zoneId);
+  if (shownFor !== zoneId) {
+    setShownFor(zoneId);
     setMissing(false);
     setChecking(false);
     setAnswer(null);
@@ -76,7 +87,7 @@ export function ApiZoneCheckForm() {
               <DelegationSelect
                 zones={catalog?.zones ?? []}
                 value={catalog ? zoneId : ""}
-                onChange={(event) => pick(event.target.value)}
+                onChange={(event) => onPick(event.target.value)}
               />
             </Field>
             <Button type="submit" fullWidth aria-disabled={checking || undefined}>
@@ -100,4 +111,11 @@ export function ApiZoneCheckForm() {
       </div>
     </Card>
   );
+}
+
+/** The check on its own (a city page): the pick is its own. */
+export function ApiZoneCheck() {
+  const catalog = useCatalog();
+  const [zoneId, setZoneId] = useState("");
+  return <ApiZoneCheckForm {...catalog} zoneId={zoneId} onPick={setZoneId} />;
 }

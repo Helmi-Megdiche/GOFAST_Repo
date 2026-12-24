@@ -17,10 +17,16 @@ const OWN_PROFILE = new Set([
 ]);
 
 /**
- * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard
+ * The public pricing routes (issue #10, FE-10). A public route never reaches the owner check (the guard
  * skips it), but each is listed so a staff session that calls one is never answered 404 by mistake.
  */
-const PRICING = new Set(["listServices", "createZoneCheck", "createQuote", "getQuote"]);
+const PRICING = new Set([
+  "listServices",
+  "listZoneOutlines",
+  "createZoneCheck",
+  "createQuote",
+  "getQuote",
+]);
 
 /**
  * The order routes of GH-22. The check is the RLS: a read goes through the actor's own login, so an owner sees only their own
