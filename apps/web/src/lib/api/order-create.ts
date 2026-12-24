@@ -35,6 +35,7 @@ export function toOrderCreate(request: OrderRequest, phoneCheckId?: string): Ord
       instructions: recipient.instructions,
       sms_locale: recipient.smsLanguage,
       save: recipient.save,
+      ...(recipient.savePin === false ? { save_pin: false } : {}),
     },
     parcel: {
       type: parcel.type,

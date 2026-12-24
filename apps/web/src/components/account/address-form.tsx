@@ -61,7 +61,12 @@ export function AddressForm({
   const [suggested, setSuggested] = useState(false);
   const suggestion = useSuggestionPick(
     values.text,
-    (text) => setValues((current) => ({ ...current, text })),
+    (text) => {
+      setValues((current) => ({ ...current, text }));
+      setPin(null);
+      setPinText(undefined);
+      setSuggested(false);
+    },
     ({ text, pin: at }, hasMap) => {
       setValues((current) => ({ ...current, text }));
       // With no map no pin: never one the customer cannot see; an earlier one was for elsewhere.
@@ -70,6 +75,7 @@ export function AddressForm({
       setSuggested(hasMap);
     },
   );
+  const toCheck = pin != null && pinText !== undefined && pinText !== values.text.trim();
   const [errors, setErrors] = useState<{ label?: string; text?: string }>({});
   const [failed, setFailed] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -89,7 +95,8 @@ export function AddressForm({
     if (next.label) return labelRef.current?.focus();
     if (next.text) return textRef.current?.focus();
     setBusy(true);
-    const outcome = await onSave(withMap ? { ...values, pin } : values);
+    // A pin of another street is not kept: used later, nothing would say to check it (R209).
+    const outcome = await onSave(withMap ? { ...values, pin: toCheck ? null : pin } : values);
     // "ok" and "gone" close the form (it unmounts); the other answers keep it, filled (R202 spirit).
     if (outcome.status === "ok" || outcome.status === "gone") return;
     // "auth": the page is leaving for sign-in; the form stays as it is and shows nothing new.
@@ -137,7 +144,7 @@ export function AddressForm({
               value={values.text}
               autoComplete="street-address"
               hasMap={suggestion.hasMap}
-              onType={(text) => setValues({ ...values, text })}
+              onType={(text) => setValues((current) => ({ ...current, text }))}
               onPick={suggestion.pick}
               onBlur={() => {
                 if (pin && !pinText) setPinText(values.text.trim() || undefined);
@@ -163,7 +170,7 @@ export function AddressForm({
         {withMap ? (
           <PinMap
             label={t("text")}
-            toCheck={pin != null && pinText !== undefined && pinText !== values.text.trim()}
+            toCheck={toCheck}
             zoneId={undefined}
             pin={pin}
             suggested={suggested}

@@ -34,8 +34,7 @@ export type TeamMember = {
 
 export type TeamInvite = { name: string; phone: string; email: string | null; role: TeamRole };
 
-/** A pickup point has the fields of a saved address: a label, the text, a landmark. No zone (R201). */
-/** As a saved address, without the pin: the contract has none for a pickup point. */
+/** A pickup point is a saved address without a pin (the contract has none here). No zone (R201). */
 export type PickupPoint = Omit<SavedAddress, "pin">;
 export type PickupPointInput = Omit<PickupPoint, "id">;
 

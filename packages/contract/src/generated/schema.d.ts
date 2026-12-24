@@ -6874,6 +6874,8 @@ export interface components {
              * @default false
              */
             save: boolean;
+            /** @description With `save`: whether the saved recipient keeps the pin of `address`; omitted, it does. False when the text changed after the pin was placed: used later, nothing would say to check it (R209). The order keeps its pin either way. */
+            save_pin?: boolean;
             /** @description R903. The language of the SMS sent to the recipient. */
             sms_locale?: components["schemas"]["Locale"];
         };

@@ -472,7 +472,7 @@ export class OrdersRepo implements OrdersPort {
       const copy = await tx.execute(
         sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""},
-                      ${pointOf(body.recipient.address.pin)})
+                      ${pointOf(body.recipient.save_pin === false ? null : body.recipient.address.pin)})
               returning id`,
       );
       await tx.execute(

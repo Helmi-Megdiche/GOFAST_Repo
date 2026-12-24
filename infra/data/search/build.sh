@@ -25,7 +25,7 @@ done_=0
 # Containers write as other users, so a container removes too. Only the folders this script makes can be named.
 remove() {
   case "$1" in
-    .build.?* | db-?*) docker run --rm -v "$OUT:/out" "$JRE" rm -rf -- "/out/$1" ;;
+    .build.?* | db-[0-9]*) docker run --rm -v "$OUT:/out" "$JRE" rm -rf -- "/out/$1" ;;
     *) echo "not removing '$1'"; return 1 ;;
   esac
 }
@@ -79,15 +79,11 @@ java_run "$JRE" sh -c 'java -Xmx2g -jar /out/photon.jar import -import-file "/ou
   >"/out/$1/import.log" 2>&1 || { tail -30 "/out/$1/import.log"; exit 1; }
   test -d "/out/$2/photon_data" && chown -R "$3" "/out/$2"' sh "$(basename "$work")" "$db" "$OWNER"
 
-# In one step: `current` points at the old data or at the new, never at half of one. The running server keeps the old folder until its
-# restart, so that one stays; older ones go.
-previous="$(readlink "$OUT/current" || true)"
+# In one step: `current` points at the old data or at the new, never at half of one. Older folders stay: the running server uses its
+# own until its restart, and this script cannot know which one that is.
 ln -s "$db" "$work/current"
 mv -T "$work/current" "$OUT/current"
 done_=1
-for dir in "$OUT"/db-*; do
-  name="$(basename "$dir")"
-  if [ "$name" != "$db" ] && [ "$name" != "$previous" ]; then remove "$name"; fi
-done
 echo "done: $OUT/current -> $db. Restart the service to use it: docker compose ... restart search"
+echo "After the restart, the older db-<date> folders can be removed by hand."
 du -sh "$OUT/$db"

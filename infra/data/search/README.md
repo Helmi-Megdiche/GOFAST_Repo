@@ -34,8 +34,8 @@ On a laptop: `bash infra/data/search/build.sh infra/compose/search`, then `COMPO
 ## Refresh
 
 Once a month, run the same command, then restart the service: `docker compose ... restart search`. The script builds into a new folder
-`db-<date>` and moves the link `current` to it in one step; the running server keeps its old folder until the restart. The folder of the build
-before is kept, older ones are removed.
+`db-<date>` and moves the link `current` to it in one step; the running server keeps its old folder until the restart. Older folders
+stay (about 50 MB each): remove them by hand after the restart.
 
 The data folder is writable by the service (user 10001): the OpenSearch inside Photon writes its locks and state there. The rest of the
 container is read-only.

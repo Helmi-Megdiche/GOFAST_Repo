@@ -403,6 +403,10 @@ test("CMD-02 C08: an address is saved with its pin, and a changed street asks to
   expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
   await shot(page, "api-c08-pin-fr-360");
   expect(await axe(page), "axe violations").toEqual([]);
+  // Moved by the customer, the pin is this street's again; one still to check is not saved (R209).
+  await marker(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(main(page).getByTestId("pin-placed")).not.toContainText("L'adresse a changé");
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => api.bodies("POST /v1/me/addresses")).toHaveLength(1);
   const body = api.bodies("POST /v1/me/addresses")[0] as { pin: Pin; text: string };

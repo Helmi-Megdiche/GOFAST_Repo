@@ -36,6 +36,10 @@ describe("CMD-02: what is asked", () => {
     expect(asks("rue de Marseille", [])).toEqual([{ q: "rue de Marseille" }]);
   });
 
+  it.each(["???", "(((", "12 / 3"])("asks nothing for %s", (typed) => {
+    expect(asks(typed, ZONES)).toEqual([]);
+  });
+
   it("asks the street in the box of a named délégation, then anywhere", () => {
     expect(asks("12 rue des Roses, La Marsa", ZONES)).toEqual([
       { q: "12 rue des Roses, La Marsa" },
@@ -63,7 +67,14 @@ describe("CMD-02: what the field becomes", () => {
     ["rue de mars", "Rue de Marseille", "Rue de Marseille"],
     ["12 rue de mars", "Rue de Marseille", "12 Rue de Marseille"],
     ["12 bis rue de mars", "Rue de Marseille", "12 bis Rue de Marseille"],
-    ["12 rue de Marseille, 3e étage", "Rue de Marseille", "12 rue de Marseille, 3e étage"],
+    ["12 rue de Marseille, 3e étage", "Rue de Marseille", "12 Rue de Marseille, 3e étage"],
+    ["12 rue du lac, imm B, 3e étage", "Rue du Lac Toba", "12 Rue du Lac Toba, imm B, 3e étage"],
+    ["av bourg", "Avenue Habib Bourguiba", "Avenue Habib Bourguiba"],
+    ["7 bd. du 9 avr, bloc C", "Boulevard du 9 Avril", "7 Boulevard du 9 Avril, bloc C"],
+    ["12 rue de marse, tunis", "Rue de Marseille", "12 Rue de Marseille, tunis"],
+    ["rue X (face à la poste)", "Rue Y", "Rue Y (face à la poste)"],
+    ["شارع باريس 40", "شارع باريس", "شارع باريس 40"],
+    ["menzah 6", "El Menzah 6", "El Menzah 6"],
   ])("CMD-02: %s", (typed, name, text) => {
     expect(pickedText(typed, name)).toBe(text);
   });

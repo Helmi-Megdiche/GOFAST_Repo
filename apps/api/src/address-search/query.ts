@@ -47,8 +47,8 @@ const SHORT: [RegExp, string][] = [
 
 const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
 
-/** The street (or the quarter, or the place) in a typed address, without door number, building and directions. */
-export function mainPart(text: string): string {
+/** The street part of a typed address, letter for letter as typed (single spaces). */
+function typedPart(text: string): string {
   const parts = text
     .replace(/\([^)]*\)?/gu, ",")
     .split(/[,،;\n]|\s[-–/]\s/u)
@@ -58,10 +58,14 @@ export function mainPart(text: string): string {
   const at = WAY.exec(`${part} `);
   let main = at ? part.slice(at.index).replace(/^[\s\d]+/u, "") : part;
   main = clean(main.replace(DOOR, "")) || main;
-  for (const [short, long] of SHORT) main = main.replace(short, long);
   // "شارع X 32" and "rue X 12": a door number. "Rue 8603" and "El Menzah 6" keep theirs.
   if (at && words(main.replace(/\d+$/u, "")).length > 0) main = main.replace(/\s+\d{1,3}$/u, "");
   return main;
+}
+
+/** The street (or the quarter, or the place) in a typed address, without door number, building and directions. */
+export function mainPart(text: string): string {
+  return SHORT.reduce((main, [short, long]) => main.replace(short, long), typedPart(text));
 }
 
 /** The délégation a text names, the longest name first. */
@@ -105,6 +109,7 @@ const servedBox = (zones: SearchZone[]): SearchZone["box"] => ({
 /** At most three questions: the text as typed, its street in the named délégation (else in the served area), its street anywhere. */
 export function asks(text: string, zones: SearchZone[]): Ask[] {
   const typed = clean(text);
+  if (!/\p{L}{2}/u.test(fold(typed))) return [];
   const main = mainPart(text);
   const zone = namedZone(text, zones);
   const list: Ask[] = [{ q: typed }];
@@ -140,13 +145,11 @@ export function rank<C extends Candidate>(text: string, zones: SearchZone[], lis
     .map(({ candidate }) => candidate);
 }
 
-/** What the field becomes: the text as typed when it says more than a street, else the place with the door number. */
+/** What the field becomes: the place instead of the typed street; the door number, building and directions stay as typed. */
 export function pickedText(typed: string, name: string): string {
   const text = clean(typed);
-  const main = mainPart(text);
-  const rest = fold(text).replace(fold(main), " ").trim();
-  if (rest && !/^\d{1,4}( (bis|ter|[a-d]))?$/u.test(rest)) return text;
-  if (!rest) return name;
-  const number = clean(text).match(/^\s*(\d{1,4}(?:\s*(?:bis|ter|[a-d])\b)?)/iu)?.[1];
-  return number ? `${number} ${name}` : `${name} ${rest}`;
+  const part = typedPart(text);
+  const at = part ? text.indexOf(part) : -1;
+  if (at < 0) return name;
+  return clean(`${text.slice(0, at)}${name}${text.slice(at + part.length)}`);
 }

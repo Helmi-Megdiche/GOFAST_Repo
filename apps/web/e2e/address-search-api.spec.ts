@@ -253,6 +253,27 @@ test("CMD-02 R209 W11: a pick made before the map answers waits for it", async (
   expect((await stored(page)).pin).toBeNull();
 });
 
+test("CMD-02 R209 W11: a pick made before the map answers takes the earlier pin and délégation away", async ({
+  page,
+}) => {
+  await setup(page);
+  await start(page);
+  await field(page).fill("rue de Rome");
+  await options(page).nth(0).click();
+  await expect(delegation(page)).toHaveValue(ZONES.tunis);
+  // The tile file never answers.
+  await page.route("**/tiles/tunisia.pmtiles", () => {});
+  await page.reload();
+  await expect(field(page)).toHaveValue(FOUND.suggestions[0]!.text);
+  await field(page).fill("nahj roma");
+  await options(page).nth(1).click();
+  await expect(delegation(page)).toHaveValue("");
+  expect(await stored(page)).toMatchObject({ text: FOUND.suggestions[1]!.text, pin: null });
+  // After 4 s the place counts as without a map: its délégation, no pin.
+  await expect(delegation(page)).toHaveValue(ZONES.marsa, { timeout: 8_000 });
+  expect((await stored(page)).pin).toBeNull();
+});
+
 for (const [name, answer] of [
   ["off", reply({ available: false, suggestions: [] })],
   ["500", reply(apiError(500, [], "INTERNAL_ERROR"), 500)],
@@ -340,6 +361,16 @@ test("CMD-02 C08: the address book has the same search", async ({ page }) => {
   await expect(line(page)).toHaveText(DOOR);
   expect(api.searches).toEqual(["rue de Rome"]);
   expect(api.unexpected).toEqual([]);
+
+  // R209: another street typed after the pin is saved without it.
+  await street.fill("99 avenue de Carthage");
+  await expect(line(page)).toContainText("L'adresse a changé");
+  await textbox(page, "Nom de l'adresse").fill("Bureau");
+  const saved = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/v1/me/addresses"),
+  );
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  expect((await saved).postDataJSON()).toMatchObject({ text: "99 avenue de Carthage", pin: null });
 });
 
 test("CMD-02 W11 ar: the open list reads right to left and passes axe", async ({ page }) => {

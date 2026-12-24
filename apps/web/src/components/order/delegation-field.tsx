@@ -110,6 +110,8 @@ export function useDelegationAddress(value: AddressDraft, onChange: (next: Addre
     pick,
     /** CMD-02: the pin placed, moved or removed (null). */
     place,
+    /** CMD-02: a suggestion picked before the map is known: what was located was another place. */
+    hold: (text: string) => locate(withDelegation({ ...latest.current, text }, "")),
     /** CMD-02: a picked suggestion; with no map its délégation, never an unseen pin. */
     suggest: ({ text, pin, zoneId }: AddressSuggestion, hasMap: boolean) =>
       locate(
@@ -152,10 +154,10 @@ export function DelegationAddressField({
   const s = useTranslations("order.service");
   const message = useErrorMessage();
   const apiError = useTranslations("apiErrors");
-  const { catalog, failed, reload, pick, place, suggest, status, checkFailed, retryCheck } =
+  const { catalog, failed, reload, pick, place, hold, suggest, status, checkFailed, retryCheck } =
     useDelegationAddress(value, onChange);
   const fill = (text: string) => onChange(typedAddress(value, text));
-  const suggestion = useSuggestionPick(value.text, fill, suggest);
+  const suggestion = useSuggestionPick(value.text, hold, suggest);
 
   // A street typed after its pin and not left before a reload is still the pin's street.
   useEffect(() => {

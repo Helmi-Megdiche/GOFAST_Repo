@@ -305,6 +305,15 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
         )
       ).rows[0].n,
     ).toBe(1);
+    // CMD-02 R209: the text changed after the pin, the saved copy has none
+    const again = orderBody(await newQuote(), who);
+    const other = await place(who, {
+      ...again,
+      recipient: { ...again.recipient, name: "Autre Test", save: true, save_pin: false },
+    });
+    expect(other.statusCode).toBe(201);
+    const book = (await call("GET", "/v1/me/recipients", { cookie: who.cookie })).json();
+    expect(book.find((row: { name: string }) => row.name === "Autre Test").pin).toBeNull();
   });
 });
 

@@ -115,7 +115,7 @@ describe("CMD-02: the address search", () => {
     expect(suggestions[0]).toEqual({
       name: "Rue Secrete",
       area: "Sidi Daoud, La Marsa",
-      text: "12 rue Secrete, La Marsa",
+      text: "12 Rue Secrete, La Marsa",
       pin: { x: 10, y: 36 },
       zone_id: "marsa",
     });
