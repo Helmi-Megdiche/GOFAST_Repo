@@ -21,7 +21,7 @@ export function useLoader<T>(
 ): {
   state: Loaded<T>;
   reload: () => void;
-  refresh: (keep: (data: T) => boolean) => Promise<boolean>;
+  refresh: () => Promise<boolean>;
 } {
   const session = useSession();
   const locale = useLocale();
@@ -59,12 +59,11 @@ export function useLoader<T>(
   }, [id, session]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // Asks again behind what is shown: a failure, or an answer `keep` refuses, changes nothing. False: it failed.
-  const refresh = async (keep: (data: T) => boolean): Promise<boolean> => {
+  // Asks again behind what is shown: a failure changes nothing, and answers false.
+  const refresh = async (): Promise<boolean> => {
     if (!session) return true;
     return load(session).then(
       (data) => {
-        if (!keep(data)) return true;
         setStored((now) =>
           now?.id === id ? { id, scope, result: { status: "ready", data } } : now,
         );

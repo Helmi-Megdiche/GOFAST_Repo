@@ -81,7 +81,7 @@ export function OrderDetailView({ code, space }: { code: string; space: OrderSpa
       space={space}
       onChanged={reload}
       // SUI-06: quiet, so a failed read takes nothing off the screen.
-      onDeliveryOver={() => refresh((data) => data.status === "found")}
+      onDeliveryOver={refresh}
     />
   );
 }

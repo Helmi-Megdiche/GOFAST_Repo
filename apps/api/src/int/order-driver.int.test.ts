@@ -303,7 +303,7 @@ describe("SUI-06 during the delivery only", () => {
 });
 
 describe("SUI-06 which point, name and destination", () => {
-  it("SUI-06 a driver with two deliveries: no point for one customer while stopped at the other's, nor until a point taken after", async () => {
+  it("SUI-06 a driver with two deliveries: no point for one customer while stopped at the other's, nor until a point taken over 2 minutes after", async () => {
     const x = await onTheWay();
     const other = await setup({ driver: x.d });
     await accept(x.d, other.mission);
@@ -322,7 +322,10 @@ describe("SUI-06 which point, name and destination", () => {
       env.iso(),
     ]);
     expect(await both(other)).toMatchObject({ position: null });
-    env.clock.now += 1000;
+    env.clock.now += 120_000;
+    await send(x.d, { lat: 36.82 });
+    expect(await both(other)).toMatchObject({ position: null });
+    env.clock.now += 1;
     const left = await send(x.d, { lat: 36.84 });
     expect(await both(other)).toMatchObject({ position: left });
   });

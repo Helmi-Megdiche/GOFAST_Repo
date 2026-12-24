@@ -813,8 +813,8 @@ DeliveryDriver:
     position:
       description: >-
         The latest point of the driver on duty, taken since this departure. Null when there is none, when it is older than the delay after which
-        dispatch calls a driver lost (`driver_presence_seconds`), or when it is less precise than 1 km, and while the driver is
-        stopped at another customer's (until a point taken after that stop). All PROVISIONAL, the cahier is silent.
+        dispatch calls a driver lost (`driver_presence_seconds`), or when it is less precise than 1 km, and from the driver's
+        "arrived" at another customer's until a point taken more than 2 minutes after that mission ended. All PROVISIONAL, the cahier is silent.
       oneOf: [{ $ref: "#/DeliveryDriverPosition" }, { type: "null" }]
     destination:
       description: The pin of the delivery address of the order, null when it has none. Never the position the recipient shared for the driver.

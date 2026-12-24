@@ -111,6 +111,19 @@ describe("SUI-06 watchDriver", () => {
     w.stop();
   });
 
+  it("SUI-06 drops the position on time though the clock is set back meanwhile", async () => {
+    let calls = 0;
+    const w = start(async () => {
+      if (calls++ > 0) throw new Error("cut");
+      return on();
+    });
+    await pass(60_000);
+    vi.setSystemTime(Date.now() - 60_000);
+    await pass(240_000);
+    expect(w.last()!.position).toBeNull();
+    w.stop();
+  });
+
   it.each([-26 * 86_400_000, 360_000])(
     "SUI-06 shows a fresh answer once, whatever this device's clock says (%i ms off)",
     async (skew) => {

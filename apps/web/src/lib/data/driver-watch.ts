@@ -39,8 +39,8 @@ export function watchDriver({
   let next: ReturnType<typeof setTimeout> | undefined;
   let stale: ReturnType<typeof setTimeout> | undefined;
 
-  const dropOld = () => {
-    if (!last?.view.position || Date.now() - last.at < DRIVER_ANSWER_MAX_AGE_MS) return;
+  const drop = () => {
+    if (!last?.view.position) return;
     last = { ...last, view: { ...last.view, position: null } };
     publish(last.view);
   };
@@ -55,7 +55,7 @@ export function watchDriver({
     last = { view, at: Date.now() };
     publish(view);
     clearTimeout(stale);
-    if (view.position) stale = setTimeout(dropOld, DRIVER_ANSWER_MAX_AGE_MS);
+    if (view.position) stale = setTimeout(drop, DRIVER_ANSWER_MAX_AGE_MS);
   };
 
   const turn = async () => {
@@ -76,7 +76,7 @@ export function watchDriver({
   const onVisibility = () => {
     if (doc.visibilityState === "hidden") return;
     // A hidden tab's timers run late: what is too old goes before the new answer comes.
-    dropOld();
+    if (last && Date.now() - last.at >= DRIVER_ANSWER_MAX_AGE_MS) drop();
     void turn();
   };
   doc.addEventListener("visibilitychange", onVisibility);

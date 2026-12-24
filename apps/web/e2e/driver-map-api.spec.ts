@@ -401,6 +401,17 @@ test("SUI-06 D1 a link that dies stops the reads and shows the dead link page", 
   expect(state.driverReads).toBe(asked);
 });
 
+test("SUI-06 C03 an order that is not there any more shows as not found", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto(PAGES.C03("fr"));
+  await drawn(page);
+  state.driver = 404;
+  state.pageRead = 404;
+  await nextRead(page, state);
+  await expect(map(page)).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("2 rue B");
+});
+
 test("SUI-06 the merchant space shows the same driver", async ({ page }) => {
   const state = await setup(page, { kind: "merchant" });
   await page.goto(`/fr/pro/commandes/${CODE}`);

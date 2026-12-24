@@ -5710,7 +5710,7 @@ export interface components {
             destination: components["schemas"]["DeliveryPoint"] | null;
             /** @description The driver's first name (mockups C03 and D1). Null also when the driver's account is closed. */
             first_name: string | null;
-            /** @description The latest point of the driver on duty, taken since this departure. Null when there is none, when it is older than the delay after which dispatch calls a driver lost (`driver_presence_seconds`), or when it is less precise than 1 km, and while the driver is stopped at another customer's (until a point taken after that stop). All PROVISIONAL, the cahier is silent. */
+            /** @description The latest point of the driver on duty, taken since this departure. Null when there is none, when it is older than the delay after which dispatch calls a driver lost (`driver_presence_seconds`), or when it is less precise than 1 km, and from the driver's "arrived" at another customer's until a point taken more than 2 minutes after that mission ended. All PROVISIONAL, the cahier is silent. */
             position: components["schemas"]["DeliveryDriverPosition"] | null;
             /** @enum {string} */
             state: "onTheWay" | "none";
