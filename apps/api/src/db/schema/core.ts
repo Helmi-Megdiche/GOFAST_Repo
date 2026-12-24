@@ -1,5 +1,6 @@
 import { getTableColumns, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   customType,
@@ -661,6 +662,7 @@ export const documents = core.table("documents", {
   accountId: uuid("account_id").references(() => accounts.id),
   driverId: uuid("driver_id").references(() => accounts.id),
   vehicleId: uuid("vehicle_id").references(() => vehicles.id),
+  expenseId: uuid("expense_id").references((): AnyPgColumn => fleetExpenses.id),
   fileId: uuid("file_id")
     .notNull()
     .unique()
@@ -858,4 +860,72 @@ export const pushSubscriptions = core.table("push_subscriptions", {
   auth: text("auth").notNull(),
   createdAt: createdAt(),
   refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
+});
+
+/** GES-07 (0145): the typed mileage readings. The four tables of the fleet are read and written by the definers only. */
+export const vehicleMileage = core.table("vehicle_mileage", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  vehicleId: uuid("vehicle_id")
+    .notNull()
+    .references(() => vehicles.id),
+  readOn: date("read_on").notNull(),
+  km: integer("km").notNull(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
+});
+
+export const vehicleMaintenance = core.table("vehicle_maintenance", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  vehicleId: uuid("vehicle_id")
+    .notNull()
+    .references(() => vehicles.id),
+  work: text("work").notNull(),
+  dueOn: date("due_on"),
+  dueKm: integer("due_km"),
+  doneOn: date("done_on"),
+  doneKm: integer("done_km"),
+  note: text("note"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
+});
+
+export const equipment = core.table("equipment", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  reference: text("reference"),
+  driverId: uuid("driver_id").references(() => accounts.id),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id),
+  condition: text("condition").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+});
+
+export const fleetExpenses = pgSchema("gestion").table("fleet_expenses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  category: text("category").notNull(),
+  amountMillimes: millimes("amount_millimes").notNull(),
+  spentOn: date("spent_on").notNull(),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id),
+  paymentMethod: text("payment_method").notNull(),
+  fuelMl: integer("fuel_ml"),
+  mileageKm: integer("mileage_km"),
+  supplier: text("supplier"),
+  note: text("note"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
 });
