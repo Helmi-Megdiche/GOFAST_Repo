@@ -280,6 +280,24 @@ describe("refreshPush", () => {
     }
   });
 
+  it("leaves them on after a turn off then on that came while it was saving", async () => {
+    const log: string[] = [];
+    const f = fake({ permission: "granted", existing: fakeSubscription(log) });
+    let first = true;
+    const port = {
+      ...f.port,
+      save: async () => {
+        if (!first) return;
+        first = false;
+        await disablePush(f.browser, f.port);
+        expect(await enablePush(f.browser, port, KEY, alive)).toBe("on");
+      },
+    };
+    await refreshPush(f.browser, port, alive);
+    // the turn off's own, and no other
+    expect(log).toEqual(["unsubscribe:old"]);
+  });
+
   it("undoes a new subscription when the turn off came while the browser was making it", async () => {
     const log: string[] = [];
     const f = fake({ permission: "granted", existing: fakeSubscription(log, OTHER.buffer) });

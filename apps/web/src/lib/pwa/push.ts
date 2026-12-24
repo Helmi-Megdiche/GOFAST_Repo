@@ -108,6 +108,8 @@ function send(port: PushPort, subscription: Subscription): Promise<void> {
 
 /** Moves at each turn off, so a refresh that was running never turns them on again. */
 let turnOffs = 0;
+/** The last choice made here was a turn off: a turn on after it stands. */
+let off = false;
 
 /**
  * Call it straight from the click: an iPhone needs the gesture, so requestPermission is the first
@@ -119,6 +121,7 @@ export async function enablePush(
   publicKey: string,
   alive: () => boolean,
 ): Promise<"on" | "idle" | "blocked" | "failed"> {
+  off = false;
   try {
     const permission = await browser.notification!.requestPermission();
     if (permission !== "granted") return permission === "denied" ? "blocked" : "idle";
@@ -145,6 +148,7 @@ export async function disablePush(
   port: PushPort,
 ): Promise<"idle" | "failed"> {
   turnOffs += 1;
+  off = true;
   try {
     const subscription = await current(browser);
     if (!subscription) return "idle";
@@ -182,7 +186,7 @@ export async function refreshPush(
   } catch {
     // Best effort: the SMS stays the channel.
   }
-  if (!wanted()) await subscription?.unsubscribe().catch(() => false);
+  if (!alive() || (off && !wanted())) await subscription?.unsubscribe().catch(() => false);
 }
 
 /** C01: invite only where activating can work and was not refused or postponed. */
