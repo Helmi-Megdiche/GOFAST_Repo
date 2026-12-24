@@ -40,7 +40,7 @@ import { RoundEditor, type Prefill } from "./round-editor";
 import { RoundStops } from "./round-stops";
 import { useAddressFilters } from "../use-address-filters";
 
-type Notice = { tone: "success" | "error"; text: string };
+type Notice = { tone: "success" | "warning" | "error"; text: string };
 type Editing = { round: Round | null; prefill?: Prefill; added?: EditorStop[]; left?: number };
 const LIVE = ["order.status", "mission.status"] as const;
 
@@ -267,8 +267,18 @@ export function RoundsScreen() {
                   reload();
                   go({ day: current().day, round: null });
                 }}
-                onGiven={(name) => {
-                  setNotice({ tone: "success", text: t("result.given", { name }) });
+                onGiven={(name, waiting) => {
+                  setNotice(
+                    waiting === 0
+                      ? { tone: "success", text: t("result.given", { name }) }
+                      : {
+                          tone: "warning",
+                          text:
+                            waiting === null
+                              ? t("result.givenUnread", { name })
+                              : t("result.givenStillWaiting", { name, count: waiting }),
+                        },
+                  );
                   reload();
                 }}
                 attempts={attempts}
@@ -333,7 +343,8 @@ function Detail({
   onNotice: (notice: Notice | null) => void;
   onStale: (refusal: RoundRefusal) => void;
   onRemoved: () => void;
-  onGiven: (name: string) => void;
+  /** `waiting`: stops the give did not cover, counted after a re-sent give only; null when they could not be read. */
+  onGiven: (name: string, waiting: number | null) => void;
 }) {
   const t = useTranslations("backoffice.rounds");
   const d = useTranslations("backoffice.rounds.detail");
@@ -362,6 +373,18 @@ function Detail({
   const early = tunisDay(round.start_at) > todayTunis();
   const given = round.stops.some((s) => s.state !== "waiting" && s.state !== "gone");
   const write = canAct && round.editable;
+
+  // #537: a re-sent give replays the first success, which does not cover a stop added since: the round is read again.
+  const afterGive = async (name: string, resent: boolean) => {
+    let left: number | null = 0;
+    if (resent) {
+      const read = await fetchRound(client, round.id);
+      // RV-35: no count from the copy on screen, which is older than the give.
+      left =
+        read.status === "ok" ? read.item.stops.filter((s) => s.state === "waiting").length : null;
+    }
+    onGiven(`\u2068${name}\u2069`, left);
+  };
 
   const remove = async () => {
     setBusy(true);
@@ -427,9 +450,9 @@ function Detail({
         open={giving}
         attempts={attempts}
         onClose={() => setGiving(false)}
-        onGiven={(driver) => {
+        onGiven={(driver, resent) => {
           setGiving(false);
-          onGiven(`\u2068${driver.name}\u2069`);
+          void afterGive(driver.name, resent);
         }}
         onStale={(refusal) => {
           setGiving(false);

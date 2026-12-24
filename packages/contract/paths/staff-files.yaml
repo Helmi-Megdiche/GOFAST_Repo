@@ -15,7 +15,8 @@ get:
     - name: q
       in: query
       description: >-
-        Keeps the files whose `full_name` contains this text, letter case ignored. Trimmed; only spaces is no filter.
+        Keeps the files whose `full_name` contains this text. Letter case, accents, Arabic vowel marks and a hamza carried by a letter are ignored. Trimmed; only
+        spaces is no filter, and a text of marks alone finds nothing.
       schema: { type: string, minLength: 1, maxLength: 100 }
     - name: present
       in: query

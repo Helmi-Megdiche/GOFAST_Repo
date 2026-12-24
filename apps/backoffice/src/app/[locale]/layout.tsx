@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -33,13 +34,20 @@ export default async function LocaleLayout({ children, params }: Props) {
   setRequestLocale(locale);
 
   const t = await getTranslations({ locale, namespace: "common" });
+  // The nonce of this request's policy (proxy.ts). Reading it also renders every page per request, which a nonce needs.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     // The only place where lang and dir are set: dir="rtl" for Arabic, ltr otherwise.
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
       <head>
         {/* Light or dark before the first paint (ESP-07): it writes data-theme on <html>, hence suppressHydrationWarning. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* The browser hides the nonce attribute from React, hence suppressHydrationWarning. */}
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}
+        />
       </head>
       <body>
         <ThemeSync />

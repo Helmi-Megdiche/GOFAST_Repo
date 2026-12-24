@@ -2377,6 +2377,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     "onDuty",
     "free",
     "busy",
+    "onLeave",
     "offDuty",
     "notAvailable",
     "positionLost",
@@ -2387,7 +2388,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     "cashCeiling",
     "cashNotRemitted",
   ];
-  const BLOCKS_APP = REASONS.filter((r) => !["onDuty", "free", "busy"].includes(r));
+  const BLOCKS_APP = REASONS.filter((r) => !["onDuty", "free", "busy", "onLeave"].includes(r));
   const BLOCKS_PHONE = BLOCKS_APP.filter((r) => !["positionLost", "callOnly"].includes(r));
 
   it("DR07 BO-06: GET /v1/dispatch/queue is a cahier route for Agt, Log, Ops and Adm, with no replay", () => {

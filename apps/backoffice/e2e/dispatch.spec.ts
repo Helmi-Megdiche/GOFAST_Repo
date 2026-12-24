@@ -5,6 +5,8 @@ import {
   CASH_DRIVERS,
   CHOICES,
   DRIVERS,
+  D_CALL,
+  D_LEAVE,
   DRV_CALL,
   DRV_LOST,
   DRV_OK,
@@ -1127,3 +1129,43 @@ for (const code of ["fr", "ar"] as const) {
     });
   }
 }
+
+test("BO-15 GES-06 A06 a driver on leave is flagged, each way of giving warns and still gives", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    drivers: { status: 200, body: { items: [D_LEAVE, D_CALL] } },
+    assign: { status: 201, body: assignment(DRV_OK, "app") },
+  });
+  await open(page);
+  await expect(card(page, "Sami T.").getByText(fr.reasons.onLeave)).toBeVisible();
+  await page.getByRole("button", { name: "Affecté par téléphone : Sami T." }).click();
+  const phone = page.getByRole("region", { name: fr.confirm.titlePhone });
+  await expect(phone).toContainText(fr.confirm.onLeave);
+  await phone.getByRole("button", { name: fr.confirm.cancel }).click();
+  await page.getByRole("button", { name: "Affecté par téléphone : Mehdi K." }).click();
+  await expect(phone).toBeVisible();
+  await expect(phone).not.toContainText(fr.confirm.onLeave);
+  await phone.getByRole("button", { name: fr.confirm.cancel }).click();
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  const offer = page.getByRole("region", { name: fr.confirm.titleOffer });
+  await expect(offer).toContainText(fr.confirm.onLeave);
+  // The orange badge and the warning, in both themes.
+  await checkPage(page, LOCALES[0]!);
+  await offer.getByRole("button", { name: fr.confirm.confirm }).click();
+  await expect(notice(page)).toContainText("Offre envoyée à Sami T.");
+  expect(posts(api)).toHaveLength(1);
+});
+
+test("GES-06 R304 A06 the cash approval of a driver on leave warns too", async ({ page }) => {
+  const over = CASH_DRIVERS.items[0]!;
+  await setup(page, {
+    drivers: {
+      status: 200,
+      body: { items: [{ ...over, reasons: [...over.reasons, "onLeave"] }] },
+    },
+  });
+  await open(page);
+  await approveOffer(page).click();
+  await expect(approvalPanel(page)).toContainText(fr.confirm.onLeave);
+});

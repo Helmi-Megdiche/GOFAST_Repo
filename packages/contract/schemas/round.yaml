@@ -170,13 +170,18 @@ Round:
 RoundDriver:
   type: object
   description: An active driver account judged for the `waiting` stops of a round, all together.
-  required: [driver_id, name, phone, on_duty, vehicle_kind, active_missions, eligible, refusals]
+  required: [driver_id, name, phone, on_duty, on_leave, vehicle_kind, active_missions, eligible, refusals]
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
     name: { type: string }
     phone: { $ref: "common.yaml#/PhoneE164" }
     on_duty: { type: boolean }
+    on_leave:
+      type: boolean
+      description: >-
+        GES-06, PROVISIONAL. True when an approved leave of the driver covers the day of the round (today once it is past). It warns the
+        dispatcher and refuses nothing: `eligible` does not depend on it. The kind of leave is never given.
     vehicle_kind:
       oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
     active_missions: { type: integer, minimum: 0 }

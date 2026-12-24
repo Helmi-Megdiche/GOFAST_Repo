@@ -2286,10 +2286,6 @@
       "title": "Aucun rôle attribué",
       "text": "Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un."
     },
-    "placeholder": {
-      "title": "Cet écran arrive bientôt",
-      "text": "Il sera ajouté dans une prochaine étape de l'espace équipes."
-    },
     "guard": {
       "busy": "Vérification de votre session…",
       "noscript": "L'espace équipes a besoin de JavaScript."
@@ -2977,6 +2973,7 @@
         "onDuty": "En service",
         "free": "Libre",
         "busy": "Mission en cours",
+        "onLeave": "En congé ce jour-là",
         "offDuty": "Hors service",
         "notAvailable": "Aucun signe récent",
         "positionLost": "Position perdue (iPhone)",
@@ -3002,6 +2999,7 @@
         "retry": "Renvoyer la même demande",
         "textOfferDelivery": "Proposer la livraison de la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter.",
         "textPhoneDelivery": "Enregistrer que {name} a accepté par téléphone la livraison de la commande <code></code>. Les colis partent aussitôt en livraison.",
+        "onLeave": "Ce livreur a un congé approuvé le jour de cette mission. Vous pouvez quand même la lui confier.",
         "titleApproval": "Approuver le dépassement du plafond",
         "excess": "Dépassement",
         "approvalReason": "Motif de l'accord",
@@ -7235,6 +7233,7 @@
         "others": "Ne peuvent pas la prendre",
         "none": "Aucun compte livreur actif.",
         "noneEligible": "Aucun livreur ne peut la prendre.",
+        "onLeave": "Ce livreur a un congé approuvé le jour de cette tournée. Vous pouvez quand même la lui confier.",
         "current": "Livreur actuel",
         "blocked": "<reason></reason> : {count, plural, one {# arrêt} other {# arrêts}}",
         "missions": "{count, plural, one {# mission en cours} other {# missions en cours}}",
@@ -7250,7 +7249,9 @@
         "created": "Tournée créée.",
         "saved": "Tournée enregistrée.",
         "removed": "Tournée supprimée.",
-        "given": "Tournée donnée à {name}."
+        "given": "Tournée donnée à {name}.",
+        "givenStillWaiting": "Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau.",
+        "givenUnread": "Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore."
       },
       "stopRefusal": "Arrêt {position}, <code></code> : <reason></reason>",
       "approveAlone": "Le responsable logistique peut approuver cette commande seule dans Dispatch.",

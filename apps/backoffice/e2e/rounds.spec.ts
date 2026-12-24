@@ -4,6 +4,7 @@ import { LOCALES, VIEWPORTS, checkPage, fakeApi, me, type Call } from "./helpers
 import {
   DAY,
   DRIVERS,
+  DRV_HEDI,
   DRV_SAMI,
   LAC,
   MARSA,
@@ -15,6 +16,7 @@ import {
   stop,
   summary,
   ITEM_FREE,
+  driver,
 } from "./rounds-fixtures";
 
 // BO-15 A07 DR07 DR08: the rounds of a day, their stops, the editor and the give dialog, against a faked /v1 typed on the contract.
@@ -266,8 +268,18 @@ test("BO-15 A07 DR08 BO-07 gives the round to a driver: who can, the body and th
   page,
 }) => {
   let n = 0;
+  const rounds: Rounds = { [R_LAC]: LAC, [R_MARSA]: MARSA };
   const api = await setup(page, {
-    write: () => (n++ === 0 ? { status: 500, body: {} } : { status: 200, body: MARSA }),
+    rounds,
+    write: () => {
+      if (n++ === 0) return { status: 500, body: {} };
+      // The give took every waiting stop: the round read after it says so.
+      rounds[R_MARSA] = {
+        ...MARSA,
+        stops: MARSA.stops.map((s) => ({ ...s, state: "accepted" as const })),
+      };
+      return { status: 200, body: MARSA };
+    },
   });
   await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
   await page.getByRole("button", { name: fr.detail.give }).click();
@@ -518,4 +530,129 @@ test("BO-15 A07 adds the rides of the round's driver and the next page of the qu
   await expect(
     page.getByRole("button", { name: "Ajouter la commande FG-6PGE-3TWO" }),
   ).toBeVisible();
+});
+
+const leaveBadge = messages.fr.backoffice.dispatch.reasons.onLeave;
+
+test("BO-15 GES-06 A07 a driver on leave is flagged in the give dialog, warned and still given", async ({
+  page,
+}) => {
+  const drivers = {
+    items: [
+      driver({ on_leave: true }),
+      driver({
+        driver_id: DRV_HEDI,
+        name: "Hedi M.",
+        eligible: false,
+        on_leave: true,
+        refusals: [{ reason: "zoneNotCovered", stop_count: 3 }],
+      }),
+    ],
+  };
+  const api = await setup(page, { drivers, write: () => ({ status: 200, body: MARSA }) });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await page.getByRole("button", { name: fr.detail.give }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(leaveBadge)).toHaveCount(2);
+  // The badge is part of the name of the radio.
+  await expect(dialog.getByRole("radio", { name: new RegExp(leaveBadge) })).toBeVisible();
+  await expect(dialog).not.toContainText(fr.give.onLeave);
+  await dialog.getByRole("radio").check();
+  await expect(dialog).toContainText(fr.give.onLeave);
+  await checkPage(page, LOCALES[0]!);
+  await dialog.getByRole("button", { name: /^Donner à/ }).click();
+  await expect(notice(page)).toContainText("Tournée donnée à");
+  expect(writes(api)).toHaveLength(1);
+});
+
+// #537: the first answer was lost, a stop was added, and the replayed success does not cover it.
+const MARSA_ADDED = {
+  ...MARSA,
+  revision: 2,
+  stops: [...MARSA.stops.map((s) => ({ ...s, state: "accepted" as const })), stop(8)],
+};
+const lostThenDone = () => {
+  let n = 0;
+  return () => (n++ === 0 ? { status: 500, body: {} } : { status: 200, body: MARSA });
+};
+const giveTwice = async (page: Page, before: () => void) => {
+  await page.getByRole("button", { name: fr.detail.give }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio").check();
+  await dialog.getByRole("button", { name: /^Donner à/ }).click();
+  await expect(dialog).toContainText(fr.refusals.unavailable);
+  before();
+  await dialog.getByRole("button", { name: fr.give.resend }).click();
+};
+
+test("BO-15 A07 #537 a re-sent give that leaves a stop waiting says so", async ({ page }) => {
+  const rounds: Rounds = { [R_MARSA]: MARSA };
+  await setup(page, { rounds, write: lostThenDone() });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await giveTwice(page, () => (rounds[R_MARSA] = MARSA_ADDED));
+  await expect(notice(page)).toContainText(
+    /Tournée confiée à .*Sami T\..*\. 1 arrêt attend encore : confiez-la de nouveau\./,
+  );
+});
+
+test("BO-15 A07 #537 when the read after a re-sent give fails, the screen counts nothing and asks to check", async ({
+  page,
+}) => {
+  const rounds: Rounds = { [R_MARSA]: MARSA };
+  await setup(page, { rounds, write: lostThenDone() });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await giveTwice(page, () => delete rounds[R_MARSA]);
+  await expect(notice(page)).toContainText("Ses arrêts n'ont pas pu être relus");
+  await expect(notice(page)).not.toContainText("attendent encore");
+});
+
+test("BO-15 A07 #537 a first-try give reads the round no more than before", async ({ page }) => {
+  const api = await setup(page, { write: () => ({ status: 200, body: MARSA }) });
+  await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
+  await page.getByRole("button", { name: fr.detail.give }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio").check();
+  const before = readsOf(api, R_MARSA);
+  await dialog.getByRole("button", { name: /^Donner à/ }).click();
+  await expect(notice(page)).toContainText("Tournée donnée à");
+  await expect(page.getByRole("button", { name: fr.detail.give })).toBeVisible();
+  // The one read is the screen reading itself again.
+  expect(readsOf(api, R_MARSA)).toBe(before + 1);
+});
+
+// #537: the browser's Back button. The queue of the dispatch screen links to the round, so Back leads to another page.
+const editFromDispatch = async (page: Page) => {
+  await setup(page);
+  await page.goto("/fr/dispatch");
+  await page.getByRole("link", { name: /La Marsa/ }).click();
+  await page.getByRole("button", { name: fr.detail.reorder }).click();
+  await expect(page.getByRole("textbox", { name: fr.editor.name })).toBeVisible();
+};
+const back = (page: Page) => page.evaluate(() => history.back());
+
+test("BO-15 A07 #537 Back with a change asks: stay keeps the draft, leave goes back", async ({
+  page,
+}) => {
+  await editFromDispatch(page);
+  const name = page.getByRole("textbox", { name: fr.editor.name });
+  await name.fill("Autre");
+  const address = page.url();
+  await back(page);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(fr.leave.title);
+  await dialog.getByRole("button", { name: fr.leave.keep }).click();
+  await expect(name).toHaveValue("Autre");
+  expect(page.url()).toBe(address);
+  await back(page);
+  await dialog.getByRole("button", { name: fr.leave.confirm }).click();
+  await expect(page).toHaveURL(/\/fr\/dispatch$/);
+  await expect(page.locator("main h1")).toHaveText("Dispatch");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("BO-15 A07 #537 Back without a change does not ask", async ({ page }) => {
+  await editFromDispatch(page);
+  await back(page);
+  await expect(page).toHaveURL(/\/fr\/dispatch$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

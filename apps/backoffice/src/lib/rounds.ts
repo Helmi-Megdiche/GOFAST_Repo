@@ -206,7 +206,7 @@ type RuleRefusal =
   | "recurringDay"
   | "recurringRoundChanged"
   | "notAMerchant"
-  | Exclude<DriverReason, "onDuty" | "free" | "busy">;
+  | Exclude<DriverReason, "onDuty" | "free" | "busy" | "onLeave">;
 const RULE_RECORD: Record<RuleRefusal, true> = {
   roundChanged: true,
   roundOver: true,

@@ -56,9 +56,14 @@ export function HoursDialog({
   const lost = useRef(false);
   const fields = useRef<HTMLDivElement>(null);
   const dirty = JSON.stringify(shiftsOf(form)) !== JSON.stringify(shiftsOf(opened));
+  // #537: the browser's Back, held while the week has changes. Links and the sign-out button are out of reach behind the dialog.
+  const back = useRef<(() => void) | null>(null);
   useLeaveGuard(
     dirty,
-    () => {},
+    (go) => {
+      back.current = go;
+      setLeaving(true);
+    },
     () => {},
   );
   useEffect(() => {
@@ -238,8 +243,14 @@ export function HoursDialog({
         sending={t("leave.confirm")}
         busy={false}
         error={null}
-        onConfirm={() => onClose(lost.current)}
-        onClose={() => setLeaving(false)}
+        onConfirm={() => {
+          back.current?.();
+          onClose(lost.current);
+        }}
+        onClose={() => {
+          back.current = null;
+          setLeaving(false);
+        }}
       >
         <p>{t("leave.text")}</p>
       </ConfirmDialog>

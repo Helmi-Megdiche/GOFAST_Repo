@@ -391,6 +391,49 @@ describe("GES-06 DR36: the HR files", () => {
   });
 });
 
+describe("GES-06 DR36: the name search", () => {
+  const rows = async (q_: string) =>
+    (
+      (await ok(
+        200,
+        "/v1/staff-files",
+        "get",
+        call("GET", `/v1/staff-files?q=${encodeURIComponent(q_)}`, management),
+      )) as Json
+    ).items.map((f: Json) => f.full_name) as string[];
+  const accounts = async (q_: string) =>
+    (
+      (await ok(
+        200,
+        "/v1/staff-file-accounts",
+        "get",
+        call("GET", `/v1/staff-file-accounts?q=${encodeURIComponent(q_)}`, hr),
+      )) as Json
+    ).items.map((a: Json) => a.name) as string[];
+
+  it("GES-06: accents, Arabic vowel marks and hamza on alef count for nothing, both ways", async () => {
+    await clear();
+    const names = ["Hélène Fictive", "Helene Essai", "Élève Fictif", "أَحْمَد تجريبي", "احمد وهمي"];
+    for (const full_name of names) {
+      await file({ full_name });
+      await named("agent", full_name);
+    }
+    const [helene, plain, eleve, marked, bare] = names;
+    for (const find of [rows, accounts]) {
+      for (const text of ["Helene", "Hélène", "HÉLÈNE"])
+        expect((await find(text)).sort(), text).toEqual([helene, plain].sort());
+      expect(await find("ELEVE")).toEqual([eleve]);
+      for (const text of ["احمد", "أحمد", "إحمد", "أَحْمَد"])
+        expect((await find(text)).sort(), text).toEqual([marked, bare].sort());
+      // marks only: not an empty key that matches everyone
+      expect(await find("\u064E\u064E")).toEqual([]);
+      expect(await find("\u0301\u0301")).toEqual([]);
+    }
+    // two characters at least, counted without the marks
+    expect(await accounts("é\u0301")).toEqual([]);
+  });
+});
+
 describe("GES-06 DR36: leave", () => {
   it("GES-06: the refusals; adjacent days are free, a shared day is not; a refused or canceled leave frees its days", async () => {
     await clear();

@@ -538,7 +538,8 @@ describe("BO-15: the day of a round and a stop moved to another round", () => {
     now = await updated(now, [pick(c), pick(a)]);
     let left = await read(old.id);
     expect(orders(left)).toEqual([b]);
-    expect(left.revision).toBe(old.revision);
+    // GH-537: the stops moved, so a dialog opened before must not name them by their place
+    expect(left.revision).toBe(old.revision + 1);
     await takeBack(first);
     expect(states(await read(now.id))).toEqual(["accepted", "waiting"]);
     expect(orders(await read(old.id))).toEqual([b]);
@@ -554,6 +555,121 @@ describe("BO-15: the day of a round and a stop moved to another round", () => {
       stop_count: 0,
       waiting_count: 0,
     });
+  });
+});
+
+describe("GH-537: a stop taken from a round", () => {
+  it("BO-15 RV-25: bumps that round's revision, so a give opened before is refused; a round that lost nothing keeps its own", async () => {
+    const [a, b, c] = [await waitingPickup(), await waitingPickup(), await waitingPickup()];
+    const old = await made([pick(a), pick(b)]);
+    const d = await driver();
+    let other = await given(await made([pick(c)]), d.id);
+    const gone = await call(
+      "POST",
+      "/v1/dispatch/assignments",
+      logistics.cookie,
+      { order_id: a, driver_id: d.id, via: "phone" },
+      randomUUID(),
+    );
+    expect(gone.statusCode, JSON.stringify(gone.json())).toBe(201);
+    // a change that takes no stop from it
+    other = await updated(other, [pick(c)], { name: "Autre tournée" });
+    expect((await read(old.id)).revision).toBe(old.revision);
+    await updated(other, [pick(c), pick(a)]);
+    expect((await read(old.id)).revision).toBe(old.revision + 1);
+    refused(await give(old, d.id), 409, "round", "roundChanged");
+  });
+
+  it("BO-15: a writer of the round it takes from, waiting for the same order, deadlocks it once and both end", async () => {
+    const [a, c] = [await waitingPickup(), await waitingPickup()];
+    const old = await made([pick(a)]);
+    const d = await driver();
+    const mine = await given(await made([pick(c)]), d.id);
+    const gone = await call(
+      "POST",
+      "/v1/dispatch/assignments",
+      logistics.cookie,
+      { order_id: a, driver_id: d.id, via: "phone" },
+      randomUUID(),
+    );
+    expect(gone.statusCode, JSON.stringify(gone.json())).toBe(201);
+    const other = new pg.Client({ connectionString: env.testDb.url("postgres") });
+    await other.connect();
+    try {
+      await other.query("begin");
+      // as a write of the old round: the round first, then its order
+      await other.query("select 1 from core.rounds where id = $1 for no key update", [old.id]);
+      const pending = update(mine, [pick(c), pick(a)]);
+      let waiting = 0;
+      for (let i = 0; i < 100 && waiting === 0; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        waiting = await count(
+          "pg_stat_activity",
+          "wait_event_type = 'Lock' and usename = 'fastgo_app'",
+        );
+      }
+      expect(waiting).toBe(1);
+      // the API waited first, so it is the one Postgres stops; its second try waits for this commit
+      await other.query("select 1 from core.orders where id = $1 for no key update", [a]);
+      await other.query("commit");
+      const res = await pending;
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+      expect((await read(old.id)).revision).toBe(old.revision + 1);
+    } finally {
+      await other.query("rollback").catch(() => undefined);
+      await other.end();
+    }
+  });
+});
+
+describe("GES-06 DR36 BO-15: the leave of a driver on a round", () => {
+  const day = (n: number) => new Date(env.clock.now + n * DAY + HOUR).toISOString().slice(0, 10);
+  const leave = async (driverId: string, from: number, to = from, status = "approved") => {
+    const file = (
+      await env.q(
+        "insert into gestion.staff_files (full_name, account_id, job, status, hired_on, created_at) values ($1, $2, 'driver', 'employee', '2020-01-01', now()) returning id",
+        [`Livreur ${driverId}`, driverId],
+      )
+    ).rows[0].id as string;
+    await env.q(
+      `insert into gestion.staff_leaves (staff_file_id, kind, first_day, last_day, status, created_at, created_by, decided_at, decided_by)
+       values ($1, 'paid', $2, $3, $4, now(), $5, case when $4 <> 'requested' then now() end, case when $4 <> 'requested' then $5::uuid end)`,
+      [file, day(from), day(to), status, holder],
+    );
+  };
+  const onLeave = async (round: Json, d: { id: string }) => {
+    const res = await call("GET", `/v1/rounds/${round.id}/drivers`, logistics.cookie);
+    expect(res.statusCode).toBe(200);
+    contract("/v1/rounds/{id}/drivers", "get", 200, res.json());
+    return (res.json().items as Json[]).find((i) => i.driver_id === d.id) as Json;
+  };
+
+  it("GES-06: on_leave for an approved leave on the round's day or today if later, and the round is still given", async () => {
+    const today = await made([pick(await waitingPickup())]);
+    const next = await made([pick(await waitingPickup())], { start_at: startAt(1) });
+    const [now, tomorrow, asked, no] = [
+      await driver(),
+      await driver(),
+      await driver(),
+      await driver(),
+    ];
+    await leave(now.id, 0);
+    await leave(tomorrow.id, 1, 2);
+    await leave(asked.id, 0, 1, "requested");
+    await leave(no.id, 0, 1, "refused");
+    expect(await onLeave(today, now)).toMatchObject({
+      on_leave: true,
+      eligible: true,
+      refusals: [],
+    });
+    expect(await onLeave(next, now)).toMatchObject({ on_leave: false });
+    expect(await onLeave(today, tomorrow)).toMatchObject({ on_leave: false });
+    expect(await onLeave(next, tomorrow)).toMatchObject({ on_leave: true, eligible: true });
+    for (const d of [asked, no]) expect(await onLeave(today, d)).toMatchObject({ on_leave: false });
+    // a round of a day already past is judged today
+    await env.q("update core.rounds set start_at = $2 where id = $1", [next.id, startAt(-1)]);
+    expect(await onLeave(next, now)).toMatchObject({ on_leave: true });
+    expect((await given(today, now.id)).status).toBe("planned");
   });
 });
 

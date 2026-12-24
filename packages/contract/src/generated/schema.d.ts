@@ -4325,7 +4325,7 @@ export interface paths {
         };
         /**
          * Find the account a new HR file is for
-         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). For the form of `createStaffFile` and `updateStaffFile`: at most 10 active staff and driver accounts that have no file, whose name contains `q`, letter case ignored, by name. The answer holds ids, names and roles only, never a phone or an e-mail. DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. PROVISIONAL: RH finds a driver by name here, although the drivers list is closed to it (DR19).
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). For the form of `createStaffFile` and `updateStaffFile`: at most 10 active staff and driver accounts that have no file, whose name contains `q`, by name; letter case, accents, Arabic vowel marks and a hamza carried by a letter are ignored. The answer holds ids, names and roles only, never a phone or an e-mail. DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. PROVISIONAL: RH finds a driver by name here, although the drivers list is closed to it (DR19).
          */
         get: operations["listStaffFileAccounts"];
         put?: never;
@@ -6695,10 +6695,10 @@ export interface components {
             items: components["schemas"]["DispatchDriver"][];
         };
         /**
-         * @description One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer: no enrolled phone, or the driver's phone most recently seen did not have the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302; the zone is the pickup délégation for a pickup, the délégation of the recipient for a delivery); `cashCeiling`, `cashNotRemitted` (R304, only for a mission that collects cash: a pickup paid `cashPickup`, a delivery with COD or `cashDelivery`; `cashCeiling` alone can be lifted for one mission by the logistics manager, `AssignmentCreate.cash_approval`). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost` (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422 `callOnly`, and so on).
+         * @description One vocabulary for the drivers list (`GET /v1/dispatch/drivers`) and for the 422 RULE_REFUSED of `POST /v1/dispatch/assignments`: a reason that blocks in the list is refused with the same code on assignment, and that mapping is stated here only. Codes only; the web translates them. Information, never blocking: `onDuty`, `free` (no mission in progress), `busy` (a mission `proposed`, `accepted` or `arrived`; ranks lower), `onLeave` (GES-06, PROVISIONAL, cahier silent: an approved leave of the driver covers the day of the mission, Africa/Tunis: the day of the pickup slot for a pickup, of the delivery slot for a delivery, today when there is none or it is past. The fact only, never the kind of leave; it warns the dispatcher and refuses nothing). One presence rule (R302, R305, DA2: never `on_duty` alone), read on the `position_at` of the driver (the latest recorded point, never later than its reception) and on `last_seen_at`, against server time and the admin setting `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer: no enrolled phone, or the driver's phone most recently seen did not have the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired` (R302; the zone is the pickup délégation for a pickup, the délégation of the recipient for a delivery); `cashCeiling`, `cashNotRemitted` (R304, only for a mission that collects cash: a pickup paid `cashPickup`, a delivery with COD or `cashDelivery`; `cashCeiling` alone can be lifted for one mission by the logistics manager, `AssignmentCreate.cash_approval`). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost` (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422 `callOnly`, and so on).
          * @enum {string}
          */
-        DispatchDriverReason: "onDuty" | "free" | "busy" | "offDuty" | "notAvailable" | "positionLost" | "callOnly" | "zoneNotCovered" | "insuranceExpired" | "inspectionExpired" | "cashCeiling" | "cashNotRemitted";
+        DispatchDriverReason: "onDuty" | "free" | "busy" | "onLeave" | "offDuty" | "notAvailable" | "positionLost" | "callOnly" | "zoneNotCovered" | "insuranceExpired" | "inspectionExpired" | "cashCeiling" | "cashNotRemitted";
         /** @description The drivers on duty and the rides in progress. Not paged, the fleet is small (as `DispatchDriverList`). */
         DispatchMap: {
             /** @description The server's time of this answer. The age of a position is counted from it, not from the browser's clock. */
@@ -10467,6 +10467,8 @@ export interface components {
             eligible: boolean;
             name: string;
             on_duty: boolean;
+            /** @description GES-06, PROVISIONAL. True when an approved leave of the driver covers the day of the round (today once it is past). It warns the dispatcher and refuses nothing: `eligible` does not depend on it. The kind of leave is never given. */
+            on_leave: boolean;
             phone: components["schemas"]["PhoneE164"];
             /** @description Why not, one row per reason, with how many of the waiting stops it blocks. Never `positionLost` or `callOnly` (the dispatcher calls the driver). */
             refusals: components["schemas"]["RoundDriverRefusal"][];
@@ -19972,7 +19974,7 @@ export interface operations {
     listStaffFileAccounts: {
         parameters: {
             query: {
-                /** @description The text to look for. Trimmed; only spaces finds nothing. */
+                /** @description The text to look for. Trimmed; only spaces finds nothing, nor does a text of fewer than 2 characters once its accents and marks are left out. */
                 q: string;
             };
             header?: never;
@@ -20005,7 +20007,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description True keeps the people with `left_on` null or on or after today in Africa/Tunis, false those who have left. Without it, all of them. */
                 present?: boolean;
-                /** @description Keeps the files whose `full_name` contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                /** @description Keeps the files whose `full_name` contains this text. Letter case, accents, Arabic vowel marks and a hamza carried by a letter are ignored. Trimmed; only spaces is no filter, and a text of marks alone finds nothing. */
                 q?: string;
             };
             header?: never;
