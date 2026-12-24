@@ -269,6 +269,10 @@ test("GES-06 A26 the file: after a lost answer it is read again first, so the ol
     "Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu.",
   );
   await job.fill("Coursier");
+  // meanwhile a colleague records the departure
+  const kept = fake.state.files.find((f) => f.id === F_SAMI)!;
+  kept.left_on = "2027-01-31";
+  kept.status = "employee";
   down = true;
   await button(page, "Enregistrer").click();
   await expect(page.locator("main").getByRole("alert")).toHaveText(
@@ -280,8 +284,10 @@ test("GES-06 A26 the file: after a lost answer it is read again first, so the ol
   await expect(page.getByRole("status").filter({ hasText: "Dossier enregistré." })).toBeFocused();
   expect(sent(fake, "PATCH")).toEqual([
     [`/v1/staff-files/${F_SAMI}`, { job: "Livreur" }],
+    // the colleague's changes are not sent back
     [`/v1/staff-files/${F_SAMI}`, { job: "Coursier" }],
   ]);
+  await expect(page.getByLabel(/^Dernier jour/)).toHaveValue("2027-01-31");
 });
 
 test("GES-06 A26 the file: a save followed by a failed reading does not put the old value back", async ({
@@ -292,6 +298,9 @@ test("GES-06 A26 the file: a save followed by a failed reading does not put the 
     reply: (call) =>
       call.method === "GET" && down ? errorReply(503, "INTERNAL_ERROR") : undefined,
   });
+  // a colleague recorded the departure after the page was opened
+  await expect(page.getByLabel("Poste (facultatif)")).toBeVisible();
+  fake.state.files.find((f) => f.id === F_SAMI)!.left_on = "2027-01-31";
   const job = page.getByLabel("Poste (facultatif)");
   await job.fill("Livreur");
   down = true;

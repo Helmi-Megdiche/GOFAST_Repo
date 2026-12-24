@@ -356,6 +356,27 @@ export const formFromFile = (file: StaffFile): FileForm => ({
   leftOn: file.left_on ?? "",
 });
 
+/**
+ * The form once the file it is compared with moves from `seen` to `next`: a field this person did not touch takes the value of `next`, so
+ * a change made by somebody else is never sent back. Touched: it differs from `seen`, or it did in `lost`, the form of a save whose answer
+ * never came (the old value may have been typed back since).
+ */
+export function movedForm(form: FileForm, lost: FileForm, seen: StaffFile, next: StaffFile) {
+  const before = formFromFile(seen);
+  const now = formFromFile(next);
+  const touched = (same: (a: FileForm, b: FileForm) => boolean): boolean =>
+    !same(form, before) || !same(lost, before);
+  const moved = { ...form };
+  for (const key of ["name", "job", "hiredOn", "leftOn"] as const)
+    if (!touched((a, b) => a[key] === b[key])) moved[key] = now[key];
+  if (!touched((a, b) => a.status === b.status)) moved.status = now.status;
+  if (!touched((a, b) => a.account?.id === b.account?.id && a.accountText === b.accountText)) {
+    moved.account = now.account;
+    moved.accountText = now.accountText;
+  }
+  return moved;
+}
+
 /** A name as the API stores it: trimmed, single spaces. */
 const nameAsStored = (name: string): string => name.trim().replace(/\s+/g, " ");
 

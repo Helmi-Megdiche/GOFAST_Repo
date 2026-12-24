@@ -369,7 +369,8 @@ begin
 end $$;
 
 -- ---- clocking
--- The live shifts by work day, the latest start first; p_open keeps those with no end (true) or those ended (false). The first page of the list is written in the audit log.
+-- The live shifts by work day, the latest start first; p_open keeps those with no end (true) or those ended (false).
+-- The first page of the list is written in the audit log.
 create function gestion.staff_shift_rows(p_only uuid, p_from date, p_to date, p_file uuid, p_after_at timestamptz, p_after_id uuid,
   p_limit integer, p_open boolean)
   returns table (id uuid, staff jsonb, work_day text, started_at text, ended_at text, minutes integer)

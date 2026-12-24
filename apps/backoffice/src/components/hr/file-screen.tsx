@@ -10,6 +10,7 @@ import {
   fetchStaffFile,
   fileChange,
   formFromFile,
+  movedForm,
   hrSearch,
   updateStaffFile,
   writesHr,
@@ -186,7 +187,7 @@ function Found({ file, role, onRead }: { file: StaffFile; role: ShellRole; onRea
 /**
  * DR36, RH: PATCH sends only what changed; a refusal is said under its field. Replay is by state: sending again is safe. The changes are
  * those from the file as the server last said it: the one of the page, then the answer of a save. After a lost answer it is read again
- * before anything is compared.
+ * before anything is compared, and only the fields this person touched are kept (`movedForm`).
  */
 function EditForm({
   file,
@@ -202,7 +203,8 @@ function EditForm({
   const write = useHrWrite();
   const { reload: reloadSession } = useSession();
   const base = useRef(file);
-  const lost = useRef(false);
+  // the form of a save whose answer never came
+  const lost = useRef<FileForm | null>(null);
   const checking = useRef(false);
   const [reading, setReading] = useState(false);
   const [unread, setUnread] = useState<"reread" | "notFound" | null>(null);
@@ -219,6 +221,7 @@ function EditForm({
     setUnread(null);
     write.clear();
     const incomplete = incompleteInputs(fields.current);
+    let sent = form;
     let made = fileChange(base.current, form);
     if ("errors" in made || Object.keys(incomplete).length > 0) {
       write.setErrors({ ...("errors" in made ? made.errors : {}), ...incomplete });
@@ -233,9 +236,12 @@ function EditForm({
       if (read.status === "unauthorized") return reloadSession();
       if (read.status !== "ok")
         return setUnread(read.status === "notFound" ? "notFound" : "reread");
-      lost.current = false;
+      const moved = movedForm(form, lost.current, base.current, read.item);
+      lost.current = null;
       base.current = read.item;
-      made = fileChange(read.item, form);
+      setForm(moved);
+      sent = moved;
+      made = fileChange(read.item, moved);
       if ("errors" in made) return write.setErrors(made.errors);
       // The lost save was applied: the server holds what the form says.
       if (made.body === null && JSON.stringify(read.item) !== JSON.stringify(file))
@@ -245,11 +251,12 @@ function EditForm({
     const body = made.body;
     const done = await write.run(async (client) => {
       const answer = await updateStaffFile(client, file.id, body);
-      if (answer.status === "unsure") lost.current = true;
+      if (answer.status === "unsure") lost.current = sent;
       return answer;
     });
     if (done) {
       base.current = done.item;
+      setForm(formFromFile(done.item));
       onSaved();
     }
   };

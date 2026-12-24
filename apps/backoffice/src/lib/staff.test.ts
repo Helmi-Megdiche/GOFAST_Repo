@@ -4,6 +4,7 @@ import {
   fileBody,
   fileChange,
   formFromFile,
+  movedForm,
   hrSearch,
   leaveBody,
   leaveMoves,
@@ -93,6 +94,29 @@ describe("GES-06 the file form", () => {
     expect(fileChange(FILE, { ...form, leftOn: "2025-02-28" })).toEqual({
       errors: { left_on: "leftBeforeHired" },
     });
+  });
+});
+
+describe("GES-06 movedForm: the file moved under the form", () => {
+  const seen = { ...FILE, job: "Agent", left_on: null };
+  const form = formFromFile(seen);
+
+  it("takes the new value of every field not touched, a chosen account included", () => {
+    const next = {
+      ...seen,
+      full_name: "Autre Nom",
+      left_on: "2027-01-31",
+      status: "independent" as const,
+      account: null,
+    };
+    expect(movedForm(form, form, seen, next)).toEqual(formFromFile(next));
+  });
+
+  it("keeps what was typed, and what the lost save held even when typed back", () => {
+    const lost = { ...form, job: "Livreur" };
+    const next = { ...seen, job: "Livreur", left_on: "2027-01-31" };
+    const moved = movedForm({ ...form, name: "Nom Tapé" }, lost, seen, next);
+    expect(fileChange(next, moved)).toEqual({ body: { full_name: "Nom Tapé", job: "Agent" } });
   });
 });
 
