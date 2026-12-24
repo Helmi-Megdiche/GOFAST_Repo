@@ -1090,7 +1090,7 @@
    "group": "leftovers",
    "title": "Back office: filters picked quickly are all kept, and a link pressed right after typing in a search opens",
    "state": "done",
-   "prs": [PRNUM]
+   "prs": [558]
   },
   {
    "id": "RISK",
