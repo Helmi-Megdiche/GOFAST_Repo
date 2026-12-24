@@ -4695,7 +4695,8 @@ describe("XB4 BO-17 DR32 DR02 T31: the customers and satisfaction reports, and t
     expect(withTable({ columns: Array(15).fill(column) })).toBe(false);
     expect(withTable({ rows: Array(1001).fill(["a", "1"]) })).toBe(false);
     expect(withTable({ rows: [["a", 1]] })).toBe(false);
-    expect(withTable({ rows: [["a".repeat(301), "1"]] })).toBe(false);
+    expect(withTable({ rows: [["a".repeat(200), "1"]] })).toBe(true);
+    expect(withTable({ rows: [["a".repeat(201), "1"]] })).toBe(false);
     expect(check("ReportPdfRequest", { ...request, report: "cash" })).toBe(false);
   });
 });

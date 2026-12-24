@@ -1228,6 +1228,13 @@
    "prs": [543]
   },
   {
+   "id": "XB4",
+   "group": "borest",
+   "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",
+   "state": "done",
+   "prs": [548]
+  },
+  {
    "id": "XB12",
    "group": "borest",
    "title": "Report on success and failures: rates and reasons by zone and by driver, with its CSV",
