@@ -4223,10 +4223,11 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
 });
 
 describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, R403, R404, R701)", () => {
+  // Built once: one per call took this block's 30 kinds and roles past the 5 s limit on a busy CI machine.
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+  ajv.addSchema({ $id: "spec", components: { schemas } });
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
