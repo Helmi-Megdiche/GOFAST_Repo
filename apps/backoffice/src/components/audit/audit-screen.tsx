@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Card, PageHeader } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import {
   auditQuery,
   auditSearch,
@@ -22,6 +21,7 @@ import { EntriesTable } from "./entries-table";
 import { ExportButton } from "./export-button";
 import { Filters } from "./filters";
 import { IntegrityCard } from "./integrity-card";
+import { useAddressFilters } from "../use-address-filters";
 
 /** A32 (DR35, R805, T49): the audit log, read only. */
 export function AuditScreen() {
@@ -32,18 +32,14 @@ export function AuditScreen() {
 function Audit() {
   const t = useTranslations("backoffice.audit");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const [today] = useState(() => todayTunis());
-  const filters = parseAuditFilters(new URLSearchParams(params.toString()), today);
+  const [filters, move] = useAddressFilters(
+    parseAuditFilters(new URLSearchParams(params.toString()), today),
+    (next: AuditFilterState) => auditSearch(next, today),
+  );
   const problem = periodProblem(filters.from, filters.to);
-  const go = (next: AuditFilterState, typing = false) => {
-    const search = auditSearch(next, today);
-    const href = search ? `${pathname}?${search}` : pathname;
-    // A date being typed passes through other valid dates: they are not pages to go back to.
-    if (typing) router.replace(href, { scroll: false });
-    else router.push(href, { scroll: false });
-  };
+  // A date being typed passes through other valid dates: they are not pages to go back to.
+  const go = (next: AuditFilterState, typing = false) => move(next, typing ? "replace" : "push");
   return (
     <>
       <PageHeader

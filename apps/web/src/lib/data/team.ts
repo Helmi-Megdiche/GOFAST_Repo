@@ -53,7 +53,13 @@ export type MerchantResult<T> =
   /** 409: the idempotency key was used with another content. */
   | { status: "keyReused" }
   /** 422: the company has all the working API keys it may have (PRO-07). */
-  | { status: "tooManyKeys" };
+  | { status: "tooManyKeys" }
+  /** 422: a webhook address the server refuses, one already there, or too many of them (PRO-07). */
+  | { status: "urlNotAllowed" }
+  | { status: "alreadyExists" }
+  | { status: "tooManyWebhooks" }
+  /** 503: the server cannot make a webhook for now. */
+  | { status: "unavailable" };
 
 /** The signed-in person as stored now: null when they are no longer a member. */
 export function currentMember(session: Session): TeamRow | null {

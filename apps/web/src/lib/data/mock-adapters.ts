@@ -13,6 +13,7 @@ import {
   savePickupPoint,
 } from "./team";
 import { createApiKey, listApiKeys, listTestOrders, revokeApiKey } from "./api-keys";
+import { createWebhook, deleteWebhook, listWebhooks } from "./webhooks";
 import { normalizePhone, packagingPriced } from "@fastgo/domain";
 import { getQuote } from "./pricing";
 import { checkPoint, checkZone } from "./zones";
@@ -70,6 +71,7 @@ import {
 import type {
   AddressBookPort,
   ApiKeysPort,
+  WebhooksPort,
   MerchantPort,
   AuthPort,
   ClaimsPort,
@@ -437,6 +439,25 @@ export function createMockApiKeys(): ApiKeysPort {
     async listTestOrders(session) {
       requireMember(session);
       return listTestOrders(session);
+    },
+  };
+}
+
+/** PRO-07 (P08). Same removed-member rule as the merchant screens. */
+export function createMockWebhooks(): WebhooksPort {
+  return {
+    kind: "mock",
+    async listWebhooks(session) {
+      requireMember(session);
+      return listWebhooks(session);
+    },
+    async createWebhook(session, input) {
+      requireMember(session);
+      return createWebhook(session, input);
+    },
+    async deleteWebhook(session, id) {
+      requireMember(session);
+      return deleteWebhook(session, id);
     },
   };
 }

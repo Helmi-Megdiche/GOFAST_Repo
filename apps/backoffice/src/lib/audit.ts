@@ -123,6 +123,8 @@ const ACTIONS = [
   "team.member_invited",
   "team.member_removed",
   "team.role_set",
+  "team.webhook_created",
+  "team.webhook_deleted",
   "ticketTemplate.create",
   "ticketTemplate.update",
   "vehicle.changed",
@@ -172,6 +174,7 @@ const ENTITIES = [
   "vehicleMaintenance",
   "equipment",
   "fleetExpense",
+  "webhook",
   "zone",
 ] as const;
 const keysOf = (codes: readonly string[]): Record<string, string> =>

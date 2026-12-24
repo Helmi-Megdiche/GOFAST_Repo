@@ -2449,6 +2449,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the webhooks of the merchant's company
+         * @description XA4 (PRO-07, EX13, screen P08). The addresses the company's software is told at, live and test, newest first. Any member reads them. The signing secret is never in the answer. The cahier names `/v1/partner/webhooks`; this route is the same for the merchant space, an addition.
+         */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Add a webhook
+         * @description XA4 (PRO-07, EX13, screen P08). Only a member whose team role is `admin`; a `user` gets 403 ACCESS_DENIED. The address is `https://` with a domain name and no port, user name or fragment; an IP address or a name of a private network is 422 RULE_REFUSED on `url` with the reason `urlNotAllowed`, and the server checks the addresses the name leads to again at each send. 422 on `url` `alreadyExists` (the same address in the same environment) and `tooManyWebhooks` (5 per company, live and test together; PROVISIONAL, cahier silent). The answer is the only time the signing secret is shown (`secret`, `Cache-Control: no-store`). 503 PROVIDER_UNAVAILABLE while the server has no key to seal the secrets.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook
+         * @description XA4 (PRO-07, EX13, screen P08). Nothing more is sent to it, not even what was waiting, and its secret is erased. Only a member whose team role is `admin`; a `user` gets 403 ACCESS_DENIED. Another company's webhook, or one already deleted, is a 404 like an unknown id.
+         */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/missions": {
         parameters: {
             query?: never;
@@ -3250,6 +3294,50 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the webhooks with an API key
+         * @description XA4 (PRO-07, EX13). The webhooks of the environment of the key: a `live` key lists the live ones, a `test` key the test ones, newest first. Same key, limits and refusals as `createPartnerOrder`.
+         */
+        get: operations["listPartnerWebhooks"];
+        put?: never;
+        /**
+         * Add a webhook with an API key
+         * @description XA4 (PRO-07, EX13). The webhook takes the environment of the key. The person who created the key must be an `admin` of the company today; else 403 ACCESS_DENIED. The address is `https://` with a domain name and no port, user name or fragment; an IP address or a name of a private network is 422 RULE_REFUSED on `url` with the reason `urlNotAllowed`, and the server checks the addresses the name leads to again at each send. 422 on `url` `alreadyExists` (the same address in the same environment) and `tooManyWebhooks` (5 per company, live and test together; PROVISIONAL, cahier silent). The answer is the only time the signing secret is shown (`secret`, `Cache-Control: no-store`). 503 PROVIDER_UNAVAILABLE while the server has no key to seal the secrets.
+         */
+        post: operations["createPartnerWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook with an API key
+         * @description XA4 (PRO-07, EX13). Nothing more is sent to it, not even what was waiting, and its secret is erased. Only a member whose team role is `admin`; a `user` gets 403 ACCESS_DENIED. Another company's webhook, or one already deleted, is a 404 like an unknown id. So is a live webhook with a `test` key, or a test one with a `live` key. The role is the one of the person who created the key. The cahier's table names DELETE on `/v1/partner/webhooks`; the id in the path is the addition.
+         */
+        delete: operations["deletePartnerWebhook"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9172,6 +9260,9 @@ export interface components {
             cod_millimes: components["schemas"]["Money"];
             weight_g: number;
         };
+        PartnerWebhookInput: {
+            url: components["schemas"]["WebhookUrl"];
+        };
         PasswordResetRequest: {
             /** Format: password */
             new_password: string;
@@ -11517,6 +11608,56 @@ export interface components {
             /** @description As in `Vehicle`. */
             plate: string | null;
         };
+        /** @description XA4 (PRO-07, screen P08). A webhook as the merchant reads it. Never its signing secret. */
+        Webhook: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            events: components["schemas"]["WebhookEventType"][];
+            id: components["schemas"]["ResourceId"];
+            /** @description Null when nothing was sent yet. */
+            last_delivery: components["schemas"]["WebhookDelivery"] | null;
+            /** @description `live` is told about the real orders, `test` about the test orders only. */
+            mode: components["schemas"]["ApiKeyMode"];
+            url: components["schemas"]["WebhookUrl"];
+        };
+        WebhookCreated: {
+            /** @description The signing secret, shown in this answer only: `whsec_` then 32 random bytes in base64. The server keeps it sealed and never shows it again. */
+            secret: string;
+            webhook: components["schemas"]["Webhook"];
+        };
+        /** @description The last send, whatever the event. */
+        WebhookDelivery: {
+            at: components["schemas"]["UtcTimestamp"];
+            /** @description True when the address answered with a 2xx status. */
+            ok: boolean;
+            /** @description The HTTP status of the answer. Null when there was none (no connection, too slow, an address that is not allowed). */
+            status: number | null;
+        };
+        /** @description XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body, refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success; no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped. */
+        WebhookEvent: {
+            /** @description No name, phone or address. `getPartnerOrder` gives the order. */
+            data: {
+                order_id: components["schemas"]["ResourceId"];
+                /** @description Null for a new order. */
+                previous_status: components["schemas"]["OrderStatus"] | null;
+                status: components["schemas"]["OrderStatus"];
+                test: boolean;
+                tracking_number: string;
+            };
+            /** @description When the status changed. */
+            timestamp: components["schemas"]["UtcTimestamp"];
+            type: components["schemas"]["WebhookEventType"];
+        };
+        /**
+         * @description XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). PROVISIONAL: the only event, named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
+         * @enum {string}
+         */
+        WebhookEventType: "order.status_changed";
+        WebhookInput: {
+            mode: components["schemas"]["ApiKeyMode"];
+            url: components["schemas"]["WebhookUrl"];
+        };
+        /** @description Where the events are sent, for example `https://boutique.example/gofast`. */
+        WebhookUrl: string;
         /** @description 1 for Monday to 7 for Sunday. */
         Weekday: number;
         /** @description The days of the week, 1 for Monday to 7 for Sunday, each once. Answered in order. */
@@ -16297,6 +16438,84 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description The webhook, with its signing secret shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listMissions: {
         parameters: {
             query?: {
@@ -17683,6 +17902,87 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartnerOrder"];
                 };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPartnerWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPartnerWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerWebhookInput"];
+            };
+        };
+        responses: {
+            /** @description The webhook, with its signing secret shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    deletePartnerWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];

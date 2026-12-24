@@ -25,6 +25,7 @@ import type { RateOrderResult, RatingInput } from "./rating";
 import type { DeliveryDriverView } from "./delivery-driver";
 import type { Session } from "./session";
 import type { ApiKey, ApiKeyInput, CreatedApiKey, TestOrder } from "./api-keys";
+import type { CreatedWebhook, Webhook, WebhookInput } from "./webhooks";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
@@ -610,6 +611,15 @@ export interface ApiKeysPort {
   createKey(session: Session, input: ApiKeyInput): Promise<MerchantResult<CreatedApiKey>>;
   revokeKey(session: Session, id: string): Promise<MerchantResult<null>>;
   listTestOrders(session: Session): Promise<TestOrder[]>;
+}
+
+/** PRO-07 (screen P08): the webhooks of the company. */
+export interface WebhooksPort {
+  readonly kind: "mock" | "api";
+  listWebhooks(session: Session): Promise<Webhook[]>;
+  /** No Idempotency-Key: never call it again after a lost answer (the webhook may exist). */
+  createWebhook(session: Session, input: WebhookInput): Promise<MerchantResult<CreatedWebhook>>;
+  deleteWebhook(session: Session, id: string): Promise<MerchantResult<null>>;
 }
 
 export interface MerchantPort {

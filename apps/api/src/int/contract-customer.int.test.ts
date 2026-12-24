@@ -180,4 +180,23 @@ describe("Schemathesis against the contract: the public site and the customer", 
       [`Cookie: session=${c.staffCookie}`, `Origin: ${ORIGIN}`],
     );
   });
+
+  // XA4 (PRO-07): the webhooks, in the merchant space and with an API key. A schema-valid `https://` address made by Schemathesis is mostly
+  // not a public domain name (422), an id is unknown (404), and the fixed header is always sent, so the same two checks are off as for the
+  // other signed-in runs. The success paths are in webhooks.int.test.ts.
+  it("finds no difference on the webhooks of the merchant space", async () => {
+    await schemathesis(
+      ["listWebhooks", "createWebhook", "deleteWebhook"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.merchantCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  it("finds no difference on the webhooks of the partner API", async () => {
+    await schemathesis(
+      ["listPartnerWebhooks", "createPartnerWebhook", "deletePartnerWebhook"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Authorization: Bearer ${c.partnerKey}`],
+    );
+  });
 });

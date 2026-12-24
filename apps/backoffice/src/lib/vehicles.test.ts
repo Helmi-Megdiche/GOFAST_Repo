@@ -123,6 +123,19 @@ describe("changeBody", () => {
     const bare = vehicle({ plate: null, kind: null });
     expect(changeBody(bare, form(bare))).toEqual({ body: null });
   });
+
+  it("sends again the fields of a save that had no answer, the old value too", () => {
+    const again = new Set(["name", "driver_id"]);
+    const { name, driver } = vehicle();
+    expect(changeBody(vehicle(), form(), again)).toEqual({
+      body: { name, driver_id: driver?.id ?? null },
+    });
+    const bare = vehicle({ plate: null, kind: null });
+    expect(changeBody(bare, form(bare), new Set(["plate"]))).toEqual({
+      errors: { plate: "plateMissing" },
+    });
+    expect(changeBody(bare, form(bare), new Set(["kind"]))).toEqual({ errors: { kind: "kind" } });
+  });
 });
 
 describe("writeRefusal", () => {

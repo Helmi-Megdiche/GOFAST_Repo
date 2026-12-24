@@ -26,3 +26,8 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 # SUI-06 #551: fake recipient-link tokens of a unit test and an e2e. Never on a server, not a secret.
 281fdd20d4f578b72b592ab78bb6f840353ab72f:apps/web/src/lib/api/delivery-driver.test.ts:generic-api-key:15
 281fdd20d4f578b72b592ab78bb6f840353ab72f:apps/web/e2e/driver-map-api.spec.ts:generic-api-key:19
+# XA4 #559: WEBHOOK_SECRET_KEY example value, the public fake key (bytes 32..63) that production refuses (config.ts), as TOTP_KEY above. Not a secret.
+9fe2ded1471b8bd7a1a218a93964855db35e110b:infra/compose/.env.example:generic-api-key:28
+9fe2ded1471b8bd7a1a218a93964855db35e110b:infra/compose/.env.staging.example:generic-api-key:19
+9fe2ded1471b8bd7a1a218a93964855db35e110b:apps/api/.env.example:generic-api-key:24
+9fe2ded1471b8bd7a1a218a93964855db35e110b:apps/api/src/config.ts:generic-api-key:83

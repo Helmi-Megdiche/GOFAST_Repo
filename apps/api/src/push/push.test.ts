@@ -15,7 +15,10 @@ const pair = () => {
   e.generateKeys();
   return {
     publicKey: e.getPublicKey().toString("base64url"),
-    privateKey: e.getPrivateKey().toString("base64url"),
+    // node drops the leading zeros of a key (1 key in 256), and web-push refuses one that is not 32 bytes long
+    privateKey: Buffer.concat([Buffer.alloc(32), e.getPrivateKey()])
+      .subarray(-32)
+      .toString("base64url"),
   };
 };
 

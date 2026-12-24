@@ -352,6 +352,7 @@ describe("definer functions", () => {
       "create_promo_code", // CMD-10 (0131)
       "create_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "create_ticket_template", // BO-12 (0088)
+      "create_webhook", // XA4 (0156)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "customer_person", // BOR7 (0095): owned by fastgo_account_writer
@@ -364,6 +365,7 @@ describe("definer functions", () => {
       "declare_loss",
       "delays_report", // XB3 (0139): BO-17, owned by fastgo_order_writer, called by the app; it checks the role
       "delete_push_subscription", // CLX6 (0135): the browsers of a private customer, owned by fastgo_order_writer
+      "delete_webhook", // XA4 (0156)
       "delivery_code_targets",
       "delivery_message_live", // ESP-07 (0157): the trigger of core.delivery_messages
       "delivery_ready_parcels", // R501 R503 (0097)
@@ -665,6 +667,11 @@ describe("definer functions", () => {
       "vehicle_fleet_facts", // GES-07 (0149)
       "vehicle_renewals_total", // GES-03 (0142): the two reads of the fleet, fastgo_driver_writer
       "vehicle_rows",
+      "webhook_enqueue_status", // XA4 (0156)
+      "webhook_enqueue_test", // XA4 (0156)
+      "webhook_forget_deliveries", // XA4 (0156)
+      "webhooks_forget_company", // XA4 (0156)
+      "webhooks_of", // XA4 (0156)
       "weigh_parcel",
       "zone_label", // LIV-11 (0154): internal
       "zone_load_read", // GES-09 (0146)
@@ -888,15 +895,24 @@ describe("definer functions", () => {
         [
           "api_keys_of",
           "create_api_key",
+          "create_webhook", // XA4 (0156), as the two below
+          "delete_webhook",
+          "webhooks_of",
           "partner_key_actor",
           "record_test_order",
           "revoke_api_key",
           "revoke_member_api_keys",
+          "webhook_forget_deliveries", // XA4 (0156): trigger functions too
+          "webhooks_forget_company",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",
-          app: f.proname !== "revoke_member_api_keys",
+          app: ![
+            "revoke_member_api_keys",
+            "webhook_forget_deliveries",
+            "webhooks_forget_company",
+          ].includes(f.proname),
           ro: false,
           worker: false,
         });
@@ -1146,6 +1162,8 @@ describe("definer functions", () => {
         "push_enqueue",
         "push_forget_closed",
         "push_payload",
+        "webhook_enqueue_status", // XA4 (0156): the trigger functions
+        "webhook_enqueue_test",
         "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)
         "purge_recipient_positions", // GH-38 SUI-03 (0057)
@@ -1336,6 +1354,8 @@ describe("definer functions", () => {
           "drop_push_subscription",
           "push_enqueue", // CLX6: the trigger functions, nobody calls them
           "push_forget_closed",
+          "webhook_enqueue_status", // XA4: the trigger functions, nobody calls them
+          "webhook_enqueue_test",
           "sms_slot_payload", // GH-38 SUI-03: the worker only
           "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only

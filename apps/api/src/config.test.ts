@@ -80,6 +80,19 @@ describe("loadConfig", () => {
       }),
     ).toThrow(/SMS_PROVIDER/);
   });
+  it("SUI-07: WHATSAPP_PROVIDER is off by default, takes fake, and production refuses fake", () => {
+    expect(loadConfig({}).whatsappProvider).toBe("off");
+    expect(loadConfig({ WHATSAPP_PROVIDER: "fake" }).whatsappProvider).toBe("fake");
+    expect(() => loadConfig({ WHATSAPP_PROVIDER: "meta" })).toThrow(/WHATSAPP_PROVIDER/);
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "production",
+        WHATSAPP_PROVIDER: "fake",
+        ALLOWED_ORIGINS: "https://gofast.example",
+        TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+      }),
+    ).toThrow(/WHATSAPP_PROVIDER/);
+  });
   it("INV8 FIN-03: TTN_MODE is off by default, fake needs the send date and the tax id, and production refuses fake", () => {
     expect(loadConfig({}).ttn).toEqual({
       mode: "off",

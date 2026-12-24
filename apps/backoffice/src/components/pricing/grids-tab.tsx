@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, Card } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import type { ApiClient } from "@/lib/api";
 import { fetchCatalog } from "@/lib/phone-order";
 import {
@@ -26,6 +25,7 @@ import { useRead } from "../orders/use-read";
 import { GridDetail } from "./grid-detail";
 import { GridTable } from "./grid-list";
 import { useForbidden } from "./use-forbidden";
+import { useAddressFilters } from "../use-address-filters";
 
 const NO_CONTRACT: IdleContracts = new Map();
 const failed = <S extends string>(status: S) => ({
@@ -69,9 +69,10 @@ export function GridsTab({
 }) {
   const t = useTranslations("backoffice.pricing");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = parseGridsFilters(new URLSearchParams(params.toString()));
+  const [filters, move] = useAddressFilters(
+    parseGridsFilters(new URLSearchParams(params.toString())),
+    gridsSearch,
+  );
   const [version, setVersion] = useState(0);
   const [picked, setPicked] = useState<PriceList | null>(null);
   const { answer, reload } = useRead(
@@ -89,7 +90,7 @@ export function GridsTab({
 
   const go = (next: GridsFilters) => {
     setNotice(null);
-    router.push(`${pathname}?${gridsSearch(next)}`, { scroll: false });
+    move(next);
   };
   const ok = answer?.status === "ok" ? answer : null;
   const wanted = picked && (picked.contract_id === null) === (filters.scope === "general");

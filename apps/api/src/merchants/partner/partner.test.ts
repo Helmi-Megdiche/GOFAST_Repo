@@ -14,11 +14,18 @@ import {
   partnerField,
 } from "./partner-orders.service.ts";
 
-const PARTNER_OPERATIONS = ["createPartnerOrder", "getPartnerOrder", "listPartnerOrders"];
+const PARTNER_OPERATIONS = [
+  "createPartnerOrder",
+  "createPartnerWebhook",
+  "deletePartnerWebhook",
+  "getPartnerOrder",
+  "listPartnerOrders",
+  "listPartnerWebhooks",
+];
 const KEY = `fg_live_${"a1".repeat(32)}`;
 
 describe("PRO-07 the contract's partnerKey scheme", () => {
-  it("PRO-07: marks the three partner routes and no other", () => {
+  it("PRO-07: marks the partner routes and no other", () => {
     const marked = [...loadOperations().values()].filter((o) => o.partnerKey);
     expect(marked.map((o) => o.operationId).sort()).toEqual(PARTNER_OPERATIONS);
   });

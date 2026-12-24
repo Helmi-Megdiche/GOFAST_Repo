@@ -3,7 +3,6 @@
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Field, PageHeader, Select, Tabs } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import {
   ALERT_STATES,
   alertsQuery,
@@ -15,19 +14,17 @@ import { ALERT_KINDS, type StaffAlertKind } from "@/lib/live";
 import { ltrNumber } from "../format";
 import { useAlertCount } from "./alert-count";
 import { AlertList } from "./alert-list";
+import { useAddressFilters } from "../use-address-filters";
 
 /** RA7 (BO-01, R407): the alerts of the person's role, kept until somebody handles them. The filters are in the address. */
 export function AlertsScreen() {
   const t = useTranslations("backoffice.alerts");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const { count } = useAlertCount();
-  const filters = parseAlertFilters(new URLSearchParams(params.toString()));
-  const go = (next: AlertFilters) => {
-    const search = alertsSearch(next);
-    router.push(search ? `${pathname}?${search}` : pathname, { scroll: false });
-  };
+  const [filters, go] = useAddressFilters(
+    parseAlertFilters(new URLSearchParams(params.toString())),
+    alertsSearch,
+  );
   const query = alertsQuery(filters);
   return (
     <>
