@@ -5009,6 +5009,8 @@
         "staffUser_invitationAccepted": "قبول الدعوة",
         "staffUser_invitationSent": "إرسال الدعوة",
         "staffUser_updated": "تعديل مستخدم",
+        "team_api_key_created": "إنشاء مفتاح API",
+        "team_api_key_revoked": "إلغاء مفتاح API",
         "team_member_invited": "دعوة عضو في الفريق",
         "team_member_removed": "حذف عضو من الفريق",
         "team_role_set": "تغيير دور في الفريق",
@@ -5049,6 +5051,7 @@
       },
       "entities": {
         "account": "حساب",
+        "api_key": "مفتاح API",
         "cash_session": "صندوق",
         "weekly_control": "المراقبة الأسبوعية",
         "codPayout": "تحويل الدفع عند الاستلام",

@@ -5009,6 +5009,8 @@
         "staffUser_invitationAccepted": "Invitation acceptée",
         "staffUser_invitationSent": "Invitation envoyée",
         "staffUser_updated": "Utilisateur modifié",
+        "team_api_key_created": "Clé API créée",
+        "team_api_key_revoked": "Clé API révoquée",
         "team_member_invited": "Membre d'équipe invité",
         "team_member_removed": "Membre d'équipe retiré",
         "team_role_set": "Rôle d'équipe modifié",
@@ -5049,6 +5051,7 @@
       },
       "entities": {
         "account": "Compte",
+        "api_key": "Clé API",
         "cash_session": "Caisse",
         "weekly_control": "Contrôle hebdomadaire",
         "codPayout": "Reversement COD",

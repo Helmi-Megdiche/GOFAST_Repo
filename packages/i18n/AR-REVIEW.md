@@ -601,6 +601,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.staff_totp_emergency_reset` | إعادة تعيين طارئة للتحقق الثنائي | Double authentification réinitialisée d'urgence | [ ] |
 | `backoffice.audit.actions.staff_totp_enrolled` | ضبط التحقق الثنائي | Double authentification configurée | [ ] |
 | `backoffice.audit.actions.surchargeSwitched` | تفعيل زيادة أو إيقافها | Majoration activée ou désactivée | [ ] |
+| `backoffice.audit.actions.team_api_key_created` | إنشاء مفتاح API | Clé API créée | [ ] |
+| `backoffice.audit.actions.team_api_key_revoked` | إلغاء مفتاح API | Clé API révoquée | [ ] |
 | `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
 | `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
@@ -639,6 +641,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.empty` | لا توجد عمليات في هذه الفترة. | Aucune action sur cette période. | [ ] |
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
+| `backoffice.audit.entities.api_key` | مفتاح API | Clé API | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |

@@ -5009,6 +5009,8 @@
         "staffUser_invitationAccepted": "Invitation accepted",
         "staffUser_invitationSent": "Invitation sent",
         "staffUser_updated": "User changed",
+        "team_api_key_created": "API key created",
+        "team_api_key_revoked": "API key revoked",
         "team_member_invited": "Team member invited",
         "team_member_removed": "Team member removed",
         "team_role_set": "Team role changed",
@@ -5049,6 +5051,7 @@
       },
       "entities": {
         "account": "Account",
+        "api_key": "API key",
         "cash_session": "Cash desk",
         "weekly_control": "Weekly control",
         "codPayout": "COD payout",
