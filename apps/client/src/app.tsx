@@ -12,6 +12,10 @@ import { LanguageScreen } from "~/screens/language";
 import { LegalScreen } from "~/screens/legal";
 import { NotFoundScreen } from "~/screens/not-found";
 import { OrderIndex, OrderLayout, OrderScreen } from "~/screens/order";
+import { OrderDetailScreen } from "~/screens/order-detail";
+import { OrderRatingScreen } from "~/screens/order-rating";
+import { OrdersScreen } from "~/screens/orders";
+import "~/lib/routes";
 import { SignInScreen } from "~/screens/sign-in";
 import { WelcomeScreen } from "~/screens/welcome";
 
@@ -48,8 +52,13 @@ export function App({ ready }: { ready: boolean }) {
           <Route element={<TabShell />}>
             <Route index element={<HomeScreen />} />
             <Route path="compte" element={<AccountScreen />} />
+            <Route element={<SignedIn />}>
+              <Route path="compte/commandes" element={<OrdersScreen />} />
+            </Route>
           </Route>
           <Route element={<SignedIn />}>
+            <Route path="compte/commandes/:code" element={<OrderDetailScreen />} />
+            <Route path="compte/commandes/:code/noter" element={<OrderRatingScreen />} />
             <Route path="commander" element={<OrderLayout />}>
               <Route index element={<OrderIndex />} />
               {ORDER_SCREENS.map(([path, screen]) => (

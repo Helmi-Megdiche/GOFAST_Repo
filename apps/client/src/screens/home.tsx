@@ -233,8 +233,9 @@ function InProgress({ session }: { session: Session }) {
       </div>
     );
   return rows?.map((row) => (
-    <div
+    <Link
       key={row.code}
+      href={`/compte/commandes/${row.code}`}
       data-inverse
       className="flex flex-col gap-3 rounded-xl bg-inverse p-4 text-on-inverse"
     >
@@ -244,15 +245,23 @@ function InProgress({ session }: { session: Session }) {
         </p>
         <OrderStatusBadge status={row.status} />
       </div>
-      {row.etaUtc ? (
-        <p className="font-display text-[32px] leading-tight font-bold">
-          <DateTime value={row.etaUtc} style="time" />
-        </p>
-      ) : null}
+      <div className="flex items-end justify-between gap-3">
+        {row.etaUtc ? (
+          <p className="font-display text-[32px] leading-tight font-bold">
+            <DateTime value={row.etaUtc} style="time" />
+          </p>
+        ) : (
+          <span />
+        )}
+        <span className="flex items-center gap-1 text-sm font-medium">
+          {words("orders.list.track")}
+          <Icon name="cr" size="sm" />
+        </span>
+      </div>
       <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white/20">
         <div className={cn("h-full rounded-full bg-orange", PROGRESS[row.status])} />
       </div>
-    </div>
+    </Link>
   ));
 }
 

@@ -7,7 +7,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - The app keeps the **website's paths** (`/fr/compte`, `/fr/connexion`, `/fr/commander`), so links in those screens work.
 - `src/web-screens.test.ts` packs the website's client-space folders: a change there that the app cannot pack fails it. turbo.json makes the client's tasks depend on `apps/web/src`.
 - A web component that needs a new `process.env.NEXT_PUBLIC_*` needs it in `vite.config.ts`.
-- XC12 (orders and tracking) and XC13 (invoices) mount the website's screens as routes in `src/app.tsx` and add their tabs to `TABS` in `components/tab-shell.tsx`.
+- XC13 (invoices) mounts its screens as routes in `src/app.tsx` and adds its tab to `TABS` in `components/tab-shell.tsx`.
 - For XC13: `components/account/invoices-list.tsx` calls the mock `listInvoices` directly, not a port.
 
 ## Modes
@@ -28,7 +28,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - Live channel (APP-05): `lib/live.ts` sets the transport's `live` (API origin, token in the subprotocols); the website's `connectAccountLive` uses it.
 
 ## Screens
-AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
+AC01 to AC15 (base, home, order in five screens, confirmation, orders, tracking, proof, rating), AC19, AC22, AC23, legal documents, not found.
 
 ## Ordering (XC11, APP-02, APP-03)
 - `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.
@@ -37,7 +37,11 @@ AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23
 - Contacts: `ContactPickerPlugin.java` opens Android's picker for one number, so no permission.
 - The map reads `/tiles/tunisia.pmtiles` from the API's server (`setTilesOrigin`); Caddy allows another origin on that file only.
 - Home is the root: Android Back leaves the app there (`lib/back.ts`).
-- Left to XC12: "Suivre" on home and on the confirmation, and the slip.
+
+## Orders and tracking (XC12, APP-04, APP-05)
+- `screens/orders.tsx` (AC12), `order-detail.tsx` (AC13 running, AC14 over) and `order-rating.tsx` (AC15) compose pieces exported by `@/components/account/order-detail` and `orders-list`: change the piece, not a copy.
+- `lib/orders-url.ts`: no `?statut=` is "En cours" (`statut=toutes` is "Toutes"); the app's "En cours" keeps a failed pickup (`forApp`).
+- A link to a screen the app lacks is not shown: add its path to `lib/routes.ts` (claims, invoices).
 
 ## Tests and CI
 - `pnpm --filter @fastgo/client test:e2e` (`e2e/`, 360 and 412 px): two builds side by side, the app on the API with `/v1` answered by `page.route` fakes (`e2e/helpers.ts`), and the mock build. CI job `e2e-client` (two shards); `apps/client/*` is "code only" in `.github/scripts/changes.sh`.

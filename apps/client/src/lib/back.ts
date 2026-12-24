@@ -20,3 +20,10 @@ export function leaveStep(): boolean {
   step();
   return true;
 }
+
+/** A screen opened directly has no screen before it: the arrow and Android Back go to `go` instead. */
+export function backStepWhenDirect(go: () => void): () => void {
+  if (hasHistory()) return () => {};
+  setBackStep(go);
+  return () => setBackStep(null);
+}

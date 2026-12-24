@@ -2,10 +2,15 @@ import { NavLink, Outlet } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { cn, Icon, type IconName } from "@fastgo/ui";
 
-/** The bottom tabs. Orders and invoices come with their screens (XC12, XC13). */
-const TABS: { to: "" | "compte"; icon: IconName; label: "home" | "account" }[] = [
-  { to: "", icon: "home", label: "home" },
-  { to: "compte", icon: "user", label: "account" },
+/** The bottom tabs. Invoices come with their screen (XC13). */
+const TABS: {
+  to: string;
+  icon: IconName;
+  label: "common.home" | "account.nav.orders" | "clientApp.tabs.account";
+}[] = [
+  { to: "", icon: "home", label: "common.home" },
+  { to: "compte/commandes", icon: "list", label: "account.nav.orders" },
+  { to: "compte", icon: "user", label: "clientApp.tabs.account" },
 ];
 
 export function TabShell() {
@@ -18,7 +23,8 @@ export function TabShell() {
       </main>
       <nav
         aria-label={t("driverApp.tabs.label")}
-        className="sticky bottom-0 z-30 grid flex-none grid-cols-2 border-t border-line bg-surface pb-[var(--inset-bottom)]"
+        style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+        className="sticky bottom-0 z-30 grid flex-none border-t border-line bg-surface pb-[var(--inset-bottom)]"
       >
         {TABS.map((tab) => (
           <NavLink
@@ -35,7 +41,7 @@ export function TabShell() {
             >
               <Icon name={tab.icon} />
             </span>
-            {tab.label === "home" ? t("common.home") : t("clientApp.tabs.account")}
+            {t(tab.label)}
           </NavLink>
         ))}
       </nav>
