@@ -500,5 +500,24 @@ describe("LIV-11 AL19 A13: the planning", () => {
       "unplanned",
     ]);
     expect(states(await own(await driver()))).not.toContain("leave");
+    for (const role of READERS) {
+      const read = await call(as(role), "GET", `/v1/drivers/${d.id}/planning`);
+      expect(states(read.body.days), role).not.toContain("leave");
+    }
+  });
+
+  it("LIV-11 DR36: the two definers of `gestion` check no role, so no login may call them, only the definer that needs them", async () => {
+    const { rows } = await h.q(
+      `select p.proname as fn, r.rolname as role
+         from pg_proc p cross join pg_roles r
+        where p.pronamespace = 'gestion'::regnamespace and p.proname in ('driver_leave_days', 'driver_unavailable_alert')
+          and r.rolname like 'fastgo%' and r.rolname not in ('fastgo_migrator') and p.proowner <> r.oid
+          and has_function_privilege(r.oid, p.oid, 'execute')
+        order by 1, 2`,
+    );
+    expect(rows).toEqual([
+      { fn: "driver_leave_days", role: "fastgo_order_writer" },
+      { fn: "driver_unavailable_alert", role: "fastgo_order_writer" },
+    ]);
   });
 });

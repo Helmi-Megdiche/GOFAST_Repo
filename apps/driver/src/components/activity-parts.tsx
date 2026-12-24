@@ -7,7 +7,16 @@ import type { ActivityLoad } from "@/lib/use-activity";
 export const CARD = "rounded-2xl border border-line bg-surface";
 
 /** The header of a sub-screen (AL19): back arrow and title. Back goes to the previous screen, or to `to` when there is none. */
-export function BackHeader({ to, children }: { to: string; children: ReactNode }) {
+export function BackHeader({
+  to,
+  busy = false,
+  children,
+}: {
+  to: string;
+  /** While something is being sent, the arrow waits for the answer. */
+  busy?: boolean;
+  children: ReactNode;
+}) {
   const t = useTranslations("driverApp.activity");
   const navigate = useNavigate();
   return (
@@ -15,8 +24,13 @@ export function BackHeader({ to, children }: { to: string; children: ReactNode }
       <Link
         to={to}
         aria-label={t("back")}
-        className="inline-flex size-12 flex-none items-center justify-center rounded-full text-ink"
+        aria-disabled={busy || undefined}
+        className="inline-flex size-12 flex-none items-center justify-center rounded-full text-ink aria-disabled:opacity-50"
         onClick={(event) => {
+          if (busy) {
+            event.preventDefault();
+            return;
+          }
           const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
           if (idx === 0) return;
           event.preventDefault();

@@ -260,7 +260,7 @@ device as known for the fake driver Sami, with no SMS code. It exists only in `v
 ## What XC5 covers (LIV-11)
 
 - Fourth tab "Historique" (`historique`, AL18 without money): month select (`?mois=YYYY-MM`), the week (or the past month) on the dark block, the month's note and on-time rate, its days; `historique/:day` lists the finished missions of a day. Percentages and the note are rounded down (`floorPercent`, `floorStarsAverage` in `@fastgo/domain`, shared with the back-office).
-- `planning` (AL19, no tab bar): 14 days; `planning/indisponibilite`: the whole list of days the driver cannot work is sent.
+- `planning` (AL19, no tab bar): 14 days, the driver's approved leave included (staff never see it, DR36); `planning/indisponibilite`: the whole list of days the driver cannot work is sent.
 - **Earnings wait for XA12** (the driver pay rule, GES-06). The big line of the dark block and the end of each day row are where they go, and the tab then takes the mockup's name "Gains".
 - Port `ActivityPort` (`historyDay`, `history`, `planning`, `setUnavailableDays`; the signed-in driver only, answers are `{ok, value | reason}` with `offline`, `unavailable`, `sessionEnded`, `outOfRange`). API adapter `lib/data/api/activity.ts`, part of the `missions` domain; mock `lib/data/mock/activity.ts` with fixtures relative to the clock (Sami has data, Amine none).
 - Days are Africa/Tunis calendar days (`lib/calendar.ts`), never read through the phone's time zone. Nothing is cached on the phone.

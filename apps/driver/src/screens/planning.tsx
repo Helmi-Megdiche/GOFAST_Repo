@@ -8,7 +8,7 @@ import { useSession } from "@/components/require-session";
 import { Time } from "@/components/format";
 import { formatDay, formatTimeOfDay } from "@/lib/calendar";
 import { activityPort, type Planning, type PlanningDay } from "@/lib/data";
-import { clearSaved, wasSaved } from "@/lib/planning-saved";
+import { clearSaved, saveSettled, wasSaved } from "@/lib/planning-saved";
 import { useActivity } from "@/lib/use-activity";
 import { zoneName } from "./history-day";
 
@@ -17,7 +17,9 @@ export function PlanningScreen() {
   const t = useTranslations("driverApp.planning");
   const locale = useLocale() as Locale;
   const { driverId } = useSession();
-  const { load, reload } = useActivity("planning", () => activityPort().planning());
+  const { load, reload } = useActivity("planning", () =>
+    saveSettled().then(() => activityPort().planning()),
+  );
   // Set by the unavailability screen just before it comes back here; shown once.
   const [saved] = useState(() => wasSaved(driverId));
   const confirmation = useRef<HTMLDivElement>(null);

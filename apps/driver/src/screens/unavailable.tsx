@@ -7,7 +7,7 @@ import { BackHeader, CARD, Loaded } from "@/components/activity-parts";
 import { useSession } from "@/components/require-session";
 import { formatDay } from "@/lib/calendar";
 import { activityPort, type ActivityRefusal, type Planning } from "@/lib/data";
-import { markSaved } from "@/lib/planning-saved";
+import { markSaved, trackSave } from "@/lib/planning-saved";
 import { useActivity } from "@/lib/use-activity";
 
 /** `planning/indisponibilite` (LIV-11): the days of the 14 the driver cannot work. The whole list is sent. */
@@ -18,10 +18,13 @@ export function UnavailableScreen() {
   // The driver's own choices, once they touched a box. Kept here so that a refresh or a failure never loses them.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [failure, setFailure] = useState<ActivityRefusal | null>(null);
+  const [sending, setSending] = useState(false);
 
   return (
     <div className="flex flex-1 flex-col">
-      <BackHeader to={`/${locale}/planning`}>{t("title")}</BackHeader>
+      <BackHeader to={`/${locale}/planning`} busy={sending}>
+        {t("title")}
+      </BackHeader>
       <Loaded load={load} reload={reload}>
         {(planning) => (
           <Form
@@ -30,6 +33,8 @@ export function UnavailableScreen() {
             setPicked={setPicked}
             failure={failure}
             setFailure={setFailure}
+            sending={sending}
+            setSending={setSending}
             reload={reload}
           />
         )}
@@ -44,6 +49,8 @@ function Form({
   setPicked,
   failure,
   setFailure,
+  sending,
+  setSending,
   reload,
 }: {
   planning: Planning;
@@ -51,14 +58,15 @@ function Form({
   setPicked: (days: ReadonlySet<string>) => void;
   failure: ActivityRefusal | null;
   setFailure: (reason: ActivityRefusal | null) => void;
+  sending: boolean;
+  setSending: (sending: boolean) => void;
   reload: () => Promise<void>;
 }) {
   const t = useTranslations("driverApp.unavailable");
   const locale = useLocale() as Locale;
   const navigate = useNavigate();
   const { driverId } = useSession();
-  const [sending, setSending] = useState(false);
-  // The screen can be left while the answer is awaited: a late answer then moves nobody.
+  // The phone's own Back can leave the screen while the answer is awaited: a late answer then moves nobody.
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -75,9 +83,11 @@ function Form({
     setFailure(null);
     // Only the days still in the planning are sent: a day that rolled out of it is dropped.
     const days = planning.days.filter((d) => chosen.has(d.day)).map((d) => d.day);
-    const result = await activityPort()
-      .setUnavailableDays(days)
-      .catch(() => ({ ok: false, reason: "unavailable" }) as const);
+    const result = await trackSave(
+      activityPort()
+        .setUnavailableDays(days)
+        .catch(() => ({ ok: false, reason: "unavailable" }) as const),
+    );
     if (!here.current) return;
     if (result.ok) {
       markSaved(driverId);

@@ -20,6 +20,7 @@ vi.mock("@/lib/data", () => ({ activityPort: () => activity }));
 vi.mock("@/components/require-session", () => ({ useSession: () => ({ driverId: DRIVER }) }));
 
 const { UnavailableScreen } = await import("./unavailable");
+const { PlanningScreen } = await import("./planning");
 const t = messages.fr.driverApp.unavailable;
 
 let root: Root;
@@ -35,9 +36,11 @@ async function open() {
       <IntlProvider locale="fr" messages={messages.fr}>
         <MemoryRouter initialEntries={["/fr/planning/indisponibilite"]}>
           <Link to="/fr/historique" id="leave" />
+          <Link to="/fr/reel" id="planning" />
           <Routes>
             <Route path="/fr/planning/indisponibilite" element={<UnavailableScreen />} />
             <Route path="/fr/planning" element={<p>planning</p>} />
+            <Route path="/fr/reel" element={<PlanningScreen />} />
             <Route path="*" element={<p>elsewhere</p>} />
           </Routes>
         </MemoryRouter>
@@ -77,6 +80,21 @@ describe("LIV-11 the unavailable days", () => {
     await answer({ ok: true, value: planning });
     expect(host.textContent).toBe("elsewhere");
     expect(wasSaved(DRIVER)).toBe(false);
+  });
+
+  it("LIV-11 the arrow waits for the answer; a planning opened by the phone's Back reads after it", async () => {
+    await open();
+    const back = () => host.querySelector<HTMLElement>("header a")!;
+    const answer = await save();
+    expect(back().getAttribute("aria-disabled")).toBe("true");
+    await act(async () => back().click());
+    expect(host.querySelector("button[type=submit]")).not.toBeNull();
+
+    activity.planning.mockClear();
+    await act(async () => host.querySelector<HTMLElement>("#planning")!.click());
+    expect(activity.planning).not.toHaveBeenCalled();
+    await answer({ ok: false, reason: "offline" });
+    expect(activity.planning).toHaveBeenCalledTimes(1);
   });
 
   it("LIV-11 a lost answer never says that nothing was saved: the days may be", async () => {
