@@ -47,6 +47,7 @@ const KINDS: Record<StaffAlertKind, true> = {
   agentValidationRequested: true,
   weightPriceWaiting: true,
   noDriverFound: true,
+  claimAnswerLate: true,
 };
 export const ALERT_KINDS = Object.keys(KINDS) as readonly StaffAlertKind[];
 
@@ -152,17 +153,20 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   if (!idOrNull(data.order_id) || !idOrNull(data.driver_id)) return null;
   if (data.tracking_number !== null && typeof data.tracking_number !== "string") return null;
   if (data.document_number != null && typeof data.document_number !== "string") return null;
+  if (data.ticket_ref != null && typeof data.ticket_ref !== "string") return null;
   if (typeof data.rule !== "string" || typeof data.recipient_role !== "string") return null;
   if (!isText(data.created_at) || Number.isNaN(Date.parse(data.created_at))) return null;
   return data as unknown as LiveAlert;
 }
 
-/** What the sentence of an alert names: the document of a TTN alert (a monthly invoice has no order), else the order. */
+/** What the sentence of an alert names: the claim (R804), the document of a TTN alert (a monthly invoice has no order), else the order. */
 export function alertNumber(alert: {
   kind: StaffAlertKind;
   tracking_number: string | null;
   document_number?: string | null;
+  ticket_ref?: string | null;
 }): string {
+  if (alert.kind === "claimAnswerLate") return alert.ticket_ref ?? "–";
   const document = DOCUMENT_KINDS.includes(alert.kind) ? alert.document_number : null;
   return document ?? alert.tracking_number ?? "–";
 }
@@ -176,14 +180,16 @@ export function parseAlertUpdate(
 }
 
 /**
- * Where a notice leads: the order first, else the cash screen for a count or a gap, else the driver, else the invoices for TTN, else
+ * Where a notice leads: the claim of a late answer, else the order first, else the cash screen for a count or a gap, else the driver, else the invoices for TTN, else
  * nowhere (a path of this app, without the locale). Only a page the role may open (nav rows).
  * A driver waiting for a validation by phone (R401) is in the queue of the parcels screen.
  */
 export function alertTarget(
-  alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id">,
+  alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id" | "ticket_ref">,
   role: BackofficeRole,
-): { kind: "order" | "driver" | "parcels" | "cash" | "invoices"; path: string } | null {
+): { kind: "claim" | "order" | "driver" | "parcels" | "cash" | "invoices"; path: string } | null {
+  if (alert.kind === "claimAnswerLate" && alert.ticket_ref && canOpen(role, "reclamations"))
+    return { kind: "claim", path: `/reclamations/${alert.ticket_ref}` };
   if (alert.kind === "agentValidationRequested" && canOpen(role, "colis"))
     return { kind: "parcels", path: "/colis?file=agent_validation" };
   if (alert.order_id && canOpen(role, "commandes"))

@@ -46,6 +46,7 @@ const KINDS = [
   ["agentValidationRequested", "R401", "agent"],
   ["weightPriceWaiting", "R208", "agent"],
   ["noDriverFound", "R303", "logistics"],
+  ["claimAnswerLate", "R804", "customer_service"],
 ] as const;
 
 let env: Env;
@@ -141,7 +142,7 @@ describe("RA7 BO-01: who reads the list", () => {
     expect(idsOf(page).sort()).toEqual([...mine].sort());
     expect(page.open_count).toBe(mine.length);
     expect(page.next_cursor).toBeNull();
-    if (["admin", "customer_service", "cashier"].includes(role)) expect(mine).toEqual([]);
+    if (["admin", "cashier"].includes(role)) expect(mine).toEqual([]);
     expect(page.items.every((i: any) => i.recipient_role === role)).toBe(true);
   });
 
@@ -216,6 +217,7 @@ describe("RA7 BO-01: who reads the list", () => {
         order_id: m.order,
         tracking_number: tracking,
         document_number: null,
+        ticket_ref: null,
         created_at: "2026-12-02T08:00:00.123Z",
         state: "open",
         handled_at: null,

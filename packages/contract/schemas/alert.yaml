@@ -1,4 +1,4 @@
-# RA7: the kept list of the alerts of staff (BO-01, R210, R303, R403, R404, R407). An alert is stored once, where it is raised
+# RA7: the kept list of the alerts of staff (BO-01, R210, R303, R403, R404, R407, R804). An alert is stored once, where it is raised
 # (gestion.staff_alerts); `alert.created` on /v1/live only says that it exists.
 StaffAlertState:
   type: string
@@ -32,7 +32,7 @@ StaffAlert:
       description: The rule of regles.md that raised it, for example `R303`.
     recipient_role:
       type: string
-      enum: [agent, operations, logistics, accountant, management]
+      enum: [agent, operations, logistics, customer_service, accountant, management]
       description: The role the alert is for.
     driver:
       oneOf:
@@ -52,6 +52,10 @@ StaffAlert:
       pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
       description: >-
         The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
+    ticket_ref:
+      type: [string, "null"]
+      pattern: "^T-[0-9]{4,}$"
+      description: The claim of a `claimAnswerLate` alert (R804); null for the other kinds.
     created_at: { type: string, format: date-time }
     state: { $ref: "#/StaffAlertState" }
     handled_at:

@@ -1242,6 +1242,13 @@
    "prs": [536]
   },
   {
+   "id": "XB2",
+   "group": "borest",
+   "title": "Customer service is alerted when a claim passes its 48 h answer time",
+   "state": "done",
+   "prs": [535]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",

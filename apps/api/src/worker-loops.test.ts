@@ -236,8 +236,8 @@ describe("RA7 BO-01: the alerts loop", () => {
     expect(JSON.parse(lines[0]!)).toEqual({
       event: "worker_rows_skipped",
       job: "alerts",
-      // the pass makes two calls (run_staff_alerts, run_weight_price_alerts): their counts are summed
-      count: 6,
+      // the pass makes three calls (run_staff_alerts, run_weight_price_alerts, run_claim_answer_alerts): their counts are summed
+      count: 9,
     });
   });
 });

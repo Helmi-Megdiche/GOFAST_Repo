@@ -539,7 +539,9 @@ describe("definer functions", () => {
       "round_lock_orders", // BO-15 A07 (0138): the ordered rounds
       "round_read", // BO-15 A07 (0138): the ordered rounds
       "round_stop_state", // BO-15 A07 (0138): the ordered rounds
+      "round_take_over", // BO-15 A07 (0138): the ordered rounds
       "round_update", // BO-15 A07 (0138): the ordered rounds
+      "run_claim_answer_alerts", // BO-16 R804 (0137): the worker only
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
@@ -1067,6 +1069,7 @@ describe("definer functions", () => {
         "round_leg_mission", // BO-15 A07 (0138)
         "round_lock_orders", // BO-15 A07 (0138)
         "round_stop_state", // BO-15 A07 (0138)
+        "round_take_over", // BO-15 A07 (0138)
         "auto_dispatch_state", // BO-15 (0132): internal
         "offer_next_driver", // BO-15: internal
         "judge_drivers", // BO-15: internal
@@ -1101,6 +1104,7 @@ describe("definer functions", () => {
         "live_alert_update_enqueue",
         "run_staff_alerts",
         "run_weight_price_alerts",
+        "run_claim_answer_alerts", // BO-16 (0137)
         // GES-02 (0133): the documents library, all called by the app
         "create_document",
         "document_links",
@@ -1142,6 +1146,7 @@ describe("definer functions", () => {
           "round_leg_mission", // BO-15 A07 (0138): internal
           "round_lock_orders", // BO-15 A07 (0138): internal
           "round_stop_state", // BO-15 A07 (0138): internal
+          "round_take_over", // BO-15 A07 (0138): internal
           "auto_dispatch_state", // BO-15 (0132): internal
           "offer_next_driver",
           "judge_drivers",
@@ -1187,6 +1192,7 @@ describe("definer functions", () => {
           "live_alert_update_enqueue", // RA7: the trigger function, nobody calls it
           "run_staff_alerts", // RA7: the worker only
           "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
+          "run_claim_answer_alerts", // BO-16 R804 (0137): the worker only
         ].includes(f.proname),
         ro: false,
         worker:
@@ -1206,6 +1212,7 @@ describe("definer functions", () => {
           f.proname === "run_confirmation_alerts" || // BOR4
           f.proname === "run_staff_alerts" || // RA7
           f.proname === "run_weight_price_alerts" || // BO-01 R208 (0129)
+          f.proname === "run_claim_answer_alerts" || // BO-16 R804 (0137)
           f.proname === "recipient_return_candidates" || // GH-38 SUI-04
           f.proname === "recipient_return_parcel" ||
           f.proname === "recipient_retry_left" ||

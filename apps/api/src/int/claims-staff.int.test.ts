@@ -3,9 +3,13 @@ import { readFileSync } from "node:fs";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import addFormatsModule from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
+import { CLAIM_REPLY_DELAY_HOURS } from "@fastgo/domain";
 import { parse } from "yaml";
+import { alertsOptions } from "../alerts/wiring.ts";
+import { runStaffAlerts } from "../alerts/staff-alerts.ts";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -29,6 +33,7 @@ let testDb: TestDb;
 let stopRedis: () => Promise<void>;
 let redis: Redis;
 let db: Db;
+let workerDb: Db;
 let app: NestFastifyApplication;
 // RV-08: the claim services read this clock.
 const clock = { now: Date.now() + HOUR };
@@ -46,6 +51,7 @@ beforeAll(async () => {
   stopRedis = r.stop;
   redis = createRedis(r.url);
   db = new Db(testDb.url("fastgo_app"), 6);
+  workerDb = new Db(testDb.url("fastgo_worker"), 2);
   const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 7) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
@@ -56,6 +62,7 @@ beforeAll(async () => {
       now: () => new Date(clock.now),
       attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
     }),
+    alertsOptions({ db, now: () => new Date(clock.now) }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -71,6 +78,7 @@ afterAll(async () => {
   await app?.close();
   redis?.disconnect();
   await db?.close().catch(() => undefined);
+  await workerDb?.close().catch(() => undefined);
   await stopRedis?.();
   await testDb?.stop();
 });
@@ -1035,5 +1043,178 @@ describe("BO-12: reply templates", () => {
         },
       },
     ]);
+  });
+});
+
+describe("BO-16 R804: a claim that waits 48 h for an answer", () => {
+  const DELAY = CLAIM_REPLY_DELAY_HOURS * HOUR;
+  const pass = (ms: number) => runStaffAlerts(workerDb, () => new Date(ms));
+  const ticket = (ref: string) =>
+    one("select id, waiting_since from core.tickets where ref = $1", [ref]);
+  const alertsOf = async (ref: string) =>
+    (
+      await q(
+        `select a.* from gestion.staff_alerts a join core.tickets t on t.id::text = a.entity_id
+          where t.ref = $1 and a.kind = 'claimAnswerLate' order by a.created_at, a.id`,
+        [ref],
+      )
+    ).rows as Json[];
+  const listed = async (who: Who): Promise<Json[]> => {
+    const r = await call("GET", "/v1/alerts?kind=claimAnswerLate&limit=100", who);
+    expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
+    matches("/v1/alerts", "get", r);
+    return r.json().items;
+  };
+  async function claim() {
+    const me = await account("individual");
+    const ref = await open(me, (await order(me)).code);
+    return { me, ref, since: clock.now };
+  }
+  /** Moves the clock to the end of the delay of the wait that started at `since`, and runs one pass. */
+  const late = async (since: number) => {
+    clock.now = since + DELAY;
+    await pass(clock.now);
+  };
+
+  it("BO-16 R804: one alert at exactly 48 h, for customer service, with the ref of the claim", async () => {
+    const [sc, agent, admin] = [
+      await account("customer_service"),
+      await account("agent"),
+      await account("admin"),
+    ];
+    const { ref, since } = await claim();
+    const { id } = await ticket(ref);
+
+    await pass(since + DELAY - 1);
+    expect(await alertsOf(ref)).toEqual([]);
+    await late(since);
+    const rows = await alertsOf(ref);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      rule: "R804",
+      recipient_role: "customer_service",
+      entity: "ticket",
+      entity_id: id,
+      details: { ref },
+      dedupe_key: `R804:${id}:${since * 1000}`,
+      created_at: new Date(since + DELAY),
+      handled_at: null,
+    });
+
+    const mine = (await listed(sc)).filter((a) => a.ticket_ref === ref);
+    expect(mine).toEqual([
+      expect.objectContaining({
+        id: rows[0]!.id,
+        kind: "claimAnswerLate",
+        rule: "R804",
+        order_id: null,
+        tracking_number: null,
+        document_number: null,
+        ticket_ref: ref,
+      }),
+    ]);
+    for (const who of [agent, admin]) expect(await listed(who)).toEqual([]);
+
+    const events = (
+      await q(
+        `select payload from core.outbox where topic = 'live' and payload->'data'->>'alert_id' = $1
+           and payload->>'name' = 'alert.created'`,
+        [rows[0]!.id],
+      )
+    ).rows as Json[];
+    expect(events.map((e) => e.payload.audience)).toEqual([{ roles: ["customer_service"] }]);
+    expect(events[0]!.payload.data).toMatchObject({ ticket_ref: ref, order_id: null });
+
+    await pass(clock.now + HOUR);
+    expect(await alertsOf(ref)).toHaveLength(1);
+  });
+
+  it("BO-16 R804: an internal note keeps it open, a staff answer closes it, a new wait alerts again", async () => {
+    const agent = await account("agent");
+    const { me, ref, since } = await claim();
+    await late(since);
+
+    expect((await say(agent, ref, "Note", { internal: true })).statusCode).toBe(201);
+    await pass((clock.now += HOUR));
+    expect((await alertsOf(ref)).map((a) => a.handled_at)).toEqual([null]);
+
+    expect((await say(agent, ref, "Nous vérifions.")).statusCode).toBe(201);
+    await pass((clock.now += 60_000));
+    const [first] = await alertsOf(ref);
+    expect([first!.handled_at, first!.handled_by]).toEqual([new Date(clock.now), null]);
+
+    const again = (clock.now += 60_000);
+    expect((await say(me, ref, "Toujours rien.")).statusCode).toBe(201);
+    await pass(again + DELAY - 1);
+    expect(await alertsOf(ref)).toHaveLength(1);
+    await late(again);
+    expect((await alertsOf(ref)).map((a) => a.handled_at === null)).toEqual([false, true]);
+  });
+
+  it("BO-16 R804: nothing while the customer is asked or the claim is resolved; a reopen starts a new wait", async () => {
+    const sc = await account("customer_service");
+    const asked = await claim();
+    expect((await say(sc, asked.ref, "Une photo ?", { awaits_client: true })).statusCode).toBe(201);
+    const solved = await claim();
+    expect((await patch(sc, solved.ref, { state: "resolved" })).statusCode).toBe(200);
+    await late(solved.since + HOUR);
+    expect(await alertsOf(asked.ref)).toEqual([]);
+    expect(await alertsOf(solved.ref)).toEqual([]);
+
+    const reopened = (clock.now += HOUR);
+    expect((await patch(sc, solved.ref, { state: "open" })).statusCode).toBe(200);
+    await pass(reopened + DELAY - 1);
+    expect(await alertsOf(solved.ref)).toEqual([]);
+    await late(reopened);
+    expect(await alertsOf(solved.ref)).toHaveLength(1);
+
+    // resolved while the alert is open: the server closes it
+    expect((await patch(sc, solved.ref, { state: "resolved" })).statusCode).toBe(200);
+    await pass((clock.now += 60_000));
+    expect((await alertsOf(solved.ref)).map((a) => a.handled_by ?? a.handled_at)).toEqual([
+      new Date(clock.now),
+    ]);
+  });
+
+  it("BO-16 R804: handled by a click, it is not raised again for the same wait", async () => {
+    const sc = await account("customer_service");
+    const { ref, since } = await claim();
+    await late(since);
+    const [a] = await alertsOf(ref);
+    const r = await call("PATCH", `/v1/alerts/${a!.id}`, sc, { handled: true });
+    expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
+    expect(r.json().ticket_ref).toBe(ref);
+    await pass((clock.now += 24 * HOUR));
+    expect((await alertsOf(ref)).map((x) => x.handled_by)).toEqual([sc.id]);
+  });
+
+  it("BO-16 R804: a contact request is no claim, and a claim cannot become one", async () => {
+    const contact = await contactRequest();
+    const since = clock.now;
+    const other = await claim();
+    await late(other.since);
+    expect((await ticket(contact)).waiting_since).toEqual(new Date(since));
+    expect(await alertsOf(contact)).toEqual([]);
+    expect(await alertsOf(other.ref)).toHaveLength(1);
+    // a claim cannot turn into one (tickets_contact_anonymous)
+    await expect(
+      q("update core.tickets set category = 'contact' where ref = $1", [other.ref]),
+    ).rejects.toMatchObject({ constraint: "tickets_contact_anonymous" });
+  });
+
+  it("BO-16 R804: only the worker runs the pass, and the app writes no alert", async () => {
+    for (const [login, statement] of [
+      ["fastgo_app", "select core.run_claim_answer_alerts(now(), 1)"],
+      ["fastgo_app", "select gestion.claim_alert(gen_random_uuid(), 'T-1', 'k', now())"],
+      ["fastgo_worker", "select gestion.claim_alert(gen_random_uuid(), 'T-1', 'k', now())"],
+    ] as const) {
+      const c = new pg.Client({ connectionString: testDb.url(login) });
+      await c.connect();
+      await expect(c.query(statement), statement).rejects.toMatchObject({ code: "42501" });
+      await c.end();
+    }
+    await expect(q("select core.run_claim_answer_alerts(null, 1)")).rejects.toMatchObject({
+      code: "22004",
+    });
   });
 });

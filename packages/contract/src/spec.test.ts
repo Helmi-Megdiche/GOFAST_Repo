@@ -3992,6 +3992,12 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     ).toBeGreaterThan(0);
   });
 
+  it("BO-16 R804 alert.created names the claim of a late answer: optional, nullable, a T- ref only", () => {
+    for (const ticket_ref of ["T-2041", null])
+      expect(check("LiveAlertCreated", { ...alert, ticket_ref })).toEqual([]);
+    expect(check("LiveAlertCreated", { ...alert, ticket_ref: "2041" }).length).toBeGreaterThan(0);
+  });
+
   it("T42 T45 alert.created carries the kind, the rule and links, never a name, a phone, an address or an amount (closed object)", () => {
     expect(check("LiveAlertCreated", alert)).toEqual([]);
     expect(
@@ -4014,7 +4020,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
   });
 
   it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
-    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting, 0132 noDriverFound). The API checks the same list.
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting, 0132 noDriverFound, 0138 claimAnswerLate). The API checks the same list.
     const pairs: [string, string, string][] = [
       ["missionRefusals", "R303", "logistics"],
       ["ceilingWarn", "R701", "logistics"],
@@ -4039,13 +4045,14 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["agentValidationRequested", "R401", "agent"],
       ["weightPriceWaiting", "R208", "agent"],
       ["noDriverFound", "R303", "logistics"],
+      ["claimAnswerLate", "R804", "customer_service"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),
     );
     for (const [kind, rule, recipient_role] of pairs)
       expect(check("LiveAlertCreated", { ...alert, kind, rule, recipient_role }), kind).toEqual([]);
-    for (const role of ["admin", "customer_service", "driver", "cashier"])
+    for (const role of ["admin", "driver", "cashier"])
       expect(
         check("LiveAlertCreated", { ...alert, recipient_role: role }).length,
         role,
@@ -5546,8 +5553,8 @@ describe("RA7 BO-01: the alerts of staff", () => {
       expect(schemas[name]?.additionalProperties, name).toBe(false);
     expect(schemas.StaffAlertList?.required).toEqual(["items", "next_cursor", "open_count"]);
     const item = schemas.StaffAlert!;
-    // document_number (R604) is optional only until the API sends it
-    expect([...(item.required as string[]), "document_number"].sort()).toEqual(
+    // document_number (R604) and ticket_ref (R804) are optional only until the API sends them
+    expect([...(item.required as string[]), "document_number", "ticket_ref"].sort()).toEqual(
       Object.keys(item.properties as Json).sort(),
     );
   });

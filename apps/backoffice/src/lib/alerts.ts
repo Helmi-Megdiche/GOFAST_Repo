@@ -62,7 +62,7 @@ export function groupByDay(items: readonly StaffAlert[], today: string = todayTu
   return groups;
 }
 
-export type AlertFamily = "delivery" | "cash" | "invoice" | "order";
+export type AlertFamily = "delivery" | "cash" | "invoice" | "order" | "claim";
 
 const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   missionRefusals: "order",
@@ -88,6 +88,7 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   ttnRejected: "invoice",
   ttnCreditNoteRejected: "invoice",
   ttnDuplicate: "invoice",
+  claimAnswerLate: "claim",
 };
 export const alertFamily = (kind: StaffAlertKind): AlertFamily => FAMILIES[kind];
 
