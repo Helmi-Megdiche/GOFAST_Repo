@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "One report and CSV export"
+   "name": "Reports on orders, drivers and delays, with CSV export"
   },
   "LIV-01": {
    "state": "partial",
@@ -1221,6 +1221,13 @@
    "prs": [534]
   },
   {
+   "id": "XB3",
+   "group": "borest",
+   "title": "Reports on drivers and on delays, each with its CSV",
+   "state": "done",
+   "prs": [538]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
@@ -1247,6 +1254,13 @@
    "title": "Customer service is alerted when a claim passes its 48 h answer time",
    "state": "done",
    "prs": [535]
+  },
+  {
+   "id": "XB5",
+   "group": "borest",
+   "title": "A price change is tried on the orders of the last 30 days before it applies",
+   "state": "done",
+   "prs": [539]
   },
   {
    "id": "RA10",

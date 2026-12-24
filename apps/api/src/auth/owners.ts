@@ -163,12 +163,14 @@ const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
 const DASHBOARD = new Set(["getDashboard"]);
 
 /**
- * BOR9 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`, `gestion.indicators`,
- * `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
+ * BOR9 and XB3 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,
+ * `core.drivers_report`, `core.delays_report`, `gestion.indicators`, `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
  * again by `gestion.ledger_reader`.
  */
 const REPORTS = new Set([
   "getOrdersReport",
+  "getDriversReport",
+  "getDelaysReport",
   "getIndicators",
   "getAccountingJournal",
   "getAccountingLedger",

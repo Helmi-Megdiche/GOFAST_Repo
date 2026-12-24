@@ -17,20 +17,51 @@ const counts = {
   other_customers: { customers: 0, orders: 0 },
 };
 
+const none = { orders: 0, on_time: 0, late: 0, awaited: 0 };
+const some = { orders: 2, on_time: 1, late: 1, awaited: 0 };
+const driverCounts = {
+  total: {
+    missions: 0,
+    succeeded: 0,
+    deliveries: 0,
+    deliveries_timed: 0,
+    deliveries_on_time: 0,
+    deliveries_claimed: 0,
+  },
+  by_driver: [],
+};
+const delayCounts = {
+  total: some,
+  by_service: [{ service: "standard" as const, ...some }],
+  by_zone: [],
+};
+
 const make = () => {
   const calls: unknown[] = [];
   const port: ReportsPort = {
-    read: async (_actor, q) => {
+    orders: async (_actor, q) => {
       calls.push(q);
       return counts;
+    },
+    drivers: async (_actor, q) => {
+      calls.push(q);
+      return driverCounts;
+    },
+    delays: async (_actor, q) => {
+      calls.push(q);
+      return delayCounts;
     },
   };
   return { calls, service: new ReportsService({ port, now: () => NOW }) };
 };
 
-const refusal = async (from: string, to: string) => {
+const refusal = async (
+  from: string,
+  to: string,
+  report: "ordersReport" | "driversReport" | "delaysReport" = "ordersReport",
+) => {
   const { service, calls } = make();
-  const error = await service.ordersReport(actor, { from, to }).then(
+  const error = await service[report](actor, { from, to }).then(
     () => null,
     (e: { code: string; fields: unknown }) => e,
   );
@@ -88,5 +119,48 @@ describe("BO-17: the orders report service", () => {
     expect(await refusal("2026-12-02", "2026-12-01")).toEqual(invalid("to"));
     expect(await refusal("2026-02-30", "2026-12-01")).toEqual(invalid("from"));
     expect(await refusal("2026-02-01", "2026-02-30")).toEqual(invalid("to"));
+  });
+
+  it("BO-17: the drivers and delays reports refuse the same periods, nothing read", async () => {
+    for (const report of ["driversReport", "delaysReport"] as const) {
+      for (const [from, to, name, reason] of [
+        ["2026-02-30", "2026-12-01", "from", "invalid"],
+        ["2026-12-02", "2026-12-01", "to", "invalid"],
+        ["2026-01-01", "2027-01-02", "to", "tooLong"],
+      ] as const)
+        expect(await refusal(from, to, report), report).toEqual({
+          code: "VALIDATION_FAILED",
+          fields: [{ name, reason }],
+        });
+    }
+  });
+
+  it("BO-17 RV-08: the instant given to the database is `generated_at`, the clock read once", async () => {
+    let reads = 0;
+    const asked: string[] = [];
+    const port = {
+      drivers: async (_a: Actor, q: { at: string }) => (asked.push(q.at), driverCounts),
+      delays: async (_a: Actor, q: { at: string }) => (asked.push(q.at), delayCounts),
+    } as unknown as ReportsPort;
+    const service = new ReportsService({
+      port,
+      now: () => new Date(NOW.getTime() + 1000 * reads++),
+    });
+    const period = { from: "2026-12-01", to: "2026-12-15" };
+    const drivers = await service.driversReport(actor, period);
+    const delays = await service.delaysReport(actor, period);
+    expect(asked).toEqual([drivers.generated_at, delays.generated_at]);
+    expect(reads).toBe(2);
+    expect(drivers).toEqual({ ...period, generated_at: NOW.toISOString(), ...driverCounts });
+  });
+
+  it("BO-17 T31: every offer is listed in the delays report, zero included", async () => {
+    const { service } = make();
+    const out = await service.delaysReport(actor, { from: "2026-12-01", to: "2026-12-15" });
+    expect(out.by_service).toEqual([
+      { service: "express", ...none },
+      { service: "standard", ...some },
+      { service: "scheduled", ...none },
+    ]);
   });
 });
