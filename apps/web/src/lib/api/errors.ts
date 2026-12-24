@@ -8,6 +8,17 @@ export class NetworkError extends Error {
   }
 }
 
+/**
+ * GH-143: the answer came after the person who asked signed out. The server may have done the work;
+ * here it is a lost answer, and nobody else sees it.
+ */
+export class PersonLeftError extends NetworkError {
+  constructor() {
+    super();
+    this.name = "PersonLeftError";
+  }
+}
+
 /** 401: the session is gone. The caller redirects to sign-in (see unauthorized.ts). */
 export class AuthRequiredError extends Error {
   constructor() {

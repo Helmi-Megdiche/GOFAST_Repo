@@ -21,6 +21,28 @@ function capped(sent: unknown[], answer: (n: number) => Promise<boolean> | boole
 }
 
 describe("notification toggle queue", () => {
+  it("GH-143: the person left before the answer: the second state is never sent for the next one", async () => {
+    const sent: unknown[] = [];
+    let answer!: (result: "left") => void;
+    const queue = createPrefsQueue({
+      initial: START,
+      send: (prefs) => {
+        sent.push(prefs);
+        return new Promise((done) => (answer = done));
+      },
+      refresh: () => Promise.reject(new Error("nobody to ask for")),
+      onState: () => {},
+      onResult: () => {
+        throw new Error("nobody to tell");
+      },
+    });
+    queue.set("sms", false);
+    queue.set("offers", false);
+    answer("left");
+    await queue.idle();
+    expect(sent).toEqual([{ ...START, sms: false }]);
+  });
+
   it("two fast toggles end with both saved, sent one at a time", async () => {
     const sent: { sms: boolean; email: boolean; offers: boolean }[] = [];
     const gates = [deferred(), deferred()];

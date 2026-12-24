@@ -24,7 +24,7 @@ import { unlinkGoogle } from "@/lib/data/profile";
 import { isIndividual, type Session } from "@/lib/data/session";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { formatPhone } from "@fastgo/domain";
-import { NetworkError } from "@/lib/api/errors";
+import { NetworkError, PersonLeftError } from "@/lib/api/errors";
 import { CloseAccountDialog } from "./close-account-dialog";
 import { useLoader } from "./use-loader";
 import { useSignInRedirect } from "./use-sign-in-redirect";
@@ -247,6 +247,7 @@ function NotificationsCard({ port, session, profile, onChange, onSaved, onFailed
           return (await port.setNotifications(session, wanted)).status === "ok";
         } catch (e) {
           toSignIn(e);
+          if (e instanceof PersonLeftError) return "left";
           // A lost answer is not a refusal: the server may have saved it (RV-35).
           if (e instanceof NetworkError) return "unknown";
           throw e;
