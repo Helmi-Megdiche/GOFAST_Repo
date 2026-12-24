@@ -83,7 +83,11 @@ export type Row = {
   missing?: { what: string; blockedBy: string };
 };
 
-const read = (id: string): Mapped => ({ id, kind: "read" });
+const read = (id: string, only?: Letter[]): Mapped => ({
+  id,
+  kind: "read",
+  ...(only ? { only } : {}),
+});
 const write = (id: string, only?: Letter[]): Mapped => ({
   id,
   kind: "write",
@@ -366,8 +370,15 @@ export const ROWS: Row[] = [
   {
     id: "DR31",
     letters: { Dir: "V", Ops: "V", Agt: "A", Log: "A", SC: "A", Cpt: "A", Adm: "G", RH: "G" },
-    operations: [],
-    blockedBy: "documents route (GES-02, L2)",
+    // GES-02 (A28): which kinds each of these roles reads and adds is the documents definers' (documents.int.test.ts, both ways). The search
+    // of what a new document is linked to is for those who add (A or G): Direction and Operations (V) get 403 on it.
+    operations: [
+      read("listDocuments"),
+      read("getDocumentFile"),
+      read("listDocumentLinks", ["A", "G"]),
+      write("createDocument"),
+      write("removeDocument"),
+    ],
   },
   {
     id: "DR32",

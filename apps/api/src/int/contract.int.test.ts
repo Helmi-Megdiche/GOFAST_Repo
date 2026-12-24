@@ -19,6 +19,7 @@ import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
+import { documentsOptions } from "../documents/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
@@ -195,6 +196,8 @@ beforeAll(async () => {
     auditOptions(deps),
     alertsOptions(deps),
     zonesOptions(deps),
+    // GES-02: the documents library, over a memory store.
+    documentsOptions({ db, files: new MemoryFileStore(), scanner: new FakeScanner() }),
     usersOptions(deps),
   );
   app = await createApp(

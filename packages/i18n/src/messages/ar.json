@@ -4785,7 +4785,11 @@
         "autoDispatchOffered": "مهمة معروضة آليًا",
         "promoCodePrepared": "إعداد رمز ترويجي",
         "promoCodeApproved": "المصادقة على رمز ترويجي",
-        "promoCodeStopped": "إيقاف رمز ترويجي"
+        "promoCodeStopped": "إيقاف رمز ترويجي",
+        "document_erased": "حذف وثيقة بعد انتهاء مدة حفظها",
+        "document_added": "إضافة وثيقة",
+        "document_read": "الاطلاع على وثيقة",
+        "document_removed": "سحب وثيقة"
       },
       "entities": {
         "account": "حساب",
@@ -4808,7 +4812,8 @@
         "company": "شركة",
         "parcel": "طرد",
         "mission": "مهمة",
-        "promoCode": "رمز ترويجي"
+        "promoCode": "رمز ترويجي",
+        "document": "وثيقة"
       },
       "fields": {
         "name": "الاسم",
@@ -4888,7 +4893,12 @@
         "return_fee_millimes": "رسوم الإرجاع إلى المرسل، لكل طرد",
         "travel_fee_millimes": "رسوم التنقل، تعذّر الاستلام",
         "cash_answer_hours": "مهلة ردّ السائق على فرق الصندوق",
-        "auto_dispatch_lead_minutes": "التوزيع الآلي: بدء البحث قبل الفترة"
+        "auto_dispatch_lead_minutes": "التوزيع الآلي: بدء البحث قبل الفترة",
+        "document_order_months": "مدة حفظ وثائق الطلبيات، بالأشهر",
+        "document_customer_months": "مدة حفظ وثائق الحرفاء، بالأشهر",
+        "document_contract_months": "مدة حفظ العقود المودعة، بالأشهر",
+        "document_driver_months": "مدة حفظ وثائق السائقين، بالأشهر",
+        "document_vehicle_months": "مدة حفظ وثائق المركبات، بالأشهر"
       },
       "words": {
         "state_open": "مفتوحة",

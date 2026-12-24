@@ -4785,7 +4785,11 @@
         "autoDispatchOffered": "Mission proposée automatiquement",
         "promoCodePrepared": "Code promo préparé",
         "promoCodeApproved": "Code promo validé",
-        "promoCodeStopped": "Code promo arrêté"
+        "promoCodeStopped": "Code promo arrêté",
+        "document_erased": "Document effacé après sa durée de conservation",
+        "document_added": "Document ajouté",
+        "document_read": "Document consulté",
+        "document_removed": "Document retiré"
       },
       "entities": {
         "account": "Compte",
@@ -4808,7 +4812,8 @@
         "company": "Société",
         "parcel": "Colis",
         "mission": "Mission",
-        "promoCode": "Code promo"
+        "promoCode": "Code promo",
+        "document": "Document"
       },
       "fields": {
         "name": "Nom",
@@ -4888,7 +4893,12 @@
         "return_fee_millimes": "Frais de retour à l'expéditeur, par colis",
         "travel_fee_millimes": "Frais de déplacement, collecte impossible",
         "cash_answer_hours": "Délai de réponse du livreur à un écart de caisse",
-        "auto_dispatch_lead_minutes": "Dispatch automatique : début de la recherche avant le créneau"
+        "auto_dispatch_lead_minutes": "Dispatch automatique : début de la recherche avant le créneau",
+        "document_order_months": "Conservation des documents de commande, en mois",
+        "document_customer_months": "Conservation des documents de client, en mois",
+        "document_contract_months": "Conservation des contrats déposés, en mois",
+        "document_driver_months": "Conservation des documents de livreur, en mois",
+        "document_vehicle_months": "Conservation des documents de véhicule, en mois"
       },
       "words": {
         "state_open": "Ouverte",

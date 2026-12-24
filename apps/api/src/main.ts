@@ -19,6 +19,7 @@ import { reportsOptions } from "./reports/wiring.ts";
 import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
+import { documentsOptions } from "./documents/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
 import { driverApplicationsOptions } from "./driver-applications/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
@@ -108,6 +109,8 @@ const driverApplications = driverApplicationsOptions({
   files,
   scanner,
 });
+// GES-02 (A28): the documents library, over the invoices, the proofs, the driver applications and its own uploads.
+const documents = documentsOptions({ db, files, scanner });
 // ADM6: the zones admin (BO-13, DR18).
 const zones = zonesOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
@@ -131,6 +134,7 @@ const merged = mergeOptions(
   zones,
   drivers,
   driverApplications,
+  documents,
   contact,
   customers,
   dashboard,

@@ -5,8 +5,8 @@ delete:
     Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics,
     customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the
     list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while
-    that period is null. Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who
-    may remove it, the answer is 204 again and nothing is written. PROVISIONAL: the file is kept. 404 for a document that is unknown or that
+    that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who
+    may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. 404 for a document that is unknown or that
     the role may not read; 403 for one the role reads but may not remove.
   tags: [documents]
   x-roles: [agent, logistics, customer_service, accountant, admin, hr]
