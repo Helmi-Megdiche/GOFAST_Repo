@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, uuid } from "./contract-fixtures";
-import { axe, noOverflow, shot } from "./helpers";
+import { axe, leavesOnce, noOverflow, shot } from "./helpers";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 
 /**
@@ -182,8 +182,11 @@ test("S2: a 401 on load goes to sign-in with the page to come back to", async ({
 test("S2: a 401 on a save also goes to sign-in", async ({ page }) => {
   await fakeApi(page, { "PATCH /v1/me": () => ({ status: 401, body: err("AUTH_REQUIRED") }) });
   await openProfile(page);
-  await main(page).getByRole("button", { name: "Enregistrer" }).click();
-  await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Fprofil/);
+  await leavesOnce(
+    page,
+    () => main(page).getByRole("button", { name: "Enregistrer" }).click(),
+    /\/fr\/connexion\?next=%2Fcompte%2Fprofil$/,
+  );
 });
 
 test("R902 / RV-17: picking a language sends {locale} alone", async ({ page }) => {
@@ -379,8 +382,11 @@ test("ESP-01: a 401 on the send goes to sign-in and back", async ({ page }) => {
   });
   await page.goto("/fr/compte/email");
   await field(page).fill(EMAIL);
-  await main(page).getByRole("button", { name: "Recevoir un code" }).click();
-  await expect(page).toHaveURL(/\/fr\/connexion\?.*email/);
+  await leavesOnce(
+    page,
+    () => main(page).getByRole("button", { name: "Recevoir un code" }).click(),
+    /\/fr\/connexion\?next=%2Fcompte%2Femail$/,
+  );
 });
 
 test("ESP-01 (ar): profile and code step, axe and no horizontal scroll at 360 px", async ({

@@ -8,7 +8,7 @@ import { Alert, Button, Card, Checkbox, Icon, Logo, Ltr } from "@fastgo/ui";
 import { useLoader } from "@/components/account/use-loader";
 import { Link } from "@/i18n/navigation";
 import { AuthRequiredError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { labelsPort } from "@/lib/data";
 import {
   labelCount,
@@ -73,7 +73,7 @@ export function LabelsView() {
       }
     } catch (error) {
       if (error instanceof AuthRequiredError) {
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
       setProblem("printFailed");

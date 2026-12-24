@@ -2,7 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import type { components } from "@fastgo/contract";
 import { CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
-import { axe, noOverflow } from "./helpers";
+import { axe, loadsSignIn, noOverflow } from "./helpers";
 
 /**
  * Client orders and public tracking on the API adapter (#20, PR 20-c).
@@ -680,6 +680,10 @@ test("S2 (GH-159): the guard leaves first, then the cancel answers 401: one next
   await page.waitForURL(/\/fr\/connexion\?next=/);
   // The held answer is now a 401: wait for it to reach the page (and the page to go quiet), then
   // read the URL. No fixed delay.
+  let loads = 0;
+  page.on("request", (request) => {
+    if (loadsSignIn(request)) loads += 1;
+  });
   const answered = page.waitForResponse((r) => r.url().includes(`/v1/orders/${ID}/cancel`));
   release();
   await answered;
@@ -688,6 +692,8 @@ test("S2 (GH-159): the guard leaves first, then the cancel answers 401: one next
   expect(url.pathname).toBe("/fr/connexion");
   expect(url.searchParams.get("next")).toBe(`/compte/commandes/${CODE}`);
   expect(url.search.match(/next=/g)).toHaveLength(1);
+  // The person may already be typing: the late answer never loads the page again.
+  expect(loads).toBe(0);
 });
 
 test("GH-141: a 401 on a filtered list keeps the filters in the page to come back to", async ({

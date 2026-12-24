@@ -1,5 +1,5 @@
 import { AuthRequiredError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import type { MerchantResult } from "@/lib/data/team";
 
 export type Attempt<T> = MerchantResult<T> | { status: "auth" } | { status: "failed" };
@@ -16,7 +16,7 @@ export async function attempt<T>(
     return await call();
   } catch (error) {
     if (error instanceof AuthRequiredError) {
-      window.location.assign(signInUrl(locale, window.location.pathname));
+      leaveForSignInOnce(locale, window.location.pathname);
       return { status: "auth" };
     }
     return { status: "failed" };

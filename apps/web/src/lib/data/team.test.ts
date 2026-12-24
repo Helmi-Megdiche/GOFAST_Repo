@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthRequiredError } from "../api/errors";
 import { useMemoryStorage } from "../storage";
 import { findTeamMemberByPhone, sessionForMember } from "./accounts";
 import { signIn } from "./auth";
 import { FIXTURE_PASSWORD } from "./fixtures/accounts";
-import type { Session } from "./session";
+import { createMockMerchant } from "./mock-adapters";
+import { getSession, setSession, type Session } from "./session";
 import {
   archivePickupPoint,
   changeMemberRole,
@@ -24,8 +26,23 @@ const INVITE = { name: "Malek R.", phone: "+216 20 111 222", email: null, role: 
 const POINT = { label: "Dépôt", text: "5 Rue des Entrepreneurs", landmark: "" };
 
 beforeEach(() => useMemoryStorage());
+afterEach(() => vi.unstubAllGlobals());
 
 describe("mock team", () => {
+  it("S2: a write of a person removed elsewhere ends the session and tells the guard", async () => {
+    const events: string[] = [];
+    vi.stubGlobal("window", { dispatchEvent: (event: Event) => events.push(event.type) });
+    const removed = sessionOf(USER);
+    setSession(removed);
+    const row = listTeam(sessionOf(HOLDER)).find((m) => m.name === "Walid H.")!;
+    expect(removeTeamMember(sessionOf(HOLDER), row.accountId).status).toBe("ok");
+    await expect(createMockMerchant().createPoint(removed, POINT)).rejects.toThrow(
+      AuthRequiredError,
+    );
+    expect(getSession()).toBeNull();
+    expect(events).toContain("storage");
+  });
+
   it("PRO-01: lists the holder and the members, oldest first", () => {
     expect(listTeam(sessionOf(USER)).map((m) => [m.name, m.role])).toEqual([
       ["Boutique Yasmine", "admin"],

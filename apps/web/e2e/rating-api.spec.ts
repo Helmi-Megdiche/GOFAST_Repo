@@ -2,7 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { apiError, CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
-import { axe } from "./helpers";
+import { axe, leavesOnce } from "./helpers";
 
 /**
  * ESP-07 on the API adapter: GET and PUT /v1/orders/{id}/rating. Every /v1 call is answered here.
@@ -182,6 +182,14 @@ test("ESP-07 the PUT sends the stars, words and comment, and thanks", async ({ p
   expect(api.puts).toEqual([{ stars: 4, tags: ["fast"], comment: "Merci" }]);
   expect(await axe(page), "axe violations").toEqual([]);
   expect(api.unexpected).toEqual([]);
+});
+
+test("ESP-07 S2: a 401 on send leaves for sign-in once", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.put = () => ({ status: 401, body: apiError(401) });
+  await openOrder(page);
+  await choose(page);
+  await leavesOnce(page, () => send(page), /\/fr\/connexion\?next=%2Fcompte%2Fcommandes%2F/);
 });
 
 test("ESP-07 409 alreadyRated says so and reads the order again", async ({ page }) => {
