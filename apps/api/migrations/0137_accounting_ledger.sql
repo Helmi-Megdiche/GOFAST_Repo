@@ -46,8 +46,11 @@ create function gestion.accounting_lines(p_from date, p_to date)
       from gestion.payments p join gestion.invoices i on i.id = p.invoice_id
       cross join bounds b
       cross join lateral (values ('payment', p.paid_on, p.entered_at, 1), ('paymentCancel', null, p.canceled_at, -1)) x (kind, on_day, at, sign)
-     where (x.kind = 'payment' and p.paid_on between p_from and p_to)
-        or (x.kind = 'paymentCancel' and p.canceled_at >= b.t_from and p.canceled_at < b.t_to)
+     where ((x.kind = 'payment' and p.paid_on between p_from and p_to)
+         or (x.kind = 'paymentCancel' and p.canceled_at >= b.t_from and p.canceled_at < b.t_to))
+       -- A driver's corrected cash (0067, 0123: canceled by no one) restates the collection on its own day, so the payment it replaces is left out with
+       -- its cancel: the customer would be credited twice until the day of the correction.
+       and not (p.source = 'cashSession' and p.canceled_at is not null and p.canceled_by is null)
     union all
     -- Money given back on a credit note (R606).
     select 'refund', r.id, r.refunded_on, r.entered_at, case r.method when 'cash' then 'cash' else 'bank' end, r.reference, c.number, i.buyer_name, i.id,
@@ -82,15 +85,29 @@ create function gestion.accounting_lines(p_from date, p_to date)
    where l.amount <> 0
 $$;
 
-create function gestion.require_ledger_reader() returns void
+-- The stored role of the caller, one of the four of DR02, or 42501.
+create function gestion.ledger_reader() returns text
   language plpgsql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_role text;
 begin
   -- A NULL user matches no account (RV-23).
-  if not exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
-                    and a.role in ('management', 'operations', 'accountant', 'admin')) then
+  select a.role into v_role from core.accounts a
+   where a.id = core.app_user_id() and a.status = 'active' and a.role in ('management', 'operations', 'accountant', 'admin');
+  if v_role is null then
     raise exception 'forbidden: not a reader of the ledger' using errcode = 'insufficient_privilege';
   end if;
+  return v_role;
 end $$;
+
+-- DR02 gives the figures, not the details: what was typed with a payment or a refund is the accountant's alone (DR26), and the receipt of a count is
+-- hidden from the admin, who does not see the cash sessions (DR27).
+create function gestion.ledger_reference(p_role text, p_kind text, p_reference text) returns text
+  language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select case when p_kind in ('payment', 'paymentCancel', 'refund') and p_role is distinct from 'accountant' then null
+              when p_kind = 'cashCount' and p_role is not distinct from 'admin' then null
+              else p_reference end
+$$;
 
 -- One page of entries, newest first, each with all its lines, and the totals of the whole period. `p_journal` NULL is every journal; the three
 -- `p_after_*` are the last entry of the page before, NULL for the first page. One entry above the limit is returned when there are more.
@@ -98,9 +115,9 @@ create function gestion.accounting_journal(p_from date, p_to date, p_journal tex
                                            p_limit integer) returns jsonb
   language plpgsql stable security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
+  v_role text := gestion.ledger_reader();
   v_result jsonb;
 begin
-  perform gestion.require_ledger_reader();
   if p_from is null or p_to is null or p_limit is null then
     raise exception 'p_from, p_to and p_limit are required' using errcode = 'invalid_parameter_value';
   end if;
@@ -119,7 +136,7 @@ begin
     'totals', (select jsonb_build_object('debit_millimes', coalesce(sum(l.debit), 0), 'credit_millimes', coalesce(sum(l.credit), 0)) from lines l),
     'items', coalesce((select jsonb_agg(jsonb_build_object(
         'entry_id', p.entry_id, 'day', to_char(p.day, 'YYYY-MM-DD'), 'seq', p.seq::text, 'journal', p.journal,
-        'source', jsonb_build_object('kind', p.kind, 'reference', p.reference, 'document_number', p.document_number, 'party', p.party,
+        'source', jsonb_build_object('kind', p.kind, 'reference', gestion.ledger_reference(v_role, p.kind, p.reference), 'document_number', p.document_number, 'party', p.party,
                                      'invoice_id', p.invoice_id),
         'lines', p.lines) order by p.day desc, p.seq desc, p.entry_id desc) from page p), '[]'::jsonb))
     into v_result;
@@ -132,9 +149,9 @@ create function gestion.accounting_ledger(p_account text, p_from date, p_to date
   language plpgsql stable security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
   v_opening bigint;
+  v_role text := gestion.ledger_reader();
   v_result jsonb;
 begin
-  perform gestion.require_ledger_reader();
   if p_account is null or p_from is null or p_to is null or p_limit is null then
     raise exception 'p_account, p_from, p_to and p_limit are required' using errcode = 'invalid_parameter_value';
   end if;
@@ -154,7 +171,7 @@ begin
     'totals', (select jsonb_build_object('debit_millimes', coalesce(sum(l.debit), 0), 'credit_millimes', coalesce(sum(l.credit), 0)) from lines l),
     'items', coalesce((select jsonb_agg(jsonb_build_object(
         'entry_id', p.entry_id, 'day', to_char(p.day, 'YYYY-MM-DD'), 'seq', p.seq::text, 'journal', p.journal,
-        'source', jsonb_build_object('kind', p.kind, 'reference', p.reference, 'document_number', p.document_number, 'party', p.party,
+        'source', jsonb_build_object('kind', p.kind, 'reference', gestion.ledger_reference(v_role, p.kind, p.reference), 'document_number', p.document_number, 'party', p.party,
                                      'invoice_id', p.invoice_id),
         'debit_millimes', p.debit, 'credit_millimes', p.credit, 'balance', p.balance) order by p.day, p.seq, p.entry_id) from page p), '[]'::jsonb))
     into v_result;
@@ -162,7 +179,8 @@ begin
 end $$;
 
 revoke execute on function gestion.accounting_lines(date, date) from public;
-revoke execute on function gestion.require_ledger_reader() from public;
+revoke execute on function gestion.ledger_reader() from public;
+revoke execute on function gestion.ledger_reference(text, text, text) from public;
 revoke execute on function gestion.accounting_journal(date, date, text, date, bigint, text, integer) from public;
 revoke execute on function gestion.accounting_ledger(text, date, date, date, bigint, text, integer) from public;
 grant execute on function gestion.accounting_journal(date, date, text, date, bigint, text, integer) to fastgo_app;
@@ -170,7 +188,8 @@ grant execute on function gestion.accounting_ledger(text, date, date, date, bigi
 
 grant create on schema gestion to fastgo_invoice_writer;
 alter function gestion.accounting_lines(date, date) owner to fastgo_invoice_writer;
-alter function gestion.require_ledger_reader() owner to fastgo_invoice_writer;
+alter function gestion.ledger_reader() owner to fastgo_invoice_writer;
+alter function gestion.ledger_reference(text, text, text) owner to fastgo_invoice_writer;
 alter function gestion.accounting_journal(date, date, text, date, bigint, text, integer) owner to fastgo_invoice_writer;
 alter function gestion.accounting_ledger(text, date, date, date, bigint, text, integer) owner to fastgo_invoice_writer;
 revoke create on schema gestion from fastgo_invoice_writer;

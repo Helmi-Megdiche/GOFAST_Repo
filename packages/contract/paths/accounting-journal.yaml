@@ -5,7 +5,10 @@ get:
     XA9 (GES-05, DR02). The balanced entries of the period, newest day first, whole entries on every page. Nothing is typed: each entry is worked out
     from a record the platform already keeps (an invoice, an issued credit note, a payment, its cancel, a refund, cash collected by a driver, a
     count, a COD payout), on that record's own day in Africa/Tunis. A canceled payment stays, and its cancel is a second entry on the day of
-    the cancel (R608). An invoice of 0 gives no entry. A monthly draft (FIN-02) gives none until it is issued.
+    the cancel (R608). The one exception is a driver's corrected cash amount: the collection is restated on its own day, and the payment it
+    replaces gives no entry. An invoice of 0 gives no entry. A monthly draft (FIN-02) gives none until it is issued.
+    The figures are for the four roles of DR02. The `reference` of a payment, its cancel and a refund is null for all but the accountant (DR26), and that of a count is null
+    for the admin (DR27).
     PROVISIONAL (the cahier has one line for GES-05 and the mockup says "Plan comptable à valider avec l'expert-comptable"): the accounts and the
     posting rules; a credit note is taken whole from `revenue` while no VAT is decided (reponses-gofast.md:30); a check is on `bank` the day it
     is paid; the `cashGap` of a count stays there, whatever was decided on the gap.

@@ -72,7 +72,7 @@ AccountingSource:
       type: [string, "null"]
       description: >-
         What names the record: the number of the invoice or credit note, the reference typed with a payment, a refund or a transfer, the
-        tracking number of an order whose cash was collected, the receipt number of a count. Null when it has none.
+        tracking number of an order whose cash was collected, the receipt number of a count. Null when it has none, or when the caller's role may not read it (see `getAccountingJournal`).
     document_number:
       type: [string, "null"]
       description: The invoice the record is about (the credit note for a refund). Null for collected cash, counts and payouts.

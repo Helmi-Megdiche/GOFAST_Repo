@@ -233,7 +233,7 @@ async function freight(total: number, at: string) {
      values ($1, $2, $3, $4, 'b2c', 'freight', $5, $5, $6)`,
     [session, driver, mission, o.id, total, at],
   );
-  return { order: o, driver, session };
+  return { order: o, driver, session, mission };
 }
 /** The handover then the count, through their definers. */
 async function count(session: string, driver: string, counted: number, at: string) {
@@ -421,16 +421,6 @@ describe("GES-05 the accounting journals", () => {
     }
     expect(all.totals).toEqual({ debit_millimes: debit, credit_millimes: debit });
     expect(entries).toBe(all.items.length);
-    // A count is named by the cashier's receipt.
-    for (const e of all.items.filter((x: any) => x.source.kind === "cashCount"))
-      expect(e.source.reference).toEqual(
-        (
-          await one(
-            "select number from gestion.cash_receipts where session_id = $1 and party = 'cashier'",
-            [e.id.split(":")[1]],
-          )
-        )?.number ?? null,
-      );
     // A count is named by the cashier's receipt, which the driver's confirmation issues; before it, the count has no name.
     const counts = all.items.filter((x: any) => x.source.kind === "cashCount");
     const receipt = await one("select number from gestion.cash_receipts where party = 'cashier'");
@@ -578,14 +568,24 @@ describe("GES-05 the general ledger", () => {
 describe("DR02 GES-05 who reads the journals and the ledger", () => {
   const paths = [`/v1/accounting-journal?${ALL}`, `/v1/accounting-ledger?account=customers&${ALL}`];
 
-  it("DR02 GES-05 every reader sees the same, with no copy kept; other roles 403, no session 401", async () => {
+  it("DR02 GES-05 every reader sees the same figures, with no copy kept; other roles 403, no session 401", async () => {
     for (const path of paths) {
       const bodies: string[] = [];
       for (const role of READERS) {
         const res = await get(path, await signIn(await account(testDb, role), role));
         expect([role, res.statusCode]).toEqual([role, 200]);
         expect(res.headers["cache-control"]).toBe("no-store");
-        bodies.push(res.body);
+        // What was typed with a payment or a refund is the accountant's (DR26), the receipt of a count is not the admin's (DR27).
+        const items = res.json().items as any[];
+        const named = (...kinds: string[]) =>
+          items.filter((e) => kinds.includes(e.source.kind) && e.source.reference !== null).length;
+        const paid = named("payment", "paymentCancel", "refund");
+        expect([role, paid > 0]).toEqual([role, role === "accountant"]);
+        if (path === paths[0])
+          expect([role, named("cashCount")]).toEqual([role, role === "admin" ? 0 : 1]);
+        expect([role, named("invoice", "creditNote") > 0]).toEqual([role, true]);
+        for (const e of items) delete e.source.reference;
+        bodies.push(JSON.stringify(items));
       }
       expect(new Set(bodies).size).toBe(1);
       for (const role of OTHERS) {
@@ -622,5 +622,34 @@ describe("DR02 GES-05 who reads the journals and the ledger", () => {
         expect([query, res.json().error.fields[0].name]).toEqual([query, name]);
       }
     }
+  });
+});
+
+// Last on purpose: it adds records of 2027, which the sums above do not expect.
+describe("GES-05 a driver's corrected cash", () => {
+  it("GES-05 R608 a correction after midnight restates the day of the collection: no double credit on that day", async () => {
+    const day = async (account: string) =>
+      signed((await ledger(account, "from=2027-01-31&to=2027-01-31")).closing) -
+      signed((await ledger(account, "from=2027-01-01&to=2027-01-30")).closing);
+    const f = await freight(7_000, "2027-01-31T20:00:00Z");
+    await invoice(f.order.id, "2027-01-31T20:01:00Z");
+    expect([await day("customers"), await day("cashToAllocate")]).toEqual([0, 0]);
+    await asApp(
+      testDb,
+      { user: f.driver, role: "driver" },
+      "select gestion.enter_mission_cash($1::uuid, '2027-01-31T23:30:00Z'::timestamptz, 5000::bigint, 'paidLess', null)",
+      [f.mission],
+    );
+    // The old payment is canceled by the platform the next day in Tunis, and a new one of 5 000 is on the day of the collection.
+    expect(
+      await sum(
+        "select count(*) as v from gestion.payments where cancel_reason = 'cashCorrected' and canceled_by is null",
+      ),
+    ).toBe(1);
+    expect([await day("customers"), await day("cashToAllocate"), await day("driverCash")]).toEqual([
+      2_000, 0, 5_000,
+    ]);
+    const next = await journal("from=2027-02-01&to=2027-02-01");
+    expect(next.items).toEqual([]);
   });
 });

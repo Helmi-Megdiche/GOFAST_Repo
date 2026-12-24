@@ -65,9 +65,8 @@ function Lines({
             </Tr>
           </THead>
           <TBody>
-            {paged.items.map((line, index) => (
-              // An entry can have two lines on one account.
-              <Tr key={`${line.entry_id}:${index}`}>
+            {paged.items.map((line) => (
+              <Tr key={line.entry_id}>
                 {/* The journal sits under the day, so the six figures fit beside the export at 1440 px. */}
                 <Td className={`${CELL} whitespace-nowrap`} label={t("columns.date")}>
                   <span className="flex flex-col group-data-stacked/table:@max-[600px]:items-end">
