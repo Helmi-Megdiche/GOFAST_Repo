@@ -21,8 +21,7 @@ post:
   summary: Create a recurring round
   description: >-
     GES-09, A07, DR08. Which days of the week, at what time, and from which merchants. It creates no round by itself: `GET /v1/recurring-rounds/due` says what
-    there is to collect on a day, and the dispatcher makes that day's round with `POST /v1/rounds` and `recurring_round_id`. Until its start, automatic dispatch leaves
-    the pickups of a day to it. Idempotent by key (R202). Refusal, with nothing written: 422 RULE_REFUSED on `company_ids.<n>` (from 0) with `notAMerchant`
+    there is to collect on a day, and the dispatcher makes that day's round with `POST /v1/rounds` and `recurring_round_id`. Until its start, automatic dispatch makes no first offer of the pickups of a day. Idempotent by key (R202). Refusal, with nothing written: 422 RULE_REFUSED on `company_ids.<n>` (from 0) with `notAMerchant`
     (unknown, closed or suspended).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]

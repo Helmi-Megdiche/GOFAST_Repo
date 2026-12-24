@@ -3141,7 +3141,7 @@ export interface paths {
         put?: never;
         /**
          * Create a recurring round
-         * @description GES-09, A07, DR08. Which days of the week, at what time, and from which merchants. It creates no round by itself: `GET /v1/recurring-rounds/due` says what there is to collect on a day, and the dispatcher makes that day's round with `POST /v1/rounds` and `recurring_round_id`. Until its start, automatic dispatch leaves the pickups of a day to it. Idempotent by key (R202). Refusal, with nothing written: 422 RULE_REFUSED on `company_ids.<n>` (from 0) with `notAMerchant` (unknown, closed or suspended).
+         * @description GES-09, A07, DR08. Which days of the week, at what time, and from which merchants. It creates no round by itself: `GET /v1/recurring-rounds/due` says what there is to collect on a day, and the dispatcher makes that day's round with `POST /v1/rounds` and `recurring_round_id`. Until its start, automatic dispatch makes no first offer of the pickups of a day. Idempotent by key (R202). Refusal, with nothing written: 422 RULE_REFUSED on `company_ids.<n>` (from 0) with `notAMerchant` (unknown, closed or suspended).
          */
         post: operations["createRecurringRound"];
         delete?: never;
@@ -3183,7 +3183,7 @@ export interface paths {
         };
         /**
          * The recurring rounds of a day, with what there is to collect
-         * @description GES-09, A07, DR07. The recurring rounds that fall on `day` (Africa/Tunis, today without it), each with the pickups that wait for it: the orders of its merchants whose pickup slot starts that day and ends after the start of the round, still without a driver and in no other round. A past day has none.
+         * @description GES-09, A07, DR07. The recurring rounds that fall on `day` (Africa/Tunis, today without it), each with the pickups that wait for it: the orders of its merchants whose pickup slot starts that day and ends at least 30 minutes after the start of the round (PROVISIONAL), Express left out, still without a driver and in no other round. A past day has none.
          */
         get: operations["listDueRecurringRounds"];
         put?: never;
@@ -3372,7 +3372,7 @@ export interface paths {
         get: operations["getRound"];
         /**
          * Reorder or change a round
-         * @description BO-15, A07, DR08. Replaces the name, the start and the whole ordered list of stops. A stop may be added when its order waits for this leg or, once the round has a driver, when that driver already has the mission (`accepted` or `arrived`): this is how the deliveries that follow a pickup join the round. Taking an `accepted` stop out leaves the mission with the driver. A stop `arrived`, `done` or `failed` stays in the round. The driver's app shows the new order at its next read. The same content sent again answers 200 and changes nothing, whatever the `revision`. Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged` (old `revision`) or `roundOver`; on `stops` with `stopStarted` (a started stop is missing); on `stops.<n>` with `notAssignable` or `inAnotherRound`; 422 RULE_REFUSED on `start_at` with `dayOver` or `tooFar`.
+         * @description BO-15, A07, DR08. Replaces the name, the start and the whole ordered list of stops. A stop may be added when its order waits for this leg or, once the round has a driver, when that driver already has the mission (`accepted` or `arrived`): this is how the deliveries that follow a pickup join the round. Taking an `accepted` stop out leaves the mission with the driver. A stop `arrived`, `done` or `failed` stays in the round. The driver's app shows the new order at its next read. The same content sent again answers 200 and changes nothing, whatever the `revision`. Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged` (old `revision`) or `roundOver`; on `stops` with `stopStarted` (a started stop is missing); on `stops.<n>` with `notAssignable` or `inAnotherRound`; 422 RULE_REFUSED on `start_at` with `dayOver`, `tooFar` or `recurringDay` (GES-09: a round made for a recurring round stays on its day, only its time changes).
          */
         put: operations["updateRound"];
         post?: never;
@@ -4638,10 +4638,10 @@ export interface components {
          */
         AutoDispatchReason: "alreadyAsked" | "offerPending";
         /**
-         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `slotOver`: the window ended, the server does not start a search.
+         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `recurring`: GES-09, a recurring round is to collect it, so the server makes no first offer before the start of that round, or before the round has a driver. `slotOver`: the window ended, the server does not start a search.
          * @enum {string}
          */
-        AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "slotOver";
+        AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "recurring" | "slotOver";
         /** @description The parcels picked up per round ("12 colis en moyenne"), to the nearest whole number: its rounds of the 30 days before today that picked up at least one parcel. Null without any. */
         AverageParcels: number | null;
         /**

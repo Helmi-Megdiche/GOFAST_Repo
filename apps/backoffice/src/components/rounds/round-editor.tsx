@@ -122,6 +122,8 @@ export function RoundEditor({
   );
 
   const locked = sending || attempt !== null;
+  // GES-09: the round of a recurring round stays on its day.
+  const fixedDay = prefill !== undefined || (round?.recurring_round_id ?? null) !== null;
   const change = (next: Partial<Draft>) => {
     setRefusal(null);
     setDraft((d) => ({ ...d, ...next }));
@@ -234,14 +236,14 @@ export function RoundEditor({
         </Field>
         <Field
           label={e("date")}
-          hint={prefill ? recurring("dateLocked") : undefined}
+          hint={fixedDay ? recurring("dateLocked") : undefined}
           error={checked && missing.date ? e("dateRequired") : undefined}
           required
         >
           <Input
             type="date"
             value={draft.date}
-            disabled={locked || prefill !== undefined}
+            disabled={locked || fixedDay}
             onChange={(event) => change({ date: event.target.value })}
           />
         </Field>

@@ -165,6 +165,8 @@ test("GES-09 A07 DR08 adds the late orders after the stops of the round", async 
   await open(page);
   await button(page, rec.due.add).click();
   await expect(page.getByRole("heading", { name: /Modifier la tournée/ })).toBeVisible();
+  // It stays on its day.
+  await expect(page.getByLabel(fr.editor.date)).toBeDisabled();
   // The added stop is unsaved work.
   await button(page, fr.editor.cancel).click();
   await expect(page.getByRole("dialog")).toContainText(fr.leave.title);

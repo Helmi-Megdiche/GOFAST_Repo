@@ -3081,6 +3081,7 @@
           "nobody": "Aucun livreur possible",
           "later": "Recherche avant le créneau",
           "manual": "À proposer à la main",
+          "recurring": "Attend la tournée récurrente",
           "slotOver": "Créneau dépassé"
         }
       },
@@ -6892,6 +6893,7 @@
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
         "notDue": "Cette tournée récurrente n'est pas prévue ce jour : elle a été arrêtée ou ses jours ont changé.",
         "alreadyMade": "La tournée de ce jour a déjà été préparée.",
+        "recurringDay": "Une tournée récurrente reste sur son jour. Changez seulement l'heure.",
         "recurringRoundChanged": "Quelqu'un d'autre a modifié la tournée récurrente. La liste a été rechargée et vos changements n'ont pas été enregistrés.",
         "notAMerchant": "Un des commerçants n'est plus actif."
       },
@@ -6921,7 +6923,8 @@
             "7": "Dimanche"
           }
         },
-        "average": "{count, plural, one {<n>#</n> colis en moyenne} other {<n>#</n> colis en moyenne}}",
+        "facts": "{days}, <time></time>",
+        "factsAverage": "{days}, <time></time>, {count, plural, one {<n>#</n> colis en moyenne} other {<n>#</n> colis en moyenne}}",
         "due": {
           "label": "Tournées récurrentes du jour",
           "title": "<name></name>, récurrente",

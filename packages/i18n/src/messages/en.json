@@ -3081,6 +3081,7 @@
           "nobody": "No driver possible",
           "later": "Search before the slot",
           "manual": "To offer by hand",
+          "recurring": "Waits for the recurring round",
           "slotOver": "Time slot over"
         }
       },
@@ -6892,6 +6893,7 @@
         "keyReused": "This request was already sent with other content. Reload the page.",
         "notDue": "This recurring round is not due on this day: it was stopped or its days changed.",
         "alreadyMade": "The round of this day was already made.",
+        "recurringDay": "A recurring round stays on its day. Change only the time.",
         "recurringRoundChanged": "Someone else changed the recurring round. The list was reloaded and your changes were not saved.",
         "notAMerchant": "One of the merchants is no longer active."
       },
@@ -6921,7 +6923,8 @@
             "7": "Sunday"
           }
         },
-        "average": "{count, plural, one {<n>#</n> parcel on average} other {<n>#</n> parcels on average}}",
+        "facts": "{days}, <time></time>",
+        "factsAverage": "{days}, <time></time>, {count, plural, one {<n>#</n> parcel on average} other {<n>#</n> parcels on average}}",
         "due": {
           "label": "Recurring rounds of the day",
           "title": "<name></name>, recurring",

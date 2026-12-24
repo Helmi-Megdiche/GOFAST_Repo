@@ -521,6 +521,7 @@ describe("definer functions", () => {
       "recurring_create", // GES-09 (0144)
       "recurring_due", // GES-09 (0144)
       "recurring_due_read", // GES-09 (0144)
+      "recurring_holds", // GES-09 (0144)
       "recurring_merchants", // GES-09 (0144)
       "recurring_read", // GES-09 (0144)
       "recurring_stop", // GES-09 (0144)
@@ -1092,6 +1093,7 @@ describe("definer functions", () => {
         "recurring_create", // GES-09 (0144)
         "recurring_due", // GES-09 (0144)
         "recurring_due_read", // GES-09 (0144)
+        "recurring_holds", // GES-09 (0144)
         "recurring_merchants", // GES-09 (0144)
         "recurring_read", // GES-09 (0144)
         "recurring_stop", // GES-09 (0144)
@@ -1190,6 +1192,7 @@ describe("definer functions", () => {
           "recurring_average", // GES-09 (0144): internal
           "recurring_check_companies", // GES-09 (0144): internal
           "recurring_due", // GES-09 (0144): internal
+          "recurring_holds", // GES-09 (0144): internal
           "round_stop_json", // GES-09 (0144): internal
           "zone_stops", // GES-09 (0144): internal
           "round_busy", // BO-15 A07 (0138): internal

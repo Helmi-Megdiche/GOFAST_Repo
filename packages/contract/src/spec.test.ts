@@ -5278,6 +5278,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
       "searching",
       "nobody",
       "manual",
+      "recurring",
       "slotOver",
     ]);
   });

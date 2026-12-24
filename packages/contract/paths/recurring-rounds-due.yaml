@@ -2,8 +2,7 @@ get:
   operationId: listDueRecurringRounds
   summary: The recurring rounds of a day, with what there is to collect
   description: >-
-    GES-09, A07, DR07. The recurring rounds that fall on `day` (Africa/Tunis, today without it), each with the pickups that wait for it: the orders of its merchants whose
-    pickup slot starts that day and ends after the start of the round, still without a driver and in no other round. A past day has none.
+    GES-09, A07, DR07. The recurring rounds that fall on `day` (Africa/Tunis, today without it), each with the pickups that wait for it: the orders of its merchants whose pickup slot starts that day and ends at least 30 minutes after the start of the round (PROVISIONAL), Express left out, still without a driver and in no other round. A past day has none.
   tags: [dispatch]
   x-roles: [agent, logistics, operations, admin]
   x-replay: none

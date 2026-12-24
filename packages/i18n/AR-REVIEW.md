@@ -1425,6 +1425,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.auto.state.later` | البحث قبل الفترة | Recherche avant le créneau | [ ] |
 | `backoffice.dispatch.auto.state.manual` | للاقتراح يدويًا | À proposer à la main | [ ] |
 | `backoffice.dispatch.auto.state.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
+| `backoffice.dispatch.auto.state.recurring` | في انتظار الجولة المتكررة | Attend la tournée récurrente | [ ] |
 | `backoffice.dispatch.auto.state.searching` | البحث جارٍ | Recherche en cours | [ ] |
 | `backoffice.dispatch.auto.state.slotOver` | انتهت الفترة | Créneau dépassé | [ ] |
 | `backoffice.dispatch.choices.close` | إغلاق | Fermer | [ ] |
@@ -3773,7 +3774,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.load.title` | حمولة المناطق في هذا اليوم | Charge des zones ce jour | [ ] |
 | `backoffice.rounds.load.warns` | هذا للتنبيه فقط: لا تُرفض أي طلبية. | Indication seulement : aucune commande n'est refusée. | [ ] |
 | `backoffice.rounds.loading` | جارٍ تحميل الجولات… | Chargement des tournées… | [ ] |
-| `backoffice.rounds.recurring.average` | {count, plural, one {طرد واحد في المتوسط} two {طردان في المتوسط} few {<n>#</n> طرود في المتوسط} many {<n>#</n> طردًا في المتوسط} other {<n>#</n> طرد في المتوسط}} | {count, plural, one {<n>#</n> colis en moyenne} other {<n>#</n> colis en moyenne}} | [ ] |
 | `backoffice.rounds.recurring.back` | جولات اليوم | Tournées du jour | [ ] |
 | `backoffice.rounds.recurring.button` | الجولات المتكررة | Tournées récurrentes | [ ] |
 | `backoffice.rounds.recurring.create` | جولة متكررة جديدة | Nouvelle tournée récurrente | [ ] |
@@ -3803,6 +3803,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.recurring.editor.dateLocked` | اليوم هو يوم الجولة المتكررة. | Le jour est celui de la tournée récurrente. | [ ] |
 | `backoffice.rounds.recurring.editor.left` | {count, plural, one {طلبية واحدة في الانتظار لا تتسع لها الجولة} two {طلبيتان في الانتظار لا تتسع لهما الجولة} few {<n>#</n> طلبيات في الانتظار لا تتسع لها الجولة} many {<n>#</n> طلبية في الانتظار لا تتسع لها الجولة} other {<n>#</n> طلبية في الانتظار لا تتسع لها الجولة}} (50 محطة على الأكثر). | {count, plural, one {<n>#</n> commande en attente ne tient pas dans la tournée} other {<n>#</n> commandes en attente ne tiennent pas dans la tournée}} (50 arrêts au plus). | [ ] |
 | `backoffice.rounds.recurring.everyDay` | كل يوم | Tous les jours | [ ] |
+| `backoffice.rounds.recurring.facts` | {days}، <time></time> | {days}, <time></time> | [ ] |
+| `backoffice.rounds.recurring.factsAverage` | {days}، <time></time>، {count, plural, one {طرد واحد في المتوسط} two {طردان في المتوسط} few {<n>#</n> طرود في المتوسط} many {<n>#</n> طردًا في المتوسط} other {<n>#</n> طرد في المتوسط}} | {days}, <time></time>, {count, plural, one {<n>#</n> colis en moyenne} other {<n>#</n> colis en moyenne}} | [ ] |
 | `backoffice.rounds.recurring.form.chosen` | {count, plural, =0 {لم يتم اختيار أي تاجر} one {تم اختيار تاجر واحد} two {تم اختيار تاجرين} few {تم اختيار <n>#</n> تجار} many {تم اختيار <n>#</n> تاجرًا} other {تم اختيار <n>#</n> تاجر}} (20 على الأكثر) | {count, plural, =0 {Aucun commerçant choisi} one {<n>#</n> commerçant choisi} other {<n>#</n> commerçants choisis}} (20 au plus) | [ ] |
 | `backoffice.rounds.recurring.form.create` | إنشاء الجولة المتكررة | Créer la tournée récurrente | [ ] |
 | `backoffice.rounds.recurring.form.days` | أيام الأسبوع | Jours de la semaine | [ ] |
@@ -3862,6 +3864,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.refusals.offDuty` | هذا السائق خارج الخدمة. | Ce livreur n'est pas en service. | [ ] |
 | `backoffice.rounds.refusals.otherDriver` | لا يزال لدى سائق آخر محطات من هذه الجولة. | Un autre livreur a encore des arrêts de cette tournée. | [ ] |
 | `backoffice.rounds.refusals.positionLost` | موقع هذا السائق مفقود. | La position de ce livreur est perdue. | [ ] |
+| `backoffice.rounds.refusals.recurringDay` | تبقى الجولة المتكررة في يومها. غيّروا الوقت فقط. | Une tournée récurrente reste sur son jour. Changez seulement l'heure. | [ ] |
 | `backoffice.rounds.refusals.recurringRoundChanged` | قام شخص آخر بتعديل الجولة المتكررة. أُعيد تحميل القائمة ولم تُحفظ تغييراتك. | Quelqu'un d'autre a modifié la tournée récurrente. La liste a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
 | `backoffice.rounds.refusals.roundChanged` | عدّل شخص آخر الجولة. أُعيد تحميلها ولم تُحفظ تغييراتك. | Quelqu'un d'autre a modifié la tournée. Elle a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
 | `backoffice.rounds.refusals.roundGiven` | أُسندت محطات إلى سائق: لم يعد بالإمكان حذف الجولة. | Des arrêts sont déjà chez un livreur : la tournée ne peut plus être supprimée. | [ ] |

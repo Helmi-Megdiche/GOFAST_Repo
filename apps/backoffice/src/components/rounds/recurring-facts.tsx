@@ -16,18 +16,14 @@ export function RecurringFacts({
 }) {
   const t = useTranslations("backoffice.rounds.recurring");
   const days = useDaysText();
-  const separator = t("separator");
   return (
     <p className="text-sm text-muted">
-      {days(weekdays)}
-      {separator}
-      {time}
-      {average === null ? null : (
-        <>
-          {separator}
-          {t.rich("average", { count: average, n: (chunks) => <Ltr>{chunks}</Ltr> })}
-        </>
-      )}
+      {t.rich(average === null ? "facts" : "factsAverage", {
+        days: days(weekdays),
+        time: () => time,
+        count: average ?? 0,
+        n: (chunks) => <Ltr>{chunks}</Ltr>,
+      })}
     </p>
   );
 }

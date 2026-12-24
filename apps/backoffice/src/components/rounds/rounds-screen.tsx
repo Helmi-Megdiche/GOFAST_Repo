@@ -107,8 +107,11 @@ export function RoundsScreen() {
     if (due.round_id === null) return;
     setNotice(null);
     setOpening(due.recurring_round_id);
+    const from = window.location.search;
     const answer = await fetchRound(client, due.round_id);
     setOpening(null);
+    // The person went to another day or view meanwhile: nothing opens over it.
+    if (window.location.search !== from) return;
     if (answer.status === "unauthorized") return reloadSession();
     if (answer.status === "notFound") return stale("notFound");
     if (answer.status !== "ok")

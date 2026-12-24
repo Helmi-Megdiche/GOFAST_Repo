@@ -441,6 +441,39 @@ describe("GES-09 A07 DR08: writing a recurring round", () => {
 });
 
 describe("GES-09: the average and the hold", () => {
+  it("GES-09: the round of a recurrence changes its time but not its day, and its day stays its own", async () => {
+    const shop = await merchant("Boutique Lac");
+    const id = await order(shop);
+    const rr = await made([shop]);
+    const round = await madeRound(rr.id, [id]);
+    const move = (start_at: string) =>
+      call("PUT", `/v1/rounds/${round.id}`, logistics.cookie, {
+        name: "Lac",
+        start_at,
+        revision: 1,
+        stops: [{ order_id: id, leg: "pickup" }],
+      });
+    const res = await move(at(9, 2));
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.fields).toEqual([{ name: "start_at", reason: "recurringDay" }]);
+    expect((await move(at(10))).statusCode).toBe(200);
+    expect((await due()).items[0].round_id).toBe(round.id);
+  });
+
+  it("GES-09: an Express order and a slot that ends too soon after the start are not left to the round", async () => {
+    const shop = await merchant("Boutique Lac");
+    const express = await order(shop);
+    await env.q("update core.orders set service = 'express' where id = $1", [express]);
+    const short = await order(shop, at(8), at(9.25));
+    const kept = await order(shop, at(8), at(9.5));
+    await made([shop]);
+    expect((await due()).items[0].stops.map((s: Json) => s.order_id)).toEqual([kept]);
+    await env.q("update core.pricing_settings set auto_dispatch_lead_minutes = 600");
+    expect(await queueItem(express)).toMatchObject({ auto_dispatch: "searching" });
+    expect(await queueItem(short)).toMatchObject({ auto_dispatch: "searching" });
+    expect(await queueItem(kept)).toMatchObject({ auto_dispatch: "recurring" });
+  });
+
   it("GES-09: the average counts the parcels picked up by the rounds of the 30 days before today", async () => {
     const shop = await merchant("Boutique Lac");
     const rr = await made([shop], { weekdays: [1, 2, 3] });
@@ -481,7 +514,7 @@ describe("GES-09: the average and the hold", () => {
     expect(await missionOf(mine)).toBeUndefined();
     expect(await missionOf(other)).toMatchObject({ status: "proposed" });
     const item = await queueItem(mine);
-    expect(item).toMatchObject({ auto_dispatch: "manual", round: null });
+    expect(item).toMatchObject({ auto_dispatch: "recurring", round: null });
     env.clock.now = MONDAY + 9 * HOUR + 60_000;
     // the first driver holds the other offer
     const free = await driver();

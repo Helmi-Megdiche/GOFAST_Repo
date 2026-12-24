@@ -2,14 +2,14 @@
 --
 -- What: `core.recurring_rounds` (a name, weekdays, a start time) and `core.recurring_round_companies` (the merchants). A recurrence creates no
 -- round: the dispatcher makes a day's round (`core.round_create`, `p_recurring`), one live round per recurrence and day. `core.recurring_due`
--- says which order it collects, for the due list and for the hold: until the start, automatic dispatch leaves those pickups
--- (`core.round_holds`). `core.zones.daily_capacity` and `core.zone_stops`, the stops planned per zone and day.
+-- says which order it collects, for the due list and for the hold: until the start, automatic dispatch makes no first offer of those
+-- pickups (`core.recurring_holds`, state `recurring`). `core.zones.daily_capacity` and `core.zone_stops`, the stops planned per zone and day.
 -- Why: the same merchants are collected on the same days, and staff had no view of how full a zone is.
 --
 -- Locks: `round_create` locks the recurrence BEFORE the orders.
 -- Refusals are raised with errcode DR409 (state conflict) or DR422 (rule) and the hint `field:reason`.
 -- Replaced functions, each from its latest body, changed only for this: `core.round_read` (0142; its stop object moved to
--- `core.round_stop_json`), `core.round_create`, `core.round_holds` (0138), `core.zones_map`, `core.create_zone`, `core.update_zone` (0084).
+-- `core.round_stop_json`), `core.round_create`, `core.round_update`, `core.auto_dispatch_state` (0138), `core.zones_map`, `core.create_zone`, `core.update_zone` (0084).
 -- Time is `p_at` (RV-08). PROVISIONAL: the shape, the cahier has one line.
 
 do $$
@@ -186,9 +186,78 @@ begin
   return v_round;
 end $$;
 
+create or replace function core.round_update(p_round uuid, p_name text, p_start timestamptz, p_stops jsonb, p_revision bigint, p_at timestamptz,
+                                  p_max_days integer) returns void
+  language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  r record;
+  s record;
+  x record;
+  v_mission uuid;
+begin
+  perform core.dispatch_actor(array['logistics', 'operations', 'admin']);
+  select * into r from core.rounds where id = p_round for no key update;
+  if not found or r.canceled_at is not null then raise exception 'round not found' using errcode = 'no_data_found'; end if;
+  perform core.round_lock_orders(p_round, array(select (e ->> 'order_id')::uuid from jsonb_array_elements(p_stops) e));
+  if r.name = p_name and r.start_at = p_start
+     and (select jsonb_agg(jsonb_build_object('order_id', t.order_id, 'leg', t.leg) order by t.position)
+            from core.round_stops t where t.round_id = p_round)
+         is not distinct from
+         (select jsonb_agg(jsonb_build_object('order_id', (t.e ->> 'order_id')::uuid, 'leg', t.e ->> 'leg') order by t.i)
+            from jsonb_array_elements(p_stops) with ordinality as t (e, i)) then
+    return;
+  end if;
+  if not core.round_open(r.start_at, r.canceled_at, p_at) then
+    raise exception 'round over' using errcode = 'DR409', hint = 'round:roundOver';
+  end if;
+  if r.revision <> p_revision then raise exception 'round changed' using errcode = 'DR409', hint = 'round:roundChanged'; end if;
+  perform core.round_check_day(p_start, p_at, p_max_days);
+  -- GES-09: the round of a recurrence stays on its day, else that day could not be made again
+  if r.recurring_day <> (p_start at time zone 'Africa/Tunis')::date then
+    raise exception 'recurring day' using errcode = 'DR422', hint = 'start_at:recurringDay';
+  end if;
+  -- a started stop stays
+  if exists (select 1 from core.round_stops t where t.round_id = p_round
+                and core.round_stop_state(t.mission_id, t.order_id, t.leg) in ('arrived', 'done', 'failed')
+                and not exists (select 1 from jsonb_array_elements(p_stops) e
+                                 where (e ->> 'order_id')::uuid = t.order_id and e ->> 'leg' = t.leg)) then
+    raise exception 'stop started' using errcode = 'DR409', hint = 'stops:stopStarted';
+  end if;
+  delete from core.round_stops t where t.round_id = p_round
+     and not exists (select 1 from jsonb_array_elements(p_stops) e where (e ->> 'order_id')::uuid = t.order_id and e ->> 'leg' = t.leg);
+  for s in select (t.e ->> 'order_id')::uuid as order_id, t.e ->> 'leg' as leg, (t.i - 1)::integer as n
+             from jsonb_array_elements(p_stops) with ordinality as t (e, i) order by t.i loop
+    v_mission := case when r.driver_id is not null then core.round_leg_mission(s.order_id, s.leg, r.driver_id) end;
+    select t.id, t.mission_id into x from core.round_stops t where t.round_id = p_round and t.order_id = s.order_id and t.leg = s.leg;
+    if not found then
+      if core.round_busy(s.order_id, s.leg, p_round, p_at) then
+        raise exception 'stop in another round' using errcode = 'DR409', hint = 'stops.' || s.n || ':inAnotherRound';
+      end if;
+      if core.round_stop_state(null, s.order_id, s.leg) = 'waiting' then
+        v_mission := null;
+      elsif v_mission is null then
+        raise exception 'stop not assignable' using errcode = 'DR409', hint = 'stops.' || s.n || ':notAssignable';
+      end if;
+      insert into core.round_stops (round_id, order_id, leg, position, mission_id) values (p_round, s.order_id, s.leg, s.n, v_mission);
+      perform core.round_take_over(s.order_id, s.leg, p_round, p_at);
+    else
+      -- the row stays; a stop with no live mission takes the one the round's driver has meanwhile
+      if v_mission is not null and core.round_stop_state(x.mission_id, s.order_id, s.leg) in ('waiting', 'gone')
+         and not core.round_busy(s.order_id, s.leg, p_round, p_at) then
+        update core.round_stops set mission_id = v_mission where id = x.id;
+        perform core.round_take_over(s.order_id, s.leg, p_round, p_at);
+      end if;
+      update core.round_stops set position = s.n where id = x.id;
+    end if;
+  end loop;
+  update core.rounds set name = p_name, start_at = p_start, revision = revision + 1 where id = p_round;
+  perform core.round_audit('roundUpdated', p_round, jsonb_build_object('stops', jsonb_array_length(p_stops)));
+end $$;
+
 -- ---- what a recurrence collects -----------------------------------------------------------------------------------------------------------
--- The one rule, read by the due list and by the hold: an order of one of its merchants whose pickup slot starts that Tunis day and has not
--- ended at the start of the round.
+-- The one rule, read by the due list and by the hold: an order of one of its merchants, not Express, whose pickup slot starts that Tunis day
+-- and ends at least 30 minutes after the start of the round. PROVISIONAL: an Express order never waits for a round, and the 30 minutes leave
+-- automatic dispatch time to find a driver when nobody made the round.
 create function core.recurring_due(p_recurring uuid, p_order uuid, p_day date) returns boolean
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select exists (select 1 from core.recurring_rounds rr
@@ -197,8 +266,9 @@ create function core.recurring_due(p_recurring uuid, p_order uuid, p_day date) r
                   where rr.id = p_recurring and o.id = p_order and rr.stopped_at is null
                     and extract(isodow from p_day)::smallint = any (rr.weekdays)
                     and (o.pickup_slot_start at time zone 'Africa/Tunis')::date = p_day
+                    and o.service <> 'express'
                     and (o.pickup_slot_end is null
-                         or o.pickup_slot_end > (p_day + rr.start_time) at time zone 'Africa/Tunis'))
+                         or o.pickup_slot_end >= (p_day + rr.start_time) at time zone 'Africa/Tunis' + interval '30 minutes'))
 $$;
 revoke execute on function core.recurring_due(uuid, uuid, date) from public;
 
@@ -412,24 +482,72 @@ begin
      where z.active));
 end $$;
 
--- GES-09: a pickup is also held for a recurring round due on its pickup day, until its start, while that day's round has no driver.
--- What automatic dispatch reads (`core.auto_dispatch_state`, `core.offer_due`).
-create or replace function core.round_holds(p_order uuid, p_leg text, p_at timestamptz) returns boolean
+-- A pickup never offered yet waits for a recurring round due on its pickup day, until its start, while that day's round has no driver.
+create function core.recurring_holds(p_order uuid, p_at timestamptz) returns boolean
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select exists (select 1 from core.round_stops s join core.rounds r on r.id = s.round_id
-                  where s.order_id = p_order and s.leg = p_leg and core.round_open(r.start_at, r.canceled_at, p_at)
-                    and core.round_stop_state(s.mission_id, s.order_id, s.leg) = 'waiting')
-      or (p_leg = 'pickup' and exists (
-            select 1 from core.orders o
-              join core.recurring_round_companies c on c.company_id = o.owner_company_id
-              join core.recurring_rounds rr on rr.id = c.recurring_round_id
-             cross join lateral (select (o.pickup_slot_start at time zone 'Africa/Tunis')::date as day) d
-             where o.id = p_order and core.recurring_due(rr.id, o.id, d.day)
-               and p_at < (d.day + rr.start_time) at time zone 'Africa/Tunis'
-               and not exists (select 1 from core.rounds r
-                                where r.recurring_round_id = rr.id and r.recurring_day = d.day and r.canceled_at is null
-                                  and r.driver_id is not null)))
+  select exists (
+    select 1 from core.orders o
+      join core.recurring_round_companies c on c.company_id = o.owner_company_id
+      join core.recurring_rounds rr on rr.id = c.recurring_round_id
+     cross join lateral (select (o.pickup_slot_start at time zone 'Africa/Tunis')::date as day) d
+     where o.id = p_order and p_at < (d.day + rr.start_time) at time zone 'Africa/Tunis'
+       and core.recurring_due(rr.id, o.id, d.day)
+       and not exists (select 1 from core.rounds r
+                        where r.recurring_round_id = rr.id and r.recurring_day = d.day and r.canceled_at is null
+                          and r.driver_id is not null))
 $$;
+revoke execute on function core.recurring_holds(uuid, timestamptz) from public;
+
+create or replace function core.auto_dispatch_state(p_order uuid, p_leg text, p_at timestamptz) returns text
+  language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_lead integer;
+  v_start timestamptz;
+  v_end timestamptz;
+  m record;
+  v_again boolean;
+  v_since timestamptz;
+begin
+  select s.auto_dispatch_lead_minutes into v_lead from core.pricing_settings s;
+  if v_lead is null then return null; end if;
+  -- A07: a stop of an open round waits for this leg: the dispatcher gives the round
+  if core.round_holds(p_order, p_leg, p_at) then return 'manual'; end if;
+  select x.id, x.status, x.taken_back, x.expires_at, x.offered_at, x.finished_at into m from core.missions x
+   where x.order_id = p_order and x.kind = p_leg order by x.offered_at desc, x.created_at desc, x.id desc limit 1;
+  -- staff took it back: theirs until they offer it
+  if m.taken_back then return 'manual'; end if;
+  -- an offer with no end was never offered again by the server
+  if m.status in ('refused', 'expired') and m.expires_at is null then return 'manual'; end if;
+  -- the pickup driver still has parcels: people arrange the hand-over
+  if p_leg = 'delivery' and exists (select 1 from core.parcels p
+                                     where p.order_id = p_order and p.status = 'taken' and p.id in (select core.delivery_ready_parcels(p_order))) then
+    return 'manual';
+  end if;
+  v_again := coalesce(m.status in ('refused', 'expired'), false);
+  if p_leg = 'pickup' then
+    select o.pickup_slot_start, o.pickup_slot_end into v_start, v_end from core.orders o where o.id = p_order;
+  else
+    select c.start_at, c.end_at into v_start, v_end
+      from core.delivery_ready_parcels(p_order) as ready (id) cross join lateral core.recipient_window(ready.id) c
+     order by c.start_at, ready.id limit 1;
+  end if;
+  -- R302 "suitable vehicle": GOFAST has not given the rule (G-41), so the server makes no FIRST offer with a large parcel that leaves
+  if not v_again and exists (select 1 from core.parcels p where p.order_id = p_order and p.size = 'large'
+                               and (p_leg = 'pickup' or p.id in (select core.delivery_ready_parcels(p_order)))) then
+    return 'manual';
+  end if;
+  -- GES-09: the first offer waits for the recurring round; an offer already refused goes to the next driver (R303)
+  if p_leg = 'pickup' and not v_again and core.recurring_holds(p_order, p_at) then return 'recurring'; end if;
+  if v_end < p_at and not v_again then return 'slotOver'; end if;
+  if v_start - make_interval(mins => v_lead) > p_at and not v_again then return 'later'; end if;
+  -- `nobody`: the latest choice of the leg, made after the latest mission ended
+  v_since := core.search_since(p_order, p_leg);
+  if (select c.outcome = 'nobody' and (v_since is null or c.decided_at >= v_since) from core.auto_dispatch_choices c
+       where c.order_id = p_order and c.leg = p_leg order by c.seq desc limit 1) then
+    return 'nobody';
+  end if;
+  return 'searching';
+end $$;
 
 -- ---- the zones (bodies of 0084, with the capacity and the stops of the day) ----------------------------------------------------------------
 create or replace function core.zones_map(p_at timestamptz, p_zone uuid) returns jsonb
