@@ -437,7 +437,20 @@ const WORKER: Record<string, Rights> = {
   "gestion.audit_events": { t: ["INSERT"], c: { SELECT: ["at", "fingerprint", "id"] } },
   "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
   "core.status_events": { t: ["SELECT"], c: { UPDATE: ["location"] } },
-  "core.outbox": { t: ["SELECT"], c: { UPDATE: ["attempts", "payload", "processed_at"] } },
+  // SUI-07 (0155): the worker writes where the WhatsApp try of a notice stands.
+  "core.outbox": {
+    t: ["SELECT"],
+    c: {
+      UPDATE: [
+        "attempts",
+        "payload",
+        "processed_at",
+        "whatsapp_check_at",
+        "whatsapp_state",
+        "whatsapp_until",
+      ],
+    },
+  },
   // XA3 (0152): the purge of the test orders older than 30 days: it reads the id and the time, and deletes.
   "core.partner_test_orders": { t: ["DELETE"], c: { SELECT: ["created_at", "id"] } },
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.

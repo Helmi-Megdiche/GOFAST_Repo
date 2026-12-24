@@ -27,6 +27,8 @@ import type { TtnClient } from "./invoices/ttn/client.ts";
 import type { TeifSigner } from "./invoices/ttn/signer.ts";
 import { runTtnOutbox, TTN_EVERY_MS } from "./invoices/ttn/run-ttn.ts";
 import { runLiveOutbox } from "./live/outbox-live.ts";
+import { runWhatsappPass } from "./notices/run-whatsapp.ts";
+import type { WhatsappSender } from "./notices/whatsapp.ts";
 import type { EmailSender } from "./mail/sender.ts";
 import { runStaffAlerts, STAFF_ALERTS_EVERY_MS } from "./alerts/staff-alerts.ts";
 import { PUSH_EVERY_MS, runPushOutbox } from "./push/run-push.ts";
@@ -107,11 +109,12 @@ export type WorkerLoops = {
 
 /**
  * The jobs of the `worker` process, each on its own interval and never overlapping itself: the SMS
- * outbox and the tracking SMS, the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the purge of the expired quotes, the purge of the expired
+ * outbox of the sign-in codes, the notices (SUI-07: WhatsApp first when it is on, then the tracking, slot, weight and recipient SMS;
+ * their own loop, so a slow WhatsApp never holds a sign-in code), the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
  * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), the orders that wait too long for their confirmation (R210: one alert for the agents), the alerts of staff (R407: `proofMissing`; the settled ones are closed), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
- * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
+ * stopped it (#139: 55P03 lock not given in time, 57014 statement too long), and the counts of the notices WhatsApp handed back to SMS. The tracking SMS job also handles a database
  * error row by row itself (#188, `runOutboxPass`: a transaction per row, the same line, and one `worker_row_error` line with the row id). The jobs'
  * own code is not here.
  * With the VAPID keys, the web push notifications leave in their own loop (FE-13), with no transaction open while they are sent.
@@ -125,6 +128,8 @@ export function startWorkerLoops(
   db: Db,
   deps: {
     sender: SmsSender;
+    /** SUI-07: given only when WHATSAPP_PROVIDER is not `off`; without it the notices leave by SMS alone. */
+    whatsapp?: WhatsappSender;
     mailer: EmailSender;
     publicWebUrl?: string;
     /** ADM5: the origin of the back-office; without it the staff invitations wait in the outbox. */
@@ -146,21 +151,19 @@ export function startWorkerLoops(
   const inFlight = new Set<Promise<void>>();
   // stop() was called: a long job ends early.
   let stopping = false;
+  /** A failed pass is retried by the next one; only a database limit is worth a line (#139). */
+  const failed = (name: string) => (error: unknown) => {
+    const code = pgCode(error);
+    if (code === "55P03" || code === "57014")
+      logger.warn(JSON.stringify({ event: "worker_db_limit", job: name, code }));
+  };
   /** `firstMs`: one more pass, that long after the start. */
   const loop = (name: string, ms: number, job: () => Promise<unknown>, firstMs?: number) => {
     let current: Promise<void> | undefined;
     const run = () => {
       if (current) return;
       current = job()
-        .then(
-          () => undefined,
-          (error: unknown) => {
-            // the next pass retries; only a database limit is worth a line (#139)
-            const code = pgCode(error);
-            if (code === "55P03" || code === "57014")
-              logger.warn(JSON.stringify({ event: "worker_db_limit", job: name, code }));
-          },
-        )
+        .then(() => undefined, failed(name))
         .finally(() => {
           inFlight.delete(pass);
           current = undefined;
@@ -177,18 +180,36 @@ export function startWorkerLoops(
     }
   };
 
-  loop("sms", every.smsMs, () =>
-    runSmsOutbox(db, deps.sender)
+  loop("sms", every.smsMs, () => runSmsOutbox(db, deps.sender));
+  // SUI-07: the notices, apart from the sign-in codes. WhatsApp goes first; its failure does not stop the SMS jobs after it.
+  const whatsapp = deps.whatsapp;
+  const after = whatsapp !== undefined;
+  loop("notices", every.smsMs, () =>
+    (whatsapp
+      ? runWhatsappPass(
+          db,
+          whatsapp,
+          deps.publicWebUrl,
+          undefined,
+          undefined,
+          () => stopping,
+        ).catch(failed("whatsapp"))
+      : Promise.resolve()
+    )
       .then(() =>
-        deps.publicWebUrl ? runTrackingSms(db, deps.sender, deps.publicWebUrl) : undefined,
+        deps.publicWebUrl
+          ? runTrackingSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)
+          : undefined,
       )
       // SUI-03 (T12): the sender hears which window the recipient picked
-      .then(() => runSlotSms(db, deps.sender))
+      .then(() => runSlotSms(db, deps.sender, undefined, undefined, after))
       // R208: the sender hears that a parcel weighs more than declared, before the invoice
       .then(() => runWeightSms(db, deps.sender))
       // SUI-04: the recipient hears the departure, the failure (with a link to pick a window) and the delivery
       .then(() =>
-        deps.publicWebUrl ? runRecipientSms(db, deps.sender, deps.publicWebUrl) : undefined,
+        deps.publicWebUrl
+          ? runRecipientSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)
+          : undefined,
       ),
   );
   // FE-13: the notifications, in their own loop: a slow push service never holds an SMS.
