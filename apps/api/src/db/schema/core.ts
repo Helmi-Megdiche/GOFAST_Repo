@@ -122,6 +122,7 @@ export const pricingSettings = core.table("pricing_settings", {
   documentContractMonths: integer("document_contract_months"),
   documentDriverMonths: integer("document_driver_months"),
   documentVehicleMonths: integer("document_vehicle_months"),
+  documentStaffMonths: integer("document_staff_months"),
   quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
