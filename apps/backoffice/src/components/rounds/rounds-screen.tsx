@@ -186,17 +186,26 @@ export function RoundsScreen() {
 function DayFilter({ day, onChange }: { day: string; onChange: (day: string) => void }) {
   const t = useTranslations("backoffice.rounds.day");
   return (
-    <Card className="flex flex-wrap items-end gap-2">
-      <Button variant="ghost" onClick={() => onChange(shiftDay(day, -1))}>
+    // On a phone: the day on its own line, the two buttons under it.
+    <Card className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+      <Button
+        variant="ghost"
+        className="order-2 sm:order-none"
+        onClick={() => onChange(shiftDay(day, -1))}
+      >
         {t("previous")}
       </Button>
-      <Field label={t("label")}>
+      <Field label={t("label")} className="col-span-2">
         <Input type="date" value={day} onChange={(e) => onChange(e.target.value || todayTunis())} />
       </Field>
-      <Button variant="ghost" onClick={() => onChange(shiftDay(day, 1))}>
+      <Button
+        variant="ghost"
+        className="order-3 sm:order-none"
+        onClick={() => onChange(shiftDay(day, 1))}
+      >
         {t("next")}
       </Button>
-      <p className="ms-auto self-center text-sm text-muted">
+      <p className="order-4 col-span-2 text-sm text-muted sm:ms-auto sm:self-center">
         <DateOnly value={day} />
       </p>
     </Card>

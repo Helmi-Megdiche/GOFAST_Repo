@@ -107,9 +107,9 @@ test("BO-15 A07 DR07 lists the rounds of the day with their progress and stops",
   await expect(page.getByRole("button", { name: fr.detail.remove })).toHaveCount(0);
   await page.getByRole("button", { name: fr.day.next }).click();
   await expect(page).toHaveURL(/jour=2026-12-25/);
-  expect(api.calls.some((c) => c.path === "/v1/rounds" && c.search === "?day=2026-12-25")).toBe(
-    true,
-  );
+  await expect
+    .poll(() => api.calls.some((c) => c.path === "/v1/rounds" && c.search === "?day=2026-12-25"))
+    .toBe(true);
 });
 
 test("BO-15 A07 DR08 creates a round from the waiting orders", async ({ page }) => {

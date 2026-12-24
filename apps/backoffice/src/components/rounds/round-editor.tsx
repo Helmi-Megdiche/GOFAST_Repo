@@ -174,7 +174,7 @@ export function RoundEditor({
 
   return (
     <>
-      <h2 ref={titleRef} tabIndex={-1} className="text-h3 focus-visible:outline-2">
+      <h2 ref={titleRef} tabIndex={-1} className="text-h4 focus-visible:outline-2">
         {round ? e.rich("titleEdit", { name: () => <bdi>{round.name}</bdi> }) : e("titleNew")}
       </h2>
       <p className="sr-only" aria-live="polite">
