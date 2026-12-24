@@ -106,6 +106,10 @@ img() { printf 'ghcr.io/%s/gofast-%s@%s' "$GHCR_OWNER" "$1" "$2"; } # name diges
 # arrive as separate words, so a valid commit of main could be paired with another real image of the same owner;
 # the label ties each digest to the commit. It is not proof against a forged build (that needs signing, L2).
 rev_of() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2> /dev/null; }
+# The address the website image was built for (deploy.yml sets this label only when the real API is on and the address is real, #438).
+# No label: the website would show mock data or give a false address. The address itself is not compared with this server's: one image
+# serves staging and production and carries the public address of the site (web.Dockerfile). A production deploy must compare it.
+site_of() { docker image inspect --format '{{index .Config.Labels "tn.gofast.site-url"}}' "$1" 2> /dev/null; }
 prepare() { # sha api-digest web-digest caddy-digest
   docker pull "$(img api "$2")" > /dev/null || return 1
   docker pull "$(img web "$3")" > /dev/null || return 1
@@ -113,6 +117,7 @@ prepare() { # sha api-digest web-digest caddy-digest
   [ "$(rev_of "$(img api "$2")")" = "$1" ] || { say "refused: the api image is not built from ${1:0:12}"; return 1; } # MUT-labelapi
   [ "$(rev_of "$(img web "$3")")" = "$1" ] || { say "refused: the web image is not built from ${1:0:12}"; return 1; } # MUT-labelweb
   [ "$(rev_of "$(img caddy "$4")")" = "$1" ] || { say "refused: the caddy image is not built from ${1:0:12}"; return 1; } # MUT-labelcaddy
+  [[ "$(site_of "$(img web "$3")")" =~ ^https://[a-z0-9.-]+$ ]] || { say "refused: the web image was built without its settings (repository variables SITE_URL and API_DOMAINS)"; return 1; } # MUT-siteurl
   git -C "$REPO" checkout --quiet --detach "$1" || return 1
 }
 
