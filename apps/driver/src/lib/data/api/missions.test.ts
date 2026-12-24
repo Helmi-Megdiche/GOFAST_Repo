@@ -179,6 +179,17 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
     });
   });
 
+  it("BO-15 A07 the round of a mission is mapped, and absent without one", () => {
+    const round = { round_id: "r1", name: "Lac", position: 3, stop_count: 8 };
+    expect(toMission(wire({ round }) as never).round).toEqual({
+      roundId: "r1",
+      name: "Lac",
+      position: 3,
+      stopCount: 8,
+    });
+    expect(toMission(wire({}) as never).round).toBeUndefined();
+  });
+
   it("LIV-03 R303 expires_at null stays null: no delay set, no countdown, nothing invented", () => {
     expect(toMission(wire({ expires_at: null }) as never).expiresAt).toBeNull();
   });

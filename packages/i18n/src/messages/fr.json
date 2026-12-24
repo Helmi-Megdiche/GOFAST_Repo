@@ -6598,7 +6598,8 @@
       "noCoords": "Coordonnées indisponibles pour cette mission : pas d'itinéraire.",
       "emptyTitle": "Aucune mission pour le moment",
       "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées.",
-      "noCash": "Sans encaissement"
+      "noCash": "Sans encaissement",
+      "roundStop": "Arrêt {position} sur {total}, <name></name>"
     },
     "alert": {
       "title": "Nouvelle mission",

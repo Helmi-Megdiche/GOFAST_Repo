@@ -4609,6 +4609,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
 | `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
 | `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
+| `driverApp.missions.roundStop` | المحطة {position} من {total}، <name></name> | Arrêt {position} sur {total}, <name></name> | [ ] |
 | `driverApp.missions.route` | المسار | Itinéraire | [ ] |
 | `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |
 | `driverApp.missions.routeGoogleLabel` | مسار Google Maps: {street} | Itinéraire Google Maps : {street} | [ ] |
