@@ -20,6 +20,7 @@ import { Db } from "../db/index.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { documentsOptions } from "../documents/wiring.ts";
+import { fleetOptions } from "../fleet/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
@@ -198,6 +199,7 @@ beforeAll(async () => {
     zonesOptions(deps),
     // GES-02: the documents library, over a memory store.
     documentsOptions({ db, files: new MemoryFileStore(), scanner: new FakeScanner() }),
+    fleetOptions(deps),
     usersOptions(deps),
   );
   app = await createApp(
@@ -864,6 +866,32 @@ describe("Schemathesis against the contract", () => {
     await schemathesis(
       ["openStaffInvitation", "acceptStaffInvitation"],
       ["unsupported_method", "positive_data_acceptance"],
+    );
+  });
+
+  // GES-07: mileage, maintenance, equipment and fleet expenses, signed in as the administrator. A made-up vehicle or record id is 404
+  // and a rule across stored data is a documented 409 or 422 (`positive_data_acceptance`); the rules are in fleet.int.test.ts.
+  it("GES-07 finds no difference on the fleet operations, signed in as Logistique", async () => {
+    await schemathesis(
+      [
+        "listVehicleMileage",
+        "addVehicleMileage",
+        "removeVehicleMileage",
+        "listVehicleMaintenance",
+        "createVehicleMaintenance",
+        "updateVehicleMaintenance",
+        "removeVehicleMaintenance",
+        "listEquipment",
+        "createEquipment",
+        "updateEquipment",
+        "listFleetExpenses",
+        "createFleetExpense",
+        "getFleetExpense",
+        "updateFleetExpense",
+        "removeFleetExpense",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
     );
   });
 });
