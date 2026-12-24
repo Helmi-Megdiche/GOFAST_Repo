@@ -358,6 +358,7 @@ describe("definer functions", () => {
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
+      "delays_report", // XB3 (0139): BO-17, owned by fastgo_order_writer, called by the app; it checks the role
       "delete_push_subscription", // CLX6 (0135): the browsers of a private customer, owned by fastgo_order_writer
       "delivery_code_targets",
       "delivery_ready_parcels", // R501 R503 (0097)
@@ -407,6 +408,7 @@ describe("definer functions", () => {
       "driver_registration_wrong_code",
       "driver_renewals_total", // RB4 (0119): owned by fastgo_driver_writer, called by the app
       "driver_sign_in_row",
+      "drivers_report", // XB3 (0139): as delays_report
       "drop_push_subscription", // CLX6 (0135): the worker only
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
@@ -1019,6 +1021,9 @@ describe("definer functions", () => {
         "move_parcel_apply", // GH-38 SUI-04 (0058)
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
         "orders_report", // BOR9 (0096)
+        "drivers_report", // XB3 (0139)
+        "delays_report",
+        "mission_results", // XB3 (0139): internal, not a definer
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
         "order_travel_fees",

@@ -1530,6 +1530,21 @@ const DEFS: Record<string, Def> = {
       url: "/v1/reports/orders?from=2026-12-01&to=2026-12-31",
     }),
   },
+  // XB3 (BO-17): the drivers and delays reports.
+  getDriversReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/drivers?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  getDelaysReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/delays?from=2026-12-01&to=2026-12-31",
+    }),
+  },
   cancelPayment: {
     success: 200,
     prepare: async () => {

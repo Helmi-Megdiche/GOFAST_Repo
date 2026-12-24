@@ -3366,6 +3366,46 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.csv.headers.orders` | الطلبات | Commandes | [ ] |
 | `backoffice.reports.csv.headers.share` | النسبة | Part | [ ] |
 | `backoffice.reports.csv.headers.to` | إلى | Au | [ ] |
+| `backoffice.reports.delays.cards.service` | حسب العرض | Par offre | [ ] |
+| `backoffice.reports.delays.cards.zone` | حسب منطقة التسليم | Par zone de livraison | [ ] |
+| `backoffice.reports.delays.columns.awaited` | لم تُسلَّم بعد | Pas encore livrées | [ ] |
+| `backoffice.reports.delays.columns.late` | متأخرة | En retard | [ ] |
+| `backoffice.reports.delays.columns.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.delays.columns.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.delays.columns.service` | العرض | Offre | [ ] |
+| `backoffice.reports.delays.columns.zone` | المنطقة | Zone | [ ] |
+| `backoffice.reports.delays.csv.onTimeRate` | نسبة الالتزام بالموعد | Ponctualité | [ ] |
+| `backoffice.reports.delays.empty` | لا توجد طلبات منتظرة في هذه الفترة. | Aucune commande attendue sur cette période. | [ ] |
+| `backoffice.reports.delays.note` | يُحتسب الطلب في اليوم الذي ينتهي فيه وقته الموعود. طلبات العرضين «سريع» و«عادي» التي لم تُستلم بعد ليس لها وقت موعود. لا تُحتسب هنا الطلبات الملغاة والمرتجعة والمفقودة. | Une commande compte le jour où son heure promise arrive à échéance. Les commandes Express et Standard pas encore collectées n'ont pas d'heure promise. Les commandes annulées, retournées et perdues ne sont pas comptées ici. | [ ] |
+| `backoffice.reports.delays.subtitle` | الالتزام بالوقت الموعود حسب العرض ومنطقة التسليم | Respect de l'heure promise par offre et par zone de livraison | [ ] |
+| `backoffice.reports.delays.tiles.awaited` | لم تُسلَّم بعد | Pas encore livrées | [ ] |
+| `backoffice.reports.delays.tiles.late` | سُلِّمت متأخرة | Livrées en retard | [ ] |
+| `backoffice.reports.delays.tiles.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.delays.tiles.onTimeDetail` | في الموعد: <onTime></onTime> من <total></total> | À l'heure : <onTime></onTime> sur <total></total> | [ ] |
+| `backoffice.reports.delays.tiles.orders` | الطلبات المنتظرة | Commandes attendues | [ ] |
+| `backoffice.reports.delays.title` | المواعيد | Délais | [ ] |
+| `backoffice.reports.drivers.cards.driver` | حسب السائق | Par livreur | [ ] |
+| `backoffice.reports.drivers.columns.claimed` | الشكاوى | Réclamations | [ ] |
+| `backoffice.reports.drivers.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.reports.drivers.columns.late` | المتأخرة | En retard | [ ] |
+| `backoffice.reports.drivers.columns.missions` | المهام | Courses | [ ] |
+| `backoffice.reports.drivers.columns.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.drivers.columns.succeeded` | الناجحة | Réussies | [ ] |
+| `backoffice.reports.drivers.csv.group` | السائق | livreur | [ ] |
+| `backoffice.reports.drivers.csv.onTimeRate` | نسبة الالتزام بالموعد | Ponctualité | [ ] |
+| `backoffice.reports.drivers.csv.successRate` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.reports.drivers.csv.timed` | تسليمات بوقت موعود | Livraisons avec heure promise | [ ] |
+| `backoffice.reports.drivers.empty` | لا توجد مهام في هذه الفترة. | Aucune course sur cette période. | [ ] |
+| `backoffice.reports.drivers.note` | المهام: عمليات الاستلام والتسليم المنتهية بنتيجة. في الموعد: سُلِّم قبل الوقت الموعود أو عنده. تتعلق الشكوى بالطلب، ولا تثبت خطأ من السائق. لا يوجد تقييم للسائقين بعد. | Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Les livreurs ne sont pas encore notés. | [ ] |
+| `backoffice.reports.drivers.subtitle` | المهام والنجاح والتسليمات في الموعد والشكاوى حسب السائق | Courses, réussite, livraisons à l'heure et réclamations par livreur | [ ] |
+| `backoffice.reports.drivers.tiles.claimed` | تسليمات عليها شكوى | Livraisons avec réclamation | [ ] |
+| `backoffice.reports.drivers.tiles.late` | التسليمات المتأخرة | Livraisons en retard | [ ] |
+| `backoffice.reports.drivers.tiles.missions` | المهام | Courses | [ ] |
+| `backoffice.reports.drivers.tiles.onTime` | التسليمات في الموعد | Livraisons à l'heure | [ ] |
+| `backoffice.reports.drivers.tiles.onTimeDetail` | في الموعد: <onTime></onTime> من <total></total> بوقت موعود | À l'heure : <onTime></onTime> sur <total></total> avec une heure promise | [ ] |
+| `backoffice.reports.drivers.tiles.success` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.reports.drivers.tiles.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | Réussies : <succeeded></succeeded> sur <total></total> | [ ] |
+| `backoffice.reports.drivers.title` | السائقون | Livreurs | [ ] |
 | `backoffice.reports.empty` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
 | `backoffice.reports.error` | تعذّر تحميل التقرير. | Impossible de charger le rapport. | [ ] |
 | `backoffice.reports.export` | تصدير بصيغة CSV | Exporter en CSV | [ ] |
@@ -3373,6 +3413,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.kinds.company` | شركة | Entreprise | [ ] |
 | `backoffice.reports.kinds.person` | فرد | Particulier | [ ] |
 | `backoffice.reports.legend` | مفتاح الألوان | Légende | [ ] |
+| `backoffice.reports.links` | التقارير المتاحة | Rapports disponibles | [ ] |
 | `backoffice.reports.loading` | جارٍ تحميل التقرير… | Chargement du rapport… | [ ] |
 | `backoffice.reports.noName` | اسم غير مسجّل | Nom non renseigné | [ ] |
 | `backoffice.reports.noZone` | منطقة غير مسجّلة | Zone non renseignée | [ ] |

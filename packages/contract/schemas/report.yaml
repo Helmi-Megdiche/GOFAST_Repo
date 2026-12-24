@@ -111,3 +111,183 @@ OrdersReport:
       properties:
         customers: { $ref: "#/ReportCount" }
         orders: { $ref: "#/ReportCount" }
+# XB3 (BO-17, DR32, T31): the drivers report and the delays report. Counts and names only.
+DriversReportCounts:
+  type: object
+  required:
+    [missions, succeeded, deliveries, deliveries_timed, deliveries_on_time, deliveries_claimed]
+  additionalProperties: false
+  properties:
+    missions:
+      description: Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`.
+      $ref: "#/ReportCount"
+    succeeded:
+      description: Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part.
+      $ref: "#/ReportCount"
+    deliveries:
+      description: Of `missions`, the deliveries, failed ones included.
+      $ref: "#/ReportCount"
+    deliveries_timed:
+      description: Of the successful deliveries, those whose order has a promised time.
+      $ref: "#/ReportCount"
+    deliveries_on_time:
+      description: Of `deliveries_timed`, those handed over at or before the promised time. The others are late.
+      $ref: "#/ReportCount"
+    deliveries_claimed:
+      description: >-
+        Of `deliveries`, those whose order has a claim, whatever its subject, its state and its date. A claim is about the order, so it is not
+        proof of the driver's fault.
+      $ref: "#/ReportCount"
+DriversReportDriver:
+  type: object
+  required:
+    [
+      driver_id,
+      name,
+      missions,
+      succeeded,
+      deliveries,
+      deliveries_timed,
+      deliveries_on_time,
+      deliveries_claimed,
+    ]
+  additionalProperties: false
+  properties:
+    driver_id:
+      description: The account of the driver. It tells two drivers of the same name apart.
+      type: string
+      format: uuid
+    name:
+      description: The name of the driver. Null when there is none, as after the account is closed.
+      type: [string, "null"]
+    missions:
+      description: Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`.
+      $ref: "#/ReportCount"
+    succeeded:
+      description: Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part.
+      $ref: "#/ReportCount"
+    deliveries:
+      description: Of `missions`, the deliveries, failed ones included.
+      $ref: "#/ReportCount"
+    deliveries_timed:
+      description: Of the successful deliveries, those whose order has a promised time.
+      $ref: "#/ReportCount"
+    deliveries_on_time:
+      description: Of `deliveries_timed`, those handed over at or before the promised time. The others are late.
+      $ref: "#/ReportCount"
+    deliveries_claimed:
+      description: >-
+        Of `deliveries`, those whose order has a claim, whatever its subject, its state and its date. A claim is about the order, so it is not
+        proof of the driver's fault.
+      $ref: "#/ReportCount"
+DriversReport:
+  type: object
+  required: [from, to, generated_at, total, by_driver]
+  additionalProperties: false
+  properties:
+    from:
+      description: First day of the period (Africa/Tunis), included.
+      type: string
+      format: date
+    to:
+      description: Last day of the period (Africa/Tunis), included.
+      type: string
+      format: date
+    generated_at:
+      description: When the figures were read.
+      $ref: "common.yaml#/UtcTimestamp"
+    total:
+      description: All the drivers together.
+      $ref: "#/DriversReportCounts"
+    by_driver:
+      description: The drivers with at least one mission, most missions first, then by name (no name last), then by id. Each count sums to that of `total`.
+      type: array
+      items: { $ref: "#/DriversReportDriver" }
+DelaysReportCounts:
+  type: object
+  required: [orders, on_time, late, awaited]
+  additionalProperties: false
+  properties:
+    orders:
+      description: Orders whose promised time passed in the period. The sum of the three other counts.
+      $ref: "#/ReportCount"
+    on_time:
+      description: Delivered at or before the promised time.
+      $ref: "#/ReportCount"
+    late:
+      description: Delivered after the promised time.
+      $ref: "#/ReportCount"
+    awaited:
+      description: Not delivered yet at the time of the read, though the promised time has passed.
+      $ref: "#/ReportCount"
+DelaysReportService:
+  type: object
+  required: [service, orders, on_time, late, awaited]
+  additionalProperties: false
+  properties:
+    service: { $ref: "common.yaml#/ServiceCode" }
+    orders:
+      description: Orders whose promised time passed in the period. The sum of the three other counts.
+      $ref: "#/ReportCount"
+    on_time:
+      description: Delivered at or before the promised time.
+      $ref: "#/ReportCount"
+    late:
+      description: Delivered after the promised time.
+      $ref: "#/ReportCount"
+    awaited:
+      description: Not delivered yet at the time of the read, though the promised time has passed.
+      $ref: "#/ReportCount"
+DelaysReportZone:
+  type: object
+  description: One delivery zone.
+  required: [zone_id, name, name_ar, name_en, orders, on_time, late, awaited]
+  additionalProperties: false
+  properties:
+    zone_id:
+      description: Null for the orders with no delivery zone recorded; the three names are then null too.
+      oneOf: [{ type: string, format: uuid }, { type: "null" }]
+    name:
+      description: The name in French.
+      type: [string, "null"]
+    name_ar: { type: [string, "null"] }
+    name_en: { type: [string, "null"] }
+    orders:
+      description: Orders whose promised time passed in the period. The sum of the three other counts.
+      $ref: "#/ReportCount"
+    on_time:
+      description: Delivered at or before the promised time.
+      $ref: "#/ReportCount"
+    late:
+      description: Delivered after the promised time.
+      $ref: "#/ReportCount"
+    awaited:
+      description: Not delivered yet at the time of the read, though the promised time has passed.
+      $ref: "#/ReportCount"
+DelaysReport:
+  type: object
+  required: [from, to, generated_at, total, by_service, by_zone]
+  additionalProperties: false
+  properties:
+    from:
+      description: First day of the period (Africa/Tunis), included.
+      type: string
+      format: date
+    to:
+      description: Last day of the period (Africa/Tunis), included.
+      type: string
+      format: date
+    generated_at:
+      description: When the figures were read.
+      $ref: "common.yaml#/UtcTimestamp"
+    total: { $ref: "#/DelaysReportCounts" }
+    by_service:
+      description: Every offer, in the order of `ServiceCode`, zero included. Each count sums to that of `total`.
+      type: array
+      minItems: 3
+      maxItems: 3
+      items: { $ref: "#/DelaysReportService" }
+    by_zone:
+      description: The delivery zones with at least one order, most orders first, then by French name (no zone last), then by id. Each count sums to that of `total`.
+      type: array
+      items: { $ref: "#/DelaysReportZone" }

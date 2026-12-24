@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { rightOf } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Button, Card, KpiTile, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import {
@@ -14,9 +13,8 @@ import {
   type ReportRow,
 } from "@/lib/orders-report";
 import { ordersReportCsv, reportFileName, type ReportCsvLabels } from "@/lib/orders-report-csv";
-import { DateOnly, DateTime, Name } from "../format";
-import { useRole } from "../merchants/shared";
-import { saveFile } from "../save-file";
+import { Name } from "../format";
+import { ReportCard, ReportHeader } from "./shared";
 
 /** Customers shown before "show all". */
 const CUSTOMERS_SHOWN = 10;
@@ -55,40 +53,19 @@ function useLabels(): { rows: ReportLabels; csv: ReportCsvLabels } {
   };
 }
 
-/** The figures of one answer. Its heading states the period and the time of that answer, not those of the fields. */
+/** The figures of one answer of the orders report. */
 export function ReportView({ report }: { report: OrdersReport }) {
   const t = useTranslations("backoffice.reports");
   const locale = useLocale() as Locale;
   const labels = useLabels();
-  const role = useRole();
   const rows = reportRows(report, locale, labels.rows);
-  const download = () =>
-    saveFile(
-      new Blob([ordersReportCsv(report, locale, labels.rows, labels.csv)], {
-        type: "text/csv;charset=utf-8",
-      }),
-      reportFileName(report),
-    );
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-h4">
-            {t.rich("heading", {
-              start: () => <DateOnly value={report.from} />,
-              end: () => <DateOnly value={report.to} />,
-            })}
-          </h3>
-          <p className="text-sm text-muted">
-            {t.rich("readAt", { time: () => <DateTime value={report.generated_at} /> })}
-          </p>
-        </div>
-        {role && rightOf(role, "DR32") === "G" ? (
-          <Button variant="secondary" onClick={download}>
-            {t("export")}
-          </Button>
-        ) : null}
-      </div>
+      <ReportHeader
+        report={report}
+        csv={() => ordersReportCsv(report, locale, labels.rows, labels.csv)}
+        fileName={reportFileName(report)}
+      />
       <KpiTile
         label={t("total")}
         value={<Ltr>{formatCount(report.total, locale)}</Ltr>}
@@ -112,17 +89,6 @@ export function ReportView({ report }: { report: OrdersReport }) {
         </div>
       )}
     </>
-  );
-}
-
-function ReportCard({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <Card as="section" flush aria-labelledby={id} className="flex min-w-0 flex-col">
-      <h4 id={id} className="border-b border-line px-5 py-3.5 text-h4 max-sm:px-3">
-        {title}
-      </h4>
-      {children}
-    </Card>
   );
 }
 

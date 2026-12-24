@@ -1,19 +1,70 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, Input, PageHeader } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import type { ApiClient } from "@/lib/api";
 import { todayTunis } from "@/lib/dates";
-import { fetchOrdersReport, type OrdersReportAnswer } from "@/lib/orders-report";
+import { fetchDelaysReport } from "@/lib/delays-report";
+import { fetchDriversReport } from "@/lib/drivers-report";
+import { fetchOrdersReport } from "@/lib/orders-report";
 import { PERIOD_MAX_DAYS, currentMonthPeriod, periodFault, type PeriodFault } from "@/lib/period";
+import type { ReportAnswer } from "@/lib/report";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { DelaysView } from "./delays-view";
+import { DriversView } from "./drivers-view";
 import { ReportView } from "./report-view";
 
-/** A29 (BO-17, DR32, T31): the orders report. The period lives in the address; the figures are those of one read. */
-export function ReportsScreen() {
+const REPORTS = [
+  { kind: "orders", pathname: "/rapports" },
+  { kind: "drivers", pathname: "/rapports/livreurs" },
+  { kind: "delays", pathname: "/rapports/delais" },
+] as const;
+type Kind = (typeof REPORTS)[number]["kind"];
+
+export function OrdersReportScreen() {
+  return (
+    <ReportScreen
+      kind="orders"
+      fetch={fetchOrdersReport}
+      view={(report) => <ReportView key={report.generated_at} report={report} />}
+    />
+  );
+}
+
+export function DriversReportScreen() {
+  return (
+    <ReportScreen
+      kind="drivers"
+      fetch={fetchDriversReport}
+      view={(report) => <DriversView key={report.generated_at} report={report} />}
+    />
+  );
+}
+
+export function DelaysReportScreen() {
+  return (
+    <ReportScreen
+      kind="delays"
+      fetch={fetchDelaysReport}
+      view={(report) => <DelaysView key={report.generated_at} report={report} />}
+    />
+  );
+}
+
+/** A29 (BO-17, DR32, T31): the frame of the reports. The period lives in the address; the figures are those of one read. */
+function ReportScreen<T>({
+  kind,
+  fetch,
+  view,
+}: {
+  kind: Kind;
+  fetch: (client: ApiClient, from: string, to: string) => Promise<ReportAnswer<T>>;
+  view: (report: T) => ReactNode;
+}) {
   const t = useTranslations("backoffice.reports");
   const nav = useTranslations("backoffice.nav.items");
   const params = useSearchParams();
@@ -25,12 +76,17 @@ export function ReportsScreen() {
   const to = params.get("to") ?? defaults.to;
   const urlFault = periodFault(from, to);
   const key = `${from}:${to}`;
-  const { answer, reload } = useRead<OrdersReportAnswer>(
+  const { answer, reload } = useRead<ReportAnswer<T>>(
     (client) =>
-      urlFault
-        ? Promise.resolve({ status: "period", fault: urlFault })
-        : fetchOrdersReport(client, from, to),
-    `report:${key}`,
+      urlFault ? Promise.resolve({ status: "period", fault: urlFault }) : fetch(client, from, to),
+    `report:${kind}:${key}`,
+  );
+  // The period of the address goes to the other reports; the default one stays implicit.
+  const query = Object.fromEntries(
+    ["from", "to"].flatMap((name) => {
+      const value = params.get(name);
+      return value === null ? [] : [[name, value]];
+    }),
   );
   const readFault: PeriodFault | null =
     urlFault ?? (answer?.status === "period" ? answer.fault : null);
@@ -80,12 +136,28 @@ export function ReportsScreen() {
   return (
     <>
       <PageHeader title={nav("rapports")} />
-      <section aria-labelledby="orders-report-title" className="flex min-w-0 flex-col gap-4">
+      <nav aria-label={t("links")} className="mb-4 flex flex-wrap gap-2">
+        {REPORTS.map((r) => (
+          <Link
+            key={r.kind}
+            href={{ pathname: r.pathname, query }}
+            aria-current={r.kind === kind ? "page" : undefined}
+            className={`inline-flex h-9 items-center rounded-lg border px-3 text-sm font-semibold ${
+              r.kind === kind
+                ? "border-orange-dark bg-orange-light text-orange-dark"
+                : "border-line text-ink"
+            }`}
+          >
+            {t(`${r.kind}.title`)}
+          </Link>
+        ))}
+      </nav>
+      <section aria-labelledby="report-title" className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="orders-report-title" className="text-h4">
-            {t("orders.title")}
+          <h2 id="report-title" className="text-h4">
+            {t(`${kind}.title`)}
           </h2>
-          <p className="text-sm text-muted">{t("orders.subtitle")}</p>
+          <p className="text-sm text-muted">{t(`${kind}.subtitle`)}</p>
         </div>
         <Card>
           <form noValidate onSubmit={submit} className="flex flex-wrap items-start gap-3">
@@ -116,7 +188,7 @@ export function ReportsScreen() {
         ) : answer.status !== "ok" ? (
           <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
         ) : (
-          <ReportView key={answer.report.generated_at} report={answer.report} />
+          view(answer.report)
         )}
       </section>
     </>

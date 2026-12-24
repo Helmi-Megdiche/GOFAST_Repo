@@ -1,0 +1,35 @@
+get:
+  operationId: getDriversReport
+  summary: The drivers report for a period (screen A29)
+  description: >-
+    BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read.
+    The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The
+    CSV of the screen is made from this answer. Ratings (ESP-07) are L2.
+    PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on
+    the same days; only drivers with a mission in the period are listed; the roles are those of DR32, although DR19 closes the driver files to
+    some of them. Refusals: those of `getOrdersReport`.
+  tags: [reports]
+  x-roles: [management, operations, agent, logistics, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: The report. A period with no mission gives zeros and an empty list.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/report.yaml#/DriversReport" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
