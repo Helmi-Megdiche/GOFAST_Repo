@@ -2287,7 +2287,8 @@
           "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery",
           "weightPriceWaiting": "Order <n></n>: the merchant has not accepted the price after weighing, the delivery is waiting",
           "noDriverFound": "Order <n></n>: no driver found",
-          "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue"
+          "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue",
+          "vehiclePaperEnding": "A vehicle paper is ending"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -2300,7 +2301,21 @@
         "openInvoices": "See the invoices",
         "openInvoicesFor": "See the invoices: {text}",
         "openClaim": "Open the claim",
-        "openClaimFor": "Open the claim: {text}"
+        "openClaimFor": "Open the claim: {text}",
+        "openVehicle": "See the vehicle",
+        "openVehicleFor": "See the vehicle: {text}",
+        "vehiclePaper": {
+          "insurance": {
+            "plate": "Insurance of vehicle <n></n> valid until <date></date>",
+            "driver": "Insurance of the vehicle of <n></n> valid until <date></date>",
+            "none": "Insurance of a vehicle with no plate valid until <date></date>"
+          },
+          "inspection": {
+            "plate": "Technical inspection of vehicle <n></n> valid until <date></date>",
+            "driver": "Technical inspection of the vehicle of <n></n> valid until <date></date>",
+            "none": "Technical inspection of a vehicle with no plate valid until <date></date>"
+          }
+        }
       },
       "bell": {
         "label": "{count, plural, one {Alerts, # to handle} other {Alerts, # to handle}}",
@@ -3173,10 +3188,6 @@
           "zonesHint": "The selection replaces the current list. Only active zones can be given.",
           "zonesLoading": "Loading zones…",
           "zonesError": "Zones could not be loaded.",
-          "vehicle": "Vehicle",
-          "vehicleNone": "Not set",
-          "insurance": "Insurance valid until",
-          "inspection": "Inspection valid until",
           "dateHint": "Empty the field to clear the date.",
           "save": "Save",
           "saving": "Saving…",
@@ -3184,9 +3195,6 @@
           "retryBusy": "Try saving again",
           "errors": {
             "zones": "One or more zones cannot be given. Remove the switched-off zones and try again.",
-            "vehicle_kind": "Choose a vehicle from the list.",
-            "insurance_until": "Invalid insurance date.",
-            "inspection_until": "Invalid inspection date.",
             "form": "Some values were refused. Check the profile.",
             "forbidden": "Your role does not allow editing this profile.",
             "notFound": "This driver no longer exists.",
@@ -3281,7 +3289,12 @@
           "noGap": "No gap",
           "missing": "Missing: <amount></amount>",
           "extra": "Extra: <amount></amount>"
-        }
+        },
+        "vehiclePapers": "Insurance and inspection of the vehicle",
+        "noVehicle": "No vehicle: this driver gets no mission until a vehicle is given.",
+        "fleetLink": "Open the fleet",
+        "vehicleUnnamed": "Vehicle",
+        "plateMissing": "plate to be filled in"
       },
       "zone": {
         "label": "{name}, {governorate}",
@@ -4906,7 +4919,9 @@
         "roundCreated": "Round created",
         "roundUpdated": "Round changed",
         "roundAssigned": "Round given to a driver",
-        "roundCanceled": "Round deleted"
+        "roundCanceled": "Round deleted",
+        "vehicle_created": "Vehicle added",
+        "vehicle_changed": "Vehicle changed"
       },
       "entities": {
         "account": "Account",
@@ -4931,7 +4946,8 @@
         "mission": "Mission",
         "promoCode": "Promo code",
         "document": "Document",
-        "round": "Round"
+        "round": "Round",
+        "vehicle": "Vehicle"
       },
       "fields": {
         "name": "Name",
@@ -6500,7 +6516,8 @@
         "agentValidationRequested": "Validation requested",
         "weightPriceWaiting": "Price after weighing",
         "noDriverFound": "No driver found",
-        "claimAnswerLate": "Reply overdue"
+        "claimAnswerLate": "Reply overdue",
+        "vehiclePaperEnding": "Vehicle paper ending"
       }
     },
     "documents": {
@@ -6578,7 +6595,8 @@
           "order": "Order (tracking number)",
           "customer": "Customer (name or phone)",
           "company": "Company (name or phone)",
-          "driver": "Driver (name)"
+          "driver": "Driver (name)",
+          "vehicle": "Vehicle (plate, name or driver)"
         },
         "linkHint": "Type at least 2 characters, then pick from the list.",
         "searching": "Searching…",
@@ -6603,6 +6621,11 @@
           "forbidden": "You are not allowed to add this type of document.",
           "scanDown": "The virus scan or the file store is not answering. Try again."
         }
+      },
+      "vehicleFilter": {
+        "label": "Documents of one vehicle.",
+        "open": "See the vehicle",
+        "clear": "See all the documents"
       }
     },
     "rounds": {
@@ -6774,6 +6797,132 @@
         "notFound": "The round, order or driver no longer exists.",
         "invalid": "The request is invalid.",
         "keyReused": "This request was already sent with other content. Reload the page."
+      }
+    },
+    "fleet": {
+      "title": "Fleet",
+      "add": "Add a vehicle",
+      "banner": "{count, plural, one {<strong><n>#</n> document ends soon or has expired.</strong> An expired vehicle cannot get any more missions.} other {<strong><n>#</n> documents end soon or have expired.</strong> An expired vehicle cannot get any more missions.}}",
+      "views": {
+        "label": "Filter the vehicles",
+        "inService": "In service",
+        "retired": "Out of service"
+      },
+      "caption": "List of vehicles",
+      "loading": "Loading the vehicles…",
+      "error": "The vehicles could not be loaded.",
+      "retry": "Try again",
+      "empty": "No vehicle in service.",
+      "emptyRetired": "No vehicle out of service.",
+      "columns": {
+        "vehicle": "Vehicle",
+        "plate": "Registration plate",
+        "driver": "Driver",
+        "insurance": "Insurance",
+        "inspection": "Technical inspection"
+      },
+      "unnamed": "Vehicle",
+      "plateMissing": "To be filled in",
+      "noDriver": "No driver",
+      "pagination": "Vehicle pages",
+      "previous": "Previous",
+      "next": "Next",
+      "summary": "{count, plural, one {# vehicle on this page} other {# vehicles on this page}} · Page {page}",
+      "paper": {
+        "insurance": {
+          "expired": "Expired",
+          "missing": "Missing",
+          "ends": "{days, plural, =0 {Ends today} one {In # d} other {In # d}}"
+        },
+        "inspection": {
+          "expired": "Expired",
+          "missing": "Missing",
+          "ends": "{days, plural, =0 {Ends today} one {In # d} other {In # d}}"
+        }
+      },
+      "detail": {
+        "back": "Fleet",
+        "loading": "Loading the vehicle…",
+        "error": "This vehicle could not be loaded.",
+        "notFound": {
+          "title": "Vehicle not found",
+          "text": "This vehicle does not exist."
+        },
+        "inService": "In service",
+        "retired": "Out of service",
+        "papersTitle": "Papers",
+        "until": "Valid until <date></date>",
+        "noDate": "No date entered",
+        "documents": "See the vehicle's documents",
+        "identityTitle": "Vehicle and driver",
+        "name": "Name",
+        "kind": "Type",
+        "plate": "Registration plate",
+        "driver": "Driver",
+        "notSet": "Not entered",
+        "noDriver": "No driver",
+        "saved": "Vehicle saved.",
+        "retiredNotice": "Vehicle taken out of service.",
+        "reinstatedNotice": "Vehicle back in service.",
+        "serviceTitle": "Service",
+        "retiredText": "This vehicle is out of service: it has no driver and raises no alert.",
+        "retire": {
+          "action": "Take out of service",
+          "title": "Take this vehicle out of service?",
+          "withDriver": "<name></name> will have no vehicle and will get no more missions until another vehicle is given. Missions already given stay.",
+          "withoutDriver": "No driver has this vehicle. It leaves the list of vehicles in service.",
+          "confirm": "Take out of service",
+          "cancel": "Cancel",
+          "sending": "Taking out…"
+        },
+        "reinstate": {
+          "action": "Put back in service",
+          "sending": "Putting back…"
+        }
+      },
+      "form": {
+        "createTitle": "Add a vehicle",
+        "editTitle": "Edit the vehicle",
+        "kind": "Type",
+        "kindChoose": "Choose…",
+        "plate": "Registration plate",
+        "plateHint": "For example <n>123 TU 4567</n>.",
+        "name": "Name (make and model)",
+        "driver": "Driver",
+        "driverNone": "No driver",
+        "driverHas": "{name} (already has vehicle {plate})",
+        "driverHasNoPlate": "{name} (already has a vehicle with no plate)",
+        "driversLoading": "Loading the drivers…",
+        "driversError": "The drivers could not be loaded.",
+        "retry": "Try again",
+        "insurance": "Insurance valid until",
+        "inspection": "Technical inspection valid until",
+        "dateHint": "Last day of validity.",
+        "submit": "Add",
+        "save": "Save",
+        "sending": "Saving…",
+        "cancel": "Cancel",
+        "noChange": "Nothing to save.",
+        "errors": {
+          "kindMissing": "Choose a type.",
+          "plateMissing": "Enter the registration plate.",
+          "plateTaken": "Another vehicle already has this plate.",
+          "plateInvalid": "Invalid plate: letters, digits, spaces and dashes, 2 to 20 letters or digits.",
+          "driverNotFound": "This driver is unknown or not active.",
+          "driverHasVehicle": "This driver already has another vehicle. Free it first.",
+          "outOfService": "A vehicle out of service cannot have a driver.",
+          "name": "This name is not accepted.",
+          "kind": "Choose a type from the list.",
+          "date": "Invalid date.",
+          "dateIncomplete": "Incomplete date: finish typing it or empty the field.",
+          "form": "Some values are refused. Check what you typed.",
+          "forbidden": "Your role cannot change vehicles.",
+          "notFound": "This vehicle no longer exists.",
+          "busy": "The server is busy: nothing was saved. Try again.",
+          "unavailable": "The service does not answer: nothing was saved.",
+          "unsure": "The connection was cut: the change may not be saved. Trying again is safe.",
+          "createUnsure": "The connection was cut: the vehicle may have been added. Look at the list before trying again."
+        }
       }
     }
   },

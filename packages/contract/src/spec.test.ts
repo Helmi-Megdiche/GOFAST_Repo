@@ -2341,22 +2341,21 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(patch.op.responses as Json)).not.toContain("409");
   });
 
-  it("R302 G-41: the profile has zones, a provisional vehicle_kind list, and the three expiry dates of BO-11", () => {
+  it("R302 G-41 GES-03: the profile has zones, the licence and the vehicle of the driver; the papers are the vehicle's", () => {
     expect(Object.keys(props("DriverProfile")).sort()).toEqual([
       "driver_id",
-      "inspection_until",
-      "insurance_until",
       "licence_until",
-      "vehicle_kind",
+      "vehicle",
       "zones",
     ]);
+    expect(Object.keys(props("DriverProfileChange")).sort()).toEqual(["licence_until", "zones"]);
+    expect(text(props("DriverProfile").vehicle)).toContain("VehicleRef");
     expect(schemas.VehicleKind?.enum).toEqual(["scooter", "moto", "voiture", "utilitaire_leger"]);
     expect(String(schemas.VehicleKind?.description)).toContain("reponses-gofast.md");
     expect(String(schemas.VehicleKind?.description)).toContain("G-41");
     expect(String(schemas.VehicleKind?.description)).not.toMatch(/PROVISIONAL team list/);
-    expect(text(props("DriverProfile").insurance_until)).toContain('"format":"date"');
-    expect(text(props("DriverProfile").insurance_until)).toContain("BO-11");
-    expect(text(props("DriverProfile").inspection_until)).toContain('"format":"date"');
+    expect(text(props("Vehicle").insurance_until)).toContain('"format":"date"');
+    expect(text(props("Vehicle").inspection_until)).toContain('"format":"date"');
     expect(text(props("DriverProfile").licence_until)).toContain('"format":"date"');
     expect(text(props("DriverProfile").licence_until)).toContain("never blocks");
     expect(text(props("DriverProfileChange").licence_until)).toContain('"format":"date"');
@@ -2646,9 +2645,11 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "phone",
       "phone_registration_until",
       "renewals",
+      "vehicle",
       "vehicle_kind",
       "zones",
     ]);
+    expect(text(props("DriverListItem").vehicle)).toContain("VehicleRef");
     expect(Object.keys(props("DriverListItem"))).not.toContain("device_id");
     expect(text(props("DriverListItem").device_platform)).toContain("last_seen_at");
     expect(text(props("DriverListItem").device_platform)).toContain('"null"');
@@ -4070,6 +4071,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["weightPriceWaiting", "R208", "agent"],
       ["noDriverFound", "R303", "logistics"],
       ["claimAnswerLate", "R804", "customer_service"],
+      ["vehiclePaperEnding", "R302", "logistics"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),
@@ -5643,9 +5645,64 @@ describe("RA7 BO-01: the alerts of staff", () => {
       expect(schemas[name]?.additionalProperties, name).toBe(false);
     expect(schemas.StaffAlertList?.required).toEqual(["items", "next_cursor", "open_count"]);
     const item = schemas.StaffAlert!;
-    // document_number (R604) and ticket_ref (R804) are optional only until the API sends them
-    expect([...(item.required as string[]), "document_number", "ticket_ref"].sort()).toEqual(
-      Object.keys(item.properties as Json).sort(),
+    // document_number (R604), ticket_ref (R804) and vehicle_paper (GES-03) are optional only until the API sends them
+    expect(
+      [...(item.required as string[]), "document_number", "ticket_ref", "vehicle_paper"].sort(),
+    ).toEqual(Object.keys(item.properties as Json).sort());
+  });
+});
+
+describe("GES-03 R302: the vehicles (screen A27)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+
+  it("GES-03 DR19: Dir, Ops, Log and Adm read, Log and Adm write; four additions, a change is replayed by state", () => {
+    for (const [id, method, path] of [
+      ["listVehicles", "GET", "/v1/vehicles"],
+      ["createVehicle", "POST", "/v1/vehicles"],
+      ["getVehicle", "GET", "/v1/vehicles/{id}"],
+      ["updateVehicle", "PATCH", "/v1/vehicles/{id}"],
+    ] as const) {
+      expect([op(id).method, op(id).path], id).toEqual([method, path]);
+      expect(op(id).op["x-cahier"], id).toBe("addition");
+      expect(rolesOf(id), id).toEqual(
+        method === "GET"
+          ? ["admin", "logistics", "management", "operations"]
+          : ["admin", "logistics"],
+      );
+    }
+    expect(op("updateVehicle").op["x-replay"]).toBe("state");
+    expect(Object.keys(op("createVehicle").op.responses as Json)).toEqual(
+      expect.arrayContaining(["201", "409", "422"]),
     );
+    expect(Object.keys(op("updateVehicle").op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "404", "409", "422"]),
+    );
+  });
+
+  it("GES-03: the vehicle, its list and its changes are closed objects with every field of a vehicle required", () => {
+    for (const name of [
+      "Vehicle",
+      "VehicleList",
+      "VehicleCreate",
+      "VehicleChange",
+      "VehicleRef",
+      "VehicleDriver",
+      "VehiclePapers",
+      "VehiclePaperRenewal",
+      "VehiclePaperAlert",
+    ])
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    expect([...(schemas.Vehicle?.required as string[])].sort()).toEqual(
+      Object.keys(props("Vehicle")).sort(),
+    );
+    expect(schemas.VehicleList?.required).toEqual(["items", "next_cursor", "renewals_total"]);
+    expect(schemas.VehicleCreate?.required).toEqual(["kind", "plate"]);
+    expect(schemas.VehicleChange?.minProperties).toBe(1);
+    expect(Object.keys(props("VehicleChange")).sort()).toEqual(
+      [...Object.keys(props("VehicleCreate")), "in_service"].sort(),
+    );
+    expect(schemas.VehiclePaper?.enum).toEqual(["insurance", "inspection"]);
   });
 });

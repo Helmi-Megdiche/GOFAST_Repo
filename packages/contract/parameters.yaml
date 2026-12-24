@@ -136,6 +136,14 @@ DriverId:
   schema:
     type: string
     format: uuid
+VehicleId:
+  name: id
+  in: path
+  required: true
+  description: The id of a vehicle.
+  schema:
+    type: string
+    format: uuid
 DispatchOrderId:
   name: order_id
   in: query

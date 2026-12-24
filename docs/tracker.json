@@ -1249,6 +1249,13 @@
    "prs": [536]
   },
   {
+   "id": "XB1",
+   "group": "borest",
+   "title": "Vehicles with their insurance and inspection dates: alerts 30 and 7 days before a paper ends, and dispatch checks the driver's vehicle",
+   "state": "done",
+   "prs": [542]
+  },
+  {
    "id": "XB2",
    "group": "borest",
    "title": "Customer service is alerted when a claim passes its 48 h answer time",

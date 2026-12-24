@@ -48,6 +48,7 @@ const KINDS: Record<StaffAlertKind, true> = {
   weightPriceWaiting: true,
   noDriverFound: true,
   claimAnswerLate: true,
+  vehiclePaperEnding: true,
 };
 export const ALERT_KINDS = Object.keys(KINDS) as readonly StaffAlertKind[];
 
@@ -147,6 +148,16 @@ export function parseFrame(raw: unknown): LiveFrame | null {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOrNull = (v: unknown) => v === null || (typeof v === "string" && uuid.test(v));
 
+/** The `vehicle_paper` of a `vehiclePaperEnding` alert (GES-03). */
+const isVehiclePaper = (v: unknown): boolean =>
+  isObject(v) &&
+  typeof v.vehicle_id === "string" &&
+  uuid.test(v.vehicle_id) &&
+  (v.plate === null || typeof v.plate === "string") &&
+  (v.paper === "insurance" || v.paper === "inspection") &&
+  typeof v.until === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v.until);
+
 /** The `data` of `alert.created`, or null when a field is missing or of the wrong kind (the notice is then not shown). */
 export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   if (!isText(data.alert_id) || !ALERT_KINDS.includes(data.kind as StaffAlertKind)) return null;
@@ -154,6 +165,7 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   if (data.tracking_number !== null && typeof data.tracking_number !== "string") return null;
   if (data.document_number != null && typeof data.document_number !== "string") return null;
   if (data.ticket_ref != null && typeof data.ticket_ref !== "string") return null;
+  if (data.vehicle_paper != null && !isVehiclePaper(data.vehicle_paper)) return null;
   if (typeof data.rule !== "string" || typeof data.recipient_role !== "string") return null;
   if (!isText(data.created_at) || Number.isNaN(Date.parse(data.created_at))) return null;
   return data as unknown as LiveAlert;
@@ -165,8 +177,10 @@ export function alertNumber(alert: {
   tracking_number: string | null;
   document_number?: string | null;
   ticket_ref?: string | null;
+  vehicle_paper?: { plate: string | null } | null;
 }): string {
   if (alert.kind === "claimAnswerLate") return alert.ticket_ref ?? "–";
+  if (alert.kind === "vehiclePaperEnding") return alert.vehicle_paper?.plate ?? "–";
   const document = DOCUMENT_KINDS.includes(alert.kind) ? alert.document_number : null;
   return document ?? alert.tracking_number ?? "–";
 }
@@ -180,14 +194,20 @@ export function parseAlertUpdate(
 }
 
 /**
- * Where a notice leads: the claim of a late answer, else the order first, else the cash screen for a count or a gap, else the driver, else the invoices for TTN, else
+ * Where a notice leads: the vehicle of an ending paper, the claim of a late answer, else the order first, else the cash screen for a count or a gap, else the driver, else the invoices for TTN, else
  * nowhere (a path of this app, without the locale). Only a page the role may open (nav rows).
  * A driver waiting for a validation by phone (R401) is in the queue of the parcels screen.
  */
 export function alertTarget(
-  alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id" | "ticket_ref">,
+  alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id" | "ticket_ref" | "vehicle_paper">,
   role: BackofficeRole,
-): { kind: "claim" | "order" | "driver" | "parcels" | "cash" | "invoices"; path: string } | null {
+): {
+  kind: "claim" | "order" | "driver" | "vehicle" | "parcels" | "cash" | "invoices";
+  path: string;
+} | null {
+  // GES-03: a paper of a vehicle is renewed on the vehicle, not on its driver.
+  if (alert.kind === "vehiclePaperEnding" && alert.vehicle_paper && canOpen(role, "flotte"))
+    return { kind: "vehicle", path: `/flotte/${alert.vehicle_paper.vehicle_id}` };
   if (alert.kind === "claimAnswerLate" && alert.ticket_ref && canOpen(role, "reclamations"))
     return { kind: "claim", path: `/reclamations/${alert.ticket_ref}` };
   if (alert.kind === "agentValidationRequested" && canOpen(role, "colis"))

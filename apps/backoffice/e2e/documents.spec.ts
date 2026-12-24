@@ -8,6 +8,7 @@ import {
   ORDER_ID,
   doc,
   documents,
+  VEHICLE_ID,
   library,
 } from "./documents-fixtures";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
@@ -150,10 +151,10 @@ test("the list: names, types, links, dates and Conservation", async ({ page }) =
   await expect(
     row(page, "Contrat Maison Rim").getByRole("link", { name: "Maison Rim" }),
   ).toHaveAttribute("href", `/fr/clients/${CUSTOMER_ID}`);
-  await expect(row(page, "Assurance").getByRole("link", { name: "Youssef K." })).toHaveAttribute(
-    "href",
-    `/fr/livreurs/${DRIVER_ID}`,
-  );
+  // GES-03: a vehicle document opens its vehicle.
+  await expect(
+    row(page, "Assurance").getByRole("link", { name: "118 TU 9921 · Moto Sym · Youssef K." }),
+  ).toHaveAttribute("href", `/fr/flotte/${VEHICLE_ID}`);
 });
 
 test("a role that may not open a page gets the name as text", async ({ page }) => {
@@ -339,8 +340,15 @@ test("add (RV-05): another kind drops the link only when what can be chosen chan
   const box = dialog(page).getByRole("combobox", { name: /\(/ });
   await kind.selectOption("driver_document");
   await chooseDriver(page);
+  // GES-03: a vehicle document belongs to a vehicle: the driver chosen does not follow, and the other way round.
   await kind.selectOption("vehicle_document");
-  await expect(box).toHaveValue("Youssef K.");
+  await expect(box).toHaveValue("");
+  await expect(box).toHaveAccessibleName(/Véhicule \(immatriculation, nom ou livreur\)/);
+  await box.fill("118");
+  await dialog(page)
+    .getByRole("listbox")
+    .getByRole("option", { name: "118 TU 9921 · Moto Sym · Youssef K." })
+    .click();
   await kind.selectOption("customer_document");
   await expect(box).toHaveValue("");
   await box.fill("rim");
@@ -752,4 +760,28 @@ test("A33: the document periods, in months, 'À fixer' while not decided, and th
   await value.fill("1201");
   await dialog(page).getByRole("button", { name: "Envoyer la demande" }).click();
   await expect(dialog(page)).toContainText("Cette valeur est hors des limites autorisées.");
+});
+
+test("GES-03 A28: the documents of one vehicle from its address, its row opens the vehicle, and the filter is cleared", async ({
+  page,
+}) => {
+  const api = await library(page, "logistics");
+  await page.goto(`/fr/documents?vue=vehicules&vehicule=${VEHICLE_ID}`);
+  await expect(rows(page)).toHaveCount(1);
+  expect(api.lists.at(-1)!.get("link_type")).toBe("vehicle");
+  expect(api.lists.at(-1)!.get("link_id")).toBe(VEHICLE_ID);
+  await expect(page.getByText("Documents d'un seul véhicule.")).toBeVisible();
+  await expect(
+    rows(page).getByRole("link", { name: "118 TU 9921 · Moto Sym · Youssef K." }),
+  ).toHaveAttribute("href", `/fr/flotte/${VEHICLE_ID}`);
+  await expect(page.getByRole("link", { name: "Voir le véhicule" })).toHaveAttribute(
+    "href",
+    `/fr/flotte/${VEHICLE_ID}`,
+  );
+  // Another chip keeps the vehicle.
+  await chips(page).filter({ hasText: "Tous" }).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/documents\\?vehicule=${VEHICLE_ID}$`));
+  await page.getByRole("link", { name: "Voir tous les documents" }).click();
+  await expect(page).toHaveURL(/\/fr\/documents$/);
+  await expect(rows(page)).toHaveCount(4);
 });

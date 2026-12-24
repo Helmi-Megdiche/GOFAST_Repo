@@ -42,6 +42,7 @@ const toItem = (r: Row): Item => ({
   last_seen_at: stamp(r.last_seen_at),
   device_platform: r.device_platform,
   vehicle_kind: r.vehicle_kind,
+  vehicle: r.vehicle,
   zones: r.zones,
   licence_until: r.licence_until,
   insurance_until: r.insurance_until,

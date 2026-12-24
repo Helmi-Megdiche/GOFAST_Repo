@@ -2287,7 +2287,8 @@
           "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise",
           "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
           "noDriverFound": "Commande <n></n> : aucun livreur trouvé",
-          "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé"
+          "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé",
+          "vehiclePaperEnding": "Un document de véhicule arrive à échéance"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -2300,7 +2301,21 @@
         "openInvoices": "Voir les factures",
         "openInvoicesFor": "Voir les factures : {text}",
         "openClaim": "Voir la réclamation",
-        "openClaimFor": "Voir la réclamation : {text}"
+        "openClaimFor": "Voir la réclamation : {text}",
+        "openVehicle": "Voir le véhicule",
+        "openVehicleFor": "Voir le véhicule : {text}",
+        "vehiclePaper": {
+          "insurance": {
+            "plate": "Assurance du véhicule <n></n> valable jusqu'au <date></date>",
+            "driver": "Assurance du véhicule de <n></n> valable jusqu'au <date></date>",
+            "none": "Assurance d'un véhicule sans immatriculation valable jusqu'au <date></date>"
+          },
+          "inspection": {
+            "plate": "Visite technique du véhicule <n></n> valable jusqu'au <date></date>",
+            "driver": "Visite technique du véhicule de <n></n> valable jusqu'au <date></date>",
+            "none": "Visite technique d'un véhicule sans immatriculation valable jusqu'au <date></date>"
+          }
+        }
       },
       "bell": {
         "label": "{count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}}",
@@ -3173,10 +3188,6 @@
           "zonesHint": "La sélection remplace la liste actuelle. Seules les zones actives peuvent être données.",
           "zonesLoading": "Chargement des zones…",
           "zonesError": "Impossible de charger les zones.",
-          "vehicle": "Véhicule",
-          "vehicleNone": "Non renseigné",
-          "insurance": "Assurance valable jusqu'au",
-          "inspection": "Visite technique valable jusqu'au",
           "dateHint": "Videz le champ pour effacer la date.",
           "save": "Enregistrer",
           "saving": "Enregistrement…",
@@ -3184,9 +3195,6 @@
           "retryBusy": "Réessayer l'enregistrement",
           "errors": {
             "zones": "Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez.",
-            "vehicle_kind": "Choisissez un véhicule de la liste.",
-            "insurance_until": "Date d'assurance invalide.",
-            "inspection_until": "Date de visite invalide.",
             "form": "Certaines valeurs sont refusées. Vérifiez la fiche.",
             "forbidden": "Votre rôle ne permet pas de modifier cette fiche.",
             "notFound": "Ce livreur n'existe plus.",
@@ -3281,7 +3289,12 @@
           "noGap": "Aucun écart",
           "missing": "Manquant : <amount></amount>",
           "extra": "En trop : <amount></amount>"
-        }
+        },
+        "vehiclePapers": "Assurance et visite technique du véhicule",
+        "noVehicle": "Aucun véhicule : ce livreur ne peut recevoir aucune mission tant qu'un véhicule ne lui est pas donné.",
+        "fleetLink": "Ouvrir la flotte",
+        "vehicleUnnamed": "Véhicule",
+        "plateMissing": "immatriculation à compléter"
       },
       "zone": {
         "label": "{name}, {governorate}",
@@ -4906,7 +4919,9 @@
         "roundCreated": "Tournée créée",
         "roundUpdated": "Tournée modifiée",
         "roundAssigned": "Tournée donnée à un livreur",
-        "roundCanceled": "Tournée supprimée"
+        "roundCanceled": "Tournée supprimée",
+        "vehicle_created": "Véhicule ajouté",
+        "vehicle_changed": "Véhicule modifié"
       },
       "entities": {
         "account": "Compte",
@@ -4931,7 +4946,8 @@
         "mission": "Mission",
         "promoCode": "Code promo",
         "document": "Document",
-        "round": "Tournée"
+        "round": "Tournée",
+        "vehicle": "Véhicule"
       },
       "fields": {
         "name": "Nom",
@@ -6500,7 +6516,8 @@
         "agentValidationRequested": "Validation demandée",
         "weightPriceWaiting": "Prix après pesée",
         "noDriverFound": "Aucun livreur trouvé",
-        "claimAnswerLate": "Réponse en retard"
+        "claimAnswerLate": "Réponse en retard",
+        "vehiclePaperEnding": "Document de véhicule à échéance"
       }
     },
     "documents": {
@@ -6578,7 +6595,8 @@
           "order": "Commande (numéro de suivi)",
           "customer": "Client (nom ou téléphone)",
           "company": "Société (nom ou téléphone)",
-          "driver": "Livreur (nom)"
+          "driver": "Livreur (nom)",
+          "vehicle": "Véhicule (immatriculation, nom ou livreur)"
         },
         "linkHint": "Saisissez au moins 2 caractères, puis choisissez dans la liste.",
         "searching": "Recherche…",
@@ -6603,6 +6621,11 @@
           "forbidden": "Vous n'avez pas le droit d'ajouter ce type de document.",
           "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez."
         }
+      },
+      "vehicleFilter": {
+        "label": "Documents d'un seul véhicule.",
+        "open": "Voir le véhicule",
+        "clear": "Voir tous les documents"
       }
     },
     "rounds": {
@@ -6774,6 +6797,132 @@
         "notFound": "La tournée, la commande ou le livreur n'existe plus.",
         "invalid": "La demande est invalide.",
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page."
+      }
+    },
+    "fleet": {
+      "title": "Flotte",
+      "add": "Ajouter un véhicule",
+      "banner": "{count, plural, one {<strong><n>#</n> document expire bientôt ou est expiré.</strong> Un véhicule expiré ne peut plus recevoir de mission.} other {<strong><n>#</n> documents expirent bientôt ou sont expirés.</strong> Un véhicule expiré ne peut plus recevoir de mission.}}",
+      "views": {
+        "label": "Filtrer les véhicules",
+        "inService": "En service",
+        "retired": "Retirés"
+      },
+      "caption": "Liste des véhicules",
+      "loading": "Chargement des véhicules…",
+      "error": "Impossible de charger les véhicules.",
+      "retry": "Réessayer",
+      "empty": "Aucun véhicule en service.",
+      "emptyRetired": "Aucun véhicule retiré.",
+      "columns": {
+        "vehicle": "Véhicule",
+        "plate": "Immatriculation",
+        "driver": "Livreur",
+        "insurance": "Assurance",
+        "inspection": "Visite technique"
+      },
+      "unnamed": "Véhicule",
+      "plateMissing": "À compléter",
+      "noDriver": "Sans livreur",
+      "pagination": "Pages des véhicules",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "summary": "{count, plural, one {# véhicule sur cette page} other {# véhicules sur cette page}} · Page {page}",
+      "paper": {
+        "insurance": {
+          "expired": "Expirée",
+          "missing": "Manquante",
+          "ends": "{days, plural, =0 {Aujourd'hui} one {Dans # j} other {Dans # j}}"
+        },
+        "inspection": {
+          "expired": "Expirée",
+          "missing": "Manquante",
+          "ends": "{days, plural, =0 {Aujourd'hui} one {Dans # j} other {Dans # j}}"
+        }
+      },
+      "detail": {
+        "back": "Flotte",
+        "loading": "Chargement du véhicule…",
+        "error": "Impossible de charger ce véhicule.",
+        "notFound": {
+          "title": "Véhicule introuvable",
+          "text": "Ce véhicule n'existe pas."
+        },
+        "inService": "En service",
+        "retired": "Retiré",
+        "papersTitle": "Documents",
+        "until": "Valable jusqu'au <date></date>",
+        "noDate": "Aucune date saisie",
+        "documents": "Voir les documents du véhicule",
+        "identityTitle": "Véhicule et livreur",
+        "name": "Nom",
+        "kind": "Type",
+        "plate": "Immatriculation",
+        "driver": "Livreur",
+        "notSet": "Non renseigné",
+        "noDriver": "Sans livreur",
+        "saved": "Véhicule enregistré.",
+        "retiredNotice": "Véhicule retiré du service.",
+        "reinstatedNotice": "Véhicule remis en service.",
+        "serviceTitle": "Service",
+        "retiredText": "Ce véhicule est retiré du service : il n'a pas de livreur et ne déclenche aucune alerte.",
+        "retire": {
+          "action": "Retirer du service",
+          "title": "Retirer ce véhicule du service ?",
+          "withDriver": "<name></name> n'aura plus de véhicule et ne recevra plus de mission tant qu'un autre véhicule ne lui est pas donné. Les missions déjà confiées restent.",
+          "withoutDriver": "Aucun livreur n'a ce véhicule. Il quittera la liste des véhicules en service.",
+          "confirm": "Retirer",
+          "cancel": "Annuler",
+          "sending": "Retrait…"
+        },
+        "reinstate": {
+          "action": "Remettre en service",
+          "sending": "Remise en service…"
+        }
+      },
+      "form": {
+        "createTitle": "Ajouter un véhicule",
+        "editTitle": "Modifier le véhicule",
+        "kind": "Type",
+        "kindChoose": "Choisir…",
+        "plate": "Immatriculation",
+        "plateHint": "Par exemple <n>123 TU 4567</n>.",
+        "name": "Nom (marque et modèle)",
+        "driver": "Livreur",
+        "driverNone": "Sans livreur",
+        "driverHas": "{name} (a déjà le véhicule {plate})",
+        "driverHasNoPlate": "{name} (a déjà un véhicule sans immatriculation)",
+        "driversLoading": "Chargement des livreurs…",
+        "driversError": "Impossible de charger les livreurs.",
+        "retry": "Réessayer",
+        "insurance": "Assurance valable jusqu'au",
+        "inspection": "Visite technique valable jusqu'au",
+        "dateHint": "Dernier jour de validité.",
+        "submit": "Ajouter",
+        "save": "Enregistrer",
+        "sending": "Enregistrement…",
+        "cancel": "Annuler",
+        "noChange": "Aucun changement à enregistrer.",
+        "errors": {
+          "kindMissing": "Choisissez un type.",
+          "plateMissing": "Saisissez l'immatriculation.",
+          "plateTaken": "Un autre véhicule a déjà cette immatriculation.",
+          "plateInvalid": "Immatriculation invalide : lettres, chiffres, espaces et tirets, 2 à 20 lettres ou chiffres.",
+          "driverNotFound": "Ce livreur est introuvable ou inactif.",
+          "driverHasVehicle": "Ce livreur a déjà un autre véhicule. Libérez-le d'abord.",
+          "outOfService": "Un véhicule retiré du service ne peut pas avoir de livreur.",
+          "name": "Ce nom n'est pas accepté.",
+          "kind": "Choisissez un type de la liste.",
+          "date": "Date invalide.",
+          "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ.",
+          "form": "Certaines valeurs sont refusées. Vérifiez la saisie.",
+          "forbidden": "Votre rôle ne permet pas de modifier les véhicules.",
+          "notFound": "Ce véhicule n'existe plus.",
+          "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
+          "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
+          "unsure": "La connexion a été coupée : le changement n'est peut-être pas enregistré. Réessayez, c'est sans risque.",
+          "createUnsure": "La connexion a été coupée : le véhicule a peut-être été ajouté. Regardez la liste avant de recommencer."
+        }
       }
     }
   },

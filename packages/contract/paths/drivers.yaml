@@ -3,7 +3,7 @@ get:
   summary: List the driver accounts with the state of their papers
   description: >-
     Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every
-    other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields, `papers`, the state of the licence, the
+    other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields, the vehicle, `papers`, the state of the licence, the
     insurance and the technical inspection (`PaperState`: `ok`, `expired`, `missing`), and `renewals`, the papers ended or ending within
     30 days. An insurance or an inspection that is `expired` or `missing` blocks assignment (R302), a licence does not. `phone` is shown to Direction and Opérations because DR19 gives them V on
     drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices
@@ -31,8 +31,8 @@ post:
   description: >-
     Addition to the cahier (BO-11 "Livreurs : dossier", LIV-01; the table has no route for drivers). DR19: Logistique and Admin only. The
     account has no phone enrolled and cannot sign in: `openDriverPhoneRegistration` comes next, then the first launch of the app
-    (team decision, #189). It has no profile either: zones, vehicle and papers are set with `PATCH /v1/drivers/{id}/profile` before any
-    assignment (R302). Written in the audit log. Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason
+    (team decision, #189). It has no profile either: the zones are set with `PATCH /v1/drivers/{id}/profile` and a vehicle is given with
+    `createVehicle` or `updateVehicle` before any assignment (R302). Written in the audit log. Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason
     `phoneTaken` when any account has that phone (R101), which also stops a call sent twice; 429 after 20 calls of `createDriver` and
     `openDriverPhoneRegistration` together by one person in a rolling hour (PROVISIONAL).
   tags: [driver]

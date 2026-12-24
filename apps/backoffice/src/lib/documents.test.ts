@@ -131,9 +131,44 @@ describe("Lié à: a link only where the role may open the page", () => {
   });
 });
 
+describe("GES-03: the documents of one vehicle", () => {
+  const id = "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01";
+  it("GES-03 reads `vehicule` from the address for a role that reads vehicle documents, and asks the API for that link", () => {
+    const filters = parseDocumentFilters(
+      new URLSearchParams(`vue=vehicules&vehicule=${id}`),
+      "logistics",
+    );
+    expect(filters).toEqual({ view: "vehicules", q: "", vehicle: id });
+    expect(documentFiltersToSearch(filters)).toBe(`vue=vehicules&vehicule=${id}`);
+    expect(documentQuery(filters, "logistics", (k) => k)).toEqual({
+      kind: ["vehicle_document"],
+      link_type: "vehicle",
+      link_id: id,
+    });
+  });
+  it("GES-03 ignores an id that is not one, and a role that reads no vehicle document", () => {
+    for (const [search, role] of [
+      ["vehicule=123", "admin"],
+      [`vehicule=${id}`, "hr"],
+    ] as const)
+      expect(parseDocumentFilters(new URLSearchParams(search), role)).toEqual({
+        view: "all",
+        q: "",
+      });
+  });
+  it("GES-03 DR19 Lié à opens the vehicle for the roles that read the fleet", () => {
+    expect(linkPath("admin", { type: "vehicle", id })).toBe(`/flotte/${id}`);
+    expect(linkPath("management", { type: "vehicle", id })).toBe(`/flotte/${id}`);
+    expect(linkPath("accountant", { type: "vehicle", id })).toBeNull();
+    expect(linkPath("hr", { type: "vehicle", id })).toBeNull();
+  });
+});
+
 describe("the dialog", () => {
   it("a chosen link stays only while the link type and the allowed set are the same (RV-05)", () => {
-    expect(linkSetOf("driver_document")).toBe(linkSetOf("vehicle_document"));
+    // GES-03: a vehicle document belongs to a vehicle, no longer to a driver.
+    expect(linkSetOf("driver_document")).not.toBe(linkSetOf("vehicle_document"));
+    expect(linkSetOf("vehicle_document")).toBe("vehicle");
     expect(linkSetOf("contract")).not.toBe(linkSetOf("customer_document"));
     expect(linkSetOf("order_document")).not.toBe(linkSetOf("customer_document"));
   });

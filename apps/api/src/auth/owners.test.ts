@@ -57,6 +57,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each(["listVehicles", "createVehicle", "getVehicle", "updateVehicle"])(
+    "GES-03: %s is on the allow-list (the contract roles and the definers decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each(["createOrder", "listOrders", "getOrder", "getOrderSlip", "cancelOrder", "confirmOrder"])(
     "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
     async (id) => {
@@ -156,7 +163,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 216 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 220 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -215,6 +222,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createTicketAttachment",
       "createTicketMessage",
       "createTicketTemplate",
+      "createVehicle",
       "createZone",
       "createZoneCheck",
       "decidePickupFee",
@@ -285,6 +293,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getTicketAttachment",
       "getTicketProofImage",
       "getTicketProofs",
+      "getVehicle",
       "getWeeklyControl",
       "getZonesMap",
       "handBackParcel",
@@ -335,6 +344,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listTicketQueue",
       "listTicketTemplates",
       "listTickets",
+      "listVehicles",
       "listZoneOutlines",
       "listZones",
       "openDriverPhoneRegistration",
@@ -373,6 +383,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateTeamMember",
       "updateTicket",
       "updateTicketTemplate",
+      "updateVehicle",
       "updateZone",
       "uploadPaymentProof",
       "validateDelivery",

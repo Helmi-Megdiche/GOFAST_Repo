@@ -274,7 +274,7 @@ export const ROWS: Row[] = [
   {
     id: "DR19",
     letters: { Dir: "V", Ops: "V", Log: "G", Adm: "G" },
-    // GH-290: the profile of a driver (zones, vehicle, papers), the part of DR19 that R302 needs.
+    // GH-290: the profile of a driver (zones, licence), the part of DR19 that R302 needs. GES-03: the vehicles and their papers.
     // BO-11 (#189): the drivers list, one driver, a new driver and the registration of their phone.
     operations: [
       read("listDrivers"),
@@ -283,6 +283,10 @@ export const ROWS: Row[] = [
       write("createDriver"),
       write("openDriverPhoneRegistration"),
       write("updateDriverProfile"),
+      read("listVehicles"),
+      read("getVehicle"),
+      write("createVehicle"),
+      write("updateVehicle"),
       // GH-62: the applications and their documents.
       read("listDriverApplications"),
       read("getDriverApplication"),

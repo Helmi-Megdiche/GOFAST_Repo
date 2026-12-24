@@ -1,0 +1,58 @@
+get:
+  operationId: listVehicles
+  summary: List the vehicles with the state of their papers
+  description: >-
+    Addition to the cahier (GES-03, screen A27; the table has no route for vehicles). DR19: Direction, Opérations, Logistique and Admin read;
+    every other role gets 403. The vehicle that needs somebody first: a missing date, then the soonest end of the insurance or the inspection.
+    Cursor pagination. A vehicle whose insurance or inspection is `expired` or `missing` blocks the assignment of its driver (R302). Logistique
+    also gets an alert 30 days and 7 days before an end (`vehiclePaperEnding`).
+  tags: [driver]
+  x-roles: [management, operations, logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: in_service
+      in: query
+      description: True keeps the vehicles in service, false those taken out of service. Without it, all of them.
+      schema: { type: boolean }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/vehicle.yaml#/VehicleList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createVehicle
+  summary: Add a vehicle
+  description: >-
+    Addition to the cahier (GES-03). DR19: Logistique and Admin only. Refusals, with nothing written: 422 RULE_REFUSED
+    on `plate` with `plateTaken` (another vehicle, out of service or not, has it) and on `driver_id` with `driverNotFound` (unknown, or not
+    active); 409 STATE_CONFLICT on `driver_id` with `driverHasVehicle` (that driver has another vehicle: free it first).
+    A call sent twice is stopped by `plateTaken`. Written in the audit log (`vehicle.created`).
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/vehicle.yaml#/VehicleCreate" }
+  responses:
+    "201":
+      description: Added, in service.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/vehicle.yaml#/Vehicle" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
