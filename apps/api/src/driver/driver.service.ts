@@ -30,6 +30,8 @@ import { PROVISIONAL } from "../provisional.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Schemas = components["schemas"];
+/** The largest `integer` of PostgreSQL. A phone may report any whole number of wrong codes: over the limit it is a tampered app (R404), never a 500. */
+const INT4_MAX = 2_147_483_647;
 const MIN = 60_000;
 
 /**
@@ -873,7 +875,7 @@ export class DriverService {
         const res =
           proof?.kind === "code"
             ? await tx.execute(
-                sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${this.d.keys.mac(DELIVERY_CODE_PURPOSE, `${parcelId.toLowerCase()}:${proof.code}`)}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+                sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${this.d.keys.mac(DELIVERY_CODE_PURPOSE, `${parcelId.toLowerCase()}:${proof.code}`)}, ${proof.checked_offline}::boolean, ${Math.min(proof.offline_failed_attempts, INT4_MAX)}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
               )
             : await tx.execute(
                 sql`select core.parcel_proof_images(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${proof?.kind}, ${imageIds?.photo}::uuid, ${imageIds?.signature ?? null}::uuid, ${PROVISIONAL.proofCodeLimit}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
