@@ -13,6 +13,7 @@ import {
   runPublicUploadsWatch,
 } from "./files/upload-watch.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
+import { purgeChatMessages } from "./orders/chat-purge.ts";
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
@@ -234,9 +235,18 @@ export function startWorkerLoops(
   // D9 (GH-293): a position older than 90 days is deleted (personal data).
   // SUI-03 (R406): the position a recipient shared is erased when the link stops working (same loop: a minute-level delay is enough, and the
   // driver's read already hides it).
-  loop("positions", every.positionsMs, () =>
-    purgeOldPositions(db).then(() => runPurgeRecipientPositions(db)),
-  );
+  // ESP-07: the chat messages older than 30 days are deleted (the reads already give nothing older). A failure of one job does not stop the others.
+  loop("positions", every.positionsMs, async () => {
+    let failed: unknown;
+    for (const run of [purgeOldPositions, runPurgeRecipientPositions, purgeChatMessages]) {
+      try {
+        await run(db);
+      } catch (error) {
+        failed ??= error;
+      }
+    }
+    if (failed) throw failed;
+  });
   // GH-296 (R303): an offer nobody answered expires and goes to the next driver; one alert after the refusals of an order.
   // #298: the orders skipped by their savepoint are counted in one line (the job and the count, no personal data).
   // BO-15: then the first offers of automatic dispatch; a failure of one job does not stop the other. Both work one order per transaction:

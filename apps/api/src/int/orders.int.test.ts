@@ -365,6 +365,7 @@ describe("definer functions", () => {
       "delays_report", // XB3 (0139): BO-17, owned by fastgo_order_writer, called by the app; it checks the role
       "delete_push_subscription", // CLX6 (0135): the browsers of a private customer, owned by fastgo_order_writer
       "delivery_code_targets",
+      "delivery_message_live", // ESP-07 (0157): the trigger of core.delivery_messages
       "delivery_ready_parcels", // R501 R503 (0097)
       "delivery_validatable", // RA2 (0111): internal
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
@@ -423,6 +424,7 @@ describe("definer functions", () => {
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "equipment_rows", // GES-07 (0149)
+      "erase_chat_messages", // ESP-07 (0157, R105): a trigger of the account's close
       "erase_customer_documents", // GES-02 (0133)
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
@@ -467,6 +469,7 @@ describe("definer functions", () => {
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
       "mission_cash_recorded_elsewhere", // R607 (0097): owned by fastgo_cash_writer, for the driver reads
+      "mission_chat", // ESP-07 (0157): the driver's side of the chat, fastgo_order_writer
       "mission_delivery_failed", // GH-230 (0049)
       "mission_live_driver", // LIVE3 (0061): the trigger of core.missions, writes the driver's live event
       "mission_picked_up",
@@ -477,6 +480,7 @@ describe("definer functions", () => {
       "offer_due", // BO-15 (0132): internal
       "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
       "open_driver_registration",
+      "order_chat", // ESP-07 (0157): the customer's side
       "order_driver", // SUI-06 (0151)
       "order_event_actors",
       "order_phone_account",
@@ -519,11 +523,14 @@ describe("definer functions", () => {
       "proof_file", // SUI-05 (0085)
       "proof_gate_closed", // RA2 (0111): internal, the gate of R401
       "public_upload_usage", // #497 (0125): counts and sizes only, called by the app and the worker
+      "purge_delivery_messages", // ESP-07 (0157): the worker only
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "push_enqueue", // CLX6 (0135): the trigger of core.status_events, writes the notification rows
       "push_forget_closed", // CLX6 (0135), R105: the trigger of core.accounts
       "push_payload", // CLX6 (0135): the worker only
       "rate_order", // ESP-07 (0145)
+      "read_mission_chat", // ESP-07 (0157)
+      "read_order_chat", // ESP-07 (0157)
       "recipient_driver", // SUI-06 (0151)
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
@@ -604,6 +611,8 @@ describe("definer functions", () => {
       "save_maintenance", // GES-07 (0149)
       "save_push_subscription", // CLX6 (0135)
       "save_vehicle", // GES-03 (0142): owned by fastgo_driver_writer, called by the app
+      "send_mission_message", // ESP-07 (0157)
+      "send_order_message", // ESP-07 (0157)
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
@@ -699,6 +708,21 @@ describe("definer functions", () => {
           app: false,
           ro: false,
           worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // ESP-07 (0157): the two triggers of the chat (nobody calls them) and the purge (the worker only).
+      if (
+        ["delivery_message_live", "erase_chat_messages", "purge_delivery_messages"].includes(
+          f.proname,
+        )
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: false,
+          ro: false,
+          worker: f.proname === "purge_delivery_messages",
         });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
@@ -1104,6 +1128,12 @@ describe("definer functions", () => {
         "driver_ratings", // ESP-07 (0145), as the four below
         "order_rating",
         "rate_order",
+        "order_chat", // ESP-07 (0157), as the five below
+        "mission_chat",
+        "send_order_message",
+        "send_mission_message",
+        "read_order_chat",
+        "read_mission_chat",
         "recipient_rate",
         "recipient_rating",
         "proof_file",

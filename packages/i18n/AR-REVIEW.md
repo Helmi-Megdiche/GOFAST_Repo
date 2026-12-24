@@ -6171,7 +6171,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
 | `driverChat.closed` | لا توجد عملية تسليم جارية: لم يعد بإمكانك الكتابة. تُمحى كل رسالة بعد 30 يومًا من إرسالها. | Aucune livraison en cours : vous ne pouvez plus écrire. Un message est effacé 30 jours après son envoi. | [ ] |
 | `driverChat.current` | عملية التسليم هذه | Cette livraison | [ ] |
-| `driverChat.driver` | السائق | Livreur | [ ] |
+| `driverChat.driver` | عامل التوصيل | Livreur | [ ] |
 | `driverChat.earlier` | محاولة التسليم السابقة | Tentative de livraison précédente | [ ] |
 | `driverChat.empty` | لا توجد رسائل حاليًا. | Aucun message pour le moment. | [ ] |
 | `driverChat.error.chatClosed` | لم تُرسل الرسالة: لم تعد عملية التسليم جارية. | Message non envoyé : la livraison n'est plus en cours. | [ ] |
@@ -6181,13 +6181,13 @@ native-speaker review before release (CLAUDE.md).
 | `driverChat.error.tooMany` | لم تُرسل الرسالة: رسائل كثيرة متتالية. أعد المحاولة بعد دقيقة. | Message non envoyé : trop de messages à la suite. Réessayez dans une minute. | [ ] |
 | `driverChat.hint` | يُعطى رمز التسليم عند الباب، وليس عبر الرسائل أبدًا. | Le code de remise se donne à la porte, jamais par message. | [ ] |
 | `driverChat.label` | رسالتك | Votre message | [ ] |
-| `driverChat.open` | تواصل مع السائق | Contacter le livreur | [ ] |
+| `driverChat.open` | تواصل مع عامل التوصيل | Contacter le livreur | [ ] |
 | `driverChat.send` | إرسال | Envoyer | [ ] |
 | `driverChat.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
 | `driverChat.stale` | قد لا تكون الرسائل محدّثة. تجري إعادة المحاولة. | Les messages ne sont peut-être pas à jour. Nouvel essai en cours. | [ ] |
 | `driverChat.team` | شركتك | Votre entreprise | [ ] |
 | `driverChat.title` | الرسائل مع <name></name> | Messages avec <name></name> | [ ] |
-| `driverChat.titleNoName` | الرسائل مع السائق | Messages avec le livreur | [ ] |
+| `driverChat.titleNoName` | الرسائل مع عامل التوصيل | Messages avec le livreur | [ ] |
 | `driverChat.unread` | رسائل غير مقروءة: <count></count> | Messages non lus : <count></count> | [ ] |
 | `driverChat.you` | أنت | Vous | [ ] |
 | `driverTracking.destination` | عنوان التسليم | Adresse de livraison | [ ] |

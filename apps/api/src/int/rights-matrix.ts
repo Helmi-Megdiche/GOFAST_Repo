@@ -563,6 +563,10 @@ export const ROWS: Row[] = [
       write("rateOrder"),
       // SUI-06: where the driver of their own order is.
       read("getOrderDriver"),
+      // ESP-07: the chat with the driver of their own order.
+      read("getOrderChat"),
+      write("readOrderChat"),
+      write("sendOrderChatMessage"),
     ],
   },
   {
@@ -655,6 +659,10 @@ export const ROWS: Row[] = [
       read("getDriverHistoryDay"),
       read("getDriverPlanning"),
       write("setDriverUnavailableDays"),
+      // ESP-07: the chat with the customer of the driver's own delivery mission.
+      read("getMissionChat"),
+      write("readMissionChat"),
+      write("sendMissionChatMessage"),
     ],
   },
   {

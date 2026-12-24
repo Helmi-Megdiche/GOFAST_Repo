@@ -52,6 +52,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.push_subscriptions": { app: [], ro: "none", rls: true },
   // ESP-07 (0145): the ratings of the deliveries, written and read by the definers of fastgo_order_writer only.
   "core.delivery_ratings": { app: [], ro: "none", rls: true },
+  // ESP-07 (0157): the chat of a delivery, written and read by the definers of fastgo_order_writer only; no staff role reads it.
+  "core.delivery_messages": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -1220,6 +1222,8 @@ const STAFF_AUTH: Record<string, Rights> = {
 const ORDER_WRITER: Record<string, Rights> = {
   // ESP-07 (0145): the definers that store and read the ratings; R105 empties the comment only.
   "core.delivery_ratings": { t: ["INSERT", "SELECT"], c: { UPDATE: ["comment"] } },
+  // ESP-07 (0157): the chat definers; a message is only marked read, and the purge and R105 delete.
+  "core.delivery_messages": { t: ["DELETE", "INSERT", "SELECT"], c: { UPDATE: ["read_at"] } },
   // FE-13 (0135): the definers that store, send to and forget the browsers of an account.
   "core.push_subscriptions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // RA7 (0113): the list, the PATCH and the worker's close of the alerts of staff; no insert (the alerts are raised by the cash writer's).

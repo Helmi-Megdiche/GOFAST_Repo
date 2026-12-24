@@ -70,6 +70,31 @@ describe("Schemathesis against the contract: the public site and the customer", 
     );
   });
 
+  // ESP-07: first on the seeded delivery under way (200, 201, 204, then 429 after 20 sends, all documented), then with made-up ids
+  // (404). The limit is forgotten between the two, so the 429 of the first hides nothing of the second.
+  const CHAT = ["getOrderChat", "readOrderChat", "sendOrderChatMessage"];
+  const chatRun = (pathId?: string) =>
+    schemathesis(
+      CHAT,
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.sessionCookie}`, `Origin: ${ORIGIN}`],
+      pathId,
+    );
+  it("ESP-07 finds no difference on the chat of an order under way, signed in", async () => {
+    const { order } = await c.seedChat();
+    await chatRun(order);
+    // the run did reach the 201: messages of the run beside the seeded one
+    const n = await c.testDb.superClient.query(
+      "select count(*)::int as n from core.delivery_messages where order_id = $1 and sender = 'customer'",
+      [order],
+    );
+    expect(n.rows[0].n).toBeGreaterThan(1);
+  });
+  it("ESP-07 finds no difference on the chat of made-up orders, signed in", async () => {
+    await c.resetChatLimits();
+    await chatRun();
+  });
+
   // GH-122: the address book and the saved recipients, signed in as the customer. A PATCH or DELETE with an id made by Schemathesis
   // answers 404 (documented), and a schema-valid body that is blank after trimming answers 400, so `positive_data_acceptance` is off
   // like for the order routes; `negative_data_rejection` too, for the same reason (the Cookie header is fixed). The success paths and

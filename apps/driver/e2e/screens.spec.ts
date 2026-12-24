@@ -9,6 +9,7 @@ import {
   fill,
   DRIVER_PIN_LENGTH,
   SAMI,
+  noChat,
 } from "./helpers";
 
 // LIV-01, LIV-02 (GH-49 D0): every screen in fr and ar, at the width of the project (360 and 412 px): lang, dir,
@@ -114,6 +115,7 @@ for (const locale of LOCALES) {
 
 test("LIV-02 AL03 on duty: axe, lang, dir, no horizontal scroll", async ({ page }) => {
   await signIn(page, "fr");
+  await noChat(page);
   await page.getByRole("button", { name: text("fr").home.goOn }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(text("fr").missions.header);
   await checkScreen(page, LOCALES[0], "al03-on-duty");
@@ -121,6 +123,7 @@ test("LIV-02 AL03 on duty: axe, lang, dir, no horizontal scroll", async ({ page 
 
 test("LIV-02 AL03 on duty in ar: axe, lang, dir, no horizontal scroll", async ({ page }) => {
   await signIn(page, "ar");
+  await noChat(page);
   await page.getByRole("button", { name: text("ar").home.goOn }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(text("ar").missions.header);
   await checkScreen(page, LOCALES[1], "al03-on-duty");

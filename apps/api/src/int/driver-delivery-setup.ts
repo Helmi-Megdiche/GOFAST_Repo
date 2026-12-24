@@ -15,6 +15,7 @@ import { enrol } from "../driver/enrol-cli.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import type { MemoryFileStore } from "../files/file-store.ts";
+import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { pushOptions } from "../push/wiring.ts";
@@ -43,6 +44,8 @@ export async function startDelivery(
     vapidPublicKey?: string;
     reports?: boolean;
     records?: boolean;
+    /** The idempotency store of the real API (core.idempotency_keys) instead of the in-memory one. */
+    sharedIdempotency?: boolean;
   } = {},
 ) {
   const testDb: TestDb = await startTestDb();
@@ -99,7 +102,14 @@ export async function startDelivery(
   );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },
-    { ...auth, controllers: merged.controllers, providers: merged.providers },
+    {
+      ...auth,
+      controllers: merged.controllers,
+      providers: merged.providers,
+      ...(extra.sharedIdempotency
+        ? { idempotency: new DbIdempotencyStore(db, () => clock.now) }
+        : {}),
+    },
   );
   await testDb.superClient.query(
     `insert into core.zones (name, name_ar, name_en, governorate) values ('Alpha', 'ألفا', 'Alpha', 'Tunis'), ('Bravo', 'برافو', 'Bravo', 'Ariana')`,
@@ -406,6 +416,7 @@ export async function startDelivery(
   }
 
   return {
+    redisUrl: r.url,
     testDb,
     app,
     clock,

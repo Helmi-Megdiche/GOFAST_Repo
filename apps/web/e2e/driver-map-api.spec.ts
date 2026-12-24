@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
-import { apiError, NOTIFICATIONS, uuid } from "./contract-fixtures";
+import { apiError, CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, noOverflow } from "./helpers";
 import { routeTiles } from "./tiles-fixture";
 
@@ -163,6 +163,7 @@ async function setup(page: Page, { status = "in_transit", tiles = true, kind }: 
         return route.fulfill({ status: state.pageRead, json: apiError(state.pageRead) });
       body = { ...orderIn(state.status), events: [] };
     } else if (key === `GET /v1/orders/${ID}/proofs`) body = { items: [] };
+    else if (key === `GET /v1/orders/${ID}/chat`) body = CLOSED_CHAT;
     else if (key === `GET /v1/orders/${ID}/rating`)
       body = {
         state: "closed",
