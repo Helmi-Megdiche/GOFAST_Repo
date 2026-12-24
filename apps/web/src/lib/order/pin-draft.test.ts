@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMemoryStorage } from "../storage";
 import { toOrderCreate } from "../api/order-create";
 import { loadDraft, saveDraft, type AddressDraft, type OrderDraft } from "./draft";
-import { typedAddress, withDelegation, withPin, withPinCheck, withZoneRefusal } from "./funnel";
+import {
+  pinToCheck,
+  typedAddress,
+  withDelegation,
+  withPin,
+  withPinCheck,
+  withPinText,
+  withZoneRefusal,
+} from "./funnel";
 import { buildOrderRequest } from "./request";
 import { quoteAskOf, quoteMatches, redirectFor } from "./steps";
 import { apiReadyDraft, ARRIVAL_ID, DEPARTURE_ID } from "./test-draft";
@@ -53,6 +61,26 @@ describe("the address with a pin", () => {
     });
     expect(typedAddress(address({ pin: PIN }), "Ru").confirmed).toBe(false);
     expect(typedAddress(address(), "Rue de Rome").confirmed).toBe(false);
+  });
+
+  it("asks to check the pin once the street is another one, also after a reload", () => {
+    const placed = withPin(address({ text: "Rue de Rome" }), PIN);
+    expect(pinToCheck(placed)).toBe(false);
+    const moved = typedAddress(placed, "Avenue de Carthage");
+    expect(pinToCheck(moved)).toBe(true);
+    expect(pinToCheck(typedAddress(moved, "Rue de Rome "))).toBe(false);
+    expect(pinToCheck(withPin(moved, OTHER))).toBe(false);
+    expect(pinToCheck(withDelegation(moved, ARRIVAL_ID))).toBe(false);
+    const draft = pinnedDraft();
+    saveDraft({ ...draft, sender: { ...draft.sender, address: { ...moved, zone: inZone } } }, T0);
+    expect(pinToCheck(loadDraft(T0)!.sender.address)).toBe(true);
+  });
+
+  it("takes the first finished street as the pin's when none was typed before it", () => {
+    const placed = withPin(address(), PIN);
+    const typed = withPinText(typedAddress(placed, "Rue de Rome"));
+    expect(pinToCheck(typed)).toBe(false);
+    expect(pinToCheck(withPinText(typedAddress(typed, "Avenue de Carthage")))).toBe(true);
   });
 
   it("stores a placed pin rounded and unchecked", () => {

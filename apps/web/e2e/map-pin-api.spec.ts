@@ -186,6 +186,9 @@ test("CMD-02 R201 W11: a pin placed by click, drag or keys decides the délégat
   const beforeDouble = checks(api).length;
   await page.mouse.dblclick(box.x + box.width / 2 + 60, box.y + 40);
   await expect.poll(() => checks(api).length).toBe(beforeDouble + 1);
+  // The line is written once the map has settled: a second check would have been sent by then.
+  await expect(main(page).getByTestId("pin-placed")).not.toBeEmpty();
+  expect(checks(api)).toHaveLength(beforeDouble + 1);
   await delegation(page).selectOption(ZONES.marsa);
   await expect(marker(page)).toHaveCount(0);
   expect((await stored(page)).pin).toBeNull();

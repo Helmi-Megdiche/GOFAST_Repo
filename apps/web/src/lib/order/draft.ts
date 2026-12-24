@@ -47,6 +47,8 @@ export type AddressDraft = {
   landmark: string;
   /** The picked délégation (api, GH-158). Absent on the mock. */
   zoneId?: string;
+  /** CMD-02: the street the pin was placed for; another one asks to check the pin. Absent: none typed yet. */
+  pinText?: string;
 };
 
 /** What an API quote says that the domain Quote has no field for. */
@@ -219,6 +221,7 @@ const addressShape = z.object({
   zone: zoneShape,
   landmark: z.string(),
   zoneId: z.string().optional(),
+  pinText: z.string().optional(),
 });
 const slotShape = z.object({ id: z.string(), startUtc: z.string(), endUtc: z.string() }).nullable();
 const millimes = z.number().int();

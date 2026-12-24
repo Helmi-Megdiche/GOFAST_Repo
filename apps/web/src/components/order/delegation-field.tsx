@@ -9,10 +9,12 @@ import { pricingPort } from "@/lib/data";
 import type { AddressDraft } from "@/lib/order/draft";
 import {
   MIN_ADDRESS_TEXT,
+  pinToCheck,
   typedAddress,
   withDelegation,
   withPin,
   withPinCheck,
+  withPinText,
 } from "@/lib/order/funnel";
 import { samePin, type Pin } from "@/lib/order/map-pin";
 import { DelegationSelect } from "./delegation-select";
@@ -144,6 +146,10 @@ export function DelegationAddressField({
           value={value.text}
           autoComplete={autoComplete ?? "off"}
           onChange={(event) => onChange(typedAddress(value, event.target.value))}
+          onBlur={() => {
+            const next = withPinText(value);
+            if (next !== value) onChange(next);
+          }}
         />
       </Field>
       {failed ? (
@@ -191,7 +197,13 @@ export function DelegationAddressField({
           </div>
         </Alert>
       ) : null}
-      <PinMap label={label} text={value.text} zoneId={value.zoneId} pin={value.pin} onPin={place} />
+      <PinMap
+        label={label}
+        toCheck={pinToCheck(value)}
+        zoneId={value.zoneId}
+        pin={value.pin}
+        onPin={place}
+      />
     </div>
   );
 }

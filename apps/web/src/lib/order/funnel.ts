@@ -17,15 +17,32 @@ export function typedAddress(address: AddressDraft, text: string): AddressDraft 
 
 /** A délégation picked by hand: the pin goes, it may be elsewhere (CMD-02). "" takes it away. */
 export function withDelegation(address: AddressDraft, zoneId: string): AddressDraft {
-  const picked = { ...address, zoneId: zoneId || undefined, zone: null, pin: null };
+  const picked = {
+    ...address,
+    zoneId: zoneId || undefined,
+    zone: null,
+    pin: null,
+    pinText: undefined,
+  };
   return typedAddress(picked, picked.text);
 }
 
 /** A pin placed, moved or removed: the zone has to be checked again. */
 export function withPin(address: AddressDraft, pin: Pin | null): AddressDraft {
-  const next = { ...address, pin: pin && roundPin(pin), zone: null };
+  const pinText = (pin && address.text.trim()) || undefined;
+  const next = { ...address, pin: pin && roundPin(pin), pinText, zone: null };
   return typedAddress(next, next.text);
 }
+
+/** A street finished after its pin (none was typed when it was placed) is the pin's street. */
+export function withPinText(address: AddressDraft): AddressDraft {
+  const text = address.text.trim();
+  return address.pin && !address.pinText && text ? { ...address, pinText: text } : address;
+}
+
+/** Another street than the one the pin was placed for: R209 must not trust the pin unseen. */
+export const pinToCheck = (address: AddressDraft): boolean =>
+  address.pin != null && Boolean(address.pinText) && address.pinText !== address.text.trim();
 
 /** The pin decides the délégation (R201): the one the check answered, none out of zone. */
 export function withPinCheck(address: AddressDraft, zone: ZoneResult): AddressDraft {
