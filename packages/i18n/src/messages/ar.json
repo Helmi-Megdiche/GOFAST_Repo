@@ -5063,6 +5063,7 @@
         "staffFile_read": "الاطلاع على ملف موظف",
         "staffFile_created": "إنشاء ملف موظف",
         "staffFile_changed": "تعديل ملف موظف",
+        "staffFiles_read": "الاطلاع على قائمة ملفات الموارد البشرية",
         "staffLeaves_read": "الاطلاع على العطل",
         "staffLeave_added": "إضافة عطلة",
         "staffLeave_decided": "البت في عطلة",

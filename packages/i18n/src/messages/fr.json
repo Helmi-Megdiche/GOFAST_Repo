@@ -5063,6 +5063,7 @@
         "staffFile_read": "Consultation d'un dossier RH",
         "staffFile_created": "Dossier RH créé",
         "staffFile_changed": "Dossier RH modifié",
+        "staffFiles_read": "Consultation de la liste des dossiers RH",
         "staffLeaves_read": "Consultation des congés",
         "staffLeave_added": "Congé ajouté",
         "staffLeave_decided": "Congé décidé",

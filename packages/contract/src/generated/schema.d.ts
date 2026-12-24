@@ -3801,7 +3801,7 @@ export interface paths {
         };
         /**
          * List the HR files
-         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). One file per person, employee or independent (D3), drivers included, by `full_name` then `id`, cursor pagination. PROVISIONAL (cahier silent): the fields of a file and this order.
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). One file per person, employee or independent (D3), drivers included, by `full_name` then `id`, cursor pagination. PROVISIONAL (cahier silent): the fields of a file and this order. The first page (no `cursor`) is written in the audit log (`staffFiles.read`, entity id `all`, empty details: never the search text, or whether there was one). The audit log (R805) is never erased and admin reads it although DR36 refuses admin.
          */
         get: operations["listStaffFiles"];
         put?: never;

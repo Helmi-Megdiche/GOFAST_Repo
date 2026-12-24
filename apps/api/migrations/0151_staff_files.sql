@@ -129,18 +129,22 @@ create function gestion.staff_audit(p_role text, p_action text, p_entity_id text
     values (core.app_user_id(), p_role, p_action, 'staffFile', p_entity_id, p_details)
 $$;
 
--- The files by name, or one (p_id). `present`: not left before today in Africa/Tunis.
+-- The files by name, or one (p_id). `present`: not left before today in Africa/Tunis. The first page of the list (no p_id, no cursor) is
+-- written in the audit log, with neither the search nor the filter.
 create function gestion.staff_file_rows(p_id uuid, p_q text, p_present boolean, p_after_name text, p_after_id uuid, p_limit integer,
   p_at timestamptz)
   returns table (id uuid, full_name text, account jsonb, job text, status text, hired_on text, left_on text, present boolean)
-  language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 #variable_conflict use_column
 declare
   v_today date := (p_at at time zone 'Africa/Tunis')::date;
+  v_role text := gestion.staff_file_actor(false);
 begin
-  perform gestion.staff_file_actor(false);
   if p_at is null or p_limit is null then
     raise exception 'p_limit and p_at are required' using errcode = 'null_value_not_allowed';
+  end if;
+  if p_id is null and p_after_id is null then
+    perform gestion.staff_audit(v_role, 'staffFiles.read', 'all', '{}'::jsonb);
   end if;
   return query
     select f.id, f.full_name,

@@ -606,6 +606,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.staffFile_changed` | تعديل ملف موظف | Dossier RH modifié | [ ] |
 | `backoffice.audit.actions.staffFile_created` | إنشاء ملف موظف | Dossier RH créé | [ ] |
 | `backoffice.audit.actions.staffFile_read` | الاطلاع على ملف موظف | Consultation d'un dossier RH | [ ] |
+| `backoffice.audit.actions.staffFiles_read` | الاطلاع على قائمة ملفات الموارد البشرية | Consultation de la liste des dossiers RH | [ ] |
 | `backoffice.audit.actions.staffHours_read` | الاطلاع على الساعات | Consultation des heures | [ ] |
 | `backoffice.audit.actions.staffLeave_added` | إضافة عطلة | Congé ajouté | [ ] |
 | `backoffice.audit.actions.staffLeave_decided` | البت في عطلة | Congé décidé | [ ] |

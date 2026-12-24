@@ -101,6 +101,7 @@ const ACTIONS = [
   "staffFile.read",
   "staffFile.created",
   "staffFile.changed",
+  "staffFiles.read",
   "staffHours.read",
   "staffLeave.added",
   "staffLeave.decided",

@@ -310,6 +310,7 @@ describe("GES-06 DR36 HR in the log", () => {
       "staffFile.read",
       "staffFile.created",
       "staffFile.changed",
+      "staffFiles.read",
       "staffLeaves.read",
       "staffLeave.added",
       "staffLeave.decided",

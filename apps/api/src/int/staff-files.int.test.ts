@@ -906,6 +906,39 @@ describe("GES-06 DR36: who, and what is written down", () => {
       expect(log, value).not.toContain(value);
   });
 
+  it("DR36: the first page of the files is written down, never the search or whether there was one", async () => {
+    await clear();
+    await file({ full_name: "Amel Recherchee" });
+    await file({ full_name: "Badis Autre" });
+    const rows = async () =>
+      (
+        await q(
+          "select actor_id, actor_role, entity, entity_id, details from gestion.audit_events where action = 'staffFiles.read' order by at",
+        )
+      ).rows as Json[];
+    const before = (await rows()).length;
+    const first = await ok(
+      200,
+      "/v1/staff-files",
+      "get",
+      call("GET", "/v1/staff-files?q=recherchee&limit=1&present=true", management),
+    );
+    const all = await ok(200, "/v1/staff-files", "get", call("GET", "/v1/staff-files?limit=1", hr));
+    await ok(
+      200,
+      "/v1/staff-files",
+      "get",
+      call("GET", `/v1/staff-files?limit=1&cursor=${all.next_cursor}`, hr),
+    );
+    expect(first.items).toHaveLength(1);
+    const written = (await rows()).slice(before);
+    const row = { entity: "staffFile", entity_id: "all", details: {} };
+    expect(written).toEqual([
+      { actor_id: management.id, actor_role: "management", ...row },
+      { actor_id: hr.id, actor_role: "hr", ...row },
+    ]);
+  });
+
   it("DR36: admin, operations and logistics get 403 and see no staff document; hr adds, reads and removes; management only reads", async () => {
     await clear();
     const f = await file({ full_name: "Dossier Fictif" });
