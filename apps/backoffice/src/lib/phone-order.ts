@@ -439,6 +439,8 @@ export type QuoteAnswer =
   | { status: "ok"; quote: Quote }
   | { status: "zoneRefused"; sides: { departure?: string; arrival?: string } }
   | { status: "priceUnavailable" | "parcelsRefused" | "limited" | "promoInvalid" }
+  /** FE-03: parcels above the weight limit of their type, by position. */
+  | { status: "tooHeavy"; parcels: number[] }
   | Failure;
 
 /**
@@ -464,7 +466,16 @@ export async function requestQuote(client: ApiClient, body: QuoteRequest): Promi
     if (fields.some((field) => field.reason === "promoInvalid")) return { status: "promoInvalid" };
     if (fields.some((field) => field.reason === "priceUnavailable"))
       return { status: "priceUnavailable" };
-    if (fields.some((field) => field.reason === "tooManyParcels" || field.reason === "tooHeavy"))
+    const heavy = fields.filter((field) => field.reason === "tooHeavy");
+    if (heavy.length > 0)
+      return {
+        status: "tooHeavy",
+        parcels: heavy.flatMap((field) => {
+          const index = /(?:^|\.)parcels\.(\d+)\./.exec(field.name)?.[1];
+          return index === undefined ? [] : [Number(index)];
+        }),
+      };
+    if (fields.some((field) => field.reason === "tooManyParcels"))
       return { status: "parcelsRefused" };
     return { status: "unavailable" };
   } catch {
@@ -493,6 +504,7 @@ export type Refusal =
   | "returnFeeDue"
   | "codAboveCeiling"
   | "tooManyParcels"
+  | "tooHeavy"
   | "freightPayerRequired"
   | "accountSuspended"
   | "promoInvalid"
@@ -515,6 +527,7 @@ const REFUSALS: Record<string, [RefusalField, Refusal]> = {
   returnFeeDue: ["payment", "returnFeeDue"],
   codAboveCeiling: ["cod", "codAboveCeiling"],
   tooManyParcels: ["parcels", "tooManyParcels"],
+  tooHeavy: ["parcels", "tooHeavy"],
   freightPayerRequired: ["freight", "freightPayerRequired"],
   // The address is not the quoted one: the price is asked again.
   addressMismatch: ["quote", "quoteChanged"],

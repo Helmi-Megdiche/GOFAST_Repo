@@ -529,7 +529,13 @@
       "failedPickup": "Frais de déplacement (collecte impossible à cause du client)"
     },
     "forbiddenLabel": "Objets interdits :",
-    "forbiddenNote": "Le client le confirme à la commande."
+    "forbiddenNote": "Le client le confirme à la commande.",
+    "cutoffDayBefore": "La veille à <time></time>",
+    "parcelLimit": {
+      "weight": "Jusqu'à <kg></kg> kg",
+      "side": "<cm></cm> cm par côté au plus",
+      "both": "Jusqu'à <kg></kg> kg, <cm></cm> cm par côté"
+    }
   },
   "merchants": {
     "eyebrow": "Commerçants",
@@ -1107,7 +1113,8 @@
       "declaredValueParsed": "Soit <amount></amount>",
       "option": "Options",
       "fragile": "Colis fragile",
-      "packaging": "Emballage GOFAST (par colis)"
+      "packaging": "Emballage GOFAST (par colis)",
+      "tooHeavy": "Ce type d'envoi est limité à {kg} kg par colis."
     },
     "service": {
       "title": "Quand doit-il arriver ?",
@@ -5290,7 +5297,19 @@
         "document_contract_months": "Conservation des contrats déposés, en mois",
         "document_driver_months": "Conservation des documents de livreur, en mois",
         "document_vehicle_months": "Conservation des documents de véhicule, en mois",
-        "document_staff_months": "Conservation des documents RH, en mois"
+        "document_staff_months": "Conservation des documents RH, en mois",
+        "cutoff_express_time": "Heure limite, Express",
+        "cutoff_standard_time": "Heure limite, Standard",
+        "cutoff_scheduled_time": "Heure limite, Programmée",
+        "parcel_document_max_weight_g": "Poids maximal, pli, document",
+        "parcel_small_max_weight_g": "Poids maximal, petit colis",
+        "parcel_medium_max_weight_g": "Poids maximal, colis moyen",
+        "parcel_large_max_weight_g": "Poids maximal, colis volumineux",
+        "parcel_document_max_side_cm": "Plus grand côté, pli, document",
+        "parcel_small_max_side_cm": "Plus grand côté, petit colis",
+        "parcel_medium_max_side_cm": "Plus grand côté, colis moyen",
+        "parcel_large_max_side_cm": "Plus grand côté, colis volumineux",
+        "forbidden_objects": "Objets interdits"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6082,7 +6101,9 @@
         "other": "Autres",
         "fees": "Frais",
         "dispatch": "Dispatch",
-        "documents": "Conservation des documents"
+        "documents": "Conservation des documents",
+        "cutoffs": "Heures limites des offres",
+        "parcels": "Limites des colis et objets interdits"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -6103,7 +6124,10 @@
         "meters": "<n></n> m",
         "hours": "<n></n> h",
         "days": "{count, plural, one {<n>#</n> jour} other {<n>#</n> jours}}",
-        "months": "{count, plural, one {<n>#</n> mois} other {<n>#</n> mois}}"
+        "months": "{count, plural, one {<n>#</n> mois} other {<n>#</n> mois}}",
+        "time": "<n></n>",
+        "kilograms": "<n></n> kg",
+        "centimeters": "<n></n> cm"
       },
       "request": {
         "title": "Demander un changement",
@@ -6120,7 +6144,10 @@
           "hours": "Nouvelle valeur (heures)",
           "days": "Nouvelle valeur (jours)",
           "number": "Nouvelle valeur",
-          "months": "Nouvelle durée (mois)"
+          "months": "Nouvelle durée (mois)",
+          "time": "Nouvelle heure limite (HH:MM)",
+          "grams": "Nouveau poids maximal (kg)",
+          "centimeters": "Nouveau plus grand côté (cm)"
         },
         "bounds": "Entre <min></min> et <max></max>.",
         "disable": "Désactiver cette règle",
@@ -6135,7 +6162,19 @@
         "sending": "Envoi…",
         "done": "Demande envoyée. Rien ne change avant la validation par la Direction.",
         "noPeriod": "Aucune durée : rien n'est effacé",
-        "periodNote": "Une durée approuvée efface définitivement les fichiers plus anciens que cette durée."
+        "periodNote": "Une durée approuvée efface définitivement les fichiers plus anciens que cette durée.",
+        "noLimit": "Aucune limite",
+        "noTime": "Aucune heure limite",
+        "noTexts": "Aucune liste",
+        "invalidTime": "Saisissez une heure valide, par exemple 17:30.",
+        "texts": {
+          "fr": "Liste en français",
+          "ar": "Liste en arabe",
+          "en": "Liste en anglais"
+        },
+        "textsHint": "1000 caractères au plus. Le site affiche ce texte tel quel.",
+        "textsRequired": "Saisissez la liste dans les trois langues.",
+        "textsTooLong": "Ce texte dépasse 1000 caractères."
       },
       "requests": {
         "viewsLabel": "Filtrer les demandes",
@@ -6190,7 +6229,10 @@
       },
       "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations.",
       "autoDispatchNote": "Une valeur vide désactive le dispatch automatique : vous proposez chaque commande.",
-      "toSet": "À fixer"
+      "toSet": "À fixer",
+      "cutoffsNote": "Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée.",
+      "parcelsNote": "Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite.",
+      "noLimit": "Aucune limite"
     },
     "reports": {
       "orders": {

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { formatDateParts, formatMillimes, type Locale } from "@fastgo/i18n";
-import { isBackofficeRole } from "@fastgo/domain";
+import { formatKg, isBackofficeRole } from "@fastgo/domain";
 import { Ltr } from "@fastgo/ui";
 import {
   ACTION_KEYS,
@@ -22,6 +22,7 @@ export function useAuditText() {
   const t = useTranslations("backoffice.audit");
   const roles = useTranslations("backoffice.roles");
   const locale = useLocale() as Locale;
+  const settings = useTranslations("backoffice.settings");
   const weekdays = useTranslations("backoffice.rounds.recurring.days.long");
   const weekday = (n: number) => weekdays(String(n) as "1");
   const action = (code: string) => {
@@ -41,7 +42,11 @@ export function useAuditText() {
   const user = (e: AuditEvent) =>
     e.actor_id === null ? t("system") : (e.actor_name ?? t("deleted"));
   const field = (key: string) =>
-    t.has(`fields.${key}` as "fields.name") ? t(`fields.${key}` as "fields.name") : null;
+    key.startsWith("texts.")
+      ? settings(`request.${key}` as "request.texts.fr")
+      : t.has(`fields.${key}` as "fields.name")
+        ? t(`fields.${key}` as "fields.name")
+        : null;
   /** The reference of an element: a setting has a name in the catalog. */
   const reference = (ref: string) =>
     t.has(`settings.${ref}` as "settings.cash_warn_percent")
@@ -53,6 +58,12 @@ export function useAuditText() {
         return t("none");
       case "money":
         return formatMillimes(v.millimes, locale);
+      case "clock":
+        return v.hhmm;
+      case "weight":
+        return settings.markup("units.kilograms", { n: () => formatKg(v.grams, locale) });
+      case "length":
+        return settings.markup("units.centimeters", { n: () => String(v.cm) });
       case "role":
         return role(v.role);
       case "status":
@@ -95,6 +106,27 @@ export function useAuditText() {
 export function ValueText({ value }: { value: Value }) {
   const text = useAuditText();
   const t = useTranslations("backoffice.audit");
+  const settings = useTranslations("backoffice.settings");
+  const locale = useLocale();
+  if (value.kind === "clock") return <Ltr>{value.hhmm}</Ltr>;
+  if (value.kind === "weight")
+    return (
+      <span>
+        {settings.rich("units.kilograms", { n: () => <Ltr>{formatKg(value.grams, locale)}</Ltr> })}
+      </span>
+    );
+  if (value.kind === "length")
+    return <span>{settings.rich("units.centimeters", { n: () => <Ltr>{value.cm}</Ltr> })}</span>;
+  if (value.kind === "text" && value.lang)
+    return (
+      <span
+        lang={value.lang}
+        dir={value.lang === "ar" ? "rtl" : "ltr"}
+        className="block text-start whitespace-pre-line [overflow-wrap:anywhere]"
+      >
+        {value.text}
+      </span>
+    );
   if (value.kind === "shifts")
     return (
       <span className="flex flex-col gap-0.5">

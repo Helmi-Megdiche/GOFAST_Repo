@@ -21,7 +21,10 @@ import { HIDE_EMPTY, ViewChips } from "../merchants/shared";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
-import { SettingValueText, useSettingName, useSettingStep } from "./shared";
+import { AllTexts, LocalText, SettingValueText, useSettingName, useSettingStep } from "./shared";
+
+const STACKED_TEXT =
+  "group-data-stacked/table:@max-[600px]:block group-data-stacked/table:@max-[600px]:text-start";
 
 const TONES = { pending: "warning", outdated: "neutral", approved: "success" } as const;
 
@@ -111,7 +114,8 @@ export function RequestsTab({
 
 function ApprovalText({ change }: { change: SettingChange }) {
   const r = useTranslations("backoffice.settings.requests");
-  const company = useTranslations("backoffice.settings.request")("company");
+  const request = useTranslations("backoffice.settings.request");
+  const company = request("company");
   const name = useSettingName();
   return (
     <>
@@ -125,15 +129,36 @@ function ApprovalText({ change }: { change: SettingChange }) {
             </dd>
           </>
         ) : null}
-        <dt>{r("before")}</dt>
-        <dd>
-          <SettingValueText value={change.value_before} unit={change.unit} />
-        </dd>
-        <dt>{r("after")}</dt>
-        <dd>
-          <SettingValueText value={change.value_after} unit={change.unit} />
-        </dd>
+        {change.unit === "texts" ? null : (
+          <>
+            <dt>{r("before")}</dt>
+            <dd>
+              <SettingValueText value={change.value_before} unit={change.unit} />
+            </dd>
+            <dt>{r("after")}</dt>
+            <dd>
+              <SettingValueText value={change.value_after} unit={change.unit} />
+            </dd>
+          </>
+        )}
       </dl>
+      {change.unit === "texts" ? (
+        // One column: two columns leave a long text a few words wide on a phone.
+        <dl className="flex flex-col gap-3 text-ink">
+          <div>
+            <dt className="text-base font-bold">{r("before")}</dt>
+            <dd className="mt-1">
+              <AllTexts texts={change.texts_before} />
+            </dd>
+          </div>
+          <div className="border-t border-line pt-3">
+            <dt className="text-base font-bold">{r("after")}</dt>
+            <dd className="mt-1">
+              <AllTexts texts={change.texts_after} empty={request("noTexts")} />
+            </dd>
+          </div>
+        </dl>
+      ) : null}
       <p>{r("now")}</p>
       {change.setting === "credit_limit_millimes" ? <p>{r("creditNote")}</p> : null}
       {change.setting.startsWith("promise_") ? <p>{r("promiseNote")}</p> : null}
@@ -155,6 +180,7 @@ function RequestsTable({
 }) {
   const t = useTranslations("backoffice.settings.requests");
   const name = useSettingName();
+  const noTexts = useTranslations("backoffice.settings.request")("noTexts");
   const paged = usePagedList(answer, (client, cursor) =>
     fetchSettingChanges(client, changesQuery(view), cursor),
   );
@@ -195,16 +221,33 @@ function RequestsTable({
                       ) : null}
                     </span>
                   </Td>
-                  <Td label={t("change")}>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <SettingValueText value={change.value_before} unit={change.unit} />
-                      <span aria-hidden="true" className="inline-block rtl:rotate-180">
-                        →
+                  <Td
+                    // A text takes the whole width of a stacked row, and names its own two halves.
+                    label={change.unit === "texts" ? undefined : t("change")}
+                    className={change.unit === "texts" ? STACKED_TEXT : undefined}
+                  >
+                    {change.unit === "texts" ? (
+                      <span className="flex max-w-sm min-w-0 flex-col gap-2">
+                        <span className="block text-muted">
+                          <span className="block text-2xs font-semibold">{t("before")}</span>
+                          <LocalText texts={change.texts_before} />
+                        </span>
+                        <span className="block">
+                          <span className="block text-2xs font-semibold">{t("after")}</span>
+                          <LocalText texts={change.texts_after} empty={noTexts} />
+                        </span>
                       </span>
-                      <span className="font-semibold">
-                        <SettingValueText value={change.value_after} unit={change.unit} />
+                    ) : (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <SettingValueText value={change.value_before} unit={change.unit} />
+                        <span aria-hidden="true" className="inline-block rtl:rotate-180">
+                          →
+                        </span>
+                        <span className="font-semibold">
+                          <SettingValueText value={change.value_after} unit={change.unit} />
+                        </span>
                       </span>
-                    </span>
+                    )}
                   </Td>
                   <Td label={t("asked")}>
                     <span className="flex flex-col">

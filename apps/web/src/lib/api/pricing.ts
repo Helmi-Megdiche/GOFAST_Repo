@@ -19,7 +19,12 @@ function toCatalog(data: ApiCatalog): Catalog {
       packagingMillimes: offer.packaging_price_millimes,
       cutoffTime: offer.cutoff_time,
     })),
-    parcelTypes: data.parcel_types.map((type) => ({ code: type.code, limit: type.limit })),
+    parcelTypes: data.parcel_types.map((type) => ({
+      code: type.code,
+      maxWeightG: type.max_weight_g,
+      maxSideCm: type.max_side_cm,
+    })),
+    forbiddenObjects: data.forbidden_objects,
     declaredValueFeeMillimes: fee("declaredValue"),
     fragileFeeMillimes: fee("fragile"),
     retryFeeMillimes: fee("retry"),

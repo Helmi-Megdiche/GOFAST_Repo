@@ -20,7 +20,7 @@ export function TextValue({
   placeholder,
 }: {
   value: string | null;
-  placeholder: "time" | "limit" | "cityFrom" | "cityTo";
+  placeholder: "time" | "cityFrom" | "cityTo";
 }) {
   const t = useTranslations("placeholders");
   return <>{value ?? t(placeholder)}</>;

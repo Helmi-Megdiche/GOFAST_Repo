@@ -12,7 +12,7 @@ import { refusalsOf } from "./settings.service.ts";
 // and in the repo. No database here.
 
 const migration = readFileSync(
-  createRequire(import.meta.url).resolve("../../migrations/0153_staff_files.sql"),
+  createRequire(import.meta.url).resolve("../../migrations/0162_offer_parcel_limits.sql"),
   "utf8",
 ).replace(/\r\n/g, "\n");
 const quoted = (text: string) => [...text.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]!);
@@ -34,7 +34,7 @@ describe("DR34: one list of settings", () => {
   );
   const ruleNames = [...rules.matchAll(/\('([a-z0-9_]+)',/g)].map((m) => m[1]!);
 
-  // The newest definition is 0153's (`create or replace`, and the CHECK replaced).
+  // The newest definition is 0162's (`create or replace`, and the CHECK replaced).
   it("setting_rule holds the contract's SettingName and SurchargeSettingName, in order, and the credit ceiling", () => {
     expect(ruleNames).toEqual([...contractNames, ...surchargeNames, "credit_limit_millimes"]);
     expect([...SETTING_NAMES]).toEqual(contractNames);
@@ -62,5 +62,26 @@ describe("DR34: one list of settings", () => {
     ]);
     expect(refusalsOf({ setting: "cash_warn_percent", contract_id: null, value: 1 })).toEqual([]);
     expect(refusalsOf({ setting: "credit_limit_millimes", contract_id, value: 1 })).toEqual([]);
+  });
+
+  it("FE-03: a text goes with forbidden_objects only, with its key and a null value", () => {
+    const list = { fr: "Armes", ar: "أسلحة", en: "Weapons" };
+    const of = (body: object) => refusalsOf(body as Parameters<typeof refusalsOf>[0]);
+    expect(of({ setting: "forbidden_objects", value: null, texts: list })).toEqual([]);
+    expect(of({ setting: "forbidden_objects", value: null, texts: null })).toEqual([]);
+    expect(of({ setting: "forbidden_objects", value: null })).toEqual([
+      { name: "texts", reason: "required" },
+    ]);
+    expect(of({ setting: "forbidden_objects", value: 1, texts: list })).toEqual([
+      { name: "value", reason: "invalid" },
+    ]);
+    for (const bad of ["a\0", "a\uD800"])
+      expect(
+        of({ setting: "forbidden_objects", value: null, texts: { ...list, ar: bad } }),
+      ).toEqual([{ name: "texts", reason: "invalid" }]);
+    expect(of({ setting: "cash_warn_percent", value: 1, texts: list })).toEqual([
+      { name: "texts", reason: "invalid" },
+    ]);
+    expect(of({ setting: "cash_warn_percent", value: 1, texts: null })).toEqual([]);
   });
 });

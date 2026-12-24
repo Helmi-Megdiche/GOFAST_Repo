@@ -35,6 +35,14 @@ const OFF = { active: false, amountMillimes: null, ceilingMillimes: null };
 const settings = {
   maxParcels: 10,
   cashCeilingB2bMillimes: 1_000_000,
+  cutoffMinutes: { express: null, standard: null, scheduled: null },
+  parcelLimits: {
+    document: { maxWeightG: null, maxSideCm: null },
+    small: { maxWeightG: null, maxSideCm: null },
+    medium: { maxWeightG: null, maxSideCm: null },
+    large: { maxWeightG: null, maxSideCm: null },
+  },
+  forbiddenObjects: null,
   surcharges: { night: OFF, rain: OFF, demand: OFF },
 } as Settings;
 const mac = (text: string, pin: { x: number; y: number } | null) =>

@@ -1262,15 +1262,20 @@ export class OrdersService {
       throw refuse("parcel.parcels", "parcelCountChanged");
     const settings = await pricing.settings();
     const maxWeight = settings.maxParcelWeightG ?? MAX_PARCEL_WEIGHT_G;
-    const heavy: FieldError[] = [];
-    sentParcels?.forEach((p, i) => {
-      if (p.weight_g > maxWeight)
-        heavy.push({ name: `parcel.parcels.${i}.weight_g`, reason: "tooHeavy" });
-    });
-    if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
     const weights = sentParcels
       ? sentParcels.map((p) => p.weight_g)
       : s.parcels.map((p) => p.weight_g);
+    // FE-03: the limit of the type after the edit refuses only what this edit changes (a weight, or the type), so an order older than
+    // the limit can still have the rest edited, even by a client that sends its weights again.
+    const newType = body.parcel?.type ?? s.parcelType;
+    const typeMax = settings.parcelLimits[newType].maxWeightG ?? MAX_PARCEL_WEIGHT_G;
+    const heavy: FieldError[] = [];
+    weights.forEach((weight, i) => {
+      const changedHere = newType !== s.parcelType || weight !== s.parcels[i]!.weight_g;
+      if ((sentParcels && weight > maxWeight) || (changedHere && weight > typeMax))
+        heavy.push({ name: `parcel.parcels.${i}.weight_g`, reason: "tooHeavy" });
+    });
+    if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
     if (
       !same(
         weights,

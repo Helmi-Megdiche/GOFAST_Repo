@@ -1,8 +1,15 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatKg } from "@fastgo/domain";
 import { Ltr } from "@fastgo/ui";
-import { displayValue, type SettingRefusal } from "@/lib/settings";
+import {
+  TEXT_LANGS,
+  displayValue,
+  type SettingRefusal,
+  type SettingTexts,
+  type TextLang,
+} from "@/lib/settings";
 import { Money } from "../format";
 import { useStepWith } from "../use-step";
 
@@ -24,7 +31,7 @@ export function useSettingName() {
       : setting;
 }
 
-/** A value with its unit; null is a rule that is off. `exact` keeps seconds as seconds, beside a field that takes seconds. */
+/** A value with its unit; null is a rule that is off, or no limit. `exact` keeps seconds as seconds, beside a field that takes seconds. */
 export function SettingValueText({
   value,
   unit,
@@ -35,10 +42,19 @@ export function SettingValueText({
   exact?: boolean;
 }) {
   const t = useTranslations("backoffice.settings");
+  const locale = useLocale();
   const shown = displayValue(value, unit, exact);
   if (shown.kind === "off") return <span>{t("off")}</span>;
   if (shown.kind === "toSet") return <span>{t("toSet")}</span>;
+  if (shown.kind === "noLimit") return <span>{t("noLimit")}</span>;
   if (shown.kind === "money") return <Money millimes={shown.millimes} />;
+  if (shown.kind === "time") return <Ltr>{shown.hhmm}</Ltr>;
+  if (shown.kind === "kilograms")
+    return (
+      <span>
+        {t.rich("units.kilograms", { n: () => <Ltr>{formatKg(shown.grams, locale)}</Ltr> })}
+      </span>
+    );
   const n = () => <Ltr>{shown.n}</Ltr>;
   if (shown.kind === "days" || shown.kind === "months")
     return (
@@ -47,4 +63,42 @@ export function SettingValueText({
       </span>
     );
   return <span>{t.rich(`units.${shown.kind}`, { n })}</span>;
+}
+
+/** One language of a text, in its own language and direction; long words wrap. */
+function TextIn({ texts, lang }: { texts: SettingTexts; lang: TextLang }) {
+  return (
+    <span
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      className="block text-start font-normal whitespace-pre-line [overflow-wrap:anywhere]"
+    >
+      {texts[lang]}
+    </span>
+  );
+}
+
+/** The text in the language of the screen. `empty` says what no text means here. */
+export function LocalText({ texts, empty }: { texts: SettingTexts | null; empty?: string }) {
+  const t = useTranslations("backoffice.settings");
+  const locale = useLocale() as TextLang;
+  return texts ? <TextIn texts={texts} lang={locale} /> : <span>{empty ?? t("toSet")}</span>;
+}
+
+/** The three languages, each with its label: what a person reads before approving. */
+export function AllTexts({ texts, empty }: { texts: SettingTexts | null; empty?: string }) {
+  const t = useTranslations("backoffice.settings");
+  if (!texts) return <span>{empty ?? t("toSet")}</span>;
+  return (
+    <span className="flex min-w-0 flex-col gap-2">
+      {TEXT_LANGS.map((lang) => (
+        <span key={lang} data-lang={lang} className="block min-w-0">
+          <span className="block text-2xs font-semibold text-muted">
+            {t(`request.texts.${lang}`)}
+          </span>
+          <TextIn texts={texts} lang={lang} />
+        </span>
+      ))}
+    </span>
+  );
 }

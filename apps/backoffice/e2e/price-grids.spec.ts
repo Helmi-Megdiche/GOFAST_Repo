@@ -371,7 +371,10 @@ test("GES-01: a new grid can bring an offer that the grid in force does not have
 }) => {
   const f = fakes();
   f.api.state.actor = "acc-operations";
-  const none = { status: 200, body: { offers: [], parcel_types: [], extras: [], zones: [] } };
+  const none = {
+    status: 200,
+    body: { offers: [], parcel_types: [], forbidden_objects: null, extras: [], zones: [] },
+  };
   await fakeApi(page, {
     me: me("operations"),
     handlers: [

@@ -4,6 +4,7 @@ import { failureOf, listAnswer, readOne, type Failure, type ListAnswer } from ".
 import type { OneAnswer } from "./answers";
 import type { ApiClient } from "./api";
 import { dayNumber } from "./dates";
+import { TEXT_LANGS, formatTime, type TextLang } from "./settings";
 import type { WeeklyShift } from "./planning";
 import { BOM, csvCell, tunisStamp } from "./orders-csv";
 
@@ -276,7 +277,11 @@ export type Value =
   | { kind: "date"; on: string }
   /** A code with a word in the catalog: `backoffice.audit.words.<key>`. */
   | { kind: "word"; key: string }
-  | { kind: "text"; text: string }
+  | { kind: "text"; text: string; lang?: TextLang }
+  /** FE-02: a time of day, HH:MM. FE-03: a parcel weight in grams, a longest side in centimetres. */
+  | { kind: "clock"; hhmm: string }
+  | { kind: "weight"; grams: number }
+  | { kind: "length"; cm: number }
   | { kind: "json"; text: string }
   /** The weekly hours of a driver (LIV-11), one entry per worked day. The log holds zone ids, so the zones are only counted. */
   | { kind: "shifts"; shifts: { weekday: number; start: string; end: string; zones: number }[] }
@@ -367,6 +372,11 @@ export function valueOf(key: string | null, value: unknown): Value {
   if (typeof value === "boolean") return { kind: "bool", value };
   if (typeof value === "number" && key?.endsWith("_millimes") && Number.isSafeInteger(value))
     return { kind: "money", millimes: value };
+  if (typeof value === "number" && key) {
+    if (/^cutoff_[a-z]+_time$/.test(key)) return { kind: "clock", hhmm: formatTime(value) };
+    if (/^parcel_[a-z]+_max_weight_g$/.test(key)) return { kind: "weight", grams: value };
+    if (/^parcel_[a-z]+_max_side_cm$/.test(key)) return { kind: "length", cm: value };
+  }
   const text = String(value);
   if ((key === "role" || key === "pending_role") && ROLES.includes(text))
     return { kind: "role", role: text };
@@ -414,6 +424,12 @@ export function changeOf(details: AuditEvent["details"]): Change | null {
   const week = isShiftList(before) || isShiftList(after);
   const side = (v: unknown): Entry[] => {
     if (week && Array.isArray(v) && v.length === 0) return [{ key: null, value: { kind: "none" } }];
+    // FE-03: a text in three languages, one line each.
+    if (scalarKey === "forbidden_objects" && keys && isObject(v))
+      return TEXT_LANGS.filter((lang) => keys.includes(lang)).map((lang) => ({
+        key: `texts.${lang}`,
+        value: { kind: "text", text: String(v[lang] ?? ""), lang },
+      }));
     if (keys && isObject(v)) return keys.map((k) => ({ key: k, value: valueOf(k, v[k]) }));
     return [{ key: null, value: valueOf(scalarKey, v) }];
   };

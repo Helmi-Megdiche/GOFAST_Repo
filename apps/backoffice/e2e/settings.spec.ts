@@ -343,3 +343,133 @@ test("BO-15 A33: automatic dispatch has its card, reads off, and says what an em
   await expect(dialog).toContainText("Une valeur vide désactive le dispatch automatique");
   await expect(dialog.getByRole("checkbox", { name: "Désactiver cette règle" })).toBeVisible();
 });
+
+const FORBIDDEN = {
+  fr: "Armes et munitions.\nProduits inflammables, explosifs ou toxiques.\nAnimaux vivants, argent liquide.",
+  ar: "الأسلحة والذخيرة.\nالمواد القابلة للاشتعال أو المتفجرة أو السامة.\nالحيوانات الحية والأموال النقدية.",
+  en: "Weapons and ammunition.\nFlammable, explosive or toxic products.\nLive animals, cash.",
+};
+
+test("FE-02 FE-03 DR34: admin asks a cut-off time, a weight in kg and the forbidden list, management approves", async ({
+  page,
+  browser,
+}) => {
+  const f = fakes();
+  const admin = await signIn(page, f, "admin");
+  await page.goto("/fr/parametres");
+  const cutoffs = page.getByRole("region", { name: "Heures limites des offres" });
+  const parcels = page.getByRole("region", { name: "Limites des colis et objets interdits" });
+  await expect(cutoffs.locator("li")).toHaveCount(3);
+  await expect(parcels.locator("li")).toHaveCount(9);
+  await expect(row(page, "cutoff_express_time")).toContainText("À fixer");
+  await expect(row(page, "parcel_small_max_weight_g")).toContainText("Aucune limite");
+  await expect(row(page, "forbidden_objects")).toContainText("À fixer");
+
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  const send = dialog.getByRole("button", { name: "Envoyer la demande" });
+  const ask = (name: string) => row(page, name).getByRole("button").click();
+
+  await ask("cutoff_express_time");
+  const time = dialog.getByRole("textbox", { name: "Nouvelle heure limite (HH:MM)" });
+  await expect(dialog.getByRole("checkbox", { name: "Aucune heure limite" })).toBeVisible();
+  await expect(dialog).not.toContainText("1439");
+  await time.fill("25:00");
+  await send.click();
+  await expect(dialog).toContainText("Saisissez une heure valide, par exemple 17:30.");
+  await time.fill("17:30");
+  await send.click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, "cutoff_express_time")).toContainText("Demande en attente : 17:30");
+
+  await ask("parcel_small_max_weight_g");
+  await expect(dialog).toContainText("Entre 0,1 et 999,9.");
+  await expect(dialog.getByRole("checkbox", { name: "Aucune limite" })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Nouveau poids maximal (kg)" }).fill("2,5");
+  await send.click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, "parcel_small_max_weight_g")).toContainText("2,5 kg");
+
+  await ask("forbidden_objects");
+  const area = (lang: string) => dialog.getByRole("textbox", { name: `Liste en ${lang}` });
+  await area("français").fill(FORBIDDEN.fr);
+  await send.click();
+  await expect(dialog).toContainText("Saisissez la liste dans les trois langues.");
+  await expect(area("arabe")).toBeFocused();
+  const none = dialog.getByRole("checkbox", { name: "Aucune liste" });
+  await none.check();
+  await expect(dialog).not.toContainText("Saisissez la liste dans les trois langues.");
+  await none.uncheck();
+  await expect(area("arabe")).toHaveAttribute("dir", "rtl");
+  await area("arabe").fill(FORBIDDEN.ar);
+  await area("anglais").fill("x".repeat(1001));
+  await send.click();
+  await expect(dialog).toContainText("Ce texte dépasse 1000 caractères.");
+  await area("anglais").fill(FORBIDDEN.en);
+  await send.click();
+  await expect(dialog).toBeHidden();
+  expect(admin.calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+    { setting: "cutoff_express_time", value: 1050 },
+    { setting: "parcel_small_max_weight_g", value: 2500 },
+    { setting: "forbidden_objects", value: null, texts: FORBIDDEN },
+  ]);
+  expect(admin.unexpected).toEqual([]);
+
+  const context = await browser.newContext();
+  const boss = await context.newPage();
+  const fake = await signIn(boss, f, "management");
+  await boss.goto("/fr/parametres?onglet=demandes");
+  await boss.getByRole("button", { name: "Valider : Objets interdits" }).click();
+  const confirm = boss.getByRole("dialog", { name: "Valider le changement" });
+  for (const lang of ["fr", "ar", "en"] as const) {
+    const text = confirm.locator(`[data-lang="${lang}"] [lang="${lang}"]`);
+    await expect(text).toHaveText(FORBIDDEN[lang], { useInnerText: true });
+    await expect(text).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+  }
+  await confirm.getByRole("button", { name: "Valider le changement" }).click();
+  await expect(confirm).toBeHidden();
+  await boss.getByRole("tab", { name: "Valeurs en vigueur" }).click();
+  await expect(row(boss, "forbidden_objects")).toContainText("Armes et munitions.");
+  await expect(row(boss, "forbidden_objects")).not.toContainText("Weapons");
+
+  // The next correction starts from the text in force.
+  await page.reload();
+  await ask("forbidden_objects");
+  await expect(area("français")).toHaveValue(FORBIDDEN.fr);
+  await send.click();
+  await expect(dialog).toContainText("C'est déjà la valeur en vigueur.");
+  expect(fake.unexpected).toEqual([]);
+  await context.close();
+});
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const viewport of VIEWPORTS) {
+    test(`FE-03 A33 text dialogs in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const f = fakes();
+      const long = { ...FORBIDDEN, fr: `${FORBIDDEN.fr} ${"a".repeat(200)}` };
+      const made = f.api.askChange(
+        { setting: "forbidden_objects", value: null, texts: long },
+        "acc-admin",
+      );
+      if (made !== "abort" && "setting" in made) f.api.state.changes.push(made);
+      await signIn(page, f, "admin");
+      await page.goto(`/${locale.code}/parametres`);
+      await row(page, "forbidden_objects").getByRole("button").click();
+      await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(3);
+      // The waiting request is read in the three languages here too.
+      await expect(page.getByRole("dialog").locator("[data-lang]")).toHaveCount(3);
+      await checkPage(page, locale);
+
+      const boss = await page.context().newPage();
+      await boss.setViewportSize(viewport);
+      await signIn(boss, f, "management");
+      await boss.goto(`/${locale.code}/parametres?onglet=demandes`);
+      await checkPage(boss, locale);
+      await changes(boss).getByRole("button").click();
+      await expect(boss.getByRole("dialog").locator("[data-lang]")).toHaveCount(3);
+      await checkPage(boss, locale);
+    });
+  }
+}

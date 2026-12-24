@@ -35,11 +35,12 @@ export const CATALOG: Catalog = {
     },
   ],
   parcel_types: [
-    { code: "document", limit: null },
-    { code: "small", limit: null },
-    { code: "medium", limit: null },
-    { code: "large", limit: null },
+    { code: "document", max_weight_g: null, max_side_cm: null },
+    { code: "small", max_weight_g: null, max_side_cm: null },
+    { code: "medium", max_weight_g: null, max_side_cm: null },
+    { code: "large", max_weight_g: null, max_side_cm: null },
   ],
+  forbidden_objects: null,
   extras: [
     { code: "fragile", fee_millimes: null },
     { code: "declaredValue", fee_millimes: null },

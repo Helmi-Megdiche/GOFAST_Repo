@@ -1200,3 +1200,74 @@ test("FE-10 W14: a 429 on the quotes says too many attempts, and a retry prices"
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(radio(page, /Standard/)).toBeEnabled();
 });
+
+// FE-03: Petit colis carries 5 kg here, and the list of forbidden objects is set.
+const LIMITED = () =>
+  catalog({
+    parcel_types: [{ code: "small", max_weight_g: 5_000, max_side_cm: null }],
+    forbidden_objects: { fr: "Armes et munitions.", ar: "الأسلحة.", en: "Weapons." },
+  });
+const weightField = (page: Page) => textbox(page, "Poids estimé (kg)");
+const tooHeavy = (page: Page) =>
+  main(page).getByText("Ce type d'envoi est limité à 5 kg par colis.");
+const onward = (page: Page) => page.getByRole("button", { name: "Continuer" }).click();
+
+test("FE-03 W13: a parcel over the type's limit is refused at the weight field; W15 shows the list", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.catalog = LIMITED();
+  await start(page);
+  await fillSender(page);
+  await fillRecipient(page);
+  await expect(radio(page, /Petit colis/)).toHaveAccessibleName(/Jusqu'à 5\skg/);
+  await expect(radio(page, /Moyen/)).toHaveAccessibleName(/\[LIMITE\]/);
+  await radio(page, /Petit colis/).check();
+  await weightField(page).fill("6");
+  await textbox(page, "Contenu").fill("Vêtements");
+  await expect(tooHeavy(page)).toHaveCount(0);
+  await onward(page);
+  await expect(page).toHaveURL(/\/commander\/colis$/);
+  await expect(weightField(page)).toBeFocused();
+  await expect(weightField(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(weightField(page)).toHaveAccessibleDescription(/limité à 5 kg/);
+  expect(await axe(page)).toEqual([]);
+
+  // Changing the type checks the weight again.
+  await radio(page, /Moyen/).check();
+  await expect(tooHeavy(page)).toHaveCount(0);
+  await radio(page, /Petit colis/).check();
+  await expect(tooHeavy(page)).toBeVisible();
+
+  await weightField(page).fill("5");
+  await expect(tooHeavy(page)).toHaveCount(0);
+  await onward(page);
+  await chooseStandard(page);
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  const terms = page.getByRole("checkbox", { name: /CGV/ });
+  await expect(terms).toHaveAccessibleDescription(/Objets interdits :\s*Armes et munitions\./);
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axe(page)).toEqual([]);
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("FE-03 W14: a draft the API finds too heavy is told, and goes back to the weight", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  // The limit is set after the customer passed the parcel step.
+  const over = refused(422, "RULE_REFUSED", [{ name: "parcels.0.weight_g", reason: "tooHeavy" }]);
+  api.plan("POST /v1/quotes", over, over);
+  await toService(page);
+  await expect(main(page).getByText("Ces colis dépassent la limite")).toBeVisible();
+  api.state.catalog = catalog({
+    parcel_types: [{ code: "small", max_weight_g: 1_000, max_side_cm: null }],
+  });
+  await page.getByRole("button", { name: "Modifier les colis" }).click();
+  await expect(page).toHaveURL(/\/commander\/colis$/);
+  await expect(main(page).getByText("Ce type d'envoi est limité à 1 kg par colis.")).toBeVisible();
+  await weightField(page).fill("1");
+  await onward(page);
+  await expect(page).toHaveURL(/\/commander\/service$/);
+});
