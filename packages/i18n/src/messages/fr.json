@@ -2221,7 +2221,8 @@
         "rapports": "Rapports",
         "utilisateurs": "Utilisateurs et rôles",
         "journal": "Journal d'audit",
-        "parametres": "Paramètres"
+        "parametres": "Paramètres",
+        "rh": "RH"
       }
     },
     "roles": {
@@ -5071,7 +5072,19 @@
         "recurringRoundUpdated": "Tournée récurrente modifiée",
         "recurringRoundStopped": "Tournée récurrente arrêtée",
         "team_webhook_created": "Webhook ajouté",
-        "team_webhook_deleted": "Webhook supprimé"
+        "team_webhook_deleted": "Webhook supprimé",
+        "staffFile_read": "Consultation d'un dossier RH",
+        "staffFile_created": "Dossier RH créé",
+        "staffFile_changed": "Dossier RH modifié",
+        "staffFiles_read": "Consultation de la liste des dossiers RH",
+        "staffLeaves_read": "Consultation des congés",
+        "staffLeave_added": "Congé ajouté",
+        "staffLeave_decided": "Congé décidé",
+        "staffShifts_read": "Consultation des pointages",
+        "staffHours_read": "Consultation des heures",
+        "staffShift_added": "Pointage ajouté",
+        "staffShift_ended": "Pointage terminé",
+        "staffShift_removed": "Pointage retiré"
       },
       "entities": {
         "account": "Compte",
@@ -5105,7 +5118,8 @@
         "equipment": "Matériel",
         "fleetExpense": "Dépense",
         "recurringRound": "Tournée récurrente",
-        "webhook": "Webhook"
+        "webhook": "Webhook",
+        "staffFile": "Dossier RH"
       },
       "fields": {
         "name": "Nom",
@@ -5157,7 +5171,17 @@
         "spent_on": "Date de la dépense",
         "payment_method": "Mode de paiement",
         "fuel_ml": "Carburant (ml)",
-        "mileage_km": "Kilométrage au compteur (km)"
+        "mileage_km": "Kilométrage au compteur (km)",
+        "full_name": "Nom complet",
+        "account_id": "Compte",
+        "job": "Poste",
+        "hired_on": "Date d'entrée",
+        "left_on": "Dernier jour",
+        "staff_file_id": "Dossier RH",
+        "from": "Du",
+        "to": "Au",
+        "leave_id": "Congé",
+        "shift_id": "Pointage"
       },
       "roles": {
         "driver": "Livreur",
@@ -5204,7 +5228,8 @@
         "document_customer_months": "Conservation des documents de client, en mois",
         "document_contract_months": "Conservation des contrats déposés, en mois",
         "document_driver_months": "Conservation des documents de livreur, en mois",
-        "document_vehicle_months": "Conservation des documents de véhicule, en mois"
+        "document_vehicle_months": "Conservation des documents de véhicule, en mois",
+        "document_staff_months": "Conservation des documents RH, en mois"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6853,7 +6878,8 @@
         "contrats": "Contrats",
         "vehicules": "Véhicules",
         "autres": "Autres",
-        "justificatifs": "Justificatifs"
+        "justificatifs": "Justificatifs",
+        "rh": "RH"
       },
       "caption": "Documents",
       "listHeading": "Liste des documents",
@@ -6874,7 +6900,8 @@
         "contract": "Contrat client",
         "driver_document": "Document livreur",
         "vehicle_document": "Document véhicule",
-        "expense_receipt": "Justificatif de dépense"
+        "expense_receipt": "Justificatif de dépense",
+        "staff_document": "Document RH"
       },
       "noName": "Nom effacé",
       "empty": "Aucun document.",
@@ -6920,7 +6947,8 @@
           "company": "Société (nom ou téléphone)",
           "driver": "Livreur (nom)",
           "vehicle": "Véhicule (immatriculation, nom ou livreur)",
-          "expense": "Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ)"
+          "expense": "Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ)",
+          "staff": "Personne (nom)"
         },
         "linkHint": "Saisissez au moins 2 caractères, puis choisissez dans la liste.",
         "searching": "Recherche…",
@@ -6949,6 +6977,11 @@
       "vehicleFilter": {
         "label": "Documents d'un seul véhicule.",
         "open": "Voir le véhicule",
+        "clear": "Voir tous les documents"
+      },
+      "staffFilter": {
+        "label": "Documents d'une seule personne.",
+        "open": "Voir le dossier",
         "clear": "Voir tous les documents"
       }
     },
@@ -7606,6 +7639,258 @@
         "allMaintenance": "Voir les entretiens de ce véhicule",
         "expenses": "Dernières dépenses",
         "allExpenses": "Voir les dépenses de ce véhicule"
+      }
+    },
+    "hr": {
+      "title": "RH",
+      "tabsLabel": "Rubriques RH",
+      "tabs": {
+        "employes": "Employés",
+        "conges": "Congés",
+        "congesCount": "Congés (<n></n>)",
+        "pointage": "Pointage"
+      },
+      "loading": "Chargement…",
+      "error": "Impossible de charger les données.",
+      "retry": "Réessayer",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "page": "Page <n>{page}</n>",
+      "pagination": "Pagination",
+      "none": "–",
+      "status": {
+        "employee": "Salarié",
+        "independent": "Indépendant"
+      },
+      "noAccount": "Sans compte",
+      "employees": {
+        "search": "Rechercher par nom",
+        "filterLabel": "Présence",
+        "present": "Présents",
+        "left": "Partis",
+        "caption": "Dossiers du personnel",
+        "columns": {
+          "name": "Nom",
+          "job": "Poste",
+          "status": "Statut",
+          "account": "Rôle du compte",
+          "hiredOn": "Entrée",
+          "leftOn": "Dernier jour"
+        },
+        "empty": "Aucun dossier.",
+        "emptyLeft": "Personne n'est parti.",
+        "emptySearch": "Aucun dossier à ce nom.",
+        "add": "Ajouter un dossier"
+      },
+      "form": {
+        "createTitle": "Ajouter un dossier",
+        "editTitle": "Modifier le dossier",
+        "name": "Nom complet",
+        "account": "Compte (facultatif)",
+        "accountHint": "Cherchez un membre de l'équipe ou un livreur qui n'a pas encore de dossier. Au moins 2 lettres.",
+        "job": "Poste (facultatif)",
+        "status": "Statut",
+        "statusChoose": "Choisir…",
+        "hiredOn": "Date d'entrée",
+        "leftOn": "Dernier jour (si la personne part)",
+        "cancel": "Annuler",
+        "submit": "Ajouter",
+        "sending": "Envoi…",
+        "save": "Enregistrer",
+        "saved": "Dossier enregistré.",
+        "noChange": "Rien n'a changé."
+      },
+      "search": {
+        "searching": "Recherche…",
+        "noResult": "Aucun résultat.",
+        "failed": "La recherche n'a pas abouti.",
+        "results": "{count, plural, one {<n></n> résultat} other {<n></n> résultats}}",
+        "person": "Personne",
+        "personHint": "Tapez au moins 2 lettres du nom."
+      },
+      "leaves": {
+        "add": "Ajouter un congé",
+        "viewsLabel": "Filtrer les congés",
+        "views": {
+          "toDecide": "À décider",
+          "all": "Tous"
+        },
+        "caption": "Congés",
+        "columns": {
+          "person": "Personne",
+          "kind": "Type",
+          "from": "Du",
+          "to": "Au",
+          "days": "Jours",
+          "state": "État",
+          "actions": "Actions"
+        },
+        "kinds": {
+          "paid": "Congé payé",
+          "sick": "Maladie",
+          "unpaid": "Sans solde",
+          "other": "Autre"
+        },
+        "states": {
+          "requested": "En attente",
+          "approved": "Accepté",
+          "refused": "Refusé",
+          "canceled": "Annulé"
+        },
+        "decidedBy": "par <name></name>",
+        "empty": "Aucun congé.",
+        "emptyToDecide": "Aucun congé à décider.",
+        "approve": "Accepter",
+        "refuse": "Refuser",
+        "cancel": "Annuler",
+        "approveOf": "Accepter le congé de {name}",
+        "refuseOf": "Refuser le congé de {name}",
+        "cancelOf": "Annuler le congé de {name}",
+        "confirm": {
+          "approved": {
+            "title": "Accepter ce congé ?",
+            "text": "Le congé passe à Accepté. Il pourra encore être annulé.",
+            "button": "Accepter le congé",
+            "done": "Congé accepté."
+          },
+          "refused": {
+            "title": "Refuser ce congé ?",
+            "text": "La décision est définitive.",
+            "button": "Refuser le congé",
+            "done": "Congé refusé."
+          },
+          "canceled": {
+            "title": "Annuler ce congé ?",
+            "text": "L'annulation est définitive.",
+            "button": "Annuler le congé",
+            "done": "Congé annulé."
+          }
+        },
+        "back": "Retour",
+        "of": "<name></name> · <from></from> – <to></to>",
+        "form": {
+          "title": "Ajouter un congé",
+          "kind": "Type de congé",
+          "firstDay": "Premier jour",
+          "lastDay": "Dernier jour",
+          "note": "Note (facultative)"
+        },
+        "added": "Congé ajouté."
+      },
+      "clocking": {
+        "month": "Mois",
+        "add": "Ajouter un pointage",
+        "hoursTitle": "Heures par personne",
+        "hoursColumns": {
+          "name": "Nom",
+          "days": "Jours",
+          "hours": "Heures",
+          "open": "Au travail"
+        },
+        "hours": "<h></h> h <m></m>",
+        "stillAtWork": "Toujours au travail",
+        "hoursEmpty": "Aucun pointage ce mois-ci.",
+        "showOf": "Voir les pointages de {name}",
+        "listTitle": "Pointages du mois",
+        "listTitleOf": "Pointages de <name></name>",
+        "listTitleOne": "Pointages d'une personne",
+        "everyone": "Voir tout le monde",
+        "columns": {
+          "person": "Personne",
+          "day": "Jour",
+          "start": "Début",
+          "end": "Fin",
+          "duration": "Durée",
+          "actions": "Actions"
+        },
+        "empty": "Aucun pointage.",
+        "end": "Fin de journée",
+        "endOf": "Fin de journée de {name}",
+        "remove": "Retirer",
+        "removeOf": "Retirer le pointage de {name}",
+        "removeTitle": "Retirer ce pointage ?",
+        "removeText": "Il quitte la liste et les heures. La ligne reste dans l'historique. Pour corriger : retirez-le, puis ajoutez le bon pointage.",
+        "removeConfirm": "Retirer le pointage",
+        "back": "Retour",
+        "removed": "Pointage retiré.",
+        "added": "Pointage ajouté.",
+        "ended": "Fin de journée enregistrée.",
+        "form": {
+          "title": "Ajouter un pointage",
+          "endTitle": "Fin de journée",
+          "day": "Jour",
+          "start": "Heure de début",
+          "endDay": "Jour de fin",
+          "end": "Heure de fin",
+          "endHint": "Vide : la personne est toujours au travail. Heure de Tunis.",
+          "tunis": "Heure de Tunis.",
+          "submit": "Enregistrer",
+          "since": "<name></name>, début : <start></start>"
+        },
+        "leftOpenTitle": "Toujours ouverts depuis un mois précédent"
+      },
+      "file": {
+        "back": "Retour aux dossiers",
+        "loading": "Chargement…",
+        "notFoundTitle": "Dossier introuvable",
+        "notFoundText": "Ce dossier n'existe pas.",
+        "identity": "Identité",
+        "present": "Présent",
+        "left": "Parti",
+        "account": "Compte",
+        "leaves": "Congés",
+        "links": "Voir aussi",
+        "clockings": "Voir ses pointages",
+        "documents": "Voir ses documents",
+        "driver": "Ouvrir la fiche livreur",
+        "failures": {
+          "unsure": "Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu.",
+          "notFound": "Ce dossier n'existe plus. Revenez à la liste des dossiers.",
+          "reread": "Impossible de relire le dossier : rien n'a été envoyé. Réessayez."
+        }
+      },
+      "errors": {
+        "nameMissing": "Indiquez le nom.",
+        "name": "Le nom doit avoir 1 à 120 caractères.",
+        "sameFile": "Un dossier à ce nom et à cette date d'entrée existe déjà.",
+        "accountNotFound": "Ce compte est introuvable ou fermé.",
+        "accountHasFile": "Ce compte a déjà un dossier.",
+        "accountUnchosen": "Choisissez un compte dans la liste ou videz le champ.",
+        "job": "Le poste doit avoir 80 caractères au plus.",
+        "statusMissing": "Choisissez le statut.",
+        "status": "Ce statut est refusé.",
+        "dateMissing": "Indiquez la date.",
+        "date": "Date invalide.",
+        "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ.",
+        "leftBeforeHired": "Le dernier jour est avant la date d'entrée.",
+        "entriesOutside": "Des congés ou des pointages tomberaient hors de la période d'emploi.",
+        "personMissing": "Choisissez une personne.",
+        "staffNotFound": "Ce dossier est introuvable.",
+        "kindMissing": "Choisissez le type.",
+        "kind": "Ce type est refusé.",
+        "beforeHired": "Ce jour est avant la date d'entrée de la personne.",
+        "afterLeft": "Ce jour est après le dernier jour de la personne.",
+        "leaveOverlap": "Un autre congé, en attente ou accepté, couvre déjà un de ces jours.",
+        "leaveBackwards": "Le dernier jour est avant le premier.",
+        "leaveTooLong": "Un congé couvre 366 jours au plus.",
+        "note": "La note doit avoir 500 caractères au plus.",
+        "alreadyDecided": "Ce congé a déjà été décidé. Fermez cette fenêtre pour relire la liste.",
+        "timeMissing": "Indiquez l'heure.",
+        "time": "Heure invalide.",
+        "endNotAfter": "La fin doit être après le début.",
+        "future": "L'heure ne peut pas être dans le futur.",
+        "shiftTooLong": "Un pointage dure 24 heures au plus.",
+        "shiftOutside": "Ce jour est hors de la période d'emploi de la personne.",
+        "shiftOverlap": "Ce pointage en chevauche un autre de la même personne. Vérifiez aussi qu'aucun pointage n'est resté ouvert.",
+        "alreadyEnded": "Ce pointage est déjà terminé. Fermez cette fenêtre pour relire la liste."
+      },
+      "failures": {
+        "form": "La demande a été refusée. Vérifiez la saisie.",
+        "forbidden": "Votre rôle ne permet pas cette action.",
+        "notFound": "Cet élément n'existe plus. Fermez cette fenêtre pour relire la liste.",
+        "busy": "Un autre enregistrement est en cours. Réessayez.",
+        "unavailable": "L'envoi n'a pas abouti. Réessayez.",
+        "unsure": "Aucune réponse reçue : l'enregistrement a peut-être été fait. Relisez la liste avant de recommencer."
       }
     }
   },

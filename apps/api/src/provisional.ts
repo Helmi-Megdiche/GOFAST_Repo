@@ -61,8 +61,8 @@ export const PROVISIONAL = {
   testOrdersListed: 20,
   testOrderDays: 30,
   // XA4 (PRO-07, cahier silent): signed webhooks. At most this many per company, live and test together; the timeout of one send (under the
-  // 8 s hard limit of shutdown.ts); the wait before each new try (8 tries in all); the rows of one pass, in all and per webhook; the days a
-  // sent or dropped event is kept.
+  // 8 s hard limit of shutdown.ts); the wait before each new try (8 tries in all); the rows of one pass, in all and per webhook; the days an
+  // event is kept.
   webhooksPerCompany: 5,
   webhookTimeoutMs: 7_000,
   webhookRetrySeconds: [60, 300, 1_800, 7_200, 18_000, 36_000, 86_400],

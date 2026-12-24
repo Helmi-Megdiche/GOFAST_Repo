@@ -145,7 +145,7 @@ export async function runWebhooks(
   return sent;
 }
 
-/** PRO-07: erases the sent and dropped events older than `webhookDaysKept` (login `fastgo_worker`). Returns how many. */
+/** PRO-07: erases the events older than `webhookDaysKept`, also one still waiting (a worker with no key) (login `fastgo_worker`). Returns how many. */
 export async function purgeWebhookDeliveries(
   db: Db,
   now: () => Date = () => new Date(),
@@ -153,7 +153,7 @@ export async function purgeWebhookDeliveries(
   const before = new Date(now().getTime() - PROVISIONAL.webhookDaysKept * 86_400_000);
   return db.withWorker(async (tx) => {
     const r = await tx.execute(
-      sql`delete from core.webhook_deliveries where done_at < ${before.toISOString()}::timestamptz returning id`,
+      sql`delete from core.webhook_deliveries where created_at < ${before.toISOString()}::timestamptz returning id`,
     );
     return r.rows.length;
   });

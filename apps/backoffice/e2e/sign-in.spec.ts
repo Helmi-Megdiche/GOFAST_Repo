@@ -195,21 +195,19 @@ test("A00 with a staff session that has no back-office role (null, unknown) goes
   }
 });
 
-test("A00 with an hr session open goes to the documents, its only page (DR31)", async ({
-  page,
-}) => {
+test("A00 with an hr session open goes to RH, its landing page (DR36)", async ({ page }) => {
   await fakeApi(page, {
     me: me("hr"),
     handlers: [
       (c) =>
-        c.path === "/v1/documents"
-          ? { status: 200, body: { items: [], next_cursor: null } }
+        c.path === "/v1/staff-files"
+          ? { status: 200, body: { items: [], next_cursor: null, leaves_requested: 0 } }
           : undefined,
     ],
   });
   for (const path of ["connexion", "sans-role"]) {
     await page.goto(`/fr/${path}`);
-    await expect(page).toHaveURL(/\/fr\/documents$/);
+    await expect(page).toHaveURL(/\/fr\/rh$/);
   }
 });
 

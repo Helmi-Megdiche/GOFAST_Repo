@@ -45,6 +45,7 @@ import { usersOptions } from "../users/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
 import { vehiclesOptions } from "../vehicles/wiring.ts";
 import { fleetOptions } from "../fleet/wiring.ts";
+import { staffFilesOptions } from "../staff-files/wiring.ts";
 import {
   KNOWN_FINDINGS,
   NO_SESSION_ROLES,
@@ -162,6 +163,7 @@ beforeAll(async () => {
     zonesOptions({ db }),
     vehiclesOptions({ db }),
     fleetOptions({ db }),
+    staffFilesOptions({ db }),
     dispatchOptions({ authSecret: "s".repeat(40), db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
     driverApplicationsOptions({
@@ -1012,6 +1014,24 @@ async function newVehicle(): Promise<string> {
   return r.rows[0].id as string;
 }
 
+/** GES-06: an HR file and an open shift, inserted by the owner. */
+const countOf = async (text: string, value: string) => String((await q(text, [value])).rows[0].n);
+async function newStaffFile(): Promise<string> {
+  const r = await q(
+    "insert into gestion.staff_files (full_name, status, hired_on, created_at) values ($1, 'employee', '2025-01-01', now()) returning id",
+    [`Fiche ${randomUUID()}`],
+  );
+  return r.rows[0].id as string;
+}
+async function newOpenShift(): Promise<string> {
+  const r = await q(
+    `insert into gestion.staff_shifts (staff_file_id, started_at, created_at, created_by)
+     values ($1, '2025-03-03T08:00:00Z', now(), $2) returning id`,
+    [await newStaffFile(), actors.admin!.id],
+  );
+  return r.rows[0].id as string;
+}
+
 /** GES-07: rows of the fleet, inserted by the owner. */
 const fleetRow = async (text: string, values: unknown[] = []) =>
   (await q(`${text} returning id`, values)).rows[0].id as string;
@@ -1698,6 +1718,144 @@ const DEFS: Record<string, Def> = {
         body: { name: "Moto Test" },
         snapshot: async () =>
           String((await q("select name from core.vehicles where id = $1", [id])).rows[0].name),
+      };
+    },
+  },
+  // GES-06 DR36: HR files, leave and clocking, each call on a file made fresh.
+  listStaffFiles: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/staff-files" }),
+  },
+  getStaffFile: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/staff-files/${await newStaffFile()}` }),
+  },
+  listStaffFileAccounts: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/staff-file-accounts?q=zz" }),
+  },
+  createStaffFile: {
+    success: 201,
+    prepare: async () => {
+      const name = `Personne ${randomUUID().slice(0, 8)}`;
+      return {
+        method: "POST",
+        url: "/v1/staff-files",
+        body: { full_name: name, status: "employee", hired_on: "2025-01-01" },
+        snapshot: () =>
+          countOf("select count(*) as n from gestion.staff_files where full_name = $1", name),
+      };
+    },
+  },
+  updateStaffFile: {
+    success: 200,
+    prepare: async () => {
+      const id = await newStaffFile();
+      return {
+        method: "PATCH",
+        url: `/v1/staff-files/${id}`,
+        body: { job: "Poste Test" },
+        snapshot: async () =>
+          String((await q("select job from gestion.staff_files where id = $1", [id])).rows[0].job),
+      };
+    },
+  },
+  listStaffLeaves: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/staff-leaves" }),
+  },
+  createStaffLeave: {
+    success: 201,
+    prepare: async () => {
+      const file = await newStaffFile();
+      return {
+        method: "POST",
+        url: "/v1/staff-leaves",
+        body: {
+          staff_file_id: file,
+          kind: "paid",
+          first_day: "2025-02-01",
+          last_day: "2025-02-02",
+        },
+        snapshot: () =>
+          countOf("select count(*) as n from gestion.staff_leaves where staff_file_id = $1", file),
+      };
+    },
+  },
+  updateStaffLeave: {
+    success: 200,
+    prepare: async () => {
+      const id = (
+        await q(
+          `insert into gestion.staff_leaves (staff_file_id, kind, first_day, last_day, created_at, created_by)
+           values ($1, 'paid', '2025-02-01', '2025-02-02', now(), $2) returning id`,
+          [await newStaffFile(), actors.admin!.id],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "PATCH",
+        url: `/v1/staff-leaves/${id}`,
+        body: { status: "approved" },
+        snapshot: async () =>
+          String(
+            (await q("select status from gestion.staff_leaves where id = $1", [id])).rows[0].status,
+          ),
+      };
+    },
+  },
+  listStaffShifts: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/staff-shifts?from=2025-03-01&to=2025-03-31" }),
+  },
+  getStaffHours: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/staff-hours?from=2025-03-01&to=2025-03-31" }),
+  },
+  createStaffShift: {
+    success: 201,
+    prepare: async () => {
+      const file = await newStaffFile();
+      return {
+        method: "POST",
+        url: "/v1/staff-shifts",
+        body: {
+          staff_file_id: file,
+          started_at: "2025-03-03T08:00:00Z",
+          ended_at: "2025-03-03T12:00:00Z",
+        },
+        snapshot: () =>
+          countOf("select count(*) as n from gestion.staff_shifts where staff_file_id = $1", file),
+      };
+    },
+  },
+  updateStaffShift: {
+    success: 200,
+    prepare: async () => {
+      const id = await newOpenShift();
+      return {
+        method: "PATCH",
+        url: `/v1/staff-shifts/${id}`,
+        body: { ended_at: "2025-03-03T12:00:00Z" },
+        snapshot: () =>
+          countOf(
+            "select count(*) as n from gestion.staff_shifts where id = $1 and ended_at is null",
+            id,
+          ),
+      };
+    },
+  },
+  removeStaffShift: {
+    success: 204,
+    prepare: async () => {
+      const id = await newOpenShift();
+      return {
+        method: "DELETE",
+        url: `/v1/staff-shifts/${id}`,
+        snapshot: () =>
+          countOf(
+            "select count(*) as n from gestion.staff_shifts where id = $1 and removed_at is null",
+            id,
+          ),
       };
     },
   },

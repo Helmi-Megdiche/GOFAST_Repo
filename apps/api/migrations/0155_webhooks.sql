@@ -55,7 +55,7 @@ create table core.webhook_deliveries (
 create index webhook_deliveries_hook on core.webhook_deliveries (webhook_id);
 -- The claim: the oldest pending row of each (webhook, order).
 create index webhook_deliveries_head on core.webhook_deliveries (webhook_id, order_id, seq) where state = 'pending';
-create index webhook_deliveries_done_at on core.webhook_deliveries (done_at) where done_at is not null;
+create index webhook_deliveries_created_at on core.webhook_deliveries (created_at);
 
 alter table core.webhooks enable row level security;
 alter table core.webhooks force row level security;

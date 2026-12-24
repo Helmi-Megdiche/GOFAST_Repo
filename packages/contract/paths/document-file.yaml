@@ -8,7 +8,8 @@ get:
     driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics,
     customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management,
     operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management,
-    operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be
+    operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed);
+    `staff_document` management, hr (DR36). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be
     opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the
     source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only
     (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased

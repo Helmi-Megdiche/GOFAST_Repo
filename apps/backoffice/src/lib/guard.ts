@@ -19,7 +19,7 @@ export type Decision =
  * What the shell shows, from GET /v1/me (null = 401). The API checks again on every call: this only decides what the browser offers.
  * - no session: the sign-in page;
  * - not a staff account, or a driver: the session is closed and the sign-in page says so neutrally;
- * - a staff account with no back-office role (null, unknown): the "no role yet" page (hr has one screen, the documents, DR31);
+ * - a staff account with no back-office role (null, unknown): the "no role yet" page (hr has two screens, HR and the documents, DR36, DR31);
  * - a screen the role may not see: "no access" in place;
  * - "/": the landing page of the role.
  */

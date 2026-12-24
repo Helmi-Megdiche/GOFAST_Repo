@@ -790,21 +790,22 @@ describe("PRO-07 EX13 retries", () => {
     expect([...each.values()].sort()).toEqual([8, 8, 8, 8, 9, 9]);
   });
 
-  it("PRO-07: the sent and dropped events go after 30 days, the waiting ones stay", async () => {
+  it("PRO-07: an event goes 30 days after it was made, sent, dropped or never tried", async () => {
     const m = await merchant();
     await hook(m);
-    await waiting(m.company, 3);
-    const [a, b] = await rows();
-    await q(
-      "update core.webhook_deliveries set state = 'sent', done_at = now() - interval '31 days' where id = $1",
-      [a.id],
-    );
-    await q(
-      "update core.webhook_deliveries set state = 'failed', done_at = now() - interval '29 days' where id = $1",
-      [b.id],
-    );
-    expect(await purgeWebhookDeliveries(workerDb)).toBe(1);
-    expect(await rows()).toHaveLength(2);
+    await waiting(m.company, 4);
+    const [sent, never, dropped, young] = await rows();
+    const age = (id: string, days: number, state: string) =>
+      q(
+        `update core.webhook_deliveries set state = $3, created_at = now() - make_interval(days => $2),
+                done_at = case when $3 = 'pending' then null else now() end where id = $1`,
+        [id, days, state],
+      );
+    await age(sent.id, 31, "sent");
+    await age(never.id, 31, "pending");
+    await age(dropped.id, 29, "failed");
+    expect(await purgeWebhookDeliveries(workerDb)).toBe(2);
+    expect((await rows()).map((r) => r.id).sort()).toEqual([dropped.id, young.id].sort());
   });
 
   it("PRO-07: the worker process sends them in its own loop, only with the key", async () => {

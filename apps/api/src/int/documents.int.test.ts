@@ -386,6 +386,8 @@ const added = async (who: Who, kind: DocumentUploadKind, link?: string, extra: o
   expect(r.statusCode, r.rawPayload.toString()).toBe(201);
   return r.json() as Json;
 };
+/** Who seeds a kind: hr for the papers of an HR file (DR36, admin has no right on them), else the admin. */
+const adderOf = (kind: DocumentKind): Who => (kind === "staff_document" ? people.hr : admin);
 const list = async (who: Who, query = ""): Promise<Json[]> => {
   const r = await call("GET", `/v1/documents?limit=100${query}`, who);
   expect(r.statusCode, r.rawPayload.toString()).toBe(200);
@@ -436,7 +438,14 @@ beforeAll(async () => {
   const driver = await account(testDb, "driver");
   await q("update core.accounts set full_name = 'Sami Livreur' where id = $1", [driver]);
   const vehicle = await vehicleOf(driver, "111 TU 2222", "Moto Sym");
+  // GES-06: an HR file; hr alone adds its papers
+  const file = (
+    await one(
+      "insert into gestion.staff_files (full_name, status, hired_on, created_at) values ('Nadia Dossier', 'employee', '2029-01-01', now()) returning id",
+    )
+  ).id as string;
   targets = {
+    staff_document: file,
     order_document: order.id,
     customer_document: merchantCompany,
     contract: merchantCompany,
@@ -468,7 +477,7 @@ beforeAll(async () => {
     },
   ];
   for (const kind of DOCUMENT_UPLOAD_KINDS)
-    world.push({ source: "upload", id: (await added(admin, kind)).id, kind });
+    world.push({ source: "upload", id: (await added(adderOf(kind), kind)).id, kind });
 }, 240_000);
 afterAll(async () => {
   await app?.close();
@@ -543,9 +552,11 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
 
   it("DR31: the name and the bytes are those of the source", async () => {
     const items = await list(admin);
+    const staffDocs = await list(people.hr, `&kind=staff_document`);
     for (const doc of world) {
-      const item = items.find((i) => i.id === doc.id)!;
-      const r = await call("GET", fileUrl(doc), admin);
+      const who = adderOf(doc.kind);
+      const item = [...items, ...staffDocs].find((i) => i.id === doc.id)!;
+      const r = await call("GET", fileUrl(doc), who);
       expect(r.headers["content-type"], doc.kind).toBe(item.content_type);
       expect(r.headers["content-disposition"], doc.kind).toContain(`filename="${item.name}"`);
       expect(r.rawPayload.length, doc.kind).toBeGreaterThan(0);
@@ -573,6 +584,11 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
       type: "customer",
       id: targets.contract,
       label: "Societe Bibliotheque",
+    });
+    expect(staffDocs.find((i) => i.link.id === targets.staff_document)!.link).toEqual({
+      type: "staff",
+      id: targets.staff_document,
+      label: "Nadia Dossier",
     });
     expect(byKind("upload", "driver_document").link).toEqual({
       type: "driver",
@@ -617,9 +633,11 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
 
   it("DR31: every role removes exactly what it may, another's upload and its own", async () => {
     const other = await person("admin");
+    const otherHr = await person("hr");
     for (const kind of DOCUMENT_UPLOAD_KINDS) {
       for (const role of SIGNED_IN) {
-        const theirs = (await added(other, kind)).id as string;
+        const theirs = (await added(kind === "staff_document" ? otherHr : other, kind))
+          .id as string;
         const r = await call("DELETE", `/v1/documents/${theirs}`, people[role]);
         const want = !WRITE_ROUTE.includes(role)
           ? 403
@@ -696,7 +714,9 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
   it("DR31 DR19: hr reads the uploads of a driver, never the papers of an application", async () => {
     const items = await list(people.hr);
     expect(new Set(items.map((i) => i.source))).toEqual(new Set(["upload"]));
-    expect(new Set(items.map((i) => i.kind))).toEqual(new Set(["driver_document"]));
+    expect(new Set(items.map((i) => i.kind))).toEqual(
+      new Set(["driver_document", "staff_document"]),
+    );
   });
 
   it("DR31: the database decides by the stored role, and the app login has no right on the table", async () => {
@@ -1150,7 +1170,7 @@ describe("DR31 GES-02: adding a document", () => {
   it("DR31: a store that is down answers 503 on opening, for every source", async () => {
     files.down = true;
     for (const doc of world) {
-      const r = await call("GET", fileUrl(doc), admin);
+      const r = await call("GET", fileUrl(doc), adderOf(doc.kind));
       // invoices and credit notes are made on each call: they need no store
       expect(r.statusCode, doc.source).toBe(
         doc.source === "invoice" || doc.source === "credit_note" ? 200 : 503,
@@ -1168,12 +1188,13 @@ describe("DR31 GES-02: how long an upload is kept", () => {
     "document_contract_months",
     "document_driver_months",
     "document_vehicle_months",
+    "document_staff_months",
   ];
   const set = (column: string, value: number | null) =>
     q(`update core.pricing_settings set ${column} = $1`, [value]);
   const erase = () => runProofFileErasure(workerDb, files);
   const aged = async (kind: DocumentUploadKind, age: string, expires?: string) => {
-    const id = (await added(admin, kind)).id as string;
+    const id = (await added(adderOf(kind), kind)).id as string;
     await q(`update core.documents set created_at = now() - $2::interval where id = $1`, [id, age]);
     if (expires)
       await q(
@@ -1226,7 +1247,7 @@ describe("DR31 GES-02: how long an upload is kept", () => {
     for (const [i, kind] of withSetting.entries()) {
       for (const column of COLUMNS) await set(column, null);
       const mine = await aged(kind, "3 years");
-      const others = await aged(withSetting[(i + 1) % 5]!, "3 years");
+      const others = await aged(withSetting[(i + 1) % withSetting.length]!, "3 years");
       await set(COLUMNS[i]!, 1);
       await erase();
       expect([await gone(mine), await gone(others)], kind).toEqual([true, false]);

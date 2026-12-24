@@ -495,8 +495,23 @@ export const ROWS: Row[] = [
   {
     id: "DR36",
     letters: { Dir: "V", RH: "G" },
-    operations: [],
-    blockedBy: "L2: HR files, leave, clocking and pay",
+    // GES-06 (A26): HR files, leave and clocking. The account search serves the form, so it is for who writes. Pay and its export (XA12) are
+    // not routes yet.
+    operations: [
+      read("listStaffFiles"),
+      write("createStaffFile"),
+      read("getStaffFile"),
+      write("updateStaffFile"),
+      read("listStaffFileAccounts", ["G"]),
+      read("listStaffLeaves"),
+      write("createStaffLeave"),
+      write("updateStaffLeave"),
+      read("listStaffShifts"),
+      write("createStaffShift"),
+      write("updateStaffShift"),
+      write("removeStaffShift"),
+      read("getStaffHours"),
+    ],
   },
 
   {

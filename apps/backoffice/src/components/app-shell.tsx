@@ -32,7 +32,8 @@ export function AppShell({
   const router = useRouter();
   const { signOut, signOutFailed } = useSession();
 
-  // hr has one screen (DR31): the bell, the alerts and the live channel are not its to read, so they are not there to call them.
+  // hr has HR and the documents only (DR36, DR31): the bell, the alerts and the live channel are not its to read, so they are not there
+  // to call them.
   const alerted = role !== "hr";
   const shell = (
     <div className="min-h-screen bg-page md:flex">

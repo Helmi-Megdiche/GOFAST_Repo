@@ -4,7 +4,7 @@ StaffRole:
   description: >-
     ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction,
     Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH
-    (`hr`; the documents routes, DR31, are open to it; its HR files, DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
+    (`hr`; the documents routes, DR31, and the HR files, DR36, are open to it). A driver is not here: a driver has a profile and signs in to the driver app.
 StaffUserStatus:
   type: string
   enum: [awaiting_approval, invited, active, disabled]

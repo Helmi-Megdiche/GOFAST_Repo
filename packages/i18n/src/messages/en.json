@@ -2221,7 +2221,8 @@
         "rapports": "Reports",
         "utilisateurs": "Users and roles",
         "journal": "Audit log",
-        "parametres": "Settings"
+        "parametres": "Settings",
+        "rh": "HR"
       }
     },
     "roles": {
@@ -5071,7 +5072,19 @@
         "recurringRoundUpdated": "Recurring round changed",
         "recurringRoundStopped": "Recurring round stopped",
         "team_webhook_created": "Webhook added",
-        "team_webhook_deleted": "Webhook deleted"
+        "team_webhook_deleted": "Webhook deleted",
+        "staffFile_read": "HR file read",
+        "staffFile_created": "HR file created",
+        "staffFile_changed": "HR file changed",
+        "staffFiles_read": "Staff file list read",
+        "staffLeaves_read": "Leave list read",
+        "staffLeave_added": "Leave added",
+        "staffLeave_decided": "Leave decided",
+        "staffShifts_read": "Clocking list read",
+        "staffHours_read": "Hours read",
+        "staffShift_added": "Clocking added",
+        "staffShift_ended": "Clocking ended",
+        "staffShift_removed": "Clocking removed"
       },
       "entities": {
         "account": "Account",
@@ -5105,7 +5118,8 @@
         "equipment": "Equipment",
         "fleetExpense": "Expense",
         "recurringRound": "Recurring round",
-        "webhook": "Webhook"
+        "webhook": "Webhook",
+        "staffFile": "HR file"
       },
       "fields": {
         "name": "Name",
@@ -5157,7 +5171,17 @@
         "spent_on": "Date of the expense",
         "payment_method": "Payment method",
         "fuel_ml": "Fuel (ml)",
-        "mileage_km": "Odometer reading (km)"
+        "mileage_km": "Odometer reading (km)",
+        "full_name": "Full name",
+        "account_id": "Account",
+        "job": "Job",
+        "hired_on": "Start date",
+        "left_on": "Last day",
+        "staff_file_id": "HR file",
+        "from": "From",
+        "to": "To",
+        "leave_id": "Leave",
+        "shift_id": "Clocking"
       },
       "roles": {
         "driver": "Driver",
@@ -5204,7 +5228,8 @@
         "document_customer_months": "Retention of customer documents, in months",
         "document_contract_months": "Retention of uploaded contracts, in months",
         "document_driver_months": "Retention of driver documents, in months",
-        "document_vehicle_months": "Retention of vehicle documents, in months"
+        "document_vehicle_months": "Retention of vehicle documents, in months",
+        "document_staff_months": "Retention of HR documents, in months"
       },
       "words": {
         "state_open": "Open",
@@ -6853,7 +6878,8 @@
         "contrats": "Contracts",
         "vehicules": "Vehicles",
         "autres": "Others",
-        "justificatifs": "Receipts"
+        "justificatifs": "Receipts",
+        "rh": "HR"
       },
       "caption": "Documents",
       "listHeading": "Document list",
@@ -6874,7 +6900,8 @@
         "contract": "Customer contract",
         "driver_document": "Driver document",
         "vehicle_document": "Vehicle document",
-        "expense_receipt": "Expense receipt"
+        "expense_receipt": "Expense receipt",
+        "staff_document": "HR document"
       },
       "noName": "Name erased",
       "empty": "No documents.",
@@ -6920,7 +6947,8 @@
           "company": "Company (name or phone)",
           "driver": "Driver (name)",
           "vehicle": "Vehicle (plate, name or driver)",
-          "expense": "Expense (supplier, vehicle or day YYYY-MM-DD)"
+          "expense": "Expense (supplier, vehicle or day YYYY-MM-DD)",
+          "staff": "Person (name)"
         },
         "linkHint": "Type at least 2 characters, then pick from the list.",
         "searching": "Searching…",
@@ -6950,6 +6978,11 @@
         "label": "Documents of one vehicle.",
         "open": "See the vehicle",
         "clear": "See all the documents"
+      },
+      "staffFilter": {
+        "label": "Documents of one person.",
+        "open": "Open the file",
+        "clear": "Show all documents"
       }
     },
     "rounds": {
@@ -7606,6 +7639,258 @@
         "allMaintenance": "See this vehicle's maintenance",
         "expenses": "Latest expenses",
         "allExpenses": "See this vehicle's expenses"
+      }
+    },
+    "hr": {
+      "title": "HR",
+      "tabsLabel": "HR sections",
+      "tabs": {
+        "employes": "Employees",
+        "conges": "Leave",
+        "congesCount": "Leave (<n></n>)",
+        "pointage": "Clocking"
+      },
+      "loading": "Loading…",
+      "error": "The data could not be loaded.",
+      "retry": "Try again",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page <n>{page}</n>",
+      "pagination": "Pagination",
+      "none": "–",
+      "status": {
+        "employee": "Employee",
+        "independent": "Independent"
+      },
+      "noAccount": "No account",
+      "employees": {
+        "search": "Search by name",
+        "filterLabel": "Presence",
+        "present": "Present",
+        "left": "Left",
+        "caption": "Staff files",
+        "columns": {
+          "name": "Name",
+          "job": "Job",
+          "status": "Status",
+          "account": "Account role",
+          "hiredOn": "Start date",
+          "leftOn": "End date"
+        },
+        "empty": "No file.",
+        "emptyLeft": "Nobody has left.",
+        "emptySearch": "No file with this name.",
+        "add": "Add a file"
+      },
+      "form": {
+        "createTitle": "Add a file",
+        "editTitle": "Edit the file",
+        "name": "Full name",
+        "account": "Account (optional)",
+        "accountHint": "Search for a team member or a driver who has no file yet. At least 2 letters.",
+        "job": "Job (optional)",
+        "status": "Status",
+        "statusChoose": "Choose…",
+        "hiredOn": "Start date",
+        "leftOn": "Last day (if the person leaves)",
+        "cancel": "Cancel",
+        "submit": "Add",
+        "sending": "Sending…",
+        "save": "Save",
+        "saved": "File saved.",
+        "noChange": "Nothing changed."
+      },
+      "search": {
+        "searching": "Searching…",
+        "noResult": "No result.",
+        "failed": "The search failed.",
+        "results": "{count, plural, one {<n></n> result} other {<n></n> results}}",
+        "person": "Person",
+        "personHint": "Type at least 2 letters of the name."
+      },
+      "leaves": {
+        "add": "Add a leave",
+        "viewsLabel": "Filter leave",
+        "views": {
+          "toDecide": "To decide",
+          "all": "All"
+        },
+        "caption": "Leave",
+        "columns": {
+          "person": "Person",
+          "kind": "Type",
+          "from": "From",
+          "to": "To",
+          "days": "Days",
+          "state": "State",
+          "actions": "Actions"
+        },
+        "kinds": {
+          "paid": "Paid leave",
+          "sick": "Sick leave",
+          "unpaid": "Unpaid leave",
+          "other": "Other"
+        },
+        "states": {
+          "requested": "Waiting",
+          "approved": "Accepted",
+          "refused": "Refused",
+          "canceled": "Canceled"
+        },
+        "decidedBy": "by <name></name>",
+        "empty": "No leave.",
+        "emptyToDecide": "No leave to decide.",
+        "approve": "Accept",
+        "refuse": "Refuse",
+        "cancel": "Cancel",
+        "approveOf": "Accept the leave of {name}",
+        "refuseOf": "Refuse the leave of {name}",
+        "cancelOf": "Cancel the leave of {name}",
+        "confirm": {
+          "approved": {
+            "title": "Accept this leave?",
+            "text": "The leave becomes Accepted. It can still be canceled.",
+            "button": "Accept the leave",
+            "done": "Leave accepted."
+          },
+          "refused": {
+            "title": "Refuse this leave?",
+            "text": "The decision is final.",
+            "button": "Refuse the leave",
+            "done": "Leave refused."
+          },
+          "canceled": {
+            "title": "Cancel this leave?",
+            "text": "The cancellation is final.",
+            "button": "Cancel the leave",
+            "done": "Leave canceled."
+          }
+        },
+        "back": "Back",
+        "of": "<name></name> · <from></from> – <to></to>",
+        "form": {
+          "title": "Add a leave",
+          "kind": "Type of leave",
+          "firstDay": "First day",
+          "lastDay": "Last day",
+          "note": "Note (optional)"
+        },
+        "added": "Leave added."
+      },
+      "clocking": {
+        "month": "Month",
+        "add": "Add a clocking",
+        "hoursTitle": "Hours per person",
+        "hoursColumns": {
+          "name": "Name",
+          "days": "Days",
+          "hours": "Hours",
+          "open": "At work"
+        },
+        "hours": "<h></h> h <m></m>",
+        "stillAtWork": "Still at work",
+        "hoursEmpty": "No clocking this month.",
+        "showOf": "Show the clockings of {name}",
+        "listTitle": "Clockings of the month",
+        "listTitleOf": "Clockings of <name></name>",
+        "listTitleOne": "Clockings of one person",
+        "everyone": "Show everyone",
+        "columns": {
+          "person": "Person",
+          "day": "Day",
+          "start": "Start",
+          "end": "End",
+          "duration": "Duration",
+          "actions": "Actions"
+        },
+        "empty": "No clocking.",
+        "end": "End of day",
+        "endOf": "End of day of {name}",
+        "remove": "Remove",
+        "removeOf": "Remove the clocking of {name}",
+        "removeTitle": "Remove this clocking?",
+        "removeText": "It leaves the list and the hours. The row stays in the history. To correct it: remove it, then add the right clocking.",
+        "removeConfirm": "Remove the clocking",
+        "back": "Back",
+        "removed": "Clocking removed.",
+        "added": "Clocking added.",
+        "ended": "End of day saved.",
+        "form": {
+          "title": "Add a clocking",
+          "endTitle": "End of day",
+          "day": "Day",
+          "start": "Start time",
+          "endDay": "End day",
+          "end": "End time",
+          "endHint": "Empty: the person is still at work. Tunis time.",
+          "tunis": "Tunis time.",
+          "submit": "Save",
+          "since": "<name></name>, started: <start></start>"
+        },
+        "leftOpenTitle": "Still open from an earlier month"
+      },
+      "file": {
+        "back": "Back to the files",
+        "loading": "Loading…",
+        "notFoundTitle": "File not found",
+        "notFoundText": "This file does not exist.",
+        "identity": "Identity",
+        "present": "Present",
+        "left": "Left",
+        "account": "Account",
+        "leaves": "Leave",
+        "links": "See also",
+        "clockings": "Show their clockings",
+        "documents": "Show their documents",
+        "driver": "Open the driver page",
+        "failures": {
+          "unsure": "No answer was received: the file may have been saved. Save again: it will be read first.",
+          "notFound": "This file no longer exists. Go back to the list of files.",
+          "reread": "The file could not be read again: nothing was sent. Try again."
+        }
+      },
+      "errors": {
+        "nameMissing": "Enter the name.",
+        "name": "The name must have 1 to 120 characters.",
+        "sameFile": "A file with this name and this start date already exists.",
+        "accountNotFound": "This account is not found or is closed.",
+        "accountHasFile": "This account already has a file.",
+        "accountUnchosen": "Choose an account from the list or empty the field.",
+        "job": "The job must have 80 characters at most.",
+        "statusMissing": "Choose the status.",
+        "status": "This status is refused.",
+        "dateMissing": "Enter the date.",
+        "date": "Invalid date.",
+        "dateIncomplete": "Incomplete date: finish it or empty the field.",
+        "leftBeforeHired": "The last day is before the start date.",
+        "entriesOutside": "Some leave or clockings would fall outside the employment.",
+        "personMissing": "Choose a person.",
+        "staffNotFound": "This file is not found.",
+        "kindMissing": "Choose the type.",
+        "kind": "This type is refused.",
+        "beforeHired": "This day is before the person's start date.",
+        "afterLeft": "This day is after the person's last day.",
+        "leaveOverlap": "Another leave, waiting or accepted, already covers one of these days.",
+        "leaveBackwards": "The last day is before the first.",
+        "leaveTooLong": "A leave covers 366 days at most.",
+        "note": "The note must have 500 characters at most.",
+        "alreadyDecided": "This leave has already been decided. Close this window to read the list again.",
+        "timeMissing": "Enter the time.",
+        "time": "Invalid time.",
+        "endNotAfter": "The end must be after the start.",
+        "future": "The time cannot be in the future.",
+        "shiftTooLong": "A clocking lasts 24 hours at most.",
+        "shiftOutside": "This day is outside the person's employment.",
+        "shiftOverlap": "This clocking overlaps another one of the same person. Check too that no clocking is still open.",
+        "alreadyEnded": "This clocking has already ended. Close this window to read the list again."
+      },
+      "failures": {
+        "form": "The request was refused. Check what you entered.",
+        "forbidden": "Your role does not allow this action.",
+        "notFound": "This item no longer exists. Close this window to read the list again.",
+        "busy": "Another save is in progress. Try again.",
+        "unavailable": "It could not be sent. Try again.",
+        "unsure": "No answer was received: it may have been saved. Read the list again before you retry."
       }
     }
   },
