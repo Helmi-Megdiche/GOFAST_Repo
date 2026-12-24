@@ -12,6 +12,7 @@ import {
   removeTeamMember,
   savePickupPoint,
 } from "./team";
+import { createApiKey, listApiKeys, listTestOrders, revokeApiKey } from "./api-keys";
 import { normalizePhone, packagingPriced } from "@fastgo/domain";
 import { getQuote } from "./pricing";
 import { checkPoint, checkZone } from "./zones";
@@ -67,6 +68,7 @@ import {
 } from "./claims";
 import type {
   AddressBookPort,
+  ApiKeysPort,
   MerchantPort,
   AuthPort,
   ClaimsPort,
@@ -350,61 +352,85 @@ export function createMockContact(): ContactPort {
   };
 }
 
+// A person removed in another tab: the mock's version of the api's ended session (401).
+// It also keeps the session's role in step with the stored one, as GET /v1/me does on the api.
+function requireMember(session: Session): void {
+  const row = currentMember(session);
+  if (!row) {
+    signOut();
+    throw new AuthRequiredError();
+  }
+  if (row.role !== session.role) setSession({ ...session, role: row.role });
+}
+
 export function createMockMerchant(): MerchantPort {
-  // A person removed in another tab: the mock's version of the api's ended session (401).
-  // It also keeps the session's role in step with the stored one, as GET /v1/me does on the api.
-  const member = (session: Session) => {
-    const row = currentMember(session);
-    if (!row) {
-      signOut();
-      throw new AuthRequiredError();
-    }
-    if (row.role !== session.role) setSession({ ...session, role: row.role });
-  };
   return {
     kind: "mock",
     async getCompany(session) {
-      member(session);
+      requireMember(session);
       return mockCompany(session);
     },
     async getContract(session) {
-      member(session);
+      requireMember(session);
       return mockContract(session);
     },
     async listMembers(session) {
-      member(session);
+      requireMember(session);
       return listTeam(session);
     },
     async inviteMember(session, input) {
-      member(session);
+      requireMember(session);
       return inviteMember(session, input);
     },
     async changeRole(session, id, role) {
-      member(session);
+      requireMember(session);
       const result = changeMemberRole(session, id, role);
       // One's own new role reaches the session at once.
       if (result.status === "ok" && id === session.userId) setSession({ ...session, role });
       return result;
     },
     async removeMember(session, id) {
-      member(session);
+      requireMember(session);
       return removeTeamMember(session, id);
     },
     async listPoints(session) {
-      member(session);
+      requireMember(session);
       return listPickupPoints(session);
     },
     async createPoint(session, input) {
-      member(session);
+      requireMember(session);
       return savePickupPoint(session, null, input);
     },
     async updatePoint(session, id, input) {
-      member(session);
+      requireMember(session);
       return savePickupPoint(session, id, input);
     },
     async deletePoint(session, id) {
-      member(session);
+      requireMember(session);
       return archivePickupPoint(session, id);
+    },
+  };
+}
+
+/** PRO-07 (P08). Same removed-member rule as the merchant screens. */
+export function createMockApiKeys(): ApiKeysPort {
+  return {
+    kind: "mock",
+    async listKeys(session) {
+      requireMember(session);
+      return listApiKeys(session);
+    },
+    async createKey(session, input) {
+      requireMember(session);
+      return createApiKey(session, input);
+    },
+    async revokeKey(session, id) {
+      requireMember(session);
+      return revokeApiKey(session, id);
+    },
+    async listTestOrders(session) {
+      requireMember(session);
+      return listTestOrders(session);
     },
   };
 }

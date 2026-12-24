@@ -1,0 +1,50 @@
+get:
+  operationId: listApiKeys
+  summary: List the API keys of the merchant's company
+  description: >-
+    XA3 (PRO-07, EX13, screen P08). The keys of the signed-in merchant's company, the ones that work first, then the revoked ones, newest first, 50
+    at most. Any member reads them. The key itself is never in the answer. The cahier names the keys but no route: the route is an addition.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The keys.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/partner.yaml#/ApiKey" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createApiKey
+  summary: Create an API key
+  description: >-
+    XA3 (PRO-07, EX13, screen P08). Only a member whose team role is `admin` creates a key; a `user` gets 403 ACCESS_DENIED. The answer is the only
+    time the key is shown (`secret`, with `Cache-Control: no-store`): the server stores its SHA-256 hash and the last 4 characters. That is why the
+    route takes no Idempotency-Key: a stored answer would keep the key readable. A call sent twice makes two keys; revoke the spare one.
+    A key has no end date: it works until it is revoked. 422 RULE_REFUSED on `name` with the reason `tooManyKeys` when the company already has 10
+    working keys (PROVISIONAL, cahier silent, both).
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/partner.yaml#/ApiKeyInput" }
+  responses:
+    "201":
+      description: The key, shown once.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/partner.yaml#/ApiKeyCreated" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

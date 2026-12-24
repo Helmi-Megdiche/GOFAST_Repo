@@ -905,10 +905,59 @@ type Prepared = {
   key?: string;
   /** The session to use when the role's own one cannot be reused (a driver who removes their own phone ends it). */
   cookie?: string;
+  /** XA3: the merchant's API key of a partner route (see `Def.partner`). */
+  apiKey?: string;
   /** What a refused call must leave as it was; for an allowed call it must change. Reads have none. */
   snapshot?: () => Promise<string>;
 };
-type Def = { success: number; prepare: (actor: Actor) => Promise<Prepared> };
+type Def = {
+  success: number;
+  prepare: (actor: Actor) => Promise<Prepared>;
+  /**
+   * XA3 (EX13): a partner route takes no session, only an API key. `prepare` puts the key of the merchant's company in `apiKey`: every
+   * role's session is a 401, and the merchant gets `success` with the key.
+   */
+  partner?: true;
+};
+
+/** XA3: a key of the merchant's company, written by the owner (the cap of working keys is not this file's subject). */
+async function apiKey(mode: "live" | "test" = "test") {
+  const secret = `fg_${mode}_${randomBytes(32).toString("hex")}`;
+  const id = (
+    await q(
+      `insert into core.api_keys (company_id, created_by, name, mode, key_hash, last4, created_at)
+       values ($1, $2, 'Cle Matrice', $3, $4, $5, now()) returning id`,
+      [
+        actors.merchant!.company,
+        actors.merchant!.id,
+        mode,
+        createHash("sha256").update(secret).digest("hex"),
+        secret.slice(-4),
+      ],
+    )
+  ).rows[0].id as string;
+  return { id, secret };
+}
+const apiKeyState = async (where: string, values: unknown[]) =>
+  JSON.stringify(
+    (await q(`select id, revoked_at from core.api_keys where ${where} order by id`, values)).rows,
+  );
+const testOrderState = async () =>
+  JSON.stringify((await q("select id from core.partner_test_orders order by id")).rows);
+const partnerBody = () => ({
+  service: "standard",
+  parcel_type: "small",
+  parcels: [{ weight_g: 1000 }],
+  content: "Livres",
+  payment_mode: "cashPickup",
+  pickup: {
+    address: "12 Rue du Test",
+    city: "Alpha",
+    start_at: hoursAhead(24),
+    end_at: hoursAhead(26),
+  },
+  recipient: { name: "Sami Test", phone: "+21620999101", address: "34 Avenue", city: "Bravo" },
+});
 
 /** The order a role works on: a customer their own, staff the individual's. */
 const ownerOf = (actor: Actor) =>
@@ -1058,6 +1107,65 @@ const pointState = async (id: string) =>
   );
 
 const DEFS: Record<string, Def> = {
+  listApiKeys: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/me/api-keys" }) },
+  createApiKey: {
+    success: 201,
+    prepare: async () => {
+      // under the cap of working keys, whatever this file made before
+      await q("update core.api_keys set revoked_at = now() where revoked_at is null");
+      return {
+        method: "POST",
+        url: "/v1/me/api-keys",
+        body: { name: "Matrice", mode: "test" },
+        snapshot: () => apiKeyState("true", []),
+      };
+    },
+  },
+  revokeApiKey: {
+    success: 204,
+    prepare: async () => {
+      const { id } = await apiKey();
+      return {
+        method: "DELETE",
+        url: `/v1/me/api-keys/${id}`,
+        snapshot: () => apiKeyState("id = $1", [id]),
+      };
+    },
+  },
+  listTestOrders: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/me/test-orders" }),
+  },
+  createPartnerOrder: {
+    success: 201,
+    partner: true,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/partner/orders",
+      body: partnerBody(),
+      key: randomUUID(),
+      apiKey: (await apiKey()).secret,
+      snapshot: testOrderState,
+    }),
+  },
+  listPartnerOrders: {
+    success: 200,
+    partner: true,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/partner/orders",
+      apiKey: (await apiKey("live")).secret,
+    }),
+  },
+  getPartnerOrder: {
+    success: 200,
+    partner: true,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/partner/orders/${shared.merchantOrder.id}`,
+      apiKey: (await apiKey("live")).secret,
+    }),
+  },
   listOrders: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/orders" }) },
   getOrder: {
     success: 200,
@@ -3593,6 +3701,32 @@ for (const [operation, { rows }] of mappedOperations()) {
         : want.outcome === "allow"
           ? `${role} gets ${def.success}`
           : `${role} gets 403 ACCESS_DENIED and nothing is written`;
+      if (def.partner) {
+        const with_ = want.outcome === "allow" ? `; the company's API key gets ${def.success}` : "";
+        it(`${rows.join(" ")} ${operation}: ${role}'s session gets 401 and nothing is written${with_}`, async () => {
+          const actor = actors[role]!;
+          const prepared = await def.prepare(actor);
+          const before = await prepared.snapshot?.();
+          const send = (cookie?: string, headers?: Record<string, string>) =>
+            call(prepared.method, prepared.url, {
+              body: prepared.body,
+              headers,
+              cookie,
+              key: prepared.key,
+            });
+          const session = await send(actor.cookie);
+          expect(session.statusCode, `${role} on ${operation}`).toBe(401);
+          expect(session.json().error.code).toBe("AUTH_REQUIRED");
+          if (prepared.snapshot)
+            expect(await prepared.snapshot(), "nothing was written").toBe(before);
+          if (want.outcome !== "allow") return;
+          const res = await send(undefined, { authorization: `Bearer ${prepared.apiKey}` });
+          expect(res.statusCode, JSON.stringify(res.json())).toBe(def.success);
+          if (prepared.snapshot)
+            expect(await prepared.snapshot(), "the write happened").not.toBe(before);
+        });
+        continue;
+      }
       it(`${rows.join(" ")} ${operation}: ${label}`, async () => {
         const actor = actors[role]!;
         const prepared = await def.prepare(actor);
@@ -3910,6 +4044,41 @@ describe("DR20: a driver's own phone only", () => {
         .removed_at,
     ).toBeNull();
   });
+});
+
+describe("EX13: an API key reads its own company only", () => {
+  it.each(["live", "test"] as const)(
+    "EX13 %s: B's key on A's order is a 404, same body as an unknown id; A's own key gets 200",
+    async (mode) => {
+      const a = await account("merchant");
+      const b = await account("merchant");
+      const keyOf = async (who: Actor) => {
+        const res = await call("POST", "/v1/me/api-keys", {
+          body: { name: "Cle", mode },
+          cookie: who.cookie,
+        });
+        expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+        return { authorization: `Bearer ${res.json().secret as string}` };
+      };
+      const own = await keyOf(a);
+      const other = await keyOf(b);
+      const made = await call("POST", "/v1/partner/orders", {
+        body: partnerBody(),
+        headers: own,
+        key: randomUUID(),
+      });
+      expect(made.statusCode, JSON.stringify(made.json())).toBe(201);
+      const read = (id: string, headers: Record<string, string>) =>
+        call("GET", `/v1/partner/orders/${id}`, { headers });
+      const theirs = await read(made.json().id, other);
+      expect(theirs.statusCode).toBe(404);
+      const [x, y] = sameError(theirs, await read(randomUUID(), other));
+      expect(x).toEqual(y);
+      expect((await read(made.json().id, own)).statusCode).toBe(200);
+      const list = await call("GET", "/v1/partner/orders", { headers: other });
+      expect(list.json().items).toEqual([]);
+    },
+  );
 });
 
 describe("EX17: a driver reads their own cash sessions only", () => {

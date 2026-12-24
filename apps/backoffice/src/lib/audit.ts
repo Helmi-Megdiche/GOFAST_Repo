@@ -104,6 +104,8 @@ const ACTIONS = [
   "staffUser.updated",
   "surchargeSwitched",
   "pickupFeeDecided",
+  "team.api_key_created",
+  "team.api_key_revoked",
   "team.member_invited",
   "team.member_removed",
   "team.role_set",
@@ -127,6 +129,7 @@ const ACTIONS = [
 const ENTITIES = [
   "account",
   "accountingMonth",
+  "api_key",
   "cash_session",
   "weekly_control",
   "codPayout",

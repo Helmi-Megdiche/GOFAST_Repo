@@ -52,6 +52,8 @@ tags:
     description: Services, zone check and price quotes.
   - name: orders
     description: Create, list, read and cancel orders.
+  - name: partner
+    description: The orders a merchant's own software sends and reads with an API key (PRO-07).
   - name: dispatch
     description: Staff dispatch and incidents on orders and parcels (26a).
   - name: dashboard
@@ -363,6 +365,12 @@ paths:
     $ref: paths/me-team-member.yaml
   /v1/me/merchant-dashboard:
     $ref: paths/me-merchant-dashboard.yaml
+  /v1/me/api-keys:
+    $ref: paths/me-api-keys.yaml
+  /v1/me/api-keys/{id}:
+    $ref: paths/me-api-key.yaml
+  /v1/me/test-orders:
+    $ref: paths/me-test-orders.yaml
   /v1/me/pickup-points:
     $ref: paths/me-pickup-points.yaml
   /v1/me/pickup-points/{id}:
@@ -475,6 +483,10 @@ paths:
     $ref: paths/order-imports.yaml
   /v1/order-imports/{id}:
     $ref: paths/order-import.yaml
+  /v1/partner/orders:
+    $ref: paths/partner-orders.yaml
+  /v1/partner/orders/{id}:
+    $ref: paths/partner-order.yaml
   /v1/audit-events:
     $ref: paths/audit-events.yaml
   /v1/audit-events/filters:
@@ -568,3 +580,10 @@ components:
         accept it; a staff member on such a route uses the cookie. The installable web app on iPhone (PWA, our own origin) uses the
         `sessionCookie` instead (httpOnly, Secure, SameSite=Strict, same CSRF rule as the website). A customer or staff session is
         never accepted on a driver-only route. Decided by Helmi on Ala's review of #186 (10 Dec 2026).
+    partnerKey:
+      type: http
+      scheme: bearer
+      description: >-
+        XA3 (PRO-07): `Authorization: Bearer fg_live_...` or `fg_test_...`, a key a merchant creates in their space (`createApiKey`). It opens the
+        `/v1/partner` routes only, for one company, until it is revoked; no other route accepts it, and these routes accept no session. The
+        server keeps its hash only. It belongs on a server, never in a web page or an app.

@@ -1992,6 +1992,50 @@ export interface paths {
         patch: operations["updateAddress"];
         trace?: never;
     };
+    "/v1/me/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the API keys of the merchant's company
+         * @description XA3 (PRO-07, EX13, screen P08). The keys of the signed-in merchant's company, the ones that work first, then the revoked ones, newest first, 50 at most. Any member reads them. The key itself is never in the answer. The cahier names the keys but no route: the route is an addition.
+         */
+        get: operations["listApiKeys"];
+        put?: never;
+        /**
+         * Create an API key
+         * @description XA3 (PRO-07, EX13, screen P08). Only a member whose team role is `admin` creates a key; a `user` gets 403 ACCESS_DENIED. The answer is the only time the key is shown (`secret`, with `Cache-Control: no-store`): the server stores its SHA-256 hash and the last 4 characters. That is why the route takes no Idempotency-Key: a stored answer would keep the key readable. A call sent twice makes two keys; revoke the spare one. A key has no end date: it works until it is revoked. 422 RULE_REFUSED on `name` with the reason `tooManyKeys` when the company already has 10 working keys (PROVISIONAL, cahier silent, both).
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/api-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an API key
+         * @description XA3 (PRO-07, EX13, screen P08). The key stops working at once and for good. Only a member whose team role is `admin`; a `user` gets 403 ACCESS_DENIED. Another company's key is a 404 like an unknown id. Replay by state: a key already revoked answers 204 again.
+         */
+        delete: operations["revokeApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/balance": {
         parameters: {
             query?: never;
@@ -2262,6 +2306,26 @@ export interface paths {
          * @description MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member, answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. The new role counts from the person's next request.
          */
         patch: operations["updateTeamMember"];
+        trace?: never;
+    };
+    "/v1/me/test-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest test orders of the company
+         * @description XA3 (PRO-07, screen P08 "Environnement de test"). The 20 latest orders made with a test key of the signed-in merchant's company, newest first, so the person who connects the shop sees that they arrive. Any member reads them. Test orders are erased after 30 days, and only the 200 latest of a company are kept (PROVISIONAL, cahier silent).
+         */
+        get: operations["listTestOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/missions": {
@@ -2900,6 +2964,50 @@ export interface paths {
          * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. For a private customer the price does not change. For a merchant (RA9) the order is priced again at the measured weights that are above the tolerance: a higher total waits in `weight_price` for the merchant (`answerWeightPrice`) and the delivery is on hold, an offer nobody accepted being withdrawn; a total of the accepted weights that is lower (a corrected weight) applies at once, never under the freight already collected (the rest is a credit note, R803). A parcel nobody accepted a price for is never charged through another one. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`, or `deliveryRunning` (a merchant's order whose delivery a driver accepted and has not finished).
          */
         post: operations["weighParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the orders of the company with an API key
+         * @description XA3 (PRO-07, EX13). Newest first. A `live` key lists every real order of the company, whoever placed it; a `test` key lists the test orders only. Same key, limits and refusals as `createPartnerOrder`.
+         */
+        get: operations["listPartnerOrders"];
+        put?: never;
+        /**
+         * Create an order with an API key
+         * @description XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules): the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due. Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409 KEY_REUSED. The live and the test orders have their own keys. 422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`; `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`). 401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
+         */
+        post: operations["createPartnerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one order with an API key
+         * @description XA3 (PRO-07, EX13). The order with its status today. Another company's order is a 404 like an unknown id, and so is a real order read with a `test` key or a test order read with a `live` key. The cahier's table names POST and GET: reading one by its id is an addition.
+         */
+        get: operations["getPartnerOrder"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4785,6 +4893,32 @@ export interface components {
             /** @description R505. A pickup made impossible by the customer. */
             travel_fee_millimes: components["schemas"]["Money"];
         };
+        /** @description XA3 (PRO-07, screen P08). A key as the merchant space lists it. Never the key itself, only its last 4 characters. */
+        ApiKey: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description The last request made with the key, to the minute. Null when it was never used. */
+            last_used_at: components["schemas"]["UtcTimestamp"] | null;
+            last4: string;
+            mode: components["schemas"]["ApiKeyMode"];
+            name: string;
+            /** @description Since when the key no longer works. Null for a key that works. A key is also revoked when the person who created it leaves the company (PROVISIONAL, cahier silent). */
+            revoked_at: components["schemas"]["UtcTimestamp"] | null;
+        };
+        ApiKeyCreated: {
+            key: components["schemas"]["ApiKey"];
+            /** @description The key, shown in this answer only. The server keeps its hash and can never show it again. */
+            secret: string;
+        };
+        ApiKeyInput: {
+            mode: components["schemas"]["ApiKeyMode"];
+            name: string;
+        };
+        /**
+         * @description XA3 (PRO-07). `live` makes real orders. `test` is the test environment: the same routes, checks and prices, but the order is kept apart and is never a delivery, an invoice or an amount due.
+         * @enum {string}
+         */
+        ApiKeyMode: "live" | "test";
         /** @description R207. One surcharge inside a price: its name, what it adds to one order and its ceiling, all shown before the customer validates. `millimes` is never above `ceiling_millimes`. */
         AppliedSurcharge: {
             ceiling_millimes: components["schemas"]["Money"];
@@ -8386,6 +8520,94 @@ export interface components {
             over_tolerance: boolean;
             weight_declared_g: number;
             weight_measured_g: number;
+        };
+        /** @description XA3 (PRO-07). An order as the merchant's software reads it. */
+        PartnerOrder: {
+            /** @description R504, R505. The fees that may be added later, never part of `total_millimes`. The order keeps these amounts, whatever the settings become. A test key gives them before a real order. */
+            announced_fees: components["schemas"]["AnnouncedFees"];
+            cod_total_millimes: components["schemas"]["Money"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The promised time, as in `Order`. Null for a test order. */
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            parcels: components["schemas"]["PartnerParcel"][];
+            payment_mode: components["schemas"]["PaymentMode"];
+            recipient_name: string | null;
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["OrderStatus"];
+            /** @description R207. Name, amount and ceiling of each surcharge inside `total_millimes`. A test key gives them before a real order. */
+            surcharges: components["schemas"]["AppliedSurcharges"];
+            /** @description True for an order made with a test key. Nobody picks it up and its status stays `received`. */
+            test: boolean;
+            total_millimes: components["schemas"]["Money"];
+            /** @description The tracking number of a real order (`TrackingNumber`), or `TEST-` and 8 characters for a test order, which the public tracking does not know. */
+            tracking_number: string;
+        };
+        /** @description XA3 (PRO-07). One order sent by the merchant's own software. The sender is the company, with the verified phone of the person who created the key. There is no quote to ask for first: the server prices the order as `createQuote` does. */
+        PartnerOrderCreate: {
+            /** @description Optional (RV-05, R504). The `retry_fee_millimes` of `announced_fees` the shop expects, as a test key or an earlier order gave it. When it is another amount now, the answer is 422 `quoteChanged` on this field and no order is made. */
+            accepted_retry_fee_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05, R504). The `return_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`. */
+            accepted_return_fee_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05). The price the shop expects. When the order costs another amount, the answer is 422 `quoteChanged` on this field and no order is made. Without it the order takes the price in force, which the answer gives. */
+            accepted_total_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05, R505). The `travel_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`. */
+            accepted_travel_fee_millimes?: components["schemas"]["Money"];
+            content: string;
+            /** @default false */
+            fragile: boolean;
+            parcel_type: components["schemas"]["ParcelTypeCode"];
+            parcels: components["schemas"]["PartnerParcelInput"][];
+            /**
+             * @description `account` needs an approved contract (R104). `cashDelivery` is not offered here, as in the import (R607, provisional).
+             * @enum {string}
+             */
+            payment_mode: "account" | "cashPickup";
+            pickup: {
+                address: string;
+                /** @description The name of an active délégation, in French, Arabic or English (case and accents do not count). */
+                city: string;
+                end_at: components["schemas"]["UtcTimestamp"];
+                /** @default  */
+                landmark: string;
+                start_at: components["schemas"]["UtcTimestamp"];
+            };
+            recipient: {
+                address: string;
+                /** @description The name of an active délégation, as `pickup.city`. */
+                city: string;
+                /** @default  */
+                instructions: string;
+                /** @default  */
+                landmark: string;
+                name: string;
+                phone: components["schemas"]["PhoneE164"];
+            };
+            /**
+             * @description `scheduled` is not offered here, as in the import (provisional).
+             * @enum {string}
+             */
+            service: "express" | "standard";
+        };
+        PartnerOrderList: {
+            items: components["schemas"]["PartnerOrder"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        PartnerParcel: {
+            barcode: string;
+            cod_millimes: components["schemas"]["Money"];
+            index: number;
+            status: components["schemas"]["ParcelStatus"];
+            weight_g: number;
+        };
+        PartnerParcelInput: {
+            /**
+             * @description Cash on delivery of this parcel (PRO-04), 0 when there is none.
+             * @default 0
+             */
+            cod_millimes: components["schemas"]["Money"];
+            weight_g: number;
         };
         PasswordResetRequest: {
             /** Format: password */
@@ -14476,6 +14698,83 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listApiKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyInput"];
+            };
+        };
+        responses: {
+            /** @description The key, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getMyBalance: {
         parameters: {
             query?: never;
@@ -15010,6 +15309,29 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTestOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrder"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -16129,6 +16451,98 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPartnerOrders: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrderList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPartnerOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description The order is created. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPartnerOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

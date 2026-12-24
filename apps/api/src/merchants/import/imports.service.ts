@@ -8,12 +8,12 @@ import type { Upload } from "../../http/multipart.ts";
 import type { Actor } from "../../http/session.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
-import {
-  type AnnouncedFees,
-  type AppliedSurchargeOut,
-  buyerOf,
-  type PricingService,
+import type {
+  AnnouncedFees,
+  AppliedSurchargeOut,
+  PricingService,
 } from "../../pricing/pricing.service.ts";
+import { priceCompanyOrder } from "../company-order.ts";
 import { balanceOf, type CreditFacts } from "../credit.service.ts";
 import { parseCsv } from "./csv.ts";
 import { columnsOf, type LineValue, readLine, zoneIndex } from "./lines.ts";
@@ -381,7 +381,7 @@ export class OrderImportsService {
   }
 
   /** The quote of one line: the body `createOrder` would get for it, and the fees the quote carries. */
-  private async price(
+  private price(
     actor: Actor,
     v: LineValue,
     fields: ImportFields,
@@ -390,48 +390,29 @@ export class OrderImportsService {
     landmark: string,
     surcharges: AppliedSurchargeOut[],
   ): Promise<{ body: OrderCreate; fees: AnnouncedFees }> {
-    const quote = await this.d.pricing.quote(
+    return priceCompanyOrder(
+      this.d.pricing,
+      actor,
+      { companyName: sender.companyName, phone: sender.phone! },
       {
         service: fields.service,
-        parcel_type: fields.parcel_type,
-        parcels: [{ weight_g: v.weightG }],
-        departure: { text: fields.pickup_address, zone_id: fields.pickup_zone_id },
-        arrival: { text: v.address, zone_id: v.zoneId },
-        pickup_start_at: fields.pickup_start_at,
+        parcelType: fields.parcel_type,
+        paymentMode: fields.payment_mode,
+        fragile: false,
+        pickup: { text: fields.pickup_address, landmark, zoneId: fields.pickup_zone_id, slot },
+        recipient: {
+          name: v.name,
+          phone: v.phone,
+          text: v.address,
+          landmark: v.landmark,
+          zoneId: v.zoneId,
+          instructions: v.instructions,
+        },
+        parcels: [{ weightG: v.weightG, codMillimes: v.codMillimes }],
+        content: v.content,
       },
-      buyerOf(actor),
       surcharges,
     );
-    const body: OrderCreate = {
-      quote_id: quote.id,
-      accepted_total_millimes: quote.total_millimes,
-      sender: {
-        name: sender.companyName,
-        phone: sender.phone!,
-        address: { text: fields.pickup_address, landmark },
-        slot,
-      },
-      recipient: {
-        name: v.name,
-        phone: v.phone,
-        address: { text: v.address, landmark: v.landmark },
-        instructions: v.instructions,
-        save: false,
-      },
-      parcel: {
-        type: fields.parcel_type,
-        parcels: [{ weight_g: v.weightG }],
-        content: v.content,
-        fragile: false,
-        packaging: false,
-        ...(v.codMillimes > 0 ? { cod_millimes: [v.codMillimes] } : {}),
-      },
-      service: { code: fields.service },
-      payment_mode: fields.payment_mode,
-      freight_payer_accepted: false,
-      terms_accepted: true,
-    };
-    return { body, fees: quote.announced_fees };
   }
 }
 

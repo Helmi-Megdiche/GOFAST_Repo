@@ -611,8 +611,17 @@ export const ROWS: Row[] = [
   {
     id: "EX13",
     letters: { Commerçant: "M" },
-    operations: [],
-    blockedBy: "L2: merchant API and notifications",
+    // XA3 (PRO-07): the keys and the test orders of the merchant space, then the partner routes, which take an API key only.
+    operations: [
+      read("listApiKeys"),
+      write("createApiKey"),
+      write("revokeApiKey"),
+      read("listTestOrders"),
+      write("createPartnerOrder"),
+      read("listPartnerOrders"),
+      read("getPartnerOrder"),
+    ],
+    missing: { what: "notifications", blockedBy: "L2: signed webhooks of the partner API (XA4)" },
   },
   {
     id: "EX14",
