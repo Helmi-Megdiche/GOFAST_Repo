@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { isLocale } from "@fastgo/i18n";
+import { buildCsp } from "./csp";
 import { routing } from "./i18n/routing";
 
 const handleI18nRouting = createMiddleware(routing);
@@ -9,7 +10,8 @@ const handleI18nRouting = createMiddleware(routing);
 const LOCALE_COOKIE = "NEXT_LOCALE";
 
 /**
- * The language only. The session is decided in the browser (the e2e fakes /v1 and the API is the authority), so nothing here calls the API.
+ * The language and the policy. The session is decided in the browser (the e2e fakes /v1 and the API is the authority), so nothing here calls the API.
+ * Each page also gets its Content-Security-Policy (csp.ts): in the request headers, where Next reads the nonce, and on the answer.
  * "/" goes to the language chosen last (cookie), otherwise to /fr; the page of that language then goes to the landing page of the role.
  */
 export function proxy(request: NextRequest) {
@@ -21,7 +23,14 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(url);
     }
   }
-  return handleI18nRouting(request);
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp({ nonce, production: process.env.NODE_ENV !== "development" });
+  // next-intl passes these request headers on; a value the client sent is overwritten.
+  request.headers.set("x-nonce", nonce);
+  request.headers.set("Content-Security-Policy", csp);
+  const response = handleI18nRouting(request);
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
 export const config = {
