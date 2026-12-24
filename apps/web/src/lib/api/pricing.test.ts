@@ -267,6 +267,13 @@ describe("api pricing: zone check", () => {
     });
   });
 
+  it("checks a pin, and not the délégation next to it", async () => {
+    const { port, calls } = setup(() => json(429, {}));
+    const pin = { x: 10.1, y: 36.8 };
+    await port.checkZone({ text: "", pin, zoneId: ARRIVAL });
+    expect(calls).toEqual([{ method: "POST", path: "/v1/zone-checks", body: { pin } }]);
+  });
+
   it("without a délégation or a pin nothing is asked", async () => {
     const { port, calls } = setup(() => json(200, {}));
     expect(await port.checkZone({ text: "2 rue B", pin: null })).toEqual({ status: "unknown" });
@@ -357,15 +364,22 @@ describe("api pricing: quote", () => {
     expect(answer.quote.expiresAt).toBe(new Date(T0 + 15 * 60_000).toISOString());
   });
 
-  it("sends a pin only when there is one and no délégation, never both", async () => {
+  it("sends the pin and no zone_id when there is one, never both", async () => {
     const { port, calls } = setup(() => json(201, quote));
     const pin = { x: 10.1, y: 36.8 };
-    await port.quote({ ...ask, departure: { ...ask.departure, zoneId: undefined, pin } }, T0);
-    expect(calls[0]?.body).toMatchObject({ departure: { pin } });
-    expect(calls[0]?.body).not.toHaveProperty("arrival.pin");
     await port.quote({ ...ask, departure: { ...ask.departure, pin } }, T0);
-    expect(calls[1]?.body).toMatchObject({ departure: { zone_id: DEPARTURE } });
-    expect(calls[1]?.body).not.toHaveProperty("departure.pin");
+    expect(calls[0]?.body).toMatchObject({ departure: { pin } });
+    expect(calls[0]?.body).not.toHaveProperty("departure.zone_id");
+    expect(calls[0]?.body).not.toHaveProperty("arrival.pin");
+  });
+
+  it("keeps the pins the quote was asked with", async () => {
+    const { port } = setup(() => json(201, quote));
+    const pin = { x: 10.1, y: 36.8 };
+    const answer = await port.quote({ ...ask, departure: { ...ask.departure, pin } }, T0);
+    if (answer.status !== "ok") throw new Error("expected a quote");
+    expect(answer.quote.api?.departurePin).toEqual(pin);
+    expect(answer.quote.api?.arrivalPin).toBeUndefined();
   });
 
   it("names the refused side of each address", async () => {

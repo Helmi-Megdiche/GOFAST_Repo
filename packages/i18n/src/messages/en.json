@@ -995,6 +995,22 @@
         "benArous": "Ben Arous",
         "manouba": "Manouba",
         "tunis": "Tunis"
+      },
+      "map": {
+        "label": "Map: {field}",
+        "help": "Tap the map to place the pin, then drag it to the door. Without a pin, an agent confirms the address with you.",
+        "unavailable": "The map is not available right now. An agent will confirm the address with you.",
+        "placeAtCentre": "Place the pin at the centre of the map",
+        "remove": "Remove the pin",
+        "pin": "Pin: {field}. Arrow keys move it, hold Shift to move faster.",
+        "placed": "Pin placed",
+        "checkPin": "The address changed: check that the pin is still in the right place.",
+        "placedNear": "Pin placed near {street}",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "gestureWindows": "Hold Ctrl and scroll to zoom",
+        "gestureMac": "Hold ⌘ and scroll to zoom",
+        "gestureTouch": "Use two fingers to move the map"
       }
     },
     "sender": {

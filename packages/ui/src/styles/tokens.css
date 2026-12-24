@@ -69,6 +69,11 @@
   /* Placeholder map (fg.css .map) and the Google button (fg.css .gg, Google's own colors). */
   --fg-map: #e8ebef;
   --fg-map-road: #ffffff;
+  /* The street map of the address pin (CMD-02). */
+  --fg-map-water: #c5dcef;
+  --fg-map-park: #d6e6d3;
+  --fg-map-building: #dde1e7;
+  --fg-map-casing: #d2d7de;
   --fg-google: #ffffff;
   --fg-google-hover: #f8f9fa;
   --fg-google-border: #747775;
@@ -108,6 +113,10 @@
   --fg-danger-tint: #2b1d1f;
   --fg-map: #2a313c;
   --fg-map-road: #3b4352;
+  --fg-map-water: #1d3448;
+  --fg-map-park: #22332a;
+  --fg-map-building: #323a47;
+  --fg-map-casing: #20262f;
   --fg-google: #131314;
   --fg-google-hover: #1f1f20;
   --fg-google-border: #8e918f;

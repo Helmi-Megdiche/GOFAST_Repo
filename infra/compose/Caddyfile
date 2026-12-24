@@ -8,6 +8,8 @@
 # FE-09: /stats/matomo.js and /stats/matomo.php -> matomo:80 (/stats removed; the container exists only with compose.analytics.yaml,
 # without it these two paths answer 502). Everything else under /stats is 404: the Matomo admin is never public.
 # Next never sees /v1.
+# CMD-02: /tiles/tunisia.pmtiles -> the street map of the order form, one file read from /srv/tiles (infra/data/tiles/README.md). Without it
+# the answer is 404 and the form works with the délégation alone.
 {
 	# Admin API stays inside the container (the healthcheck uses it); it is never published.
 	admin 127.0.0.1:2019
@@ -154,6 +156,12 @@ Disallow: /
 		reverse_proxy ws:4001 {
 			import upstream
 		}
+	}
+	# Read in small ranges by the browser. Only this name: nothing else in the folder is public.
+	handle /tiles/tunisia.pmtiles {
+		root * /srv
+		header Cache-Control "public, max-age=86400"
+		file_server
 	}
 	handle /stats/matomo.js {
 		uri strip_prefix /stats

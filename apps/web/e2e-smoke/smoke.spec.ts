@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import {
   expect,
   request as playwrightRequest,
@@ -31,6 +32,7 @@ import {
 
 /**
  * GH-183: the website against the real API through Caddy. Nothing is faked: no page.route, no fake API, no mock.
+ * One exception, in SMK-17 only: the stack has no map tile file, so page.route answers it from e2e/fixtures.
  * Every test reads what the API really answered (waitForResponse) and checks the screen shows it. Amounts are read
  * from the API and formatted with the shared helper (formatMillimes of @fastgo/i18n): none is written here (RV-28).
  * Fake data only: phones +216210000xx, the SMS codes wait in core.outbox because the worker is not running.
@@ -49,6 +51,8 @@ import {
  * sign-up attempts and 2 codes (customer and merchant), and 1 sign-in on each of their phones. SMK-14 is a guest with no
  * account: 1 driver application (1 upload token of the 10 per IP per hour, 6 files, 1 sending of the 30 per IP per hour).
  * SMK-15 and SMK-16 are a visitor too: 1 read of the zone outlines, 1 quote and 1 contact request, no account.
+ * SMK-17 is the last test of the file: it uses SMK-02's session (no sign-in, no code), places one order and cancels it,
+ * so what SMK-03 to SMK-13 count in the customer's list is not changed.
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
@@ -1024,4 +1028,119 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
       }
     }
   });
+});
+
+// ── SMK-17 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** The map's tile file, which the stack does not have: the fixture of the api specs, answered with Range as Caddy does. */
+async function serveTiles(page: Page) {
+  const tiles = readFileSync(path.join(process.cwd(), "e2e/fixtures/tunis-centre.pmtiles"));
+  await page.route("**/tiles/tunisia.pmtiles", (route) => {
+    const range = /bytes=(\d+)-(\d+)/.exec(route.request().headers().range ?? "");
+    const from = range ? Number(range[1]) : 0;
+    const to = range ? Math.min(Number(range[2]), tiles.length - 1) : tiles.length - 1;
+    return route.fulfill({
+      status: range ? 206 : 200,
+      body: tiles.subarray(from, to + 1),
+      headers: {
+        "accept-ranges": "bytes",
+        ...(range ? { "content-range": `bytes ${from}-${to}/${tiles.length}` } : {}),
+      },
+    });
+  });
+}
+
+/**
+ * W11 or W12: the street, the délégation, then the pin at the centre of the map, which opened on that délégation's
+ * outline. The centre of the box of Bab Bhar and of La Marsa lies inside each (infra/data/zones). The API checks the pin.
+ */
+async function pinAddress(page: Page, label: string, street: string, zone: string) {
+  await page.getByRole("textbox", { name: label, exact: true }).fill(street);
+  const picked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
+  await page.getByLabel(fr.order.address.delegation).selectOption({ label: zone });
+  expect((await picked).status(), `zone check of ${zone}`).toBe(200);
+  await expect(page.getByTestId("street-map")).toHaveAttribute("data-ready", "");
+  const checked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
+  await page.getByRole("button", { name: fr.order.address.map.placeAtCentre }).click();
+  const check = await checked;
+  expect(check.request().postDataJSON(), "the pin is checked").toHaveProperty("pin");
+  expect(((await check.json()) as { status: string }).status).toBe("in_zone");
+  await expect(page.getByRole("status").filter({ hasText: fr.order.address.inZone })).toBeVisible();
+}
+
+test("SMK-17 CMD-02 R201 R209: an order with two pins under 100 DT is confirmed by the server alone", async ({
+  browser,
+  baseURL,
+}) => {
+  test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");
+  const seed = await seedAccount();
+  const { context, page } = await savedSession(browser, baseURL, SEED_STATE);
+  // The view is read as soon as it is set: no animation before "place at the centre".
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await serveTiles(page);
+
+  await openForm(page, "/fr/commander/expediteur");
+  await pinAddress(page, fr.order.sender.address, "12 rue des Orangers", FROM_ZONE);
+  await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
+  await page
+    .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
+    .fill(typed(seed.phone));
+  const slot = page.getByLabel(fr.order.sender.slot);
+  await expect(slot.locator("option").nth(1)).toBeAttached();
+  await slot.selectOption({ index: (await slot.locator("option").count()) - 1 });
+  await page.getByRole("button", { name: fr.cmd.continue }).click();
+
+  await expect(page).toHaveURL(/\/commander\/destinataire$/);
+  await pinAddress(page, fr.order.recipient.address, "5 avenue de la Liberté", TO_ZONE);
+  await page.getByRole("textbox", { name: fr.order.recipient.name, exact: true }).fill("Amel B.");
+  await page
+    .getByRole("textbox", { name: fr.order.recipient.phone, exact: true })
+    .fill("+216 21 000 091");
+  await page.getByRole("button", { name: fr.cmd.continue }).click();
+
+  await expect(page).toHaveURL(/\/commander\/colis$/);
+  await page.getByRole("radio", { name: new RegExp(fr.order.parcel.types.small.name) }).check();
+  await page.getByRole("textbox", { name: fr.order.parcel.weight, exact: true }).fill("2");
+  await page
+    .getByRole("textbox", { name: fr.order.parcel.content, exact: true })
+    .fill("Documents de test");
+  await page.getByRole("button", { name: fr.cmd.continue }).click();
+
+  await expect(page).toHaveURL(/\/commander\/service$/);
+  await page.getByRole("radio", { name: /Standard/ }).click();
+  await expect(page.getByRole("radio", { name: /Standard/ })).toBeChecked();
+  await page.getByRole("button", { name: fr.order.service.submit }).click();
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  await expect(main(page).getByText(fr.order.address.pinText)).toHaveCount(2);
+  const cash = page.getByRole("radio", {
+    name: new RegExp(fr.order.review.payments.cashPickup.title),
+  });
+  await cash.click();
+  await expect(cash).toBeChecked();
+  await page.getByRole("checkbox", { name: /CGV/ }).check();
+
+  const created = page.waitForResponse(answered("POST", "/v1/orders"));
+  await page.getByRole("button", { name: fr.order.review.submit }).click();
+  const response = await created;
+  expect(response.status(), "the API creates the order").toBe(201);
+  const sent = response.request().postDataJSON() as {
+    sender: { address: Record<string, unknown> };
+    recipient: { address: Record<string, unknown> };
+  };
+  for (const { address } of [sent.sender, sent.recipient]) {
+    expect(address).toHaveProperty("pin");
+    expect(address).not.toHaveProperty("zone_id");
+  }
+  const order = (await response.json()) as Order & { address_unconfirmed: boolean };
+  // R209: a verified customer, under the confirmation cap (100 DT, the seeded setting), both addresses pinned.
+  expect(order.total_millimes).toBeLessThan(100_000);
+  expect(order.status).toBe("confirmed");
+  expect(order.address_unconfirmed).toBe(false);
+
+  // Cleaned up: the order is canceled, free while no driver arrived (R212).
+  const canceled = await page.request.post(`/v1/orders/${order.id}/cancel`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { accepted_fee: "none" },
+  });
+  expect(canceled.status(), "the API cancels").toBe(200);
+  await context.close();
 });

@@ -1,16 +1,53 @@
 import { PRICE_LINES, type LineAmount, type PriceLine, type ServiceCode } from "@fastgo/domain";
 import type { Catalog, QuoteAnswer } from "../data/ports";
 import { MIN_ADDRESS_TEXT, type AddressDraft, type DraftQuote, type OrderDraft } from "./draft";
+import { roundPin, type Pin } from "./map-pin";
+import type { ZoneResult } from "@fastgo/domain";
 import { servicesOffered } from "./steps";
 
 /** GH-158: what W11 to W15 show on the API, from the catalog and the quote. No amount is made here. */
 
 export { MIN_ADDRESS_TEXT };
 
-/** The address as typed next to its délégation: the text never changes the délégation. */
+/** The address as typed next to its délégation or pin: the text never changes either. */
 export function typedAddress(address: AddressDraft, text: string): AddressDraft {
-  const confirmed = address.zoneId != null && text.trim().length >= MIN_ADDRESS_TEXT;
-  return { ...address, text, confirmed, pin: null };
+  const located = address.zoneId != null || address.pin != null;
+  return { ...address, text, confirmed: located && text.trim().length >= MIN_ADDRESS_TEXT };
+}
+
+/** A délégation picked by hand: the pin goes, it may be elsewhere (CMD-02). "" takes it away. */
+export function withDelegation(address: AddressDraft, zoneId: string): AddressDraft {
+  const picked = {
+    ...address,
+    zoneId: zoneId || undefined,
+    zone: null,
+    pin: null,
+    pinText: undefined,
+  };
+  return typedAddress(picked, picked.text);
+}
+
+/** A pin placed, moved or removed: the zone has to be checked again. */
+export function withPin(address: AddressDraft, pin: Pin | null): AddressDraft {
+  const pinText = (pin && address.text.trim()) || undefined;
+  const next = { ...address, pin: pin && roundPin(pin), pinText, zone: null };
+  return typedAddress(next, next.text);
+}
+
+/** A street finished after its pin (none was typed when it was placed) is the pin's street. */
+export function withPinText(address: AddressDraft): AddressDraft {
+  const text = address.text.trim();
+  return address.pin && !address.pinText && text ? { ...address, pinText: text } : address;
+}
+
+/** Another street than the one the pin was placed for: R209 must not trust the pin unseen. */
+export const pinToCheck = (address: AddressDraft): boolean =>
+  address.pin != null && Boolean(address.pinText) && address.pinText !== address.text.trim();
+
+/** The pin decides the délégation (R201): the one the check answered, none out of zone. */
+export function withPinCheck(address: AddressDraft, zone: ZoneResult): AddressDraft {
+  const zoneId = zone.status === "in-zone" ? zone.zone : undefined;
+  return typedAddress({ ...address, zoneId, zone }, address.text);
 }
 
 /** The governorates the catalogs translate; any other shows the API's name. */
@@ -124,7 +161,7 @@ export function withZoneRefusal(draft: OrderDraft, sides: ZoneSides): OrderDraft
   const refused = (address: AddressDraft, reason: ZoneSides["departure"]): AddressDraft => {
     if (reason === "outOfZone") return { ...address, zone: { status: "out-of-zone" } };
     if (reason !== "addressUnconfirmed") return address;
-    return { ...address, zoneId: undefined, zone: null, confirmed: false };
+    return { ...address, zoneId: undefined, pin: null, zone: null, confirmed: false };
   };
   return {
     ...draft,

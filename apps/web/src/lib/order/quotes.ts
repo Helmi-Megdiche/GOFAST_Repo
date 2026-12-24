@@ -27,8 +27,9 @@ export function createQuoteDesk(
   const keyOf = (ask: QuoteAsk) =>
     JSON.stringify([
       priceKey(ask.input),
-      ask.departure.zoneId ?? null,
-      ask.arrival.zoneId ?? null,
+      // CMD-02: a pinned side is asked by its pin, the other by its délégation.
+      ask.departure.pin ?? ask.departure.zoneId ?? null,
+      ask.arrival.pin ?? ask.arrival.zoneId ?? null,
       ask.declaredValueMillimes,
       ask.pickupStartAt,
       ask.promoCode ?? null,

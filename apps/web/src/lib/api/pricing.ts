@@ -38,7 +38,7 @@ function addressInput(address: QuoteAsk["departure"]) {
   return {
     text: address.text,
     landmark: address.landmark,
-    ...(address.zoneId ? { zone_id: address.zoneId } : address.pin ? { pin: address.pin } : {}),
+    ...(address.pin ? { pin: address.pin } : address.zoneId ? { zone_id: address.zoneId } : {}),
   };
 }
 
@@ -81,6 +81,8 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
       declaredValueMillimes: ask.declaredValueMillimes,
       pickupStartAt: ask.pickupStartAt,
       ...(ask.promoCode ? { promoCode: data.promo_code ?? ask.promoCode } : {}),
+      ...(ask.departure.pin ? { departurePin: ask.departure.pin } : {}),
+      ...(ask.arrival.pin ? { arrivalPin: ask.arrival.pin } : {}),
       unpricedLines,
       taxBasis: data.tax_basis,
       announcedFees: {
@@ -193,10 +195,10 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
     },
 
     async checkZone(address) {
-      const body = address.zoneId
-        ? { zone_id: address.zoneId }
-        : address.pin
-          ? { pin: address.pin }
+      const body = address.pin
+        ? { pin: address.pin }
+        : address.zoneId
+          ? { zone_id: address.zoneId }
           : null;
       if (!body) return { status: "unknown" };
       try {

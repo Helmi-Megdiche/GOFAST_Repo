@@ -995,6 +995,22 @@
         "benArous": "Ben Arous",
         "manouba": "La Manouba",
         "tunis": "Tunis"
+      },
+      "map": {
+        "label": "Carte : {field}",
+        "help": "Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous.",
+        "unavailable": "La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous.",
+        "placeAtCentre": "Placer le repère au centre de la carte",
+        "remove": "Retirer le repère",
+        "pin": "Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite.",
+        "placed": "Repère placé",
+        "checkPin": "L'adresse a changé : vérifiez que le repère est toujours au bon endroit.",
+        "placedNear": "Repère placé près de {street}",
+        "zoomIn": "Zoomer",
+        "zoomOut": "Dézoomer",
+        "gestureWindows": "Maintenez Ctrl et faites défiler pour zoomer",
+        "gestureMac": "Maintenez ⌘ et faites défiler pour zoomer",
+        "gestureTouch": "Utilisez deux doigts pour déplacer la carte"
       }
     },
     "sender": {
