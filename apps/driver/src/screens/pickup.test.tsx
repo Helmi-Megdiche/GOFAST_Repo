@@ -1,12 +1,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import type * as PhotoStoreModule from "@/lib/photo-store";
 import { loadQueue } from "@/lib/offline-queue";
 import { resetSenders } from "@/lib/delivery-sender";
+import { missionView } from "@/lib/mission-view";
+import type { DeliveryMemory } from "@/components/delivery-memory";
 import { RealDelivery } from "./real-delivery.test-utils";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,8 +55,8 @@ vi.mock("@/lib/photo", async (importOriginal) => ({
   preparePhoto,
 }));
 
-const { ScanStep } = await import("./scan");
-const { FailForm } = await import("./pickup-failed");
+const { ScanStep, ScanScreen } = await import("./scan");
+const { FailForm, PickupFailedScreen } = await import("./pickup-failed");
 
 const A = "FG-TEST-0001-1";
 const B = "FG-TEST-0001-2";
@@ -434,5 +436,78 @@ describe("scan screen: the delivery is not offered (R304)", () => {
     await scanOne(48_500, { deliveryOffered: false });
     expect(seen.pathname).toBe("/fr/missions/m1/especes");
     expect(loadQueue("d1").finished.m1).toMatchObject({ kind: "pickup", deliveryOffered: false });
+  });
+});
+
+describe("LIV-10 the routes: the kept action changes the mission before its screen has moved on", () => {
+  let seen: { pathname: string; state: unknown };
+  /** As the app's provider: the mission as the server and the queue say, live. */
+  const view = (d: DeliveryMemory) =>
+    missionView(
+      [{ ...(mission as object), kind: "pickup", status: "arrived" } as never],
+      d.items,
+      d.moved,
+    );
+  function Probe() {
+    seen = useLocation();
+    return null;
+  }
+  const open = async (path: string, screen: React.ReactNode) =>
+    act(async () => {
+      root.render(
+        <IntlProvider locale="fr" messages={messages.fr}>
+          <MemoryRouter initialEntries={[`/fr/missions/m1/${path}`]}>
+            <RealDelivery missions={view}>
+              <Routes>
+                <Route path={`/:locale/missions/:id/${path}`} element={screen} />
+                <Route path="*" element={null} />
+              </Routes>
+              <Probe />
+            </RealDelivery>
+          </MemoryRouter>
+        </IntlProvider>,
+      );
+    });
+  const scanAll = async () => {
+    await open("scan", <ScanScreen />);
+    await manual(A);
+    await manual(B);
+    await click(button(t.scan.confirm));
+    await settle();
+  };
+
+  it("LIV-05 a kept pickup ends on the list with its line, not on the mission", async () => {
+    port.pickedUp.mockResolvedValue({ ok: false, reason: "offline", serverNow: NOW });
+    await scanAll();
+    expect(seen).toMatchObject({
+      pathname: "/fr/missions",
+      state: { notice: "pickedUpKept" },
+    });
+  });
+
+  it("R304 a pickup whose delivery is not offered ends on the line to keep the parcels", async () => {
+    port.pickedUp.mockResolvedValue({ ...answered, deliveryOffered: false });
+    await scanAll();
+    expect(seen).toMatchObject({
+      pathname: "/fr/missions",
+      state: { notice: "pickedUpKeep" },
+    });
+  });
+
+  it("R502 a kept failed pickup ends on the list with its line, not on the mission", async () => {
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+    await open("collecte-impossible", <PickupFailedScreen />);
+    await click(host.querySelectorAll("input[type=radio]")[0]);
+    await act(async () => {
+      const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
+      Object.defineProperty(input, "files", { value: [new File(["x"], "a.jpg")] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(t.pickupFail.send));
+    await settle();
+    expect(seen).toMatchObject({
+      pathname: "/fr/missions",
+      state: { notice: "pickupFailedKept" },
+    });
   });
 });

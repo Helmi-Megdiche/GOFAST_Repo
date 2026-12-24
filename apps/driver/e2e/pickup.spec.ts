@@ -252,6 +252,7 @@ for (const locale of LOCALES) {
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/p1/especes$`));
       await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.pickup.keptNotice)).toBeVisible();
       // The mission is over for the driver: it left the list, the server does not know yet.
       await expect(page.locator('a[href$="/missions/p1"]')).toHaveCount(0);
       expect((await queued(page)).items).toEqual(["arrival", "pickup", "cash"]);

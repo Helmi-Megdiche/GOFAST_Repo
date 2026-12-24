@@ -69,9 +69,12 @@ export function useArrive(mission: Mission) {
   const left = useLeft();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
+  /** Another tab holds the arrival and this one does not show it (its storage cannot be written). */
+  const [elsewhere, setElsewhere] = useState(false);
   async function arrive() {
     setBusy(true);
     setRefusal(null);
+    setElsewhere(false);
     const signal = left();
     const out = await delivery.submit(
       {
@@ -86,8 +89,12 @@ export function useArrive(mission: Mission) {
     setBusy(false);
     // An arrival has no photo and no code: a refusal is one of the mission's.
     if (out.kind === "refused") setRefusal(out.reason as MissionRefusal);
+    setElsewhere(out.kind === "waiting");
   }
-  return { busy, refusal, arrive: () => void arrive() };
+  const kept =
+    (elsewhere && mission.status === "accepted") ||
+    delivery.items.some((i) => i.kind === "arrival" && i.missionId === mission.id);
+  return { busy, refusal, kept, arrive: () => void arrive() };
 }
 
 /** LIV-10: what waits to be sent for the mission, and the button that sends it again. */
@@ -145,7 +152,11 @@ export function MoveProblems({ missionId }: { missionId: string }) {
   return delivery.problems
     .filter((p) => p.missionId === missionId && p.parcelId.startsWith("#"))
     .map((entry) => (
-      <Alert key={entry.parcelId} tone="error" className="text-start">
+      <Alert
+        key={entry.parcelId}
+        tone={entry.problem.kind === "notice" ? "warning" : "error"}
+        className="text-start"
+      >
         <MoveProblem entry={entry} />
       </Alert>
     ));

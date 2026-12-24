@@ -100,6 +100,37 @@ describe("mission details (LIV-10)", () => {
     });
   });
 
+  it.each([
+    ["pickup", PickupDetail],
+    ["delivery", DeliveryDetail],
+  ])(
+    "LIV-10 'arrived' already waits in another tab: the %s screen says it is kept",
+    async (_n, Detail) => {
+      delivery.submit.mockResolvedValue({ kind: "waiting", parcelIds: [] });
+      await mount(<Detail mission={mission("accepted")} />);
+      expect(host.textContent).not.toContain(t.offline.arrivalKept);
+      await act(async () => button(t.pickup.arrive).click());
+      expect(host.textContent).toContain(t.offline.arrivalKept);
+    },
+  );
+
+  it("R304 LIV-10 what to read about a pickup is a warning, a refused one an error", async () => {
+    const entry = (problem: object) => ({
+      missionId: "m1",
+      parcelId: "#pickup",
+      trackingCode: "FG-X",
+      action: "pickup",
+      problem,
+    });
+    delivery.problems = [entry({ kind: "notice", reason: "deliveryNotOffered" })];
+    await mount(<PickupDetail mission={mission("arrived")} />);
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    expect(host.textContent).toContain(t.pickup.keepNotice);
+    delivery.problems = [entry({ kind: "refusal", reason: "illegalMove" })];
+    await mount(<PickupDetail mission={mission("arrived")} />);
+    expect(host.querySelector("[role=alert]")).not.toBeNull();
+  });
+
   it("T18 LIV-10 a failed delivery that waits is badged, counted in the waiting box, and not handed over", async () => {
     delivery.parcelState.mockReturnValue("pendingFailure");
     delivery.pendingFailureCount.mockReturnValue(1);

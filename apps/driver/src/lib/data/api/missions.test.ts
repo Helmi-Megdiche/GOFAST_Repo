@@ -389,9 +389,9 @@ describe("LIV-06 POST /v1/missions/{id}/events (arrived)", () => {
     [
       "400 on another field",
       400,
-      // LIV-10: final. Kept, it would hold everything behind it for ever.
+      // LIV-10: kept, not final: a refusal would take the proofs behind it.
       errorBody("VALIDATION_FAILED", [{ name: "type", reason: "x" }]),
-      "invalidRequest",
+      "unavailable",
     ],
     ["409 event_id/eventReused", 409, conflict("event_id", "eventReused"), "eventReused"],
     ["409 status/illegalMove", 409, conflict("status", "illegalMove"), "illegalMove"],

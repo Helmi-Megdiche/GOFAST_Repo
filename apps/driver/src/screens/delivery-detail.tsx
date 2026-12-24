@@ -28,7 +28,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const navigate = useNavigate();
   const to = useTranslations("driverApp.offline");
   const { delivery } = useMissions();
-  const { busy, refusal, arrive } = useArrive(mission);
+  const { busy, refusal, kept: arrivalKept, arrive } = useArrive(mission);
   const tc = useTranslations("driverApp.chat");
   const chat = useChats().view(mission.id).chat;
   const stop = mission.delivery;
@@ -37,9 +37,6 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const finished = delivery.finished(mission.id);
   const waiting = delivery.pendingFor(mission.id);
   const failures = delivery.pendingFailureCount(mission.id);
-  const arrivalKept = delivery.items.some(
-    (i) => i.missionId === mission.id && i.kind === "arrival",
-  );
   const states = mission.items.map((i) => parcelStateOf(delivery, mission.id, i));
   const todo = states.filter((s) => s === "inTransit").length;
 

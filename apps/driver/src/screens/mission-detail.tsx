@@ -25,7 +25,7 @@ export function PickupDetail({ mission }: { mission: Mission }) {
   const base = useBase();
   const to = useTranslations("driverApp.offline");
   const { delivery } = useMissions();
-  const { busy, refusal, arrive } = useArrive(mission);
+  const { busy, refusal, kept: arrivalKept, arrive } = useArrive(mission);
   const stop = mission.pickup;
   const arrived = mission.status === "arrived";
   // LIV-10: the pickup or its failure waits to be sent (or was just answered): no step is left to the driver but the cash.
@@ -33,7 +33,7 @@ export function PickupDetail({ mission }: { mission: Mission }) {
   const cashDue = delivery.cashDue.some((c) => c.missionId === mission.id);
   const kept = delivery.items.filter((i) => i.missionId === mission.id);
   const waiting = [
-    ...(kept.some((i) => i.kind === "arrival") ? [to("arrivalKept")] : []),
+    ...(arrivalKept ? [to("arrivalKept")] : []),
     ...(kept.some((i) => i.kind === "pickup") ? [to("pickupKept")] : []),
     ...(kept.some((i) => i.kind === "pickupFailure") ? [to("pickupFailureKept")] : []),
   ];

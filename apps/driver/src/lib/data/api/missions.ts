@@ -336,7 +336,8 @@ export function createApiMissions(
       postEvent(
         missionId,
         { event_id: event.eventId, occurred_at: event.occurredAt, type: "arrived" },
-        "invalidRequest",
+        // Kept, not final: a refusal would take the proofs that wait behind it.
+        "unavailable",
         "offline",
       ),
 

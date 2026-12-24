@@ -313,6 +313,8 @@ export class DeliverySender {
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
   private tries = new Map<string, number>();
+  /** The events dated again with the server's time, until their next answer (`dateAgain`). */
+  private redated = new Set<string>();
   /** By mission, when it was last tried (a counter: two tries can share a millisecond). */
   private lastTried = new Map<string, number>();
   private turn = 0;
@@ -817,8 +819,14 @@ export class DeliverySender {
     if (!result.ok && (result.reason === "offline" || result.reason === "unavailable"))
       return result.reason;
     const id = itemId(item);
+    const again =
+      !result.ok && result.reason === "invalidTime" ? this.dateAgain(item, result.serverNow) : null;
+    if (again !== null) return again;
+    this.redated.delete(id);
     this.tries.delete(id);
-    if (!result.ok) {
+    // The id is ours alone: the server took this event with the time another tab gave it (`dateAgain`, a row that could not be written).
+    const taken = !result.ok && result.reason === "eventReused";
+    if (!result.ok && !taken) {
       this.refused(
         item,
         { stage: "refusal", reason: result.reason },
@@ -828,7 +836,7 @@ export class DeliverySender {
     }
     const waiter = this.waiters.get(id);
     const attached = this.attached(id);
-    const offered = result.deliveryOffered;
+    const offered = result.ok ? result.deliveryOffered : undefined;
     const slot = tryKey(item.missionId, parcelsOf(item)[0] as string);
     let due = false;
     this.remove(item, (s) => {
@@ -860,11 +868,55 @@ export class DeliverySender {
     });
     this.settle(id, {
       kind: "done",
-      missionStatus: result.mission.status,
+      missionStatus: result.ok
+        ? result.mission.status
+        : item.kind === "arrival"
+          ? "arrived"
+          : "finished",
       due,
       ...(offered === false ? { deliveryOffered: false as const } : {}),
     });
     this.changed();
+    return "next";
+  }
+
+  /**
+   * An event refused only for its time: the phone's clock was wrong at the press (before the acceptance, or over 5 minutes ahead). Final,
+   * it would take the proofs, the photos and the cash behind it. The server wrote nothing, so the same event id leaves again at once with
+   * another time. PROVISIONAL (lead; the cahier is silent): an arrival takes the press of what follows it when that is later and past (a
+   * proof dated before its arrival is refused), everything else the server's time. Refused again with the server's time: that time was not
+   * known yet, the event stays for the next try. Null: an arrival dated before the acceptance with nothing behind it is refused and the
+   * driver presses again; dated now, it would have the next proofs of the slow clock refused.
+   */
+  private dateAgain(
+    item: QueuedArrival | QueuedPickup | QueuedPickupFailure,
+    serverNow: string,
+  ): Sent | null {
+    const id = itemId(item);
+    if (this.redated.delete(id)) return "unavailable";
+    // What the other tab added during the request counts too.
+    this.sync();
+    const next = chainOf([...this.state.items, ...this.foreign], item.missionId).find(
+      (i): i is Action => i.kind !== "cash" && itemId(i) !== id,
+    );
+    const [pressed, now] = [Date.parse(pressedAt(item)), Date.parse(serverNow)];
+    let occurredAt = serverNow;
+    if (item.kind === "arrival" && next === undefined && pressed <= now) return null;
+    if (item.kind === "arrival" && next !== undefined) {
+      const follows = Date.parse(pressedAt(next));
+      if (follows > pressed && follows <= now) occurredAt = pressedAt(next);
+    }
+    if (occurredAt === serverNow) this.redated.add(id);
+    this.update((s) => ({
+      ...s,
+      items: s.items.map((i) => {
+        if (itemId(i) !== id) return i;
+        if (i.kind === "arrival") return { ...i, event: { ...i.event, occurredAt } };
+        if (i.kind === "pickup") return { ...i, event: { ...i.event, occurredAt } };
+        if (i.kind === "pickupFailure") return { ...i, failure: { ...i.failure, occurredAt } };
+        return i;
+      }),
+    }));
     return "next";
   }
 

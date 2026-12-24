@@ -74,11 +74,16 @@ export function CashEntryScreen() {
     };
   }, [id]);
 
+  /** Where the flow goes on. LIV-10: a pickup that still waits on the phone says so, not "recorded". */
+  const after = (kind: "pickup" | "delivery") =>
+    delivery.items.some((i) => i.kind === "pickup" && i.missionId === id)
+      ? { ...afterCash(locale, id, kind), state: { notice: "pickedUpKept" } }
+      : afterCash(locale, id, kind, done?.deliveryOffered);
+
   if (done === null || expected === null || done.cashEntered) {
     // Nothing to enter (a reload keeps the finished delivery, so this is another visit): where the flow goes on.
     if (done === null && duty === null) return null;
-    const kind = done?.kind ?? "delivery";
-    const next = afterCash(locale, id, kind, done?.deliveryOffered);
+    const next = after(done?.kind ?? "delivery");
     return done === null ? (
       <Navigate to={`/${locale}/missions`} replace />
     ) : (
@@ -103,13 +108,8 @@ export function CashEntryScreen() {
       ...(why === undefined ? {} : { reason: why }),
       ...(why_note === undefined ? {} : { reasonNote: why_note }),
     });
-    const next = afterCash(locale, id, done.kind, done.deliveryOffered);
-    // LIV-10: the pickup itself still waits on the phone.
-    const kept = delivery.items.some((i) => i.kind === "pickup" && i.missionId === id);
-    void navigate(next.to, {
-      replace: true,
-      state: kept ? { notice: "pickedUpKept" } : next.state,
-    });
+    const next = after(done.kind);
+    void navigate(next.to, { replace: true, state: next.state });
   }
 
   function submitDifferent(event: FormEvent) {
