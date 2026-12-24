@@ -30,11 +30,12 @@ const CHIP_KINDS = {
   contrats: ["contract"],
   vehicules: ["vehicle_document"],
   justificatifs: ["expense_receipt"],
+  rh: ["staff_document"],
   autres: ["order_document", "customer_document", "driver_document"],
 } as const satisfies Record<string, readonly DocumentKind[]>;
 export type DocumentChip = "all" | keyof typeof CHIP_KINDS;
-/** `vehicle`: the documents of one vehicle only (GES-03), from its page. */
-export type DocumentFilters = { view: DocumentChip; q: string; vehicle?: string };
+/** `vehicle`, `staff`: the documents of one vehicle (GES-03) or of one HR file (GES-06) only, from its page. */
+export type DocumentFilters = { view: DocumentChip; q: string; vehicle?: string; staff?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const DOCUMENT_SEARCH_MAX = 100;
 
@@ -53,9 +54,13 @@ export const chipsFor = (role: ShellRole): DocumentChip[] => [
 export function parseDocumentFilters(params: URLSearchParams, role: ShellRole): DocumentFilters {
   const view = params.get("vue");
   const vehicle = params.get("vehicule");
+  const staff = params.get("personne");
   return {
     ...(vehicle && UUID.test(vehicle) && readableKinds(role).includes("vehicle_document")
       ? { vehicle }
+      : {}),
+    ...(staff && UUID.test(staff) && readableKinds(role).includes("staff_document")
+      ? { staff }
       : {}),
     view: chipsFor(role).find((v) => v === view) ?? "all",
     q: (params.get("q") ?? "").trim().slice(0, DOCUMENT_SEARCH_MAX),
@@ -67,6 +72,7 @@ export function documentFiltersToSearch(f: DocumentFilters): string {
   if (f.view !== "all") search.set("vue", f.view);
   if (f.q) search.set("q", f.q);
   if (f.vehicle) search.set("vehicule", f.vehicle);
+  if (f.staff) search.set("personne", f.staff);
   return search.toString();
 }
 
@@ -95,6 +101,10 @@ export function documentQuery(
     query.link_type = "vehicle";
     query.link_id = f.vehicle;
   }
+  if (f.staff) {
+    query.link_type = "staff";
+    query.link_id = f.staff;
+  }
   if (f.q) {
     query.q = f.q;
     const kinds = matchKinds(f.q, role, label);
@@ -112,9 +122,11 @@ export const iconOfDocument = (kind: DocumentKind): IconName =>
       ? "doc"
       : kind === "vehicle_document"
         ? "shield"
-        : kind === "expense_receipt"
-          ? "rcpt"
-          : "file";
+        : kind === "staff_document"
+          ? "users"
+          : kind === "expense_receipt"
+            ? "rcpt"
+            : "file";
 
 /**
  * The warning starts this many days before the expiry date. Provisional, unsourced (RV-07): the cahier gives no value for a library
@@ -150,11 +162,13 @@ export function retentionOf(
   return { kind: doc.kind === "contract" ? "contract" : "unset" };
 }
 
-/** "Lié à": the page of the order, the customer, the driver, the vehicle or the expenses, or null when the role may not open it. */
+/** "Lié à": the page of the order, the customer, the driver, the vehicle, the expenses or the HR file, or null when the role may not open it. */
 export function linkPath(
   role: ShellRole,
   link: Pick<Document["link"], "type" | "id">,
 ): string | null {
+  // GES-06: an HR file, for those who read HR (DR36).
+  if (link.type === "staff") return canOpen(role, "rh") ? `/rh/${link.id}` : null;
   if (role === "hr") return null;
   // GES-07: an expense has no page of its own: the Dépenses tab, for those who read the expenses.
   if (link.type === "expense")

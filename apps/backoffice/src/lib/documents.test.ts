@@ -31,8 +31,8 @@ describe("chips: only those that hold a kind the role reads", () => {
       "autres",
     ]);
   });
-  it("hr reads driver documents only", () => {
-    expect(chipsFor("hr")).toEqual(["all", "autres"]);
+  it("DR36 hr reads HR and driver documents only", () => {
+    expect(chipsFor("hr")).toEqual(["all", "rh", "autres"]);
   });
   it("agent reads proofs, order and customer documents", () => {
     expect(chipsFor("agent")).toEqual(["all", "preuves", "autres"]);
@@ -71,6 +71,7 @@ const LABELS = {
   driver_document: "Document livreur",
   vehicle_document: "Document véhicule",
   expense_receipt: "Justificatif de dépense",
+  staff_document: "Document RH",
 } as const;
 const label = (kind: keyof typeof LABELS) => LABELS[kind];
 
@@ -255,5 +256,40 @@ describe("GES-07: the receipt of an expense", () => {
     expect(linkPath("logistics", { type: "expense", id: "x" })).toBe("/flotte?vue=depenses");
     expect(linkPath("agent", { type: "expense", id: "x" })).toBeNull();
     expect(linkPath("hr", { type: "expense", id: "x" })).toBeNull();
+  });
+});
+
+describe("GES-06 DR36: the documents of one HR file", () => {
+  const id = "0b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01";
+  it("GES-06 reads `personne` from the address for a role that reads HR documents, and asks the API for that link", () => {
+    for (const role of ["hr", "management"] as const) {
+      const filters = parseDocumentFilters(new URLSearchParams(`vue=rh&personne=${id}`), role);
+      expect(filters).toEqual({ view: "rh", q: "", staff: id });
+      expect(documentQuery(filters, role, label)).toEqual({
+        kind: ["staff_document"],
+        link_type: "staff",
+        link_id: id,
+      });
+      expect(documentFiltersToSearch(filters)).toBe(`vue=rh&personne=${id}`);
+    }
+  });
+  it("DR36 ignores it for admin and operations, and anything that is not an id", () => {
+    for (const role of ["admin", "operations"] as const)
+      expect(parseDocumentFilters(new URLSearchParams(`personne=${id}`), role)).toEqual({
+        view: "all",
+        q: "",
+      });
+    expect(parseDocumentFilters(new URLSearchParams("personne=Nadia"), "hr")).toEqual({
+      view: "all",
+      q: "",
+    });
+  });
+  it("DR36 a person's name opens the file for Direction and RH only", () => {
+    const link = { type: "staff", id } as const;
+    expect(linkPath("hr", link)).toBe(`/rh/${id}`);
+    expect(linkPath("management", link)).toBe(`/rh/${id}`);
+    expect(linkPath("admin", link)).toBeNull();
+    expect(iconOfDocument("staff_document")).toBe("users");
+    expect(linkSetOf("staff_document")).toBe("staff");
   });
 });

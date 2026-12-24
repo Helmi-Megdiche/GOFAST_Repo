@@ -296,3 +296,43 @@ it("CMD-10 the days of a promo code are calendar dates", () => {
   expect(valueOf("ends_on", "2027-01-31")).toEqual({ kind: "date", on: "2027-01-31" });
   expect(valueOf("code", "2026-12-24")).toEqual({ kind: "text", text: "2026-12-24" });
 });
+
+describe("GES-06 DR36 HR in the log", () => {
+  const catalog = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
+        "utf8",
+      ),
+    ).backoffice.audit;
+  it("GES-06: its actions, entity, fields and setting have a name", () => {
+    const actions = [
+      "staffFile.read",
+      "staffFile.created",
+      "staffFile.changed",
+      "staffLeaves.read",
+      "staffLeave.added",
+      "staffLeave.decided",
+      "staffShifts.read",
+      "staffHours.read",
+      "staffShift.added",
+      "staffShift.ended",
+      "staffShift.removed",
+    ];
+    for (const action of actions) expect(ACTION_KEYS[action]).toBe(action.replace(".", "_"));
+    expect(ENTITY_KEYS.staffFile).toBe("staffFile");
+    const fields = ["full_name", "account_id", "job", "status", "hired_on", "left_on"].concat([
+      "staff_file_id",
+      "from",
+      "to",
+      "leave_id",
+      "shift_id",
+    ]);
+    for (const locale of ["fr", "en", "ar"]) {
+      for (const field of fields)
+        expect(catalog(locale).fields[field], `${locale} ${field}`).toBeTruthy();
+      expect(catalog(locale).settings.document_staff_months, locale).toBeTruthy();
+    }
+    expect(valueOf("from", "2026-12-01")).toEqual({ kind: "date", on: "2026-12-01" });
+  });
+});

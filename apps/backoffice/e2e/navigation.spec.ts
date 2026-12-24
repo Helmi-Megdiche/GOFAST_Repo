@@ -47,12 +47,12 @@ test("the admin is not a superuser: 'no access' on /fr/caisses and /fr/reglement
   await expect(links(page)).toHaveCount(22);
 });
 
-test("each role sees exactly its items in the sidebar (17, 20, 11, 13, 9, 12, 1, 22)", async ({
+test("each role sees exactly its items in the sidebar (18, 20, 11, 13, 9, 12, 1, 22)", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me("management") });
   for (const [role, count] of [
-    ["management", 17],
+    ["management", 18],
     ["operations", 20],
     ["agent", 11],
     ["logistics", 13],
