@@ -20,7 +20,12 @@ public class PushService extends FirebaseMessagingService {
 
     @Override
     public void onUnregistered(@NonNull String installationId) {
-        PushPlugin.prefs(this).edit().putBoolean("asked", false).commit();
+        synchronized (PushPlugin.LOCK) {
+            // Turned on again meanwhile: the next sign-out still has something to undo.
+            if (!PushPlugin.prefs(this).getBoolean("on", false)) {
+                PushPlugin.prefs(this).edit().putBoolean("asked", false).commit();
+            }
+        }
     }
 
     @Override

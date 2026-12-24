@@ -8,13 +8,22 @@ type State = Awaited<ReturnType<PushPlugin["state"]>>;
 function fake(over: Partial<State> = {}) {
   const state: State = { available: true, permission: "granted", on: false, ...over };
   const server: string[] = [];
+  const phone: { id: string | null } = { id: null };
   const plugin = {
     state: vi.fn(async () => ({ ...state })),
+    // As PushPlugin.java: nothing shows before `confirm`, and `disable` forgets the id.
     enable: vi.fn<PushPlugin["enable"]>(async () => {
-      state.on = true;
+      phone.id = "fid-1";
       return { token: "fid-1" };
     }),
-    disable: vi.fn(async () => void (state.on = false)),
+    confirm: vi.fn<PushPlugin["confirm"]>(async ({ token }) => {
+      if (token === phone.id) state.on = true;
+      return { on: token === phone.id };
+    }),
+    disable: vi.fn(async () => {
+      phone.id = null;
+      state.on = false;
+    }),
     opened: vi.fn(async () => ({})),
     addListener: vi.fn(async () => ({ remove: async () => {} })),
   } satisfies PushPlugin;
@@ -23,7 +32,7 @@ function fake(over: Partial<State> = {}) {
     register: vi.fn<PushDeviceApi["register"]>(async (t) => void server.push(t)),
     remove: vi.fn<PushDeviceApi["remove"]>(async (t) => void server.splice(server.indexOf(t), 1)),
   } satisfies PushDeviceApi;
-  return { state, server, plugin, api, push: createAppPush({ plugin, api: () => api }) };
+  return { state, server, phone, plugin, api, push: createAppPush({ plugin, api: () => api }) };
 }
 function held<T>() {
   let resolve!: (value: T) => void;
@@ -71,11 +80,7 @@ describe("APP-04 the app's notifications", () => {
   it("APP-04 a token that arrives after a sign-out leaves it off and is not sent", async () => {
     const f = fake();
     const token = held<{ token: string }>();
-    f.plugin.enable.mockImplementation(async () => {
-      const got = await token.promise;
-      f.state.on = true;
-      return got;
-    });
+    f.plugin.enable.mockImplementation(() => token.promise);
     const turning = f.push.turnOn("n");
     await f.push.end();
     token.resolve({ token: "fid-late" });
@@ -92,12 +97,47 @@ describe("APP-04 the app's notifications", () => {
       const running = act(f.push);
       await vi.waitFor(() => expect(f.api.register).toHaveBeenCalled());
       await f.push.end();
-      // The phone's side turned on again meanwhile would show: the late answer must undo it.
-      f.state.on = true;
+      // Even if the phone still knew the id.
+      f.phone.id = "fid-1";
       answer.resolve();
       await running;
       expect(f.state.on).toBe(false);
     }
+  });
+
+  it("APP-04 a session that ends while the start reads the phone's state stays off", async () => {
+    const f = fake({ on: true });
+    const state = held<State>();
+    f.plugin.state.mockImplementation(() => state.promise);
+    const starting = f.push.start(true, "n");
+    await f.push.end();
+    state.resolve({ available: true, permission: "granted", on: true });
+    await starting;
+    expect(f.plugin.enable).not.toHaveBeenCalled();
+    expect(f.state.on).toBe(false);
+  });
+
+  it("APP-04 shows nothing until the server holds the token for this person", async () => {
+    const f = fake();
+    const answer = held<void>();
+    f.api.register.mockImplementation(() => answer.promise);
+    const turning = f.push.turnOn("n");
+    await vi.waitFor(() => expect(f.api.register).toHaveBeenCalled());
+    expect(f.state.on).toBe(false);
+    answer.resolve();
+    expect(await turning).toBe("on");
+    expect(f.state.on).toBe(true);
+  });
+
+  it("APP-04 a second turn on replaces the first, which turns nothing off", async () => {
+    const f = fake();
+    let reject!: (cause: Error) => void;
+    f.plugin.enable.mockImplementationOnce(() => new Promise((_, no) => (reject = no)));
+    const first = f.push.turnOn("n");
+    const second = f.push.turnOn("n");
+    reject(new Error("replaced"));
+    expect([await first, await second]).toEqual(["idle", "on"]);
+    expect(f.state.on).toBe(true);
   });
 
   it("APP-04 at start sends the token again only for a signed-in person who has it on", async () => {

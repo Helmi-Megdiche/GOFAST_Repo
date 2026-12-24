@@ -13,8 +13,10 @@ export type PushPlugin = {
     permission: "granted" | "denied" | "prompt";
     on: boolean;
   }>;
-  /** Rejects with the code `DENIED` when the person refuses. */
+  /** Registers the phone and shows nothing yet. Rejects with the code `DENIED` when the person refuses. */
   enable(options: { channelName: string }): Promise<{ token: string }>;
+  /** The server holds this token for the person: show from now on. False when it was turned off or replaced meanwhile. */
+  confirm(options: { token: string }): Promise<{ on: boolean }>;
   disable(): Promise<void>;
   /** The path of the tapped notification, once. */
   opened(): Promise<{ path?: string }>;
@@ -31,31 +33,37 @@ export function createAppPush({
   plugin: PushPlugin | null;
   api: () => PushDeviceApi;
 }) {
-  // Moves when a session ends or the person turns it off: an answer from before it is dropped.
-  let generation = 0;
+  // Moves when a session ends, the person turns it off, or a newer registration starts: what an older one still answers is
+  // dropped. Nothing has to be undone then: the phone shows nothing before `confirm`.
+  let turn = 0;
   let token: string | null = null;
 
   const off = async () => {
     await plugin?.disable().catch(() => {});
   };
 
-  async function register(channelName: string): Promise<PushView | "failed"> {
+  /** The server takes the token before the phone shows anything: on a shared phone it may still hold it for the last person. */
+  async function register(
+    plugin: PushPlugin,
+    channelName: string,
+    mine: number,
+  ): Promise<"on" | "late"> {
+    const got = await plugin.enable({ channelName });
+    if (mine !== turn) return "late";
+    token = got.token;
+    await api().register(got.token);
+    if (mine !== turn) return "late";
+    if (!(await plugin.confirm({ token: got.token })).on) throw new Error("not registered");
+    return mine === turn ? "on" : "late";
+  }
+
+  async function turnOn(channelName: string): Promise<PushView | "failed"> {
     if (!plugin) return "unavailable";
-    const asked = generation;
-    const late = () => asked !== generation;
-    // The token may arrive after the end of the session: the phone's side is turned off again.
-    const dropped = async () => {
-      await off();
-      return "idle" as const;
-    };
+    const mine = ++turn;
     try {
-      const got = await plugin.enable({ channelName });
-      if (late()) return await dropped();
-      token = got.token;
-      await api().register(got.token);
-      return late() ? await dropped() : "on";
+      return (await register(plugin, channelName, mine)) === "on" ? "on" : "idle";
     } catch (error) {
-      if (late()) return await dropped();
+      if (mine !== turn) return "idle";
       if ((error as { code?: string }).code === "DENIED") return "blocked";
       await off();
       return "failed";
@@ -64,14 +72,14 @@ export function createAppPush({
 
   /** At every end of a session: no request, there is no session left to make it with. */
   async function end(): Promise<void> {
-    generation += 1;
+    turn += 1;
     token = null;
     await off();
   }
 
   return {
     end,
-    turnOn: register,
+    turnOn,
 
     /** Throws when the server cannot say whether its push is on. */
     async read(): Promise<PushView> {
@@ -95,18 +103,13 @@ export function createAppPush({
     async start(signedIn: boolean, channelName: string): Promise<void> {
       if (!plugin) return;
       if (!signedIn) return end();
+      // Before the first await: a session that ends meanwhile, or a tap on the switch, stops this.
+      const mine = turn;
       const phone = await plugin.state().catch(() => null);
+      if (mine !== turn) return;
       if (!phone?.available || !phone.on || phone.permission !== "granted") return;
-      const asked = generation;
-      try {
-        const got = await plugin.enable({ channelName });
-        if (asked !== generation) return await off();
-        token = got.token;
-        await api().register(got.token);
-        if (asked !== generation) await off();
-      } catch {
-        // The next start tries again; what the server already holds stays.
-      }
+      // The next start tries again; what the server already holds stays.
+      await register(plugin, channelName, ++turn).catch(() => {});
     },
   };
 }

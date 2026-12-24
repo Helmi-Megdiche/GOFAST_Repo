@@ -158,6 +158,24 @@ public class PushPlugin extends Plugin {
         }
     }
 
+    /** Turned on only here, after the server took the token; not when disable() forgot that id meanwhile. */
+    @PluginMethod
+    public void confirm(PluginCall call) {
+        String token = call.getString("token");
+        boolean on;
+        synchronized (LOCK) {
+            SharedPreferences prefs = prefs(getContext());
+            on = token != null && token.equals(prefs.getString("id", null));
+            if (on) {
+                // `asked` again: a late onUnregistered may have cleared it.
+                prefs.edit().putBoolean("on", true).putBoolean("asked", true).commit();
+            }
+        }
+        JSObject answer = new JSObject();
+        answer.put("on", on);
+        call.resolve(answer);
+    }
+
     /** Under LOCK. Answers the waiting enable(), if there is one. */
     private void finish(String id) {
         PluginCall call = waiting;
@@ -170,7 +188,6 @@ public class PushPlugin extends Plugin {
             call.reject("the registration failed");
             return;
         }
-        prefs(getContext()).edit().putBoolean("on", true).commit();
         JSObject answer = new JSObject();
         answer.put("token", id);
         call.resolve(answer);

@@ -132,6 +132,7 @@ const ICON: Record<NewsStatus, IconName> = {
   partially_delivered: "check",
   pickup_failed: "warn",
   returned: "x",
+  lost: "warn",
   canceled: "x",
 };
 
@@ -163,6 +164,7 @@ function News({ session }: { session: Session }) {
     partially_delivered: words("apiPush.partiallyDelivered.title"),
     pickup_failed: t("pickupFailed"),
     returned: t("returned"),
+    lost: words("orders.status.lost"),
     canceled: t("canceled"),
   };
 

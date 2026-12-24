@@ -13,6 +13,7 @@ const NEWS_STATUSES = [
   "partially_delivered",
   "pickup_failed",
   "returned",
+  "lost",
   "canceled",
 ] as const satisfies readonly OrderStatus[];
 export type NewsStatus = (typeof NEWS_STATUSES)[number];
