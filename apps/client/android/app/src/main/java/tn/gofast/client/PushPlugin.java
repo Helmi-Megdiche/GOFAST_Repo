@@ -204,7 +204,8 @@ public class PushPlugin extends Plugin {
 
     static void registered(Context context, String id) {
         synchronized (LOCK) {
-            prefs(context).edit().putString("id", id).commit();
+            // `asked` again: a late onUnregistered of an earlier disable() may have cleared it.
+            prefs(context).edit().putString("id", id).putBoolean("asked", true).commit();
             if (active != null) {
                 active.finish(id);
             }
