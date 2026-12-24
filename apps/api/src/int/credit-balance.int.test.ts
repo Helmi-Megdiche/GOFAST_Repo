@@ -419,6 +419,24 @@ describe("T41 R211: a late invoice", () => {
     });
     expect((await order(m)).statusCode).toBe(201);
   });
+
+  it("T41 R211 R204: an old monthly invoice of 0 is settled from the start and never blocks an order on account", async () => {
+    const m = await merchant();
+    const [invoice] = (
+      await q(
+        `insert into gestion.invoices (number, customer_id, company_id, issued_at, net_millimes, total_millimes, due_millimes, buyer_name, period, due_on)
+         values ('FAC-2024-0000001', $1, $2, '2024-12-01T09:00:00Z', 0, 0, 0, 'Societe Test', '2024-11', '2024-12-31') returning status`,
+        [m.id, m.company],
+      )
+    ).rows;
+    expect(invoice).toEqual({ status: "paid" });
+    expect((await balance(m)).json()).toMatchObject({
+      invoiced_due_millimes: 0,
+      overdue_invoices: 0,
+      account_payment: "allowed",
+    });
+    expect((await order(m)).statusCode).toBe(201);
+  });
 });
 
 describe("T41 R211: the order import", () => {
