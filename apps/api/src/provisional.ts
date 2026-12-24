@@ -50,6 +50,16 @@ export const PROVISIONAL = {
    * probe many phones or e-mails. The value is in the contract of `inviteTeamMember`.
    */
   teamInvitesPerCompany: { limit: 20, windowMs: 60 * 60_000 },
+  /** XA3 (PRO-07), PROVISIONAL (cahier silent): requests of the partner routes per company and key mode, reads and replays included. */
+  partnerRequests: { limit: 60, windowMs: 60_000 },
+  /** XA3, PROVISIONAL: wrong keys from one address before every partner call from it is refused. */
+  partnerMisses: { limit: 20, windowMs: 15 * 60_000 },
+  /** XA3, PROVISIONAL: working API keys of one company (revoked ones do not count). */
+  apiKeysPerCompany: 10,
+  /** XA3, PROVISIONAL: test orders kept per company, listed to the merchant, and the days before they are erased. */
+  testOrdersKept: 200,
+  testOrdersListed: 20,
+  testOrderDays: 30,
   /**
    * ESP-06, technical cap, provisional (#239), not in the cahier: claims opened per account in a rolling hour, customers only (staff on the
    * phone are not limited). The value is in the contract of `createTicket`.

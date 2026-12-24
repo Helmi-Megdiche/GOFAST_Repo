@@ -467,6 +467,20 @@ const DOCUMENTS = new Set([
   "listDocumentLinks",
 ]);
 
+/**
+ * XA3 (PRO-07, EX13): the API keys and the partner orders. The check is the database: the definers of 0151 (the company of the session or
+ * of the key) and the RLS of the orders and of the test orders, which answer "not found" for another company.
+ */
+const PARTNER = new Set([
+  "listApiKeys",
+  "createApiKey",
+  "revokeApiKey",
+  "listTestOrders",
+  "createPartnerOrder",
+  "listPartnerOrders",
+  "getPartnerOrder",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -506,7 +520,8 @@ export class AuthOwners extends OwnerCheck {
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id) ||
-      DOCUMENTS.has(id)
+      DOCUMENTS.has(id) ||
+      PARTNER.has(id)
     );
   }
 }
