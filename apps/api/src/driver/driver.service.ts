@@ -625,6 +625,7 @@ export class DriverService {
         {
           round_id: r.round_id as string,
           name: r.name as string,
+          start_at: iso(r.start_at),
           position: Number(r.position),
           stop_count: Number(r.stop_count),
         },

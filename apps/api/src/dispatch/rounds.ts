@@ -27,6 +27,7 @@ type RoundRow = Omit<Schemas["Round"], "status" | "stops"> & { stops: StopRow[] 
 type Locked = {
   revision: number;
   over: boolean;
+  early: boolean;
   stops: {
     n: number;
     stop_id: string;
@@ -210,6 +211,8 @@ export class RoundsService {
       );
       if (locked.over) throw conflict("round", "roundOver");
       if (locked.revision !== body.revision) throw conflict("round", "roundChanged");
+      // PROVISIONAL (B3): a delivery leaves when it is given and its offline code lasts 12 h, so a round is given on its own day only
+      if (locked.early) throw conflict("round", "tooEarly");
       const other = locked.stops.some(
         (s) => (s.state === "accepted" || s.state === "arrived") && s.driver_id !== body.driver_id,
       );

@@ -380,6 +380,8 @@ describe("BO-15 R302 R304: giving a round", () => {
       const res = await env.list(d);
       expect(res.statusCode).toBe(200);
       contract("/v1/missions", "get", 200, res.json());
+      for (const m of res.json().items as Json[])
+        expect(m.round?.start_at).toBe(round.start_at);
       return Object.fromEntries(
         (res.json().items as Json[]).map((m) => [
           m.order_id,
@@ -479,6 +481,70 @@ describe("BO-15 R302 R304: giving a round", () => {
       await other.query("rollback").catch(() => undefined);
       await other.end();
     }
+  });
+});
+
+describe("BO-15: the day of a round and a stop moved to another round", () => {
+  it("BO-15 LIV-07: a round is given only on its own Tunis day", async () => {
+    const x = await waitingDelivery();
+    const round = await made([drop(x.order)], { start_at: startAt(1) });
+    refused(await give(round, (await driver()).id), 409, "round", "tooEarly");
+    expect(await count("core.missions", "order_id = $1", [x.order])).toBe(0);
+    expect(await count("core.delivery_codes", "parcel_id = $1", [x.parcels[0]])).toBe(0);
+    env.clock.now += DAY;
+    try {
+      expect((await given(round, (await driver()).id)).status).toBe("planned");
+    } finally {
+      env.clock.now -= DAY;
+    }
+  });
+
+  it("BO-15: a stop that joins a round leaves the other round where it was `gone`", async () => {
+    const [a, b, c] = [await waitingPickup(), await waitingPickup(), await waitingPickup()];
+    const old = await made([pick(a), pick(b)]);
+    const d = await driver();
+    let now = await given(await made([pick(c)]), d.id);
+    const alone = async (order: string) => {
+      const res = await call(
+        "POST",
+        "/v1/dispatch/assignments",
+        logistics.cookie,
+        { order_id: order, driver_id: d.id, via: "phone" },
+        randomUUID(),
+      );
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      return res.json().mission_id as string;
+    };
+    const takeBack = async (mission: string) => {
+      const res = await call(
+        "DELETE",
+        `/v1/dispatch/assignments?mission_id=${mission}&from=accepted`,
+        logistics.cookie,
+        undefined,
+        randomUUID(),
+      );
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    };
+    const first = await alone(a);
+    now = await updated(now, [pick(c), pick(a)]);
+    let left = await read(old.id);
+    expect(orders(left)).toEqual([b]);
+    expect(left.revision).toBe(old.revision);
+    await takeBack(first);
+    expect(states(await read(now.id))).toEqual(["accepted", "waiting"]);
+    expect(orders(await read(old.id))).toEqual([b]);
+    expect((await queueItem(a))?.round.id).toBe(now.id);
+    // the last stop leaves too: a round with no stop still reads, in the list as well
+    await alone(b);
+    now = await updated(now, [pick(c), pick(a), pick(b)]);
+    left = await read(old.id);
+    expect(left).toMatchObject({ stops: [], status: "unassigned" });
+    const list = await call("GET", "/v1/rounds", logistics.cookie);
+    contract("/v1/rounds", "get", 200, list.json());
+    expect((list.json().items as Json[]).find((r) => r.id === old.id)).toMatchObject({
+      stop_count: 0,
+      waiting_count: 0,
+    });
   });
 });
 

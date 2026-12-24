@@ -176,6 +176,17 @@ create function core.round_audit(p_action text, p_round uuid, p_details jsonb) r
 $$;
 revoke execute on function core.round_audit(text, uuid, jsonb) from public;
 
+-- A stop that joins a round leaves the other open rounds where it is `gone`: it would wait there again if staff took it back. The caller holds
+-- the order, which every write of its stops locks first, so the other rounds are not locked; their revision stays. Their positions keep a gap,
+-- and a round can be left with no stop.
+create function core.round_take_over(p_order uuid, p_leg text, p_round uuid, p_at timestamptz) returns void
+  language sql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+  delete from core.round_stops s using core.rounds r
+   where r.id = s.round_id and s.order_id = p_order and s.leg = p_leg and s.round_id <> p_round
+     and core.round_open(r.start_at, r.canceled_at, p_at) and core.round_stop_state(s.mission_id, s.order_id, s.leg) = 'gone'
+$$;
+revoke execute on function core.round_take_over(uuid, text, uuid, timestamptz) from public;
+
 -- `p_stops`: [{order_id, leg}] in the order of the round, no pair twice (the API checks).
 create function core.round_create(p_name text, p_start timestamptz, p_stops jsonb, p_at timestamptz, p_max_days integer) returns uuid
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -196,6 +207,7 @@ begin
       raise exception 'stop not assignable' using errcode = 'DR409', hint = 'stops.' || s.n || ':notAssignable';
     end if;
     insert into core.round_stops (round_id, order_id, leg, position) values (v_round, s.order_id, s.leg, s.n);
+    perform core.round_take_over(s.order_id, s.leg, v_round, p_at);
   end loop;
   perform core.round_audit('roundCreated', v_round, jsonb_build_object('stops', jsonb_array_length(p_stops)));
   return v_round;
@@ -251,11 +263,13 @@ begin
         raise exception 'stop not assignable' using errcode = 'DR409', hint = 'stops.' || s.n || ':notAssignable';
       end if;
       insert into core.round_stops (round_id, order_id, leg, position, mission_id) values (p_round, s.order_id, s.leg, s.n, v_mission);
+      perform core.round_take_over(s.order_id, s.leg, p_round, p_at);
     else
       -- the row stays; a stop with no live mission takes the one the round's driver has meanwhile
       if v_mission is not null and core.round_stop_state(x.mission_id, s.order_id, s.leg) in ('waiting', 'gone')
          and not core.round_busy(s.order_id, s.leg, p_round, p_at) then
         update core.round_stops set mission_id = v_mission where id = x.id;
+        perform core.round_take_over(s.order_id, s.leg, p_round, p_at);
       end if;
       update core.round_stops set position = s.n where id = x.id;
     end if;
@@ -296,6 +310,7 @@ begin
   if not found or r.canceled_at is not null then raise exception 'round not found' using errcode = 'no_data_found'; end if;
   perform core.round_lock_orders(p_round, '{}');
   return jsonb_build_object('revision', r.revision, 'over', not core.round_open(r.start_at, r.canceled_at, p_at),
+    'early', (r.start_at at time zone 'Africa/Tunis')::date > (p_at at time zone 'Africa/Tunis')::date,
     'stops', (select coalesce(jsonb_agg(jsonb_build_object('n', t.n, 'stop_id', t.id, 'order_id', t.order_id, 'leg', t.leg,
                                         'state', core.round_stop_state(t.mission_id, t.order_id, t.leg),
                                         'driver_id', (select m.driver_id from core.missions m where m.id = t.mission_id)) order by t.n), '[]'::jsonb)
@@ -387,23 +402,38 @@ begin
     raise exception 'round not found' using errcode = 'no_data_found';
   end if;
   return (
+    -- `zone`: the only thing `core.driver_block_reasons` reads from the order (its body of 0097: keep the two the same). `collects`:
+    -- `gestion.cash_offer` is null whatever the driver when the leg collects no cash.
     with stops as materialized (
-      select s.order_id, s.leg from core.round_stops s
+      select s.order_id, s.leg,
+             case when o.status in ('picked_up', 'in_transit') then coalesce(o.arrival_zone_id, ra.zone_id)
+                  else coalesce(o.departure_zone_id, pa.zone_id) end as zone,
+             gestion.cash_offer(null, s.order_id, s.leg, p_at) is not null as collects
+        from core.round_stops s
+        join core.orders o on o.id = s.order_id
+        left join core.addresses pa on pa.id = o.pickup_address_id
+        left join core.recipients rc on rc.id = o.recipient_id
+        left join core.addresses ra on ra.id = rc.address_id
        where s.round_id = p_round and core.round_stop_state(s.mission_id, s.order_id, s.leg) = 'waiting'),
+    zones as materialized (
+      select zone, (array_agg(order_id))[1] as order_id from stops group by zone),
     drivers as (
       select a.id, coalesce(a.full_name, '') as name, coalesce(a.phone_e164, '') as phone, coalesce(u.on_duty, false) as on_duty, p.vehicle_kind,
              (select count(*)::integer from core.missions m
                where m.driver_id = a.id and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null) as active_missions,
              coalesce((select jsonb_agg(jsonb_build_object('reason', t.reason, 'stop_count', t.n) order by t.first, t.reason)
-                         from (select x.reason, count(*)::integer as n, min(x.i) as first
-                                 from stops s
-                                cross join lateral (
-                                  select distinct on (q.reason) q.reason, q.i
-                                    from unnest(core.driver_block_reasons(a.id, s.order_id, p_at)
-                                                || array[gestion.cash_offer(a.id, s.order_id, s.leg, p_at) ->> 'blocked'])
-                                         with ordinality as q (reason, i)
-                                   where q.reason is not null and q.reason not in ('positionLost', 'callOnly')
-                                   order by q.reason, q.i) x
+                         from (with judged as materialized (
+                                 select z.zone, core.driver_block_reasons(a.id, z.order_id, p_at) as reasons from zones z)
+                               select x.reason, count(*)::integer as n, min(x.i) as first
+                                 from (select q.reason, q.i
+                                         from stops s join judged j on j.zone is not distinct from s.zone
+                                        cross join lateral unnest(j.reasons) with ordinality as q (reason, i)
+                                        union all
+                                       -- after the others of the same stop
+                                       select gestion.cash_offer(a.id, s.order_id, s.leg, p_at) ->> 'blocked', cardinality(j.reasons) + 1
+                                         from stops s join judged j on j.zone is not distinct from s.zone
+                                        where s.collects) x
+                                where x.reason is not null and x.reason not in ('positionLost', 'callOnly')
                                 group by x.reason) t), '[]'::jsonb) as refusals
         from core.accounts a
         left join core.driver_duty u on u.driver_id = a.id
@@ -432,10 +462,10 @@ end $$;
 
 -- The place of the caller's OWN missions in their round (an open one first, else the latest). The stops `gone` are not counted.
 create function core.mission_rounds(p_missions uuid[], p_at timestamptz)
-  returns table (mission_id uuid, round_id uuid, name text, "position" integer, stop_count integer)
+  returns table (mission_id uuid, round_id uuid, name text, start_at timestamptz, "position" integer, stop_count integer)
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   with mine as (
-    select distinct on (m.id) m.id as mission_id, s.round_id, s.position as at_position, r.name
+    select distinct on (m.id) m.id as mission_id, s.round_id, s.position as at_position, r.name, r.start_at
       from core.missions m
       join core.round_stops s on s.mission_id = m.id
       join core.rounds r on r.id = s.round_id and r.canceled_at is null
@@ -445,11 +475,11 @@ create function core.mission_rounds(p_missions uuid[], p_at timestamptz)
   stops as materialized (
     select s.round_id, s.position, s.mission_id, core.round_stop_state(s.mission_id, s.order_id, s.leg) as state
       from core.round_stops s where s.round_id in (select x.round_id from mine x))
-  select x.mission_id, x.round_id, x.name,
+  select x.mission_id, x.round_id, x.name, x.start_at,
          (count(*) filter (where s.position <= x.at_position))::integer, count(*)::integer
     from mine x join stops s on s.round_id = x.round_id and s.state <> 'gone'
    where exists (select 1 from stops own where own.mission_id = x.mission_id and own.round_id = x.round_id and own.state <> 'gone')
-   group by x.mission_id, x.round_id, x.name, x.at_position
+   group by x.mission_id, x.round_id, x.name, x.start_at, x.at_position
 $$;
 
 -- ---- automatic dispatch leaves a held order alone (bodies of 0132, one line each) --------------------------------------------------------

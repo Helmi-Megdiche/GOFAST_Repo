@@ -3109,7 +3109,7 @@ export interface paths {
         put?: never;
         /**
          * Give the waiting stops of a round to a driver
-         * @description BO-15, A07, DR08, BO-07. The dispatcher called the driver, who agreed to the round: every `waiting` stop becomes an `accepted` mission of this driver in one step, each exactly as `POST /v1/dispatch/assignments` with `via: phone` makes it (R301, R302, R304; the deliveries leave, their codes are made). All or nothing. There is no offer in the app for a whole round (PROVISIONAL): R303 gives a driver a fixed time per offer, too short for a list of stops. Run again, it gives the stops that wait since. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged`, `roundOver`, `nothingToGive` (no stop waits) or `otherDriver` (another driver still has an `accepted` or `arrived` stop of the round); 422 RULE_REFUSED on `driver_id` with `notADriver`; 422 RULE_REFUSED on `stops.<n>` (its place in the round, from 0) with a `DispatchDriverReason`. The ceiling (R304) counts the stops before it, so the first stop above the ceiling is named. An excess is approved order by order (D8, `cash_approval` of `POST /v1/dispatch/assignments`), never for a round.
+         * @description BO-15, A07, DR08, BO-07. The dispatcher called the driver, who agreed to the round: every `waiting` stop becomes an `accepted` mission of this driver in one step, each exactly as `POST /v1/dispatch/assignments` with `via: phone` makes it (R301, R302, R304; the deliveries leave, their codes are made). All or nothing. A round is given on its own day only (Africa/Tunis; PROVISIONAL): a delivery leaves when it is given and its offline code lasts 12 h. There is no offer in the app for a whole round (PROVISIONAL): R303 gives a driver a fixed time per offer, too short for a list of stops. Run again, it gives the stops that wait since. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged`, `roundOver`, `tooEarly` (the day of the round has not come), `nothingToGive` (no stop waits) or `otherDriver` (another driver still has an `accepted` or `arrived` stop of the round); 422 RULE_REFUSED on `driver_id` with `notADriver`; 422 RULE_REFUSED on `stops.<n>` (its place in the round, from 0) with a `DispatchDriverReason`. The ceiling (R304) counts the stops before it, so the first stop above the ceiling is named. An excess is approved order by order (D8, `cash_approval` of `POST /v1/dispatch/assignments`), never for a round.
          */
         post: operations["assignRound"];
         delete?: never;
@@ -6317,6 +6317,8 @@ export interface components {
             /** @description From 1, in the order the dispatcher set; the stops `gone` are not counted. */
             position: number;
             round_id: components["schemas"]["ResourceId"];
+            /** @description The planned start of the round. The app puts the rounds in the order of their starts. */
+            start_at: components["schemas"]["UtcTimestamp"];
             stop_count: number;
         };
         /**

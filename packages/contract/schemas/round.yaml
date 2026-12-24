@@ -207,11 +207,14 @@ RoundLabel:
 MissionRound:
   type: object
   description: BO-15. The place of a mission in the round of the driver.
-  required: [round_id, name, position, stop_count]
+  required: [round_id, name, start_at, position, stop_count]
   additionalProperties: false
   properties:
     round_id: { $ref: "common.yaml#/ResourceId" }
     name: { $ref: "#/RoundName" }
+    start_at:
+      description: The planned start of the round. The app puts the rounds in the order of their starts.
+      $ref: "common.yaml#/UtcTimestamp"
     position:
       type: integer
       minimum: 1

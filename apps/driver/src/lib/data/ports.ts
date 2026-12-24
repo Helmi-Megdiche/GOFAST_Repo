@@ -213,7 +213,14 @@ export type Mission = {
   /** End of the acceptance delay, ISO UTC. Null: no delay is set, the offer does not expire (no countdown). */
   expiresAt: string | null;
   /** BO-15: the place of the mission in a round of the dispatcher. Absent when it is in none (and in rows saved before rounds). */
-  round?: { roundId: string; name: string; position: number; stopCount: number } | null;
+  round?: {
+    roundId: string;
+    name: string;
+    /** The planned start. Absent in rows saved before the app kept it. */
+    startAt?: string;
+    position: number;
+    stopCount: number;
+  } | null;
 };
 
 export type MissionRefusal =

@@ -180,10 +180,12 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
   });
 
   it("BO-15 A07 the round of a mission is mapped, and absent without one", () => {
-    const round = { round_id: "r1", name: "Lac", position: 3, stop_count: 8 };
+    const start_at = "2026-12-09T13:00:00.000Z";
+    const round = { round_id: "r1", name: "Lac", start_at, position: 3, stop_count: 8 };
     expect(toMission(wire({ round }) as never).round).toEqual({
       roundId: "r1",
       name: "Lac",
+      startAt: start_at,
       position: 3,
       stopCount: 8,
     });

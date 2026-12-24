@@ -97,6 +97,7 @@ export function toMission(m: ContractMission): Mission {
           round: {
             roundId: m.round.round_id,
             name: m.round.name,
+            startAt: m.round.start_at,
             position: m.round.position,
             stopCount: m.round.stop_count,
           },
