@@ -205,7 +205,8 @@ export type ClaimContext =
       /** The invoice contested from C05, when there is one. */
       invoiceNumber: string | null;
       /** The orders the client may pick from: the invoice's orders, or all of hers. */
-      orders: { code: string; service: ServiceCode; createdAt: string }[];
+      /** `createdAt` is not given for an invoice's orders on the API. */
+      orders: { code: string; service: ServiceCode; createdAt?: string }[];
       /** The chosen order: from `commande`, or the only order of the invoice. */
       selected: ClaimOrderInfo | null;
     }

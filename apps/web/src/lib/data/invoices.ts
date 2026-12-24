@@ -115,6 +115,8 @@ export type InvoiceLineView = {
   parcelIndex: number | null;
   service: ServiceCode;
   netMillimes: number;
+  /** CMD-10: the promo discount already taken off `netMillimes`; absent or null when none. */
+  discountMillimes?: number | null;
   /** null: the VAT rate is not decided ([TVA]). */
   vatRate: number | null;
 };
@@ -127,12 +129,13 @@ export type InvoiceDetail = {
   paidAt: string | null;
   paymentMode: PaymentCode | null;
   /** C05 reads the buyer only from here (R602, R105): the snapshot taken when the invoice was issued. */
-  buyer: Invoice["buyerSnapshot"];
+  buyer: { name: string; address: string | null; taxNumber: string | null };
   orderCodes: string[];
   lines: InvoiceLineView[];
   netMillimes: number;
   vatMillimes: number | null;
-  stampMillimes: number;
+  /** null: the stamp is not decided ([TIMBRE]). */
+  stampMillimes: number | null;
   totalMillimes: number;
   /** R604: present only once the invoice was sent to TTN. */
   ttn: Invoice["ttn"];

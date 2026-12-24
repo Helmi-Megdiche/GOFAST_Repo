@@ -55,6 +55,42 @@ const summary = (r: Raw): InvoiceSummaryOut => ({
   overdue: r.overdue as boolean,
 });
 
+type CreditNoteRow = NonNullable<InvoiceSummaryOut["credit_notes"]>[number];
+
+/**
+ * ESP-05 "avoirs": the `credit_notes` field of each invoice of `ids` for a customer, in one query: the issued ones only, oldest first
+ * (also the RLS of 0070). Staff get no field (they have `listCreditNotes`).
+ */
+async function creditNotesOf(
+  tx: Tx,
+  actor: Actor,
+  ids: string[],
+): Promise<(id: string) => { credit_notes?: CreditNoteRow[] }> {
+  if (actor.role !== "merchant" && actor.role !== "individual") return () => ({});
+  const found = ids.length
+    ? ((
+        await tx.execute(
+          sql`select invoice_id, id, number, issued_at, total_millimes from gestion.credit_notes
+               where status = 'issued' and invoice_id in (${sql.join(
+                 ids.map((id) => sql`${id}::uuid`),
+                 sql`, `,
+               )})
+               order by issued_at, number`,
+        )
+      ).rows as Raw[])
+    : [];
+  return (invoiceId) => ({
+    credit_notes: found
+      .filter((c) => c.invoice_id === invoiceId)
+      .map((c) => ({
+        id: c.id as string,
+        number: c.number as string,
+        issued_at: new Date(c.issued_at as string).toISOString(),
+        total_millimes: Number(c.total_millimes),
+      })),
+  });
+}
+
 /** INV1: reads under the actor (RLS). The app login has no write on the invoice tables; the database makes the invoices. */
 export class InvoicesRepo implements InvoicesPort {
   constructor(private readonly db: Db) {}
@@ -99,9 +135,15 @@ export class InvoicesRepo implements InvoicesPort {
       ).rows as Raw[];
       const page = found.slice(0, q.limit);
       const last = page[page.length - 1];
+      const creditNotes = await creditNotesOf(
+        tx,
+        actor,
+        page.map((r) => r.id as string),
+      );
       return {
         items: page.map((r) => ({
           ...summary(r),
+          ...creditNotes(r.id as string),
           customer_name: r.buyer_name as string,
           el_fatoora_status: elFatooraOf({ status: r.ttn_status }).status,
         })),
@@ -215,8 +257,10 @@ export async function readInvoice(
     actor.role === "merchant" || actor.role === "individual"
       ? {}
       : { reminders: await remindersOf(tx, id) };
+  const creditNotes = await creditNotesOf(tx, actor, [id]);
   return {
     ...summary(r),
+    ...creditNotes(id),
     ...reminders,
     // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
     el_fatoora: elFatooraOf(t),

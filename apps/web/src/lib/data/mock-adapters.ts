@@ -1,4 +1,5 @@
 import { startMockApplication, submitMockApplication, uploadMockDocument } from "./driver";
+import { getInvoice, listInvoices } from "./invoices";
 import type { DriverApplicationPort } from "./ports";
 import { mockCompany, mockContract } from "./company";
 import { AuthRequiredError } from "../api/errors";
@@ -83,6 +84,7 @@ import type {
   ProfilePort,
   PushPort,
   HomePort,
+  InvoicesPort,
   ContactPort,
 } from "./ports";
 import {
@@ -296,6 +298,10 @@ export function createMockProfile(): ProfilePort {
     closeBlocker,
     closeAccount,
   };
+}
+
+export function createMockInvoices(): InvoicesPort {
+  return { kind: "mock", list: listInvoices, get: getInvoice };
 }
 
 export function createMockHome(): HomePort {

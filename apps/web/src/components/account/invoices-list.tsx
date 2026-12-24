@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
   Badge,
@@ -17,7 +17,8 @@ import {
 } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
-import { listInvoices, type InvoiceRow } from "@/lib/data/invoices";
+import { invoicesPort } from "@/lib/data";
+import type { InvoiceRow } from "@/lib/data/invoices";
 import type { InvoiceStatus } from "@/lib/data/invoice-model";
 import { useLoader } from "./use-loader";
 
@@ -41,7 +42,9 @@ export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
 /** C04 (ESP-05): the account's invoices and issued credit notes. */
 export function InvoicesList() {
   const t = useTranslations("invoices.list");
-  const { state, reload } = useLoader((session) => listInvoices(session), "invoices");
+  const locale = useLocale();
+  const port = invoicesPort(undefined, locale);
+  const { state, reload } = useLoader((session) => port.list(session), `invoices|${locale}`);
 
   if (state.status === "loading") {
     return (
@@ -79,14 +82,16 @@ export function InvoicesList() {
         value={<Money millimes={dueMillimes} />}
         detail={dueMillimes > 0 ? t("dueSome") : t("dueNone")}
       />
-      <InvoicesTable rows={rows} />
+      <InvoicesTable rows={rows} example={port.kind === "mock"} />
     </div>
   );
 }
 
-function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
+function InvoicesTable({ rows, example }: { rows: InvoiceRow[]; example: boolean }) {
   const t = useTranslations("invoices.list");
   const e = useTranslations("invoices");
+  // The API's list row names no order.
+  const withOrders = rows.some((row) => row.orderCodes.length > 0);
   return (
     <>
       <Table label={t("title")} caption={t("caption")} stacked>
@@ -94,7 +99,7 @@ function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
           <Tr>
             <Th>{t("columns.number")}</Th>
             <Th>{t("columns.date")}</Th>
-            <Th>{t("columns.orders")}</Th>
+            {withOrders ? <Th>{t("columns.orders")}</Th> : null}
             <Th>{t("columns.status")}</Th>
             <Th alignEnd>{t("columns.amount")}</Th>
             <Th>
@@ -111,15 +116,17 @@ function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
               <Td label={t("columns.date")}>
                 <DateTime value={row.issuedAt} style="date" />
               </Td>
-              <Td label={t("columns.orders")}>
-                <span className="flex flex-col gap-0.5">
-                  {row.orderCodes.map((code) => (
-                    <Ltr key={code} mono>
-                      {code}
-                    </Ltr>
-                  ))}
-                </span>
-              </Td>
+              {withOrders ? (
+                <Td label={t("columns.orders")}>
+                  <span className="flex flex-col gap-0.5">
+                    {row.orderCodes.map((code) => (
+                      <Ltr key={code} mono>
+                        {code}
+                      </Ltr>
+                    ))}
+                  </span>
+                </Td>
+              ) : null}
               <Td label={t("columns.status")}>
                 {row.status ? (
                   <InvoiceStatusBadge status={row.status} />
@@ -154,7 +161,7 @@ function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
           ))}
         </TBody>
       </Table>
-      <p className="text-sm text-muted">{e("example")}</p>
+      {example ? <p className="text-sm text-muted">{e("example")}</p> : null}
     </>
   );
 }
