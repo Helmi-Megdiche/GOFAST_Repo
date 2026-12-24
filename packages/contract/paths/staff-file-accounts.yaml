@@ -4,7 +4,7 @@ get:
   description: >-
     Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). For the form of `createStaffFile` and
     `updateStaffFile`: at most 10 active staff and driver accounts that have no file, whose name contains `q`, by name; letter case, accents,
-    Arabic vowel marks and hamza are ignored.
+    Arabic vowel marks and a hamza carried by a letter are ignored.
     The answer holds ids, names and roles only, never a phone or an e-mail. DR36: RH (`hr`) only; every other role gets 403, management,
     admin and operations included. PROVISIONAL: RH finds a driver by name here, although the drivers list is closed to it (DR19).
   tags: [staff-files]
