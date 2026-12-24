@@ -261,9 +261,9 @@ describe("SUI-07: WhatsApp first, SMS as the fallback", () => {
     expect(await row(t.row)).toMatchObject({ closed: true, payload: {} });
   });
 
-  it("SUI-07: state() that throws: asked once a pass, SMS past the limit", async () => {
-    await tracking();
-    await tracking();
+  it("SUI-07: state() that throws: no SMS before the limit, one past it, each row asked first", async () => {
+    const a = await tracking();
+    const b = await tracking();
     const whatsapp = new TestWhatsapp();
     whatsapp.onState = async () => {
       throw new Error("provider down");
@@ -271,11 +271,35 @@ describe("SUI-07: WhatsApp first, SMS as the fallback", () => {
     const sms = new CaptureSms();
     await turn(whatsapp, sms);
     await turn(whatsapp, sms);
-    expect(whatsapp.asked).toHaveLength(1);
     expect(sms.sent).toEqual([]);
+    whatsapp.asked = [];
     await turn(whatsapp, sms, LIMIT + 60);
-    expect(whatsapp.asked).toHaveLength(2);
+    expect([...whatsapp.asked].sort()).toEqual([a.row, b.row].sort());
     expect(sms.sent).toHaveLength(2);
+  });
+
+  it("SUI-07: a report that throws does not decide another row: only its own notice goes to SMS", async () => {
+    const broken = await tracking("fr", 10);
+    const fine = await tracking();
+    const whatsapp = new TestWhatsapp();
+    const sms = new CaptureSms();
+    await turn(whatsapp, sms);
+    whatsapp.onState = async (reference) => {
+      if (reference === broken.row) throw new Error("not found");
+      return "delivered";
+    };
+    // the worker comes back after a stop: both are past the limit
+    await turn(whatsapp, sms, LIMIT + 60);
+    expect(sms.sent.map((m) => m.phone)).toEqual([broken.recipientPhone]);
+    expect(await row(fine.row)).toMatchObject({ closed: true, payload: {} });
+  });
+
+  it("SUI-07: a waiting row must have its limit and its next check", async () => {
+    const t = await tracking();
+    for (const set of ["whatsapp_until = now()", "whatsapp_check_at = now()"])
+      await expect(
+        q(`update core.outbox set whatsapp_state = 'waiting', ${set} where id = $1`, [t.row]),
+      ).rejects.toMatchObject({ code: "23514", constraint: "outbox_whatsapp_waiting" });
   });
 
   it("SUI-07: two workers at once: one WhatsApp message, at most one SMS", async () => {

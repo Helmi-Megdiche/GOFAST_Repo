@@ -81,20 +81,20 @@ export async function runWhatsappPass(
           returning o.id, o.whatsapp_until <= ${now()} as expired`)
       ).rows as { id: string; expired: boolean }[],
   );
-  let mute = false;
-  for (const row of due) {
-    if (stopping()) break;
-    let report: "sent" | "delivered" | "failed" = "sent";
-    if (!mute) {
+  // asked together, so a provider that hangs costs one time limit; each row is settled by its own answer only
+  const reports = await Promise.all(
+    due.map(async (row) => {
       try {
-        report = await within(timeoutMs, () => sender.state(row.id));
+        return { ...row, report: await within(timeoutMs, () => sender.state(row.id)) };
       } catch {
-        // the reason is not logged: it could hold a phone. A provider that does not answer is not asked again this pass.
-        mute = true;
+        // the reason is not logged: it could hold a phone. No answer: the row waits, or goes to SMS past its limit.
+        return { ...row, report: "sent" as const };
       }
-    }
-    if (report === "delivered") await close(row.id);
-    else if (report === "failed" || row.expired) undelivered += await fail(row.id);
+    }),
+  );
+  for (const { id, expired, report } of reports) {
+    if (report === "delivered") await close(id);
+    else if (report === "failed" || expired) undelivered += await fail(id);
   }
 
   // 2. the new rows, one claim each, so that a row is never claimed long before its send
