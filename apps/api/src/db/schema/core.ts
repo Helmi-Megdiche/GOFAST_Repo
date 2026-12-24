@@ -779,7 +779,7 @@ export const driverProfiles = core.table("driver_profiles", {
     .references(() => accounts.id),
   licenceUntil: date("licence_until"),
 });
-/** GES-03 (0141): the vehicles, with the papers R302 checks. Read and written by the definers only. */
+/** GES-03 (0142): the vehicles, with the papers R302 checks. Read and written by the definers only. */
 export const vehicles = core.table("vehicles", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name"),

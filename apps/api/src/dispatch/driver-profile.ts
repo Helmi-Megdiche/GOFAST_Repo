@@ -4,25 +4,24 @@ import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
+import { PROVISIONAL } from "../provisional.ts";
 
 export type DriverProfileOut = components["schemas"]["DriverProfile"];
 export type DriverProfileChangeIn = components["schemas"]["DriverProfileChange"];
 
-type Row = {
-  vehicle_kind: DriverProfileOut["vehicle_kind"];
-  licence_until: string | null;
-  insurance_until: string | null;
-  inspection_until: string | null;
-  zones: string[] | null;
-};
+type Row = { licence_until: string | null; zones: string[] | null };
 
 /**
- * GH-290 (R302, DR19): the zones, the vehicle and the papers of a driver. The rights are the database's: the RLS of `driver_profiles` and
- * `driver_zones` (Direction and Opérations read, Logistique and Admin write), `core.driver_account_exists` for the 404. A driver never set up
- * has no row: the read answers empty zones and null fields, and every assignment is refused for them (R302).
+ * GH-290 (R302, DR19): the zones and the licence of a driver, and the vehicle they have (GES-03: its papers change with the vehicle). The
+ * rights are the database's: the RLS of `driver_profiles` and `driver_zones` (Direction and Opérations read, Logistique and Admin write),
+ * `core.driver_account_exists` for the 404. A driver never set up has no row: the read answers empty zones and null fields, and every
+ * assignment is refused for them (R302).
  */
 export class DriverProfileService {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   get(actor: Actor, id: string): Promise<DriverProfileOut> {
     return this.run(actor, async (tx) => {
@@ -59,21 +58,9 @@ export class DriverProfileService {
       await tx.execute(
         sql`select 1 from core.driver_profiles where driver_id = ${id}::uuid for update`,
       );
-      if (body.vehicle_kind !== undefined)
-        await tx.execute(
-          sql`update core.driver_profiles set vehicle_kind = ${body.vehicle_kind} where driver_id = ${id}::uuid`,
-        );
       if (body.licence_until !== undefined)
         await tx.execute(
           sql`update core.driver_profiles set licence_until = ${body.licence_until}::date where driver_id = ${id}::uuid`,
-        );
-      if (body.insurance_until !== undefined)
-        await tx.execute(
-          sql`update core.driver_profiles set insurance_until = ${body.insurance_until}::date where driver_id = ${id}::uuid`,
-        );
-      if (body.inspection_until !== undefined)
-        await tx.execute(
-          sql`update core.driver_profiles set inspection_until = ${body.inspection_until}::date where driver_id = ${id}::uuid`,
         );
       if (zones) {
         const list = JSON.stringify(zones);
@@ -117,21 +104,25 @@ export class DriverProfileService {
   ): Promise<DriverProfileOut> {
     const r = (
       await tx.execute(
-        sql`select p.vehicle_kind, to_char(p.licence_until, 'YYYY-MM-DD') as licence_until,
-                   to_char(p.insurance_until, 'YYYY-MM-DD') as insurance_until,
-                   to_char(p.inspection_until, 'YYYY-MM-DD') as inspection_until,
+        sql`select to_char(p.licence_until, 'YYYY-MM-DD') as licence_until,
                    (select coalesce(array_agg(z.zone_id::text order by z.zone_id), '{}') from core.driver_zones z where z.driver_id = ${id}::uuid) as zones
               from (select 1) x left join core.driver_profiles p on p.driver_id = ${id}::uuid`,
       )
     ).rows as Row[];
     const row = r[0]!;
+    // The app login has no right on core.vehicles.
+    const vehicle = (
+      await tx.execute(
+        sql`select v.id, v.name, v.plate
+              from core.vehicle_rows(null, ${id}::uuid, null, null, null, 1, ${this.now().toISOString()}::timestamptz,
+                                     ${PROVISIONAL.paperRenewalDays}::integer) v`,
+      )
+    ).rows as NonNullable<DriverProfileOut["vehicle"]>[];
     return {
       driver_id: id,
       zones: row.zones ?? [],
-      vehicle_kind: row.vehicle_kind ?? null,
       licence_until: row.licence_until ?? null,
-      insurance_until: row.insurance_until ?? null,
-      inspection_until: row.inspection_until ?? null,
+      vehicle: vehicle[0] ?? null,
     };
   }
 }

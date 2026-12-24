@@ -36,7 +36,7 @@ export function dispatchOptions(deps: {
       { provide: DispatchService, useValue: service },
       { provide: DispatchReads, useValue: new DispatchReads(deps.db, deps.now) },
       { provide: RoundsService, useValue: new RoundsService({ db: deps.db, keys, now: deps.now }) },
-      { provide: DriverProfileService, useValue: new DriverProfileService(deps.db) },
+      { provide: DriverProfileService, useValue: new DriverProfileService(deps.db, deps.now) },
     ],
   };
 }

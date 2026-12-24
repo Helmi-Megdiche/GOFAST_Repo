@@ -1,12 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon, Ltr } from "@fastgo/ui";
 import { formatDate, type Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { isBackofficeRole } from "@fastgo/domain";
 import { alertNames, alertNumber, alertTarget, type LiveAlert } from "@/lib/live";
+import { useAlertSentence } from "./alerts/alert-sentence";
 import { useLiveAlerts } from "./live";
 import { useSession } from "./session";
 
@@ -17,6 +17,7 @@ export const OPEN_ALERT = {
   cash: "openCash",
   invoices: "openInvoices",
   claim: "openClaim",
+  vehicle: "openVehicle",
 } as const;
 
 /**
@@ -28,6 +29,7 @@ export function AlertTray() {
   const t = useTranslations("backoffice.shell.alerts");
   const { alerts, dismiss } = useLiveAlerts();
   const locale = useLocale() as Locale;
+  const sentenceOf = useAlertSentence();
   const { state } = useSession();
   const role =
     state.phase === "ready" && state.me && isBackofficeRole(state.me.role) ? state.me.role : null;
@@ -36,9 +38,7 @@ export function AlertTray() {
   const names = alertNames(
     alerts,
     (alert) => {
-      const sentence = ([] as ReactNode[])
-        .concat(t.rich(`kind.${alert.kind}`, { n: () => alertNumber(alert) }))
-        .join("");
+      const sentence = sentenceOf.text(alert);
       return t("named", { text: sentence, time: time(alert) });
     },
     (text, rank) => t("ranked", { text, rank }),
@@ -59,11 +59,7 @@ export function AlertTray() {
               >
                 <Icon name="warn" className="mt-px" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p>
-                    {t.rich(`kind.${alert.kind}`, {
-                      n: () => <Ltr mono>{alertNumber(alert)}</Ltr>,
-                    })}
-                  </p>
+                  <p>{sentenceOf.rich(alert, <Ltr mono>{alertNumber(alert)}</Ltr>)}</p>
                   <time dateTime={alert.created_at} dir="ltr" className="w-fit text-2xs">
                     {time(alert)}
                   </time>

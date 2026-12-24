@@ -31,7 +31,9 @@ const CHIP_KINDS = {
   autres: ["order_document", "customer_document", "driver_document"],
 } as const satisfies Record<string, readonly DocumentKind[]>;
 export type DocumentChip = "all" | keyof typeof CHIP_KINDS;
-export type DocumentFilters = { view: DocumentChip; q: string };
+/** `vehicle`: the documents of one vehicle only (GES-03), from its page. */
+export type DocumentFilters = { view: DocumentChip; q: string; vehicle?: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const DOCUMENT_SEARCH_MAX = 100;
 
 const kindsOfChip = (view: keyof typeof CHIP_KINDS, role: ShellRole): DocumentKind[] => {
@@ -48,7 +50,11 @@ export const chipsFor = (role: ShellRole): DocumentChip[] => [
 
 export function parseDocumentFilters(params: URLSearchParams, role: ShellRole): DocumentFilters {
   const view = params.get("vue");
+  const vehicle = params.get("vehicule");
   return {
+    ...(vehicle && UUID.test(vehicle) && readableKinds(role).includes("vehicle_document")
+      ? { vehicle }
+      : {}),
     view: chipsFor(role).find((v) => v === view) ?? "all",
     q: (params.get("q") ?? "").trim().slice(0, DOCUMENT_SEARCH_MAX),
   };
@@ -58,6 +64,7 @@ export function documentFiltersToSearch(f: DocumentFilters): string {
   const search = new URLSearchParams();
   if (f.view !== "all") search.set("vue", f.view);
   if (f.q) search.set("q", f.q);
+  if (f.vehicle) search.set("vehicule", f.vehicle);
   return search.toString();
 }
 
@@ -82,6 +89,10 @@ export function documentQuery(
 ): DocumentQuery {
   const query: DocumentQuery = {};
   if (f.view !== "all") query.kind = kindsOfChip(f.view, role);
+  if (f.vehicle) {
+    query.link_type = "vehicle";
+    query.link_id = f.vehicle;
+  }
   if (f.q) {
     query.q = f.q;
     const kinds = matchKinds(f.q, role, label);
@@ -135,7 +146,7 @@ export function retentionOf(
   return { kind: doc.kind === "contract" ? "contract" : "unset" };
 }
 
-/** "Lié à": the page of the order, the customer or the driver, or null when the role may not open it. */
+/** "Lié à": the page of the order, the customer, the driver or the vehicle, or null when the role may not open it. */
 export function linkPath(
   role: ShellRole,
   link: Pick<Document["link"], "type" | "id">,
@@ -146,7 +157,10 @@ export function linkPath(
       ? (["commandes", canReadOrderFile(role)] as const)
       : link.type === "customer"
         ? (["clients", canReadCompany(role)] as const)
-        : (["livreurs", rightOf(role, "DR19") !== "–"] as const);
+        : ([
+            link.type === "vehicle" ? "flotte" : "livreurs",
+            rightOf(role, "DR19") !== "–",
+          ] as const);
   return may && canOpen(role, slug) ? `/${slug}/${link.id}` : null;
 }
 

@@ -1165,6 +1165,8 @@ describe("erasure and privacy", () => {
 
   it("BO-11: each status is erased just after its limit and not before; accepted is kept; no personal value is left", async () => {
     await q("delete from core.driver_application_files");
+    // the vehicles of the applications accepted above (0142) keep the reference; only accepted ones have a vehicle, and they are never erased
+    await q("update core.vehicles set application_id = null");
     await q("delete from core.driver_applications");
     const staff = await account("admin");
     const name = "Zyxwv Effacable";

@@ -42,6 +42,7 @@ import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { usersOptions } from "../users/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
+import { vehiclesOptions } from "../vehicles/wiring.ts";
 import {
   KNOWN_FINDINGS,
   NO_SESSION_ROLES,
@@ -151,6 +152,7 @@ beforeAll(async () => {
     auditOptions({ db }),
     alertsOptions({ db }),
     zonesOptions({ db }),
+    vehiclesOptions({ db }),
     dispatchOptions({ authSecret: "s".repeat(40), db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
     driverApplicationsOptions({
@@ -895,6 +897,15 @@ async function newPayment(): Promise<string> {
   ).rows[0].id as string;
 }
 
+/** GES-03: a vehicle made as superuser, with no driver. */
+async function newVehicle(): Promise<string> {
+  const r = await q(
+    "insert into core.vehicles (kind, plate, created_at) values ('moto', $1, now()) returning id",
+    [`T ${randomUUID().slice(0, 8)}`],
+  );
+  return r.rows[0].id as string;
+}
+
 /** GH-62: a received application with one document, inserted by the owner. */
 async function newApplication(): Promise<{ id: string; state: () => Promise<string> }> {
   const key = proofFiles.newKey("driverapp");
@@ -1156,7 +1167,7 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/quotes/${shared.quote.id}` }),
   },
-  // GH-290 DR19: the zones, the vehicle and the papers of a driver (Dir and Ops read, Log and Adm read and write).
+  // GH-290 DR19: the zones and the licence of a driver (Dir and Ops read, Log and Adm read and write).
   getDriverProfile: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/profile` }),
@@ -1314,19 +1325,58 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => {
       const driver = actors.driver!.id;
-      await readyDriver(q, driver, { vehicle: null });
+      await readyDriver(q, driver);
+      await q("update core.driver_profiles set licence_until = null where driver_id = $1", [
+        driver,
+      ]);
       return {
         method: "PATCH",
         url: `/v1/drivers/${driver}/profile`,
-        body: { vehicle_kind: "moto" },
+        body: { licence_until: "2031-01-01" },
         snapshot: async () =>
           JSON.stringify(
             (
-              await q("select vehicle_kind from core.driver_profiles where driver_id = $1", [
-                driver,
-              ])
+              await q(
+                "select licence_until from core.driver_profiles where driver_id = $1 and licence_until is not null",
+                [driver],
+              )
             ).rows,
           ),
+      };
+    },
+  },
+  // GES-03 DR19: the vehicles, each call on one made fresh.
+  listVehicles: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/vehicles" }) },
+  getVehicle: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/vehicles/${await newVehicle()}` }),
+  },
+  createVehicle: {
+    success: 201,
+    prepare: async () => {
+      const plate = `${randomInt(100, 999)} TU ${randomInt(1000, 9999)}`;
+      return {
+        method: "POST",
+        url: "/v1/vehicles",
+        body: { kind: "moto", plate },
+        snapshot: async () =>
+          String(
+            (await q("select count(*) as n from core.vehicles where plate = $1", [plate])).rows[0]
+              .n,
+          ),
+      };
+    },
+  },
+  updateVehicle: {
+    success: 200,
+    prepare: async () => {
+      const id = await newVehicle();
+      return {
+        method: "PATCH",
+        url: `/v1/vehicles/${id}`,
+        body: { name: "Moto Test" },
+        snapshot: async () =>
+          String((await q("select name from core.vehicles where id = $1", [id])).rows[0].name),
       };
     },
   },

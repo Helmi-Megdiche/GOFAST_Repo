@@ -36,10 +36,8 @@ const Z2 = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b02";
 const profile: DriverProfile = {
   driver_id: ID,
   zones: [Z1],
-  vehicle_kind: "moto",
   licence_until: "2029-03-20",
-  insurance_until: "2027-05-14",
-  inspection_until: null,
+  vehicle: { id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01", name: "Moto Sym", plate: "123 TU 4567" },
 };
 const item = (over: Partial<DriverItem> = {}): DriverItem => ({
   driver_id: ID,
@@ -49,6 +47,7 @@ const item = (over: Partial<DriverItem> = {}): DriverItem => ({
   last_seen_at: null,
   device_platform: null,
   vehicle_kind: "moto",
+  vehicle: null,
   zones: [Z1],
   licence_until: "2029-03-20",
   insurance_until: "2027-05-14",
@@ -99,36 +98,15 @@ describe("patchBody", () => {
     const two = { ...profile, zones: [Z1, Z2] };
     expect(patchBody(two, { ...formFromProfile(two), zones: [Z2, Z1] })).toBeNull();
   });
-  it("an emptied vehicle or date is null; a typed date goes as typed (no time)", () => {
-    expect(patchBody(profile, { ...form(), vehicle: "" })).toEqual({ vehicle_kind: null });
+  it("an emptied date is null; a typed date goes as typed (no time)", () => {
     expect(patchBody(profile, { ...form(), licence: "" })).toEqual({ licence_until: null });
     expect(patchBody(profile, { ...form(), licence: "2031-01-02" })).toEqual({
       licence_until: "2031-01-02",
     });
-    expect(patchBody(profile, { ...form(), insurance: "" })).toEqual({ insurance_until: null });
-    expect(patchBody(profile, { ...form(), inspection: "2028-01-31" })).toEqual({
-      inspection_until: "2028-01-31",
-    });
-    expect(patchBody(profile, { ...form(), vehicle: "utilitaire_leger" })).toEqual({
-      vehicle_kind: "utilitaire_leger",
-    });
   });
-  it("a driver never set up: the form starts empty", () => {
-    const blank: DriverProfile = {
-      driver_id: ID,
-      zones: [],
-      vehicle_kind: null,
-      licence_until: null,
-      insurance_until: null,
-      inspection_until: null,
-    };
-    expect(formFromProfile(blank)).toEqual({
-      zones: [],
-      vehicle: "",
-      licence: "",
-      insurance: "",
-      inspection: "",
-    });
+  it("GES-03: a driver never set up: the form starts empty, with no vehicle paper in it", () => {
+    const blank: DriverProfile = { driver_id: ID, zones: [], licence_until: null, vehicle: null };
+    expect(formFromProfile(blank)).toEqual({ zones: [], licence: "" });
     expect(patchBody(blank, formFromProfile(blank))).toBeNull();
   });
 });

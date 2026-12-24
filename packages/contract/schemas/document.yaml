@@ -116,13 +116,8 @@ DocumentLinkOption:
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     label:
-      {
-        type: string,
-        description: A tracking number,
-        a name,
-        or the plate,
-        name and driver of a vehicle. Never a phone number.,
-      }
+      type: string
+      description: A tracking number, a name, or the plate, name and driver of a vehicle. Never a phone number.
 DocumentLinkOptionList:
   type: object
   required: [items]

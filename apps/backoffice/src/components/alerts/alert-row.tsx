@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
 import type { BackofficeRole } from "@fastgo/domain";
@@ -11,6 +10,7 @@ import { todayTunis } from "@/lib/dates";
 import { alertNames, alertNumber, alertTarget } from "@/lib/live";
 import { OPEN_ALERT } from "../alert-tray";
 import { DateTime, Name } from "../format";
+import { useAlertSentence } from "./alert-sentence";
 
 const FAMILY: Record<AlertFamily, { icon: IconName; tint: string }> = {
   delivery: { icon: "truck", tint: "bg-warning-light text-alert-warning" },
@@ -18,18 +18,18 @@ const FAMILY: Record<AlertFamily, { icon: IconName; tint: string }> = {
   invoice: { icon: "rcpt", tint: "bg-info-light text-info-dark" },
   order: { icon: "box", tint: "bg-orange-light text-orange-dark" },
   claim: { icon: "msg", tint: "bg-warning-light text-alert-warning" },
+  vehicle: { icon: "shield", tint: "bg-warning-light text-alert-warning" },
 };
 
 /** The name of each alert for its link and button: its sentence and time, ranked where two read alike (#342). */
 export function useAlertNames(items: readonly StaffAlert[]): Map<string, string> {
   const t = useTranslations("backoffice.shell.alerts");
   const locale = useLocale() as Locale;
+  const sentenceOf = useAlertSentence();
   return alertNames(
     items.map((a) => ({ alert_id: a.id, created_at: a.created_at, alert: a })),
     ({ alert }) => {
-      const sentence = ([] as ReactNode[])
-        .concat(t.rich(`kind.${alert.kind}`, { n: () => alertNumber(alert) }))
-        .join("");
+      const sentence = sentenceOf.text(alert);
       return t("named", { text: sentence, time: formatDate(alert.created_at, locale, "time") });
     },
     (text, rank) => t("ranked", { text, rank }),
@@ -53,6 +53,7 @@ export function AlertRow({
 }) {
   const t = useTranslations("backoffice.alerts");
   const tray = useTranslations("backoffice.shell.alerts");
+  const sentenceOf = useAlertSentence();
   const open = alert.state === "open";
   const family = FAMILY[alertFamily(alert.kind)];
   const target = role ? alertTarget({ ...alert, driver_id: alert.driver?.id ?? null }, role) : null;
@@ -87,9 +88,7 @@ export function AlertRow({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className={open ? "text-sm font-semibold" : "text-sm text-muted"}>
-            {tray.rich(`kind.${alert.kind}`, {
-              n: () => <Ltr mono>{alertNumber(alert)}</Ltr>,
-            })}
+            {sentenceOf.rich(alert, <Ltr mono>{alertNumber(alert)}</Ltr>)}
           </p>
           <p className="text-xs text-muted">
             {alert.driver

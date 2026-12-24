@@ -182,7 +182,8 @@ begin
 end $$;
 
 -- DR19: the vehicles, the one that needs somebody first: a missing date, then the soonest end. `due` is that order, the key of the cursor.
-create function core.vehicle_rows(p_id uuid, p_in_service boolean, p_after_due date, p_after_id uuid, p_limit integer, p_at timestamptz, p_soon integer)
+create function core.vehicle_rows(p_id uuid, p_driver uuid, p_in_service boolean, p_after_due date, p_after_id uuid, p_limit integer,
+  p_at timestamptz, p_soon integer)
   returns table (id uuid, name text, kind text, plate text, in_service boolean, driver jsonb, insurance_until text, inspection_until text,
                  insurance text, inspection text, renewals jsonb, due text)
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -207,6 +208,7 @@ begin
      cross join lateral (select case when num_nulls(v.insurance_until, v.inspection_until) > 0 then date '0001-01-01'
                                      else least(v.insurance_until, v.inspection_until) end) k(due)
      where (p_id is null or v.id = p_id)
+       and (p_driver is null or v.driver_id = p_driver)
        and (p_in_service is null or (v.retired_at is null) = p_in_service)
        and (p_after_id is null or (k.due, v.id) > (p_after_due, p_after_id))
      order by k.due, v.id
@@ -217,7 +219,7 @@ end $$;
 create function core.vehicle_renewals_total(p_soon integer, p_at timestamptz) returns integer
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select coalesce(sum(jsonb_array_length(r.renewals)), 0)::integer
-    from core.vehicle_rows(null, true, null, null, 2147483647, p_at, p_soon) r
+    from core.vehicle_rows(null, null, true, null, null, 2147483647, p_at, p_soon) r
 $$;
 
 -- DR19: adds a vehicle (`p_id` NULL) or changes the fields present in `p_changes`: name, kind, plate, driver_id, insurance_until,
@@ -282,17 +284,19 @@ begin
   -- never erased.
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     select core.app_user_id(), v_role, case when p_id is null then 'vehicle.created' else 'vehicle.changed' end, 'vehicle', v_new.id::text,
-           coalesce(jsonb_object_agg(n.key, case when n.key in ('name', 'plate') then 'true'::jsonb
-                                                 else jsonb_build_object('from', o.value, 'to', n.value) end), '{}'::jsonb)
+           jsonb_build_object(
+             'before', coalesce(jsonb_object_agg(n.key, o.value) filter (where n.key not in ('name', 'plate')), '{}'::jsonb),
+             'after', coalesce(jsonb_object_agg(n.key, n.value) filter (where n.key not in ('name', 'plate')), '{}'::jsonb),
+             'typed', coalesce(jsonb_agg(n.key order by n.key) filter (where n.key in ('name', 'plate')), '[]'::jsonb))
       from jsonb_each(to_jsonb(v_new) - 'id' - 'application_id' - 'created_at') n
       left join jsonb_each(to_jsonb(v_old)) o on o.key = n.key
      where n.value is distinct from coalesce(o.value, 'null'::jsonb);
   return v_new.id;
 end $$;
 
-revoke execute on function core.vehicle_rows(uuid, boolean, date, uuid, integer, timestamptz, integer),
+revoke execute on function core.vehicle_rows(uuid, uuid, boolean, date, uuid, integer, timestamptz, integer),
   core.vehicle_renewals_total(integer, timestamptz), core.save_vehicle(uuid, jsonb, timestamptz) from public;
-grant execute on function core.vehicle_rows(uuid, boolean, date, uuid, integer, timestamptz, integer),
+grant execute on function core.vehicle_rows(uuid, uuid, boolean, date, uuid, integer, timestamptz, integer),
   core.vehicle_renewals_total(integer, timestamptz), core.save_vehicle(uuid, jsonb, timestamptz) to fastgo_app;
 
 select set_config('role', 'none', true);

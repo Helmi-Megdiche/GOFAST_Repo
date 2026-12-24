@@ -108,10 +108,16 @@ function Documents({ role }: { role: ShellRole }) {
       setWritten(filters.q);
     }
   }
-  const go = (view: DocumentChip, typed: string, how: "push" | "replace") => {
+  const go = (
+    view: DocumentChip,
+    typed: string,
+    how: "push" | "replace",
+    /** null: the whole library again. */
+    vehicle: string | null = filters.vehicle ?? null,
+  ) => {
     const q = typed.trim();
     setWritten(q);
-    const search = documentFiltersToSearch({ view, q });
+    const search = documentFiltersToSearch({ view, q, vehicle: vehicle ?? undefined });
     router[how](search ? `${pathname}?${search}` : pathname, { scroll: false });
   };
   const latest = useRef({ view: filters.view, text, go });
@@ -186,6 +192,19 @@ function Documents({ role }: { role: ShellRole }) {
           }}
         />
       </div>
+      {filters.vehicle ? (
+        <Alert tone="info">
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{t("vehicleFilter.label")}</span>
+            <Link href={`/flotte/${filters.vehicle}`} className="font-semibold underline">
+              {t("vehicleFilter.open")}
+            </Link>
+            <Link href={pathname} className="font-semibold underline">
+              {t("vehicleFilter.clear")}
+            </Link>
+          </span>
+        </Alert>
+      ) : null}
       {/* Never in the flow: a heading that goes away when it loses the focus would move the row under the next press. The list shows the focus. */}
       <h2 ref={listHeading} tabIndex={-1} className="peer sr-only">
         {t("listHeading")}
@@ -228,7 +247,7 @@ function Documents({ role }: { role: ShellRole }) {
             // The newest document is first on the unfiltered list.
             debounce.current?.cancel();
             setText("");
-            go("all", "", "replace");
+            go("all", "", "replace", null);
             reload();
           }}
         />

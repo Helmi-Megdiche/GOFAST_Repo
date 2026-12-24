@@ -546,8 +546,10 @@ describe("definer functions", () => {
       "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
+      "run_vehicle_paper_alerts", // GES-03 (0142): the worker only
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
       "save_push_subscription", // CLX6 (0135)
+      "save_vehicle", // GES-03 (0142): owned by fastgo_driver_writer, called by the app
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
@@ -595,6 +597,8 @@ describe("definer functions", () => {
       "update_zone", // ADM6 (0084)
       "validate_delivery", // RA2 (0111): an agent validates by phone
       "validate_loss",
+      "vehicle_renewals_total", // GES-03 (0142): the two reads of the fleet, fastgo_driver_writer
+      "vehicle_rows",
       "weigh_parcel",
       "zone_outline", // ADM6 (0084)
       "zone_points", // ADM6 (0084)
@@ -891,6 +895,10 @@ describe("definer functions", () => {
         // RB4 (0119): the app calls the total; the two driver-page definers of the other writers call driver_listed
         "driver_listed",
         "driver_renewals_total",
+        // GES-03 (0142): the app calls all three
+        "save_vehicle",
+        "vehicle_renewals_total",
+        "vehicle_rows",
       ];
       // 0097: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
       if (f.proname === "mission_cash_recorded_elsewhere") {
@@ -914,6 +922,9 @@ describe("definer functions", () => {
             "open_driver_registration",
             "driver_list_rows",
             "driver_renewals_total",
+            "save_vehicle", // GES-03
+            "vehicle_renewals_total",
+            "vehicle_rows",
             "driver_register_device",
             "driver_registration_open",
             "driver_registration_wrong_code",
@@ -1105,6 +1116,7 @@ describe("definer functions", () => {
         "run_staff_alerts",
         "run_weight_price_alerts",
         "run_claim_answer_alerts", // BO-16 (0137)
+        "run_vehicle_paper_alerts", // GES-03 (0142)
         // GES-02 (0133): the documents library, all called by the app
         "create_document",
         "document_links",
@@ -1193,6 +1205,7 @@ describe("definer functions", () => {
           "run_staff_alerts", // RA7: the worker only
           "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
           "run_claim_answer_alerts", // BO-16 R804 (0137): the worker only
+          "run_vehicle_paper_alerts", // GES-03 (0142): the worker only
         ].includes(f.proname),
         ro: false,
         worker:
@@ -1213,6 +1226,7 @@ describe("definer functions", () => {
           f.proname === "run_staff_alerts" || // RA7
           f.proname === "run_weight_price_alerts" || // BO-01 R208 (0129)
           f.proname === "run_claim_answer_alerts" || // BO-16 R804 (0137)
+          f.proname === "run_vehicle_paper_alerts" || // GES-03 (0142)
           f.proname === "recipient_return_candidates" || // GH-38 SUI-04
           f.proname === "recipient_return_parcel" ||
           f.proname === "recipient_retry_left" ||

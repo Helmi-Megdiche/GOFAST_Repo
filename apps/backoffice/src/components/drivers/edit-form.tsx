@@ -2,10 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, Checkbox, Field, Input, Select } from "@fastgo/ui";
+import { Alert, Button, Card, Checkbox, Field, Input } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
 import {
-  VEHICLE_KINDS,
   formFromProfile,
   patchBody,
   zoneParts,
@@ -14,7 +13,6 @@ import {
   type DriverProfile,
   type DriverProfileChange,
   type FormField,
-  type VehicleKind,
   type Zone,
 } from "@/lib/drivers";
 import { useSession } from "../session";
@@ -40,7 +38,6 @@ export function EditForm({
   onActivity: () => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail");
-  const vehicles = useTranslations("backoffice.drivers.vehicles");
   const zoneText = useTranslations("backoffice.drivers.zone");
   const locale = useLocale() as Locale;
   const { client, reload: reloadSession } = useSession();
@@ -111,18 +108,18 @@ export function EditForm({
    */
   const incompleteDates = (formEl: HTMLFormElement) => {
     const found: Partial<Record<FormField, "incomplete">> = {};
-    for (const field of ["licence_until", "insurance_until", "inspection_until"] as const) {
+    for (const field of ["licence_until"] as const) {
       const input = formEl.elements.namedItem(field);
       if (input instanceof HTMLInputElement && input.validity.badInput) found[field] = "incomplete";
     }
     return found;
   };
 
-  const dateError = (kind: "invalid" | "incomplete" | undefined, field: FormField) =>
+  const dateError = (kind: "invalid" | "incomplete" | undefined) =>
     kind === "incomplete"
       ? t("edit.errors.dateIncomplete")
       : kind
-        ? t(`edit.errors.${field}` as "edit.errors.insurance_until")
+        ? t("edit.errors.licence_until")
         : undefined;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -205,57 +202,15 @@ export function EditForm({
 
         <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field
-            label={t("edit.vehicle")}
-            error={errors.vehicle_kind ? t("edit.errors.vehicle_kind") : undefined}
-          >
-            <Select
-              value={form.vehicle}
-              onChange={(e) => change({ vehicle: e.target.value as VehicleKind | "" })}
-            >
-              <option value="">{t("edit.vehicleNone")}</option>
-              {VEHICLE_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {vehicles(kind)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
             label={t("edit.licence")}
             hint={t("edit.dateHint")}
-            error={dateError(errors.licence_until, "licence_until")}
+            error={dateError(errors.licence_until)}
           >
             <Input
               type="date"
               name="licence_until"
               value={form.licence}
               onChange={(e) => change({ licence: e.target.value })}
-              onKeyUp={typing}
-            />
-          </Field>
-          <Field
-            label={t("edit.insurance")}
-            hint={t("edit.dateHint")}
-            error={dateError(errors.insurance_until, "insurance_until")}
-          >
-            <Input
-              type="date"
-              name="insurance_until"
-              value={form.insurance}
-              onChange={(e) => change({ insurance: e.target.value })}
-              onKeyUp={typing}
-            />
-          </Field>
-          <Field
-            label={t("edit.inspection")}
-            hint={t("edit.dateHint")}
-            error={dateError(errors.inspection_until, "inspection_until")}
-          >
-            <Input
-              type="date"
-              name="inspection_until"
-              value={form.inspection}
-              onChange={(e) => change({ inspection: e.target.value })}
               onKeyUp={typing}
             />
           </Field>
