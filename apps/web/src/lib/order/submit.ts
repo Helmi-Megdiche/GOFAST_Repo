@@ -1,6 +1,6 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
-import { hasSessionCopy, sessionEpoch, sessionOwner } from "../data/session";
+import { hasSessionCopy, sessionOwner, whoAsked } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
 import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
@@ -75,9 +75,14 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // Who the API will take this order from: the cookie says it, not the copy, and a dead session with a
   // proof is a guest there, never a 401. Asked before the draft is read: another tab may change it.
   const copy = sessionOwner();
+  // GH-143: the API client drops the answer of somebody who signed out since; what is done about it
+  // must not move the screen of who comes next either. The order, if it was sent, is on the server
+  // once and in that person's list at their next sign-in.
+  const left = whoAsked();
   let sender = copy;
   if (ordersPort().kind === "api") {
     const live = await orderAccountPort().signedInUser();
+    if (left()) return { status: "left" };
     if (live === undefined) {
       const waiting = (loadDraft() ?? draft).pendingSubmit;
       return waiting ? { status: "lost", cause: waiting.cause } : { status: "unavailable" };
@@ -140,11 +145,6 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   };
   saveDraft(attempt);
 
-  // Signed out on this screen's own tab during the send (a session that only expired locks the draft):
-  // the answer is nobody's here any more, and must not move the screen of who comes next.
-  const epoch = sessionEpoch();
-  const left = () =>
-    sender !== null && sessionEpoch() !== epoch && !isDraftLocked(draft.idempotencyKey);
   let result;
   try {
     result = await port.createOrder(request, draft.idempotencyKey, body, asGuest);

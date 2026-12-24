@@ -1,10 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./client";
-import { GOOGLE_PENDING_KEY, SESSION_KEY, getSession, setSession } from "../data/session";
+import {
+  GOOGLE_PENDING_KEY,
+  SESSION_KEY,
+  adoptSession,
+  clearSessionCopy,
+  expireSession,
+  getSession,
+  setSession,
+  type Session,
+} from "../data/session";
 import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
 import { readyDraft } from "../order/test-draft";
 import { readJson, useMemoryStorage as freshStorage, writeJson } from "../storage";
-import { NetworkError } from "./errors";
+import { NetworkError, PersonLeftError } from "./errors";
 
 const json = (status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -231,5 +240,97 @@ describe("api client: the body is inside the guard (GH-503)", () => {
     });
     await expect(api.GET("/v1/me")).rejects.toBeInstanceOf(NetworkError);
     expect(getSession()).toBeNull();
+  });
+});
+
+describe("GH-143: an answer after the person who asked has left", () => {
+  const person = (id: string) =>
+    ({ accountId: id, userId: id, kind: "customer", role: null }) as Session;
+  /** GET /v1/me, its answer held while `meanwhile` happens. */
+  async function held(meanwhile: () => void, status = 200) {
+    const client = createApiClient({
+      baseUrl: "http://web.test",
+      clearSessionOn401: true,
+      fetch: async () => {
+        meanwhile();
+        return json(status, { phone: "+21650000000" });
+      },
+    });
+    const { response } = await client.GET("/v1/me");
+    return response.status;
+  }
+
+  it.each([
+    ["signed out, nobody after", () => clearSessionCopy()],
+    [
+      "signed out, somebody else after",
+      () => {
+        clearSessionCopy();
+        adoptSession(person("b"));
+      },
+    ],
+    [
+      "signed out, the same person again",
+      () => {
+        clearSessionCopy();
+        adoptSession(person("a"));
+      },
+    ],
+    ["replaced without a sign-out", () => adoptSession(person("b"))],
+    [
+      "expired, then somebody else",
+      () => {
+        expireSession();
+        adoptSession(person("b"));
+      },
+    ],
+    ["replaced in another tab", () => writeJson(SESSION_KEY, person("b"))],
+  ])("%s: the caller gets no answer, a lost one", async (_, meanwhile) => {
+    freshStorage();
+    setSession(person("a"));
+    const asked = held(meanwhile);
+    await expect(asked).rejects.toBeInstanceOf(PersonLeftError);
+    await expect(asked).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("the late 401 of the person before does not end the session of the next", async () => {
+    freshStorage();
+    setSession(person("a"));
+    await expect(held(() => adoptSession(person("b")), 401)).rejects.toThrow();
+    expect(getSession()).toMatchObject({ userId: "b" });
+  });
+
+  it("the sign-out leaves while the body is read", async () => {
+    freshStorage();
+    setSession(person("a"));
+    const body = new ReadableStream({
+      pull(controller) {
+        clearSessionCopy();
+        controller.enqueue(new TextEncoder().encode("{}"));
+        controller.close();
+      },
+    });
+    const client = createApiClient({
+      baseUrl: "http://web.test",
+      fetch: async () => new Response(body),
+    });
+    await expect(client.GET("/v1/me")).rejects.toBeInstanceOf(PersonLeftError);
+  });
+
+  it.each([
+    ["nothing happened", () => undefined],
+    [
+      "the session expired and came back to the same person",
+      () => (expireSession(), adoptSession(person("a"))),
+    ],
+  ])("%s: the answer is theirs", async (_, meanwhile) => {
+    freshStorage();
+    setSession(person("a"));
+    expect(await held(() => void meanwhile())).toBe(200);
+  });
+
+  it("a guest who signs in gets the answer", async () => {
+    freshStorage();
+    expect(await held(() => adoptSession(person("a")))).toBe(200);
   });
 });

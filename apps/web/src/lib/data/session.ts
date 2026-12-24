@@ -79,6 +79,24 @@ export function setSession(session: Session): void {
 }
 
 let epoch = 0;
+// Only when a person leaves: signed out here, or replaced. A session that expired is still theirs.
+let departures = 0;
+
+/**
+ * GH-143: call it before a request; the returned function says whether the person who asked has left
+ * since. The API client asks it for every answer (lib/api/client.ts), so a late one reaches nobody.
+ * A guest who signs in is the same person, and so is somebody whose session expired (their draft
+ * waits, locked, and the R202 retry goes on).
+ */
+export function whoAsked(): () => boolean {
+  const owner = sessionOwner();
+  const at = departures;
+  return () => {
+    if (departures !== at) return true;
+    const here = sessionOwner();
+    return owner !== null && here !== null && here !== owner;
+  };
+}
 
 /** Moves each time a session ends here or another person takes it: an order code does not cross it. */
 export function sessionEpoch(): number {
@@ -95,6 +113,7 @@ export function adoptSession(session: Session): void {
   const previous = getSession();
   if (previous && previous.userId !== session.userId) {
     epoch += 1;
+    departures += 1;
     removeKey(DRAFT_KEY);
     // The last person's notifications (IP02): the next one chooses for themselves.
     void dropPushSubscription();
@@ -129,6 +148,7 @@ export function expireSession(): void {
  * the order draft (personal data) goes too.
  */
 export function clearSessionCopy(): void {
+  departures += 1;
   removeKey(DRAFT_KEY);
   dropSessionCopy();
 }
