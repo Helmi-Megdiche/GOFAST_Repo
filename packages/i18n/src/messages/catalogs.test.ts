@@ -192,8 +192,6 @@ describe("backoffice (GH-25 25b)", () => {
       "noAccess.link",
       "noRole.title",
       "noRole.text",
-      "placeholder.title",
-      "placeholder.text",
       "guard.busy",
       "guard.noscript",
       "shell.menu",
