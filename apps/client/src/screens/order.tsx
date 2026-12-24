@@ -68,6 +68,7 @@ export function OrderScreen({ screen }: { screen: ScreenId }) {
   const words = useTranslations();
   const t = useTranslations("clientApp.order");
   const step = (STEPS as readonly string[]).indexOf(screen) + 1;
+  const [suspended, setSuspended] = useState(false);
   const titles: Record<ScreenId, string | null> = {
     sender: words("order.sender.title"),
     recipient: words("order.recipient.title"),
@@ -79,16 +80,19 @@ export function OrderScreen({ screen }: { screen: ScreenId }) {
     outOfZone: null,
     confirmation: null,
   };
-  const title = titles[screen];
+  const title = suspended ? null : titles[screen];
   const heading = title ? (
     <StepHeading className="text-xl font-semibold outline-none">{title}</StepHeading>
   ) : null;
   return (
     <div className={SCREEN} data-app-order="">
-      <ScreenHeader heading={heading} end={step ? t("stepOf", { n: step, total: 5 }) : null} />
+      <ScreenHeader
+        heading={heading}
+        end={step && !suspended ? t("stepOf", { n: step, total: 5 }) : null}
+      />
       <main id="main" className="flex flex-1 flex-col px-4">
         {step ? (
-          <SuspendedGate>
+          <SuspendedGate onSuspended={() => setSuspended(true)}>
             <Step id={screen as StepId} />
           </SuspendedGate>
         ) : screen === "code" ? (

@@ -381,7 +381,12 @@ function Tile({
           {mark}
         </span>
         <span className="w-full truncate text-sm font-semibold">{title}</span>
-        <span className="w-full truncate text-xs text-muted">{text}</span>
+        {/* The text's own direction: a French address in the Arabic app is cut at its end, not at its start. */}
+        <span className="flex w-full text-xs text-muted">
+          <span dir="auto" className="truncate">
+            {text}
+          </span>
+        </span>
       </button>
     </li>
   );

@@ -7,7 +7,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - The app keeps the **website's paths** (`/fr/compte`, `/fr/connexion`, `/fr/commander`), so links in those screens work.
 - `src/web-screens.test.ts` packs the website's client-space folders: a change there that the app cannot pack fails it. turbo.json makes the client's tasks depend on `apps/web/src`.
 - A web component that needs a new `process.env.NEXT_PUBLIC_*` needs it in `vite.config.ts`.
-- XC11 (ordering), XC12 (orders and tracking) and XC13 (invoices) mount the website's screens as routes in `src/app.tsx` and add their tabs to `TABS` in `components/tab-shell.tsx`.
+- XC12 (orders and tracking) and XC13 (invoices) mount the website's screens as routes in `src/app.tsx` and add their tabs to `TABS` in `components/tab-shell.tsx`.
 - For XC13: `components/account/invoices-list.tsx` calls the mock `listInvoices` directly, not a port.
 
 ## Modes
@@ -22,7 +22,15 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - A display copy without a token is signed out. Storage keys: `fg.client.locale`, `fg.client.welcomed`, the website's `fg.mock.session` (display copy) and `fg.theme`.
 
 ## Screens
-AC01 to AC05 (base), AC19, AC22, AC23, legal documents, not found.
+AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
+
+## Ordering (XC11, APP-02, APP-03)
+- `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.
+- The collection slot starts as the first one and is chosen on step 4 (AC09), which asks a new quote (R207).
+- Entry: `lib/prepare-sender.ts` fills the sender from the profile and the first saved address, so a pinned one opens step 2. `lib/frequent.ts` ranks the saved recipients by their orders of the last 30 days (PROVISIONAL).
+- Contacts: `ContactPickerPlugin.java` opens Android's picker for one number, so no permission (R902).
+- The map reads `/tiles/tunisia.pmtiles` from the API's server (`setTilesOrigin`); Caddy allows another origin on that file only.
+- Left to XC12: "Suivre" on home and on the confirmation, and the slip.
 
 ## Tests and CI
 - `pnpm --filter @fastgo/client test:e2e` (`e2e/`, 360 and 412 px): two builds side by side, the app on the API with `/v1` answered by `page.route` fakes (`e2e/helpers.ts`), and the mock build. CI job `e2e-client` (two shards); `apps/client/*` is "code only" in `.github/scripts/changes.sh`.

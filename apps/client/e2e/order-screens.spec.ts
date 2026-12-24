@@ -151,6 +151,9 @@ test("APP-02 BO-10: a suspended customer gets the notice and one button home", a
   await signedIn(page);
   await page.goto("/fr/commander");
   await expect(main(page).getByRole("heading", { name: t.order.suspended.title })).toBeFocused();
+  // The step's title and "1 sur 5" leave with the form.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByText(t.order.sender.title)).toHaveCount(0);
   await expect(main(page).getByRole("link")).toHaveCount(1);
   await expect(main(page).locator("form")).toHaveCount(0);
   await main(page).getByRole("link", { name: t.notFound.home }).click();
