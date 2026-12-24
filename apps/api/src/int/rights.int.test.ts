@@ -2013,7 +2013,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { UPDATE: ["approved_at", "approved_by", "status", "stopped_at", "stopped_by"] },
   },
   "core.quotes": { c: { SELECT: ["id", "promo_code_id"] } },
-  "core.zones": { c: { SELECT: ["id", "name", "name_ar", "name_en"] } }, // 0162: the names of the breakdown
+  "core.zones": { c: { SELECT: ["id", "name", "name_ar", "name_en"] } }, // 0161: the names of the breakdown
   // MER1 (0068): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
   "core.contracts": {
     t: ["INSERT", "SELECT"],
@@ -2028,13 +2028,13 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "core.orders": {
     c: {
       SELECT: [
-        "arrival_zone_id", // 0162 (QB1): the delivery zone of the breakdown
+        "arrival_zone_id", // 0161 (QB1): the delivery zone of the breakdown
         "cancel_fee",
         "cancel_fee_millimes",
         "created_at", // ADM2 (0083): with price_list_id, the grid of an order (price_grid_of_order)
         "created_by",
         "declared_value_millimes", // BOR3 (0091): the cap of R802
-        "delivery_slot_end", // 0162 (QB1): the promise, through core.promised_results
+        "delivery_slot_end", // 0161 (QB1): the promise, through core.promised_results
         "ended_at",
         "id",
         "idempotency_scope", // CMD-10 (0131): the same call sent twice is not a second use (R202)

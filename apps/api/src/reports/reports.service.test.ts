@@ -303,7 +303,8 @@ describe("XB4 BO-17 T31: the customers and satisfaction reports, and the PDF", (
       expect(file.fileName).toBe(`gofast-rapport-${slug}-2026-12-01-2026-12-15.pdf`);
       expect(file.pdf.subarray(0, 5).toString()).toBe("%PDF-");
     }
-  });
+    // Six PDFs: the same allowance as the tests of pdf/render.test.ts, for a busy CI machine.
+  }, 30_000);
 
   it("BO-17: a row with a cell too few or too many is invalid, more than 20 000 cells are tooLong, bad periods as the reports", async () => {
     const tables = (reason: string) => ["VALIDATION_FAILED", [{ name: "tables", reason }]];

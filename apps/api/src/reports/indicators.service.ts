@@ -10,7 +10,7 @@ export type BreakdownFigures = Omit<BreakdownOut, "month" | "generated_at">;
 export interface IndicatorsPort {
   /** `gestion.indicators`: `month` is its first day (`YYYY-MM-DD`), `at` the instant of the receivables and the COD. */
   read(actor: Actor, q: { month: string; at: string }): Promise<IndicatorFigures>;
-  /** `gestion.indicators_breakdown` (0162): `at` is the instant up to which a promise has passed. */
+  /** `gestion.indicators_breakdown` (0161): `at` is the instant up to which a promise has passed. */
   breakdown(actor: Actor, q: { month: string; at: string }): Promise<BreakdownFigures>;
 }
 

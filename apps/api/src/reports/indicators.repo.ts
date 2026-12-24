@@ -5,7 +5,7 @@ import type { Actor } from "../http/session.ts";
 import type { BreakdownFigures, IndicatorFigures, IndicatorsPort } from "./indicators.service.ts";
 import { pgCode } from "./reports.repo.ts";
 
-/** One call of an indicator definer (0102, 0162), which checks the role itself (42501 = 403). */
+/** One call of an indicator definer (0102, 0161), which checks the role itself (42501 = 403). */
 export class IndicatorsRepo implements IndicatorsPort {
   constructor(private readonly db: Db) {}
 
