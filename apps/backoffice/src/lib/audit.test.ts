@@ -360,3 +360,31 @@ describe("GES-06 DR36 HR in the log", () => {
     expect(valueOf("from", "2026-12-01")).toEqual({ kind: "date", on: "2026-12-01" });
   });
 });
+
+describe("FE-02 FE-03 a change of the offer and parcel settings", () => {
+  const after = (setting: string, before: unknown, next: unknown) =>
+    changeOf({ setting, before, after: next })?.after.map((e) => e.value);
+
+  it("reads a cut-off time, a weight and a side with their units", () => {
+    expect(after("cutoff_express_time", null, 1050)).toEqual([{ kind: "clock", hhmm: "17:30" }]);
+    expect(after("parcel_small_max_weight_g", 1000, 2500)).toEqual([
+      { kind: "weight", grams: 2500 },
+    ]);
+    expect(after("parcel_small_max_side_cm", null, 40)).toEqual([{ kind: "length", cm: 40 }]);
+  });
+
+  it("FE-03: shows the forbidden objects one language a line, only those that changed", () => {
+    const before = { fr: "Armes", ar: "أسلحة", en: "Weapons" };
+    const change = changeOf({
+      setting: "forbidden_objects",
+      before,
+      after: { ...before, ar: "أسلحة نارية" },
+    });
+    expect(change?.after).toEqual([
+      { key: "texts.ar", value: { kind: "text", text: "أسلحة نارية", lang: "ar" } },
+    ]);
+    const first = changeOf({ setting: "forbidden_objects", before: null, after: before });
+    expect(first?.before).toEqual([{ key: null, value: { kind: "none" } }]);
+    expect(first?.after.map((e) => e.key)).toEqual(["texts.fr", "texts.ar", "texts.en"]);
+  });
+});

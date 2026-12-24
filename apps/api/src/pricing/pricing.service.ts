@@ -150,6 +150,12 @@ export type Settings = {
   quoteValidityMs: number;
   maxParcels: number;
   maxParcelWeightG: number | null;
+  /** FE-02: the last time to order each offer, in minutes after midnight in Tunis (`scheduled`: the day before). Shown only. */
+  cutoffMinutes: Record<ServiceCode, number | null>;
+  /** FE-03: the limits of each parcel type; null is no limit. The side is shown only: an order carries no size. */
+  parcelLimits: Record<ParcelTypeCode, { maxWeightG: number | null; maxSideCm: number | null }>;
+  /** FE-03: what GOFAST does not carry, in the three languages. */
+  forbiddenObjects: { fr: string; ar: string; en: string } | null;
   taxBasis: "ttc" | "ht" | null;
   vatMillimes: number | null;
   stampMillimes: number | null;
@@ -160,6 +166,18 @@ export type Settings = {
   /** GH-187 (R304, team decision #189): the B2B cash ceiling of an order, an admin setting (0023). Default 1 000 DT. */
   cashCeilingB2bMillimes: number;
 };
+/** FE-03: the heaviest parcel of this type that may be asked for: its own limit, the general one, the technical bound. */
+export const maxWeightFor = (s: Settings, parcelType: ParcelTypeCode): number =>
+  Math.min(
+    s.parcelLimits[parcelType].maxWeightG ?? MAX_PARCEL_WEIGHT_G,
+    s.maxParcelWeightG ?? MAX_PARCEL_WEIGHT_G,
+    MAX_PARCEL_WEIGHT_G,
+  );
+/** Minutes after midnight as the contract's "HH:MM". */
+const clock = (minutes: number | null): string | null =>
+  minutes === null
+    ? null
+    : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 /** A quote as it is kept (`core.quotes`): zone ids and keyed hashes, never an address text. */
 export type StoredQuote = {
   id: string;
@@ -335,7 +353,7 @@ export class PricingService {
           packaging_price_millimes: lowest(
             sold.flatMap((g) => g.rows.get(`${code}/true`)?.millimes ?? []),
           ),
-          cutoff_time: null,
+          cutoff_time: clock(platform.cutoffMinutes[code]),
         },
       ];
     });
@@ -368,7 +386,12 @@ export class PricingService {
             ).map(keyed);
       return {
         offers: this.offers(base, perZone),
-        parcel_types: PARCEL_TYPES.map((code) => ({ code, limit: null })),
+        parcel_types: PARCEL_TYPES.map((code) => ({
+          code,
+          max_weight_g: base.parcelLimits[code].maxWeightG,
+          max_side_cm: base.parcelLimits[code].maxSideCm,
+        })),
+        forbidden_objects: base.forbiddenObjects,
         extras: [
           { code: "fragile", fee_millimes: settings.fragileFeeMillimes },
           // A declared value is not a price element (R204): the catalog never advertises a fee for it.
@@ -523,7 +546,7 @@ export class PricingService {
       const maxParcels = Math.min(settings.maxParcels, MAX_PARCELS);
       if (body.parcels.length > maxParcels)
         throw new ApiError("RULE_REFUSED", [{ name: "parcels", reason: "tooManyParcels" }]);
-      const maxWeight = settings.maxParcelWeightG ?? MAX_PARCEL_WEIGHT_G;
+      const maxWeight = maxWeightFor(settings, body.parcel_type);
       const heavy: FieldError[] = [];
       body.parcels.forEach((p, i) => {
         if (p.weight_g > maxWeight)

@@ -45,7 +45,9 @@ post:
     `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting or
     null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical
     bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or
-    `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the
+    `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent
+    with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with
+    `forbidden_objects` (reason `invalid`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the
     contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with
     other content.
   tags: [admin]

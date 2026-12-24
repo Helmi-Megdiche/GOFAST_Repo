@@ -12,7 +12,8 @@ const catalog = {
       cutoff_time: null,
     },
   ],
-  parcel_types: [{ code: "small", limit: null }],
+  parcel_types: [{ code: "small", max_weight_g: null, max_side_cm: null }],
+  forbidden_objects: null,
   extras: [{ code: "fragile", fee_millimes: 1_100 }],
   zones: [],
 };

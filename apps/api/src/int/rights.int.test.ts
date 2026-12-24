@@ -1915,6 +1915,19 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const SETTING_COLUMNS = [
+  // FE-02, FE-03 (0162)
+  "cutoff_express_time",
+  "cutoff_standard_time",
+  "cutoff_scheduled_time",
+  "parcel_document_max_weight_g",
+  "parcel_small_max_weight_g",
+  "parcel_medium_max_weight_g",
+  "parcel_large_max_weight_g",
+  "parcel_document_max_side_cm",
+  "parcel_small_max_side_cm",
+  "parcel_medium_max_side_cm",
+  "parcel_large_max_side_cm",
+  "forbidden_objects",
   "auto_confirm_max_millimes",
   "auto_confirm_refusals_count", // RA6 (0112)
   "auto_confirm_refusals_days",

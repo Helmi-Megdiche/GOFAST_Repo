@@ -529,7 +529,13 @@
       "failedPickup": "Travel fee (pickup impossible because of the customer)"
     },
     "forbiddenLabel": "Prohibited items:",
-    "forbiddenNote": "The customer confirms this when ordering."
+    "forbiddenNote": "The customer confirms this when ordering.",
+    "cutoffDayBefore": "The day before at <time></time>",
+    "parcelLimit": {
+      "weight": "Up to <kg></kg> kg",
+      "side": "At most <cm></cm> cm per side",
+      "both": "Up to <kg></kg> kg, <cm></cm> cm per side"
+    }
   },
   "merchants": {
     "eyebrow": "Merchants",
@@ -1107,7 +1113,8 @@
       "declaredValueParsed": "That is <amount></amount>",
       "option": "Options",
       "fragile": "Fragile parcel",
-      "packaging": "GOFAST packaging (per parcel)"
+      "packaging": "GOFAST packaging (per parcel)",
+      "tooHeavy": "This shipment type is limited to {kg} kg per parcel."
     },
     "service": {
       "title": "When must it arrive?",
@@ -5292,7 +5299,19 @@
         "document_contract_months": "Retention of uploaded contracts, in months",
         "document_driver_months": "Retention of driver documents, in months",
         "document_vehicle_months": "Retention of vehicle documents, in months",
-        "document_staff_months": "Retention of HR documents, in months"
+        "document_staff_months": "Retention of HR documents, in months",
+        "cutoff_express_time": "Cut-off time, Express",
+        "cutoff_standard_time": "Cut-off time, Standard",
+        "cutoff_scheduled_time": "Cut-off time, Scheduled",
+        "parcel_document_max_weight_g": "Maximum weight, envelope, document",
+        "parcel_small_max_weight_g": "Maximum weight, small parcel",
+        "parcel_medium_max_weight_g": "Maximum weight, medium parcel",
+        "parcel_large_max_weight_g": "Maximum weight, large parcel",
+        "parcel_document_max_side_cm": "Longest side, envelope, document",
+        "parcel_small_max_side_cm": "Longest side, small parcel",
+        "parcel_medium_max_side_cm": "Longest side, medium parcel",
+        "parcel_large_max_side_cm": "Longest side, large parcel",
+        "forbidden_objects": "Prohibited items"
       },
       "words": {
         "state_open": "Open",
@@ -6084,7 +6103,9 @@
         "other": "Others",
         "fees": "Fees",
         "dispatch": "Dispatch",
-        "documents": "Document retention"
+        "documents": "Document retention",
+        "cutoffs": "Cut-off times of the offers",
+        "parcels": "Parcel limits and prohibited items"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -6105,7 +6126,10 @@
         "meters": "<n></n> m",
         "hours": "<n></n> h",
         "days": "{count, plural, one {<n>#</n> day} other {<n>#</n> days}}",
-        "months": "{count, plural, one {<n>#</n> month} other {<n>#</n> months}}"
+        "months": "{count, plural, one {<n>#</n> month} other {<n>#</n> months}}",
+        "time": "<n></n>",
+        "kilograms": "<n></n> kg",
+        "centimeters": "<n></n> cm"
       },
       "request": {
         "title": "Ask for a change",
@@ -6122,7 +6146,10 @@
           "hours": "New value (hours)",
           "days": "New value (days)",
           "number": "New value",
-          "months": "New period (months)"
+          "months": "New period (months)",
+          "time": "New cut-off time (HH:MM)",
+          "grams": "New maximum weight (kg)",
+          "centimeters": "New longest side (cm)"
         },
         "bounds": "Between <min></min> and <max></max>.",
         "disable": "Switch this rule off",
@@ -6137,7 +6164,19 @@
         "sending": "Sending…",
         "done": "Request sent. Nothing changes until management approves.",
         "noPeriod": "No period: nothing is erased",
-        "periodNote": "An approved period erases for good the files older than this period."
+        "periodNote": "An approved period erases for good the files older than this period.",
+        "noLimit": "No limit",
+        "noTime": "No cut-off time",
+        "noTexts": "No list",
+        "invalidTime": "Enter a valid time, for example 17:30.",
+        "texts": {
+          "fr": "List in French",
+          "ar": "List in Arabic",
+          "en": "List in English"
+        },
+        "textsHint": "1000 characters at most. The website shows this text as it is.",
+        "textsRequired": "Enter the list in all three languages.",
+        "textsTooLong": "This text is over 1000 characters."
       },
       "requests": {
         "viewsLabel": "Filter the requests",
@@ -6192,7 +6231,10 @@
       },
       "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations.",
       "autoDispatchNote": "An empty value switches automatic dispatch off: you offer each order yourself.",
-      "toSet": "To be set"
+      "toSet": "To be set",
+      "cutoffsNote": "Last time to order, shown on the website. For the Scheduled offer, the day before the delivery. A later order is still accepted.",
+      "parcelsNote": "A parcel heavier than the limit of its type is refused when ordering. The longest side is only shown. With no value there is no limit.",
+      "noLimit": "No limit"
     },
     "reports": {
       "orders": {

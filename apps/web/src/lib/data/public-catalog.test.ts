@@ -21,7 +21,8 @@ const body: ApiCatalog = {
       cutoff_time: null,
     },
   ],
-  parcel_types: [{ code: "small", limit: "5 kg" }],
+  parcel_types: [{ code: "small", max_weight_g: 5_000, max_side_cm: 40 }],
+  forbidden_objects: { fr: "Armes", ar: "أسلحة", en: "Weapons" },
   extras: [
     { code: "fragile", fee_millimes: null },
     { code: "return", fee_millimes: 5_300 },
@@ -66,11 +67,12 @@ describe("GH-164 the catalog of the public pages", () => {
       { code: "scheduled", listed: false, fromPriceMillimes: null, cutoffTime: null },
     ]);
     expect(catalog.parcelTypes).toEqual([
-      { code: "document", limit: null },
-      { code: "small", limit: "5 kg" },
-      { code: "medium", limit: null },
-      { code: "large", limit: null },
+      { code: "document", maxWeightG: null, maxSideCm: null },
+      { code: "small", maxWeightG: 5_000, maxSideCm: 40 },
+      { code: "medium", maxWeightG: null, maxSideCm: null },
+      { code: "large", maxWeightG: null, maxSideCm: null },
     ]);
+    expect(catalog.forbiddenObjects, "FE-03").toEqual(body.forbidden_objects);
     expect(catalog.extras).toEqual([
       { code: "fragile", feeMillimes: null },
       { code: "declaredValue", feeMillimes: null },
@@ -98,6 +100,7 @@ describe("GH-164 the catalog of the public pages", () => {
       [true, null],
     ]);
     expect(catalog.extras.every((extra) => extra.feeMillimes === null)).toBe(true);
+    expect(catalog.forbiddenObjects, "FE-03").toBeNull();
   });
 
   it("gives up after 3 s of silence", async () => {

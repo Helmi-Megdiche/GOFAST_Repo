@@ -562,6 +562,49 @@ describe("BO-04 DR06 editOrder: round 1 (contract of #333)", () => {
   });
 });
 
+describe("FE-03 editOrder: the weight limit of a parcel type", () => {
+  it("FE-03: a limit approved after the order refuses a changed weight or type, not another field with the same weights", async () => {
+    const { id, staff } = await newOrder();
+    const limit = (column: string, v: number | null) =>
+      q(`update core.pricing_settings set ${column} = $1`, [v]);
+    await limit("parcel_small_max_weight_g", 1500);
+    await limit("parcel_document_max_weight_g", 500);
+    try {
+      const weights = [{ weight_g: 1000 }, { weight_g: 2000 }];
+      const same = await edit(staff, id, {
+        accepted_total_millimes: null,
+        sender: { name: "Nouveau Nom" },
+        parcel: { parcels: weights },
+      });
+      expect(same.statusCode, JSON.stringify(same.json())).toBe(200);
+      const tooHeavy = (i: number) => ({
+        name: `parcel.parcels.${i}.weight_g`,
+        reason: "tooHeavy",
+      });
+      await refused(
+        staff,
+        id,
+        {
+          accepted_total_millimes: null,
+          parcel: { parcels: [{ weight_g: 1600 }, { weight_g: 2000 }] },
+        },
+        422,
+        [tooHeavy(0)],
+      );
+      await refused(
+        staff,
+        id,
+        { accepted_total_millimes: null, parcel: { type: "document" } },
+        422,
+        [tooHeavy(0), tooHeavy(1)],
+      );
+    } finally {
+      await limit("parcel_small_max_weight_g", null);
+      await limit("parcel_document_max_weight_g", null);
+    }
+  });
+});
+
 describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
   it.each([
     "assigned",

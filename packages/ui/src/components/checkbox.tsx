@@ -18,7 +18,9 @@ export function Checkbox({ label, error, className, id, ...props }: CheckboxProp
           id={id}
           type="checkbox"
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          aria-describedby={
+            [props["aria-describedby"], errorId].filter(Boolean).join(" ") || undefined
+          }
           className="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-orange"
         />
         <span>{label}</span>

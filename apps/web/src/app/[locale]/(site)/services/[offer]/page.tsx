@@ -2,10 +2,11 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@fastgo/i18n";
-import { Alert, Button, Container, Section } from "@fastgo/ui";
+import { Button, Container, Section } from "@fastgo/ui";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { PageHero } from "@/components/page-hero";
 import { CatalogView } from "@/components/services/catalog-view";
+import { ForbiddenNotice } from "@/components/services/forbidden-notice";
 import { OfferDetailCard } from "@/components/services/offer-detail-card";
 import { CityLinks } from "@/components/zones/city-links";
 import { Link } from "@/i18n/navigation";
@@ -53,7 +54,6 @@ export default async function OfferPage({ params }: Props) {
   const o = await getTranslations("offers");
   const z = await getTranslations("zones");
   const g = await getTranslations("order.address.governorates");
-  const p = await getTranslations("placeholders");
   const n = await getTranslations("nav");
   const c = await getTranslations("common");
   const name = o(`${page.code}.name`);
@@ -99,9 +99,12 @@ export default async function OfferPage({ params }: Props) {
               {n("order")}
             </Button>
           </div>
-          <Alert tone="warning">
-            <b>{t("forbiddenLabel")}</b> {p("list")}. {t("forbiddenNote")}
-          </Alert>
+          {/* The same cached catalog read as the table above. */}
+          <CatalogView
+            locale={locale}
+            quiet
+            render={({ catalog }) => <ForbiddenNotice objects={catalog.forbiddenObjects} />}
+          />
         </Container>
       </Section>
       <Section compact>

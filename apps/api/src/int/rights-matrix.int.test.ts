@@ -69,9 +69,9 @@ import {
 // the reads share theirs. The EX rows add the owner rule: another owner's resource is a 404 identical to an unknown id.
 // "A" (acts in their own work) is tested as the role only; the scope rule is the route's own PR (supervisor answer 2).
 
-/** Today, `YYYY-MM-DD`, Africa/Tunis. */
+/** Today, `YYYY-MM-DD`, Africa/Tunis, by `clock`: the driver routes read it, and it is on the next day from 23:00. */
 const tunisDay = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date(clock.now));
 
 const ORIGIN = "https://gofast.example";
 const SECRET = "s".repeat(40);
@@ -475,7 +475,8 @@ async function confirmedOrder(): Promise<string> {
 /** A round of one waiting pickup, written by operations. */
 async function aRound() {
   const order = await confirmedOrder();
-  const startAt = hoursAhead(1);
+  // Now, not later: a round is given to a driver on its own day only, and one hour ahead is tomorrow from 23:00.
+  const startAt = hoursAhead(0);
   const stops = [{ order_id: order, leg: "pickup" }];
   const res = await call("POST", "/v1/rounds", {
     body: { name: "Lac", start_at: startAt, stops },

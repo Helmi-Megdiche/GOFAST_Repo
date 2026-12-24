@@ -10,6 +10,7 @@ import {
   type ZoneRow,
   PricingService,
   PRICING_LIMITS,
+  maxWeightFor,
 } from "./pricing.service.ts";
 import type { Actor } from "../http/session.ts";
 
@@ -50,6 +51,14 @@ const SETTINGS: Settings = {
     demand: { active: false, amountMillimes: null, ceilingMillimes: null },
   },
   cashCeilingB2bMillimes: 1_000_000,
+  cutoffMinutes: { express: null, standard: null, scheduled: null },
+  parcelLimits: {
+    document: { maxWeightG: null, maxSideCm: null },
+    small: { maxWeightG: null, maxSideCm: null },
+    medium: { maxWeightG: null, maxSideCm: null },
+    large: { maxWeightG: null, maxSideCm: null },
+  },
+  forbiddenObjects: null,
 };
 const T0 = Date.parse("2026-11-20T10:00:00.000Z");
 const d = (s: string) => new Date(s);
@@ -521,6 +530,28 @@ describe("parcel limits and unavailable prices", () => {
     e = await refusal(service().createQuote(request({ parcels: [{ weight_g: 999_901 }] }), ctx));
     expect(e.fields).toEqual([{ name: "parcels.0.weight_g", reason: "tooHeavy" }]);
   });
+  it("FE-03: the smallest of the type's limit and the general one, for that type only", async () => {
+    const limits = (maxWeightG: number) => ({
+      ...SETTINGS.parcelLimits,
+      small: { maxWeightG, maxSideCm: null },
+    });
+    store.settings = { ...SETTINGS, maxParcelWeightG: 30_000, parcelLimits: limits(5000) };
+    const e = await refusal(
+      service().createQuote(request({ parcels: [{ weight_g: 5000 }, { weight_g: 5001 }] }), ctx),
+    );
+    expect(e.fields).toEqual([{ name: "parcels.1.weight_g", reason: "tooHeavy" }]);
+    expect(
+      (
+        await service().createQuote(
+          request({ parcel_type: "medium", parcels: [{ weight_g: 5001 }] }),
+          ctx,
+        )
+      ).id,
+    ).toBeTruthy();
+    expect(maxWeightFor({ ...store.settings, parcelLimits: limits(40_000) }, "small")).toBe(30_000);
+    expect(maxWeightFor(SETTINGS, "small")).toBe(999_900);
+  });
+
   it("priceUnavailable: Programmée has no price", async () => {
     const e = await refusal(service().createQuote(request({ service: "scheduled" }), ctx));
     expect(e.fields).toEqual([{ name: "service", reason: "priceUnavailable" }]);
@@ -669,6 +700,23 @@ describe("the catalog and the zone check", () => {
     ]);
     expect(c.parcel_types.map((p) => p.code)).toEqual(["document", "small", "medium", "large"]);
   });
+  it("FE-02 FE-03: the cut-off as HH:MM, the limits of each type and the forbidden objects", async () => {
+    store.settings = {
+      ...SETTINGS,
+      cutoffMinutes: { express: 545, standard: 0, scheduled: 1439 },
+      parcelLimits: { ...SETTINGS.parcelLimits, large: { maxWeightG: 20_000, maxSideCm: 120 } },
+      forbiddenObjects: { fr: "Armes", ar: "أسلحة", en: "Weapons" },
+    };
+    const c = await service().listServices();
+    for (const o of c.offers)
+      expect(o.cutoff_time).toBe(
+        { express: "09:05", standard: "00:00", scheduled: "23:59" }[o.code],
+      );
+    expect(c.parcel_types[3]).toEqual({ code: "large", max_weight_g: 20_000, max_side_cm: 120 });
+    expect(c.parcel_types[0]).toEqual({ code: "document", max_weight_g: null, max_side_cm: null });
+    expect(c.forbidden_objects?.en).toBe("Weapons");
+  });
+
   it("names each of the four governorates in Arabic and English, as packages/i18n does (GH-161 point 4)", async () => {
     store.zonesList = [
       { ...ALPHA, id: "00000000-0000-4000-8000-0000000000a1", governorate: "Tunis" },

@@ -16,11 +16,13 @@
   },
   "FE-02": {
    "state": "done",
-   "name": "Offers: Express, Standard, Scheduled"
+   "name": "Offers: Express, Standard, Scheduled",
+   "note": "Cut-off times are settings (QA1); the values wait on GOFAST"
   },
   "FE-03": {
    "state": "done",
-   "name": "Parcel types, limits, forbidden items"
+   "name": "Parcel types, limits, forbidden items",
+   "note": "Limits and the forbidden list are settings (QA1); the values wait on GOFAST"
   },
   "FE-04": {
    "state": "done",
@@ -977,6 +979,13 @@
    "prs": [457]
   },
   {
+   "id": "QA1",
+   "group": "borest",
+   "title": "Cut-off times, parcel limits and forbidden objects as approved settings, shown on the site; too heavy is refused",
+   "state": "done",
+   "prs": [580]
+  },
+  {
    "id": "RB1",
    "group": "borest",
    "title": "Weekly control for Direction: cash gaps, canceled payments, credit notes (R706)",
@@ -1626,6 +1635,11 @@
    "on": "Helmi",
    "what": "Arabic review by a native speaker",
    "why": "New keys are listed in packages/i18n/AR-REVIEW.md."
+  },
+  {
+   "on": "GOFAST",
+   "what": "Cut-off times, parcel limits and forbidden objects",
+   "why": "The time of each offer, the weight and size limit of each parcel type and the list, typed on A33. Until then the site shows [HEURE], [LIMITE] and [LISTE]."
   },
   {
    "on": "GOFAST",

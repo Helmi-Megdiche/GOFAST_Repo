@@ -199,7 +199,9 @@ export type Catalog = {
     packagingMillimes: number | null;
     cutoffTime: string | null;
   }[];
-  parcelTypes: { code: ParcelTypeCode; limit: string | null }[];
+  parcelTypes: { code: ParcelTypeCode; maxWeightG: number | null; maxSideCm: number | null }[];
+  /** FE-03: the objects not carried, in the three languages. Null while not set. */
+  forbiddenObjects: Record<Locale, string> | null;
   declaredValueFeeMillimes: number | null;
   fragileFeeMillimes: number | null;
   retryFeeMillimes: number | null;

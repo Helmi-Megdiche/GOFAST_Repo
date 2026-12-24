@@ -744,7 +744,13 @@ describe("zoneOptions: the délégations in the language of the page", () => {
 
 describe("fetchCatalog: GET /v1/services", () => {
   it("returns the catalog, and reads a failure as the screen does", async () => {
-    const catalog = { offers: [], parcel_types: [], extras: [], zones: [] };
+    const catalog = {
+      offers: [],
+      parcel_types: [],
+      forbidden_objects: null,
+      extras: [],
+      zones: [],
+    };
     expect(await fetchCatalog(answering(200, catalog).client)).toEqual({ status: "ok", catalog });
     const asked = answering(200, catalog);
     await fetchCatalog(asked.client, "c-1");
@@ -781,5 +787,22 @@ describe("CMD-10 the promo code of a phone order", () => {
     expect(
       await placeOrder(answering(422, refusal("RULE_REFUSED", fields)).client, body, "k"),
     ).toEqual({ status: "refused", problems: { quote: "promoInvalid" } });
+  });
+});
+
+describe("FE-03 a parcel above the weight limit of its type", () => {
+  const answering = (fields: { name: string; reason: string }[]) =>
+    createApiClient({
+      baseUrl: "http://api.test",
+      fetch: async () =>
+        Response.json(
+          { error: { code: "RULE_REFUSED", message: "", fields, trace_id: "t" } },
+          { status: 422 },
+        ),
+    });
+
+  it("says which parcels of a quote are too heavy, not that there are too many", async () => {
+    const client = answering([{ name: "parcels.1.weight_g", reason: "tooHeavy" }]);
+    expect(await requestQuote(client, {} as never)).toEqual({ status: "tooHeavy", parcels: [1] });
   });
 });

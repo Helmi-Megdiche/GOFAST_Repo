@@ -5493,6 +5493,19 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
     expect(valid("SettingChangeCreate", { setting: "distance_millimes", value: 1 })).toBe(false);
   });
 
+  it("FE-03 QA1: the forbidden objects are a text in the three languages, or null", () => {
+    const setting = "forbidden_objects";
+    const texts = { fr: "Armes", ar: "أسلحة", en: "Weapons" };
+    const asks = (value: unknown) =>
+      valid("SettingChangeCreate", { setting, value: null, texts: value });
+    expect(asks(texts)).toBe(true);
+    expect(asks(null)).toBe(true);
+    expect(asks({ ...texts, ar: undefined })).toBe(false);
+    expect(asks({ ...texts, en: "  " })).toBe(false);
+    expect(asks({ ...texts, fr: "x".repeat(1001) })).toBe(false);
+    expect(asks({ ...texts, de: "Waffen" })).toBe(false);
+  });
+
   it("VAT and stamp are not settings yet: they wait for the accountant (reponses-gofast.md)", () => {
     const names = (schemas.SettingName as { enum: string[] }).enum;
     expect(names.filter((n) => /vat|stamp|tax/.test(n))).toEqual([]);
@@ -5529,6 +5542,18 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "document_driver_months",
       "document_vehicle_months",
       "document_staff_months",
+      "cutoff_express_time",
+      "cutoff_standard_time",
+      "cutoff_scheduled_time",
+      "parcel_document_max_weight_g",
+      "parcel_small_max_weight_g",
+      "parcel_medium_max_weight_g",
+      "parcel_large_max_weight_g",
+      "parcel_document_max_side_cm",
+      "parcel_small_max_side_cm",
+      "parcel_medium_max_side_cm",
+      "parcel_large_max_side_cm",
+      "forbidden_objects",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",
@@ -5539,6 +5564,8 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       company_name: null,
       value_before: 120,
       value_after: null,
+      texts_before: null,
+      texts_after: null,
       status: "pending",
       outdated: false,
       requested_by: "0190a000-0000-7000-8000-000000000002",
