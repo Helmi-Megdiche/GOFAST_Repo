@@ -8,6 +8,8 @@ import type { FileReader } from "../files/file-store.ts";
 import { ON_INVALID_INPUT, type InvalidInputHooks } from "../http/tokens.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
+import { OrderDriverController } from "./driver-view.controller.ts";
+import { OrderDriverService } from "./driver-view.service.ts";
 import { GUEST_SESSIONS, guestSessions } from "./guest-sessions.ts";
 import { OrdersController } from "./orders.controller.ts";
 import { OrdersRepo } from "./orders.repo.ts";
@@ -66,6 +68,8 @@ export function ordersOptions(deps: {
     getTracking: (req) => service.malformedTracking({ ip: req.ip }),
     // SUI-02: a token of the wrong shape is a miss too
     getRecipientLink: (req) => service.malformedRecipientLink({ ip: req.ip }),
+    // SUI-06: the same token, the same misses
+    getRecipientLinkDriver: (req) => service.malformedRecipientLink({ ip: req.ip }),
     // SUI-03: only a token of the wrong shape is a miss; a body the guard refuses on a well-formed token is not
     updateRecipientLink: async (req) => {
       const token = (req.params as { token?: unknown } | undefined)?.token;
@@ -78,12 +82,14 @@ export function ordersOptions(deps: {
     controllers: [
       OrdersController,
       OrderRatingsController,
+      OrderDriverController,
       ...(proofs ? [OrderProofsController] : []),
     ],
     providers: [
       ...(proofs ? [{ provide: OrderProofsService, useValue: proofs }] : []),
       { provide: OrdersService, useValue: service },
       { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
+      { provide: OrderDriverService, useValue: new OrderDriverService(deps.db, deps.now) },
       { provide: ON_INVALID_INPUT, useValue: hooks },
       ...(deps.guest
         ? [

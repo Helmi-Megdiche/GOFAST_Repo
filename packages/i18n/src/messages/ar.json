@@ -8954,6 +8954,17 @@
     "byRecipient": "قيّم المستلم هذا التوصيل من قبل.",
     "closed": "انتهت مهلة تقييم هذا التوصيل."
   },
+  "driverTracking": {
+    "timeline": "<date></date>. عامل التوصيل: <name></name>",
+    "onTheWay": "<name></name>، عامل التوصيل، في الطريق إليك.",
+    "noPosition": "موقع عامل التوصيل غير متاح حاليًا.",
+    "mapLabel": "الخريطة: موقع عامل التوصيل",
+    "driverPosition": "موقع عامل التوصيل",
+    "driver": "عامل التوصيل",
+    "destination": "عنوان التسليم",
+    "receivedAt": "تم استلام الموقع في <time></time>",
+    "receivedOn": "تم استلام الموقع يوم <time></time>"
+  },
   "apiKeys": {
     "title": "اربط متجرك",
     "documentation": "التوثيق",

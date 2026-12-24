@@ -278,16 +278,20 @@ jobs:
           retention-days: 7
 
   # Api-mode e2e (#20): the same app built with NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account, every /v1 call faked
-  # in the spec. Own config, port and build folder; runs once (not sharded). The "E2E" check below
-  # includes its result.
+  # in the spec. Own config, port and build folder, in three shards (CI5): one job took 10 to 15 min for a 15 min limit.
+  # Each shard builds the app itself. The "E2E" check below includes the result.
   e2e-api:
-    name: E2E api mode (auth)
+    name: E2E api mode shard ${{ matrix.shard }}/3
     needs: [checks, changes, e2e-prior]
     if: >-
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
       && needs.e2e-prior.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -317,14 +321,14 @@ jobs:
           app: apps/web
 
       # playwright.api.config.ts builds apps/web with the auth flag on and serves it on port 3200.
-      - name: Run the api-mode spec
-        run: pnpm --filter @fastgo/web test:e2e:api
+      - name: Run this shard of the api-mode e2e
+        run: pnpm --filter @fastgo/web exec playwright test -c playwright.api.config.ts --shard=${{ matrix.shard }}/3
 
       - name: Upload traces and screenshots of failed tests
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-api-failures
+          name: playwright-api-failures-${{ matrix.shard }}
           path: |
             apps/web/test-results
             apps/web/playwright-report-api

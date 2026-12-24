@@ -404,6 +404,7 @@ describe("definer functions", () => {
       "driver_me",
       "driver_mission_items",
       "driver_missions",
+      "driver_on_the_way", // SUI-06 (0151): internal, owned by fastgo_order_writer, as the two that call it
       "driver_performance", // RB4 (0119): DR19, owned by fastgo_order_writer, called by the app; it checks the role
       "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
@@ -471,6 +472,7 @@ describe("definer functions", () => {
       "offer_due", // BO-15 (0132): internal
       "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
       "open_driver_registration",
+      "order_driver", // SUI-06 (0151)
       "order_event_actors",
       "order_phone_account",
       "order_proof_file", // BOR3 (0091)
@@ -515,6 +517,7 @@ describe("definer functions", () => {
       "push_forget_closed", // CLX6 (0135), R105: the trigger of core.accounts
       "push_payload", // CLX6 (0135): the worker only
       "rate_order", // ESP-07 (0145)
+      "recipient_driver", // SUI-06 (0151)
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
       "recipient_link_extra", // GH-38 SUI-03 (0057): what the page adds (failures, choices), owned by fastgo_public_reader
@@ -1085,6 +1088,9 @@ describe("definer functions", () => {
         ].includes(f.proname);
       const orderWriter = [
         "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs
+        "driver_on_the_way", // SUI-06 (0151), as the two below
+        "order_driver",
+        "recipient_driver",
         "driver_ratings", // ESP-07 (0145), as the four below
         "order_rating",
         "rate_order",
@@ -1312,6 +1318,7 @@ describe("definer functions", () => {
           "dispatch_offer_order",
           "run_no_driver_alerts",
           "map_stop", // BOR1: internal, called by dispatch_map only
+          "driver_on_the_way", // SUI-06 (0151): internal, called by order_driver and recipient_driver only
           "zone_outline", // ADM6: internal, called by create_zone and update_zone
           "zone_points",
           "zone_saved",

@@ -10,6 +10,7 @@ import {
   holdReasonsOf,
   type HoldReason,
 } from "@fastgo/domain";
+import { PROVISIONAL } from "../provisional.ts";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -47,6 +48,7 @@ import {
   type OrdersPort,
   type PhoneCustomer,
   ScopeTaken,
+  type RecipientDriverOut,
   type RecipientLinkRaw,
   type RecipientLinkWrite,
   type TrackingOut,
@@ -1192,6 +1194,17 @@ export class OrdersRepo implements OrdersPort {
   /** SUI-02: the definer answers null for an unknown, expired or closed link (one answer for all three). SUI-03: with what the page adds. */
   async recipientLink(tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
     return this.run(null, (tx) => this.linkFacts(tx, tokenHash, at));
+  }
+
+  /** SUI-06 (0151): null for a dead link, as `recipientLink`. */
+  async recipientDriver(tokenHash: string, at: Date): Promise<RecipientDriverOut | null> {
+    return this.run(null, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.recipient_driver(${tokenHash}, ${at.toISOString()}::timestamptz,
+              ${PROVISIONAL.driverViewMaxAccuracyM}::double precision) as d`,
+      );
+      return ((r.rows as Raw[])[0]?.d ?? null) as RecipientDriverOut | null;
+    });
   }
 
   private async linkFacts(tx: Tx, tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {

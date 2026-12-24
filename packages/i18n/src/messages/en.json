@@ -8954,6 +8954,17 @@
     "byRecipient": "The recipient has already rated this delivery.",
     "closed": "The time to rate this delivery is over."
   },
+  "driverTracking": {
+    "timeline": "<date></date>. Driver: <name></name>",
+    "onTheWay": "<name></name>, your driver, is on the way.",
+    "noPosition": "The driver's position is not available right now.",
+    "mapLabel": "Map: the driver's position",
+    "driverPosition": "Driver's position",
+    "driver": "Driver",
+    "destination": "Delivery address",
+    "receivedAt": "Position received at <time></time>",
+    "receivedOn": "Position received on <time></time>"
+  },
   "apiKeys": {
     "title": "Connect your shop",
     "documentation": "Documentation",

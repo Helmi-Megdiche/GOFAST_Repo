@@ -1417,6 +1417,13 @@
    "prs": [541]
   },
   {
+   "id": "XC9",
+   "group": "borest",
+   "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
+   "state": "done",
+   "prs": [551]
+  },
+  {
    "id": "XC2",
    "group": "borest",
    "title": "Dark mode in the website, the spaces, the back office and the driver app, following the device",

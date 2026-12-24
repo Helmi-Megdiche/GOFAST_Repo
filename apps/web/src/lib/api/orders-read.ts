@@ -23,6 +23,7 @@ import type {
   RecipientUpdateResult,
 } from "../data/recipient-links";
 import type { OrderRatingView } from "../data/rating";
+import { NO_DRIVER, type DeliveryDriverView } from "../data/delivery-driver";
 import type { TrackingResult } from "../data/tracking";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
@@ -293,6 +294,8 @@ type OrdersRead = Pick<
   | "listOrders"
   | "getConfirmation"
   | "getOrderDetail"
+  | "getOrderDriver"
+  | "getRecipientLinkDriver"
   | "cancelOrder"
   | "answerWeightPrice"
   | "rateOrder"
@@ -343,7 +346,33 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
   };
 }
 
+/** The shape of a recipient link token; the API answers 400 to another and counts it as a miss. */
+const LINK_TOKEN = /^[A-Za-z0-9_-]{22}$/;
+
+/**
+ * SUI-06: what a refused driver read means. A 429 or a 5xx is a failed read (it says nothing about
+ * the delivery); a 404 is null (no such order, or a dead link); any other refusal reads as no driver.
+ */
+function noDriver(status: number, error: unknown): DeliveryDriverView | null {
+  if (status === 429 || status >= 500) throw new ServerError(traceIdOf(error));
+  if (status === 404) return null;
+  return NO_DRIVER;
+}
+
+function driverOf(data: components["schemas"]["DeliveryDriver"]): DeliveryDriverView {
+  if (data.state !== "onTheWay") return NO_DRIVER;
+  const { position } = data;
+  return {
+    state: "onTheWay",
+    firstName: data.first_name,
+    position: position ? { lat: position.lat, lng: position.lng, atUtc: position.at } : null,
+    destination: data.destination,
+  };
+}
+
 export function createApiOrdersRead(client: Client): OrdersRead {
+  // SUI-06: the id behind a tracking number never changes, so the repeated driver read asks it once.
+  const driverIds = new Map<string, string>();
   // The list read lives as long as the screen: chips, search and pages filter it locally. It is the
   // full list, or one period's for a bounded list.
   let cached: { key: string; list: Promise<ApiOrder[]> } | null = null;
@@ -410,6 +439,35 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         rated ? readRating(client, id) : null,
       ]);
       return { status: "found", order: detailOf(order, history, proofs, rating) };
+    },
+
+    async getOrderDriver(_session, code) {
+      let id = driverIds.get(code);
+      if (!id) {
+        if (!isValidTrackingCode(code)) return null;
+        const tracking = normalizeTrackingCode(code);
+        const { data, error, response } = await client.GET("/v1/orders", {
+          params: { query: { tracking, limit: 1 } },
+        });
+        if (!response.ok || !data) return noDriver(response.status, error);
+        id = data.items.find((o) => o.tracking_number === tracking)?.id;
+        if (!id) return null;
+        driverIds.set(code, id);
+      }
+      const { data, error, response } = await client.GET("/v1/orders/{id}/driver", {
+        params: { path: { id } },
+      });
+      if (!response.ok || !data) return noDriver(response.status, error);
+      return driverOf(data);
+    },
+
+    async getRecipientLinkDriver(token) {
+      if (!LINK_TOKEN.test(token)) return null;
+      const { data, error, response } = await client.GET("/v1/recipient-links/{token}/driver", {
+        params: { path: { token } },
+      });
+      if (!response.ok || !data) return noDriver(response.status, error);
+      return driverOf(data);
     },
 
     async cancelOrder(_session, code, acceptance): Promise<CancelResult> {
@@ -530,7 +588,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
 
     async lookupRecipientLink(token): Promise<RecipientLinkResult> {
       // A token of another shape is a dead link; the API would answer 400 and count it as a miss.
-      if (!/^[A-Za-z0-9_-]{22}$/.test(token)) return { status: "not-found" };
+      if (!LINK_TOKEN.test(token)) return { status: "not-found" };
       try {
         const { data, response } = await client.GET("/v1/recipient-links/{token}", {
           params: { path: { token } },
@@ -544,7 +602,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
     },
 
     async updateRecipientLink(token, update: RecipientLinkUpdate): Promise<RecipientUpdateResult> {
-      if (!/^[A-Za-z0-9_-]{22}$/.test(token)) return { status: "not-found" };
+      if (!LINK_TOKEN.test(token)) return { status: "not-found" };
       try {
         const { data, error, response } = await client.PATCH("/v1/recipient-links/{token}", {
           params: { path: { token } },

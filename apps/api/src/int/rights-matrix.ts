@@ -516,7 +516,11 @@ export const ROWS: Row[] = [
     letters: { Visiteur: "V", Destinataire: "V", Particulier: "V", Commerçant: "V" },
     operations: [read("getTracking")],
   },
-  { id: "EX03", letters: { Destinataire: "M" }, operations: [read("getRecipientLink")] },
+  {
+    id: "EX03",
+    letters: { Destinataire: "M" },
+    operations: [read("getRecipientLink"), read("getRecipientLinkDriver")],
+  },
   // SUI-03 (#38): the same token proof as EX03, public (no session of any role is needed or looked at)
   { id: "EX04", letters: { Destinataire: "M" }, operations: [write("updateRecipientLink")] },
   {
@@ -539,6 +543,8 @@ export const ROWS: Row[] = [
       // ESP-07: the sender rates the delivery of their own order.
       read("getOrderRating"),
       write("rateOrder"),
+      // SUI-06: where the driver of their own order is.
+      read("getOrderDriver"),
     ],
   },
   {

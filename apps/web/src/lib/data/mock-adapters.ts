@@ -43,6 +43,7 @@ import { activePickupMission } from "./states";
 import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupRecipientLink, updateRecipientLink } from "./recipient-links";
 import { lookupTracking } from "./tracking";
+import { mockOrderDriver, mockRecipientDriver } from "./delivery-driver";
 import { submitContact } from "./contact";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
@@ -116,12 +117,14 @@ export function createMockOrders(): OrdersPort {
       };
     },
     getOrderDetail,
+    getOrderDriver: (session, code) => mockOrderDriver(session, code),
     cancelOrder,
     answerWeightPrice,
     rateOrder,
     listPricesToAnswer,
     lookupTracking,
     lookupRecipientLink,
+    getRecipientLinkDriver: (token) => mockRecipientDriver(token),
     updateRecipientLink,
   };
 }
