@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 export type TabItem = { value: string; label: ReactNode; content: ReactNode };
@@ -26,6 +26,16 @@ export function Tabs({
   const listRef = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useState(defaultValue ?? items[0]?.value);
   const selected = value ?? own;
+  // On a narrow screen the list scrolls: the selected tab is brought into it, the page itself never moves.
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !tab) return;
+    const box = list.getBoundingClientRect();
+    const own = tab.getBoundingClientRect();
+    if (own.right > box.right) list.scrollLeft += own.right - box.right;
+    else if (own.left < box.left) list.scrollLeft -= box.left - own.left;
+  }, [selected]);
   function setSelected(next: string) {
     setOwn(next);
     if (next !== selected) onChange?.(next);

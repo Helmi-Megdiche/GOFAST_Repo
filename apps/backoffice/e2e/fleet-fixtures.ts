@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { costsFake } from "./fleet-costs-fixtures";
 import { DRIVERS, READY, SAMI, errorReply, paperStates } from "./drivers-fixtures";
 import type { Call } from "./helpers";
 
@@ -33,8 +34,21 @@ function states(v: Pick<Vehicle, "insurance_until" | "inspection_until">) {
   };
 }
 
-type Bare = Omit<Vehicle, "papers" | "renewals">;
-const vehicle = (v: Bare): Vehicle => ({ ...v, ...states(v) });
+type Records = "mileage_km" | "mileage_on" | "next_maintenance";
+type Bare = Omit<Vehicle, "papers" | "renewals" | Records> & Partial<Pick<Vehicle, Records>>;
+const vehicle = (v: Bare): Vehicle => ({
+  mileage_km: null,
+  mileage_on: null,
+  next_maintenance: null,
+  ...v,
+  ...states(v),
+});
+const next = (
+  work: string,
+  state: "planned" | "soon" | "overdue",
+  due_km: number | null,
+  due_on: string | null = null,
+) => ({ id: "3a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e00", work, due_on, due_km, state });
 
 export const V_SAMI = SAMI.vehicle!.id;
 export const V_READY = READY.vehicle!.id;
@@ -81,6 +95,9 @@ export const VEHICLES: Vehicle[] = [
     driver: { id: D_MEHDI, name: "Mehdi B." },
     insurance_until: "2026-12-22",
     inspection_until: "2027-07-02",
+    mileage_km: 22_905,
+    mileage_on: "2026-12-20",
+    next_maintenance: next("Freins avant", "overdue", 22_500),
   }),
   vehicle({
     id: V_READY,
@@ -91,6 +108,9 @@ export const VEHICLES: Vehicle[] = [
     driver: { id: READY.driver_id, name: READY.name },
     insurance_until: "2027-06-18",
     inspection_until: "2027-03-05",
+    mileage_km: 64_010,
+    mileage_on: "2026-12-18",
+    next_maintenance: next("Vidange", "soon", 64_500, "2027-01-10"),
   }),
   vehicle({
     id: V_SAMI,
@@ -101,6 +121,9 @@ export const VEHICLES: Vehicle[] = [
     driver: { id: SAMI.driver_id, name: SAMI.name },
     insurance_until: "2027-05-14",
     inspection_until: "2027-01-12",
+    mileage_km: 18_240,
+    mileage_on: "2026-12-12",
+    next_maintenance: next("Vidange", "planned", 20_000),
   }),
   vehicle({
     id: V_RETIRED,
@@ -132,6 +155,7 @@ export function fleetFake(
     creates: [] as unknown[],
     patches: [] as unknown[],
   };
+  const records = costsFake();
   let createN = 0;
   let patchN = 0;
   const drivers = [...DRIVERS, MEHDI];
@@ -156,6 +180,9 @@ export function fleetFake(
           renewals_total: state.vehicles
             .filter((v) => v.in_service)
             .reduce((n, v) => n + v.renewals.length, 0),
+          maintenance_total: state.vehicles.filter(
+            (v) => v.in_service && v.next_maintenance && v.next_maintenance.state !== "planned",
+          ).length,
         },
       };
     }
@@ -169,7 +196,8 @@ export function fleetFake(
       return { status: 201, body: made };
     }
     const id = /^\/v1\/vehicles\/([^/]+)$/.exec(call.path)?.[1];
-    if (!id) return undefined;
+    // GES-07: the other tabs and the cards of a vehicle's page.
+    if (!id) return records.handler(call);
     const at = state.vehicles.findIndex((v) => v.id === id);
     if (at < 0) return errorReply(404, "NOT_FOUND");
     if (call.method === "GET") return { status: 200, body: state.vehicles[at] };

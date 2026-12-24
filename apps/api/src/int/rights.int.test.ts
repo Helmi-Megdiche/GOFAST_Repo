@@ -389,6 +389,11 @@ const EXPECTED: Record<string, Expect> = {
   "core.driver_zones": { app: ["DELETE", "INSERT", "SELECT"], ro: "none", rls: true },
   // GES-03 (0142): the vehicles. No right for the app or the read-only login: the definers read and write.
   "core.vehicles": { app: [], ro: "none", rls: true },
+  // GES-07 (0149): mileage, maintenance, equipment and expenses of the fleet. The definers of fastgo_driver_writer read and write.
+  "core.vehicle_mileage": { app: [], ro: "none", rls: true },
+  "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
+  "core.equipment": { app: [], ro: "none", rls: true },
+  "gestion.fleet_expenses": { app: [], ro: "none", rls: true },
   // GH-230 (0036): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
@@ -851,10 +856,56 @@ const DRIVER_WRITER: Record<string, Rights> = {
     c: { INSERT: ["application_id", "created_at", "file_id", "kind", "turn"] },
   },
   "core.outbox": { c: { INSERT: ["payload", "topic"] } },
+  // GES-07 (0149): the fleet, and the receipts listed with an expense.
+  "core.vehicle_mileage": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["removed_at", "removed_by"] },
+  },
+  "core.vehicle_maintenance": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "done_km",
+        "done_on",
+        "due_km",
+        "due_on",
+        "note",
+        "removed_at",
+        "removed_by",
+        "vehicle_id",
+        "work",
+      ],
+    },
+  },
+  "core.equipment": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["condition", "driver_id", "name", "note", "reference", "vehicle_id"] },
+  },
+  "gestion.fleet_expenses": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "amount_millimes",
+        "category",
+        "fuel_ml",
+        "mileage_km",
+        "note",
+        "payment_method",
+        "removed_at",
+        "removed_by",
+        "spent_on",
+        "supplier",
+        "vehicle_id",
+      ],
+    },
+  },
+  "core.documents": {
+    c: { SELECT: ["created_at", "expense_id", "file_id", "id", "kind", "removed_at"] },
+  },
   "core.files": {
     t: ["DELETE"],
     c: {
-      SELECT: ["id", "mime_type", "scanned_at", "size_bytes", "storage_key"],
+      SELECT: ["file_name", "id", "mime_type", "scanned_at", "size_bytes", "storage_key"],
       INSERT: [
         "created_at",
         "id",
@@ -1212,6 +1263,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "driver_id",
+        "expense_id", // GES-07 (0149)
         "expires_on",
         "file_id",
         "id",
@@ -1226,6 +1278,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "driver_id",
+        "expense_id", // GES-07 (0149)
         "expires_on",
         "file_id",
         "id",
@@ -1619,6 +1672,13 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.driver_profiles": { t: ["SELECT"] },
   // GES-03 (0142): R302 reads the vehicle of the driver. The UPDATE right is for FOR SHARE; the policy refuses every change.
   "core.vehicles": { t: ["SELECT"], c: { UPDATE: ["retired_at"] } },
+  // GES-07 (0149): the receipt of an expense; FOR SHARE needs the UPDATE right.
+  "gestion.fleet_expenses": {
+    c: {
+      SELECT: ["id", "removed_at", "spent_on", "supplier", "vehicle_id"],
+      UPDATE: ["removed_at"],
+    },
+  },
   "core.driver_zones": { t: ["SELECT"] },
   // GH-293: the alert threshold of the queue; GH-296 (0048): the delay of an offer (G-32)
   "core.pricing_settings": {
@@ -2014,6 +2074,9 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { UPDATE: ["reopen_reason", "reopened_at", "reopened_by"] },
   },
   "gestion.accounting_closing_balances": { t: ["INSERT", "SELECT"] },
+  // GES-07 (0149): the closing counts the expenses with no receipt.
+  "gestion.fleet_expenses": { c: { SELECT: ["id", "removed_at", "spent_on"] } },
+  "core.documents": { c: { SELECT: ["expense_id", "removed_at"] } },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },

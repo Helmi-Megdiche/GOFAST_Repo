@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
 import { pbkdf2Sync } from "node:crypto";
-import { FAILURE_REASONS } from "@fastgo/domain";
+import { CLAIM_CATEGORIES, FAILURE_REASONS } from "@fastgo/domain";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
 /**
@@ -806,6 +806,31 @@ describe("GH-49 driver routes", () => {
       "GET",
       "/v1/reports/results",
       ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    // XB4 (BO-17, DR32): the customers and satisfaction reports, and the report on screen as a PDF (the G roles).
+    [
+      "getCustomersReport",
+      "GET",
+      "/v1/reports/customers",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getSatisfactionReport",
+      "GET",
+      "/v1/reports/satisfaction",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "createReportPdf",
+      "POST",
+      "/v1/reports/pdf",
+      ["management", "operations", "accountant", "admin"],
       "none",
       "addition",
     ],
@@ -4559,13 +4584,16 @@ describe("BO-17 T31: the drivers and delays reports", () => {
     deliveries_on_time: 1,
     deliveries_claimed: 0,
   };
+  // XB4: the ratings are the drivers report's alone, not the delays report's.
+  const notes = { ratings: 1, stars_total: 5 };
   const driver = {
     driver_id: "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11",
     name: null,
     has_page: false,
     ...counts,
+    ...notes,
   };
-  const drivers = { ...period, total: counts, by_driver: [driver] };
+  const drivers = { ...period, total: { ...counts, ...notes }, by_driver: [driver] };
   const tally = { orders: 1, on_time: 1, late: 0, awaited: 0 };
   const zone = { zone_id: null, name: null, name_ar: null, name_en: null, ...tally };
   const delays = {
@@ -4596,6 +4624,85 @@ describe("BO-17 T31: the drivers and delays reports", () => {
       );
       expect(check("DelaysReport", { ...delays, by_zone: [{ ...zone, ...extra }] })).toBe(false);
     }
+  });
+});
+
+describe("XB4 BO-17 DR32 DR02 T31: the customers and satisfaction reports, and the report PDF", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+  const id = "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11";
+  const period = { from: "2026-12-01", to: "2026-12-31", generated_at: "2026-12-22T10:00:00.000Z" };
+  const counts = { orders: 2, canceled: 1, returned: 0, revenue_millimes: 8500 };
+  const customer = { customer_id: id, kind: "person", name: null, ...counts };
+  const customers = {
+    ...period,
+    total: { customers: 1, ...counts },
+    by_customer: [customer],
+    other_customers: { customers: 0, ...counts },
+  };
+
+  it("DR02 T28: the revenue is integer millimes or null; a phone or another amount is refused", () => {
+    expect(check("CustomersReport", customers)).toBe(true);
+    const withRow = (row: Record<string, unknown>) =>
+      check("CustomersReport", { ...customers, by_customer: [row] });
+    expect(withRow({ ...customer, revenue_millimes: null })).toBe(true);
+    expect(withRow({ ...customer, revenue_millimes: 8.5 })).toBe(false);
+    for (const extra of [{ phone: "+21620000000" }, { total_millimes: 1000 }])
+      expect(withRow({ ...customer, ...extra })).toBe(false);
+  });
+
+  const satisfaction = {
+    ...period,
+    total: { ratings: 1, stars_total: 5, by_customers: 1, by_recipients: 0, claims: 0 },
+    by_stars: [5, 4, 3, 2, 1].map((stars) => ({ stars, ratings: stars === 5 ? 1 : 0 })),
+    by_tag: ["fast", "courteous", "careful", "late"].map((tag) => ({ tag, ratings: 0 })),
+    by_category: CLAIM_CATEGORIES.map((category) => ({ category, claims: 0 })),
+    period_unit: "week",
+    by_period: [{ from: "2026-12-01", to: "2026-12-06", ratings: 1, stars_total: 5, claims: 0 }],
+    by_driver: [{ driver_id: id, name: null, has_page: false, ratings: 1, stars_total: 5 }],
+  };
+
+  it("RV-14: every claim category of the domain is listed; no comment and no name of a customer", () => {
+    expect(check("SatisfactionReport", satisfaction)).toBe(true);
+    expect((schemas.SatisfactionReportCategory as Json).properties).toMatchObject({
+      category: { enum: [...CLAIM_CATEGORIES] },
+    });
+    for (const extra of [{ comment: "Bien" }, { customer_name: "Client Test" }])
+      expect(
+        check("SatisfactionReport", {
+          ...satisfaction,
+          by_driver: [{ ...satisfaction.by_driver[0], ...extra }],
+        }),
+      ).toBe(false);
+  });
+
+  const column = { label: "Zone", numeric: false };
+  const table = { title: "Zones", columns: [column, column], rows: [["Alpha", "1"]] };
+  const request = {
+    report: "results",
+    lang: "ar",
+    ...period,
+    tables: [table],
+    note: "",
+  };
+
+  it("BO-17 T31: a report to print has one to eight tables of 2 to 14 columns and at most 1 000 rows of texts", () => {
+    expect(check("ReportPdfRequest", request)).toBe(true);
+    const withTable = (over: Record<string, unknown>) =>
+      check("ReportPdfRequest", { ...request, tables: [{ ...table, ...over }] });
+    expect(check("ReportPdfRequest", { ...request, tables: [] })).toBe(false);
+    expect(check("ReportPdfRequest", { ...request, tables: Array(9).fill(table) })).toBe(false);
+    expect(withTable({ columns: [column] })).toBe(false);
+    expect(withTable({ columns: Array(15).fill(column) })).toBe(false);
+    expect(withTable({ rows: Array(1001).fill(["a", "1"]) })).toBe(false);
+    expect(withTable({ rows: [["a", 1]] })).toBe(false);
+    expect(withTable({ rows: [["a".repeat(200), "1"]] })).toBe(true);
+    expect(withTable({ rows: [["a".repeat(201), "1"]] })).toBe(false);
+    expect(check("ReportPdfRequest", { ...request, report: "cash" })).toBe(false);
   });
 });
 
@@ -5804,7 +5911,12 @@ describe("GES-03 R302: the vehicles (screen A27)", () => {
     expect([...(schemas.Vehicle?.required as string[])].sort()).toEqual(
       Object.keys(props("Vehicle")).sort(),
     );
-    expect(schemas.VehicleList?.required).toEqual(["items", "next_cursor", "renewals_total"]);
+    expect(schemas.VehicleList?.required).toEqual([
+      "items",
+      "next_cursor",
+      "renewals_total",
+      "maintenance_total",
+    ]);
     expect(schemas.VehicleCreate?.required).toEqual(["kind", "plate"]);
     expect(schemas.VehicleChange?.minProperties).toBe(1);
     expect(Object.keys(props("VehicleChange")).sort()).toEqual(
@@ -5851,5 +5963,117 @@ describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
     expect(listed.sort()).toEqual(
       ["created_at", "id", "last4", "last_used_at", "mode", "name", "revoked_at"].sort(),
     );
+  });
+});
+
+describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR19, DR31)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const fleet = ["admin", "logistics", "management", "operations"];
+  const expenses = ["accountant", ...fleet].sort();
+  const writers = ["admin", "logistics"];
+  const ROUTES = [
+    ["listVehicleMileage", "GET", "/v1/vehicles/{id}/mileage", fleet, "none"],
+    ["addVehicleMileage", "POST", "/v1/vehicles/{id}/mileage", writers, "key"],
+    ["removeVehicleMileage", "DELETE", "/v1/vehicles/{id}/mileage/{reading_id}", writers, "state"],
+    ["listVehicleMaintenance", "GET", "/v1/vehicle-maintenance", fleet, "none"],
+    ["createVehicleMaintenance", "POST", "/v1/vehicle-maintenance", writers, "key"],
+    ["updateVehicleMaintenance", "PATCH", "/v1/vehicle-maintenance/{id}", writers, "state"],
+    ["removeVehicleMaintenance", "DELETE", "/v1/vehicle-maintenance/{id}", writers, "state"],
+    ["listEquipment", "GET", "/v1/equipment", fleet, "none"],
+    ["createEquipment", "POST", "/v1/equipment", writers, "key"],
+    ["updateEquipment", "PATCH", "/v1/equipment/{id}", writers, "state"],
+    ["listFleetExpenses", "GET", "/v1/fleet-expenses", expenses, "none"],
+    ["createFleetExpense", "POST", "/v1/fleet-expenses", writers, "key"],
+    ["getFleetExpense", "GET", "/v1/fleet-expenses/{id}", expenses, "none"],
+    ["updateFleetExpense", "PATCH", "/v1/fleet-expenses/{id}", writers, "state"],
+    ["removeFleetExpense", "DELETE", "/v1/fleet-expenses/{id}", writers, "state"],
+  ] as const;
+
+  it.each(ROUTES)("GES-07: %s %s %s", (id, method, path, roles, replay) => {
+    expect([op(id).method, op(id).path]).toEqual([method, path]);
+    expect(rolesOf(id)).toEqual(roles);
+    expect([op(id).op["x-replay"], op(id).op["x-cahier"]]).toEqual([replay, "addition"]);
+    expect(String(op(id).op.description)).toContain("GES-07");
+    if (method === "DELETE") expect(Object.keys(op(id).op.responses as Json)).toContain("204");
+  });
+
+  it("GES-07: every request is a closed object, a change takes at least one field, every text has a cap", () => {
+    for (const name of [
+      "MileageReadingCreate",
+      "MaintenanceCreate",
+      "MaintenanceChange",
+      "EquipmentCreate",
+      "EquipmentChange",
+      "FleetExpenseCreate",
+      "FleetExpenseChange",
+    ])
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    for (const name of ["MaintenanceChange", "EquipmentChange", "FleetExpenseChange"])
+      expect(schemas[name]?.minProperties, name).toBe(1);
+    expect(schemas.MaintenanceWork).toMatchObject({ minLength: 1, maxLength: 120 });
+    expect(schemas.FleetNote).toMatchObject({ maxLength: 500 });
+    expect(schemas.EquipmentName).toMatchObject({ minLength: 1, maxLength: 80 });
+    expect(schemas.EquipmentReference).toMatchObject({ minLength: 1, maxLength: 60 });
+    expect(schemas.ExpenseSupplier).toMatchObject({ minLength: 1, maxLength: 80 });
+    expect(schemas.OdometerKm).toMatchObject({ type: "integer", minimum: 0, maximum: 2_000_000 });
+  });
+
+  it("GES-07: the enums, and amounts in millimes, fuel in millilitres, days as dates", () => {
+    expect(schemas.FleetExpenseCategory?.enum).toEqual([
+      "fuel",
+      "maintenance",
+      "insurance",
+      "inspection",
+      "equipment",
+      "other",
+    ]);
+    expect(schemas.EquipmentCondition?.enum).toEqual(["good", "toRepair", "lost", "retired"]);
+    expect(schemas.MaintenanceState?.enum).toEqual(["planned", "soon", "overdue", "done"]);
+    expect(schemas.MileageReadingSource?.enum).toEqual(["typed", "expense", "maintenance"]);
+    for (const name of ["FleetExpense", "FleetExpenseCreate", "FleetExpenseChange"]) {
+      expect(props(name).amount_millimes, name).toMatchObject({
+        minimum: 1,
+        maximum: 100_000_000_000,
+      });
+      expect(JSON.stringify(props(name).spent_on), name).toContain('"format":"date"');
+      expect(JSON.stringify(props(name).fuel_ml), name).toContain("FuelMillilitres");
+    }
+    expect(schemas.FuelMillilitres).toMatchObject({ type: "integer", minimum: 1 });
+  });
+
+  it("GES-07: the vehicle carries its mileage and next maintenance, the list their total, the month its receipts", () => {
+    for (const key of ["mileage_km", "mileage_on", "next_maintenance"])
+      expect(schemas.Vehicle?.required).toContain(key);
+    expect(schemas.AccountingMonthChecks?.required).toContain("expenses_without_receipt");
+    expect(schemas.FleetExpenseList?.required).toEqual([
+      "items",
+      "next_cursor",
+      "total_millimes",
+      "count",
+    ]);
+  });
+
+  it("GES-07: the receipt is a document of the library, linked to an expense", () => {
+    expect(schemas.DocumentKind?.enum).toContain("expense_receipt");
+    expect(schemas.DocumentUploadKind?.enum).toContain("expense_receipt");
+    expect(schemas.DocumentLinkType?.enum).toContain("expense");
+    for (const id of ["listDocuments", "createDocument", "getDocumentFile", "listDocumentLinks"])
+      expect(String(op(id).op.description), id).toContain("expense_receipt");
+    expect(Object.keys(op("removeDocument").op.responses as Json)).toContain("409");
+    expect(String(op("removeDocument").op.description)).toContain("monthClosed");
+  });
+
+  it("GES-07: the refusals are named", () => {
+    const text = (id: string) => String(op(id).op.description);
+    for (const id of ["addVehicleMileage", "createVehicleMaintenance", "createFleetExpense"])
+      for (const reason of ["mileageBelowEarlier", "mileageAboveLater", "futureDate"])
+        expect(text(id), `${id} ${reason}`).toContain(reason);
+    for (const reason of ["referenceTaken", "notUsable", "driverNotFound", "vehicleNotFound"])
+      expect(text("createEquipment"), reason).toContain(reason);
+    expect(text("updateEquipment")).toContain("outOfService");
+    for (const id of ["createFleetExpense", "updateFleetExpense", "removeFleetExpense"])
+      expect(text(id), id).toContain("monthClosed");
   });
 });

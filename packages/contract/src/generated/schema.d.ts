@@ -93,7 +93,7 @@ export interface paths {
         };
         /**
          * The month to close and the last closings (screen A24)
-         * @description XA10 (GES-05, DR02). Up to which day the books are closed, the next month to close with what is still open in it ("Avant la clôture"), and the last 24 closings, newest first, with those that were reopened. While a month is closed, no record dated in it can be written: `createPayment`, `createRefund` and `transferCodPayout` answer 422 `monthClosed` on their day, `createCodPayout` 409 `monthClosed`.
+         * @description XA10 (GES-05, DR02). Up to which day the books are closed, the next month to close with what is still open in it ("Avant la clôture"), and the last 24 closings, newest first, with those that were reopened. While a month is closed, no record dated in it can be written: `createPayment`, `createRefund` and `transferCodPayout` answer 422 `monthClosed` on their day, `createCodPayout` 409 `monthClosed`. GES-07: `createFleetExpense` and `updateFleetExpense` answer 422 `monthClosed`, `removeFleetExpense` and the removal of a receipt (`removeDocument`) 409 `monthClosed`; a receipt can still be added.
          */
         get: operations["listAccountingMonths"];
         put?: never;
@@ -1058,7 +1058,7 @@ export interface paths {
         };
         /**
          * Find what a new document can be linked to
-         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers or vehicles for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
+         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles or expenses for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. For `expense_receipt` (GES-07, PROVISIONAL), an expense not removed: its supplier, or the plate (with or without spaces) or name of its vehicle, contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
          */
         get: operations["listDocumentLinks"];
         put?: never;
@@ -1086,16 +1086,16 @@ export interface paths {
          *     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
          *       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
          *       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
-         *       admin (DR19).
+         *       admin (DR19); `expense_receipt` management, operations, logistics, accountant, admin (GES-07, those who read the expenses).
          *
-         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. Newest first (`added_at`, then `id`), cursor pagination.
+         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin (DR31). Management and operations add and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an invoice and never erased by a period (PROVISIONAL, no setting). The receipts of a removed expense are not listed and answer 404. Newest first (`added_at`, then `id`), cursor pagination.
          *     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its period.
          */
         get: operations["listDocuments"];
         put?: never;
         /**
-         * Add a document to an order, a customer, a driver or a vehicle
-         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
+         * Add a document to an order, a customer, a driver, a vehicle or an expense
+         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per expense, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active, a removed expense); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
          */
         post: operations["createDocument"];
         delete?: never;
@@ -1116,7 +1116,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an uploaded document
-         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
+         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. GES-07: an `expense_receipt` is removed by admin (any) or by the logistics or accountant who added it; while the accounting month of its expense is closed, 409 STATE_CONFLICT on `id` with `monthClosed`, nothing written (a receipt already removed still answers 204). Its file is never erased by a period. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
          */
         delete: operations["removeDocument"];
         options?: never;
@@ -1133,7 +1133,7 @@ export interface paths {
         };
         /**
          * Open a document
-         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin. The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
+         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
          */
         get: operations["getDocumentFile"];
         put?: never;
@@ -1560,6 +1560,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the equipment
+         * @description Addition to the cahier (GES-07, screen A27, tab Matériel). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. By name, then `id`, cursor pagination. Every condition is listed unless `condition` is given.
+         */
+        get: operations["listEquipment"];
+        put?: never;
+        /**
+         * Add an item of equipment
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. Refusals, with nothing written: 400 VALIDATION_FAILED on `vehicle_id` with `invalid` when both `driver_id` and `vehicle_id` are given (not null); 422 RULE_REFUSED on `reference` with `referenceTaken` (another item has it, case and spaces ignored); 409 STATE_CONFLICT with `notUsable` on `driver_id` or `vehicle_id` (a holder given to an item that is or becomes `lost` or `retired`); 422 on `driver_id` with `driverNotFound` (unknown, or not active); 422 on `vehicle_id` with `vehicleNotFound` (unknown); 409 on `vehicle_id` with `outOfService`. Written in the audit log, which is the history of the holders. PROVISIONAL: all of these rules.
+         */
+        post: operations["createEquipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/equipment/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an item of equipment, its holder or its condition
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. `condition` `lost` or `retired` frees the holder. An item is never deleted. A holder already held is not checked again, so another field can be changed while its driver is inactive or its vehicle out of service. Refusals, with nothing written: 400 VALIDATION_FAILED on `vehicle_id` with `invalid` when both `driver_id` and `vehicle_id` are given (not null); 422 RULE_REFUSED on `reference` with `referenceTaken` (another item has it, case and spaces ignored); 409 STATE_CONFLICT with `notUsable` on `driver_id` or `vehicle_id` (a holder given to an item that is or becomes `lost` or `retired`); 422 on `driver_id` with `driverNotFound` (unknown, or not active); 422 on `vehicle_id` with `vehicleNotFound` (unknown); 409 on `vehicle_id` with `outOfService`. 404: unknown. Replay by state. Written in the audit log.
+         */
+        patch: operations["updateEquipment"];
+        trace?: never;
+    };
     "/v1/failed-pickups": {
         parameters: {
             query?: never;
@@ -1598,6 +1642,58 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/fleet-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the expenses of the fleet
+         * @description Addition to the cahier (GES-07, screen A27, tab Dépenses). DR19 and DR31: Direction, Opérations, Logistique, Comptable and Admin read; every other role gets 403. Newest `spent_on` first, then `id`, cursor pagination. `total_millimes` and `count` are over ALL the matches, not only the page. Removed expenses are in neither.
+         */
+        get: operations["listFleetExpenses"];
+        put?: never;
+        /**
+         * Record an expense
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. The receipt comes after, or later, with `createDocument` (kind `expense_receipt`). A `spent_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written: 400 VALIDATION_FAILED on `vehicle_id` with `required` (none for `fuel`, `maintenance`, `insurance` or `inspection`), on `fuel_ml` with `invalid` (a category other than `fuel`) or on `mileage_km` with `invalid` (no vehicle); then 422 RULE_REFUSED on `spent_on` with `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10), on `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on `mileage_km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. A vehicle out of service is accepted (a late bill). No approval and no accounting entry is made (PROVISIONAL: the chart and the paying account are to be agreed with the expert-comptable). Written in the audit log. PROVISIONAL: all of these rules.
+         */
+        post: operations["createFleetExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fleet-expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an expense
+         * @description Addition to the cahier (GES-07). DR19 and DR31: Direction, Opérations, Logistique, Comptable and Admin read; every other role gets 403. 404: unknown or removed.
+         */
+        get: operations["getFleetExpense"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove an expense
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. Kept as removed: it leaves the lists, the totals, the mileage and the count of expenses without a receipt, and its receipts are no longer listed or readable (their files are kept, as accounting pieces, R105). 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404: unknown. Sent again, 204 and nothing is written. Written in the audit log.
+         */
+        delete: operations["removeFleetExpense"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct an expense
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. An expense dated in a closed accounting month cannot be changed, nor moved into one: 422 on `spent_on`, `monthClosed`, whether the old or the new day is closed. One exception (PROVISIONAL): in a closed month a call whose only real change is `mileage_km` (to a number or null) is accepted, so a mistyped km can still be corrected; fields sent with the value they have are no change, and the odometer check and the audit log apply as usual. A day before 2000-01-01 is 400 VALIDATION_FAILED on `spent_on` with `invalid`. Refusals, with nothing written: 400 VALIDATION_FAILED on `vehicle_id` with `required` (none for `fuel`, `maintenance`, `insurance` or `inspection`), on `fuel_ml` with `invalid` (a category other than `fuel`) or on `mileage_km` with `invalid` (no vehicle); then 422 RULE_REFUSED on `spent_on` with `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10), on `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on `mileage_km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. A vehicle out of service is accepted (a late bill). The checks are on the record as it would be, and its own old reading is ignored. 404: unknown or removed. Replay by state: a call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day, the category and the vehicle before and after; of the supplier and the note, only that they changed.
+         */
+        patch: operations["updateFleetExpense"];
         trace?: never;
     };
     "/v1/health": {
@@ -3386,6 +3482,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The customers report for a period (screen A29)
+         * @description BO-17, DR32, DR02, T31. For each customer: orders, canceled orders, returns and revenue, in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The files of the screen are made from this answer. PROVISIONAL (XB4, the cahier sets none of these): the orders and the customers named are those of `getOrdersReport`; the revenue and the returns are counted as on the customer's record (screen A11), on the days of the period; the revenue is null for the roles without DR02. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getCustomersReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/delays": {
         parameters: {
             query?: never;
@@ -3415,7 +3531,7 @@ export interface paths {
         };
         /**
          * The drivers report for a period (screen A29)
-         * @description BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read. The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. Ratings (ESP-07) are L2. PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on the same days; only drivers with a mission in the period are listed; the roles are those of DR32, although DR19 closes the driver files to some of them. Refusals: those of `getOrdersReport`.
+         * @description BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read. The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. The ratings (ESP-07) are those given in the period. PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on the same days; only drivers with a mission or a rating in the period are listed; the roles are those of DR32, although DR19 closes the driver files to some of them. Refusals: those of `getOrdersReport`.
          */
         get: operations["getDriversReport"];
         put?: never;
@@ -3446,6 +3562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print the report on screen as a PDF
+         * @description BO-17, DR32, T31 ("Le fichier reprend les chiffres de l'écran"). Lays out the tables sent as an A4 file, in French, Arabic (right to left) or English. Nothing is read or stored: the figures are those of the report the screen already holds, never a second read that could differ. Addition to the cahier (its table has no report route). Only the roles that export (the "G" of DR32). PROVISIONAL (XB4, the cahier gives no layout): upright up to 7 columns, else on its side; file name `gofast-rapport-<report>-<from>-<to>.pdf`. 400 on `tables`: `invalid` when a row has not one cell per column, `tooLong` above 20,000 cells or 100,000 characters, the column labels counted once per 25 rows; on `generated_at`: `invalid` for a leap second. A cell is drawn on at most 6 lines.
+         */
+        post: operations["createReportPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/results": {
         parameters: {
             query?: never;
@@ -3458,6 +3594,26 @@ export interface paths {
          * @description BO-17, DR32, T31. The success rate and the failure reasons, by zone and by driver. `missions` and `orders` are each one consistent read, both up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. PROVISIONAL (XB12, the cahier sets none of these): `missions` counts what drivers did, by the rule and on the days of `getDriversReport`; `orders` counts how the orders ended, by the rule and on the days of `getDelaysReport`, with the orders returned or lost that it leaves out. Refusals: those of `getOrdersReport`.
          */
         get: operations["getResultsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/satisfaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The satisfaction report for a period (screen A29)
+         * @description BO-17, DR32, T31. The ratings of deliveries (ESP-07) and the claims, by week or month of the period, in one consistent read up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The files of the screen are made from this answer. PROVISIONAL (XB4, the cahier sets none of these): a rating counts on the day it was given and a claim on the day it was opened; a contact request is not a claim; the ratings of a driver are those of `getDriversReport`. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getSatisfactionReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4199,6 +4355,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/vehicle-maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the maintenance of the vehicles
+         * @description Addition to the cahier (GES-07, screen A27, tab Entretiens). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. `state` `todo`: the planned ones (`planned`, `soon`, `overdue`), the most urgent first (`overdue`, then `soon`, then `planned`; then `due_on`, `due_km`, none last, then `id`). `done`: the newest `done_on` first. Without it, the planned ones then the done ones, each in that order. Removed ones are not here. Those of a vehicle out of service are here. Cursor pagination. The reminders are on the screen only, no alert is sent (PROVISIONAL). An `overdue` maintenance never blocks a mission (R302).
+         */
+        get: operations["listVehicleMaintenance"];
+        put?: never;
+        /**
+         * Plan a maintenance, or record one done
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. `work` is 1 to 120 characters. Planned (no `done_on`) needs `due_on` or `due_km`; done has `done_on`. A `due_on` or `done_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written: 400 VALIDATION_FAILED on `due_on` with `required` (planned with neither `due_on` nor `due_km`) or on `done_km` with `invalid` (`done_km` without `done_on`); then 422 RULE_REFUSED on `done_on` with `futureDate` (after today in Africa/Tunis), on `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on `done_km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. A vehicle out of service is accepted: it keeps its history. Written in the audit log. PROVISIONAL: all of these rules.
+         */
+        post: operations["createVehicleMaintenance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vehicle-maintenance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a maintenance
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. Kept as removed: it leaves the lists, the next maintenance of its vehicle and, when it was done with a `done_km`, the mileage. 404: unknown. Sent again, 204 and nothing is written. Written in the audit log.
+         */
+        delete: operations["removeVehicleMaintenance"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct a maintenance, or mark it done
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. Sending `done_on` marks it done; `done_on: null` plans it again. `work` is 1 to 120 characters. Planned (no `done_on`) needs `due_on` or `due_km`; done has `done_on`. A `due_on` or `done_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written: 400 VALIDATION_FAILED on `due_on` with `required` (planned with neither `due_on` nor `due_km`) or on `done_km` with `invalid` (`done_km` without `done_on`); then 422 RULE_REFUSED on `done_on` with `futureDate` (after today in Africa/Tunis), on `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422 RULE_REFUSED on `done_km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. A vehicle out of service is accepted: it keeps its history. The checks are on the record as it would be, and its own old reading is ignored. 404: unknown or removed. Replay by state. Written in the audit log.
+         */
+        patch: operations["updateVehicleMaintenance"];
+        trace?: never;
+    };
     "/v1/vehicles": {
         parameters: {
             query?: never;
@@ -4245,6 +4449,50 @@ export interface paths {
          * @description Addition to the cahier (GES-03, R302). DR19: Logistique and Admin only. The next assignment reads the new dates and the new driver at once. Replay by state. Refusals, with nothing written: 422 RULE_REFUSED on `plate` with `plateTaken` (another vehicle, out of service or not, has it) and on `driver_id` with `driverNotFound` (unknown, or not active); 409 STATE_CONFLICT on `driver_id` with `driverHasVehicle` (that driver has another vehicle: free it first), or with `outOfService` (a vehicle out of service gets no driver). Unknown vehicle: 404. Written in the audit log (`vehicle.changed`).
          */
         patch: operations["updateVehicle"];
+        trace?: never;
+    };
+    "/v1/vehicles/{id}/mileage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the mileage readings of a vehicle
+         * @description Addition to the cahier (GES-07, screen A27). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. The readings typed, those of the expenses with a `mileage_km` and those of the done maintenance with a `done_km`, in one list. Newest day first, then the highest km, cursor pagination. Removed readings, expenses and maintenance are not here. Unknown vehicle: 404. The current mileage of a vehicle (`Vehicle.mileage_km`) is the highest reading of the latest day.
+         */
+        get: operations["listVehicleMileage"];
+        put?: never;
+        /**
+         * Type a mileage reading
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404. A `read_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. PROVISIONAL: all of these rules.
+         */
+        post: operations["addVehicleMileage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vehicles/{id}/mileage/{reading_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a typed mileage reading
+         * @description Addition to the cahier (GES-07), for a wrong entry. DR19: Logistique and Admin only. The reading is kept as removed and no longer counts. 404: unknown, a reading of another vehicle, or an id of an expense or a maintenance (those are corrected at their source). Sent again, 204 and nothing is written. Written in the audit log.
+         */
+        delete: operations["removeVehicleMileage"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/weekly-controls/{week}": {
@@ -4483,6 +4731,8 @@ export interface components {
         };
         /** @description What is still open among the records dated up to the end of the month. "Banque pointée" of A24 is the accountant's word and has no figure. */
         AccountingMonthChecks: {
+            /** @description GES-07: expenses of the fleet not removed, dated up to the end of the month, with no receipt. It warns and never blocks the closing. PROVISIONAL. 0 on a closing made before this count existed. */
+            expenses_without_receipt: number;
             /** @description Cash sessions with driver cash of the month that no cashier has counted yet. */
             open_cash_sessions: number;
             /** @description Invoices and credit notes TTN has not accepted (waiting or rejected). */
@@ -5471,6 +5721,56 @@ export interface components {
         };
         /** @enum {string} */
         CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve" | "suspended";
+        CustomersReport: {
+            /** @description The customers of `OrdersReport.by_customer`, in the same order. With `other_customers` each count sums to that of `total`. */
+            by_customer: components["schemas"]["CustomersReportCustomer"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. A state is the state at this time. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The customers after the first 100, together. Every count is 0 when there are none. */
+            other_customers: components["schemas"]["CustomersReportCounts"];
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            total: components["schemas"]["CustomersReportCounts"];
+        };
+        CustomersReportCounts: {
+            /** @description Of `orders`, the canceled ones. */
+            canceled: components["schemas"]["ReportCount"];
+            /** @description The customers with at least one order in the period. */
+            customers: components["schemas"]["ReportCount"];
+            /** @description Orders created in the period, canceled ones included, as in `OrdersReport`. */
+            orders: components["schemas"]["ReportCount"];
+            /** @description Of `orders`, those returned to the sender (state `returned`), as `returned_30d` of `CustomerRecord`. */
+            returned: components["schemas"]["ReportCount"];
+            /** @description The totals, tax included, of `orders` that are not canceled, as `revenue_30d_millimes` of `CustomerRecord`. Null for the roles that do not read financial figures (DR02): agent, logistics and customer service. */
+            revenue_millimes: components["schemas"]["Money"] | null;
+        };
+        CustomersReportCustomer: {
+            /** @description Of `orders`, the canceled ones. */
+            canceled: components["schemas"]["ReportCount"];
+            /**
+             * Format: uuid
+             * @description The company for a merchant, else the account of the person. It tells two customers of the same name apart.
+             */
+            customer_id: string;
+            /** @enum {string} */
+            kind: "company" | "person";
+            /** @description The legal name of the company or the name of the person. Null when there is none, as after the account is closed (R105). */
+            name: string | null;
+            /** @description Orders created in the period, canceled ones included, as in `OrdersReport`. */
+            orders: components["schemas"]["ReportCount"];
+            /** @description Of `orders`, those returned to the sender (state `returned`), as `returned_30d` of `CustomerRecord`. */
+            returned: components["schemas"]["ReportCount"];
+            /** @description The totals, tax included, of `orders` that are not canceled, as `revenue_30d_millimes` of `CustomerRecord`. Null for the roles that do not read financial figures (DR02): agent, logistics and customer service. */
+            revenue_millimes: components["schemas"]["Money"] | null;
+        };
         CustomerSuspension: {
             /** @description The reason the staff member wrote. For staff only, the customer is never told it. */
             reason: string;
@@ -5835,7 +6135,7 @@ export interface components {
             expires_on: string | null;
             /** @description The id at its source: of the invoice, the credit note, the proof image, the file of the application or the upload. With `source` it names the document. */
             id: components["schemas"]["ResourceId"];
-            /** @description How long the document is kept, in months: 120 for an invoice and a credit note, 12 for a delivery proof, the setting of its kind for an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the duration of the contract, as screen A28 writes it). */
+            /** @description How long the document is kept, in months: 120 for an invoice, a credit note and an `expense_receipt` (never erased), 12 for a delivery proof, the setting of its kind for an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the duration of the contract, as screen A28 writes it). */
             keep_months: number | null;
             kind: components["schemas"]["DocumentKind"];
             link: components["schemas"]["DocumentLink"];
@@ -5853,33 +6153,33 @@ export interface components {
             /** Format: binary */
             file: string;
             kind: components["schemas"]["DocumentUploadKind"];
-            /** @description The order, customer record, driver or vehicle the kind is linked to. */
+            /** @description The order, customer record, driver, vehicle or expense of the fleet the kind is linked to. */
             link_id: components["schemas"]["ResourceId"];
         };
         /**
-         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. Who reads, adds and removes each kind: `listDocuments`.
+         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet. Who reads, adds and removes each kind: `listDocuments`.
          * @enum {string}
          */
-        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
+        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt";
         DocumentLink: {
             id: components["schemas"]["ResourceId"];
-            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Empty when that name was erased. */
+            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its supplier, those it has, joined as for a vehicle. Empty when that name was erased. */
             label: string;
             type: components["schemas"]["DocumentLinkType"];
         };
         DocumentLinkOption: {
             id: components["schemas"]["ResourceId"];
-            /** @description A tracking number, a name, or the plate, name and driver of a vehicle. Never a phone number. */
+            /** @description A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense. Never a phone number. */
             label: string;
         };
         DocumentLinkOptionList: {
             items: components["schemas"]["DocumentLinkOption"][];
         };
         /**
-         * @description `customer` is a customer record: a merchant company or a private account.
+         * @description `customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07).
          * @enum {string}
          */
-        DocumentLinkType: "order" | "customer" | "driver" | "vehicle";
+        DocumentLinkType: "order" | "customer" | "driver" | "vehicle" | "expense";
         DocumentPage: {
             items: components["schemas"]["Document"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -5894,7 +6194,7 @@ export interface components {
          * @description The kinds `createDocument` takes.
          * @enum {string}
          */
-        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
+        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt";
         DriverApplication: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
             decided_by: {
@@ -6196,7 +6496,7 @@ export interface components {
             transport: "cookie" | "bearer";
         };
         DriversReport: {
-            /** @description The drivers with at least one mission, most missions first, then by name (no name last), then by id. Each count sums to that of `total`. */
+            /** @description The drivers with at least one mission or one rating, most missions first, then by name (no name last), then by id. Each count sums to that of `total`. */
             by_driver: components["schemas"]["DriversReportDriver"][];
             /**
              * Format: date
@@ -6224,6 +6524,10 @@ export interface components {
             deliveries_timed: components["schemas"]["ReportCount"];
             /** @description Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`. */
             missions: components["schemas"]["ReportCount"];
+            /** @description The ratings given in the period (ESP-07), whatever the day of the delivery, as `ratings` of `DriverPerformance`. */
+            ratings: components["schemas"]["ReportCount"];
+            /** @description The sum of the stars of `ratings`; the average is `stars_total / ratings`. */
+            stars_total: components["schemas"]["ReportCount"];
             /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
             succeeded: components["schemas"]["ReportCount"];
         };
@@ -6247,6 +6551,10 @@ export interface components {
             missions: components["schemas"]["ReportCount"];
             /** @description The name of the driver. Null when there is none, as after the account is closed. */
             name: string | null;
+            /** @description The ratings given in the period (ESP-07), whatever the day of the delivery, as `ratings` of `DriverPerformance`. */
+            ratings: components["schemas"]["ReportCount"];
+            /** @description The sum of the stars of `ratings`; the average is `stars_total / ratings`. */
+            stars_total: components["schemas"]["ReportCount"];
             /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
             succeeded: components["schemas"]["ReportCount"];
         };
@@ -6310,6 +6618,50 @@ export interface components {
             expires_at: components["schemas"]["UtcTimestamp"];
             resend_at: components["schemas"]["UtcTimestamp"];
         };
+        /** @description An item of equipment. It is held by a driver, a vehicle or nobody, never both. */
+        Equipment: {
+            condition: components["schemas"]["EquipmentCondition"];
+            /** @description The driver who holds it, or null. One who is no longer active stays until the item is given to someone else. */
+            driver: components["schemas"]["VehicleDriver"] | null;
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            note: string | null;
+            reference: string | null;
+            /** @description The vehicle that holds it, or null. One taken out of service stays until the item is given to someone else. */
+            vehicle: components["schemas"]["VehicleRef"] | null;
+        };
+        /** @description Only the fields sent change. At least one is required. Giving a `driver_id` frees the vehicle that held it and giving a `vehicle_id` frees the driver. Replay by state: values it already has change nothing and answer 200. */
+        EquipmentChange: {
+            condition?: components["schemas"]["EquipmentCondition"];
+            driver_id?: components["schemas"]["ResourceId"] | null;
+            name?: components["schemas"]["EquipmentName"];
+            note?: components["schemas"]["FleetNote"] | null;
+            reference?: components["schemas"]["EquipmentReference"] | null;
+            vehicle_id?: components["schemas"]["ResourceId"] | null;
+        };
+        /**
+         * @description `lost` and `retired` have no holder. Equipment is never deleted: it is `retired`.
+         * @enum {string}
+         */
+        EquipmentCondition: "good" | "toRepair" | "lost" | "retired";
+        EquipmentCreate: {
+            /** @description `good` when not sent. */
+            condition?: components["schemas"]["EquipmentCondition"];
+            driver_id?: components["schemas"]["ResourceId"] | null;
+            name: components["schemas"]["EquipmentName"];
+            note?: components["schemas"]["FleetNote"] | null;
+            reference?: components["schemas"]["EquipmentReference"] | null;
+            vehicle_id?: components["schemas"]["ResourceId"] | null;
+        };
+        EquipmentList: {
+            items: components["schemas"]["Equipment"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description Trimmed. */
+        EquipmentName: string;
+        /** @description Trimmed. Two items never have the same one, letter case and spaces ignored (`referenceTaken`). */
+        EquipmentReference: string;
         /**
          * @description The code never changes; the message follows Accept-Language. The first eleven are the cahier's table. INTERNAL_ERROR (500) is an addition, accepted on 14 Nov 2026.
          * @enum {string}
@@ -6327,6 +6679,8 @@ export interface components {
              */
             trace_id: string;
         };
+        /** @description Trimmed. Null for none. The audit log says only that it changed. */
+        ExpenseSupplier: string;
         FailedParcel: {
             /** @description The wrong codes the phone refused offline for this parcel; the server adds them to the count (R401). */
             offline_failed_attempts: number;
@@ -6376,8 +6730,86 @@ export interface components {
              */
             reason: string;
         };
+        FleetExpense: {
+            /** @description Tax included. */
+            amount_millimes: components["schemas"]["Money"];
+            category: components["schemas"]["FleetExpenseCategory"];
+            /** @description False when the month of `spent_on` is closed, whoever reads. Then only the mileage can still be corrected (`updateFleetExpense`, PROVISIONAL) and a receipt added. It says nothing of the role: only logistics and admin change an expense. */
+            editable: boolean;
+            entered_at: components["schemas"]["UtcTimestamp"];
+            entered_by: components["schemas"]["PaymentActor"];
+            fuel_ml: components["schemas"]["FuelMillilitres"] | null;
+            id: components["schemas"]["ResourceId"];
+            mileage_km: components["schemas"]["OdometerKm"] | null;
+            note: string | null;
+            payment_method: components["schemas"]["PaymentMethod"];
+            /** @description Those not removed, oldest first. Empty when none was added yet. */
+            receipts: components["schemas"]["FleetExpenseReceipt"][];
+            /**
+             * Format: date
+             * @description In Africa/Tunis.
+             */
+            spent_on: string;
+            supplier: string | null;
+            vehicle: components["schemas"]["VehicleRef"] | null;
+        };
+        /**
+         * @description `fuel`, `maintenance`, `insurance` and `inspection` require a vehicle.
+         * @enum {string}
+         */
+        FleetExpenseCategory: "fuel" | "maintenance" | "insurance" | "inspection" | "equipment" | "other";
+        /** @description Only the fields sent change. At least one is required. The rules of `createFleetExpense` hold for the record as it would be: changing the category away from `fuel` needs `fuel_ml: null` too, removing the vehicle needs `mileage_km: null` too. Replay by state: values it already has change nothing and answer 200. */
+        FleetExpenseChange: {
+            amount_millimes?: components["schemas"]["Money"];
+            category?: components["schemas"]["FleetExpenseCategory"];
+            fuel_ml?: components["schemas"]["FuelMillilitres"] | null;
+            mileage_km?: components["schemas"]["OdometerKm"] | null;
+            note?: components["schemas"]["FleetNote"] | null;
+            payment_method?: components["schemas"]["PaymentMethod"];
+            /** Format: date */
+            spent_on?: string;
+            supplier?: components["schemas"]["ExpenseSupplier"] | null;
+            vehicle_id?: components["schemas"]["ResourceId"] | null;
+        };
+        FleetExpenseCreate: {
+            /** @description Tax included. */
+            amount_millimes: components["schemas"]["Money"];
+            category: components["schemas"]["FleetExpenseCategory"];
+            fuel_ml?: components["schemas"]["FuelMillilitres"] | null;
+            mileage_km?: components["schemas"]["OdometerKm"] | null;
+            note?: components["schemas"]["FleetNote"] | null;
+            payment_method: components["schemas"]["PaymentMethod"];
+            /**
+             * Format: date
+             * @description In Africa/Tunis, not in the future.
+             */
+            spent_on: string;
+            supplier?: components["schemas"]["ExpenseSupplier"] | null;
+            vehicle_id?: components["schemas"]["ResourceId"] | null;
+        };
+        FleetExpenseList: {
+            /** @description How many expenses match the filters, over all pages. */
+            count: number;
+            items: components["schemas"]["FleetExpense"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description The sum over ALL the expenses that match the filters, not only this page. */
+            total_millimes: components["schemas"]["Money"];
+        };
+        /** @description A receipt of the expense, a document of the library (kind `expense_receipt`, source `upload`). */
+        FleetExpenseReceipt: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            /** @description The id of the document; `getDocumentFile` opens it with `source` `upload`. */
+            id: components["schemas"]["ResourceId"];
+            name: string;
+        };
+        /** @description Trimmed. Null for none. The audit log says only that it changed. */
+        FleetNote: string;
         /** @enum {string} */
         FreightPayer: "sender" | "recipient";
+        /** @description The fuel bought, in millilitres (40500 = 40.50 litres, shown with 2 decimals). Only for `fuel`. */
+        FuelMillilitres: number;
         GoogleSignInRequest: {
             /** @description The Google ID token. */
             credential: string;
@@ -6878,6 +7310,54 @@ export interface components {
             /** @description The state of the parcel the validator saw (RV-25). */
             from: components["schemas"]["ParcelStatus"];
         };
+        Maintenance: {
+            done_km: number | null;
+            /**
+             * Format: date
+             * @description Null while it is planned.
+             */
+            done_on: string | null;
+            due_km: number | null;
+            /** Format: date */
+            due_on: string | null;
+            id: components["schemas"]["ResourceId"];
+            note: string | null;
+            state: components["schemas"]["MaintenanceState"];
+            vehicle: components["schemas"]["VehicleRef"];
+            work: string;
+        };
+        /** @description Only the fields sent change. At least one is required. The rules of `createVehicleMaintenance` hold for the record as it would be. Replay by state: values it already has change nothing and answer 200. */
+        MaintenanceChange: {
+            done_km?: components["schemas"]["OdometerKm"] | null;
+            done_on?: string | null;
+            due_km?: components["schemas"]["OdometerKm"] | null;
+            due_on?: string | null;
+            note?: components["schemas"]["FleetNote"] | null;
+            vehicle_id?: components["schemas"]["ResourceId"];
+            work?: components["schemas"]["MaintenanceWork"];
+        };
+        /** @description Planned without `done_on` (then `due_on` or `due_km` is required), done with it. */
+        MaintenanceCreate: {
+            done_km?: components["schemas"]["OdometerKm"] | null;
+            done_on?: string | null;
+            due_km?: components["schemas"]["OdometerKm"] | null;
+            due_on?: string | null;
+            note?: components["schemas"]["FleetNote"] | null;
+            vehicle_id: components["schemas"]["ResourceId"];
+            work: components["schemas"]["MaintenanceWork"];
+        };
+        MaintenanceList: {
+            items: components["schemas"]["Maintenance"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description Computed, never stored, from today in Africa/Tunis and the current mileage of the vehicle. `done`: it has a `done_on`. Else `overdue`: `due_on` before today, or the mileage at or past `due_km`; else `soon`: `due_on` within 30 days, or 500 km or less before `due_km`; else `planned`. With no known mileage only the date counts.
+         * @enum {string}
+         */
+        MaintenanceState: "planned" | "soon" | "overdue" | "done";
+        /** @description What is to be done, or was done. Trimmed. */
+        MaintenanceWork: string;
         /** @description BO-02. A driver on duty. No phone: DR07 lets Agent see the map and DR19 refuses Agent the drivers' files. */
         MapDriver: {
             driver_id: components["schemas"]["ResourceId"];
@@ -7029,6 +7509,37 @@ export interface components {
             count: number;
             reason_code: components["schemas"]["FailureReasonCode"];
         };
+        MileageReading: {
+            /** @description True for a `typed` reading when the reader may remove it (logistics, admin). The others are corrected at their source. */
+            can_remove: boolean;
+            /** @description The id at its source (of the typed reading, the expense or the maintenance). With `source` it names the reading. */
+            id: components["schemas"]["ResourceId"];
+            km: components["schemas"]["OdometerKm"];
+            /**
+             * Format: date
+             * @description The day of the reading, in Africa/Tunis.
+             */
+            read_on: string;
+            source: components["schemas"]["MileageReadingSource"];
+        };
+        MileageReadingCreate: {
+            km: components["schemas"]["OdometerKm"];
+            /**
+             * Format: date
+             * @description In Africa/Tunis, not in the future (`futureDate`).
+             */
+            read_on: string;
+        };
+        MileageReadingList: {
+            items: components["schemas"]["MileageReading"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description Where the reading comes from: `typed` (`addVehicleMileage`), an expense with `mileage_km` (its `spent_on`) or a done maintenance with `done_km` (its `done_on`). Nothing is copied from one to the other.
+         * @enum {string}
+         */
+        MileageReadingSource: "typed" | "expense" | "maintenance";
         /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by default, created `proposed` (he accepts it like any offer); it waits in the dispatch queue (`GET /v1/dispatch/queue`) for a new offer instead when R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his cash handover; `delivery_offered` says it) or when the parcel goes through the depot. The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`), those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it, lines 34 and 47 do not name the trigger; a parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by `signatureAndPhoto` once an agent validated it (`POST /v1/parcels/{id}/validation-requests`, at the agent level or behind the R401 gate), by the driver's `deliveryFailed` (then R501, regles.md line 48) or by a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed` does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
@@ -7250,6 +7761,19 @@ export interface components {
          * @example 48500
          */
         Money: number;
+        /** @description The most urgent planned maintenance of a vehicle: `overdue` first, then `soon`, then `planned`; then `due_on` and `due_km` (the soonest or lowest first, none last), then `id`. */
+        NextMaintenance: {
+            due_km: number | null;
+            /** Format: date */
+            due_on: string | null;
+            id: components["schemas"]["ResourceId"];
+            /**
+             * @description As `MaintenanceState`.
+             * @enum {string}
+             */
+            state: "planned" | "soon" | "overdue";
+            work: string;
+        };
         /** @description The body of a NOT_FOUND answer. The code is fixed by the status. */
         NotFoundBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -7262,6 +7786,8 @@ export interface components {
             offers: boolean;
             sms: boolean;
         };
+        /** @description A reading of the odometer, in km. */
+        OdometerKm: number;
         /**
          * @description What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code, never per mission (two salts would let a driver intersect two buckets). Derivation, the same on the phone and on the API: PBKDF2-HMAC-SHA256 with the password the 4-digit code as ASCII bytes, the salt the 16 random bytes of `salt` followed by the 16 bytes of `parcel_id` (the UUID without dashes, big-endian, as 16 bytes), `iterations` rounds, a derived key of 32 bytes (there is no `info` input in PBKDF2); the fingerprint is the first byte, as two lowercase hexadecimal characters. Test vector: code `4821`, salt bytes `00 01 02 ... 0f` (`AAECAwQFBgcICQoLDA0ODw`), parcel_id `0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f`, 100 000 iterations: derived key `b6c0da8d254d64e9524d0e82b64029110928469c7fc6eaaf7de97089478140ed`, fingerprint `b6`. The phone wipes all of it when the server answers a verified proof or `deliveryFailed`, when the mission ends, at sign-out, and at `valid_until`. Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and the attempt limit of R401 (no value: GOFAST decides).
          * @example {
@@ -8780,6 +9306,37 @@ export interface components {
             refunded_on: string;
         };
         ReportCount: number;
+        ReportPdfColumn: {
+            label: string;
+            /** @description A figure, held to the end side and written left to right. */
+            numeric: boolean;
+        };
+        ReportPdfRequest: {
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. Printed on the file. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            lang: components["schemas"]["Locale"];
+            /** @description What the figures count, as on screen. Empty for none. */
+            note: string;
+            /** @enum {string} */
+            report: "orders" | "results" | "drivers" | "delays" | "customers" | "satisfaction";
+            tables: components["schemas"]["ReportPdfTable"][];
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+        };
+        ReportPdfTable: {
+            columns: components["schemas"]["ReportPdfColumn"][];
+            /** @description Each row has one cell per column (else 400 on `tables`, reason `invalid`). */
+            rows: string[][];
+            title: string;
+        };
         /** Format: uuid */
         ResourceId: string;
         ResultsReport: {
@@ -9103,6 +9660,81 @@ export interface components {
                 /** @constant */
                 code?: "SAME_ACTOR";
             };
+        };
+        SatisfactionReport: {
+            /** @description The claims by subject, zero included. Sums to `total.claims`. */
+            by_category: components["schemas"]["SatisfactionReportCategory"][];
+            /** @description The drivers rated in the period, most ratings first, then by name (no name last), then by id. Sums to `total`. */
+            by_driver: components["schemas"]["SatisfactionReportDriver"][];
+            /** @description Every week or month of the period, oldest first, zero included, the first and the last cut at the ends of the period. Sums to `total`. */
+            by_period: components["schemas"]["SatisfactionReportSlice"][];
+            /** @description From 5 stars to 1, zero included. Sums to `total.ratings`. */
+            by_stars: components["schemas"]["SatisfactionReportStars"][];
+            /** @description The words a customer can add, zero included. A rating has none, one or several, so they do not sum to `total.ratings`. */
+            by_tag: components["schemas"]["SatisfactionReportTag"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description What one line of `by_period` is. Weeks (from Monday) up to 92 days, else months.
+             * @enum {string}
+             */
+            period_unit: "week" | "month";
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            total: components["schemas"]["SatisfactionReportTotal"];
+        };
+        SatisfactionReportCategory: {
+            /** @enum {string} */
+            category: "damage" | "loss" | "delay" | "billing" | "other";
+            claims: components["schemas"]["ReportCount"];
+        };
+        SatisfactionReportDriver: {
+            /** Format: uuid */
+            driver_id: string;
+            /** @description Whether the driver still has a page (screen A13). */
+            has_page: boolean;
+            /** @description Null when there is none, as after the account is closed. */
+            name: string | null;
+            /** @description As `ratings` of `DriversReport` for the same period. */
+            ratings: components["schemas"]["ReportCount"];
+            stars_total: components["schemas"]["ReportCount"];
+        };
+        SatisfactionReportSlice: {
+            claims: components["schemas"]["ReportCount"];
+            /** Format: date */
+            from: string;
+            ratings: components["schemas"]["ReportCount"];
+            stars_total: components["schemas"]["ReportCount"];
+            /** Format: date */
+            to: string;
+        };
+        SatisfactionReportStars: {
+            ratings: components["schemas"]["ReportCount"];
+            stars: number;
+        };
+        SatisfactionReportTag: {
+            ratings: components["schemas"]["ReportCount"];
+            /** @enum {string} */
+            tag: "fast" | "courteous" | "careful" | "late";
+        };
+        SatisfactionReportTotal: {
+            /** @description Of `ratings`, those given by the customer who ordered. The others come from the recipient. */
+            by_customers: components["schemas"]["ReportCount"];
+            by_recipients: components["schemas"]["ReportCount"];
+            /** @description The claims opened in the period, whatever their state. A contact request is not a claim. */
+            claims: components["schemas"]["ReportCount"];
+            /** @description The ratings given in the period (ESP-07), whatever the day of the delivery. */
+            ratings: components["schemas"]["ReportCount"];
+            /** @description The sum of their stars; the average is `stars_total / ratings`. */
+            stars_total: components["schemas"]["ReportCount"];
         };
         SavedAddress: {
             id: components["schemas"]["ResourceId"];
@@ -9942,8 +10574,17 @@ export interface components {
             insurance_until: string | null;
             /** @description Null until set, on a vehicle made from the papers a driver had before the vehicles existed. */
             kind: components["schemas"]["VehicleKind"] | null;
+            /** @description GES-07: the current mileage, the highest reading of the latest day (`listVehicleMileage`). Null with no reading. */
+            mileage_km: number | null;
+            /**
+             * Format: date
+             * @description The day of `mileage_km`.
+             */
+            mileage_on: string | null;
             /** @description The make and model as staff call it, for example `Moto Sym`. Null until typed. */
             name: string | null;
+            /** @description GES-07: the most urgent planned maintenance. Null with none. */
+            next_maintenance: components["schemas"]["NextMaintenance"] | null;
             papers: components["schemas"]["VehiclePapers"];
             /** @description The registration number, in capital letters with single spaces, for example `123 TU 4567`. Null until typed, on a vehicle made by the acceptance of a driver application or from the papers a driver had before the vehicles existed. */
             plate: string | null;
@@ -9981,6 +10622,8 @@ export interface components {
         VehicleKind: "scooter" | "moto" | "voiture" | "utilitaire_leger";
         VehicleList: {
             items: components["schemas"]["Vehicle"][];
+            /** @description GES-07: how many planned maintenance are `overdue` or `soon` over ALL the vehicles in service, whatever the page and the filter. */
+            maintenance_total: number;
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
             /** @description How many papers are to renew (`VehiclePaperRenewal`) over ALL the vehicles in service, whatever the page and the filter. */
@@ -10442,14 +11085,22 @@ export interface components {
         DriverDeviceId: string;
         /** @description The id of a driver account. */
         DriverId: string;
+        /** @description The id of an item of equipment. */
+        EquipmentId: string;
+        /** @description The id of an expense of the fleet. */
+        FleetExpenseId: string;
         /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
         IdempotencyKey: string;
         InvoiceDraftId: string;
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
         LossDeclarationId: string;
+        /** @description The id of a maintenance. */
+        MaintenanceId: string;
         /** @description The account of the team member. */
         MemberAccountId: string;
+        /** @description The id of a typed mileage reading. */
+        MileageReadingId: string;
         MissionId: string;
         OrderId: string;
         ParcelId: string;
@@ -12305,9 +12956,9 @@ export interface operations {
                 kind?: components["schemas"]["DocumentKind"][];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description The id of that order, customer record, driver or vehicle. Goes with `link_type`. */
+                /** @description The id of that order, customer record, driver, vehicle or expense. Goes with `link_type`. */
                 link_id?: components["schemas"]["ResourceId"];
-                /** @description With `link_id`, keeps the documents of one order, customer, driver or vehicle. One without the other is 400. */
+                /** @description With `link_id`, keeps the documents of one order, customer, driver, vehicle or expense. One without the other is 400. */
                 link_type?: components["schemas"]["DocumentLinkType"];
                 /** @description Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as one that matches `q`. Ignored without `q`. */
                 match_kind?: components["schemas"]["DocumentKind"][];
@@ -12392,6 +13043,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -13133,6 +13785,109 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listEquipment: {
+        parameters: {
+            query?: {
+                condition?: components["schemas"]["EquipmentCondition"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps the items this driver holds. */
+                driver_id?: components["schemas"]["ResourceId"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the items whose name or reference contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                q?: string;
+                /** @description Keeps the items this vehicle holds. */
+                vehicle_id?: components["schemas"]["ResourceId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createEquipment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Equipment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateEquipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of an item of equipment. */
+                id: components["parameters"]["EquipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentChange"];
+            };
+        };
+        responses: {
+            /** @description As it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Equipment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listFailedPickups: {
         parameters: {
             query: {
@@ -13194,6 +13949,165 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listFleetExpenses: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["FleetExpenseCategory"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description The first `spent_on` kept. */
+                from?: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description `missing` keeps the expenses with no receipt. */
+                receipt?: "missing";
+                /** @description The last `spent_on` kept. */
+                to?: string;
+                vehicle_id?: components["schemas"]["ResourceId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetExpenseList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createFleetExpense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetExpenseCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetExpense"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getFleetExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of an expense of the fleet. */
+                id: components["parameters"]["FleetExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expense. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetExpense"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeFleetExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of an expense of the fleet. */
+                id: components["parameters"]["FleetExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateFleetExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of an expense of the fleet. */
+                id: components["parameters"]["FleetExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetExpenseChange"];
+            };
+        };
+        responses: {
+            /** @description As it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetExpense"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -16455,6 +17369,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getCustomersReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with nothing gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDelaysReport: {
         parameters: {
             query: {
@@ -16542,6 +17485,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createReportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPdfRequest"];
+            };
+        };
+        responses: {
+            /** @description The PDF, as an attachment. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getResultsReport: {
         parameters: {
             query: {
@@ -16563,6 +17538,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultsReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSatisfactionReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with nothing gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatisfactionReport"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
@@ -17884,6 +18888,132 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listVehicleMaintenance: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                state?: "todo" | "done";
+                /** @description Keeps those of this vehicle. */
+                vehicle_id?: components["schemas"]["ResourceId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createVehicleMaintenance: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeVehicleMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a maintenance. */
+                id: components["parameters"]["MaintenanceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateVehicleMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a maintenance. */
+                id: components["parameters"]["MaintenanceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceChange"];
+            };
+        };
+        responses: {
+            /** @description As it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listVehicles: {
         parameters: {
             query?: {
@@ -18004,6 +19134,105 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listVehicleMileage: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description The id of a vehicle. */
+                id: components["parameters"]["VehicleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MileageReadingList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    addVehicleMileage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The id of a vehicle. */
+                id: components["parameters"]["VehicleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MileageReadingCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MileageReading"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeVehicleMileage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a vehicle. */
+                id: components["parameters"]["VehicleId"];
+                /** @description The id of a typed mileage reading. */
+                reading_id: components["parameters"]["MileageReadingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -24,10 +24,22 @@ const search = (page: Page) => page.getByRole("searchbox", { name: "Numéro, nom
 const addButton = (page: Page) => page.locator("main").getByRole("button", { name: "Ajouter" });
 const dialog = (page: Page) => page.getByRole("dialog");
 
-const ALL_CHIPS = ["Tous", "Factures", "Preuves", "Contrats", "Véhicules", "Autres"];
+const ALL_CHIPS = [
+  "Tous",
+  "Factures",
+  "Preuves",
+  "Contrats",
+  "Véhicules",
+  "Justificatifs",
+  "Autres",
+];
 
 const ROLES = [
-  { role: "management", add: [], chips: ["Tous", "Factures", "Contrats", "Véhicules", "Autres"] },
+  {
+    role: "management",
+    add: [],
+    chips: ["Tous", "Factures", "Contrats", "Véhicules", "Justificatifs", "Autres"],
+  },
   { role: "operations", add: [], chips: ALL_CHIPS },
   {
     role: "agent",
@@ -36,8 +48,13 @@ const ROLES = [
   },
   {
     role: "logistics",
-    add: ["Document de commande", "Document livreur", "Document véhicule"],
-    chips: ["Tous", "Véhicules", "Autres"],
+    add: [
+      "Document de commande",
+      "Document livreur",
+      "Document véhicule",
+      "Justificatif de dépense",
+    ],
+    chips: ["Tous", "Véhicules", "Justificatifs", "Autres"],
   },
   {
     role: "customer_service",
@@ -46,8 +63,8 @@ const ROLES = [
   },
   {
     role: "accountant",
-    add: ["Document client", "Contrat client"],
-    chips: ["Tous", "Factures", "Contrats", "Autres"],
+    add: ["Document client", "Contrat client", "Justificatif de dépense"],
+    chips: ["Tous", "Factures", "Contrats", "Justificatifs", "Autres"],
   },
   {
     role: "admin",
@@ -57,6 +74,7 @@ const ROLES = [
       "Contrat client",
       "Document livreur",
       "Document véhicule",
+      "Justificatif de dépense",
     ],
     chips: ALL_CHIPS,
   },

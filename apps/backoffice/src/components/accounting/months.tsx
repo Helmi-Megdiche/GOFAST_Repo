@@ -14,6 +14,7 @@ import {
   closeBody,
   closeMonth,
   dayAfterMonth,
+  lastDayOfMonth,
   monthText,
   monthTitle,
   reopenMonth,
@@ -25,6 +26,7 @@ import {
   type NextMonth,
   type ReopenRefusal,
 } from "@/lib/accounting-months";
+import { NO_EXPENSE_FILTERS, expenseSearch } from "@/lib/fleet-view";
 import { canOpen, pathOf } from "@/lib/nav";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateOnly, DateTime, Name, ltrNumber } from "../format";
@@ -107,9 +109,10 @@ function Checklist({
   const closes = canCloseMonth(role);
   const [bank, setBank] = useState(false);
   const [cash, setCash] = useState(false);
-  const { open_cash_sessions, undecided_counts, ttn_pending } = next.checks;
+  const { open_cash_sessions, undecided_counts, ttn_pending, expenses_without_receipt } =
+    next.checks;
   const block = closeBlock(next, bank, cash);
-  const count = (key: "openCash" | "counts" | "ttn", value: number) =>
+  const count = (key: "openCash" | "counts" | "ttn" | "expenses", value: number) =>
     t.rich(`checks.${key}`, { count: value, n: ltrNumber });
   return (
     <>
@@ -152,6 +155,27 @@ function Checklist({
         </Row>
         <Row done={ttn_pending === 0}>
           {ttn_pending === 0 ? t("checks.ttnDone") : count("ttn", ttn_pending)}
+        </Row>
+        {/* GES-07: a warning, it never blocks the closing. The list opens with the same days as the count. */}
+        <Row done={expenses_without_receipt === 0}>
+          {expenses_without_receipt === 0
+            ? t("checks.expensesDone")
+            : count("expenses", expenses_without_receipt)}
+          {expenses_without_receipt > 0 && canOpen(role, "flotte") ? (
+            <>
+              {" "}
+              <Link
+                href={`${pathOf("flotte")}?${expenseSearch({
+                  ...NO_EXPENSE_FILTERS,
+                  to: lastDayOfMonth(next.month),
+                  missing: true,
+                })}`}
+                className="font-medium text-orange-dark underline"
+              >
+                {t("checks.expensesLink")}
+              </Link>
+            </>
+          ) : null}
         </Row>
       </ul>
       {closes ? (

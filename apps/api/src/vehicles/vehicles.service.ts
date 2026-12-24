@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import { toLatinDigits } from "@fastgo/domain";
+import { MAINTENANCE_SOON_DAYS, MAINTENANCE_SOON_KM, toLatinDigits } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
@@ -20,7 +20,12 @@ type Row = Omit<Vehicle, "papers"> & {
   due: string;
 };
 
-const toVehicle = (r: Row): Vehicle => ({
+/** GES-07: the mileage and the next maintenance of a vehicle (`core.vehicle_fleet_facts`). */
+type Facts = Pick<Vehicle, "mileage_km" | "mileage_on" | "next_maintenance"> & {
+  vehicle_id: string;
+};
+
+const toVehicle = (r: Row, f: Facts): Vehicle => ({
   id: r.id,
   name: r.name,
   kind: r.kind,
@@ -31,12 +36,15 @@ const toVehicle = (r: Row): Vehicle => ({
   inspection_until: r.inspection_until,
   papers: { insurance: r.insurance, inspection: r.inspection },
   renewals: r.renewals,
+  mileage_km: f.mileage_km,
+  mileage_on: f.mileage_on,
+  next_maintenance: f.next_maintenance,
 });
 
 const invalid = (name: string) => new ApiError("VALIDATION_FAILED", [{ name, reason: "invalid" }]);
 
 /** `YYYY-MM-DD` of a day the calendar has (the database has no year 0000). */
-const isDay = (s: string): boolean =>
+export const isDay = (s: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   !s.startsWith("0000") &&
   new Date(`${s}T00:00:00Z`).toJSON()?.slice(0, 10) === s;
@@ -117,19 +125,31 @@ export class VehiclesService {
     q: { inService?: boolean; cursor?: string; limit: number },
   ): Promise<Schemas["VehicleList"]> {
     const after = q.cursor ? cursorOf(q.cursor) : null;
-    const { rows, total } = await this.run(actor, async (tx) => ({
-      rows: await this.rows(tx, { inService: q.inService, after, limit: q.limit + 1 }),
-      total: (
-        await tx.execute(
-          sql`select core.vehicle_renewals_total(${PROVISIONAL.paperRenewalDays}::integer, ${this.now().toISOString()}::timestamptz) as n`,
-        )
-      ).rows[0] as { n: number },
-    }));
-    const page = rows.slice(0, q.limit);
+    const { rows, page, items, total, due } = await this.run(actor, async (tx) => {
+      const rows = await this.rows(tx, { inService: q.inService, after, limit: q.limit + 1 });
+      const page = rows.slice(0, q.limit);
+      return {
+        rows,
+        page,
+        items: await this.withFacts(tx, page),
+        total: (
+          await tx.execute(
+            sql`select core.vehicle_renewals_total(${PROVISIONAL.paperRenewalDays}::integer, ${this.now().toISOString()}::timestamptz) as n`,
+          )
+        ).rows[0] as { n: number },
+        due: (
+          await tx.execute(
+            sql`select core.maintenance_due_total(${this.now().toISOString()}::timestamptz, ${MAINTENANCE_SOON_DAYS}::integer,
+                  ${MAINTENANCE_SOON_KM}::integer) as n`,
+          )
+        ).rows[0] as { n: number },
+      };
+    });
     const last = page[page.length - 1];
     return {
       renewals_total: total.n,
-      items: page.map(toVehicle),
+      maintenance_total: due.n,
+      items,
       next_cursor:
         rows.length > q.limit && last
           ? Buffer.from(JSON.stringify([last.due, last.id]), "utf8").toString("base64url")
@@ -177,10 +197,24 @@ export class VehiclesService {
     return r.rows as Row[];
   }
 
+  private async withFacts(tx: Tx, rows: Row[]): Promise<Vehicle[]> {
+    if (rows.length === 0) return [];
+    const ids = sql.join(
+      rows.map((r) => sql`${r.id}`),
+      sql`, `,
+    );
+    const r = await tx.execute(
+      sql`select * from core.vehicle_fleet_facts(array[${ids}]::uuid[], ${this.now().toISOString()}::timestamptz,
+            ${MAINTENANCE_SOON_DAYS}::integer, ${MAINTENANCE_SOON_KM}::integer)`,
+    );
+    const facts = new Map((r.rows as Facts[]).map((f) => [f.vehicle_id, f]));
+    return rows.map((row) => toVehicle(row, facts.get(row.id)!));
+  }
+
   private async one(tx: Tx, id: string): Promise<Vehicle> {
     const row = (await this.rows(tx, { id, limit: 1 }))[0];
     if (!row) throw new ApiError("NOT_FOUND");
-    return toVehicle(row);
+    return (await this.withFacts(tx, [row]))[0]!;
   }
 
   private async run<T>(actor: Actor, work: (tx: Tx) => Promise<T>): Promise<T> {

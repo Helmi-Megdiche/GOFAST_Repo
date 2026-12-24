@@ -16,6 +16,7 @@
     "@fastgo/i18n": "workspace:*",
     "@fastgo/ui": "workspace:*",
     "@hookform/resolvers": "^7.0.2",
+    "fflate": "^0.8.4",
     "next": "16.4.5",
     "next-intl": "4.14.9",
     "openapi-fetch": "0.14.1",

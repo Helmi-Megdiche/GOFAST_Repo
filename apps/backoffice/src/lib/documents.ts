@@ -12,6 +12,7 @@ import type { ApiClient } from "./api";
 import { dayNumber } from "./dates";
 import { wireName } from "./file-name";
 import { canReadOrderFile } from "./claims";
+import { readsExpenses } from "./fleet-view";
 import { canReadCompany } from "./merchants";
 import { canOpen, type ShellRole } from "./nav";
 
@@ -28,6 +29,7 @@ const CHIP_KINDS = {
   preuves: ["delivery_proof"],
   contrats: ["contract"],
   vehicules: ["vehicle_document"],
+  justificatifs: ["expense_receipt"],
   autres: ["order_document", "customer_document", "driver_document"],
 } as const satisfies Record<string, readonly DocumentKind[]>;
 export type DocumentChip = "all" | keyof typeof CHIP_KINDS;
@@ -110,7 +112,9 @@ export const iconOfDocument = (kind: DocumentKind): IconName =>
       ? "doc"
       : kind === "vehicle_document"
         ? "shield"
-        : "file";
+        : kind === "expense_receipt"
+          ? "rcpt"
+          : "file";
 
 /**
  * The warning starts this many days before the expiry date. Provisional, unsourced (RV-07): the cahier gives no value for a library
@@ -146,12 +150,15 @@ export function retentionOf(
   return { kind: doc.kind === "contract" ? "contract" : "unset" };
 }
 
-/** "Lié à": the page of the order, the customer, the driver or the vehicle, or null when the role may not open it. */
+/** "Lié à": the page of the order, the customer, the driver, the vehicle or the expenses, or null when the role may not open it. */
 export function linkPath(
   role: ShellRole,
   link: Pick<Document["link"], "type" | "id">,
 ): string | null {
   if (role === "hr") return null;
+  // GES-07: an expense has no page of its own: the Dépenses tab, for those who read the expenses.
+  if (link.type === "expense")
+    return readsExpenses(role) && canOpen(role, "flotte") ? "/flotte?vue=depenses" : null;
   const [slug, may] =
     link.type === "order"
       ? (["commandes", canReadOrderFile(role)] as const)

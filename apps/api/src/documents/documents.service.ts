@@ -46,6 +46,9 @@ async function guarded<T>(work: Promise<T>): Promise<T> {
   } catch (error) {
     if (pgCode(error) === "22023" && pgHint(error) === "linkNotFound")
       throw new ApiError("RULE_REFUSED", [{ name: "link_id", reason: "linkNotFound" }]);
+    // GES-07: the receipt of a closed accounting month stays.
+    if (pgCode(error) === "55000" && pgHint(error) === "monthClosed")
+      throw new ApiError("STATE_CONFLICT", [{ name: "id", reason: "monthClosed" }]);
     if (isDbFault(error)) throw error;
     throw definerErrorOf(error) ?? error;
   }

@@ -113,6 +113,16 @@ const ACTIONS = [
   "ticketTemplate.update",
   "vehicle.changed",
   "vehicle.created",
+  "vehicleMileage.added",
+  "vehicleMileage.removed",
+  "vehicleMaintenance.created",
+  "vehicleMaintenance.changed",
+  "vehicleMaintenance.removed",
+  "equipment.created",
+  "equipment.changed",
+  "fleetExpense.created",
+  "fleetExpense.changed",
+  "fleetExpense.removed",
   "zone.create",
   "zone.update",
 ] as const;
@@ -143,6 +153,10 @@ const ENTITIES = [
   "ticket",
   "ticketTemplate",
   "vehicle",
+  "vehicleMileage",
+  "vehicleMaintenance",
+  "equipment",
+  "fleetExpense",
   "zone",
 ] as const;
 const keysOf = (codes: readonly string[]): Record<string, string> =>
@@ -240,7 +254,7 @@ export type Value =
   | { kind: "status"; status: string }
   | { kind: "bool"; value: boolean }
   | { kind: "time"; at: string }
-  /** A calendar date (YYYY-MM-DD): the days of a promo code. */
+  /** A calendar date (YYYY-MM-DD). */
   | { kind: "date"; on: string }
   /** A code with a word in the catalog: `backoffice.audit.words.<key>`. */
   | { kind: "word"; key: string }
@@ -260,8 +274,20 @@ const ROLES = [
   "admin",
   "hr",
 ];
-/** The coded values of a claim (0088) and of a promo code (CMD-10), as `<field>_<value>`. */
+/** The coded values of a claim (0088), of a promo code (CMD-10) and of the fleet (GES-07), as `<field>_<value>`. */
 const WORDS = [
+  "category_fuel",
+  "category_maintenance",
+  "category_insurance",
+  "category_inspection",
+  "category_equipment",
+  "condition_good",
+  "condition_toRepair",
+  "condition_lost",
+  "condition_retired",
+  "payment_method_cash",
+  "payment_method_transfer",
+  "payment_method_check",
   "state_open",
   "state_resolved",
   "priority_critical",
@@ -281,6 +307,8 @@ const WORDS = [
 ];
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
+/** The fields that are a calendar date: a promo code's days (CMD-10) and the fleet's (GES-07). */
+const DAY_FIELDS = ["starts_on", "ends_on", "spent_on", "read_on", "due_on", "done_on"];
 const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];
 
 export function valueOf(key: string | null, value: unknown): Value {
@@ -297,11 +325,7 @@ export function valueOf(key: string | null, value: unknown): Value {
   if (key === "status" && STATUSES.includes(text)) return { kind: "status", status: text };
   if (key?.endsWith("_at") && INSTANT.test(text) && !Number.isNaN(Date.parse(text)))
     return { kind: "time", at: text };
-  if (
-    (key === "starts_on" || key === "ends_on") &&
-    DAY.test(text) &&
-    !Number.isNaN(Date.parse(text))
-  )
+  if (key && DAY_FIELDS.includes(key) && DAY.test(text) && !Number.isNaN(Date.parse(text)))
     return { kind: "date", on: text };
   if (key && WORDS.includes(`${key}_${text}`)) return { kind: "word", key: `${key}_${text}` };
   return { kind: "text", text };

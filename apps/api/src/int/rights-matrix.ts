@@ -126,6 +126,9 @@ export const ROWS: Row[] = [
       // XA10: the trial balance and the months are the same figures.
       read("getAccountingBalance"),
       read("listAccountingMonths"),
+      // GES-07: the expenses of the fleet are company figures too (the accountant reads them; Logistique reads them by DR19).
+      read("listFleetExpenses"),
+      read("getFleetExpense"),
     ],
   },
   {
@@ -305,6 +308,22 @@ export const ROWS: Row[] = [
       read("getVehicle"),
       write("createVehicle"),
       write("updateVehicle"),
+      // GES-07: mileage, maintenance, equipment and expenses of the fleet.
+      read("listVehicleMileage"),
+      write("addVehicleMileage"),
+      write("removeVehicleMileage"),
+      read("listVehicleMaintenance"),
+      write("createVehicleMaintenance"),
+      write("updateVehicleMaintenance"),
+      write("removeVehicleMaintenance"),
+      read("listEquipment"),
+      write("createEquipment"),
+      write("updateEquipment"),
+      read("listFleetExpenses"),
+      read("getFleetExpense"),
+      write("createFleetExpense"),
+      write("updateFleetExpense"),
+      write("removeFleetExpense"),
       // GH-62: the applications and their documents.
       read("listDriverApplications"),
       read("getDriverApplication"),
@@ -433,6 +452,10 @@ export const ROWS: Row[] = [
       read("getDriversReport"),
       read("getDelaysReport"),
       read("getResultsReport"),
+      read("getCustomersReport"),
+      read("getSatisfactionReport"),
+      // Prints the report on screen: an export, for the G roles only.
+      write("createReportPdf"),
     ],
   },
   {

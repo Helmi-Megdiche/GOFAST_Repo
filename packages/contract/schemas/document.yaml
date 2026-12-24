@@ -10,7 +10,7 @@ DocumentKind:
   description: >-
     `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank
     details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others
-    are uploads. Who reads, adds and removes each kind: `listDocuments`.
+    are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet. Who reads, adds and removes each kind: `listDocuments`.
   enum:
     - invoice
     - credit_note
@@ -20,14 +20,23 @@ DocumentKind:
     - contract
     - driver_document
     - vehicle_document
+    - expense_receipt
 DocumentUploadKind:
   type: string
   description: The kinds `createDocument` takes.
-  enum: [order_document, customer_document, contract, driver_document, vehicle_document]
+  enum:
+    [
+      order_document,
+      customer_document,
+      contract,
+      driver_document,
+      vehicle_document,
+      expense_receipt,
+    ]
 DocumentLinkType:
   type: string
-  description: "`customer` is a customer record: a merchant company or a private account."
-  enum: [order, customer, driver, vehicle]
+  description: "`customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07)."
+  enum: [order, customer, driver, vehicle, expense]
 DocumentLink:
   type: object
   required: [type, id, label]
@@ -37,10 +46,10 @@ DocumentLink:
     id: { $ref: "common.yaml#/ResourceId" }
     label:
       type: string
-      description:
+      description: >-
         The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the
-        driver of the vehicle, those it has. Empty when
-        that name was erased.
+        driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its
+        supplier, those it has, joined as for a vehicle. Empty when that name was erased.
 Document:
   type: object
   required:
@@ -68,7 +77,7 @@ Document:
       type: [integer, "null"]
       minimum: 1
       description: >-
-        How long the document is kept, in months: 120 for an invoice and a credit note, 12 for a delivery proof, the setting of its kind for
+        How long the document is kept, in months: 120 for an invoice, a credit note and an `expense_receipt` (never erased), 12 for a delivery proof, the setting of its kind for
         an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows
         `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the
         duration of the contract, as screen A28 writes it).
@@ -102,7 +111,7 @@ DocumentInput:
     kind: { $ref: "#/DocumentUploadKind" }
     link_id:
       $ref: "common.yaml#/ResourceId"
-      description: The order, customer record, driver or vehicle the kind is linked to.
+      description: The order, customer record, driver, vehicle or expense of the fleet the kind is linked to.
     expires_on:
       type: string
       format: date
@@ -117,7 +126,7 @@ DocumentLinkOption:
     id: { $ref: "common.yaml#/ResourceId" }
     label:
       type: string
-      description: A tracking number, a name, or the plate, name and driver of a vehicle. Never a phone number.
+      description: A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense. Never a phone number.
 DocumentLinkOptionList:
   type: object
   required: [items]

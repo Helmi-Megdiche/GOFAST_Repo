@@ -581,7 +581,12 @@ describe("GES-05 closing a month", () => {
         month: "2026-01",
         ended: false,
         // The freight counted short and the three COD sessions, none confirmed by its driver.
-        checks: { open_cash_sessions: 2, undecided_counts: 4, ttn_pending: ttn },
+        checks: {
+          open_cash_sessions: 2,
+          undecided_counts: 4,
+          ttn_pending: ttn,
+          expenses_without_receipt: 0,
+        },
       },
       closings: [],
     });

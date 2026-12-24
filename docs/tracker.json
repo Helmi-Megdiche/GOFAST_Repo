@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "Reports on orders, success and failures, drivers and delays, with CSV export"
+   "name": "Reports on orders, success and failures, drivers, delays, customers and satisfaction, in Excel, PDF and CSV"
   },
   "LIV-01": {
    "state": "partial",
@@ -1228,6 +1228,13 @@
    "prs": [543]
   },
   {
+   "id": "XB4",
+   "group": "borest",
+   "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",
+   "state": "done",
+   "prs": [548]
+  },
+  {
    "id": "XB12",
    "group": "borest",
    "title": "Report on success and failures: rates and reasons by zone and by driver, with its CSV",
@@ -1275,6 +1282,13 @@
    "title": "Vehicles with their insurance and inspection dates: alerts 30 and 7 days before a paper ends, and dispatch checks the driver's vehicle",
    "state": "done",
    "prs": [542]
+  },
+  {
+   "id": "XB6",
+   "group": "borest",
+   "title": "Fleet follow-up: mileage, fuel, maintenance, equipment, and expenses with their receipts",
+   "state": "done",
+   "prs": [549]
   },
   {
    "id": "XB2",

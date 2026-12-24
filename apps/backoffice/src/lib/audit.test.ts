@@ -75,6 +75,38 @@ describe("labels", () => {
   });
 });
 
+describe("GES-07 the fleet in the log", () => {
+  const catalog = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
+        "utf8",
+      ),
+    ).backoffice.audit;
+
+  it("GES-07: every recorded field of the fleet has a label in the three catalogs", () => {
+    const fields = [
+      ...["vehicle_id", "driver_id", "km", "read_on", "due_on", "due_km", "done_on", "done_km"],
+      ...["condition", "category", "amount_millimes", "spent_on", "payment_method", "fuel_ml"],
+      "mileage_km",
+    ];
+    for (const locale of ["fr", "en", "ar"])
+      for (const field of fields)
+        expect(catalog(locale).fields[field], `${locale} ${field}`).toBeTruthy();
+  });
+
+  it("GES-07: its days are dates and its payment methods are words", () => {
+    for (const key of ["spent_on", "read_on", "due_on", "done_on"])
+      expect(valueOf(key, "2026-12-20"), key).toEqual({ kind: "date", on: "2026-12-20" });
+    for (const method of ["cash", "transfer", "check"]) {
+      const key = `payment_method_${method}`;
+      expect(valueOf("payment_method", method)).toEqual({ kind: "word", key });
+      for (const locale of ["fr", "en", "ar"])
+        expect(catalog(locale).words[key], `${locale} ${key}`).toBeTruthy();
+    }
+  });
+});
+
 describe("CMD-10 the promo codes in the log", () => {
   it("has words for the actions, the entity, the kind and the state, and names the entry by its code", () => {
     for (const action of ["promoCodePrepared", "promoCodeApproved", "promoCodeStopped"])

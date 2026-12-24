@@ -40,7 +40,7 @@ AccountingMonthKey:
 AccountingMonthChecks:
   type: object
   description: What is still open among the records dated up to the end of the month. "Banque pointée" of A24 is the accountant's word and has no figure.
-  required: [open_cash_sessions, undecided_counts, ttn_pending]
+  required: [open_cash_sessions, undecided_counts, ttn_pending, expenses_without_receipt]
   additionalProperties: false
   properties:
     open_cash_sessions:
@@ -55,6 +55,12 @@ AccountingMonthChecks:
       type: integer
       minimum: 0
       description: Invoices and credit notes TTN has not accepted (waiting or rejected).
+    expenses_without_receipt:
+      type: integer
+      minimum: 0
+      description: >-
+        GES-07: expenses of the fleet not removed, dated up to the end of the month, with no receipt. It warns and never blocks the closing.
+        PROVISIONAL. 0 on a closing made before this count existed.
 AccountingMonthNext:
   type: object
   required: [month, ended, checks]
