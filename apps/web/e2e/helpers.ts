@@ -38,7 +38,7 @@ export async function checkPage(page: Page, locale: { code: string; dir: string 
 }
 
 /** 4 November 2026, 09:30 in Tunis: every example pickup slot from 11:00 is still ahead. */
-export const MORNING = new Date("2026-11-04T08:30:00Z");
+export { MORNING } from "./morning";
 
 /** Fixture code of the mock (lib/data/fixtures/accounts.ts): the first code sent to a phone. */
 export const FIRST_CODE = "482615";

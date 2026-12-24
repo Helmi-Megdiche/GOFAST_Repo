@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { formatMillimes } from "@fastgo/i18n/format";
 import type { Locale } from "@fastgo/i18n/locales";
-import { MORNING } from "../../web/e2e/helpers";
+import { MORNING } from "../../web/e2e/morning";
 import {
   funnelReply,
   meFor,

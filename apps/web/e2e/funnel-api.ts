@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import { MORNING } from "./helpers";
+import { MORNING } from "./morning";
 import fixture from "./outlines-fixture.json" with { type: "json" };
 import { uuid } from "./contract-fixtures";
 
