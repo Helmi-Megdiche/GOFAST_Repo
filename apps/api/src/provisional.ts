@@ -76,6 +76,12 @@ export const PROVISIONAL = {
    * is closed to them until the window ends. The values are in the contract of `createQuote`.
    */
   promoMissesPerCaller: { limit: 10, windowMs: 15 * 60_000 },
+  /**
+   * SUI-07, PROVISIONAL (cahier silent): the WhatsApp try of a notice. The provider drops the message `validSeconds` after the
+   * send; the SMS leaves `marginSeconds` later; the report is asked every `checkEverySeconds`; a call is given up after
+   * `timeoutMs`.
+   */
+  whatsapp: { validSeconds: 300, marginSeconds: 60, checkEverySeconds: 30, timeoutMs: 10_000 },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

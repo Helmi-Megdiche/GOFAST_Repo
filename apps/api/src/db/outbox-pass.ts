@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { PROVISIONAL } from "../provisional.ts";
 import type { Db } from "./db.ts";
 import { BUSY_CODES, pgCode } from "./retry.ts";
 
@@ -18,6 +19,10 @@ export type Send = (() => Promise<void>) | null;
  * an order does not last through the send. A database error is logged and counts a try (#188), except a database limit,
  * which stops the pass without counting one. After a send, or the third failed try, the payload is emptied.
  * A pass uses two connections of the pool at once. Returns how many rows were closed.
+ *
+ * SUI-07: a row WhatsApp is waiting on is not taken. With `afterWhatsapp` (WhatsApp on) a row is taken once WhatsApp failed,
+ * once a send was already tried here, or once it is too old for WhatsApp; without it, also a waiting row past its limit
+ * (WhatsApp switched off meanwhile). See `notices/run-whatsapp.ts`.
  */
 export async function runOutboxPass<P>(
   db: Db,
@@ -27,16 +32,24 @@ export async function runOutboxPass<P>(
     job: string;
     now: () => Date;
     warn: (line: string) => void;
+    /** SUI-07: WhatsApp is on and goes first. */
+    afterWhatsapp?: boolean;
   },
   prepare: (row: OutboxRow<P>) => Promise<Send>,
 ): Promise<number> {
-  const { topics, job, now, warn } = options;
+  const { topics, job, now, warn, afterWhatsapp = false } = options;
+  const { validSeconds, marginSeconds } = PROVISIONAL.whatsapp;
+  const at = now();
+  const mine = afterWhatsapp
+    ? sql`(whatsapp_state = 'failed' or (whatsapp_state is null
+        and (attempts > 0 or created_at <= ${new Date(at.getTime() - (validSeconds + marginSeconds) * 1000)})))`
+    : sql`(whatsapp_state is null or whatsapp_state = 'failed' or whatsapp_until <= ${at})`;
   // the rows of this pass, listed once: a row queued meanwhile waits for the next pass, a failed one is not tried twice
   const ids = await db.withWorker(async (tx) =>
     (
       await tx.execute(sql`
         select id from core.outbox
-         where topic = any(${sql.param(topics)}::text[]) and processed_at is null
+         where topic = any(${sql.param(topics)}::text[]) and processed_at is null and ${mine}
          order by created_at limit ${MAX_ROWS}`)
     ).rows.map((r) => r.id as string),
   );
@@ -47,7 +60,7 @@ export async function runOutboxPass<P>(
       const row = (
         await tx.execute(sql`
           select id, topic, attempts, payload from core.outbox
-           where id = ${id} and processed_at is null for update skip locked`)
+           where id = ${id} and processed_at is null and ${mine} for update skip locked`)
       ).rows[0] as OutboxRow<P> | undefined;
       if (!row) return true;
       let send: Send | undefined;
