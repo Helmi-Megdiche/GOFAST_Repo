@@ -9,7 +9,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
  * Content-Security-Policy, ENFORCED (GH-162, #438 item 8). The browser blocks scripts, connections and
  * frames from other origins (but Google's, below), plugins, `eval`, forms posting elsewhere and being
  * framed.
- * - script-src 'unsafe-inline': PROVISIONAL, until Helmi answers. It leaves one thing open: an inline
+ * - script-src 'unsafe-inline': PROVISIONAL (24 Dec 2026). It leaves one thing open: an inline
  *   script injected into a page runs. The App Router writes inline scripts (the flight data,
  *   `self.__next_f.push`) into every page, so closing it needs a nonce through proxy.ts. The back office
  *   does that (#583, apps/backoffice/src/csp.ts); here a nonce would make every public page dynamic
