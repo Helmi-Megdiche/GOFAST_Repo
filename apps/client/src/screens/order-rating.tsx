@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button } from "@fastgo/ui";
@@ -68,7 +68,7 @@ function Rating({
 }: {
   order: OrderDetail;
   reload: () => void;
-  back: React.ReactNode;
+  back: ReactNode;
 }) {
   const words = useTranslations();
   const state = order.rating?.state;

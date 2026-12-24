@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@fastgo/ui";
+import { createApiClient } from "@/lib/api/client";
 import { retryAfter } from "@/lib/api/contact";
 import "altcha/altcha.css";
 
@@ -50,10 +51,11 @@ export function CaptchaAltcha({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      // The proof of work runs in a worker served from this origin (script-src 'self' covers it).
-      globalThis.altchaCreateWorker = () => new Worker(new URL("altcha/worker", import.meta.url));
       // The MIT notice of this bundle is public/third-party-licenses.txt (the minifier drops comments).
       await import("altcha/external");
+      // The proof of work runs in a worker served from this origin (script-src 'self' covers it).
+      // Set after the import, which sets its own: the Android app's bundler cannot pack that one.
+      globalThis.altchaCreateWorker = () => new Worker(new URL("altcha/worker", import.meta.url));
       if (!cancelled) setReady(true);
     })().catch(() => {
       if (!cancelled) setFailed(true);
@@ -67,11 +69,17 @@ export function CaptchaAltcha({
     const element = widget.current;
     if (!ready || !element) return;
     // The widget fetches its challenge through this: a 429 tells the person how long to wait.
-    element.customfetch = async (url, init) => {
-      const response = await fetch(url, init);
+    // It goes through the API client, so the Android app sends it natively to the API's origin.
+    element.customfetch = async () => {
+      const { data, error, response } = await createApiClient({ clearSessionOn401: false }).GET(
+        "/v1/captcha-challenges",
+      );
       if (response.status === 429) setWait(retryAfter(response));
       else if (response.ok) setWait(undefined);
-      return response;
+      return new Response(JSON.stringify(data ?? error ?? null), {
+        status: response.status,
+        headers: response.headers,
+      });
     };
     const onState = (event: Event) => {
       const { state, payload } = (event as StateEvent).detail;

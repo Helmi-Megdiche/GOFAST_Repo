@@ -24,21 +24,29 @@ function normalize(text: string): string {
     .toLowerCase();
 }
 
+/** A question's words; an answer not written yet shows [RÉPONSE]. Also read by the Android app's help screen. */
+export function useFaqText() {
+  const t = useTranslations("help");
+  const p = useTranslations("placeholders");
+  return {
+    questionOf: (code: FaqQuestionCode) => t(`questions.${code}.q`),
+    answerOf: (code: FaqQuestionCode, answered: boolean) => {
+      const key = `questions.${code}.a`;
+      return answered && t.has(key as "questions.price.a")
+        ? t(key as "questions.price.a")
+        : p("answer");
+    },
+  };
+}
+
 /** Help (FE-05, W06-Aide): search box, topics, questions. Answers not written yet show [RÉPONSE]. */
 export function HelpCenter({ faq }: { faq: Faq }) {
   const t = useTranslations("help");
-  const p = useTranslations("placeholders");
   const searchId = useId();
   const [topic, setTopic] = useState<FaqTopic>(faq.topics[0]!);
   const [query, setQuery] = useState("");
 
-  const questionOf = (code: FaqQuestionCode) => t(`questions.${code}.q`);
-  const answerOf = (code: FaqQuestionCode, answered: boolean) => {
-    const key = `questions.${code}.a`;
-    return answered && t.has(key as "questions.price.a")
-      ? t(key as "questions.price.a")
-      : p("answer");
-  };
+  const { questionOf, answerOf } = useFaqText();
 
   const search = normalize(query.trim());
   const visible = faq.questions.filter((question) =>

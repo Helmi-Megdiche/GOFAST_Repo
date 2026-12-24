@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale } from "next-intl";
 import { createAttachmentQueue } from "@/lib/account/attachment-queue";
 import { AuthRequiredError } from "@/lib/api/errors";
@@ -42,6 +42,8 @@ export function useAttachments(session: Session | null | undefined) {
   useEffect(() => () => queue.clear(), [queue]);
   /** Files were dropped by the last pick: said until the next change. */
   const [dropped, setDropped] = useState(false);
+  /** Files still being prepared (the app shrinks a photo): a send waits for them. */
+  const held = useRef(new Set<Promise<boolean>>());
 
   return {
     rows,
@@ -58,7 +60,15 @@ export function useAttachments(session: Session | null | undefined) {
       queue.retry(localId);
     },
     expire: queue.expire,
-    settle: queue.settle,
+    /** `ready` resolves to false when the file could not be prepared: the send then stops. */
+    hold(ready: Promise<boolean>) {
+      held.current.add(ready);
+      void ready.finally(() => held.current.delete(ready));
+    },
+    settle: () =>
+      held.current.size === 0
+        ? queue.settle()
+        : Promise.all(held.current).then((all) => (all.includes(false) ? null : queue.settle())),
     clear: queue.clear,
   };
 }

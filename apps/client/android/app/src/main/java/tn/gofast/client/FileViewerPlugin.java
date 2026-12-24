@@ -3,6 +3,7 @@ package tn.gofast.client;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Environment;
 import android.util.Base64;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.Plugin;
@@ -56,6 +57,8 @@ public class FileViewerPlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         empty(folder());
+        // Where Capacitor's camera capture writes the photo of a claim (BridgeWebChromeClient).
+        empty(getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES));
         call.resolve();
     }
 
@@ -64,7 +67,7 @@ public class FileViewerPlugin extends Plugin {
     }
 
     private static void empty(File folder) {
-        File[] files = folder.listFiles();
+        File[] files = folder == null ? null : folder.listFiles();
         if (files == null) {
             return;
         }

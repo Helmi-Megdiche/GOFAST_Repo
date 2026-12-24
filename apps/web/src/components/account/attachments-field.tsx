@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CLAIM_ATTACHMENT_MAX_FILES, CLAIM_ATTACHMENT_TYPES } from "@fastgo/domain";
 import { Button, cn, Icon } from "@fastgo/ui";
 import type { AttachmentRow } from "@/lib/account/attachment-queue";
+import { useAppFrame } from "./app-frame";
 import { ATTACHMENT_MAX_MB } from "./claim-parts";
 import { useFileSize } from "./file-size";
 import type { Attachments } from "./use-attachments";
@@ -34,6 +35,17 @@ export function AttachmentsField({
   actions?: ReactNode;
 }) {
   const t = useTranslations("claims.new");
+  const a = useTranslations("driverApp");
+  const app = useAppFrame();
+  const camera = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<"preparing" | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const helpId = useId();
@@ -45,6 +57,23 @@ export function AttachmentsField({
     : firstBad
       ? t("errors.filesBlocked")
       : null;
+
+  /** App only: the camera's picture is shrunk before it is queued (the limit is 5 MB). */
+  const takePhoto = (file: File | undefined) => {
+    if (!app || !file || locked) return;
+    setPhoto("preparing");
+    attachments.hold(
+      app.preparePhoto(file).then((blob) => {
+        // Gone meanwhile (left, or signed out): nothing is queued or sent.
+        if (!mounted.current) return false;
+        setPhoto(null);
+        // A picture that cannot be read is queued as it is: the API checks it, and a refused row stops the send.
+        const name = `photo-${Date.now()}.jpg`;
+        attachments.add([blob ? new File([blob], name, { type: "image/jpeg" }) : file]);
+        return true;
+      }),
+    );
+  };
 
   /** The row's remove button goes with it: the focus moves on first, so a keyboard is not lost. */
   const remove = (localId: string) => {
@@ -74,6 +103,22 @@ export function AttachmentsField({
           event.target.value = "";
         }}
       />
+      {app ? (
+        <input
+          ref={camera}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          data-camera=""
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onChange={(event) => {
+            takePhoto(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+      ) : null}
       {/* One live region, there before the first file, so that a row's new state is read out. */}
       <div aria-live="polite">
         {rows.length > 0 ? (
@@ -116,8 +161,27 @@ export function AttachmentsField({
           <Icon name="ul" className="shrink-0" />
           {t("attach")}
         </Button>
+        {app ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
+            aria-disabled={locked || photo === "preparing" || undefined}
+            onClick={() => {
+              if (!locked && photo !== "preparing") camera.current?.click();
+            }}
+          >
+            <Icon name="cam" className="shrink-0" />
+            {a("deliveryProof.photo")}
+          </Button>
+        ) : null}
         {actions}
       </div>
+      {app ? (
+        <p role="status" className="text-2xs text-muted">
+          {photo === "preparing" ? a("pickup.photoPreparing") : ""}
+        </p>
+      ) : null}
       <p id={helpId} className="mt-2 text-2xs text-muted">
         {t("attachHelp", { size: ATTACHMENT_MAX_MB, count: CLAIM_ATTACHMENT_MAX_FILES })}
       </p>

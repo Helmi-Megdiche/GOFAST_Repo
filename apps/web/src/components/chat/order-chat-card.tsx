@@ -9,6 +9,7 @@ import {
   useState,
   type FormEvent,
   type Ref,
+  type ReactNode,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
@@ -363,7 +364,7 @@ function Line({
   message: ChatMessageView;
   space: OrderSpace;
   now: number;
-  before: React.ReactNode;
+  before: ReactNode;
 }) {
   const t = useTranslations("driverChat");
   const locale = useLocale() as Locale;

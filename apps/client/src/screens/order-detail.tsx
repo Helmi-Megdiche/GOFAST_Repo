@@ -21,7 +21,6 @@ import { DateTime } from "@/components/money";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { Link } from "@/i18n/navigation";
-import { canLink } from "@/lib/app-links";
 import { profilePort } from "@/lib/data";
 import type { OrderDetail } from "@/lib/data/account-orders";
 import type { DeliveryDriverView } from "@/lib/data/delivery-driver";
@@ -194,11 +193,9 @@ function Finished({ order, onChanged }: Props) {
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       <Parcels order={order} onChanged={onChanged} proofFirst />
       <PriceCard order={order} merchant={false} />
-      {featureAvailable(profilePort(), "invoices") && canLink(INVOICES_PATH) ? (
-        <Button as={Link} href={INVOICES_PATH} variant="secondary" size="lg" fullWidth>
-          {app("invoice")}
-        </Button>
-      ) : null}
+      <Button as={Link} href={INVOICES_PATH} variant="secondary" size="lg" fullWidth>
+        {app("invoice")}
+      </Button>
       {order.rating?.state === "open" ? (
         <Button
           as={Link}
@@ -281,10 +278,10 @@ function Slip({ order }: { order: OrderDetail }) {
   );
 }
 
-/** "Un problème ?": shown once the app has the claim screen. */
+/** "Un problème ?": a claim about this order. */
 function Problem({ code }: { code: string }): ReactNode {
   const words = useTranslations("tracking.problem");
-  if (!featureAvailable(profilePort(), "claims") || !canLink(CLAIM_PATH)) return null;
+  if (!featureAvailable(profilePort(), "claims")) return null;
   return (
     <Button
       as={Link}

@@ -2,14 +2,16 @@ import { NavLink, Outlet } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { cn, Icon, type IconName } from "@fastgo/ui";
 
-/** The bottom tabs. Invoices come with their screen (XC13). */
+/** The bottom tabs. */
 const TABS: {
   to: string;
   icon: IconName;
-  label: "common.home" | "account.nav.orders" | "clientApp.tabs.account";
+  label:
+    "common.home" | "account.nav.orders" | "clientApp.tabs.invoices" | "clientApp.tabs.account";
 }[] = [
   { to: "", icon: "home", label: "common.home" },
   { to: "compte/commandes", icon: "list", label: "account.nav.orders" },
+  { to: "compte/factures", icon: "rcpt", label: "clientApp.tabs.invoices" },
   { to: "compte", icon: "user", label: "clientApp.tabs.account" },
 ];
 
@@ -23,8 +25,7 @@ export function TabShell() {
       </main>
       <nav
         aria-label={t("driverApp.tabs.label")}
-        style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
-        className="sticky bottom-0 z-30 grid flex-none border-t border-line bg-surface pb-[var(--inset-bottom)]"
+        className="sticky bottom-0 z-30 grid flex-none auto-cols-fr grid-flow-col border-t border-line bg-surface pb-[var(--inset-bottom)]"
       >
         {TABS.map((tab) => (
           <NavLink

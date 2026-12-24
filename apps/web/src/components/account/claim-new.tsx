@@ -22,6 +22,7 @@ import { FINDING_ERRORS, type ClaimContext, type ClaimError } from "@/lib/data/c
 import { useSession } from "@/lib/data/use-session";
 import { todayTunis } from "@/lib/data/orders-page";
 import { now } from "@/lib/order/clock";
+import { useAppFrame, useStillHere } from "./app-frame";
 import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
 import { ClaimRules, useLostSend, useRequestKey } from "./claim-parts";
 import { useAttachments } from "./use-attachments";
@@ -38,6 +39,7 @@ type Ready = Extract<ClaimContext, { status: "ready" }>;
 export function ClaimNew({ space }: { space: OrderSpace }) {
   const { claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.new");
+  const app = useAppFrame();
   const params = useSearchParams();
   const commande = params.get("commande");
   const facture = merchant ? null : params.get("facture");
@@ -79,13 +81,15 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
   const context = state.data;
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href={claims}
-        className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
-      >
-        <Icon name="al" size="sm" />
-        {t("back")}
-      </Link>
+      {app ? null : (
+        <Link
+          href={claims}
+          className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
+        >
+          <Icon name="al" size="sm" />
+          {t("back")}
+        </Link>
+      )}
       {context.invoiceNumber ? (
         <p>{t.rich("contesting", { num: () => <Ltr mono>{context.invoiceNumber}</Ltr> })}</p>
       ) : null}
@@ -180,6 +184,8 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   const session = useSession();
   const locale = useLocale();
   const port = claimsPort();
+  const app = useAppFrame();
+  const stillHere = useStillHere();
   const formRef = useRef<HTMLFormElement>(null);
   const attachments = useAttachments(session);
   const fromInvoice = context.invoiceNumber !== null;
@@ -260,6 +266,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
     let posted: AttachmentMeta[] = [];
     try {
       const files = await attachments.settle();
+      if (!stillHere(session.accountId)) return;
       if (files === null) {
         release();
         setFilesBlocked(true);
@@ -288,9 +295,12 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         },
         keys.keyFor(fingerprint),
       );
+      if (!stillHere(session.accountId)) return;
       if (result.status === "created") {
         keys.forget(fingerprint);
-        router.push(`${claims}/${result.ref}`);
+        // In the app, Back from the new claim must not reopen the sent form.
+        if (app) router.replace(`${claims}/${result.ref}`);
+        else router.push(`${claims}/${result.ref}`);
         return;
       }
       if (result.error === "attachmentsExpired" && lostSend.wasSent(files)) {
@@ -312,6 +322,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         setFocusNonce((n) => n + 1);
       } else setProblem(e(result.error === "wait" ? "fileWait" : "refused"));
     } catch (error) {
+      if (!stillHere(session.accountId)) return;
       // 401: the session is gone, so the person signs in again and comes back here.
       if (error instanceof AuthRequiredError) {
         leaveForSignInOnce(locale, window.location.pathname + window.location.search);

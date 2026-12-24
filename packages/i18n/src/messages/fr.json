@@ -9868,13 +9868,15 @@
     },
     "account": {
       "privacy": "Confidentialité et données",
-      "signOut": "Se déconnecter"
+      "signOut": "Se déconnecter",
+      "savedCount": "{count, plural, one {# enregistré} other {# enregistrés}}"
     },
     "language": {
       "intro": "Les écrans et les SMS de GOFAST utiliseront cette langue."
     },
     "tabs": {
-      "account": "Compte"
+      "account": "Compte",
+      "invoices": "Factures"
     },
     "order": {
       "stepOf": "{n} sur {total}",
@@ -9898,6 +9900,16 @@
       "returned": "Colis rendu",
       "canceled": "Commande annulée",
       "empty": "Aucune nouvelle de vos commandes pour le moment."
+    },
+    "invoices": {
+      "upToDate": "Vous êtes à jour.",
+      "rowLine": "<date></date>, <amount></amount>"
+    },
+    "help": {
+      "title": "Aide et réclamations",
+      "write": "Écrire",
+      "requests": "Vos demandes",
+      "claimLine": "<ref></ref>, <date></date>"
     }
   }
 }

@@ -132,8 +132,10 @@ test.describe("APP-04 an order under way", () => {
     await expect(page.getByTestId("driver-map")).toHaveCount(0);
     await expect(main(page).getByRole("list", { name: t.orders.detail.history })).toBeVisible();
     await expect(main(page)).toContainText(RUNNING.tracking_number);
-    // No claim screen in the app yet: no link to it.
-    await expect(link(page, t.tracking.problem.title)).toHaveCount(0);
+    await expect(link(page, t.tracking.problem.title)).toHaveAttribute(
+      "href",
+      `/fr/compte/reclamations/nouvelle?commande=${RUNNING.tracking_number}`,
+    );
 
     await button(page, t.driverChat.open).first().click();
     await expect(page.getByRole("heading", { name: /Sami/ })).toBeFocused();
@@ -239,8 +241,10 @@ test.describe("APP-05 a finished order", () => {
     await expect(main(page)).toContainText(t.orders.detail.proofCode);
     await expect(main(page).locator("figure img")).toHaveAttribute("src", /^blob:/);
     await expect(main(page)).toContainText(money(DONE.total_millimes));
-    // No invoice screen in the app yet.
-    await expect(link(page, t.clientApp.orders.invoice)).toHaveCount(0);
+    await expect(link(page, t.clientApp.orders.invoice)).toHaveAttribute(
+      "href",
+      "/fr/compte/factures",
+    );
     await expect(link(page, t.clientApp.orders.rate)).toBeVisible();
 
     const download = page.waitForEvent("download");

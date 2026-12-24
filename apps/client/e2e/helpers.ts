@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Request, type Route } from "@playwright/test";
 import { axe } from "@fastgo/config/e2e/axe";
 import type { components, ErrorBody } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n/locales";
@@ -85,6 +85,15 @@ export const refusal = (
   },
 });
 
+/** The JSON body, or the raw text of a multipart one. */
+function bodyOf(request: Request): unknown {
+  try {
+    return request.postDataJSON() as unknown;
+  } catch {
+    return request.postData();
+  }
+}
+
 /**
  * `/v1` answered in the page, typed on the contract. A test changes `answers` to make a case; `calls` is what the app sent.
  * A route with no answer is a 404, so a call nobody expected shows.
@@ -125,7 +134,7 @@ export async function fakeApi(page: Page) {
       authorization: headers.authorization,
       cookie: headers.cookie,
       idempotencyKey: headers["idempotency-key"],
-      body: request.postDataJSON() as unknown,
+      body: bodyOf(request),
     };
     calls.push(call);
     const answer = await (answers[key]?.(call) ?? { status: 404 });

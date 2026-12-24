@@ -2,12 +2,18 @@ import { Navigate, Route, Routes } from "react-router";
 import { getSession } from "@/lib/data/session";
 import { AndroidBack } from "~/components/android-back";
 import { LocaleLayout } from "~/components/locale-layout";
+import { PerAccount } from "~/components/page";
 import { SignedIn } from "~/components/signed-in";
 import { TabShell } from "~/components/tab-shell";
 import { readStoredLocale, wasWelcomed } from "~/lib/locale";
 import { AccountScreen } from "~/screens/account";
+import { AddressBookScreen } from "~/screens/address-book";
 import { AppearanceScreen } from "~/screens/appearance";
+import { ClaimNewScreen, ClaimScreen } from "~/screens/claim";
+import { ContactScreen } from "~/screens/contact";
+import { HelpScreen } from "~/screens/help";
 import { HomeScreen } from "~/screens/home";
+import { InvoiceScreen, InvoicesScreen } from "~/screens/invoices";
 import { LanguageScreen } from "~/screens/language";
 import { LegalScreen } from "~/screens/legal";
 import { NotFoundScreen } from "~/screens/not-found";
@@ -16,7 +22,6 @@ import { OrderIndex, OrderLayout, OrderScreen } from "~/screens/order";
 import { OrderDetailScreen } from "~/screens/order-detail";
 import { OrderRatingScreen } from "~/screens/order-rating";
 import { OrdersScreen } from "~/screens/orders";
-import "~/lib/routes";
 import { SignInScreen } from "~/screens/sign-in";
 import { WelcomeScreen } from "~/screens/welcome";
 
@@ -53,6 +58,7 @@ export function App({ ready }: { ready: boolean }) {
           <Route element={<TabShell />}>
             <Route index element={<HomeScreen />} />
             <Route path="compte" element={<AccountScreen />} />
+            <Route path="compte/factures" element={<InvoicesScreen />} />
             <Route element={<SignedIn />}>
               <Route path="compte/commandes" element={<OrdersScreen />} />
             </Route>
@@ -78,6 +84,17 @@ export function App({ ready }: { ready: boolean }) {
           <Route path="compte/apparence" element={<AppearanceScreen />} />
           <Route path="compte/langue" element={<LanguageScreen />} />
           <Route path="legal/:doc" element={<LegalScreen />} />
+          <Route path="compte/reclamations" element={<HelpScreen />} />
+          <Route path="aide" element={<HelpScreen />} />
+          <Route path="contact" element={<ContactScreen />} />
+          <Route element={<SignedIn />}>
+            <Route element={<PerAccount />}>
+              <Route path="compte/factures/:number" element={<InvoiceScreen />} />
+              <Route path="compte/adresses" element={<AddressBookScreen />} />
+              <Route path="compte/reclamations/nouvelle" element={<ClaimNewScreen />} />
+              <Route path="compte/reclamations/:ref" element={<ClaimScreen />} />
+            </Route>
+          </Route>
           <Route path="*" element={<NotFoundScreen />} />
         </Route>
         <Route path="*" element={<LocaleLayout ready={ready} />} />

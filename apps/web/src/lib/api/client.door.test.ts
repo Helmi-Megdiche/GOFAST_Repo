@@ -14,7 +14,6 @@ const ALLOWED: Record<string, string> = {
   "packages/native/src/native-fetch.ts": "the transport the client apps give to their client",
   "packages/ui/src/lib/live.ts": "the live channel, closed with the screen that opened it",
   "apps/web/src/lib/map/tiles.ts": "the public map file",
-  "apps/web/src/components/contact/captcha-altcha.tsx": "the public captcha challenge",
 };
 // Any use of the name `fetch` itself (called, aliased, `window.fetch`, `globalThis["fetch"]`), but not a
 // property or a parameter called so, nor the word in a text.

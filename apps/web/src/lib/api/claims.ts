@@ -22,10 +22,14 @@ import type {
   UploadResult,
 } from "../data/claims";
 import type { AttachmentMeta } from "../data/claim-model";
+import { INVOICE_NUMBER } from "../data/invoice-model";
+import type { Session } from "../data/session";
 import type { ClaimsPort } from "../data/ports";
+import { BINARY_ACCEPT } from "./file";
 import type { createApiClient } from "./client";
 import { asErrorBody, AuthRequiredError, fieldNamesOf } from "./errors";
 import { wireName } from "./file-name";
+import { createApiInvoices } from "./invoices";
 import { fail, listAll } from "./orders-read";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -35,7 +39,7 @@ type ApiOrder = components["schemas"]["Order"];
 
 /**
  * ESP-06 (GH-33): the claims on the real API, `/v1/tickets` and `/v1/ticket-attachments` (C06, C07).
- * Nothing is kept here: no row or file outlives the call that read it. RV-28: the L1 contract has no
+ * Nothing is kept here: no row or file outlives the call that read it. RV-28: the L1 contract keeps no
  * invoice number and no order block on a claim, so none is invented; the screens hide what is missing
  * (`declaredValueUnknown`). Every refusal the contract lists is mapped to the mock's result; 401 and any
  * other answer throw (AuthRequiredError, ServerError), a cut is a NetworkError from the client.
@@ -179,6 +183,37 @@ export function createApiClaims(
     return data.items.find((o) => o.tracking_number === tracking) ?? null;
   }
 
+  const invoices = createApiInvoices(client);
+
+  /** "Contester" (C05): the orders the invoice bills. Nothing about the invoice is sent with the claim: it is on the order. */
+  async function invoiceContext(
+    session: Session,
+    facture: string,
+    commande: string | null,
+  ): Promise<ClaimContext> {
+    // A credit note's number is not contested: no call.
+    if (!INVOICE_NUMBER.test(facture)) return { status: "notFound" };
+    const found = await invoices.get(session, facture);
+    if (found.status !== "found" || found.kind !== "invoice") return { status: "notFound" };
+    const orders = [
+      ...new Map(
+        found.invoice.lines.map((l) => [l.orderCode, { code: l.orderCode, service: l.service }]),
+      ).values(),
+    ];
+    const chosen = commande
+      ? orders.find((o) => o.code === normalizeTrackingCode(commande))
+      : orders.length === 1
+        ? orders[0]
+        : undefined;
+    if (commande && !chosen) return { status: "notFound" };
+    return {
+      status: "ready",
+      invoiceNumber: found.invoice.number,
+      orders,
+      selected: chosen ? orderInfo(chosen.code, chosen.service) : null,
+    };
+  }
+
   return {
     kind: "api",
     // S2: the contract caps the text as sent (code points, as the API's Ajv counts them), not the trimmed text.
@@ -202,8 +237,7 @@ export function createApiClaims(
     },
 
     async context(session, query): Promise<ClaimContext> {
-      // No invoice is hers here: the invoices are not on the api yet, so none can be contested.
-      if (query.facture) return { status: "notFound" };
+      if (query.facture) return invoiceContext(session, query.facture, query.commande);
       if (query.commande) {
         const order = await findOrder(query.commande);
         if (!order) return { status: "notFound" };
@@ -347,6 +381,7 @@ export function createApiClaims(
           cache: "no-store",
           params: { path: { id: ref, attachment_id: id } },
           parseAs: "blob",
+          headers: { Accept: BINARY_ACCEPT },
         });
       } catch {
         // A cut or a timeout, also while the body is read (as labels.ts).

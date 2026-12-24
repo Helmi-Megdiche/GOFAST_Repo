@@ -10,6 +10,7 @@ import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
 import type { OrderDetailResult, WeightPriceDecision, WeightPriceResult } from "./account-orders";
 import type { LabelOrder, PrintResult } from "./labels";
+import type { InvoiceResult, InvoicesPage } from "./invoices";
 import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
@@ -741,4 +742,13 @@ export interface PushPort {
   publicKey(): Promise<string | null>;
   save(subscription: components["schemas"]["PushSubscriptionInput"]): Promise<void>;
   remove(endpoint: string): Promise<void>;
+}
+
+/** ESP-05 (C04, C05): the account's invoices and issued credit notes. Readers only: an invoice never changes (R602). */
+export interface InvoicesPort {
+  readonly kind: "mock" | "api";
+  /** Throws NetworkError, AuthRequiredError or ServerError. */
+  list(session: Session): Promise<InvoicesPage>;
+  /** By invoice number or credit note number; another account's answers like a missing one. */
+  get(session: Session, number: string): Promise<InvoiceResult>;
 }

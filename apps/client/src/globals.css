@@ -75,3 +75,11 @@
 [dir="rtl"] [data-app-map] [data-testid="driver-map"] > div.absolute {
   top: 4.5rem;
 }
+
+/* XC13: the same targets on the app's forms of claims, contact and the address book. */
+[data-app-page] :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+  min-height: 3rem;
+}
+[data-app-page] form button {
+  min-height: 3rem;
+}

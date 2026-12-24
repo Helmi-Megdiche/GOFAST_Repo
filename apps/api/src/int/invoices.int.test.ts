@@ -303,6 +303,7 @@ describe("T22 R602: the answer", () => {
     });
     expect(list.json().items[0].number).toMatch(/^FAC-2026-\d{7}$/);
     expect(Object.keys(list.json().items[0]).sort()).toEqual([
+      "credit_notes", // ESP-05, customers only
       "customer_id",
       "customer_name", // RA17
       "due_millimes",
@@ -409,5 +410,79 @@ describe("the list: order, pages, filters", () => {
     }
     expect((await get("/v1/invoices?from=0000-01-01", c.cookie)).statusCode).toBe(400);
     expect((await get("/v1/invoices?status=nope", c.cookie)).statusCode).toBe(400);
+  });
+});
+
+describe("ESP-05 R803: the credit notes on a customer's invoices", () => {
+  /** A credit note in `status`, written by the owner with the guards off (the steps are tested in credit-notes.int.test.ts). */
+  let av = 0;
+  async function creditNote(inv: string, status: "proposed" | "approved" | "issued", at: string) {
+    const [a, b, c] = [
+      await person("customer_service"),
+      await person("operations"),
+      await person("accountant"),
+    ];
+    av += 1;
+    const number = status === "issued" ? `AV-2026-${String(av).padStart(7, "0")}` : null;
+    await q("begin");
+    await q("set local session_replication_role = replica");
+    const id = (
+      await q(
+        `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at, status,
+                                           approved_by, approved_at, issued_by, issued_at, number)
+         values ($1, 500, 'erreur de tarif', $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+        [
+          inv,
+          a.id,
+          at,
+          status,
+          status === "proposed" ? null : b.id,
+          status === "proposed" ? null : at,
+          status === "issued" ? c.id : null,
+          status === "issued" ? at : null,
+          number,
+        ],
+      )
+    ).rows[0].id as string;
+    await q("commit");
+    return { id, number, issued_at: at, total_millimes: 500 };
+  }
+
+  it("ESP-05 R803 EX09: the issued ones are on the customer's list and detail, oldest first; not proposed or approved ones, not for another account, never for staff", async () => {
+    for (const make of [customer, merchant]) {
+      const a = await make();
+      const b = await make();
+      const inv = await invoice(a, "2026-12-07T09:00:00Z");
+      const none = await invoice(a, "2026-12-06T09:00:00Z");
+      const later = await creditNote(inv, "issued", "2026-12-09T09:00:00.000Z");
+      const first = await creditNote(inv, "issued", "2026-12-08T09:00:00.000Z");
+      await creditNote(inv, "proposed", "2026-12-09T10:00:00.000Z");
+      await creditNote(inv, "approved", "2026-12-09T11:00:00.000Z");
+
+      const list = await get("/v1/invoices", a.cookie);
+      expect(matchesContract("/v1/invoices", 200, list.json())).toBe(true);
+      expect(
+        (list.json().items as { id: string; credit_notes: unknown }[]).map((i) => [
+          i.id,
+          i.credit_notes,
+        ]),
+      ).toEqual([
+        [inv, [first, later]],
+        [none, []],
+      ]);
+      const detail = await get(`/v1/invoices/${inv}`, a.cookie);
+      expect(matchesContract("/v1/invoices/{id}", 200, detail.json())).toBe(true);
+      expect(detail.json().credit_notes).toEqual([first, later]);
+
+      expect((await get("/v1/invoices", b.cookie)).json().items).toEqual([]);
+      expect((await get(`/v1/invoices/${inv}`, b.cookie)).statusCode).toBe(404);
+
+      const staff = await person("accountant");
+      const all = await get("/v1/invoices?limit=100", staff.cookie);
+      expect((all.json().items as object[]).filter((i) => "credit_notes" in i)).toEqual([]);
+      expect((await get(`/v1/invoices/${inv}`, staff.cookie)).json()).not.toHaveProperty(
+        "credit_notes",
+      );
+    }
   });
 });

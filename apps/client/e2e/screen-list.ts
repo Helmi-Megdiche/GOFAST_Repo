@@ -36,6 +36,7 @@ import {
   toService,
   ZONES,
 } from "./order-api";
+import { accountApi, INVOICE, openSignedIn, ticket } from "./account-api";
 
 const t = (code: Locale) => text(code);
 const RUNNING = running();
@@ -359,4 +360,48 @@ export const SCREENS: {
       await expect(main(page)).toContainText(text(code).clientApp.notifications.empty);
     },
   },
+  // XC13. The signed-in invoice screens need the invoices on the API (task A).
+  ...(
+    [
+      ["invoices-signed-out", "/compte/factures", (t) => t.clientApp.tabs.invoices],
+      ["help-signed-out", "/aide", (t) => t.clientApp.help.title],
+      ["contact", "/contact", (t) => t.help.notFound.cta],
+    ] satisfies [string, string, (t: ReturnType<typeof text>) => string][]
+  ).map(([name, path, title]) => ({
+    name,
+    async open(page: Page, { code }: LocaleCase) {
+      await accountApi(page, code);
+      await page.goto(`/${code}${path}`);
+      await expect(h1(page)).toHaveText(title(text(code)));
+      if (name === "contact") await expect(page.getByRole("checkbox")).toBeVisible();
+    },
+  })),
+  ...(
+    [
+      ["invoices", "/compte/factures", INVOICE],
+      ["invoice", `/compte/factures/${INVOICE}`, "FG-7K4M-2QXP"],
+      ["help", "/compte/reclamations", "T-2041"],
+      ["claim-new", "/compte/reclamations/nouvelle", "FG-7K4M-2QXP"],
+      ["claim", "/compte/reclamations/T-2041", "T-2041"],
+      ["claim-resolved", "/compte/reclamations/T-1988", "T-1988"],
+      ["addresses", "/compte/adresses", "12 rue de Rome"],
+      ["address-form", "/compte/adresses", "12 rue de Rome"],
+      ["account-book", "/compte", "Amel B."],
+    ] as const
+  ).map(([name, path, shown]) => ({
+    name,
+    async open(page: Page, { code }: LocaleCase) {
+      const api = await accountApi(page, code);
+      api.addClaim(ticket({ state: "to_complete" }));
+      api.addClaim(
+        ticket({ ref: "T-1988", state: "resolved", reopenable_until: "2026-11-20T09:00:00Z" }),
+      );
+      await openSignedIn(page, path, code);
+      await expect(page.getByRole("main")).toContainText(shown);
+      if (name === "address-form") {
+        await page.locator("#address-add").click();
+        await expect(page.getByRole("main").locator("form[aria-labelledby]")).toBeVisible();
+      }
+    },
+  })),
 ];
