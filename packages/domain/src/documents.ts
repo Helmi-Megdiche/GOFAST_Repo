@@ -1,6 +1,7 @@
 // GES-02 (DR31, screen A28): the documents library. Who reads, adds and removes each kind of document, as data for the screens. The server
 // enforces the same table again. A role with a DR31 letter sees a kind only when it sees the thing the document is linked to (DR03, DR12,
 // DR14, DR19, DR25, DR36), and adds or removes when its DR31 letter is A or G.
+import { EXPENSE_READERS } from "./fleet";
 import { BACKOFFICE_ROLES, type BackofficeRole } from "./rights";
 
 /** The back-office roles and `hr` (ADM5: the documents are its first screen). */
@@ -16,6 +17,7 @@ export const DOCUMENT_KINDS = [
   "contract",
   "driver_document",
   "vehicle_document",
+  "expense_receipt",
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
@@ -26,11 +28,12 @@ export const DOCUMENT_UPLOAD_KINDS = [
   "contract",
   "driver_document",
   "vehicle_document",
+  "expense_receipt",
 ] as const satisfies readonly DocumentKind[];
 export type DocumentUploadKind = (typeof DOCUMENT_UPLOAD_KINDS)[number];
 
 /** What a document is linked to. `customer` is a customer record: a merchant company or a private account. */
-export type DocumentLinkType = "order" | "customer" | "driver" | "vehicle";
+export type DocumentLinkType = "order" | "customer" | "driver" | "vehicle" | "expense";
 
 export type DocumentRule = {
   link: DocumentLinkType;
@@ -109,6 +112,14 @@ export const DOCUMENTS: Readonly<Record<DocumentKind, DocumentRule>> = {
     adders: ["logistics", "admin"],
     managers: ["admin"],
     hasExpiry: true,
+  },
+  // GES-07: the receipt of a fleet expense. PROVISIONAL: who adds it; an accounting piece, kept as an invoice (R105).
+  expense_receipt: {
+    link: "expense",
+    readers: EXPENSE_READERS,
+    adders: ["logistics", "accountant", "admin"],
+    managers: ["admin"],
+    hasExpiry: false,
   },
 };
 
