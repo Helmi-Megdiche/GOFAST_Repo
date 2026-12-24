@@ -230,12 +230,12 @@ describe("R904 EM1: never twice (idempotency)", () => {
         : local(url, init);
     const s = sender(flaky);
     answer = reply(500);
-    await expect(s.send(mail())).rejects.toThrow("unknown");
+    await expect(s.send(email)).rejects.toThrow("unknown");
     down = true;
-    await expect(s.send(mail())).rejects.toBeInstanceOf(ProviderRefusal);
+    await expect(s.send(email)).rejects.toBeInstanceOf(ProviderRefusal);
     down = false;
     answer = reply(400, { code: "duplicate_request", message: "x" });
-    await s.send(mail());
+    await s.send(email);
     expect(keys()[1]).toBe(keys()[0]);
   });
 
