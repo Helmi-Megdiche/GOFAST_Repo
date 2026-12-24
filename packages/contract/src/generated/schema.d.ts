@@ -24,6 +24,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounting-journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accounting journals of a period (screen A24)
+         * @description XA9 (GES-05, DR02). The balanced entries of the period, newest day first, whole entries on every page. Nothing is typed: each entry is worked out from a record the platform already keeps (an invoice, an issued credit note, a payment, its cancel, a refund, cash collected by a driver, a count, a COD payout), on that record's own day in Africa/Tunis. A canceled payment stays, and its cancel is a second entry on the day of the cancel (R608). The one exception is a driver's corrected cash amount: the collection is restated on its own day, and the payment it replaces gives no entry. An invoice of 0 gives no entry. A monthly draft (FIN-02) gives none until it is issued. The figures are for the four roles of DR02. The `reference` of a payment, its cancel and a refund is null for all but the accountant (DR26), and that of a count is null for the admin (DR27). PROVISIONAL (the cahier has one line for GES-05 and the mockup says "Plan comptable à valider avec l'expert-comptable"): the accounts and the posting rules; these four roles see the amount, the invoice and the buyer of each payment; a credit note is taken whole from `revenue` while no VAT is decided (reponses-gofast.md:30); a check is on `bank` the day it is paid; the `cashGap` of a count stays there, whatever was decided on the gap. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), more than 366 days (`tooLong` on `to`), or a bad `cursor` (`invalid`).
+         */
+        get: operations["getAccountingJournal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account of the general ledger over a period (screen A24)
+         * @description XA9 (GES-05, DR02). The lines of one account, oldest first, with the balance after each, the opening and closing balances and the totals of the period. The lines are those of `getAccountingJournal` (same entries, same provisional rules). Same refusals.
+         */
+        get: operations["getAccountingLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounts": {
         parameters: {
             query?: never;
@@ -3066,6 +3106,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the rounds of a day
+         * @description BO-15, A07, DR07. The rounds whose planned start falls on `day` (Africa/Tunis), today without it. Canceled rounds are left out.
+         */
+        get: operations["listRounds"];
+        put?: never;
+        /**
+         * Create a round
+         * @description BO-15, A07, DR08. An ordered list of stops, one per order and leg, with no driver yet: nothing is offered and no order changes state. Every stop must wait for a driver for that leg (the orders of `GET /v1/dispatch/queue`). While the day of the round lasts, automatic dispatch leaves its waiting orders to the dispatcher. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `stops.<n>` (from 0) with `notAssignable` (the order does not wait for this leg) or `inAnotherRound` (it is still to do in another round of today or later); 422 RULE_REFUSED on `start_at` with `dayOver` (a day before today) or `tooFar` (more than 30 days ahead, PROVISIONAL).
+         */
+        post: operations["createRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rounds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a round
+         * @description BO-15, A07, DR07. The stops in the order of the round, each with where it stands now. A canceled round: 404.
+         */
+        get: operations["getRound"];
+        /**
+         * Reorder or change a round
+         * @description BO-15, A07, DR08. Replaces the name, the start and the whole ordered list of stops. A stop may be added when its order waits for this leg or, once the round has a driver, when that driver already has the mission (`accepted` or `arrived`): this is how the deliveries that follow a pickup join the round. Taking an `accepted` stop out leaves the mission with the driver. A stop `arrived`, `done` or `failed` stays in the round. The driver's app shows the new order at its next read. The same content sent again answers 200 and changes nothing, whatever the `revision`. Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged` (old `revision`) or `roundOver`; on `stops` with `stopStarted` (a started stop is missing); on `stops.<n>` with `notAssignable` or `inAnotherRound`; 422 RULE_REFUSED on `start_at` with `dayOver` or `tooFar`.
+         */
+        put: operations["updateRound"];
+        post?: never;
+        /**
+         * Cancel a round
+         * @description BO-15, A07, DR08. Only while no stop was given to the driver of the round: the waiting orders go on waiting in the dispatch queue. A round already canceled answers 204 again. Refusals: 409 STATE_CONFLICT on `round` with `roundGiven` (a stop is `accepted`, `arrived`, `done` or `failed`) or `roundOver`.
+         */
+        delete: operations["cancelRound"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rounds/{id}/driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the waiting stops of a round to a driver
+         * @description BO-15, A07, DR08, BO-07. The dispatcher called the driver, who agreed to the round: every `waiting` stop becomes an `accepted` mission of this driver in one step, each exactly as `POST /v1/dispatch/assignments` with `via: phone` makes it (R301, R302, R304; the deliveries leave, their codes are made). All or nothing. A round is given on its own day only (Africa/Tunis; PROVISIONAL): a delivery leaves when it is given and its offline code lasts 12 h. There is no offer in the app for a whole round (PROVISIONAL): R303 gives a driver a fixed time per offer, too short for a list of stops. Run again, it gives the stops that wait since. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged`, `roundOver`, `tooEarly` (the day of the round has not come), `nothingToGive` (no stop waits) or `otherDriver` (another driver still has an `accepted` or `arrived` stop of the round); 422 RULE_REFUSED on `driver_id` with `notADriver`; 422 RULE_REFUSED on `stops.<n>` (its place in the round, from 0) with a `DispatchDriverReason`. The ceiling (R304) counts the stops before it, so the first stop above the ceiling is named. An excess is approved order by order (D8, `cash_approval` of `POST /v1/dispatch/assignments`), never for a round.
+         */
+        post: operations["assignRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rounds/{id}/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the drivers for a round
+         * @description BO-15, A07, DR08, R302, R304. Every active driver judged for the `waiting` stops of the round. Empty refusals for all when no stop waits.
+         */
+        get: operations["listRoundDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/services": {
         parameters: {
             query?: never;
@@ -3827,6 +3959,50 @@ export interface components {
          * @enum {string}
          */
         AccountingExportKind: "invoices" | "creditNotes" | "payments" | "refunds";
+        AccountingJournal: {
+            items: components["schemas"]["JournalEntry"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description Of the whole period and journal asked for, not of the page. The two amounts are always equal. */
+            totals: components["schemas"]["LedgerTotals"];
+        };
+        /**
+         * @description The journal an entry is in. The mockup A24 names `sales` (Ventes) and `bank` (Banque). `cash` (Caisse) and `misc` (Opérations diverses) are PROVISIONAL.
+         * @enum {string}
+         */
+        AccountingJournalKey: "sales" | "bank" | "cash" | "misc";
+        AccountingLedger: {
+            account: components["schemas"]["LedgerAccountKey"];
+            account_code: components["schemas"]["LedgerAccountCode"];
+            /** @description The balance at the end of the last day. */
+            closing: components["schemas"]["LedgerBalance"];
+            items: components["schemas"]["LedgerLine"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description The balance at the start of the first day, from every earlier entry. */
+            opening: components["schemas"]["LedgerBalance"];
+            totals: components["schemas"]["LedgerTotals"];
+        };
+        /** @description The record behind an entry. */
+        AccountingSource: {
+            /** @description The invoice the record is about (the credit note for a refund). Null for collected cash, counts and payouts. */
+            document_number: string | null;
+            /**
+             * Format: uuid
+             * @description The invoice to open from the entry, when there is one.
+             */
+            invoice_id: string | null;
+            kind: components["schemas"]["AccountingSourceKind"];
+            /** @description The buyer as written on the invoice, or the company of a payout. Null for collected cash and counts (a driver is never named here). */
+            party: string | null;
+            /** @description What names the record: the number of the invoice or credit note, the reference typed with a payment, a refund or a transfer, the tracking number of an order whose cash was collected, the receipt number of a count. Null when it has none, or when the caller's role may not read it (see `getAccountingJournal`). */
+            reference: string | null;
+        };
+        /**
+         * @description The kind of record an entry comes from.
+         * @enum {string}
+         */
+        AccountingSourceKind: "invoice" | "creditNote" | "payment" | "paymentCancel" | "refund" | "freightCollected" | "codCollected" | "cashCount" | "codPayout";
         /**
          * @description Whether the company may order on account now (R104, R211). When several apply, the first wins: `contractRequired`, then `invoiceOverdue`, then `creditLimitReached`; `createOrder` refuses in the same order. `contractRequired`: no approved contract (R104). `invoiceOverdue`: a monthly invoice is unpaid after its `due_on`. `creditLimitReached`: nothing is left of the limit (`available_millimes` 0); an order is still refused when its own total is above what is left (`creditLimitExceeded` on `createOrder`, a different name on purpose: the order's refusal, not the company's state).
          * @enum {string}
@@ -4993,6 +5169,8 @@ export interface components {
             pickup_slot: components["schemas"]["TimeWindow"];
             /** @description How many missions of this leg ended `refused` or `expired` (R303); for a delivery, since the last delivery that took place. The alert to the logistics manager after repeated refusals is sent by the server (G-39, see `DispatchQueue.refusals_alert_after`). */
             refusals: number;
+            /** @description BO-15, A07. The round of today or later where this leg is still `waiting`; null when it is in none. The dispatcher can still give the order alone. */
+            round: components["schemas"]["RoundLabel"] | null;
             service: components["schemas"]["ServiceCode"];
             tracking_number: components["schemas"]["TrackingNumber"];
             /** @description When the order became `confirmed` (the time of its `confirmed` event); for a delivery, when its parcels came to wait (the latest arrival at the depot, or the end of the refused or expired offer). The web shows "waiting more than N min" against an admin setting; no value of N is in the contract. */
@@ -5730,12 +5908,64 @@ export interface components {
             overdue: components["schemas"]["InvoiceAmountDue"];
             receivables: components["schemas"]["InvoiceAmountDue"];
         };
+        /** @description One balanced entry. The debits of its lines equal their credits. */
+        JournalEntry: {
+            /**
+             * Format: date
+             * @description The day of the entry in Africa/Tunis.
+             */
+            day: string;
+            /** @description Stable, made of the kind and the id of the record. */
+            id: string;
+            journal: components["schemas"]["AccountingJournalKey"];
+            lines: components["schemas"]["JournalLine"][];
+            source: components["schemas"]["AccountingSource"];
+        };
+        /** @description One side of an entry. Exactly one of the two amounts is above 0. */
+        JournalLine: {
+            account: components["schemas"]["LedgerAccountKey"];
+            account_code: components["schemas"]["LedgerAccountCode"];
+            credit_millimes: components["schemas"]["Money"];
+            debit_millimes: components["schemas"]["Money"];
+        };
         /** @description The body of a KEY_REUSED answer. The code is fixed by the status. */
         KeyReusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
                 /** @constant */
                 code?: "KEY_REUSED";
             };
+        };
+        /** @description The number of the account in the chart of accounts. Null while no number is agreed with the expert-comptable; the screen then shows `[COMPTE]`. */
+        LedgerAccountCode: string | null;
+        /**
+         * @description An account of the ledger, as a stable key (its number is `account_code`). `customers`, `bank`, `revenue`, `vat` and `stamp` are those of the mockup A24. The others are PROVISIONAL and carry no number until the expert-comptable gives the chart of accounts: `cashDesk` (the cash counted by the cashier), `driverCash` (cash the drivers hold, not counted yet), `cashToAllocate` (freight a driver collected, not put on an invoice yet), `merchantCod` (COD owed to the merchants), `cashGap` (difference found at a count).
+         * @enum {string}
+         */
+        LedgerAccountKey: "customers" | "bank" | "revenue" | "vat" | "stamp" | "cashDesk" | "driverCash" | "cashToAllocate" | "merchantCod" | "cashGap";
+        /** @description A balance, as an amount and the side it is on. */
+        LedgerBalance: {
+            amount_millimes: components["schemas"]["Money"];
+            /**
+             * @description Null when the amount is 0.
+             * @enum {string|null}
+             */
+            side: "debit" | "credit" | null;
+        };
+        LedgerLine: {
+            /** @description The balance of the account after this line. */
+            balance: components["schemas"]["LedgerBalance"];
+            credit_millimes: components["schemas"]["Money"];
+            /** Format: date */
+            day: string;
+            debit_millimes: components["schemas"]["Money"];
+            /** @description The entry of the journal this line belongs to. */
+            entry_id: string;
+            journal: components["schemas"]["AccountingJournalKey"];
+            source: components["schemas"]["AccountingSource"];
+        };
+        LedgerTotals: {
+            credit_millimes: components["schemas"]["Money"];
+            debit_millimes: components["schemas"]["Money"];
         };
         /** @description `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). The kept list is `GET /v1/alerts` (RA7). */
         LiveAlertCreated: {
@@ -5760,9 +5990,11 @@ export interface components {
              * @description The role the alert is for, the only role that receives it (the roles the migrations write).
              * @enum {string}
              */
-            recipient_role: "agent" | "operations" | "logistics" | "accountant" | "management";
+            recipient_role: "agent" | "operations" | "logistics" | "customer_service" | "accountant" | "management";
             /** @description The rule of regles.md that raised it, for example `R303`. */
             rule: string;
+            /** @description The claim of a `claimAnswerLate` alert (R804); null for the other kinds. */
+            ticket_ref?: string | null;
             /** @description The number of that order, to show without a read. */
             tracking_number: string | null;
         };
@@ -5771,7 +6003,7 @@ export interface components {
             /** Format: uuid */
             alert_id: string;
             /** @enum {string} */
-            recipient_role: "agent" | "operations" | "logistics" | "accountant" | "management";
+            recipient_role: "agent" | "operations" | "logistics" | "customer_service" | "accountant" | "management";
             state: components["schemas"]["StaffAlertState"];
         };
         /** @description `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired, the driver arrived, the mission finished or staff removed him), or an agent validated a delivery of the mission by phone. Sent to that driver only. The app reads `GET /v1/missions` again at once: the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is here so a client can tell an offer with a delay from one without (null, R303 setting off). */
@@ -6097,6 +6329,8 @@ export interface components {
             pickup: components["schemas"]["MissionStop"];
             /** @description The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the strongest level among its parcels. */
             proof_level: components["schemas"]["ProofLevel"];
+            /** @description BO-15. Absent when the mission is in no round. The app shows the missions of a round in its order. */
+            round?: components["schemas"]["MissionRound"];
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["MissionStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
@@ -6253,6 +6487,16 @@ export interface components {
         MissionRefuseRequest: {
             /** @description Free text, required. Its minimum and maximum length are server settings (G-33, unsourced, setting): the contract only refuses an empty one. A text that breaks the settings answers 400 VALIDATION_FAILED on `reason`. */
             reason: string;
+        };
+        /** @description BO-15. The place of a mission in the round of the driver. */
+        MissionRound: {
+            name: components["schemas"]["RoundName"];
+            /** @description From 1, in the order the dispatcher set; the stops `gone` are not counted. */
+            position: number;
+            round_id: components["schemas"]["ResourceId"];
+            /** @description The planned start of the round. The app puts the rounds in the order of their starts. */
+            start_at: components["schemas"]["UtcTimestamp"];
+            stop_count: number;
         };
         /**
          * @description The thread of a mission (docs/spec/regles.md line 57, the domain's `MissionStatus`, same values as the `missions.status` column): proposed, accepted, refused, expired, driver arrived, finished.
@@ -7641,6 +7885,126 @@ export interface components {
          * @enum {string}
          */
         RoleChangeStatus: "pending" | "approved" | "canceled";
+        Round: {
+            driver: components["schemas"]["RoundDriverRef"] | null;
+            /** @description False once the day of the round is over (Africa/Tunis). Every write is then refused with `roundOver`. */
+            editable: boolean;
+            id: components["schemas"]["ResourceId"];
+            name: components["schemas"]["RoundName"];
+            revision: components["schemas"]["RoundRevision"];
+            start_at: components["schemas"]["UtcTimestamp"];
+            status: components["schemas"]["RoundStatus"];
+            stops: components["schemas"]["RoundStop"][];
+        };
+        RoundAssignmentCreate: {
+            driver_id: components["schemas"]["ResourceId"];
+            revision: components["schemas"]["RoundRevision"];
+        };
+        /** @description An active driver account judged for the `waiting` stops of a round, all together. */
+        RoundDriver: {
+            active_missions: number;
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description True when `refusals` is empty. R304 is judged here stop by stop; the total of the round is judged when it is given, so an eligible driver can still be refused with `cashCeiling`. */
+            eligible: boolean;
+            name: string;
+            on_duty: boolean;
+            phone: components["schemas"]["PhoneE164"];
+            /** @description Why not, one row per reason, with how many of the waiting stops it blocks. Never `positionLost` or `callOnly` (the dispatcher calls the driver). */
+            refusals: components["schemas"]["RoundDriverRefusal"][];
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+        };
+        RoundDriverList: {
+            /** @description The eligible ones first, then on duty, then fewest missions, then name. */
+            items: components["schemas"]["RoundDriver"][];
+        };
+        RoundDriverRef: {
+            driver_id: components["schemas"]["ResourceId"];
+            name: string;
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+        };
+        RoundDriverRefusal: {
+            reason: components["schemas"]["DispatchDriverReason"];
+            stop_count: number;
+        };
+        /** @description The open round an order is in, for the dispatch queue. */
+        RoundLabel: {
+            id: components["schemas"]["ResourceId"];
+            name: components["schemas"]["RoundName"];
+            start_at: components["schemas"]["UtcTimestamp"];
+        };
+        RoundList: {
+            /**
+             * Format: date
+             * @description The day answered, in Africa/Tunis.
+             */
+            day: string;
+            /** @description By start, then name. */
+            items: components["schemas"]["RoundSummary"][];
+        };
+        /** @description The name the dispatcher gives, "Lac" for example. Not unique. Never a customer's personal data. */
+        RoundName: string;
+        /** @description Goes up by one at every change of the round by staff. A write with an old one is refused (`roundChanged`). */
+        RoundRevision: number;
+        /**
+         * @description Worked out from the stops, never stored. `unassigned`: no driver yet ("Sans livreur"). `planned`: given to a driver, nothing started. `inProgress`: at least one stop is `arrived`, `done` or `failed` and one is still to do. `done`: the round has a driver and no stop is left to do.
+         * @enum {string}
+         */
+        RoundStatus: "unassigned" | "planned" | "inProgress" | "done";
+        RoundStop: {
+            /** @description The sender for a pickup, the recipient for a delivery. Staff only. */
+            contact_name: string;
+            /** @description When the mission of the stop ended, for `done` and `failed`; else null. */
+            ended_at: components["schemas"]["UtcTimestamp"] | null;
+            leg: components["schemas"]["MissionKind"];
+            order_id: components["schemas"]["ResourceId"];
+            parcel_count: number;
+            /** @description Where the driver goes, the sender's address for a pickup and the recipient's for a delivery. */
+            place: components["schemas"]["MapStop"];
+            state: components["schemas"]["RoundStopState"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description The slot of the leg. On a new delivery try, the one the recipient picked (R503). Null when a delivery has none. */
+            window: components["schemas"]["RoundWindow"] | null;
+        };
+        RoundStopRef: {
+            leg: components["schemas"]["MissionKind"];
+            order_id: components["schemas"]["ResourceId"];
+        };
+        /**
+         * @description Where a stop stands. `waiting`: the order waits for a driver for this leg. `accepted`, `arrived`: the mission of the stop. `done`: the mission ended with its result (parcels picked up, or all handed over). `failed`: it ended without it (failed pickup, a parcel not delivered or lost). `gone`: the stop has no mission in this round and the order no longer waits (given to a driver outside the round, canceled, lost).
+         * @enum {string}
+         */
+        RoundStopState: "waiting" | "accepted" | "arrived" | "done" | "failed" | "gone";
+        RoundSummary: {
+            /** @description The stops `done`. A `failed` stop is not one. */
+            done_count: number;
+            driver: components["schemas"]["RoundDriverRef"] | null;
+            id: components["schemas"]["ResourceId"];
+            name: components["schemas"]["RoundName"];
+            start_at: components["schemas"]["UtcTimestamp"];
+            status: components["schemas"]["RoundStatus"];
+            /** @description Every stop but those `gone`. */
+            stop_count: number;
+            /** @description The stops `waiting`, which `POST /v1/rounds/{id}/driver` would give. */
+            waiting_count: number;
+        };
+        RoundUpdate: {
+            name: components["schemas"]["RoundName"];
+            revision: components["schemas"]["RoundRevision"];
+            start_at: components["schemas"]["UtcTimestamp"];
+            stops: components["schemas"]["RoundStopRef"][];
+        };
+        RoundWindow: {
+            end_at: components["schemas"]["UtcTimestamp"];
+            start_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description What the dispatcher decides about a round; the stops are in the order of the round. */
+        RoundWrite: {
+            name: components["schemas"]["RoundName"];
+            /** @description The planned start. Its day in Africa/Tunis is the day of the round. */
+            start_at: components["schemas"]["UtcTimestamp"];
+            /** @description The same order and leg twice is a 400. 50 is PROVISIONAL. */
+            stops: components["schemas"]["RoundStopRef"][];
+        };
         /** @description The body of a RULE_REFUSED answer. The code is fixed by the status. */
         RuleRefusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -7892,18 +8256,20 @@ export interface components {
              * @description The role the alert is for.
              * @enum {string}
              */
-            recipient_role: "agent" | "operations" | "logistics" | "accountant" | "management";
+            recipient_role: "agent" | "operations" | "logistics" | "customer_service" | "accountant" | "management";
             /** @description The rule of regles.md that raised it, for example `R303`. */
             rule: string;
             state: components["schemas"]["StaffAlertState"];
+            /** @description The claim of a `claimAnswerLate` alert (R804); null for the other kinds. */
+            ticket_ref?: string | null;
             /** @description The number of that order. */
             tracking_number: string | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -8878,6 +9244,10 @@ export interface components {
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
         RoleChangeId: string;
+        /** @description A day in Africa/Tunis. Today when absent. */
+        RoundDay: string;
+        /** @description The round. */
+        RoundId: string;
         SettingChangeId: string;
         StaffUserId: string;
         /** @description A surcharge. */
@@ -8921,6 +9291,76 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAccountingJournal: {
+        parameters: {
+            query: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Keeps one journal. */
+                journal?: components["schemas"]["AccountingJournalKey"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingJournal"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAccountingLedger: {
+        parameters: {
+            query: {
+                /** @description The account to read. */
+                account: components["schemas"]["LedgerAccountKey"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingLedger"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
@@ -14288,6 +14728,221 @@ export interface operations {
             403: components["responses"]["AccessDeniedOrSameActor"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRounds: {
+        parameters: {
+            query?: {
+                /** @description A day in Africa/Tunis. Today when absent. */
+                day?: components["parameters"]["RoundDay"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rounds of the day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRound: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundWrite"];
+            };
+        };
+        responses: {
+            /** @description The round. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The round. */
+                id: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The round. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The round. */
+                id: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundUpdate"];
+            };
+        };
+        responses: {
+            /** @description The round after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The round. */
+                id: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canceled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assignRound: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The round. */
+                id: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundAssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description The round, with its driver. A replay answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRoundDrivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The round. */
+                id: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The drivers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundDriverList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -37,6 +37,9 @@ const EXPECTED: Record<string, Expect> = {
   "core.order_weight_prices": { app: ["SELECT"], ro: "none", rls: true },
   // BO-15 (0132) RV-21: why automatic dispatch chose; written and read by the definers of fastgo_order_writer only.
   "core.auto_dispatch_choices": { app: [], ro: "none", rls: true },
+  // BO-15 A07 (0138) RV-21: the ordered rounds; written and read by the definers of fastgo_order_writer only.
+  "core.rounds": { app: [], ro: "none", rls: true },
+  "core.round_stops": { app: [], ro: "none", rls: true },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
   // FE-13 (0135): the browsers and their secret keys: definers of fastgo_order_writer only, no staff role reads them.
   "core.push_subscriptions": { app: [], ro: "none", rls: true },
@@ -1112,6 +1115,9 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // BO-15 (0132): the choices of automatic dispatch, written and read by its definers.
   "core.auto_dispatch_choices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["candidates"] } },
+  // BO-15 A07 (0138): the rounds and their stops.
+  "core.rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "core.round_stops": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.order_weight_prices": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["answered_at", "answered_by", "status"] },
@@ -1929,6 +1935,8 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
     },
   },
+  // XA9 (0136): the number of the cashier's receipt names a count in the journal.
+  "gestion.cash_receipts": { c: { SELECT: ["number", "party", "session_id"] } },
   // RB1 (0105): the mark of a week, inserted once by check_week.
   "gestion.weekly_checks": { t: ["INSERT", "SELECT"] },
   "gestion.audit_events": {

@@ -60,6 +60,8 @@ function service(status: string | null, now: () => Date = () => NOW) {
           sent.push(text);
           if (text.includes("driver_missions"))
             return { rows: status === null ? [] : [row(status)] };
+          // the mission is in no round
+          if (text.includes("mission_rounds")) return { rows: [] };
           return { rows: [{}] };
         },
       }),

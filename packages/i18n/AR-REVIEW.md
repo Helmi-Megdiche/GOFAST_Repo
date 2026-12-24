@@ -335,6 +335,32 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.accounting.accountLabel` | الحساب | Compte | [ ] |
+| `backoffice.accounting.accountOption` | {code} · {name} | {code} · {name} | [ ] |
+| `backoffice.accounting.accounts.bank` | البنك | Banque | [ ] |
+| `backoffice.accounting.accounts.cashDesk` | الصندوق | Caisse | [ ] |
+| `backoffice.accounting.accounts.cashGap` | فوارق الصندوق | Écarts de caisse | [ ] |
+| `backoffice.accounting.accounts.cashToAllocate` | نقد ينتظر التخصيص | Espèces à imputer | [ ] |
+| `backoffice.accounting.accounts.customers` | العملاء | Clients | [ ] |
+| `backoffice.accounting.accounts.driverCash` | نقد لدى السائقين | Espèces chez les livreurs | [ ] |
+| `backoffice.accounting.accounts.merchantCod` | مبالغ الدفع عند الاستلام المستحقة للتجار | COD dû aux commerçants | [ ] |
+| `backoffice.accounting.accounts.revenue` | خدمات التوصيل | Prestations de livraison | [ ] |
+| `backoffice.accounting.accounts.stamp` | الطابع الجبائي | Timbre fiscal | [ ] |
+| `backoffice.accounting.accounts.vat` | الأداء على القيمة المضافة المحصّل | TVA collectée | [ ] |
+| `backoffice.accounting.allJournals` | كل اليوميات | Tous les journaux | [ ] |
+| `backoffice.accounting.balance.credit` | <amount></amount> <side>دائن</side> | <amount></amount> <side>Créditeur</side> | [ ] |
+| `backoffice.accounting.balance.debit` | <amount></amount> <side>مدين</side> | <amount></amount> <side>Débiteur</side> | [ ] |
+| `backoffice.accounting.closing` | الرصيد الختامي | Solde de clôture | [ ] |
+| `backoffice.accounting.columns.account` | الحساب | Compte | [ ] |
+| `backoffice.accounting.columns.balance` | الرصيد | Solde | [ ] |
+| `backoffice.accounting.columns.credit` | دائن | Crédit | [ ] |
+| `backoffice.accounting.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.accounting.columns.debit` | مدين | Débit | [ ] |
+| `backoffice.accounting.columns.journal` | اليومية | Journal | [ ] |
+| `backoffice.accounting.columns.label` | البيان | Libellé | [ ] |
+| `backoffice.accounting.emptyJournal` | لا توجد قيود في هذه الفترة. | Aucune écriture sur cette période. | [ ] |
+| `backoffice.accounting.emptyLedger` | لا توجد حركات على هذا الحساب في هذه الفترة. | Aucun mouvement sur ce compte pour cette période. | [ ] |
+| `backoffice.accounting.error` | تعذّر تحميل القيود. | Impossible de charger les écritures. | [ ] |
 | `backoffice.accounting.export.error` | تعذّر التصدير. أعد المحاولة. | L'export a échoué. Réessayez. | [ ] |
 | `backoffice.accounting.export.errors.badDate` | اختر تاريخين صحيحين. | Choisissez deux dates valides. | [ ] |
 | `backoffice.accounting.export.errors.order` | يجب أن يكون تاريخ النهاية مساويًا لتاريخ البداية أو بعده. | La date de fin doit être égale ou postérieure à la date de début. | [ ] |
@@ -347,8 +373,35 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.export.kindsLabel` | ملفات CSV للتنزيل | Fichiers CSV à télécharger | [ ] |
 | `backoffice.accounting.export.title` | تصدير للخبير المحاسب | Export expert-comptable | [ ] |
 | `backoffice.accounting.export.to` | إلى | Au | [ ] |
-| `backoffice.accounting.journalLater` | ستتوفر دفاتر المحاسبة لاحقًا. | Le journal comptable viendra plus tard. | [ ] |
+| `backoffice.accounting.journalCaption` | قيود الفترة | Écritures de la période | [ ] |
+| `backoffice.accounting.journalLabel` | اليومية | Journal | [ ] |
+| `backoffice.accounting.journals.bank` | البنك | Banque | [ ] |
+| `backoffice.accounting.journals.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.accounting.journals.misc` | عمليات متنوعة | Opérations diverses | [ ] |
+| `backoffice.accounting.journals.sales` | المبيعات | Ventes | [ ] |
+| `backoffice.accounting.ledgerCaption` | حركات الحساب | Mouvements du compte | [ ] |
+| `backoffice.accounting.loading` | جارٍ تحميل القيود… | Chargement des écritures… | [ ] |
+| `backoffice.accounting.note` | دليل الحسابات ينتظر مصادقة الخبير المحاسب. [COMPTE]: رقم الحساب لم يُحدَّد بعد. | Plan comptable à valider avec l'expert-comptable. [COMPTE] : le numéro du compte n'est pas encore fixé. | [ ] |
+| `backoffice.accounting.opening` | الرصيد الافتتاحي | Solde d'ouverture | [ ] |
+| `backoffice.accounting.period` | الفترة | Période | [ ] |
+| `backoffice.accounting.rejected` | رُفض الطلب. تحقّق من الفترة. | La demande a été refusée. Vérifiez la période. | [ ] |
+| `backoffice.accounting.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.accounting.source.cashCount` | جرد الصندوق{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Comptage de caisse{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.codCollected` | استلام مبلغ الدفع عند الاستلام{hasReference, select, yes {، الطلب <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | COD reçu{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.codPayout` | تحويل مبالغ الدفع عند الاستلام{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Reversement COD{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.creditNote` | إشعار دائن{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { على الفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Avoir{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { sur <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.freightCollected` | نقد استلمه السائق{hasReference, select, yes {، الطلب <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Espèces reçues par le livreur{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.invoice` | فاتورة{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Facture{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.payment` | تسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.paymentCancel` | إلغاء التسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Annulation du règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.refund` | استرداد{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { لإشعار الدائن <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Remboursement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de l'avoir <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.tabs.journal` | دفتر اليومية | Journal | [ ] |
+| `backoffice.accounting.tabs.ledger` | دفتر الأستاذ | Grand livre | [ ] |
+| `backoffice.accounting.tabsLabel` | عروض المحاسبة | Vues comptables | [ ] |
 | `backoffice.accounting.title` | المحاسبة | Comptabilité | [ ] |
+| `backoffice.accounting.totals.credit` | مجموع الدائن | Total crédit | [ ] |
+| `backoffice.accounting.totals.debit` | مجموع المدين | Total débit | [ ] |
+| `backoffice.accounting.totals.label` | مجاميع الفترة | Totaux de la période | [ ] |
 | `backoffice.alerts.allKinds` | كل الأنواع | Tous les types | [ ] |
 | `backoffice.alerts.done.handled` | تم تحديد التنبيه كمعالج. | Alerte marquée comme traitée. | [ ] |
 | `backoffice.alerts.done.reopened` | تمت إعادة فتح التنبيه. | Alerte rouverte. | [ ] |
@@ -368,6 +421,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.cashGap` | فارق في الصندوق | Écart de caisse | [ ] |
 | `backoffice.alerts.kinds.cashNotRemitted` | نقد غير مسلم | Espèces non reversées | [ ] |
 | `backoffice.alerts.kinds.ceilingWarn` | اقتراب من سقف النقد | Plafond d'espèces proche | [ ] |
+| `backoffice.alerts.kinds.claimAnswerLate` | رد متأخر | Réponse en retard | [ ] |
 | `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
 | `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
@@ -465,6 +519,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.proof_fileErased` | حُذف ملف إثبات التسليم | Fichier de preuve effacé | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
+| `backoffice.audit.actions.roundAssigned` | إسناد جولة إلى سائق | Tournée donnée à un livreur | [ ] |
+| `backoffice.audit.actions.roundCanceled` | حذف جولة | Tournée supprimée | [ ] |
+| `backoffice.audit.actions.roundCreated` | إنشاء جولة | Tournée créée | [ ] |
+| `backoffice.audit.actions.roundUpdated` | تعديل جولة | Tournée modifiée | [ ] |
 | `backoffice.audit.actions.settingChangeApproved` | المصادقة على تغيير إعداد | Changement de paramètre validé | [ ] |
 | `backoffice.audit.actions.settingChangeRequested` | طلب تغيير إعداد | Changement de paramètre demandé | [ ] |
 | `backoffice.audit.actions.signin_google` | دخول عبر Google | Connexion avec Google | [ ] |
@@ -529,6 +587,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
 | `backoffice.audit.entities.promoCode` | رمز ترويجي | Code promo | [ ] |
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
+| `backoffice.audit.entities.round` | جولة | Tournée | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
@@ -1466,6 +1525,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.empty` | لا يوجد طلب ينتظر سائقًا. | Aucune commande n'attend de livreur. | [ ] |
 | `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
 | `backoffice.dispatch.queue.heldBy` | الطرود لدى {name} | Colis chez {name} | [ ] |
+| `backoffice.dispatch.queue.inRound` | ضمن الجولة <name></name>، <time></time> | Dans la tournée <name></name>, <time></time> | [ ] |
 | `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
 | `backoffice.dispatch.queue.noSlot` | لم تُختر فترة | Aucun créneau choisi | [ ] |
 | `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
@@ -3345,6 +3405,153 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.logistics` | مسؤول اللوجستيك | Responsable logistique | [ ] |
 | `backoffice.roles.management` | الإدارة العليا | Direction | [ ] |
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
+| `backoffice.rounds.agentNote` | يمكن لدورك الاطلاع على الجولات. التغييرات مخصصة للوجستيك والعمليات والإدارة. | Votre rôle consulte les tournées. Les changements sont réservés à la logistique, aux opérations et à l'administration. | [ ] |
+| `backoffice.rounds.approveAlone` | يمكن لمسؤول اللوجستيك الموافقة على هذه الطلبية وحدها من صفحة التوزيع. | Le responsable logistique peut approuver cette commande seule dans Dispatch. | [ ] |
+| `backoffice.rounds.card.driver` | <name></name>، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | <name></name>, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.card.driverVehicle` | <name></name>، {vehicle}، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | <name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.card.progress` | {done, plural, one {محطة منجزة واحدة} two {محطتان منجزتان} few {# محطات منجزة} many {# محطة منجزة} other {# محطة منجزة}} من أصل {total} | {done, plural, one {# arrêt fait} other {# arrêts faits}} sur {total} | [ ] |
+| `backoffice.rounds.card.progressLabel` | تقدّم الجولة {name} | Avancement de la tournée {name} | [ ] |
+| `backoffice.rounds.card.title` | <name></name>، <time></time> | <name></name>, <time></time> | [ ] |
+| `backoffice.rounds.card.unassignedStops` | غير مسندة، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | Non affectée, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.create` | إنشاء جولة | Créer une tournée | [ ] |
+| `backoffice.rounds.day.label` | اليوم | Jour | [ ] |
+| `backoffice.rounds.day.next` | اليوم التالي | Jour suivant | [ ] |
+| `backoffice.rounds.day.previous` | اليوم السابق | Jour précédent | [ ] |
+| `backoffice.rounds.detail.arrived` | السائق في المكان | Livreur sur place | [ ] |
+| `backoffice.rounds.detail.current` | المحطة الحالية | Arrêt en cours | [ ] |
+| `backoffice.rounds.detail.delivery` | تسليم | Livraison | [ ] |
+| `backoffice.rounds.detail.done` | أُنجزت | Fait | [ ] |
+| `backoffice.rounds.detail.doneAt` | أُنجزت على <time></time> | Fait à <time></time> | [ ] |
+| `backoffice.rounds.detail.error` | تعذّر تحميل المحطات. | Impossible de charger les arrêts. | [ ] |
+| `backoffice.rounds.detail.failed` | فشلت | Échec | [ ] |
+| `backoffice.rounds.detail.failedAt` | فشلت على <time></time> | Échec à <time></time> | [ ] |
+| `backoffice.rounds.detail.give` | إسنادها إلى سائق | Donner à un livreur | [ ] |
+| `backoffice.rounds.detail.giveFrom` | يمكن إسنادها ابتداءً من <date></date>، يوم انطلاقها. | Elle pourra être donnée à partir du <date></date>, le jour de son départ. | [ ] |
+| `backoffice.rounds.detail.gone` | لم تعد مطلوبة ضمن هذه الجولة | Plus à faire dans cette tournée | [ ] |
+| `backoffice.rounds.detail.loading` | جارٍ تحميل المحطات… | Chargement des arrêts… | [ ] |
+| `backoffice.rounds.detail.noWindow` | بدون نافذة زمنية | Sans créneau | [ ] |
+| `backoffice.rounds.detail.notFound` | لم تعد هذه الجولة موجودة. | Cette tournée n'existe plus. | [ ] |
+| `backoffice.rounds.detail.pickup` | استلام | Collecte | [ ] |
+| `backoffice.rounds.detail.place` | <zone></zone>، <contact></contact> | <zone></zone>, <contact></contact> | [ ] |
+| `backoffice.rounds.detail.readOnly` | انقضى هذا اليوم: لم يعد بالإمكان تغيير الجولة. | Cette journée est passée : la tournée ne peut plus changer. | [ ] |
+| `backoffice.rounds.detail.remove` | حذف الجولة | Supprimer la tournée | [ ] |
+| `backoffice.rounds.detail.reorder` | إعادة ترتيب المحطات | Réordonner les arrêts | [ ] |
+| `backoffice.rounds.detail.title` | محطات الجولة <name></name> | Arrêts de la tournée <name></name> | [ ] |
+| `backoffice.rounds.detail.window` | من <from></from> إلى <to></to> | De <from></from> à <to></to> | [ ] |
+| `backoffice.rounds.editor.add` | إضافة محطات | Ajouter des arrêts | [ ] |
+| `backoffice.rounds.editor.addAria` | إضافة الطلبية {code} | Ajouter la commande {code} | [ ] |
+| `backoffice.rounds.editor.addButton` | إضافة | Ajouter | [ ] |
+| `backoffice.rounds.editor.added` | أُضيفت المحطة، المرتبة {position} من {total} | Arrêt ajouté, position {position} sur {total} | [ ] |
+| `backoffice.rounds.editor.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.rounds.editor.create` | إنشاء الجولة | Créer la tournée | [ ] |
+| `backoffice.rounds.editor.date` | يوم الانطلاق | Jour de départ | [ ] |
+| `backoffice.rounds.editor.dateRequired` | اختر اليوم. | Choisissez le jour. | [ ] |
+| `backoffice.rounds.editor.down` | إنزال المحطة <code></code> | Descendre l'arrêt <code></code> | [ ] |
+| `backoffice.rounds.editor.downAria` | إنزال المحطة {code} | Descendre l'arrêt {code} | [ ] |
+| `backoffice.rounds.editor.empty` | لا توجد محطات بعد. | Aucun arrêt pour le moment. | [ ] |
+| `backoffice.rounds.editor.full` | 50 محطة على الأكثر. | 50 arrêts au plus. | [ ] |
+| `backoffice.rounds.editor.legDelivery` | تسليم <code></code> | Livraison <code></code> | [ ] |
+| `backoffice.rounds.editor.legPickup` | استلام <code></code> | Collecte <code></code> | [ ] |
+| `backoffice.rounds.editor.loading` | جارٍ تحميل الطلبيات… | Chargement des commandes… | [ ] |
+| `backoffice.rounds.editor.more` | عرض المزيد | Voir plus | [ ] |
+| `backoffice.rounds.editor.moved` | نُقلت المحطة، المرتبة {position} من {total} | Arrêt déplacé, position {position} sur {total} | [ ] |
+| `backoffice.rounds.editor.name` | اسم الجولة | Nom de la tournée | [ ] |
+| `backoffice.rounds.editor.nameHint` | 60 حرفًا على الأكثر. دون اسم أي حريف. | 60 caractères au plus. Pas de nom de client. | [ ] |
+| `backoffice.rounds.editor.nameRequired` | أعطِ اسمًا للجولة. | Donnez un nom à la tournée. | [ ] |
+| `backoffice.rounds.editor.noneWaiting` | لا توجد طلبيات في الانتظار لإضافتها. | Aucune commande en attente à ajouter. | [ ] |
+| `backoffice.rounds.editor.queueError` | تعذّر تحميل الطلبيات في الانتظار. | Impossible de charger les commandes en attente. | [ ] |
+| `backoffice.rounds.editor.resend` | إعادة الإرسال | Renvoyer | [ ] |
+| `backoffice.rounds.editor.rides` | مهمات سائق الجولة | Courses du livreur de la tournée | [ ] |
+| `backoffice.rounds.editor.ridesError` | تعذّر تحميل مهمات السائق. | Impossible de charger les courses du livreur. | [ ] |
+| `backoffice.rounds.editor.row` | <n></n>. <zone></zone> | <n></n>. <zone></zone> | [ ] |
+| `backoffice.rounds.editor.rowContact` | <n></n>. <zone></zone>، <contact></contact> | <n></n>. <zone></zone>, <contact></contact> | [ ] |
+| `backoffice.rounds.editor.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.rounds.editor.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.rounds.editor.stops` | المحطات حسب الترتيب | Arrêts, dans l'ordre | [ ] |
+| `backoffice.rounds.editor.stopsRequired` | أضف محطة واحدة على الأقل. | Ajoutez au moins un arrêt. | [ ] |
+| `backoffice.rounds.editor.suggest` | اقتراح ترتيب | Proposer un ordre | [ ] |
+| `backoffice.rounds.editor.suggestHint` | حسب النافذة الزمنية ثم المسافة في خط مستقيم. | Par créneau, puis par distance en ligne droite. | [ ] |
+| `backoffice.rounds.editor.suggested` | اقتُرح الترتيب حسب النافذة الزمنية ثم المسافة في خط مستقيم. | Ordre proposé par créneau puis distance en ligne droite. | [ ] |
+| `backoffice.rounds.editor.take` | سحب | Retirer | [ ] |
+| `backoffice.rounds.editor.takeAria` | سحب المحطة {code} | Retirer l'arrêt {code} | [ ] |
+| `backoffice.rounds.editor.taken` | سُحبت المحطة | Arrêt retiré | [ ] |
+| `backoffice.rounds.editor.time` | ساعة الانطلاق (بتوقيت تونس) | Heure de départ (heure de Tunis) | [ ] |
+| `backoffice.rounds.editor.timeRequired` | اختر ساعة الانطلاق. | Choisissez l'heure de départ. | [ ] |
+| `backoffice.rounds.editor.titleEdit` | تعديل الجولة <name></name> | Modifier la tournée <name></name> | [ ] |
+| `backoffice.rounds.editor.titleNew` | جولة جديدة | Nouvelle tournée | [ ] |
+| `backoffice.rounds.editor.up` | رفع المحطة <code></code> | Monter l'arrêt <code></code> | [ ] |
+| `backoffice.rounds.editor.upAria` | رفع المحطة {code} | Monter l'arrêt {code} | [ ] |
+| `backoffice.rounds.editor.waiting` | طلبيات في الانتظار | Commandes en attente | [ ] |
+| `backoffice.rounds.error` | تعذّر تحميل الجولات. | Impossible de charger les tournées. | [ ] |
+| `backoffice.rounds.give.blocked` | <reason></reason>: {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | <reason></reason> : {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.give.call` | اتصل بـ {name} | Appeler {name} | [ ] |
+| `backoffice.rounds.give.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.rounds.give.choose` | إسناد | Donner | [ ] |
+| `backoffice.rounds.give.confirm` | إسنادها إلى {name} | Donner à {name} | [ ] |
+| `backoffice.rounds.give.current` | السائق الحالي | Livreur actuel | [ ] |
+| `backoffice.rounds.give.eligible` | يمكنهم أخذها | Peuvent la prendre | [ ] |
+| `backoffice.rounds.give.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.rounds.give.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.rounds.give.missions` | {count, plural, zero {لا مهمة جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهمات جارية} many {# مهمة جارية} other {# مهمة جارية}} | {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
+| `backoffice.rounds.give.none` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
+| `backoffice.rounds.give.noneEligible` | لا يمكن لأي سائق أخذها. | Aucun livreur ne peut la prendre. | [ ] |
+| `backoffice.rounds.give.others` | لا يمكنهم أخذها | Ne peuvent pas la prendre | [ ] |
+| `backoffice.rounds.give.resend` | إعادة الإرسال | Renvoyer | [ ] |
+| `backoffice.rounds.give.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.rounds.give.text` | اتصل بالسائق أولاً. يُسند الإرسال إليه كل المحطات المنتظرة دفعة واحدة: تصبح الطلبيات على عهدته فورًا. | Appelez d'abord le livreur. L'envoi lui donne en une fois tous les arrêts en attente : les commandes lui sont confiées tout de suite. | [ ] |
+| `backoffice.rounds.give.title` | إسناد الجولة إلى سائق | Donner la tournée à un livreur | [ ] |
+| `backoffice.rounds.give.vehicleMissions` | {vehicle}، {count, plural, zero {لا مهمة جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهمات جارية} many {# مهمة جارية} other {# مهمة جارية}} | {vehicle}, {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
+| `backoffice.rounds.leave.confirm` | مغادرة | Quitter | [ ] |
+| `backoffice.rounds.leave.keep` | مواصلة التعديل | Continuer | [ ] |
+| `backoffice.rounds.leave.text` | ستضيع تغييرات الجولة. | Les changements de la tournée seront perdus. | [ ] |
+| `backoffice.rounds.leave.title` | المغادرة دون حفظ؟ | Quitter sans enregistrer ? | [ ] |
+| `backoffice.rounds.list.empty` | لا توجد جولة في هذا اليوم. | Aucune tournée ce jour. | [ ] |
+| `backoffice.rounds.list.label` | جولات اليوم | Tournées du jour | [ ] |
+| `backoffice.rounds.list.prompt` | اختر جولة لعرض محطاتها. | Choisissez une tournée pour voir ses arrêts. | [ ] |
+| `backoffice.rounds.loading` | جارٍ تحميل الجولات… | Chargement des tournées… | [ ] |
+| `backoffice.rounds.refusals.busy` | الخدمة مشغولة: لم يُسجّل شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
+| `backoffice.rounds.refusals.callOnly` | لا يمكن الوصول إلى هذا السائق إلا بالهاتف. | Ce livreur ne peut être joint que par téléphone. | [ ] |
+| `backoffice.rounds.refusals.cashCeiling` | سيتجاوز هذا السائق سقف المبالغ النقدية. | Ce livreur dépasserait son plafond d'espèces. | [ ] |
+| `backoffice.rounds.refusals.cashNotRemitted` | لم يسلّم هذا السائق صندوقه في الأجل. | Ce livreur n'a pas remis sa caisse à temps. | [ ] |
+| `backoffice.rounds.refusals.dayOver` | انقضى هذا اليوم. | Ce jour est passé. | [ ] |
+| `backoffice.rounds.refusals.forbidden` | لا يسمح دورك بتعديل الجولات. | Votre rôle ne peut pas modifier les tournées. | [ ] |
+| `backoffice.rounds.refusals.inAnotherRound` | الطلبية مدرجة في جولة أخرى. | La commande est déjà dans une autre tournée. | [ ] |
+| `backoffice.rounds.refusals.inspectionExpired` | الفحص الفني لهذا السائق غير ساري المفعول. | La visite technique de ce livreur n'est pas à jour. | [ ] |
+| `backoffice.rounds.refusals.insuranceExpired` | تأمين هذا السائق غير ساري المفعول. | L'assurance de ce livreur n'est pas à jour. | [ ] |
+| `backoffice.rounds.refusals.invalid` | الطلب غير صالح. | La demande est invalide. | [ ] |
+| `backoffice.rounds.refusals.keyReused` | أُرسل هذا الطلب من قبل بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.rounds.refusals.notADriver` | هذا الحساب ليس حساب سائق. | Ce compte n'est pas un livreur. | [ ] |
+| `backoffice.rounds.refusals.notAssignable` | لم تعد الطلبية تنتظر سائقًا. | La commande n'attend plus de livreur. | [ ] |
+| `backoffice.rounds.refusals.notAvailable` | لم تظهر على هذا السائق أي إشارة حديثة. | Ce livreur n'a donné aucun signe récent. | [ ] |
+| `backoffice.rounds.refusals.notFound` | لم تعد الجولة أو الطلبية أو السائق موجودة. | La tournée, la commande ou le livreur n'existe plus. | [ ] |
+| `backoffice.rounds.refusals.nothingToGive` | لا توجد محطة تنتظر سائقًا. | Aucun arrêt n'attend de livreur. | [ ] |
+| `backoffice.rounds.refusals.offDuty` | هذا السائق خارج الخدمة. | Ce livreur n'est pas en service. | [ ] |
+| `backoffice.rounds.refusals.otherDriver` | لا يزال لدى سائق آخر محطات من هذه الجولة. | Un autre livreur a encore des arrêts de cette tournée. | [ ] |
+| `backoffice.rounds.refusals.positionLost` | موقع هذا السائق مفقود. | La position de ce livreur est perdue. | [ ] |
+| `backoffice.rounds.refusals.roundChanged` | عدّل شخص آخر الجولة. أُعيد تحميلها ولم تُحفظ تغييراتك. | Quelqu'un d'autre a modifié la tournée. Elle a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
+| `backoffice.rounds.refusals.roundGiven` | أُسندت محطات إلى سائق: لم يعد بالإمكان حذف الجولة. | Des arrêts sont déjà chez un livreur : la tournée ne peut plus être supprimée. | [ ] |
+| `backoffice.rounds.refusals.roundOver` | انقضى يوم الجولة. | La journée de la tournée est passée. | [ ] |
+| `backoffice.rounds.refusals.stopStarted` | كانت تنقص القائمة محطة انطلقت. أُعيد تحميل الجولة ولم تُحفظ تغييراتك. | Un arrêt déjà commencé manquait dans la liste. La tournée a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
+| `backoffice.rounds.refusals.tooEarly` | لا تُسند الجولة إلا يوم انطلاقها، ولم يحن ذلك اليوم بعد. | Une tournée se donne le jour de son départ : ce jour n'est pas encore arrivé. | [ ] |
+| `backoffice.rounds.refusals.tooFar` | هذا اليوم بعيد جدًا: 30 يومًا على الأكثر. | Ce jour est trop loin : 30 jours au plus. | [ ] |
+| `backoffice.rounds.refusals.unavailable` | الخدمة لا تستجيب. ربما نُفّذ الطلب: أعد إرسال الطلب نفسه. | Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande. | [ ] |
+| `backoffice.rounds.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
+| `backoffice.rounds.refusals.zoneNotCovered` | لا يغطي هذا السائق منطقة هذه المحطة. | Ce livreur ne couvre pas la zone de cet arrêt. | [ ] |
+| `backoffice.rounds.remove.confirm` | حذف | Supprimer | [ ] |
+| `backoffice.rounds.remove.keep` | إبقاء | Garder | [ ] |
+| `backoffice.rounds.remove.sending` | جارٍ الحذف… | Suppression… | [ ] |
+| `backoffice.rounds.remove.text` | تبقى الطلبيات في انتظار الإسناد في قائمة التوزيع. | Les commandes restent à affecter dans la file de Dispatch. | [ ] |
+| `backoffice.rounds.remove.title` | حذف الجولة؟ | Supprimer la tournée ? | [ ] |
+| `backoffice.rounds.result.created` | أُنشئت الجولة. | Tournée créée. | [ ] |
+| `backoffice.rounds.result.given` | أُسندت الجولة إلى {name}. | Tournée donnée à {name}. | [ ] |
+| `backoffice.rounds.result.removed` | حُذفت الجولة. | Tournée supprimée. | [ ] |
+| `backoffice.rounds.result.saved` | حُفظت الجولة. | Tournée enregistrée. | [ ] |
+| `backoffice.rounds.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.rounds.status.done` | منتهية | Terminée | [ ] |
+| `backoffice.rounds.status.inProgress` | جارية | En cours | [ ] |
+| `backoffice.rounds.status.planned` | مبرمجة | Planifiée | [ ] |
+| `backoffice.rounds.status.unassigned` | بدون سائق | Sans livreur | [ ] |
+| `backoffice.rounds.stopRefusal` | المحطة {position}، <code></code>: <reason></reason> | Arrêt {position}, <code></code> : <reason></reason> | [ ] |
 | `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
@@ -3458,6 +3665,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.cashGap` | فارق في الصندوق يجب التحقق منه | Écart de caisse à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.cashNotRemitted` | لم يتم تسليم مبلغ نقدي | Des espèces n'ont pas été reversées | [ ] |
 | `backoffice.shell.alerts.kind.ceilingWarn` | أحد السائقين يقترب من سقف النقد | Un livreur approche de son plafond d'espèces | [ ] |
+| `backoffice.shell.alerts.kind.claimAnswerLate` | الشكوى <n></n>: تم تجاوز مهلة الرد على العميل | Réclamation <n></n> : délai de réponse au client dépassé | [ ] |
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
@@ -3477,6 +3685,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
 | `backoffice.shell.alerts.openCash` | عرض الصناديق | Voir les caisses | [ ] |
 | `backoffice.shell.alerts.openCashFor` | عرض الصناديق: {text} | Voir les caisses : {text} | [ ] |
+| `backoffice.shell.alerts.openClaim` | عرض الشكوى | Voir la réclamation | [ ] |
+| `backoffice.shell.alerts.openClaimFor` | عرض الشكوى: {text} | Voir la réclamation : {text} | [ ] |
 | `backoffice.shell.alerts.openDriver` | عرض السائق | Voir le livreur | [ ] |
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
 | `backoffice.shell.alerts.openInvoices` | عرض الفواتير | Voir les factures | [ ] |
@@ -4560,6 +4770,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
 | `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
 | `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
+| `driverApp.missions.roundStop` | المحطة {position} من {total}، <name></name> | Arrêt {position} sur {total}, <name></name> | [ ] |
 | `driverApp.missions.route` | المسار | Itinéraire | [ ] |
 | `driverApp.missions.routeGoogle` | Google Maps | Google Maps | [ ] |
 | `driverApp.missions.routeGoogleLabel` | مسار Google Maps: {street} | Itinéraire Google Maps : {street} | [ ] |

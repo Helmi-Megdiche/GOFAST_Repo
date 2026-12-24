@@ -720,6 +720,23 @@ describe("GH-49 driver routes", () => {
     ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
     // INV6 (FIN-09): the accountant export, one CSV per kind and period.
     ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
+    // XA9 (GES-05, DR02): the journals and the general ledger of A24.
+    [
+      "getAccountingJournal",
+      "GET",
+      "/v1/accounting-journal",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getAccountingLedger",
+      "GET",
+      "/v1/accounting-ledger",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // BOR9 (BO-17, DR32): the orders report of A29.
     [
       "getOrdersReport",
@@ -1070,7 +1087,8 @@ describe("GH-49 driver routes", () => {
     ];
     expect(required("Mission")).toEqual(fields);
     // RA14 (R304): `delivery_offered` is only in the answer to a `pickedUp` event, so it is not required
-    expect(Object.keys(props("Mission"))).toEqual([...fields, "delivery_offered"]);
+    // BO-15 (XA7): `round` only when the mission is in a round
+    expect(Object.keys(props("Mission"))).toEqual([...fields, "round", "delivery_offered"]);
     expect(props("Mission").delivery_offered).toMatchObject({ type: "boolean" });
     const mission = props("Mission");
     expect(mission.kind).toMatchObject({ $ref: schemaRef("MissionKind") });
@@ -2203,6 +2221,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
   it("BO-06: a queue item carries the fields of the plan, money is Money and the counts are the header's", () => {
     expect(Object.keys(props("DispatchQueueItem")).sort()).toEqual(
       [
+        "round",
         "order_id",
         "leg",
         "delivery_slot",
@@ -2571,6 +2590,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDispatchOffers",
       "listDispatchZones",
       "listDrivers",
+      "listRoundDrivers",
       "openDriverPhoneRegistration",
       "updateDriverProfile",
     ]);
@@ -3972,6 +3992,12 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     ).toBeGreaterThan(0);
   });
 
+  it("BO-16 R804 alert.created names the claim of a late answer: optional, nullable, a T- ref only", () => {
+    for (const ticket_ref of ["T-2041", null])
+      expect(check("LiveAlertCreated", { ...alert, ticket_ref })).toEqual([]);
+    expect(check("LiveAlertCreated", { ...alert, ticket_ref: "2041" }).length).toBeGreaterThan(0);
+  });
+
   it("T42 T45 alert.created carries the kind, the rule and links, never a name, a phone, an address or an amount (closed object)", () => {
     expect(check("LiveAlertCreated", alert)).toEqual([]);
     expect(
@@ -3994,7 +4020,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
   });
 
   it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
-    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting, 0132 noDriverFound). The API checks the same list.
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting, 0132 noDriverFound, 0138 claimAnswerLate). The API checks the same list.
     const pairs: [string, string, string][] = [
       ["missionRefusals", "R303", "logistics"],
       ["ceilingWarn", "R701", "logistics"],
@@ -4019,13 +4045,14 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["agentValidationRequested", "R401", "agent"],
       ["weightPriceWaiting", "R208", "agent"],
       ["noDriverFound", "R303", "logistics"],
+      ["claimAnswerLate", "R804", "customer_service"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),
     );
     for (const [kind, rule, recipient_role] of pairs)
       expect(check("LiveAlertCreated", { ...alert, kind, rule, recipient_role }), kind).toEqual([]);
-    for (const role of ["admin", "customer_service", "driver", "cashier"])
+    for (const role of ["admin", "driver", "cashier"])
       expect(
         check("LiveAlertCreated", { ...alert, recipient_role: role }).length,
         role,
@@ -5526,8 +5553,8 @@ describe("RA7 BO-01: the alerts of staff", () => {
       expect(schemas[name]?.additionalProperties, name).toBe(false);
     expect(schemas.StaffAlertList?.required).toEqual(["items", "next_cursor", "open_count"]);
     const item = schemas.StaffAlert!;
-    // document_number (R604) is optional only until the API sends it
-    expect([...(item.required as string[]), "document_number"].sort()).toEqual(
+    // document_number (R604) and ticket_ref (R804) are optional only until the API sends them
+    expect([...(item.required as string[]), "document_number", "ticket_ref"].sort()).toEqual(
       Object.keys(item.properties as Json).sort(),
     );
   });

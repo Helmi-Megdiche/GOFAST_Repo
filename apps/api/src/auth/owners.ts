@@ -139,6 +139,14 @@ const DISPATCH = new Set([
   "listDispatchOffers",
   // BO-15 (XA6): why automatic dispatch chose; `core.dispatch_choices` checks the stored role and answers 404 for an unknown order.
   "listDispatchChoices",
+  // BO-15 (A07): the rounds; the definers of 0138 check the stored role and answer 404 for an unknown or canceled round.
+  "listRounds",
+  "createRound",
+  "getRound",
+  "updateRound",
+  "cancelRound",
+  "listRoundDrivers",
+  "assignRound",
   // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
   "listFailedPickups",
 ]);
@@ -157,11 +165,14 @@ const DASHBOARD = new Set(["getDashboard"]);
 
 /**
  * BOR9 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`, `gestion.indicators`,
- * `gestion.weekly_control` and `gestion.check_week` check the role again.
+ * `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
+ * again by `gestion.ledger_reader`.
  */
 const REPORTS = new Set([
   "getOrdersReport",
   "getIndicators",
+  "getAccountingJournal",
+  "getAccountingLedger",
   "getWeeklyControl",
   "checkWeeklyControl",
 ]);

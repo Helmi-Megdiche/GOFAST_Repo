@@ -1,0 +1,76 @@
+get:
+  operationId: getRound
+  summary: Read a round
+  description: >-
+    BO-15, A07, DR07. The stops in the order of the round, each with where it stands now. A canceled round: 404.
+  tags: [dispatch]
+  x-roles: [agent, logistics, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/RoundId"
+  responses:
+    "200":
+      description: The round.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/round.yaml#/Round" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+put:
+  operationId: updateRound
+  summary: Reorder or change a round
+  description: >-
+    BO-15, A07, DR08. Replaces the name, the start and the whole ordered list of stops. A stop may be added when its order waits for this leg or, once
+    the round has a driver, when that driver already has the mission (`accepted` or `arrived`): this is how the deliveries that follow a pickup join the round.
+    Taking an `accepted` stop out leaves the mission with the driver. A stop `arrived`, `done` or `failed` stays in the round. The driver's app shows the new order at its next
+    read. The same content sent again answers 200 and changes nothing, whatever the `revision`. Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged` (old `revision`) or `roundOver`; on
+    `stops` with `stopStarted` (a started stop is missing); on `stops.<n>` with `notAssignable` or `inAnotherRound`; 422 RULE_REFUSED on `start_at` with `dayOver` or `tooFar`.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/RoundId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/round.yaml#/RoundUpdate" }
+  responses:
+    "200":
+      description: The round after the change.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/round.yaml#/Round" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: cancelRound
+  summary: Cancel a round
+  description: >-
+    BO-15, A07, DR08. Only while no stop was given to the driver of the round: the waiting orders go on waiting in the dispatch queue. A round already canceled answers 204
+    again. Refusals: 409 STATE_CONFLICT on `round` with `roundGiven` (a stop is `accepted`, `arrived`, `done` or `failed`) or `roundOver`.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/RoundId"
+  responses:
+    "204":
+      description: Canceled.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

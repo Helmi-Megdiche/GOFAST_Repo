@@ -21,7 +21,9 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { hasAccess, isBackofficeRole } from "@fastgo/domain";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { roundsSearch } from "@/lib/rounds";
+import { todayTunis } from "@/lib/dates";
 import {
   SERVICES,
   filtersToQueueQuery,
@@ -569,9 +571,10 @@ function QueueRow({
   return (
     <Tr tone={selected ? "highlight" : alerted ? "error" : "default"}>
       <Td label={t("columns.code")}>
-        {delivery || item.auto_dispatch ? (
+        {delivery || item.auto_dispatch || item.round ? (
           <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
             <Ltr mono>{item.tracking_number}</Ltr>
+            {item.round ? <RoundLine round={item.round} /> : null}
             {/* R304: with a holder the delivery never left, so it is not one to make again. */}
             {delivery ? (
               <Badge tone="info">
@@ -643,6 +646,28 @@ function QueueRow({
         </Td>
       ) : null}
     </Tr>
+  );
+}
+
+/** BO-15, A07: the round this order waits in. It takes the width of the column and no more. */
+function RoundLine({ round }: { round: NonNullable<QueueItem["round"]> }) {
+  const t = useTranslations("backoffice.dispatch.queue");
+  const search = roundsSearch({ day: tunisDay(round.start_at), round: round.id });
+  return (
+    <span className="w-0 min-w-full text-xs group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0">
+      <Link href={`/tournees?${search}`} className="underline">
+        {t.rich("inRound", {
+          name: () => <bdi>{round.name}</bdi>,
+          // the date too when the round is not today
+          time: () => (
+            <DateTime
+              value={round.start_at}
+              style={tunisDay(round.start_at) === todayTunis() ? "time" : "dateTime"}
+            />
+          ),
+        })}
+      </Link>
+    </span>
   );
 }
 

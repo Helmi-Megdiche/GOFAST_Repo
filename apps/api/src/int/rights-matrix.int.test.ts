@@ -457,6 +457,29 @@ async function confirmedOrder(): Promise<string> {
   await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
   return order;
 }
+/** A round of one waiting pickup, written by operations. */
+async function aRound() {
+  const order = await confirmedOrder();
+  const startAt = hoursAhead(1);
+  const stops = [{ order_id: order, leg: "pickup" }];
+  const res = await call("POST", "/v1/rounds", {
+    body: { name: "Lac", start_at: startAt, stops },
+    cookie: actors.operations!.cookie,
+    key: randomUUID(),
+  });
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  return { id: res.json().id as string, order, startAt, stops };
+}
+/** What a write of a round can change: the rounds of this order, their stops and its missions. */
+async function roundState(order: string) {
+  const rounds = await q(
+    `select r.name, r.driver_id, r.revision, r.canceled_at, s.position, s.mission_id
+       from core.round_stops s join core.rounds r on r.id = s.round_id where s.order_id = $1 order by r.id, s.position`,
+    [order],
+  );
+  const missions = await q("select status from core.missions where order_id = $1", [order]);
+  return JSON.stringify([rounds.rows, missions.rows]);
+}
 const FROM_ROAD = { from: "in_transit" };
 const FAILED = { from: "delivery_failed" };
 
@@ -1513,6 +1536,21 @@ const DEFS: Record<string, Def> = {
       url: "/v1/accounting-export?kind=payments&from=2026-12-01&to=2026-12-31",
     }),
   },
+  // XA9 (GES-05): the journals and the ledger of screen A24.
+  getAccountingJournal: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-journal?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  getAccountingLedger: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-ledger?account=customers&from=2026-12-01&to=2026-12-31",
+    }),
+  },
   // BOR10 (GES-04): the indicators of screen A30.
   getIndicators: {
     success: 200,
@@ -2565,6 +2603,69 @@ const DEFS: Record<string, Def> = {
     prepare: async () => {
       const order = await confirmedOrder();
       return { method: "GET", url: `/v1/dispatch/choices?order_id=${order}` };
+    },
+  },
+  // BO-15 (A07): the ordered rounds (DR07 reads, DR08 writes).
+  listRounds: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/rounds" }),
+  },
+  getRound: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/rounds/${(await aRound()).id}` }),
+  },
+  listRoundDrivers: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/rounds/${(await aRound()).id}/drivers` }),
+  },
+  createRound: {
+    success: 201,
+    prepare: async () => {
+      const order = await confirmedOrder();
+      return {
+        method: "POST",
+        url: "/v1/rounds",
+        body: { name: "Lac", start_at: hoursAhead(1), stops: [{ order_id: order, leg: "pickup" }] },
+        key: randomUUID(),
+        snapshot: () => roundState(order),
+      };
+    },
+  },
+  updateRound: {
+    success: 200,
+    prepare: async () => {
+      const round = await aRound();
+      return {
+        method: "PUT",
+        url: `/v1/rounds/${round.id}`,
+        body: { name: "Marsa", start_at: round.startAt, stops: round.stops, revision: 1 },
+        snapshot: () => roundState(round.order),
+      };
+    },
+  },
+  cancelRound: {
+    success: 204,
+    prepare: async () => {
+      const round = await aRound();
+      return {
+        method: "DELETE",
+        url: `/v1/rounds/${round.id}`,
+        snapshot: () => roundState(round.order),
+      };
+    },
+  },
+  assignRound: {
+    success: 200,
+    prepare: async () => {
+      const round = await aRound();
+      await readyDriver(q, actors.driver!.id);
+      return {
+        method: "POST",
+        url: `/v1/rounds/${round.id}/driver`,
+        body: { driver_id: actors.driver!.id, revision: 1 },
+        key: randomUUID(),
+        snapshot: () => roundState(round.order),
+      };
     },
   },
   rescheduleOrder: {

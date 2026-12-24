@@ -1,5 +1,3 @@
-import { dayNumber } from "../http/day.ts";
-import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import {
   accountingCsv,
@@ -7,12 +5,10 @@ import {
   type AccountingExportKind,
   type CsvRecord,
 } from "./accounting-csv.ts";
+import { checkPeriod } from "./period.ts";
 
 // INV6 (FIN-09, DR26): the accountant export. The guard has checked the role and the query against the contract (kind, from and to are required,
-// the days are dates); this service checks what the contract cannot say: `to` not before `from`, and a period of at most 366 days.
-
-/** PROVISIONAL (INV6, team value, the cahier sets none): the longest period of one file, in days, both ends included. */
-export const MAX_PERIOD_DAYS = 366;
+// the days are dates); `checkPeriod` checks what the contract cannot say: `to` not before `from`, and a period of at most 366 days.
 
 export type ExportQuery = { kind: AccountingExportKind; from: string; to: string };
 
@@ -25,14 +21,7 @@ export class AccountingService {
   constructor(private readonly d: { port: AccountingPort }) {}
 
   async export(actor: Actor, q: ExportQuery): Promise<{ fileName: string; csv: string }> {
-    const from = dayNumber(q.from);
-    if (from === null)
-      throw new ApiError("VALIDATION_FAILED", [{ name: "from", reason: "invalid" }]);
-    const to = dayNumber(q.to);
-    if (to === null || to < from)
-      throw new ApiError("VALIDATION_FAILED", [{ name: "to", reason: "invalid" }]);
-    if (to - from + 1 > MAX_PERIOD_DAYS)
-      throw new ApiError("VALIDATION_FAILED", [{ name: "to", reason: "tooLong" }]);
+    checkPeriod(q.from, q.to);
     const records = await this.d.port.records(actor, q);
     return { fileName: exportFileName(q.kind, q.from, q.to), csv: accountingCsv(q.kind, records) };
   }

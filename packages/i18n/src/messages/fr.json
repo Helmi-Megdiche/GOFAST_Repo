@@ -2286,7 +2286,8 @@
           "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation",
           "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise",
           "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
-          "noDriverFound": "Commande <n></n> : aucun livreur trouvé"
+          "noDriverFound": "Commande <n></n> : aucun livreur trouvé",
+          "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -2297,7 +2298,9 @@
         "openCash": "Voir les caisses",
         "openCashFor": "Voir les caisses : {text}",
         "openInvoices": "Voir les factures",
-        "openInvoicesFor": "Voir les factures : {text}"
+        "openInvoicesFor": "Voir les factures : {text}",
+        "openClaim": "Voir la réclamation",
+        "openClaimFor": "Voir la réclamation : {text}"
       },
       "bell": {
         "label": "{count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}}",
@@ -2853,7 +2856,8 @@
         "summary": "{count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n>",
         "deliveryAgain": "Livraison à refaire",
         "heldBy": "Colis chez {name}",
-        "noSlot": "Aucun créneau choisi"
+        "noSlot": "Aucun créneau choisi",
+        "inRound": "Dans la tournée <name></name>, <time></time>"
       },
       "drivers": {
         "title": "Livreurs pour <code></code>",
@@ -4035,7 +4039,6 @@
     },
     "accounting": {
       "title": "Comptabilité",
-      "journalLater": "Le journal comptable viendra plus tard.",
       "export": {
         "title": "Export expert-comptable",
         "from": "Du",
@@ -4053,7 +4056,75 @@
           "tooLong": "La période ne peut pas dépasser {max} jours."
         },
         "error": "L'export a échoué. Réessayez."
-      }
+      },
+      "tabsLabel": "Vues comptables",
+      "tabs": {
+        "journal": "Journal",
+        "ledger": "Grand livre"
+      },
+      "period": "Période",
+      "journalLabel": "Journal",
+      "allJournals": "Tous les journaux",
+      "journals": {
+        "sales": "Ventes",
+        "bank": "Banque",
+        "cash": "Caisse",
+        "misc": "Opérations diverses"
+      },
+      "accountLabel": "Compte",
+      "accountOption": "{code} · {name}",
+      "accounts": {
+        "customers": "Clients",
+        "bank": "Banque",
+        "revenue": "Prestations de livraison",
+        "vat": "TVA collectée",
+        "stamp": "Timbre fiscal",
+        "cashDesk": "Caisse",
+        "driverCash": "Espèces chez les livreurs",
+        "cashToAllocate": "Espèces à imputer",
+        "merchantCod": "COD dû aux commerçants",
+        "cashGap": "Écarts de caisse"
+      },
+      "columns": {
+        "date": "Date",
+        "journal": "Journal",
+        "account": "Compte",
+        "label": "Libellé",
+        "debit": "Débit",
+        "credit": "Crédit",
+        "balance": "Solde"
+      },
+      "journalCaption": "Écritures de la période",
+      "ledgerCaption": "Mouvements du compte",
+      "totals": {
+        "label": "Totaux de la période",
+        "debit": "Total débit",
+        "credit": "Total crédit"
+      },
+      "opening": "Solde d'ouverture",
+      "closing": "Solde de clôture",
+      "balance": {
+        "debit": "<amount></amount> <side>Débiteur</side>",
+        "credit": "<amount></amount> <side>Créditeur</side>"
+      },
+      "source": {
+        "invoice": "Facture{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "creditNote": "Avoir{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { sur <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "payment": "Règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "paymentCancel": "Annulation du règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "refund": "Remboursement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de l'avoir <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "freightCollected": "Espèces reçues par le livreur{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codCollected": "COD reçu{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "cashCount": "Comptage de caisse{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codPayout": "Reversement COD{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}"
+      },
+      "note": "Plan comptable à valider avec l'expert-comptable. [COMPTE] : le numéro du compte n'est pas encore fixé.",
+      "loading": "Chargement des écritures…",
+      "emptyJournal": "Aucune écriture sur cette période.",
+      "emptyLedger": "Aucun mouvement sur ce compte pour cette période.",
+      "error": "Impossible de charger les écritures.",
+      "rejected": "La demande a été refusée. Vérifiez la période.",
+      "retry": "Réessayer"
     },
     "list": {
       "shown": "{count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}}",
@@ -4831,7 +4902,11 @@
         "document_erased": "Document effacé après sa durée de conservation",
         "document_added": "Document ajouté",
         "document_read": "Document consulté",
-        "document_removed": "Document retiré"
+        "document_removed": "Document retiré",
+        "roundCreated": "Tournée créée",
+        "roundUpdated": "Tournée modifiée",
+        "roundAssigned": "Tournée donnée à un livreur",
+        "roundCanceled": "Tournée supprimée"
       },
       "entities": {
         "account": "Compte",
@@ -4855,7 +4930,8 @@
         "parcel": "Colis",
         "mission": "Mission",
         "promoCode": "Code promo",
-        "document": "Document"
+        "document": "Document",
+        "round": "Tournée"
       },
       "fields": {
         "name": "Nom",
@@ -6315,7 +6391,8 @@
         "attemptsExhausted": "Dernier essai échoué",
         "agentValidationRequested": "Validation demandée",
         "weightPriceWaiting": "Prix après pesée",
-        "noDriverFound": "Aucun livreur trouvé"
+        "noDriverFound": "Aucun livreur trouvé",
+        "claimAnswerLate": "Réponse en retard"
       }
     },
     "documents": {
@@ -6418,6 +6495,177 @@
           "forbidden": "Vous n'avez pas le droit d'ajouter ce type de document.",
           "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez."
         }
+      }
+    },
+    "rounds": {
+      "create": "Créer une tournée",
+      "agentNote": "Votre rôle consulte les tournées. Les changements sont réservés à la logistique, aux opérations et à l'administration.",
+      "loading": "Chargement des tournées…",
+      "error": "Impossible de charger les tournées.",
+      "retry": "Réessayer",
+      "day": {
+        "label": "Jour",
+        "previous": "Jour précédent",
+        "next": "Jour suivant"
+      },
+      "list": {
+        "label": "Tournées du jour",
+        "empty": "Aucune tournée ce jour.",
+        "prompt": "Choisissez une tournée pour voir ses arrêts."
+      },
+      "card": {
+        "title": "<name></name>, <time></time>",
+        "progress": "{done, plural, one {# arrêt fait} other {# arrêts faits}} sur {total}",
+        "progressLabel": "Avancement de la tournée {name}",
+        "driver": "<name></name>, {count, plural, one {# arrêt} other {# arrêts}}",
+        "driverVehicle": "<name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}}",
+        "unassignedStops": "Non affectée, {count, plural, one {# arrêt} other {# arrêts}}"
+      },
+      "status": {
+        "unassigned": "Sans livreur",
+        "planned": "Planifiée",
+        "inProgress": "En cours",
+        "done": "Terminée"
+      },
+      "detail": {
+        "title": "Arrêts de la tournée <name></name>",
+        "loading": "Chargement des arrêts…",
+        "error": "Impossible de charger les arrêts.",
+        "notFound": "Cette tournée n'existe plus.",
+        "readOnly": "Cette journée est passée : la tournée ne peut plus changer.",
+        "pickup": "Collecte",
+        "delivery": "Livraison",
+        "current": "Arrêt en cours",
+        "arrived": "Livreur sur place",
+        "doneAt": "Fait à <time></time>",
+        "done": "Fait",
+        "failedAt": "Échec à <time></time>",
+        "failed": "Échec",
+        "gone": "Plus à faire dans cette tournée",
+        "window": "De <from></from> à <to></to>",
+        "noWindow": "Sans créneau",
+        "reorder": "Réordonner les arrêts",
+        "give": "Donner à un livreur",
+        "remove": "Supprimer la tournée",
+        "place": "<zone></zone>, <contact></contact>",
+        "giveFrom": "Elle pourra être donnée à partir du <date></date>, le jour de son départ."
+      },
+      "remove": {
+        "title": "Supprimer la tournée ?",
+        "text": "Les commandes restent à affecter dans la file de Dispatch.",
+        "confirm": "Supprimer",
+        "keep": "Garder",
+        "sending": "Suppression…"
+      },
+      "editor": {
+        "titleNew": "Nouvelle tournée",
+        "titleEdit": "Modifier la tournée <name></name>",
+        "name": "Nom de la tournée",
+        "nameHint": "60 caractères au plus. Pas de nom de client.",
+        "date": "Jour de départ",
+        "time": "Heure de départ (heure de Tunis)",
+        "stops": "Arrêts, dans l'ordre",
+        "empty": "Aucun arrêt pour le moment.",
+        "up": "Monter l'arrêt <code></code>",
+        "down": "Descendre l'arrêt <code></code>",
+        "upAria": "Monter l'arrêt {code}",
+        "downAria": "Descendre l'arrêt {code}",
+        "take": "Retirer",
+        "takeAria": "Retirer l'arrêt {code}",
+        "moved": "Arrêt déplacé, position {position} sur {total}",
+        "taken": "Arrêt retiré",
+        "added": "Arrêt ajouté, position {position} sur {total}",
+        "suggest": "Proposer un ordre",
+        "suggestHint": "Par créneau, puis par distance en ligne droite.",
+        "suggested": "Ordre proposé par créneau puis distance en ligne droite.",
+        "add": "Ajouter des arrêts",
+        "waiting": "Commandes en attente",
+        "rides": "Courses du livreur de la tournée",
+        "noneWaiting": "Aucune commande en attente à ajouter.",
+        "addButton": "Ajouter",
+        "addAria": "Ajouter la commande {code}",
+        "more": "Voir plus",
+        "loading": "Chargement des commandes…",
+        "queueError": "Impossible de charger les commandes en attente.",
+        "full": "50 arrêts au plus.",
+        "create": "Créer la tournée",
+        "save": "Enregistrer",
+        "resend": "Renvoyer",
+        "saving": "Enregistrement…",
+        "cancel": "Annuler",
+        "nameRequired": "Donnez un nom à la tournée.",
+        "dateRequired": "Choisissez le jour.",
+        "timeRequired": "Choisissez l'heure de départ.",
+        "stopsRequired": "Ajoutez au moins un arrêt.",
+        "ridesError": "Impossible de charger les courses du livreur.",
+        "row": "<n></n>. <zone></zone>",
+        "rowContact": "<n></n>. <zone></zone>, <contact></contact>",
+        "legPickup": "Collecte <code></code>",
+        "legDelivery": "Livraison <code></code>"
+      },
+      "leave": {
+        "title": "Quitter sans enregistrer ?",
+        "text": "Les changements de la tournée seront perdus.",
+        "confirm": "Quitter",
+        "keep": "Continuer"
+      },
+      "give": {
+        "title": "Donner la tournée à un livreur",
+        "text": "Appelez d'abord le livreur. L'envoi lui donne en une fois tous les arrêts en attente : les commandes lui sont confiées tout de suite.",
+        "loading": "Chargement des livreurs…",
+        "error": "Impossible de charger les livreurs.",
+        "eligible": "Peuvent la prendre",
+        "others": "Ne peuvent pas la prendre",
+        "none": "Aucun compte livreur actif.",
+        "noneEligible": "Aucun livreur ne peut la prendre.",
+        "current": "Livreur actuel",
+        "blocked": "<reason></reason> : {count, plural, one {# arrêt} other {# arrêts}}",
+        "missions": "{count, plural, one {# mission en cours} other {# missions en cours}}",
+        "call": "Appeler {name}",
+        "confirm": "Donner à {name}",
+        "choose": "Donner",
+        "resend": "Renvoyer",
+        "sending": "Envoi…",
+        "cancel": "Annuler",
+        "vehicleMissions": "{vehicle}, {count, plural, one {# mission en cours} other {# missions en cours}}"
+      },
+      "result": {
+        "created": "Tournée créée.",
+        "saved": "Tournée enregistrée.",
+        "removed": "Tournée supprimée.",
+        "given": "Tournée donnée à {name}."
+      },
+      "stopRefusal": "Arrêt {position}, <code></code> : <reason></reason>",
+      "approveAlone": "Le responsable logistique peut approuver cette commande seule dans Dispatch.",
+      "refusals": {
+        "roundChanged": "Quelqu'un d'autre a modifié la tournée. Elle a été rechargée et vos changements n'ont pas été enregistrés.",
+        "roundOver": "La journée de la tournée est passée.",
+        "tooEarly": "Une tournée se donne le jour de son départ : ce jour n'est pas encore arrivé.",
+        "nothingToGive": "Aucun arrêt n'attend de livreur.",
+        "otherDriver": "Un autre livreur a encore des arrêts de cette tournée.",
+        "roundGiven": "Des arrêts sont déjà chez un livreur : la tournée ne peut plus être supprimée.",
+        "stopStarted": "Un arrêt déjà commencé manquait dans la liste. La tournée a été rechargée et vos changements n'ont pas été enregistrés.",
+        "notAssignable": "La commande n'attend plus de livreur.",
+        "inAnotherRound": "La commande est déjà dans une autre tournée.",
+        "dayOver": "Ce jour est passé.",
+        "tooFar": "Ce jour est trop loin : 30 jours au plus.",
+        "notADriver": "Ce compte n'est pas un livreur.",
+        "offDuty": "Ce livreur n'est pas en service.",
+        "notAvailable": "Ce livreur n'a donné aucun signe récent.",
+        "positionLost": "La position de ce livreur est perdue.",
+        "callOnly": "Ce livreur ne peut être joint que par téléphone.",
+        "zoneNotCovered": "Ce livreur ne couvre pas la zone de cet arrêt.",
+        "insuranceExpired": "L'assurance de ce livreur n'est pas à jour.",
+        "inspectionExpired": "La visite technique de ce livreur n'est pas à jour.",
+        "cashCeiling": "Ce livreur dépasserait son plafond d'espèces.",
+        "cashNotRemitted": "Ce livreur n'a pas remis sa caisse à temps.",
+        "unknown": "La demande est refusée.",
+        "busy": "Le service est occupé : rien n'a été écrit. Renvoyez la même demande.",
+        "unavailable": "Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande.",
+        "forbidden": "Votre rôle ne peut pas modifier les tournées.",
+        "notFound": "La tournée, la commande ou le livreur n'existe plus.",
+        "invalid": "La demande est invalide.",
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page."
       }
     }
   },
@@ -6560,7 +6808,8 @@
       "noCoords": "Coordonnées indisponibles pour cette mission : pas d'itinéraire.",
       "emptyTitle": "Aucune mission pour le moment",
       "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées.",
-      "noCash": "Sans encaissement"
+      "noCash": "Sans encaissement",
+      "roundStop": "Arrêt {position} sur {total}, <name></name>"
     },
     "alert": {
       "title": "Nouvelle mission",

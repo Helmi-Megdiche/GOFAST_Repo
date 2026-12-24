@@ -117,7 +117,13 @@ export const ROWS: Row[] = [
     id: "DR02",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
     // RA17: the totals above the invoice list are company figures (DR02), not an invoice (DR25).
-    operations: [read("getIndicators"), read("getInvoiceTotals")],
+    // XA9 (GES-05): the journals and the ledger are company figures too.
+    operations: [
+      read("getIndicators"),
+      read("getInvoiceTotals"),
+      read("getAccountingJournal"),
+      read("getAccountingLedger"),
+    ],
   },
   {
     id: "DR03",
@@ -151,6 +157,9 @@ export const ROWS: Row[] = [
       read("getDispatchMap"),
       read("listDispatchZones"),
       read("listDispatchOffers"),
+      // BO-15 (A07): the ordered rounds of a day.
+      read("listRounds"),
+      read("getRound"),
     ],
   },
   {
@@ -163,6 +172,12 @@ export const ROWS: Row[] = [
       read("listDispatchDrivers"),
       // BO-15: why automatic dispatch chose; the same three roles.
       read("listDispatchChoices"),
+      // BO-15 (A07): writing a round, its drivers and giving it.
+      write("createRound"),
+      write("updateRound"),
+      write("cancelRound"),
+      read("listRoundDrivers"),
+      write("assignRound"),
     ],
   },
   {

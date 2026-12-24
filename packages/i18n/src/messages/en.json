@@ -2286,7 +2286,8 @@
           "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation",
           "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery",
           "weightPriceWaiting": "Order <n></n>: the merchant has not accepted the price after weighing, the delivery is waiting",
-          "noDriverFound": "Order <n></n>: no driver found"
+          "noDriverFound": "Order <n></n>: no driver found",
+          "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -2297,7 +2298,9 @@
         "openCash": "See the cash desks",
         "openCashFor": "See the cash desks: {text}",
         "openInvoices": "See the invoices",
-        "openInvoicesFor": "See the invoices: {text}"
+        "openInvoicesFor": "See the invoices: {text}",
+        "openClaim": "Open the claim",
+        "openClaimFor": "Open the claim: {text}"
       },
       "bell": {
         "label": "{count, plural, one {Alerts, # to handle} other {Alerts, # to handle}}",
@@ -2853,7 +2856,8 @@
         "summary": "{count, plural, one {<n>#</n> order on this page} other {<n>#</n> orders on this page}} · Page <n>{page}</n>",
         "deliveryAgain": "Delivery to redo",
         "heldBy": "Parcels with {name}",
-        "noSlot": "No window chosen"
+        "noSlot": "No window chosen",
+        "inRound": "In round <name></name>, <time></time>"
       },
       "drivers": {
         "title": "Drivers for <code></code>",
@@ -4035,7 +4039,6 @@
     },
     "accounting": {
       "title": "Accounting",
-      "journalLater": "The accounting journal will come later.",
       "export": {
         "title": "Export for the chartered accountant",
         "from": "From",
@@ -4053,7 +4056,75 @@
           "tooLong": "The period cannot be longer than {max} days."
         },
         "error": "The export failed. Try again."
-      }
+      },
+      "tabsLabel": "Accounting views",
+      "tabs": {
+        "journal": "Journal",
+        "ledger": "General ledger"
+      },
+      "period": "Period",
+      "journalLabel": "Journal",
+      "allJournals": "All journals",
+      "journals": {
+        "sales": "Sales",
+        "bank": "Bank",
+        "cash": "Cash desk",
+        "misc": "Miscellaneous"
+      },
+      "accountLabel": "Account",
+      "accountOption": "{code} · {name}",
+      "accounts": {
+        "customers": "Customers",
+        "bank": "Bank",
+        "revenue": "Delivery services",
+        "vat": "VAT collected",
+        "stamp": "Stamp duty",
+        "cashDesk": "Cash desk",
+        "driverCash": "Cash held by drivers",
+        "cashToAllocate": "Cash to allocate",
+        "merchantCod": "COD owed to merchants",
+        "cashGap": "Cash differences"
+      },
+      "columns": {
+        "date": "Date",
+        "journal": "Journal",
+        "account": "Account",
+        "label": "Description",
+        "debit": "Debit",
+        "credit": "Credit",
+        "balance": "Balance"
+      },
+      "journalCaption": "Entries of the period",
+      "ledgerCaption": "Account movements",
+      "totals": {
+        "label": "Totals of the period",
+        "debit": "Total debit",
+        "credit": "Total credit"
+      },
+      "opening": "Opening balance",
+      "closing": "Closing balance",
+      "balance": {
+        "debit": "<amount></amount> <side>Debit</side>",
+        "credit": "<amount></amount> <side>Credit</side>"
+      },
+      "source": {
+        "invoice": "Invoice{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "creditNote": "Credit note{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { on <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "payment": "Payment{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { of <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "paymentCancel": "Cancellation of payment{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { of <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "refund": "Refund{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { of credit note <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "freightCollected": "Cash received by the driver{hasReference, select, yes {, order <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codCollected": "COD received{hasReference, select, yes {, order <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "cashCount": "Cash count{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codPayout": "COD payout{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}"
+      },
+      "note": "Chart of accounts to be confirmed with the chartered accountant. [COMPTE]: the account number is not set yet.",
+      "loading": "Loading the entries…",
+      "emptyJournal": "No entry in this period.",
+      "emptyLedger": "No movement on this account in this period.",
+      "error": "The entries could not be loaded.",
+      "rejected": "The request was refused. Check the period.",
+      "retry": "Try again"
     },
     "list": {
       "shown": "{count, plural, one {<n>#</n> item shown} other {<n>#</n> items shown}}",
@@ -4831,7 +4902,11 @@
         "document_erased": "Document erased after its retention period",
         "document_added": "Document added",
         "document_read": "Document opened",
-        "document_removed": "Document removed"
+        "document_removed": "Document removed",
+        "roundCreated": "Round created",
+        "roundUpdated": "Round changed",
+        "roundAssigned": "Round given to a driver",
+        "roundCanceled": "Round deleted"
       },
       "entities": {
         "account": "Account",
@@ -4855,7 +4930,8 @@
         "parcel": "Parcel",
         "mission": "Mission",
         "promoCode": "Promo code",
-        "document": "Document"
+        "document": "Document",
+        "round": "Round"
       },
       "fields": {
         "name": "Name",
@@ -6315,7 +6391,8 @@
         "attemptsExhausted": "Last attempt failed",
         "agentValidationRequested": "Validation requested",
         "weightPriceWaiting": "Price after weighing",
-        "noDriverFound": "No driver found"
+        "noDriverFound": "No driver found",
+        "claimAnswerLate": "Reply overdue"
       }
     },
     "documents": {
@@ -6418,6 +6495,177 @@
           "forbidden": "You are not allowed to add this type of document.",
           "scanDown": "The virus scan or the file store is not answering. Try again."
         }
+      }
+    },
+    "rounds": {
+      "create": "Create a round",
+      "agentNote": "Your role can read the rounds. Changes are for logistics, operations and administration.",
+      "loading": "Loading rounds…",
+      "error": "The rounds could not be loaded.",
+      "retry": "Try again",
+      "day": {
+        "label": "Day",
+        "previous": "Previous day",
+        "next": "Next day"
+      },
+      "list": {
+        "label": "Rounds of the day",
+        "empty": "No round on this day.",
+        "prompt": "Choose a round to see its stops."
+      },
+      "card": {
+        "title": "<name></name>, <time></time>",
+        "progress": "{done, plural, one {# stop done} other {# stops done}} out of {total}",
+        "progressLabel": "Progress of round {name}",
+        "driver": "<name></name>, {count, plural, one {# stop} other {# stops}}",
+        "driverVehicle": "<name></name>, {vehicle}, {count, plural, one {# stop} other {# stops}}",
+        "unassignedStops": "Not assigned, {count, plural, one {# stop} other {# stops}}"
+      },
+      "status": {
+        "unassigned": "No driver",
+        "planned": "Planned",
+        "inProgress": "In progress",
+        "done": "Finished"
+      },
+      "detail": {
+        "title": "Stops of round <name></name>",
+        "loading": "Loading stops…",
+        "error": "The stops could not be loaded.",
+        "notFound": "This round no longer exists.",
+        "readOnly": "This day is over: the round can no longer change.",
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "current": "Current stop",
+        "arrived": "Driver on site",
+        "doneAt": "Done at <time></time>",
+        "done": "Done",
+        "failedAt": "Failed at <time></time>",
+        "failed": "Failed",
+        "gone": "No longer part of this round's work",
+        "window": "From <from></from> to <to></to>",
+        "noWindow": "No time window",
+        "reorder": "Reorder the stops",
+        "give": "Give to a driver",
+        "remove": "Delete the round",
+        "place": "<zone></zone>, <contact></contact>",
+        "giveFrom": "It can be given from <date></date>, the day it starts."
+      },
+      "remove": {
+        "title": "Delete the round?",
+        "text": "The orders stay waiting in the Dispatch queue.",
+        "confirm": "Delete",
+        "keep": "Keep",
+        "sending": "Deleting…"
+      },
+      "editor": {
+        "titleNew": "New round",
+        "titleEdit": "Edit round <name></name>",
+        "name": "Round name",
+        "nameHint": "60 characters at most. No customer name.",
+        "date": "Start day",
+        "time": "Start time (Tunis time)",
+        "stops": "Stops, in order",
+        "empty": "No stop yet.",
+        "up": "Move stop <code></code> up",
+        "down": "Move stop <code></code> down",
+        "upAria": "Move stop {code} up",
+        "downAria": "Move stop {code} down",
+        "take": "Remove",
+        "takeAria": "Remove stop {code}",
+        "moved": "Stop moved, position {position} of {total}",
+        "taken": "Stop removed",
+        "added": "Stop added, position {position} of {total}",
+        "suggest": "Suggest an order",
+        "suggestHint": "By time window, then by straight-line distance.",
+        "suggested": "Order suggested by time window, then straight-line distance.",
+        "add": "Add stops",
+        "waiting": "Waiting orders",
+        "rides": "Rides of the round's driver",
+        "noneWaiting": "No waiting order to add.",
+        "addButton": "Add",
+        "addAria": "Add order {code}",
+        "more": "Show more",
+        "loading": "Loading orders…",
+        "queueError": "The waiting orders could not be loaded.",
+        "full": "50 stops at most.",
+        "create": "Create the round",
+        "save": "Save",
+        "resend": "Send again",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "nameRequired": "Give the round a name.",
+        "dateRequired": "Choose the day.",
+        "timeRequired": "Choose the start time.",
+        "stopsRequired": "Add at least one stop.",
+        "ridesError": "The driver's rides could not be loaded.",
+        "row": "<n></n>. <zone></zone>",
+        "rowContact": "<n></n>. <zone></zone>, <contact></contact>",
+        "legPickup": "Pickup <code></code>",
+        "legDelivery": "Delivery <code></code>"
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "text": "The changes to the round will be lost.",
+        "confirm": "Leave",
+        "keep": "Keep editing"
+      },
+      "give": {
+        "title": "Give the round to a driver",
+        "text": "Call the driver first. Sending gives them every waiting stop at once: the orders are theirs immediately.",
+        "loading": "Loading drivers…",
+        "error": "The drivers could not be loaded.",
+        "eligible": "Can take it",
+        "others": "Cannot take it",
+        "none": "No active driver account.",
+        "noneEligible": "No driver can take it.",
+        "current": "Current driver",
+        "blocked": "<reason></reason>: {count, plural, one {# stop} other {# stops}}",
+        "missions": "{count, plural, one {# mission in progress} other {# missions in progress}}",
+        "call": "Call {name}",
+        "confirm": "Give to {name}",
+        "choose": "Give",
+        "resend": "Send again",
+        "sending": "Sending…",
+        "cancel": "Cancel",
+        "vehicleMissions": "{vehicle}, {count, plural, one {# mission in progress} other {# missions in progress}}"
+      },
+      "result": {
+        "created": "Round created.",
+        "saved": "Round saved.",
+        "removed": "Round deleted.",
+        "given": "Round given to {name}."
+      },
+      "stopRefusal": "Stop {position}, <code></code>: <reason></reason>",
+      "approveAlone": "The logistics manager can approve this order alone in Dispatch.",
+      "refusals": {
+        "roundChanged": "Someone else changed the round. It was reloaded and your changes were not saved.",
+        "roundOver": "The day of the round is over.",
+        "tooEarly": "A round is given on the day it starts, and that day has not come.",
+        "nothingToGive": "No stop is waiting for a driver.",
+        "otherDriver": "Another driver still has stops of this round.",
+        "roundGiven": "Stops were already given to a driver: the round can no longer be deleted.",
+        "stopStarted": "A started stop was missing from the list. The round was reloaded and your changes were not saved.",
+        "notAssignable": "The order no longer waits for a driver.",
+        "inAnotherRound": "The order is already in another round.",
+        "dayOver": "This day is over.",
+        "tooFar": "This day is too far ahead: 30 days at most.",
+        "notADriver": "This account is not a driver.",
+        "offDuty": "This driver is off duty.",
+        "notAvailable": "This driver has shown no recent sign of activity.",
+        "positionLost": "This driver's position is lost.",
+        "callOnly": "This driver can only be reached by phone.",
+        "zoneNotCovered": "This driver does not cover the zone of this stop.",
+        "insuranceExpired": "This driver's insurance is out of date.",
+        "inspectionExpired": "This driver's vehicle inspection is out of date.",
+        "cashCeiling": "This driver would exceed their cash ceiling.",
+        "cashNotRemitted": "This driver has not handed in their cash in time.",
+        "unknown": "The request was refused.",
+        "busy": "The service is busy: nothing was written. Send the same request again.",
+        "unavailable": "The service is not answering. The request may have been done: send the same request again.",
+        "forbidden": "Your role cannot change rounds.",
+        "notFound": "The round, order or driver no longer exists.",
+        "invalid": "The request is invalid.",
+        "keyReused": "This request was already sent with other content. Reload the page."
       }
     }
   },
@@ -6560,7 +6808,8 @@
       "noCoords": "No coordinates for this mission: no directions.",
       "emptyTitle": "No missions right now",
       "emptyBody": "New missions appear here as soon as they are offered to you.",
-      "noCash": "No cash to collect"
+      "noCash": "No cash to collect",
+      "roundStop": "Stop {position} of {total}, <name></name>"
     },
     "alert": {
       "title": "New mission",

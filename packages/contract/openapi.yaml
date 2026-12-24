@@ -171,6 +171,14 @@ paths:
     $ref: paths/dispatch-zones.yaml
   /v1/dispatch/assignments:
     $ref: paths/dispatch-assignments.yaml
+  /v1/rounds:
+    $ref: paths/rounds.yaml
+  /v1/rounds/{id}:
+    $ref: paths/round.yaml
+  /v1/rounds/{id}/drivers:
+    $ref: paths/round-drivers.yaml
+  /v1/rounds/{id}/driver:
+    $ref: paths/round-driver.yaml
   /v1/drivers:
     $ref: paths/drivers.yaml
   /v1/drivers/{id}:
@@ -373,6 +381,10 @@ paths:
     $ref: paths/refunds.yaml
   /v1/accounting-export:
     $ref: paths/accounting-export.yaml
+  /v1/accounting-journal:
+    $ref: paths/accounting-journal.yaml
+  /v1/accounting-ledger:
+    $ref: paths/accounting-ledger.yaml
   /v1/credit-notes:
     $ref: paths/credit-notes.yaml
   /v1/credit-notes/{id}/approve:

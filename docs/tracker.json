@@ -1214,6 +1214,13 @@
    "prs": [522, 525, 526, 529, 532]
   },
   {
+   "id": "XA9",
+   "group": "borest",
+   "title": "Accounting journals and general ledger, worked out from invoices, payments, driver cash and COD payouts",
+   "state": "done",
+   "prs": [534]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
@@ -1226,6 +1233,20 @@
    "title": "Automatic dispatch: the server offers each order to the best driver, keeps the reasons, and is off until it is switched on",
    "state": "done",
    "prs": [523]
+  },
+  {
+   "id": "XA7",
+   "group": "borest",
+   "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",
+   "state": "done",
+   "prs": [536]
+  },
+  {
+   "id": "XB2",
+   "group": "borest",
+   "title": "Customer service is alerted when a claim passes its 48 h answer time",
+   "state": "done",
+   "prs": [535]
   },
   {
    "id": "RA10",

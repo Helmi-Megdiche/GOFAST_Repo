@@ -262,6 +262,9 @@ Mission:
         The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the
         strongest level among its parcels.
       $ref: "common.yaml#/ProofLevel"
+    round:
+      description: BO-15. Absent when the mission is in no round. The app shows the missions of a round in its order.
+      $ref: "round.yaml#/MissionRound"
     delivery_offered:
       description: >-
         Only in the answer to a `pickedUp` event. True when the delivery of the same order is offered to this driver (`GET /v1/missions`
