@@ -149,7 +149,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 200 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 208 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -166,8 +166,10 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "approveRoleChange",
       "approveSettingChange",
       "assignMission",
+      "assignRound",
       "cancelOrder",
       "cancelPayment",
+      "cancelRound",
       "checkWeeklyControl",
       "closeMe",
       "confirmCashCount",
@@ -196,6 +198,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createQuote",
       "createRecipient",
       "createRefund",
+      "createRound",
       "createSettingChange",
       "createStaffUser",
       "createTicket",
@@ -260,6 +263,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getPhoto",
       "getProofImage",
       "getQuote",
+      "getRound",
       "getStaffTicket",
       "getTicket",
       "getTicketAttachment",
@@ -302,6 +306,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listPromoCodes",
       "listRecipients",
       "listRoleChanges",
+      "listRoundDrivers",
+      "listRounds",
       "listServices",
       "listSettingChanges",
       "listSettings",
@@ -344,6 +350,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateMe",
       "updatePickupPoint",
       "updateRecipient",
+      "updateRound",
       "updateStaffAlert",
       "updateStaffUser",
       "updateSurcharge",

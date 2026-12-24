@@ -133,7 +133,11 @@ const agentValidationOf = (
 });
 
 /** The contract's Mission, from a row of `core.driver_missions` (it carries exactly these fields: no phone, no earnings). */
-function toMission(r: MissionRow, items?: Schemas["MissionParcel"][]): Schemas["Mission"] {
+function toMission(
+  r: MissionRow,
+  items?: Schemas["MissionParcel"][],
+  round?: Schemas["MissionRound"],
+): Schemas["Mission"] {
   const stop = (p: "pickup" | "delivery") => ({
     name: (r[`${p}_name`] as string | null) ?? null,
     street: r[`${p}_street`] as string,
@@ -175,6 +179,7 @@ function toMission(r: MissionRow, items?: Schemas["MissionParcel"][]): Schemas["
     },
     cash_to_collect_millimes: num(r.cash_to_collect_millimes),
     proof_level: r.proof_level as Schemas["Mission"]["proof_level"],
+    ...(round === undefined ? {} : { round }),
   };
 }
 
@@ -548,8 +553,9 @@ export class DriverService {
     ).rows[0] as MissionRow | undefined;
     if (!row) return undefined;
     const items = await this.itemsOf(tx, [row], at);
+    const rounds = await this.roundsOf(tx, [row], at);
     return {
-      mission: toMission(row, items.get(row.id as string)),
+      mission: toMission(row, items.get(row.id as string), rounds.get(row.id as string)),
       acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at as string | Date),
     };
   }
@@ -600,6 +606,32 @@ export class DriverService {
     return out;
   }
 
+  /** BO-15: the place of each mission in the driver's round. An offer is in none (a round's missions are made accepted). */
+  private async roundsOf(
+    tx: Tx,
+    rows: MissionRow[],
+    at: Date,
+  ): Promise<Map<string, Schemas["MissionRound"]>> {
+    const ids = rows.filter((r) => r.status !== "proposed").map((r) => r.id as string);
+    if (ids.length === 0) return new Map();
+    const found = (
+      await tx.execute(
+        sql`select * from core.mission_rounds(${`{${ids.join(",")}}`}::uuid[], ${at.toISOString()}::timestamptz)`,
+      )
+    ).rows as Record<string, unknown>[];
+    return new Map(
+      found.map((r) => [
+        r.mission_id as string,
+        {
+          round_id: r.round_id as string,
+          name: r.name as string,
+          position: Number(r.position),
+          stop_count: Number(r.stop_count),
+        },
+      ]),
+    );
+  }
+
   /** `GET /v1/missions` (LIV-04): live missions, oldest offer first, keyset cursor on (offered_at, id). */
   async listMissions(
     actor: Actor,
@@ -629,9 +661,12 @@ export class DriverService {
     ).rows as MissionRow[];
     const page = rows.slice(0, q.limit);
     const last = page[page.length - 1];
-    const items = await this.d.db.withActor(actor, (tx) => this.itemsOf(tx, page, at));
+    const { items, rounds } = await this.d.db.withActor(actor, async (tx) => ({
+      items: await this.itemsOf(tx, page, at),
+      rounds: await this.roundsOf(tx, page, at),
+    }));
     return {
-      items: page.map((r) => toMission(r, items.get(r.id as string))),
+      items: page.map((r) => toMission(r, items.get(r.id as string), rounds.get(r.id as string))),
       next_cursor:
         rows.length > q.limit && last
           ? Buffer.from(`${last.cursor_at as string}|${last.id as string}`, "utf8").toString(

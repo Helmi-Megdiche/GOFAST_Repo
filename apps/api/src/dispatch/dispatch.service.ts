@@ -250,6 +250,34 @@ function noteOf(field: string, value: string | undefined): string | null {
 const lostable = (f: LockedParcel): boolean =>
   "ok" in checkParcelMove(f.parcelStatus, "lost", f.orderStatus);
 
+/**
+ * DR08, R4, B1, R301, R302: whether this driver gets this order, on what `core.lock_assign` read. The one rule of a single assignment and of a
+ * round (BO-15, A07).
+ */
+export const assignDecision =
+  (
+    via: "app" | "phone",
+    reasonNote: string | null,
+    cashApproval?: AssignDecision["cashApproval"],
+  ) =>
+  (f: LockedAssign): AssignDecision => {
+    if (f.activeMission) throw conflict("order", "alreadyAssigned");
+    // R301, R501, R503: a pickup to make, or a delivery that waits (the database decides the same leg again under the locks).
+    if (!assignableLeg(f.orderStatus, f.parcels)) throw conflict("order", "notAssignable");
+    if (!f.driverEligible)
+      throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
+    // R305: `positionLost` and `callOnly` refuse the app only; a phone assignment (the dispatcher calls the driver) goes past them.
+    const blocked = f.driverReasons.find((r) => via === "app" || !APP_ONLY_REASONS.includes(r));
+    if (blocked) throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: blocked }]);
+    return {
+      kind: "assign",
+      orderStatus: f.orderStatus,
+      via,
+      reasonNote,
+      ...(cashApproval ? { cashApproval } : {}),
+    };
+  };
+
 /** The staff moves of the incidents (26a). Every rule is the domain's; this class orders the checks and maps the refusals. */
 export class DispatchService {
   private readonly now: () => Date;
@@ -430,23 +458,7 @@ export class DispatchService {
       actor,
       body.order_id,
       body.driver_id,
-      (f) => {
-        if (f.activeMission) throw conflict("order", "alreadyAssigned");
-        // R301, R501, R503: a pickup to make, or a delivery that waits (the database decides the same leg again under the locks).
-        if (!assignableLeg(f.orderStatus, f.parcels)) throw conflict("order", "notAssignable");
-        if (!f.driverEligible)
-          throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
-        // R305: `positionLost` and `callOnly` refuse the app only; a phone assignment (the dispatcher calls the driver) goes past them.
-        const blocked = f.driverReasons.find((r) => via === "app" || !APP_ONLY_REASONS.includes(r));
-        if (blocked) throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: blocked }]);
-        return {
-          kind: "assign",
-          orderStatus: f.orderStatus,
-          via,
-          reasonNote,
-          ...(cashApproval ? { cashApproval } : {}),
-        };
-      },
+      assignDecision(via, reasonNote, cashApproval),
       this.now,
     );
   }

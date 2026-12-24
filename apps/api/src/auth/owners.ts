@@ -134,6 +134,14 @@ const DISPATCH = new Set([
   "listDispatchOffers",
   // BO-15 (XA6): why automatic dispatch chose; `core.dispatch_choices` checks the stored role and answers 404 for an unknown order.
   "listDispatchChoices",
+  // BO-15 (A07): the rounds; the definers of 0136 check the stored role and answer 404 for an unknown or canceled round.
+  "listRounds",
+  "createRound",
+  "getRound",
+  "updateRound",
+  "cancelRound",
+  "listRoundDrivers",
+  "assignRound",
   // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
   "listFailedPickups",
 ]);
