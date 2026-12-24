@@ -21,11 +21,10 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
 import type { ListAnswer } from "@/lib/answers";
 import { createFileClient } from "@/lib/claim-files";
 import { todayTunis } from "@/lib/dates";
-import { createDebounce } from "@/lib/debounce";
 import {
   DOCUMENT_SEARCH_MAX,
   chipsFor,
@@ -39,7 +38,6 @@ import {
   removeDocument,
   retentionOf,
   type Document,
-  type DocumentChip,
   type DocumentQuery,
   type RemoveRefusal,
 } from "@/lib/documents";
@@ -53,9 +51,8 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { AddDocumentDialog } from "./add-dialog";
-
-const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_MAX_WAIT_MS = 2000;
+import { useAddressFilters } from "../use-address-filters";
+import { useSearchField } from "../use-search-field";
 
 /** A28 (GES-02, DR31). The address holds the chip (`vue`) and the search (`q`). */
 export function DocumentsScreen() {
@@ -67,10 +64,15 @@ export function DocumentsScreen() {
 function Documents({ role }: { role: ShellRole }) {
   const t = useTranslations("backoffice.documents");
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
-  const filters = parseDocumentFilters(new URLSearchParams(params.toString()), role);
-  const query = documentQuery(filters, role, (kind: DocumentKind) => t(`kinds.${kind}`));
+  const [filters, go] = useAddressFilters(
+    parseDocumentFilters(new URLSearchParams(params.toString()), role),
+    documentFiltersToSearch,
+  );
+  const field = useSearchField(filters.q, (q) => go({ ...filters, q }, "replace"));
+  const query = documentQuery({ ...filters, q: field.settled }, role, (kind: DocumentKind) =>
+    t(`kinds.${kind}`),
+  );
   const { answer, reload } = useRead(
     (client) => fetchDocuments(client, query),
     `documents ${JSON.stringify(query)}`,
@@ -96,44 +98,6 @@ function Documents({ role }: { role: ShellRole }) {
     setReread((n) => n + 1);
     reload();
   };
-
-  // The field follows the address when it changes from elsewhere (back, a link), not when the field itself wrote it.
-  const [text, setText] = useState(filters.q);
-  const [seen, setSeen] = useState(filters.q);
-  const [written, setWritten] = useState(filters.q);
-  if (filters.q !== seen) {
-    setSeen(filters.q);
-    if (filters.q !== written) {
-      setText(filters.q);
-      setWritten(filters.q);
-    }
-  }
-  const go = (
-    view: DocumentChip,
-    typed: string,
-    how: "push" | "replace",
-    /** null: the whole library again. */
-    vehicle: string | null = filters.vehicle ?? null,
-  ) => {
-    const q = typed.trim();
-    setWritten(q);
-    const search = documentFiltersToSearch({ view, q, vehicle: vehicle ?? undefined });
-    router[how](search ? `${pathname}?${search}` : pathname, { scroll: false });
-  };
-  const latest = useRef({ view: filters.view, text, go });
-  useEffect(() => {
-    latest.current = { view: filters.view, text, go };
-  });
-  const debounce = useRef<ReturnType<typeof createDebounce> | null>(null);
-  useEffect(() => {
-    const d = createDebounce(
-      () => latest.current.go(latest.current.view, latest.current.text, "replace"),
-      SEARCH_DEBOUNCE_MS,
-      SEARCH_MAX_WAIT_MS,
-    );
-    debounce.current = d;
-    return () => d.cancel();
-  }, []);
 
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const kinds = addableKinds(role);
@@ -171,14 +135,11 @@ function Documents({ role }: { role: ShellRole }) {
             type="search"
             aria-label={t("search")}
             placeholder={t("search")}
-            value={text}
+            value={field.text}
             maxLength={DOCUMENT_SEARCH_MAX}
             autoComplete="off"
             className="ps-10"
-            onChange={(e) => {
-              setText(e.target.value);
-              debounce.current?.call();
-            }}
+            onChange={(e) => field.type(e.target.value)}
           />
         </div>
         <ViewChips
@@ -187,8 +148,8 @@ function Documents({ role }: { role: ShellRole }) {
           current={filters.view}
           text={(view) => t(`views.${view}`)}
           onPick={(view) => {
-            debounce.current?.cancel();
-            go(view, text, "push");
+            field.settle();
+            go({ ...filters, view });
           }}
         />
       </div>
@@ -245,9 +206,7 @@ function Documents({ role }: { role: ShellRole }) {
             setAdding(false);
             setDone("added");
             // The newest document is first on the unfiltered list.
-            debounce.current?.cancel();
-            setText("");
-            go("all", "", "replace", null);
+            go({ view: "all", q: "" }, "replace");
             reload();
           }}
         />

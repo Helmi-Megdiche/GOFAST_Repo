@@ -19,7 +19,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import {
   ORDER_STATUSES,
   filtersToApiQuery,
@@ -42,6 +42,7 @@ import { OrderStatusBadge } from "./order-status";
 import { ExportButton } from "./export-button";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
+import { useAddressFilters } from "../use-address-filters";
 
 /**
  * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status chips, the two dates, the exact
@@ -54,14 +55,12 @@ export function OrdersScreen() {
   const phoneOrder = useTranslations("backoffice.orders.phoneOrder");
   const role = useRole();
   const params = useSearchParams();
-  const search = params.toString();
-  const filters = parseOrderFilters(new URLSearchParams(search));
-  const router = useRouter();
-  const pathname = usePathname();
-  const go = (next: OrderFilters) => {
-    const q = filtersToSearch(next);
-    router.push(q ? `${pathname}?${q}` : pathname);
-  };
+  const [filters, go] = useAddressFilters(
+    parseOrderFilters(new URLSearchParams(params.toString())),
+    filtersToSearch,
+  );
+  // Not `filtersToSearch`: it drops a malformed tracking number, and the address holding one must still read as another list.
+  const key = JSON.stringify(filters);
 
   const query = filtersToApiQuery(filters);
   const now = new Date();
@@ -71,7 +70,7 @@ export function OrdersScreen() {
       filters.errors.tracking
         ? Promise.resolve<OrdersAnswer>({ status: "ok", items: [], nextCursor: null })
         : fetchOrders(client, query),
-    search,
+    key,
     ["order.status", "parcel.status"],
   );
   // A refused page (stale or bad cursor) retries from the first page; any other failure retries as it is.
@@ -97,7 +96,7 @@ export function OrdersScreen() {
           </>
         }
       />
-      <FilterBar key={search} filters={filters} onChange={go} />
+      <FilterBar key={key} filters={filters} onChange={go} />
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (
@@ -212,7 +211,7 @@ export function LateMarker({ order, now }: { order: Order; now: Date }) {
   );
 }
 
-/** The chips and the three fields. The form is keyed on the address, so it starts again from the URL after each change. */
+/** The chips and the three fields. The form is keyed on the filters of the address, so it starts again from them after each change. */
 function FilterBar({
   filters,
   onChange,

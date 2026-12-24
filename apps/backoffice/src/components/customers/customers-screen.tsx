@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { BackofficeRole } from "@fastgo/domain";
@@ -20,7 +20,7 @@ import {
   Tr,
   type BadgeTone,
 } from "@fastgo/ui";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import {
   SEARCH_MAX,
   canEditCustomers,
@@ -39,7 +39,6 @@ import {
   type CustomerRecordSummary,
   type CustomerView,
 } from "@/lib/customers";
-import { createDebounce } from "@/lib/debounce";
 import { canApproveContract, canReadCompany, canReadContracts } from "@/lib/merchants";
 import { Money, Name, ltrNumber } from "../format";
 import { MoreFooter, usePagedList } from "../list";
@@ -47,9 +46,8 @@ import { HIDE_EMPTY, LINK, ViewChips, useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { NewCustomer } from "./customer-form-dialog";
-
-const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_MAX_WAIT_MS = 2000;
+import { useAddressFilters } from "../use-address-filters";
+import { useSearchField } from "../use-search-field";
 
 /** A10 (BO-10, DR12). The address holds the chip (`vue`) and the search (`q`). */
 export function CustomersScreen() {
@@ -60,10 +58,12 @@ export function CustomersScreen() {
 function Customers({ role }: { role: BackofficeRole }) {
   const t = useTranslations("backoffice.customers");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = parseCustomerFilters(new URLSearchParams(params.toString()), role);
-  const query = customerQuery(filters);
+  const [filters, go] = useAddressFilters(
+    parseCustomerFilters(new URLSearchParams(params.toString()), role),
+    customerFiltersToSearch,
+  );
+  const field = useSearchField(filters.q, (q) => go({ ...filters, q }, "replace"));
+  const query = customerQuery({ ...filters, q: field.settled });
   const { answer, reload } = useRead(
     (client) => fetchCustomerRecords(client, query),
     `customers ${JSON.stringify(query)}`,
@@ -72,38 +72,6 @@ function Customers({ role }: { role: BackofficeRole }) {
   const [counts, setCounts] = useState<CustomerRecordCounts | null>(null);
   if (answer?.status === "ok" && answer.counts && answer.counts !== counts)
     setCounts(answer.counts);
-
-  // The field follows the address when it changes from elsewhere (back, a link), not when the field itself wrote it.
-  const [text, setText] = useState(filters.q);
-  const [seen, setSeen] = useState(filters.q);
-  const [written, setWritten] = useState(filters.q);
-  if (filters.q !== seen) {
-    setSeen(filters.q);
-    if (filters.q !== written) {
-      setText(filters.q);
-      setWritten(filters.q);
-    }
-  }
-  const go = (view: CustomerView, typed: string, how: "push" | "replace") => {
-    const q = typed.trim();
-    setWritten(q);
-    const search = customerFiltersToSearch({ view, q });
-    router[how](search ? `${pathname}?${search}` : pathname, { scroll: false });
-  };
-  const latest = useRef({ view: filters.view, text, go });
-  useEffect(() => {
-    latest.current = { view: filters.view, text, go };
-  });
-  const debounce = useRef<ReturnType<typeof createDebounce> | null>(null);
-  useEffect(() => {
-    const d = createDebounce(
-      () => latest.current.go(latest.current.view, latest.current.text, "replace"),
-      SEARCH_DEBOUNCE_MS,
-      SEARCH_MAX_WAIT_MS,
-    );
-    debounce.current = d;
-    return () => d.cancel();
-  }, []);
 
   // The API's 403 is the no-access page alone.
   if (answer?.status === "forbidden") return <ForbiddenPage />;
@@ -123,20 +91,17 @@ function Customers({ role }: { role: BackofficeRole }) {
           current={filters.view}
           text={viewText}
           onPick={(view) => {
-            debounce.current?.cancel();
-            go(view, text, "push");
+            field.settle();
+            go({ ...filters, view });
           }}
         />
         <Field label={t("search")} hint={t("searchHint")} className="max-w-md">
           <Input
             type="search"
-            value={text}
+            value={field.text}
             maxLength={SEARCH_MAX}
             autoComplete="off"
-            onChange={(e) => {
-              setText(e.target.value);
-              debounce.current?.call();
-            }}
+            onChange={(e) => field.type(e.target.value)}
           />
         </Field>
       </div>

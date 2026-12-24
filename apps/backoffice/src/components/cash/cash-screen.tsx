@@ -19,7 +19,6 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { ltrNumber, Name, Names } from "@/components/format";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import {
   CASH_STATUSES,
   clearFilters,
@@ -49,6 +48,7 @@ import { useRead } from "../orders/use-read";
 import { useNow } from "../claims/shared";
 import { CashPanel } from "./cash-panel";
 import { CashStatusBadge, CeilingMark } from "./cash-status";
+import { useAddressFilters } from "../use-address-filters";
 
 /**
  * A22 (FIN-06, DR27): the cash sessions, newest first. The address is the source of truth: status chips, late, the session open in the
@@ -58,10 +58,10 @@ import { CashStatusBadge, CeilingMark } from "./cash-status";
 export function CashScreen() {
   const t = useTranslations("backoffice.cash");
   const params = useSearchParams();
-  const search = params.toString();
-  const filters = parseCashFilters(new URLSearchParams(search));
-  const router = useRouter();
-  const pathname = usePathname();
+  const [filters, move, current] = useAddressFilters(
+    parseCashFilters(new URLSearchParams(params.toString())),
+    filtersToSearch,
+  );
   const { state } = useSession();
   const me = state.phase === "ready" ? state.me : null;
   const role = me && isBackofficeRole(me.role) ? me.role : null;
@@ -71,8 +71,7 @@ export function CashScreen() {
   const now = useNow();
   const go = (next: CashFilters) => {
     setNotice(null);
-    const q = filtersToSearch(next);
-    router.push(q ? `${pathname}?${q}` : pathname);
+    move(next);
   };
 
   // The panel is not part of the read: opening a session does not ask the API again.
@@ -119,8 +118,10 @@ export function CashScreen() {
                 onDriverAnswered={(message) => {
                   setStale({ id: chosen.id, message });
                   // The session left `counted`: a status filter without `gapPending` would hide the answer just asked to be read.
-                  if (filters.status.length > 0 && !filters.status.includes("gapPending"))
-                    go(select(clearFilters(filters), chosen.id));
+                  // It was asked for a while ago: the filters are those of now.
+                  const { status } = current();
+                  if (status.length > 0 && !status.includes("gapPending"))
+                    go(select(clearFilters(current()), chosen.id));
                   else refresh();
                 }}
                 onClose={() => go(select(filters, null))}

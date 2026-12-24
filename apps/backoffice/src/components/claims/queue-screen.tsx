@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, PageHeader, Select } from "@fastgo/ui";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import {
   FILTER_CATEGORIES,
   PRIORITIES,
@@ -25,6 +25,7 @@ import { useRead } from "../orders/use-read";
 import { NewTicket } from "./new-ticket";
 import { QueueTable } from "./queue-table";
 import { useCategoryLabel } from "./shared";
+import { useAddressFilters } from "../use-address-filters";
 
 /** A15 (BO-12, DR21, R804): the claims, by priority then answer due. The tab and the filters are in the address. */
 export function QueueScreen() {
@@ -37,9 +38,10 @@ function Queue() {
   const category = useCategoryLabel();
   const role = useRole();
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = parseClaimFilters(new URLSearchParams(params.toString()));
+  const [filters, move] = useAddressFilters(
+    parseClaimFilters(new URLSearchParams(params.toString())),
+    claimFiltersToSearch,
+  );
   const query = queueQuery(filters);
   const { answer, reload } = useRead(
     (client) => fetchQueue(client, query),
@@ -50,10 +52,7 @@ function Queue() {
   if (answer?.status === "ok" && answer.counts !== counts) setCounts(answer.counts);
   if (!role) return null;
   if (answer?.status === "forbidden") return <ForbiddenPage />;
-  const go = (next: Partial<ClaimFilters>) => {
-    const search = claimFiltersToSearch({ ...filters, ...next });
-    router.push(search ? `${pathname}?${search}` : pathname);
-  };
+  const go = (next: Partial<ClaimFilters>) => move({ ...filters, ...next });
   return (
     <>
       <PageHeader
