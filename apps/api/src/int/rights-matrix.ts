@@ -615,6 +615,7 @@ export const ROWS: Row[] = [
       read("listPartnerOrders"),
       read("getPartnerOrder"),
     ],
+    missing: { what: "notifications", blockedBy: "L2: signed webhooks of the partner API (XA4)" },
   },
   {
     id: "EX14",
