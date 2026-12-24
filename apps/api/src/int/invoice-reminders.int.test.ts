@@ -491,7 +491,7 @@ describe("FIN-07: what holds or ends a reminder", () => {
 });
 
 describe("FIN-07: failures", () => {
-  it("FIN-07 EM1: held e-mails go back to the queue with their tries, the SMS still leave, and the next pass sends them", async () => {
+  it("FIN-07 CLX4: held e-mails go back to the queue with their tries, the SMS still leave, and the next pass sends them", async () => {
     const c = await company();
     await member(c.id);
     const inv = await invoice(c);

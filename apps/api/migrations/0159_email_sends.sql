@@ -1,4 +1,4 @@
--- EM1 (R904, CMD-06, ADM5, FIN-07): the e-mails leave through a provider whose free plan has a daily limit, so they are counted before they leave.
+-- CLX4 (R904, CMD-06, ADM5, FIN-07): the e-mails leave through a provider whose free plan has a daily limit, so they are counted before they leave.
 --
 -- * Past the limit the provider may hold a message in its own queue and give no error: a sign-in code would arrive too late. PROVISIONAL (team
 --   choice): a rolling 24 hours, and a share of the limit per kind, so that a code is the last to wait.

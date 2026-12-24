@@ -10,7 +10,7 @@ import { PROVISIONAL } from "../provisional.ts";
 import { codeOf } from "./cash-seed.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// EM1 (R904): the daily limit of the e-mails (0159), against a real database. Fake addresses; no provider is called.
+// CLX4 (R904): the daily limit of the e-mails (0159), against a real database. Fake addresses; no provider is called.
 
 let db: TestDb;
 let worker: Db;
@@ -75,7 +75,7 @@ function rig(dailyLimit = 6, database: Db = worker) {
   return { state, warnings, send };
 }
 
-describe("R904 EM1: the daily limit", () => {
+describe("R904 CLX4: the daily limit", () => {
   it("notices fill two thirds of it, invitations five sixths, codes all of it", async () => {
     const r = rig(6);
     for (const [kind, allowed] of [
@@ -126,7 +126,7 @@ describe("R904 EM1: the daily limit", () => {
   });
 });
 
-describe("R904 EM1: the pause after a failure", () => {
+describe("R904 CLX4: the pause after a failure", () => {
   const paused = async (r: ReturnType<typeof rig>, ms: number) => {
     const end = r.state.at + ms;
     r.state.at = end - 1;
@@ -175,7 +175,7 @@ describe("R904 EM1: the pause after a failure", () => {
   });
 });
 
-describe("R904 EM1: the alert", () => {
+describe("R904 CLX4: the alert", () => {
   it("one a Tunis day, for Exploitation", async () => {
     const r = rig(0);
     await r.send();
@@ -261,7 +261,7 @@ describe("R904 EM1: the alert", () => {
   });
 });
 
-describe("EM1: the test e-mail command", () => {
+describe("CLX4: the test e-mail command", () => {
   const brevo = {
     EMAIL_PROVIDER: "brevo",
     BREVO_API_KEY: "xkeysib-fake-key",

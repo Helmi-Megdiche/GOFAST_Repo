@@ -193,7 +193,7 @@ describe.each(JOBS)("R406 R903 GH-335: the outbox pass of the $name", (job) => {
     expect([closed, free]).toEqual([2, [0, 0]]);
   });
 
-  it("R903 EM1: a transaction a row: a sent row is recorded before the next one leaves", async () => {
+  it("R903 CLX4: a transaction a row: a sent row is recorded before the next one leaves", async () => {
     const ids = await queue(job, 2);
     const before: boolean[] = [];
     let sent = 0;
@@ -241,7 +241,7 @@ describe.each(JOBS)("R406 R903 GH-335: the outbox pass of the $name", (job) => {
   });
 });
 
-describe("EM1 R904: held e-mails", () => {
+describe("CLX4 R904: held e-mails", () => {
   const job = (name: string) => JOBS.find((j) => j.name === name)!;
 
   it("CMD-06: a held row keeps its tries, stops the pass, and leaves later", async () => {

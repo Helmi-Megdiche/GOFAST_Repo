@@ -117,7 +117,7 @@ describe("ADM5 invitation e-mail retries", () => {
     expect(await row(id)).toMatchObject({ payload: {} });
   });
 
-  it("ADM5 EM1: a transaction a row: each is locked while sent, and recorded before the next leaves", async () => {
+  it("ADM5 CLX4: a transaction a row: each is locked while sent, and recorded before the next leaves", async () => {
     const ids = [await queue("one@fastgo.example"), await queue("two@fastgo.example", at(1)())];
     const seenAtSecond: boolean[] = [];
     let locked = -1;
@@ -141,7 +141,7 @@ describe("ADM5 invitation e-mail retries", () => {
     expect([seenAtSecond, locked]).toEqual([[true], 0]);
   });
 
-  it("ADM5 EM1: a held e-mail counts no try, writes no line and stops the pass", async () => {
+  it("ADM5 CLX4: a held e-mail counts no try, writes no line and stops the pass", async () => {
     const ids = [await queue("h1@fastgo.example"), await queue("h2@fastgo.example", at(1)())];
     const lines: string[] = [];
     let tried = 0;

@@ -1109,7 +1109,7 @@ export const webhookDeliveries = core.table("webhook_deliveries", {
     .default("pending"),
 });
 
-/** EM1 (0159): one row per e-mail that left or may have, to stay under the provider's daily limit. No address; the worker only. */
+/** CLX4 (0159): one row per e-mail that left or may have, to stay under the provider's daily limit. No address; the worker only. */
 export const emailSends = core.table("email_sends", {
   id: uuid("id").primaryKey().defaultRandom(),
   kind: text("kind", { enum: ["code", "invitation", "notice"] }).notNull(),

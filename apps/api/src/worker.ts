@@ -36,7 +36,7 @@ const files =
     : undefined;
 if (!files)
   new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
-// EM1: Brevo behind the daily limit, one instance for every kind of e-mail; else the fake sender.
+// CLX4: Brevo behind the daily limit, one instance for every kind of e-mail; else the fake sender.
 const email = requireEmail(config);
 const mailer = email
   ? new CappedEmailSender(db, new BrevoEmailSender(email), { dailyLimit: email.dailyLimit })

@@ -6,7 +6,7 @@ import { BrevoEmailSender } from "./brevo.ts";
 import { MailHeldError, NotSentError, ProviderRefusal } from "./not-sent.ts";
 import type { Email } from "./sender.ts";
 
-// EM1 (R904): the Brevo sender against a local HTTP server that plays the provider. Fake key and addresses.
+// CLX4 (R904): the Brevo sender against a local HTTP server that plays the provider. Fake key and addresses.
 
 const KEY = "xkeysib-fake-key-0123456789";
 type Seen = { url: string; headers: IncomingHttpHeaders; body: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -74,7 +74,7 @@ const failure = (p: Promise<unknown>) =>
   );
 const keys = () => seen.map((s) => s.body.headers.idempotencyKey as string);
 
-describe("R904 EM1: the request", () => {
+describe("R904 CLX4: the request", () => {
   it("posts both parts to Brevo's address, with the key in the api-key header and a fresh uuid per send", async () => {
     const s = sender();
     await s.send(email);
@@ -116,7 +116,7 @@ describe("R904 EM1: the request", () => {
   });
 });
 
-describe("R904 EM1: what an answer means", () => {
+describe("R904 CLX4: what an answer means", () => {
   it.each([201, 202, 200])("%s is sent", async (status) => {
     answer = reply(status);
     await expect(sender().send(email)).resolves.toBeUndefined();
@@ -190,7 +190,7 @@ describe("R904 EM1: what an answer means", () => {
   });
 });
 
-describe("R904 EM1: never twice (idempotency)", () => {
+describe("R904 CLX4: never twice (idempotency)", () => {
   const DUPLICATE = { code: "duplicate_request", message: "Request already processed" };
 
   it.each([DUPLICATE, { code: "Request already processed" }])(
@@ -255,7 +255,7 @@ describe("R904 EM1: never twice (idempotency)", () => {
   });
 });
 
-describe("R904 EM1: the log", () => {
+describe("R904 CLX4: the log", () => {
   it("one line with the status and a plain code; never the message, the address, the text or the key", async () => {
     answer = reply(400, { code: "invalid_parameter", message: `client@example.tn ${KEY}` });
     await failure(sender().send(email));

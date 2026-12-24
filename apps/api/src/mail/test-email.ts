@@ -12,7 +12,7 @@ import { MailHeldError, NotSentError, ProviderRefusal } from "./not-sent.ts";
 const templates = { fr: fr.apiEmail.test, ar: ar.apiEmail.test, en: en.apiEmail.test } as const;
 
 /**
- * EM1: `<address> [fr|ar|en]`, one test e-mail through the same sender as the worker (it counts under the daily limit). Prints what
+ * CLX4: `<address> [fr|ar|en]`, one test e-mail through the same sender as the worker (it counts under the daily limit). Prints what
  * happened, never the key; answers the exit code.
  */
 export async function runTestEmail(

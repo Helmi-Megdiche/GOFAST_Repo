@@ -47,7 +47,7 @@ const Env = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
-  /** EM1: `fake` sends nothing (refused in production); `brevo` sends through Brevo's API. The next four are the worker's (`requireEmail`). */
+  /** CLX4: `fake` sends nothing (refused in production); `brevo` sends through Brevo's API. The next four are the worker's (`requireEmail`). */
   EMAIL_PROVIDER: z.enum(["fake", "brevo"]).default("fake"),
   /** A header value: printable ASCII only, so that a bad paste stops the start and never the sends. */
   BREVO_API_KEY: z
@@ -124,7 +124,7 @@ export type Config = {
   /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
   whatsappProvider: "off" | "fake";
   emailProvider: "fake" | "brevo";
-  /** EM1: `requireEmail` gives the worker the complete set. */
+  /** CLX4: `requireEmail` gives the worker the complete set. */
   email: { apiKey?: string; fromAddress?: string; fromName: string; dailyLimit: number };
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
@@ -408,7 +408,7 @@ export function requireBackofficeUrl(config: Config): string | undefined {
   return config.publicBackofficeUrl;
 }
 
-/** EM1: the worker's Brevo set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */
+/** CLX4: the worker's Brevo set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */
 export function requireEmail(
   config: Config,
 ): { apiKey: string; from: { email: string; name: string }; dailyLimit: number } | undefined {

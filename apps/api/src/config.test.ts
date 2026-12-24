@@ -321,7 +321,7 @@ describe("ADM5 PUBLIC_BACKOFFICE_URL (the link of the staff invitation)", () => 
   });
 });
 
-describe("EM1: the e-mail settings", () => {
+describe("CLX4: the e-mail settings", () => {
   const brevo = {
     EMAIL_PROVIDER: "brevo",
     BREVO_API_KEY: "xkeysib-fake-key",
