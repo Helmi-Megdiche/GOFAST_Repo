@@ -4,10 +4,12 @@ import {
   SESSION_KEY,
   adoptSession,
   clearSessionCopy,
+  expireSession,
   getSession,
   setSession,
   type Session,
 } from "../data/session";
+import { emptyDraft, isDraftLocked, saveDraft } from "../order/draft";
 import { useMemoryStorage } from "../storage";
 import type { components } from "@fastgo/contract";
 import { createApiAuth } from "./auth";
@@ -496,6 +498,18 @@ describe("api auth adapter: session copy", () => {
       expect(await auth.refreshSession()).toEqual(next);
       expect(getSession()).toEqual(next);
     }
+  });
+
+  it("GH-143 refreshSession: an answer older than an expiry leaves the session ended and the draft locked", async () => {
+    setSession(stored);
+    const draft = saveDraft(emptyDraft());
+    const { auth } = setup(() => {
+      expireSession();
+      return json(200, me({}));
+    });
+    expect(await auth.refreshSession()).toBeNull();
+    expect(getSession()).toBeNull();
+    expect(isDraftLocked(draft.idempotencyKey)).toBe(true);
   });
 
   it("refreshSession: a cut keeps the copy (nothing is known)", async () => {

@@ -9,7 +9,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { orderAccountPort } from "@/lib/data";
 import { getQuote } from "@/lib/data/pricing";
-import { canPayOnAccount, getSession } from "@/lib/data/session";
+import { canPayOnAccount, getSession, whoAsked } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import {
@@ -267,9 +267,11 @@ function Review({
       busyRef.current = true; // before the await: a second click sends nothing
       setBusy(true);
       setProblem(null);
+      const left = whoAsked();
       const state = await orderAccountPort().phoneState(draft.sender.phone);
       busyRef.current = false;
       setBusy(false);
+      if (left()) return;
       if (state === "signedOut") return goToSignIn();
       if (state === "unavailable") return setProblem({ kind: "unavailable" });
       if (state === "needsCode") return goTo("code");

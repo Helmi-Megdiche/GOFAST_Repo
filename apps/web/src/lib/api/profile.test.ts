@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { setClock } from "../order/clock";
 import { useMemoryStorage } from "../storage";
-import { getSession, setSession, type Session } from "../data/session";
+import { getSession, setSession, signOut, type Session } from "../data/session";
 import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
 import { apiReadyDraft } from "../order/test-draft";
 import { readJson } from "../storage";
-import { AuthRequiredError, NetworkError, ServerError } from "./errors";
+import { AuthRequiredError, NetworkError, PersonLeftError, ServerError } from "./errors";
 import { createApiClient } from "./client";
 import { createApiProfile } from "./profile";
 
@@ -301,6 +301,18 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     );
     return { profile, seen };
   }
+  it("GH-143: signed out before the answer: nobody is asked for, the next guest's draft stays", async () => {
+    let next: unknown = null;
+    const { profile, seen } = closing(() => {
+      signOut();
+      next = saveDraft(apiReadyDraft(T0), T0);
+      return json(409, err("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]));
+    });
+    await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(PersonLeftError);
+    expect(seen).toHaveLength(1);
+    expect(loadDraft(T0)).toEqual(next);
+  });
+
   const keptEverything = () => {
     expect(getSession()).toEqual(OWNER);
     expect(loadDraft(T0)).not.toBeNull();

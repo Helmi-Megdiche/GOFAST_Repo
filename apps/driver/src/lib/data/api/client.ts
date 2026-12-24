@@ -3,6 +3,7 @@ import type { paths } from "@fastgo/contract";
 import { readStoredLocale } from "../../locale";
 import { serverClock } from "../../server-clock";
 import { NetworkError } from "./errors";
+import { whoAsked } from "./session-turn";
 
 export type ApiClientOptions = {
   /** Defaults to the global fetch. Tests pass a fake. */
@@ -35,6 +36,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const send = options.fetch ?? ((request: Request) => fetch(request));
 
   const guarded = async (input: Request): Promise<Response> => {
+    const left = whoAsked();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     // The timer must cover the body too: a connection that stalls after the headers is cut like any other. Racing the abort keeps this
@@ -49,9 +51,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const response = await Promise.race([send(request), cut]);
       const date = response.headers.get("date");
       if (date !== null) onServerTime(date);
-      if (response.status === 401 && !isSignInAttempt(input)) onUnauthorized?.();
+      if (left()) throw new NetworkError();
+      const ends = response.status === 401 && !isSignInAttempt(input);
+      if (ends) onUnauthorized?.();
       // Read the whole body now, while the timer runs; any failure here is a lost answer (RV-35).
       const body = await Promise.race([response.arrayBuffer(), cut]);
+      // This request's own 401 may have just ended the turn: its answer is still for its caller.
+      if (!ends && left()) throw new NetworkError();
       const empty = response.status === 204 || response.status === 205 || response.status === 304;
       return new Response(empty ? null : body, {
         status: response.status,

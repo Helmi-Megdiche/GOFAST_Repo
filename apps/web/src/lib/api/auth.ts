@@ -72,8 +72,9 @@ export function createApiAuth(
     const asked = sessionEpoch();
     try {
       const { data, response } = await client.GET("/v1/me");
-      // An answer about somebody who signed out since, never put back over who is here now.
-      if (sessionEpoch() !== asked) return getSession();
+      // Older than an expiry (the client lets it through, the person has not left): it must not bring
+      // the session back, nor unlock the draft.
+      if (response.status === 200 && sessionEpoch() !== asked) return getSession();
       if (response.status === 200 && data) {
         const session = toSession(data);
         if (!session) {

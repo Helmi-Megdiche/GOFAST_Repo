@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearSessionCopy, hasSessionCopy, setSession, type Session } from "../data/session";
+import {
+  clearSessionCopy,
+  expireSession,
+  hasSessionCopy,
+  setSession,
+  type Session,
+} from "../data/session";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
 import { clearDraft, editDraft, emptyDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
@@ -438,6 +444,21 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
       expect(placedHere("FG-5A1C-0158")).toBe(false);
     },
   );
+
+  it("GH-143: the session expired and another order was started here during the send: told to do nothing", async () => {
+    const draft = saved();
+    setSession(session("acc-1"));
+    account = me("acc-1");
+    let next: OrderDraft | null = null;
+    answer = () => {
+      expireSession();
+      clearDraft();
+      next = saveDraft(emptyDraft(T0), T0);
+      return json(201, { tracking_number: CODE });
+    };
+    expect(await submitOrder(draft)).toEqual({ status: "left" });
+    expect(loadDraft()).toEqual(next);
+  });
 
   it("a live cookie with no copy is that account: the retry sends the cookie", async () => {
     const draft = await lose(null, "acc-1");

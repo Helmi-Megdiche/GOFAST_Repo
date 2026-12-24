@@ -1,8 +1,8 @@
 import createClient from "openapi-fetch";
 import type { paths } from "@fastgo/contract";
-import { expireSession, hasSessionCopy } from "../data/session";
+import { expireSession, hasSessionCopy, whoAsked } from "../data/session";
 import { usesApi } from "./domains";
-import { NetworkError } from "./errors";
+import { NetworkError, PersonLeftError } from "./errors";
 
 export type ApiClientOptions = {
   /** Defaults to the global fetch. Tests pass a fake. */
@@ -55,7 +55,9 @@ export function apiTransport(): ApiTransport | null {
 /**
  * Typed client on the contract. A cut or a timeout becomes NetworkError (the "lost answer" path),
  * before or after the headers: the body is read whole inside the guard, so the timeout covers it too.
- * No adapter streams a body.
+ * No adapter streams a body. An answer that comes after the person who asked has signed out stops here
+ * (PersonLeftError), so no caller can store it or show it to the next one. Every call to `/v1` goes
+ * through this client (client.door.test.ts).
  */
 export function createApiClient(options: ApiClientOptions = {}) {
   const { locale, cookie, timeoutMs = 10_000 } = options;
@@ -67,6 +69,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const send = options.fetch ?? transport?.fetch ?? ((request: Request) => fetch(request));
 
   const guarded = async (input: Request): Promise<Response> => {
+    const left = whoAsked();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     // A caller's own abort (a search overtaken by the next keystroke) cuts the request too.
@@ -75,16 +78,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
     else input.signal.addEventListener("abort", cut, { once: true });
     try {
       const response = await send(new Request(input, { signal: controller.signal }));
+      // Before the 401 too: an old session's 401 must not end the next person's.
+      if (left()) throw new PersonLeftError();
       // A guest (no copy) has no session to end: their order draft stays (GH-125, CMD-03). A signed-in
       // person's draft is locked to them (GH-143).
       if (response.status === 401 && clearOn401 && !isSignInAttempt(input) && hasSessionCopy())
         expireSession();
       const body = await response.arrayBuffer();
+      if (left()) throw new PersonLeftError();
       const { status, statusText, headers } = response;
       // A 204 or a 304 takes no body at all, not even an empty one.
       return new Response(body.byteLength > 0 ? body : null, { status, statusText, headers });
     } catch {
-      throw new NetworkError();
+      throw left() ? new PersonLeftError() : new NetworkError();
     } finally {
       clearTimeout(timer);
     }

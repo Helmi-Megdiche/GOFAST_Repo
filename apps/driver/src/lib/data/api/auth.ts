@@ -15,6 +15,7 @@ import type {
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
 import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
+import { endTurn } from "./session-turn";
 import { createDriverVault } from "./vault";
 
 type DriverMe = components["schemas"]["DriverMe"];
@@ -79,6 +80,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const listeners = new Set<() => void>();
   const setSession = (next: DriverSession | null) => {
     const changed = next?.driverId !== session?.driverId || (next === null) !== (session === null);
+    if (changed && session !== null) endTurn();
     session = next;
     if (changed) listeners.forEach((listener) => listener());
   };
