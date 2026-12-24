@@ -161,6 +161,12 @@ paths:
     $ref: paths/order-rating.yaml
   /v1/orders/{id}/driver:
     $ref: paths/order-driver.yaml
+  /v1/orders/{id}/chat:
+    $ref: paths/order-chat.yaml
+  /v1/orders/{id}/chat/messages:
+    $ref: paths/order-chat-messages.yaml
+  /v1/orders/{id}/chat/read:
+    $ref: paths/order-chat-read.yaml
   /v1/orders/{id}/proofs:
     $ref: paths/order-proofs.yaml
   /v1/proofs/{id}/image:
@@ -365,6 +371,12 @@ paths:
     $ref: paths/mission-photos.yaml
   /v1/missions/{id}/cash:
     $ref: paths/mission-cash.yaml
+  /v1/missions/{id}/chat:
+    $ref: paths/mission-chat.yaml
+  /v1/missions/{id}/chat/messages:
+    $ref: paths/mission-chat-messages.yaml
+  /v1/missions/{id}/chat/read:
+    $ref: paths/mission-chat-read.yaml
   /v1/parcels:
     $ref: paths/parcels.yaml
   /v1/photos/{id}:
@@ -590,6 +602,11 @@ components:
       $ref: schemas/live.yaml#/LiveDriverMission
     LiveDriverPosition:
       $ref: schemas/live.yaml#/LiveDriverPosition
+    # ESP-07 (XC4): the chat between the customer and the driver.
+    LiveOrderMessage:
+      $ref: schemas/live.yaml#/LiveOrderMessage
+    LiveDriverMessage:
+      $ref: schemas/live.yaml#/LiveDriverMessage
   securitySchemes:
     sessionCookie:
       type: apiKey
