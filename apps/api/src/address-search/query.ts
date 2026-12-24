@@ -54,7 +54,11 @@ function typedPart(text: string): string {
     .split(/[,،;\n]|\s[-–/]\s/u)
     .map(clean)
     .filter(Boolean);
-  const part = parts.find((candidate) => WAY.test(`${candidate} `)) ?? parts[0] ?? "";
+  const part =
+    parts.find((candidate) => WAY.test(`${candidate} `)) ??
+    parts.find((candidate) => clean(candidate.replace(DOOR, ""))) ??
+    parts[0] ??
+    "";
   const at = WAY.exec(`${part} `);
   let main = at ? part.slice(at.index).replace(/^[\s\d]+/u, "") : part;
   main = clean(main.replace(DOOR, "")) || main;
@@ -145,11 +149,21 @@ export function rank<C extends Candidate>(text: string, zones: SearchZone[], lis
     .map(({ candidate }) => candidate);
 }
 
-/** What the field becomes: the place instead of the typed street; the door number, building and directions stay as typed. */
-export function pickedText(typed: string, name: string): string {
+/**
+ * What the field becomes: the place instead of the typed street; the door number, building and directions stay as typed. `elsewhere`:
+ * the names of a délégation the text gives and the place is not in, which go.
+ */
+export function pickedText(typed: string, name: string, elsewhere: string[] = []): string {
   const text = clean(typed);
   const part = typedPart(text);
   const at = part ? text.indexOf(part) : -1;
   if (at < 0) return name;
-  return clean(`${text.slice(0, at)}${name}${text.slice(at + part.length)}`);
+  // "12 bourguiba": the door number of a text without "rue", unless it is the place's own ("14 janvier").
+  const number = /^\d{1,4}(?=\s+\p{L})/u.exec(part)?.[0];
+  const door = number && !fold(name).split(" ").includes(number) ? `${number} ` : "";
+  let rest = text.slice(at + part.length);
+  const gone = new Set(elsewhere.map(fold));
+  if (gone.size)
+    rest = rest.replace(/[,،]([^,،]*)/gu, (all, one: string) => (gone.has(fold(one)) ? "" : all));
+  return clean(`${text.slice(0, at)}${door}${name}${rest}`);
 }

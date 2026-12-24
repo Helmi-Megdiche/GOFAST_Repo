@@ -75,7 +75,17 @@ describe("CMD-02: what the field becomes", () => {
     ["rue X (face à la poste)", "Rue Y", "Rue Y (face à la poste)"],
     ["شارع باريس 40", "شارع باريس", "شارع باريس 40"],
     ["menzah 6", "El Menzah 6", "El Menzah 6"],
+    ["12 bourguiba", "Avenue Habib Bourguiba", "12 Avenue Habib Bourguiba"],
+    ["14 janvier", "Avenue du 14 Janvier", "Avenue du 14 Janvier"],
+    ["Appt 4, El Menzah 6", "El Menzah 6", "Appt 4, El Menzah 6"],
   ])("CMD-02: %s", (typed, name, text) => {
     expect(pickedText(typed, name)).toBe(text);
+  });
+
+  it("drops a typed délégation the place is not in", () => {
+    const typed = "12 rue de mars, La Marsa, 3e étage";
+    expect(pickedText(typed, "Rue de Marseille", ["La Marsa", "المرسى"])).toBe(
+      "12 Rue de Marseille, 3e étage",
+    );
   });
 });

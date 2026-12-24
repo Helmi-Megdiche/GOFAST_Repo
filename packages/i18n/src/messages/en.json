@@ -5926,6 +5926,69 @@
           "delivery": "delivery zone",
           "customer": "customer"
         }
+      },
+      "links": "Available reports",
+      "drivers": {
+        "title": "Drivers",
+        "subtitle": "Missions, success, on-time deliveries and claims by driver",
+        "note": "Missions: pickups and deliveries finished with a result. On time: handed over at or before the promised time. A delivery that failed, wholly or in part, is in neither \"On time\" nor \"Late\". A claim is about the order: it does not prove the driver was at fault. There are no driver ratings yet.",
+        "empty": "No mission in this period.",
+        "tiles": {
+          "missions": "Missions",
+          "success": "Success rate",
+          "successDetail": "Succeeded: <succeeded></succeeded> of <total></total>",
+          "onTime": "On-time deliveries",
+          "onTimeDetail": "On time: <onTime></onTime> of <total></total> with a promised time",
+          "late": "Late deliveries",
+          "claimed": "Deliveries with a claim",
+          "claimedDetail": "{count, plural, one {of <total></total> delivery} other {of <total></total> deliveries}}"
+        },
+        "cards": {
+          "driver": "By driver"
+        },
+        "columns": {
+          "driver": "Driver",
+          "missions": "Missions",
+          "succeeded": "Succeeded",
+          "onTime": "On time",
+          "late": "Late",
+          "claimed": "Deliveries with a claim"
+        },
+        "csv": {
+          "successRate": "Success rate",
+          "timed": "Deliveries with a promised time",
+          "onTimeRate": "On-time rate",
+          "group": "driver",
+          "deliveries": "Deliveries"
+        }
+      },
+      "delays": {
+        "title": "Delays",
+        "subtitle": "Promised times kept, by offer and delivery zone",
+        "note": "An order counts on the day its promised time ends. An order not delivered yet is already past its promised time; an order whose time has not come is not counted. Express and Standard orders not picked up yet have no promised time. Canceled, returned and lost orders are not counted here.",
+        "empty": "No order due in this period.",
+        "tiles": {
+          "orders": "Orders due",
+          "onTime": "On time",
+          "onTimeDetail": "On time: <onTime></onTime> of <total></total>",
+          "late": "Delivered late",
+          "awaited": "Not delivered yet"
+        },
+        "cards": {
+          "service": "By offer",
+          "zone": "By delivery zone"
+        },
+        "columns": {
+          "service": "Offer",
+          "zone": "Zone",
+          "orders": "Orders",
+          "onTime": "On time",
+          "late": "Delivered late",
+          "awaited": "Not delivered yet"
+        },
+        "csv": {
+          "onTimeRate": "On-time rate"
+        }
       }
     },
     "parcels": {

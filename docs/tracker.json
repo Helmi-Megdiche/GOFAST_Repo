@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "One report and CSV export"
+   "name": "Reports on orders, drivers and delays, with CSV export"
   },
   "LIV-01": {
    "state": "partial",
@@ -1219,6 +1219,13 @@
    "title": "Accounting journals and general ledger, worked out from invoices, payments, driver cash and COD payouts",
    "state": "done",
    "prs": [534]
+  },
+  {
+   "id": "XB3",
+   "group": "borest",
+   "title": "Reports on drivers and on delays, each with its CSV",
+   "state": "done",
+   "prs": [538]
   },
   {
    "id": "RA13",

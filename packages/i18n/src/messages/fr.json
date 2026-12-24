@@ -5926,6 +5926,69 @@
           "delivery": "zone de livraison",
           "customer": "client"
         }
+      },
+      "links": "Rapports disponibles",
+      "drivers": {
+        "title": "Livreurs",
+        "subtitle": "Courses, réussite, livraisons à l'heure et réclamations par livreur",
+        "note": "Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Les livreurs ne sont pas encore notés.",
+        "empty": "Aucune course sur cette période.",
+        "tiles": {
+          "missions": "Courses",
+          "success": "Réussite",
+          "successDetail": "Réussies : <succeeded></succeeded> sur <total></total>",
+          "onTime": "Livraisons à l'heure",
+          "onTimeDetail": "À l'heure : <onTime></onTime> sur <total></total> avec une heure promise",
+          "late": "Livraisons en retard",
+          "claimed": "Livraisons avec réclamation",
+          "claimedDetail": "{count, plural, one {sur <total></total> livraison} other {sur <total></total> livraisons}}"
+        },
+        "cards": {
+          "driver": "Par livreur"
+        },
+        "columns": {
+          "driver": "Livreur",
+          "missions": "Courses",
+          "succeeded": "Réussies",
+          "onTime": "À l'heure",
+          "late": "En retard",
+          "claimed": "Livraisons avec réclamation"
+        },
+        "csv": {
+          "successRate": "Réussite",
+          "timed": "Livraisons avec heure promise",
+          "onTimeRate": "Ponctualité",
+          "group": "livreur",
+          "deliveries": "Livraisons"
+        }
+      },
+      "delays": {
+        "title": "Délais",
+        "subtitle": "Respect de l'heure promise par offre et par zone de livraison",
+        "note": "Une commande compte le jour où son heure promise arrive à échéance. Une commande pas encore livrée a déjà dépassé son heure promise ; une commande dont l'heure n'est pas encore arrivée n'est pas comptée. Les commandes Express et Standard pas encore collectées n'ont pas d'heure promise. Les commandes annulées, retournées et perdues ne sont pas comptées ici.",
+        "empty": "Aucune commande attendue sur cette période.",
+        "tiles": {
+          "orders": "Commandes attendues",
+          "onTime": "À l'heure",
+          "onTimeDetail": "À l'heure : <onTime></onTime> sur <total></total>",
+          "late": "Livrées en retard",
+          "awaited": "Pas encore livrées"
+        },
+        "cards": {
+          "service": "Par offre",
+          "zone": "Par zone de livraison"
+        },
+        "columns": {
+          "service": "Offre",
+          "zone": "Zone",
+          "orders": "Commandes",
+          "onTime": "À l'heure",
+          "late": "Livrées en retard",
+          "awaited": "Pas encore livrées"
+        },
+        "csv": {
+          "onTimeRate": "Ponctualité"
+        }
       }
     },
     "parcels": {

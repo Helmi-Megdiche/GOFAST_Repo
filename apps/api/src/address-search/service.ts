@@ -6,7 +6,15 @@ import type { RateLimiter } from "../auth/rate-limit.ts";
 import { ApiError } from "../http/errors.ts";
 import { PRICING_LIMITS } from "../pricing/pricing.service.ts";
 import { askPhoton, PhotonError, type PhotonPlace } from "./photon.ts";
-import { asks, type Candidate, isArabic, pickedText, rank, type SearchZone } from "./query.ts";
+import {
+  asks,
+  type Candidate,
+  isArabic,
+  namedZone,
+  pickedText,
+  rank,
+  type SearchZone,
+} from "./query.ts";
 
 // CMD-02 (#163): POST /v1/address-searches. A help, never a condition of an order: a search server that is off or slow is `available: false`.
 
@@ -102,6 +110,7 @@ export class AddressSearchService {
       const ids = await this.d.port.zonesAt(all.map(({ x, y }) => ({ x, y })));
       all.forEach((candidate, i) => (candidate.zoneId = ids[i] ?? null));
     }
+    const named = namedZone(text, zones);
     const best: Found[] = [];
     for (const c of rank(text, zones, found)) {
       if (!c.name || best.some((o) => o.name === c.name && km(o, c) < 0.4)) continue;
@@ -113,7 +122,7 @@ export class AddressSearchService {
       suggestions: best.map((c) => ({
         name: c.name,
         area: areaOf(c.place, c.name),
-        text: pickedText(text, c.name),
+        text: pickedText(text, c.name, named && named.id !== c.zoneId ? named.names : []),
         pin: { x: c.x, y: c.y },
         zone_id: c.zoneId,
       })),

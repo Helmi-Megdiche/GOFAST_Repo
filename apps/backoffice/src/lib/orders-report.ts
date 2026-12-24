@@ -1,46 +1,18 @@
 import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
-import { failureOf, type Failure } from "./answers";
 import type { ApiClient } from "./api";
-import type { PeriodFault } from "./period";
+import { readReport, type ReportAnswer } from "./report";
 
 // BO-17 (A29, T31): the orders report. The API sends counts; the lines and their shares are worked out here, once, for the screen and the CSV.
 
 export type OrdersReport = components["schemas"]["OrdersReport"];
-export type OrdersReportAnswer =
-  { status: "ok"; report: OrdersReport } | { status: "period"; fault: PeriodFault } | Failure;
-
-type ErrorBody = { error?: { fields?: { name?: string; reason?: string }[] } };
+export type OrdersReportAnswer = ReportAnswer<OrdersReport>;
 
 /** GET /v1/reports/orders. */
-export async function fetchOrdersReport(
-  client: ApiClient,
-  from: string,
-  to: string,
-): Promise<OrdersReportAnswer> {
-  try {
-    const { data, error, response } = await client.GET("/v1/reports/orders", {
-      params: { query: { from, to } },
-    });
-    if (response.ok && data) return { status: "ok", report: data };
-    if (response.status === 400) {
-      const refused = (error as ErrorBody | undefined)?.error?.fields?.[0];
-      if (refused?.name === "from" || refused?.name === "to") {
-        const onTo = refused.name === "to";
-        const problem =
-          onTo && refused.reason === "tooLong"
-            ? "tooLong"
-            : onTo && refused.reason === "invalid"
-              ? "order"
-              : "badDate";
-        return { status: "period", fault: { field: refused.name, problem } };
-      }
-    }
-    return { status: failureOf(response.status) };
-  } catch {
-    return { status: "unavailable" };
-  }
-}
+export const fetchOrdersReport = (client: ApiClient, from: string, to: string) =>
+  readReport<OrdersReport>(() =>
+    client.GET("/v1/reports/orders", { params: { query: { from, to } } }),
+  );
 
 type Status = OrdersReport["by_status"][number]["status"];
 type Service = OrdersReport["by_service"][number]["service"];
@@ -82,7 +54,11 @@ export function shareOf(count: number, total: number, locale: Locale): string | 
   }).format(count / total);
 }
 
-const zoneName = (zone: Zone, locale: Locale): string | null =>
+/** The name of a report's zone in the language of the screen, else in French. Null when no zone is recorded. */
+export const zoneName = (
+  zone: Pick<Zone, "name" | "name_ar" | "name_en">,
+  locale: Locale,
+): string | null =>
   (locale === "ar" ? zone.name_ar : locale === "en" ? zone.name_en : null) ?? zone.name;
 
 export type ReportRows = {
