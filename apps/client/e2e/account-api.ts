@@ -36,8 +36,8 @@ export const ticket = (over: Partial<Ticket> = {}): Ticket => ({
   ...over,
 });
 
-/** The contract's invoice; `credit_notes` comes with the invoices lane (XC13 task A). */
-export const invoice = () => ({
+/** Paid, then partly credited. */
+export const invoice = (): components["schemas"]["InvoiceSummary"] => ({
   id: INVOICE_ID,
   number: INVOICE,
   issued_at: "2026-10-28T09:00:00Z",
@@ -58,7 +58,7 @@ export const invoice = () => ({
   ],
 });
 
-const invoiceDetail = () => ({
+const invoiceDetail = (): components["schemas"]["InvoiceDetail"] => ({
   ...invoice(),
   buyer: { name: "Amel B.", address: "12 rue de Rome", tax_number: null },
   lines: [
@@ -176,6 +176,12 @@ export async function accountApi(page: Page, locale: Locale = "fr") {
     },
     "GET /v1/invoices": () => ({ status: 200, body: { items: [invoice()], next_cursor: null } }),
     [`GET /v1/invoices/${INVOICE_ID}`]: () => ({ status: 200, body: invoiceDetail() }),
+    "GET /v1/me/balance": () => ({
+      status: 200,
+      body: { return_balance_millimes: 0, amount_due_millimes: 0 },
+    }),
+    [`GET /v1/invoices/${INVOICE_ID}/pdf`]: () => ({ status: 200, body: "invoice" }),
+    [`GET /v1/invoices/${INVOICE_ID}/receipt`]: () => ({ status: 409 }),
     "GET /v1/captcha-challenges": () => ({ status: 200, body: challenge() }),
     "POST /v1/contact-requests": () => ({
       status: 201,

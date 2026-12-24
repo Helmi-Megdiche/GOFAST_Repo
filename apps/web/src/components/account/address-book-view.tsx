@@ -247,7 +247,7 @@ function Book({
           </div>
         ) : null}
         {form ? (
-          <div className="px-4 pb-4">{form}</div>
+          <div className="p-4">{form}</div>
         ) : (
           <>
             <RowSection id="addresses-title" title={t("addresses.title")}>

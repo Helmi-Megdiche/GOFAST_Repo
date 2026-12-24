@@ -1,12 +1,10 @@
 import { useParams } from "react-router";
 import { useTranslations } from "use-intl";
-import { preparePhoto } from "@fastgo/native/photo";
 import { AppFrameProvider } from "@/components/account/app-frame";
 import { ClaimDetailView } from "@/components/account/claim-detail";
 import { ClaimNew } from "@/components/account/claim-new";
 import { Page, PADDED } from "~/components/page";
-
-const FRAME = { preparePhoto };
+import { FRAME } from "~/lib/frame";
 
 /** C07 in the app: the website's claim form. */
 export function ClaimNewScreen() {

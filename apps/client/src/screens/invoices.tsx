@@ -1,6 +1,7 @@
 import { useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Card, Icon, Ltr } from "@fastgo/ui";
+import { AppFrameProvider } from "@/components/account/app-frame";
 import { InvoiceDetailView } from "@/components/account/invoice-detail";
 import { InvoiceStatusBadge } from "@/components/account/invoices-list";
 import { useLoader } from "@/components/account/use-loader";
@@ -10,6 +11,7 @@ import { invoicesPort } from "@/lib/data";
 import { useSession } from "@/lib/data/use-session";
 import { Heading } from "~/components/heading";
 import { Page, PADDED } from "~/components/page";
+import { FRAME } from "~/lib/frame";
 
 /** AC17, a tab: signed out it offers the sign-in, as the account tab does. */
 export function InvoicesScreen() {
@@ -127,7 +129,9 @@ export function InvoiceScreen() {
   const { number = "" } = useParams();
   return (
     <Page title={t("invoices")} className={`${PADDED} [&_h2+span]:self-start`}>
-      <InvoiceDetailView key={number} number={number} hideBackLink />
+      <AppFrameProvider value={FRAME}>
+        <InvoiceDetailView key={number} number={number} hideBackLink />
+      </AppFrameProvider>
     </Page>
   );
 }

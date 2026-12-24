@@ -5,6 +5,7 @@ import {
   CREDIT_NOTE,
   endSession,
   INVOICE,
+  INVOICE_ID,
   ORDER_CODE,
   openSignedIn,
   picture,
@@ -25,7 +26,6 @@ function held(answer: Answer) {
   return { release: () => release(), answer: () => wait.then(() => answer) };
 }
 
-// Invoices on the API come with the invoices lane (XC13 task A): these three pass once it is in.
 test("APP-06 ESP-05: the invoices tab lists what is due, an invoice and a credit note", async ({
   page,
 }) => {
@@ -53,6 +53,38 @@ test("APP-06 ESP-05: one invoice, with one back arrow, and its credit note", asy
     .getByRole("link", { name: new RegExp(CREDIT_NOTE) })
     .click();
   await expect(main(page)).toContainText(money(-2_000));
+});
+
+test("APP-06 ESP-05: the PDF of an invoice is fetched with the token, and a refused receipt says so", async ({
+  page,
+}) => {
+  const api = await accountApi(page);
+  await openSignedIn(page, `/compte/factures/${INVOICE}`);
+  const saved = page.waitForEvent("download");
+  await button(page, t.invoices.detail.downloadInvoice).click();
+  expect((await saved).suggestedFilename()).toBe(`${INVOICE}.pdf`);
+  const [asked] = api.sent(`GET /v1/invoices/${INVOICE_ID}/pdf`);
+  expect(asked?.authorization).toMatch(/^Bearer tok-/);
+  expect(asked?.query.get("lang")).toBe("fr");
+  await button(page, t.invoices.detail.downloadReceipt).click();
+  await expect(page.getByRole("alert")).toContainText(t.claims.detail.openFailed);
+});
+
+test("APP-06 ESP-05: signed out while a PDF is on its way, no file is saved", async ({ page }) => {
+  const api = await accountApi(page);
+  await openSignedIn(page, `/compte/factures/${INVOICE}`);
+  const pdf = held({ status: 200, body: "invoice" });
+  api.answers[`GET /v1/invoices/${INVOICE_ID}/pdf`] = pdf.answer;
+  let files = 0;
+  page.on("download", () => (files += 1));
+  await button(page, t.invoices.detail.downloadInvoice).click();
+  await expect.poll(() => api.sent(`GET /v1/invoices/${INVOICE_ID}/pdf`).length).toBe(1);
+  await endSession(page);
+  const answered = page.waitForResponse((r) => r.url().includes("/pdf"));
+  pdf.release();
+  await answered;
+  await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
+  expect(files).toBe(0);
 });
 
 test("APP-06 ESP-06: a claim from an invoice is a billing claim", async ({ page }) => {

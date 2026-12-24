@@ -13,7 +13,7 @@ import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
-import { useAppFrame, useStillHere } from "./app-frame";
+import { useAppFrame, useOrderPages, useStillHere } from "./app-frame";
 import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
 import {
   ClaimRules,
@@ -93,6 +93,7 @@ function Found({
   const t = useTranslations("claims.detail");
   const c = useTranslations("claims.category");
   const app = useAppFrame();
+  const orderPages = useOrderPages();
   const { base, claims, merchant } = ORDER_SPACES[space];
   return (
     <div className="flex flex-col gap-6">
@@ -188,12 +189,14 @@ function Found({
                 ]}
               />
             ) : null}
-            <Link
-              href={`${base}/${claim.order.code}`}
-              className="text-sm font-semibold text-orange-dark"
-            >
-              {t("viewOrder")}
-            </Link>
+            {orderPages ? (
+              <Link
+                href={`${base}/${claim.order.code}`}
+                className="text-sm font-semibold text-orange-dark"
+              >
+                {t("viewOrder")}
+              </Link>
+            ) : null}
           </Card>
           <ClaimRules order={claim.order} />
         </div>

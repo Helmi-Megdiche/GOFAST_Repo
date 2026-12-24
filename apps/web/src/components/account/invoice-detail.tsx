@@ -26,6 +26,7 @@ import {
   type InvoiceLineView,
 } from "@/lib/data/invoices";
 import { invoiceLineLabelKey } from "@/lib/data/invoice-model";
+import { useOrderPages } from "./app-frame";
 import { InvoiceStatusBadge } from "./invoices-list";
 import { useLoader } from "./use-loader";
 
@@ -103,6 +104,7 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
   const l = useTranslations("invoices.detail.lines");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
+  const orderPages = useOrderPages();
   const e = useTranslations("invoices");
   const price = useTranslations("order.price.lines");
   const lineLabel = (line: InvoiceLineView): string => {
@@ -165,8 +167,8 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
                 term: t("buyer"),
                 value: (
                   <span className="flex flex-col items-end">
-                    {invoice.buyer.name}
-                    {invoice.buyer.address ? <span>{invoice.buyer.address}</span> : null}
+                    <bdi>{invoice.buyer.name}</bdi>
+                    {invoice.buyer.address ? <bdi>{invoice.buyer.address}</bdi> : null}
                     {invoice.buyer.taxNumber ? (
                       <span>
                         {t.rich("buyerTaxId", { num: () => <Ltr>{invoice.buyer.taxNumber}</Ltr> })}
@@ -179,15 +181,21 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
                 term: t("orders"),
                 value: (
                   <span className="flex flex-col items-end">
-                    {invoice.orderCodes.map((code) => (
-                      <Link
-                        key={code}
-                        href={`/compte/commandes/${code}`}
-                        className="text-orange-dark"
-                      >
-                        <Ltr mono>{code}</Ltr>
-                      </Link>
-                    ))}
+                    {invoice.orderCodes.map((code) =>
+                      orderPages ? (
+                        <Link
+                          key={code}
+                          href={`/compte/commandes/${code}`}
+                          className="text-orange-dark"
+                        >
+                          <Ltr mono>{code}</Ltr>
+                        </Link>
+                      ) : (
+                        <Ltr key={code} mono>
+                          {code}
+                        </Ltr>
+                      ),
+                    )}
                   </span>
                 ),
               },
