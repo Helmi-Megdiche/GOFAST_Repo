@@ -268,9 +268,9 @@
    "name": "Cash of the day, ceiling, handover"
   },
   "LIV-10": {
-   "state": "partial",
+   "state": "done",
    "name": "Offline queue",
-   "note": "Proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6). Left: arrival, pickup and failed pickup without network"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). Left: the mission list after a restart without network, and the try on a real phone"
   },
   "FIN-01": {
    "state": "done",
@@ -1387,6 +1387,13 @@
    "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",
    "state": "done",
    "prs": [482, 486]
+  },
+  {
+   "id": "QC1",
+   "group": "borest",
+   "title": "Driver app: arrival, pickup and failed pickup without network are kept and sent later",
+   "state": "done",
+   "prs": [581]
   },
   {
    "id": "RA17",
