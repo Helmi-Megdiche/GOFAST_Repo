@@ -9880,6 +9880,15 @@
       "stepOf": "{n} sur {total}",
       "when": "Quand ?",
       "done": "C'est enregistré."
+    },
+    "notifications": {
+      "confirmed": "Commande confirmée",
+      "pickedUp": "Colis pris en charge",
+      "inTransit": "Votre colis est en route",
+      "pickupFailed": "Collecte ratée",
+      "returned": "Colis rendu",
+      "canceled": "Commande annulée",
+      "empty": "Aucune nouvelle de vos commandes pour le moment."
     }
   }
 }

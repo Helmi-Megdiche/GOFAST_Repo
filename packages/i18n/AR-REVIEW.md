@@ -5381,6 +5381,13 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.home.signedOut` | سجّل الدخول للوصول إلى حسابك في GOFAST. | Connectez-vous pour retrouver votre compte GOFAST. | [ ] |
 | `clientApp.home.where` | إلى أين يذهب طردك؟ | Où part votre colis ? | [ ] |
 | `clientApp.language.intro` | ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة. | Les écrans et les SMS de GOFAST utiliseront cette langue. | [ ] |
+| `clientApp.notifications.canceled` | تم إلغاء الطلب | Commande annulée | [ ] |
+| `clientApp.notifications.confirmed` | تم تأكيد الطلب | Commande confirmée | [ ] |
+| `clientApp.notifications.empty` | لا جديد حول طلباتكم حالياً. | Aucune nouvelle de vos commandes pour le moment. | [ ] |
+| `clientApp.notifications.inTransit` | طردكم في الطريق | Votre colis est en route | [ ] |
+| `clientApp.notifications.pickedUp` | تم استلام الطرد | Colis pris en charge | [ ] |
+| `clientApp.notifications.pickupFailed` | لم يتم الاستلام | Collecte ratée | [ ] |
+| `clientApp.notifications.returned` | تم إرجاع الطرد | Colis rendu | [ ] |
 | `clientApp.order.done` | تمّ تسجيل طلبك. | C'est enregistré. | [ ] |
 | `clientApp.order.stepOf` | {n} من {total} | {n} sur {total} | [ ] |
 | `clientApp.order.when` | متى؟ | Quand ? | [ ] |

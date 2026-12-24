@@ -36,7 +36,18 @@ export function HomeScreen() {
         key={locale}
         className="flex flex-col gap-4 bg-inverse px-4 pt-[calc(1rem+var(--inset-top))] pb-14 text-on-inverse"
       >
-        <Logo variant="on-dark" alt={words("driverApp.logoAlt")} className="h-9 self-start" />
+        <div className="flex items-center justify-between">
+          <Logo variant="on-dark" alt={words("driverApp.logoAlt")} className="h-9" />
+          {session ? (
+            <Link
+              href="/compte/notifications"
+              aria-label={words("push.metaTitle")}
+              className="-me-2 flex size-12 items-center justify-center text-on-inverse"
+            >
+              <Icon name="bell" size="lg" />
+            </Link>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-1">
           <Heading className="font-display text-2xl font-bold">
             {first ? t("greetingName", { name: first }) : t("greeting")}

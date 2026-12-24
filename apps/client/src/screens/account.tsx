@@ -32,7 +32,7 @@ function RowBody({
   );
 }
 
-/** AC19. The rows of later slices (addresses, notifications, help) are not shown. */
+/** AC19. The rows of later slices (addresses, help) are not shown. */
 export function AccountScreen() {
   const t = useTranslations();
   const locale = useLocale();
@@ -62,6 +62,13 @@ export function AccountScreen() {
         </div>
       )}
       <ul className="mt-2 flex flex-col bg-surface">
+        {session ? (
+          <li>
+            <Link href="/compte/notifications" className={ROW}>
+              <RowBody icon="bell" title={t("push.metaTitle")} />
+            </Link>
+          </li>
+        ) : null}
         <li>
           <Link href="/compte/apparence" className={ROW}>
             <RowBody icon="bolt" title={t("theme.title")} detail={t(`theme.${choice}`)} />

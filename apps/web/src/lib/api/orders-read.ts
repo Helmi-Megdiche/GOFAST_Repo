@@ -1,3 +1,4 @@
+import { NEWS_ORDERS, newsOf } from "../data/news";
 import { exceedsWeightTolerance, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
@@ -293,6 +294,7 @@ function detailOf(
 type OrdersRead = Pick<
   OrdersPort,
   | "listOrders"
+  | "listNews"
   | "getConfirmation"
   | "getOrderDetail"
   | "getOrderDriver"
@@ -442,6 +444,31 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         pageSize: options?.pageSize,
         found: other && rowOf(other),
       });
+    },
+
+    async listNews() {
+      const { data, error, response } = await client.GET("/v1/orders", {
+        params: { query: { limit: NEWS_ORDERS } },
+      });
+      if (!response.ok || !data) fail(response.status, error);
+      const reads = await Promise.allSettled(
+        data.items.slice(0, NEWS_ORDERS).map(async (order) => ({
+          code: order.tracking_number,
+          history: (await readHistory(client, order.tracking_number)).history.map((e) => ({
+            status: e.status,
+            atUtc: e.at,
+          })),
+        })),
+      );
+      const failed = reads.filter((r) => r.status === "rejected");
+      const signedOut = failed.find((r) => r.reason instanceof AuthRequiredError);
+      // one order's history may fail; all of them is an error to retry
+      if (signedOut || (failed.length > 0 && failed.length === reads.length))
+        throw (signedOut ?? failed[0]!).reason;
+      return newsOf(
+        reads.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
+        Date.now(),
+      );
     },
 
     async getConfirmation(_session, code) {

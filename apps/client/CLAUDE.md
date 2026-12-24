@@ -28,7 +28,14 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - Live channel (APP-05): `lib/live.ts` sets the transport's `live` (API origin, token in the subprotocols); the website's `connectAccountLive` uses it.
 
 ## Screens
-AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
+AC01 to AC11 (base, home, order in five screens, confirmation), AC16 (notifications), AC19, AC22, AC23, legal documents, not found.
+
+## Notifications (APP-04, `compte/notifications`)
+- Off until both sides have their settings: `google-services.json` of the Firebase app `tn.gofast.client` in `android/app/` (git-ignored; without it the build works and the screen says unavailable), and `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` on the server (`infra/servers/README.md`).
+- `lib/push.ts`, `PushPlugin.java`, `PushService.java`. The server sends data only; the service shows it while the person has them on. Every end of a session turns them off (`endingPush` in `lib/app-session.ts`), and the next person turns them on again.
+- The token is the Firebase installation id (`register()`/`onRegistered`, `firebase_messaging_installation_id_enabled`), not the deprecated registration token.
+- The list under the switch is built from the 8 newest orders and their public history (`listNews`, limits PROVISIONAL). No invoice line and no unread mark: not in our data.
+- Unproven: no Firebase project exists, so the Java was never compiled or run on a phone here, and no message went through Google. To check on a device: the first and the second `register()` answer with `onRegistered`, `unregister()` calls `onUnregistered`, a tap on a notification with the app closed and open.
 
 ## Ordering (XC11, APP-02, APP-03)
 - `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.

@@ -18,6 +18,7 @@ import {
   delegation,
   field,
   main,
+  newsApi,
   next,
   office,
   onStep,
@@ -269,6 +270,24 @@ export const SCREENS: {
       await signedIn(page, code);
       await page.goto(`/${code}/commander`);
       await expect(main(page)).toContainText(text(code).order.suspended.text);
+    },
+  },
+  {
+    name: "notifications",
+    async open(page, { code }) {
+      await newsApi(page, code, ["confirmed", "in_transit", "delivered", "pickup_failed"]);
+      await signedIn(page, code);
+      await page.goto(`/${code}/compte/notifications`);
+      await expect(main(page).getByRole("listitem")).toHaveCount(4);
+    },
+  },
+  {
+    name: "notifications-empty",
+    async open(page, { code }) {
+      await newsApi(page, code, []);
+      await signedIn(page, code);
+      await page.goto(`/${code}/compte/notifications`);
+      await expect(main(page)).toContainText(text(code).clientApp.notifications.empty);
     },
   },
 ];

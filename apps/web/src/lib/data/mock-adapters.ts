@@ -1,3 +1,4 @@
+import { NEWS_ORDERS, newsOf } from "./news";
 import { startMockApplication, submitMockApplication, uploadMockDocument } from "./driver";
 import type { DriverApplicationPort } from "./ports";
 import { mockCompany, mockContract } from "./company";
@@ -34,6 +35,8 @@ import {
   getOrderDetail,
   listOrders,
   listPricesToAnswer,
+  listAccountOrders,
+  orderHistory,
 } from "./account-orders";
 import { cancelOrder } from "./cancel";
 import { listLabelOrders, printLabels } from "./labels";
@@ -104,6 +107,13 @@ export function createMockOrders(): OrdersPort {
     createOrder: (request, key) => createOrder(request, key),
     findOrderByKey,
     listOrders,
+    listNews: async (session) =>
+      newsOf(
+        listAccountOrders(session)
+          .slice(0, NEWS_ORDERS)
+          .map(({ code }) => ({ code, history: orderHistory(code) })),
+        Date.now(),
+      ),
     async getConfirmation(session, code) {
       const confirmation = await getOrderConfirmation(code);
       if (!confirmation) return null;
