@@ -1,8 +1,14 @@
 import type { components } from "@fastgo/contract";
-import { normalizePhone } from "@fastgo/domain";
+import { floorPercent, floorStarsAverage, normalizePhone } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 import { NUMBER_LOCALE } from "./orders-report";
+import {
+  zoneRefusals,
+  type DriverPlanning,
+  type HoursProblems,
+  type WeeklyShift,
+} from "./planning";
 
 // 26c-6 BO-11 DR19 DR20 DR27 R302: the reads and writes of the drivers screens (A12 list, A13 profile), mapped to what a screen does with them.
 // A cut or a timeout on a read is `unavailable` (on a write it is `unsure`); a 401 asks the session to read again; a 403 is the no-access page (reads) or a message (writes).
@@ -61,25 +67,25 @@ export function paperStatus(
   return renewal ? { kind: "ends", days: renewal.days_left } : { kind: state };
 }
 
-/** A part of a total as a whole percentage, rounded DOWN so that 99,6 % never reads as 100 %. Null when there is no total. */
-export const floorPercent = (part: number, total: number): number | null =>
-  total > 0 ? Math.floor((part * 100) / total) : null;
+export { floorPercent };
 
 export const formatPercent = (percent: number, locale: Locale): string =>
   new Intl.NumberFormat(NUMBER_LOCALE[locale], { style: "percent" }).format(percent / 100);
 
-/** ESP-07: the average note with one decimal, rounded down like the rates, worked in integers. Null when nobody rated. */
+/** ESP-07: the average note with one decimal, rounded down like the rates. Null when nobody rated. */
 export const formatStarsAverage = (
   starsTotal: number,
   ratings: number,
   locale: Locale,
-): string | null =>
-  ratings > 0
-    ? new Intl.NumberFormat(NUMBER_LOCALE[locale], {
+): string | null => {
+  const average = floorStarsAverage(starsTotal, ratings);
+  return average === null
+    ? null
+    : new Intl.NumberFormat(NUMBER_LOCALE[locale], {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
-      }).format(Math.floor((starsTotal * 10) / ratings) / 10)
-    : null;
+      }).format(average);
+};
 
 /** How full the meter of a ceiling is, 0 to 100 (R701). */
 export const meterPercent = (held: number, ceiling: number): number =>
@@ -208,6 +214,42 @@ export const fetchDriverRatings = (client: ApiClient, id: string) =>
   readOwn<DriverRatings>(() =>
     client.GET("/v1/drivers/{id}/ratings", { params: { path: { id } } }),
   );
+
+/** GET /v1/drivers/{id}/planning (DR19, LIV-11): the weekly hours and the next 14 days. */
+export const fetchDriverPlanning = (client: ApiClient, id: string) =>
+  readOwn<DriverPlanning>(() =>
+    client.GET("/v1/drivers/{id}/planning", { params: { path: { id } } }),
+  );
+
+export type WeeklyHoursAnswer =
+  | { status: "ok"; planning: DriverPlanning }
+  | { status: "unauthorized" | "forbidden" | "notFound" | "busy" | "unavailable" | "unsure" }
+  /** `days` is empty when the refusal names no weekday: the dialog says it for the whole form. */
+  | { status: "refused"; days: HoursProblems };
+
+/** PUT /v1/drivers/{id}/weekly-hours (LIV-11): the whole week. Replay by state: no key, the same week can be sent again. */
+export async function setWeeklyHours(
+  client: ApiClient,
+  id: string,
+  shifts: WeeklyShift[],
+): Promise<WeeklyHoursAnswer> {
+  try {
+    const { data, error, response } = await client.PUT("/v1/drivers/{id}/weekly-hours", {
+      params: { path: { id } },
+      body: { shifts },
+    });
+    if (response.ok && data) return { status: "ok", planning: data };
+    if (response.status === 400 || response.status === 422) {
+      const fields = (error as ErrorBody)?.error?.fields ?? [];
+      return { status: "refused", days: zoneRefusals(fields, shifts) };
+    }
+    if (response.status === 404) return { status: "notFound" };
+    if (response.status === 409 && isBusy(error)) return { status: "busy" };
+    return { status: writeFailure(response.status) };
+  } catch {
+    return { status: "unsure" };
+  }
+}
 
 export type AllDriversAnswer = { status: "ok"; drivers: DriverItem[] } | Failure;
 

@@ -38,6 +38,15 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
       [`Authorization: Bearer ${c.driverBearer}`],
     );
   });
+  // LIV-11: the driver's own history and planning. A month or a day made by Schemathesis is out of range (400 or 422, documented), so
+  // `positive_data_acceptance` is off; the 200 answers with rows are in driver-activity.int.test.ts.
+  it("LIV-11 finds no difference on the driver's history and planning, signed in with the bearer", async () => {
+    await schemathesis(
+      ["getDriverHistory", "getDriverHistoryDay", "getDriverPlanning", "setDriverUnavailableDays"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${c.driverBearer}`],
+    );
+  });
   // GH-205 DA3: the mission routes with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's); the
   // seeded driver has a live offer and an accepted leg, so the list answers 200 with rows. Accept, refuse and event answer the
   // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off; `ignored_auth` as above.
@@ -91,6 +100,9 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
         "getDriver",
         "getDriverPerformance",
         "getDriverRatings",
+        // LIV-11: the hours and the planning of a driver (A13)
+        "getDriverPlanningForStaff",
+        "setDriverWeeklyHours",
         "getDriverCash",
         "createDriver",
         "openDriverPhoneRegistration",

@@ -1,0 +1,222 @@
+# XC5 (LIV-11, screens AL18 and AL19). The cahier has one line ("Gains, historique, planning") and the two mockups: every definition below is PROVISIONAL.
+# Days are Africa/Tunis days. The earnings wait for the driver pay rule (XA12, GES-06): no field here holds an amount.
+HistoryMonth:
+  type: string
+  pattern: "^20[0-9]{2}-(0[1-9]|1[0-2])$"
+  description: A month, YYYY-MM, Africa/Tunis.
+TimeOfDay:
+  type: string
+  pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+  description: HH:MM, Africa/Tunis.
+Weekday:
+  type: integer
+  minimum: 1
+  maximum: 7
+  description: 1 for Monday to 7 for Sunday.
+MissionCount:
+  type: integer
+  minimum: 0
+  description: >-
+    The missions finished with a result, pickups and deliveries, counted as `DriverPerformance.missions`.
+SucceededCount:
+  type: integer
+  minimum: 0
+  description: Of `missions`, those that succeeded, counted as `DriverPerformance.succeeded`.
+DriverHistory:
+  type: object
+  description: AL18. What the signed-in driver did in one month. Counts, never percentages and never an amount.
+  required:
+    [month, first_month, last_month, week, missions, succeeded, deliveries_timed, deliveries_on_time, ratings, stars_total, days]
+  additionalProperties: false
+  properties:
+    month: { $ref: "#/HistoryMonth" }
+    first_month:
+      description: The oldest month that can be asked, the month the account was created and never more than 11 months before `last_month`.
+      $ref: "#/HistoryMonth"
+    last_month:
+      description: The current month.
+      $ref: "#/HistoryMonth"
+    week:
+      description: The current week, from Monday to now, whatever its month. Null when `month` is not the current one.
+      oneOf: [{ $ref: "#/DriverHistoryWeek" }, { type: "null" }]
+    missions: { $ref: "#/MissionCount" }
+    succeeded: { $ref: "#/SucceededCount" }
+    deliveries_timed:
+      type: integer
+      minimum: 0
+      description: Of `succeeded`, the deliveries whose order has a promised time.
+    deliveries_on_time:
+      type: integer
+      minimum: 0
+      description: Of `deliveries_timed`, those handed over at or before the promised time.
+    ratings:
+      type: integer
+      minimum: 0
+      description: ESP-07. The ratings received in the month. The driver reads the count and the total only, never one rating, its words or its author.
+    stars_total:
+      type: integer
+      minimum: 0
+      description: The sum of their stars.
+    days:
+      type: array
+      description: The days with at least one mission, newest first. Not paged (31 at most).
+      items: { $ref: "#/DriverHistoryDayCount" }
+DriverHistoryWeek:
+  type: object
+  required: [from, to, missions, succeeded]
+  additionalProperties: false
+  properties:
+    from: { type: string, format: date, description: The Monday. }
+    to: { type: string, format: date, description: Today. }
+    missions: { $ref: "#/MissionCount" }
+    succeeded: { $ref: "#/SucceededCount" }
+DriverHistoryDayCount:
+  type: object
+  required: [day, missions, succeeded]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date }
+    missions: { $ref: "#/MissionCount" }
+    succeeded: { $ref: "#/SucceededCount" }
+DriverHistoryDay:
+  type: object
+  description: The missions of one day of the signed-in driver, newest first. Not paged. No name, no phone, no street and no pin of a customer.
+  required: [day, items]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date }
+    items:
+      type: array
+      items: { $ref: "#/DriverHistoryMission" }
+DriverHistoryMission:
+  type: object
+  required: [mission_id, tracking_number, kind, zone, done_at, succeeded]
+  additionalProperties: false
+  properties:
+    mission_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    kind: { type: string, enum: [pickup, delivery] }
+    zone:
+      description: The délégation of the stop. Null when the address has none.
+      oneOf: [{ $ref: "#/PlanningZone" }, { type: "null" }]
+    done_at:
+      description: When the mission got its result; it decides the day.
+      $ref: "common.yaml#/UtcTimestamp"
+    succeeded: { type: boolean }
+PlanningZone:
+  type: object
+  required: [id, name, name_ar, name_en]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string, description: The name in French. }
+    name_ar: { type: string }
+    name_en: { type: string }
+PlannedShift:
+  type: object
+  description: The hours of a driver on one day, as staff wrote them in the weekly hours.
+  required: [start_time, end_time, zones]
+  additionalProperties: false
+  properties:
+    start_time: { $ref: "#/TimeOfDay" }
+    end_time: { $ref: "#/TimeOfDay" }
+    zones:
+      type: array
+      description: Where. Empty when staff named none.
+      items: { $ref: "#/PlanningZone" }
+PlannedRound:
+  type: object
+  description: A round given to the driver (BO-15). A round has a driver only once it is given, which happens on its own day.
+  required: [id, name, start_at, stop_count]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    stop_count: { type: integer, minimum: 0 }
+PlanningDay:
+  type: object
+  required: [day, state, shift, unavailable, rounds]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date }
+    state:
+      type: string
+      enum: [working, off, leave, unavailable, unplanned]
+      description: >-
+        The first that applies: `leave`, an approved leave (GES-06; answered to the driver only, since DR36 keeps leaves to Direction and RH);
+        `unavailable`, the driver said so; `working`, there are hours that weekday; `off`, there are hours on other weekdays only;
+        `unplanned`, staff wrote no weekly hours yet.
+    shift:
+      description: The hours of that weekday, kept when the driver is on leave or unavailable. Null without hours.
+      oneOf: [{ $ref: "#/PlannedShift" }, { type: "null" }]
+    unavailable: { type: boolean, description: The driver said they cannot work that day. }
+    rounds:
+      type: array
+      items: { $ref: "#/PlannedRound" }
+DriverPlanning:
+  type: object
+  description: AL19. The next 14 days, today first.
+  required: [days]
+  additionalProperties: false
+  properties:
+    days:
+      type: array
+      minItems: 14
+      maxItems: 14
+      items: { $ref: "#/PlanningDay" }
+UnavailableDays:
+  type: object
+  required: [days]
+  additionalProperties: false
+  properties:
+    days:
+      type: array
+      description: The whole list of the days the driver cannot work, among the 14 days of the planning. It replaces the previous one; empty takes everything back.
+      maxItems: 14
+      uniqueItems: true
+      items: { type: string, format: date }
+WeeklyShift:
+  type: object
+  required: [weekday, start_time, end_time, zone_ids]
+  additionalProperties: false
+  properties:
+    weekday: { $ref: "#/Weekday" }
+    start_time: { $ref: "#/TimeOfDay" }
+    end_time:
+      description: After `start_time`, the same day.
+      $ref: "#/TimeOfDay"
+    zone_ids:
+      type: array
+      description: Among the zones of the driver's profile (R302). A zone taken off the profile leaves the hours too.
+      maxItems: 50
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
+WeeklyHours:
+  type: object
+  required: [shifts]
+  additionalProperties: false
+  properties:
+    shifts:
+      type: array
+      description: One per weekday worked, the whole week. A weekday that is not there is a day off; an empty list means no hours are written. Answered from Monday.
+      maxItems: 7
+      items: { $ref: "#/WeeklyShift" }
+DriverPlanningForStaff:
+  type: object
+  description: The planning card of A13.
+  required: [driver_id, shifts, days]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    shifts:
+      type: array
+      description: The weekly hours, from Monday.
+      maxItems: 7
+      items: { $ref: "#/WeeklyShift" }
+    days:
+      type: array
+      minItems: 14
+      maxItems: 14
+      description: As the driver sees them, except that a leave is not named (DR36); that day reads as if there were none.
+      items: { $ref: "#/PlanningDay" }

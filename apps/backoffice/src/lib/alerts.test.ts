@@ -91,6 +91,7 @@ describe("RA7 the family of a kind", () => {
     expect(alertFamily("weightPriceWaiting")).toBe("order");
     expect(alertFamily("claimAnswerLate")).toBe("claim"); // BO-16 R804
     expect(alertFamily("vehiclePaperEnding")).toBe("vehicle"); // GES-03 R302
+    expect(alertFamily("driverUnavailable")).toBe("delivery"); // LIV-11 R302
   });
 });
 

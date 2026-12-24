@@ -22,6 +22,8 @@ export function useAuditText() {
   const t = useTranslations("backoffice.audit");
   const roles = useTranslations("backoffice.roles");
   const locale = useLocale() as Locale;
+  const weekdays = useTranslations("backoffice.rounds.recurring.days.long");
+  const weekday = (n: number) => weekdays(String(n) as "1");
   const action = (code: string) => {
     const key = keyOfCode(ACTION_KEYS, code);
     return key ? t(`actions.${key}` as "actions.zone_create") : code;
@@ -65,6 +67,17 @@ export function useAuditText() {
         return formatDateParts(dateOnlyToInstant(v.on), locale, "date")
           .map((p) => p.text)
           .join("");
+      case "shifts":
+        return v.shifts
+          .map((s) =>
+            t.markup("shift", {
+              day: weekday(s.weekday),
+              start: () => s.start,
+              end: () => s.end,
+              count: s.zones,
+            }),
+          )
+          .join(t("listSeparator"));
       case "fields":
         return v.names.map((name) => field(name) ?? name).join(t("listSeparator"));
       case "word":
@@ -75,12 +88,28 @@ export function useAuditText() {
   };
   const statusText = useTranslations("backoffice.users.status");
   const statuses = (s: string) => statusText(s as "active");
-  return { action, entity, role, user, field, reference, value };
+  return { action, entity, role, user, field, reference, value, weekday };
 }
 
 /** One value on screen: amounts, codes and JSON stay left to right and never overflow. */
 export function ValueText({ value }: { value: Value }) {
   const text = useAuditText();
+  const t = useTranslations("backoffice.audit");
+  if (value.kind === "shifts")
+    return (
+      <span className="flex flex-col gap-0.5">
+        {value.shifts.map((s) => (
+          <span key={s.weekday}>
+            {t.rich("shift", {
+              day: text.weekday(s.weekday),
+              start: () => <Ltr>{s.start}</Ltr>,
+              end: () => <Ltr>{s.end}</Ltr>,
+              count: s.zones,
+            })}
+          </span>
+        ))}
+      </span>
+    );
   if (value.kind === "money") return <Money millimes={value.millimes} />;
   if (value.kind === "time") return <DateTime value={value.at} />;
   if (value.kind === "date") return <DateOnly value={value.on} />;

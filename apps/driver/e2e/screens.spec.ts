@@ -91,7 +91,7 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al03");
 
       const tabs = page.getByRole("navigation", { name: t.tabs.label });
-      await expect(tabs.getByRole("link")).toHaveCount(3);
+      await expect(tabs.getByRole("link")).toHaveCount(4);
       await expect(tabs.getByRole("link", { name: t.tabs.missions })).toHaveAttribute(
         "aria-current",
         "page",
@@ -126,11 +126,15 @@ test("LIV-02 AL03 on duty in ar: axe, lang, dir, no horizontal scroll", async ({
   await checkScreen(page, LOCALES[1], "al03-on-duty");
 });
 
-test("LIV-01 no Gains tab (L2)", async ({ page }) => {
+test("LIV-11 four tabs, and no Gains tab before the earnings (XA12)", async ({ page }) => {
   await signIn(page, "fr");
-  await expect(
-    page.getByRole("navigation", { name: text("fr").tabs.label }).getByRole("link"),
-  ).toHaveText([text("fr").tabs.missions, text("fr").tabs.cash, text("fr").tabs.profile]);
+  const t = text("fr").tabs;
+  await expect(page.getByRole("navigation", { name: t.label }).getByRole("link")).toHaveText([
+    t.missions,
+    t.cash,
+    t.history,
+    t.profile,
+  ]);
 });
 
 test("GH-49 dev build: the profile (AL20) links to the dev tools, so the test-offer buttons are reachable once signed in", async ({

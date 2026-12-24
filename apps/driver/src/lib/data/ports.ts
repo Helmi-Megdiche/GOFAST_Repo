@@ -600,3 +600,70 @@ export type PositionSendResult =
 export interface PositionPort {
   send(driverId: string, items: PositionItem[]): Promise<PositionSendResult>;
 }
+
+/** LIV-11, screens AL18 and AL19 (contract `driver-planning.yaml`). Days are Africa/Tunis calendar days (`YYYY-MM-DD`). No amount anywhere. */
+export type PlanningZone = { id: string; name: string; nameAr: string; nameEn: string };
+
+/** Counts of one month, never percentages. `week` is Monday to today, null when the month is not the current one. */
+export type DriverHistory = {
+  month: string;
+  firstMonth: string;
+  lastMonth: string;
+  week: { from: string; to: string; missions: number; succeeded: number } | null;
+  missions: number;
+  succeeded: number;
+  deliveriesTimed: number;
+  deliveriesOnTime: number;
+  ratings: number;
+  starsTotal: number;
+  /** The days with a mission, newest first. */
+  days: { day: string; missions: number; succeeded: number }[];
+};
+
+export type HistoryMission = {
+  missionId: string;
+  trackingCode: string;
+  kind: MissionKind;
+  zone: PlanningZone | null;
+  /** ISO UTC. */
+  doneAt: string;
+  succeeded: boolean;
+};
+
+export type HistoryDay = { day: string; items: HistoryMission[] };
+
+export const PLANNING_STATES = ["working", "off", "leave", "unavailable", "unplanned"] as const;
+export type PlanningState = (typeof PLANNING_STATES)[number];
+
+export type PlanningDay = {
+  day: string;
+  state: PlanningState;
+  /** `HH:MM`, Africa/Tunis. */
+  shift: { startTime: string; endTime: string; zones: PlanningZone[] } | null;
+  unavailable: boolean;
+  rounds: { id: string; name: string; startAt: string; stopCount: number }[];
+};
+
+/** The next 14 days, today first. */
+export type Planning = { days: PlanningDay[] };
+
+export type ActivityRefusal =
+  /** The request got no answer (cut, timeout). */
+  | "offline"
+  /** 401, or nobody is signed in. */
+  | "sessionEnded"
+  /** A month or a day outside the history, or an unavailable day outside the 14 days of the planning. */
+  | "outOfRange"
+  | "unavailable";
+
+export type ActivityResult<T> = { ok: true; value: T } | { ok: false; reason: ActivityRefusal };
+
+/** The signed-in driver's own history and planning, never another's. Nothing throws for a network or server problem. */
+export interface ActivityPort {
+  /** Without a month: the current one. */
+  history(month?: string): Promise<ActivityResult<DriverHistory>>;
+  historyDay(day: string): Promise<ActivityResult<HistoryDay>>;
+  planning(): Promise<ActivityResult<Planning>>;
+  /** The whole list of the days the driver cannot work: it replaces the previous one. Replay by state. */
+  setUnavailableDays(days: string[]): Promise<ActivityResult<Planning>>;
+}

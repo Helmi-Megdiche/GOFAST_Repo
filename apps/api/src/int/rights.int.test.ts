@@ -40,6 +40,10 @@ const EXPECTED: Record<string, Expect> = {
   // BO-15 A07 (0138) RV-21: the ordered rounds; written and read by the definers of fastgo_order_writer only.
   "core.rounds": { app: [], ro: "none", rls: true },
   "core.round_stops": { app: [], ro: "none", rls: true },
+  // LIV-11 (0154) RV-21: the weekly hours of a driver and the days they cannot work, as the rounds.
+  "core.driver_shifts": { app: [], ro: "none", rls: true },
+  "core.driver_shift_zones": { app: [], ro: "none", rls: true },
+  "core.driver_unavailable_days": { app: [], ro: "none", rls: true },
   // GES-09 (0146) RV-21: the recurring rounds, as the rounds.
   "core.recurring_rounds": { app: [], ro: "none", rls: true },
   "core.recurring_round_companies": { app: [], ro: "none", rls: true },
@@ -1249,6 +1253,10 @@ const ORDER_WRITER: Record<string, Rights> = {
   // BO-15 A07 (0138): the rounds and their stops.
   "core.rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.round_stops": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
+  // LIV-11 (0154): the planning of a driver.
+  "core.driver_shifts": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
+  "core.driver_shift_zones": { t: ["DELETE", "INSERT", "SELECT"] },
+  "core.driver_unavailable_days": { t: ["DELETE", "INSERT", "SELECT"] },
   // GES-09 (0146): the recurring rounds and their merchants.
   "core.recurring_rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.recurring_round_companies": { t: ["DELETE", "INSERT", "SELECT"] },
@@ -1577,6 +1585,7 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: {
       // SUI-03 (0057): sms_slot_payload reads the language of the sender's account
       SELECT: [
+        "created_at", // LIV-11 (0154): the first month of a driver's history
         "email", // CLX1 (0082): email_order_payload, the address of the confirmation e-mail
         "first_name", // 0147: the driver, on the rating card (AC15)
         "full_name",
@@ -2237,7 +2246,17 @@ const CASH_WRITER: Record<string, Rights> = {
   "gestion.staff_alerts": {
     c: {
       // GH-466 (0124): `dedupe_key`, a late disagreement is not closed with its settled session
-      SELECT: ["dedupe_key", "entity", "entity_id", "handled_at", "id", "kind"],
+      // LIV-11 (0154): `driver_id` and `details`, the open alerts of a driver's unavailable days
+      SELECT: [
+        "dedupe_key",
+        "details",
+        "driver_id",
+        "entity",
+        "entity_id",
+        "handled_at",
+        "id",
+        "kind",
+      ],
       UPDATE: ["handled_at"],
       INSERT: [
         "created_at",

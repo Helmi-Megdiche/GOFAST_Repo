@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
   CASH,
@@ -20,6 +20,7 @@ import {
   Z_OLD,
   driversFake,
   errorReply,
+  planningOf,
   withDates,
 } from "./drivers-fixtures";
 
@@ -1244,6 +1245,194 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
       await expect(ratingsCard(page)).toContainText(LONG_WORD);
       await expect(activity(page)).toContainText(/[.,]8 \/ 5/);
       await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+// LIV-11 (XC5): the planning card of A13 and the weekly hours.
+
+const planningCard = (page: Page) => cardOf(page, "planning-title");
+const weekday = (scope: Locator, n: number) => scope.locator(`[data-weekday="${n}"]`);
+const editButton = (page: Page) => page.getByRole("button", { name: "Modifier les horaires" });
+const saveButton = (page: Page) =>
+  dialogOf(page).getByRole("button", { name: "Enregistrer", exact: true });
+const puts = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+  api.calls.filter((c) => c.method === "PUT");
+
+test("LIV-11 A13 the planning card: the week with hours and zones, then only the days that differ", async ({
+  page,
+}) => {
+  const { api } = await open(page, "operations", D_SAMI);
+  const card = planningCard(page);
+  await expect(card.locator("[data-weekday]")).toHaveCount(7);
+  await expect(weekday(card, 1)).toContainText("Lundi08 h 00 à 17 h 00");
+  await expect(weekday(card, 1)).toContainText("Les Berges du Lac, Zone fermée");
+  await expect(weekday(card, 5)).toContainText("Repos");
+  await expect(weekday(card, 6)).toContainText("Aucune zone précisée");
+  await expect(card.locator("[data-day]")).toHaveCount(2);
+  await expect(card.locator('[data-day="2026-12-15"]')).toContainText(
+    "Tournée Lac matin à 08 h 30, 6 arrêts",
+  );
+  await expect(card.locator('[data-day="2026-12-17"]')).toContainText("Jeudi 17 décembre 2026");
+  await expect(card.locator('[data-day="2026-12-17"]')).toContainText("Indisponible");
+  expect(api.unexpected).toEqual([]);
+});
+
+for (const role of ["management", "operations"] as const) {
+  test(`LIV-11 DR19 the ${role} reads the planning and has no button to change the hours`, async ({
+    page,
+  }) => {
+    await open(page, role, D_SAMI);
+    await expect(planningCard(page).locator("[data-weekday]")).toHaveCount(7);
+    await expect(editButton(page)).toHaveCount(0);
+  });
+}
+
+test("LIV-11 A13 no hours written and nothing coming: one message each", async ({ page }) => {
+  const body = planningOf(D_SAMI, []);
+  body.days = body.days.map((d) => ({ ...d, unavailable: false, state: "unplanned", rounds: [] }));
+  await open(page, "logistics", D_SAMI, { planning: [{ status: 200, body }] });
+  const card = planningCard(page);
+  await expect(card).toContainText("Aucun horaire renseigné.");
+  await expect(card).toContainText("Aucune indisponibilité ni tournée sur les 14 prochains jours.");
+  await expect(card.locator("[data-weekday], [data-day]")).toHaveCount(0);
+});
+
+test("LIV-11 A13 a 503 on the planning says so and retries while the page stays", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    planning: [errorReply(503, "SERVICE_UNAVAILABLE"), { status: 200, body: planningOf(D_SAMI) }],
+  });
+  const card = planningCard(page);
+  await expect(card).toContainText("Impossible de charger le planning.");
+  await expect(page.locator("main h1")).toHaveText("Sami T.");
+  await expect(editButton(page)).toHaveCount(0);
+  await card.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card.locator("[data-weekday]")).toHaveCount(7);
+});
+
+for (const role of WRITE_ROLES) {
+  test(`LIV-11 DR19 the ${role} changes the hours: one PUT with the whole week, and the card shows the answer`, async ({
+    page,
+  }) => {
+    const { api, fake } = await open(page, role, D_SAMI);
+    await editButton(page).click();
+    const dialog = dialogOf(page);
+    await expect(dialog).toContainText("Ils n'empêchent pas de lui affecter une course.");
+    await weekday(dialog, 5).getByLabel("Travaille").check();
+    await weekday(dialog, 5).getByLabel("Début").fill("10:00");
+    await weekday(dialog, 5).getByLabel("Fin").fill("14:00");
+    await weekday(dialog, 5).getByLabel("Les Berges du Lac, Tunis").check();
+    await weekday(dialog, 6).getByLabel("Travaille").uncheck();
+    await saveButton(page).click();
+    await expect(dialog).toBeHidden();
+    await expect(weekday(planningCard(page), 5)).toContainText("10 h 00 à 14 h 00");
+    await expect(weekday(planningCard(page), 6)).toContainText("Repos");
+    expect(puts(api)).toHaveLength(1);
+    const sent = (fake.state.hours[0] as { shifts: { weekday: number; zone_ids: string[] }[] })
+      .shifts;
+    expect(sent.map((s) => s.weekday)).toEqual([1, 2, 3, 4, 5]);
+    expect(sent[4]).toEqual({
+      weekday: 5,
+      start_time: "10:00",
+      end_time: "14:00",
+      zone_ids: [Z_LAC],
+    });
+    expect(sent[0]!.zone_ids).toEqual([Z_LAC, Z_OLD].sort());
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+test("LIV-11 A13 an end that is not after the start, or a missing time, is said on the day and nothing is sent", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI);
+  await editButton(page).click();
+  const dialog = dialogOf(page);
+  await weekday(dialog, 1).getByLabel("Fin").fill("08:00");
+  await weekday(dialog, 5).getByLabel("Travaille").check();
+  await saveButton(page).click();
+  await expect(weekday(dialog, 1)).toContainText("La fin doit suivre le début.");
+  await expect(weekday(dialog, 5)).toContainText("Indiquez le début et la fin.");
+  await expect(weekday(dialog, 1).getByLabel("Fin")).toBeFocused();
+  expect(puts(api)).toEqual([]);
+});
+
+test("LIV-11 R302 notADriverZone is shown on its weekday and the form keeps what was typed", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    hours: [
+      errorReply(422, "RULE_REFUSED", [{ name: "shifts.1.zone_ids", reason: "notADriverZone" }]),
+    ],
+  });
+  await editButton(page).click();
+  const dialog = dialogOf(page);
+  await weekday(dialog, 2).getByLabel("Fin").fill("18:00");
+  await saveButton(page).click();
+  await expect(weekday(dialog, 2)).toContainText("ne fait plus partie de la fiche");
+  await expect(weekday(dialog, 1)).not.toContainText("ne fait plus partie");
+  await expect(weekday(dialog, 2).getByLabel("Fin")).toHaveValue("18:00");
+  await expect(dialog).not.toContainText("SERVER TEXT");
+});
+
+test("LIV-11 A13 an unanswered save keeps the form and says so; saving again sends the same week", async ({
+  page,
+}) => {
+  const { api, fake } = await open(page, "logistics", D_SAMI, {
+    hours: ["abort", { status: 200, body: planningOf(D_SAMI) }],
+  });
+  await editButton(page).click();
+  const dialog = dialogOf(page);
+  await weekday(dialog, 2).getByLabel("Fin").fill("18:00");
+  await saveButton(page).click();
+  await expect(dialog).toContainText("les horaires ne sont peut-être pas enregistrés");
+  await expect(weekday(dialog, 2).getByLabel("Fin")).toHaveValue("18:00");
+  await saveButton(page).click();
+  await expect(dialog).toBeHidden();
+  expect(fake.state.hours).toHaveLength(2);
+  expect(fake.state.hours[1]).toEqual(fake.state.hours[0]);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("LIV-11 A13 closing with changes asks first; without changes it closes", async ({ page }) => {
+  const { api } = await open(page, "logistics", D_SAMI);
+  await editButton(page).click();
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toBeHidden();
+
+  await editButton(page).click();
+  await weekday(dialogOf(page), 2).getByLabel("Fin").fill("18:00");
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toContainText("Quitter sans enregistrer ?");
+  await dialogOf(page).getByRole("button", { name: "Continuer" }).click();
+  await expect(weekday(dialogOf(page), 2).getByLabel("Fin")).toHaveValue("18:00");
+  await dialogOf(page).getByRole("button", { name: "Annuler" }).click();
+  await dialogOf(page).getByRole("button", { name: "Quitter" }).click();
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(weekday(planningCard(page), 2)).toContainText("08 h 00 à 17 h 00");
+  expect(puts(api)).toEqual([]);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`LIV-11 A13 the planning card and the hours dialog in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const fake = driversFake();
+      const api = await fakeApi(page, { me: me("logistics"), handlers: [fake.handler] });
+      await page.goto(`/${locale.code}/livreurs/${D_SAMI}`);
+      const card = planningCard(page);
+      await expect(card.locator("[data-weekday]")).toHaveCount(7);
+      await checkPage(page, locale);
+      await card.getByRole("button").click();
+      const dialog = dialogOf(page);
+      await expect(dialog.locator("[data-weekday]")).toHaveCount(7);
+      await checkPage(page, locale);
+      expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
       expect(api.unexpected).toEqual([]);
     });
   }

@@ -69,6 +69,10 @@ import {
 // the reads share theirs. The EX rows add the owner rule: another owner's resource is a 404 identical to an unknown id.
 // "A" (acts in their own work) is tested as the role only; the scope rule is the route's own PR (supervisor answer 2).
 
+/** Today, `YYYY-MM-DD`, Africa/Tunis. */
+const tunisDay = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+
 const ORIGIN = "https://gofast.example";
 const SECRET = "s".repeat(40);
 const PIN = "4821";
@@ -1436,6 +1440,53 @@ const DEFS: Record<string, Def> = {
   getDriverRatings: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/ratings` }),
+  },
+  getDriverPlanningForStaff: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/planning` }),
+  },
+  setDriverWeeklyHours: {
+    success: 200,
+    prepare: async () => {
+      const driver = actors.driver!.id;
+      await q("delete from core.driver_shifts where driver_id = $1", [driver]);
+      return {
+        method: "PUT",
+        url: `/v1/drivers/${driver}/weekly-hours`,
+        body: {
+          shifts: [{ weekday: 1, start_time: "09:00", end_time: "17:00", zone_ids: [] }],
+        },
+        snapshot: async () =>
+          JSON.stringify(
+            (await q("select * from core.driver_shifts where driver_id = $1", [driver])).rows,
+          ),
+      };
+    },
+  },
+  getDriverHistory: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/driver/history" }),
+  },
+  getDriverHistoryDay: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/driver/history/${tunisDay()}` }),
+  },
+  getDriverPlanning: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/driver/planning" }),
+  },
+  setDriverUnavailableDays: {
+    success: 200,
+    prepare: async () => {
+      await q("delete from core.driver_unavailable_days");
+      return {
+        method: "PUT",
+        url: "/v1/driver/unavailable-days",
+        body: { days: [tunisDay()] },
+        snapshot: async () =>
+          JSON.stringify((await q("select * from core.driver_unavailable_days")).rows),
+      };
+    },
   },
   getDriverCash: {
     success: 200,

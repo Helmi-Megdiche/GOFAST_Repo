@@ -4,6 +4,7 @@ import { failureOf, listAnswer, readOne, type Failure, type ListAnswer } from ".
 import type { OneAnswer } from "./answers";
 import type { ApiClient } from "./api";
 import { dayNumber } from "./dates";
+import type { WeeklyShift } from "./planning";
 import { BOM, csvCell, tunisStamp } from "./orders-csv";
 
 // ADM7 (A32, DR35, R805, T49): the audit log, its filters, what an entry changed, and the CSV.
@@ -63,6 +64,7 @@ const ACTIONS = [
   "driverApplication.erased",
   "driver.device.enrolled",
   "driver.device.removed",
+  "driver.hours.updated",
   "driver.phone.registrationClosed",
   "driver.phone.registrationOpened",
   "lossDeclared",
@@ -273,6 +275,8 @@ export type Value =
   | { kind: "word"; key: string }
   | { kind: "text"; text: string }
   | { kind: "json"; text: string }
+  /** The weekly hours of a driver (LIV-11), one entry per worked day. The log holds zone ids, so the zones are only counted. */
+  | { kind: "shifts"; shifts: { weekday: number; start: string; end: string; zones: number }[] }
   /** The names of the fields a change touched (details of a person, without their values). */
   | { kind: "fields"; names: string[] };
 
@@ -333,10 +337,29 @@ const DAY_FIELDS = [
 ];
 const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];
 
+const isShift = (v: unknown): v is WeeklyShift =>
+  isObject(v) &&
+  typeof v.weekday === "number" &&
+  typeof v.start_time === "string" &&
+  typeof v.end_time === "string" &&
+  Array.isArray(v.zone_ids);
+const isShiftList = (v: unknown): v is WeeklyShift[] =>
+  Array.isArray(v) && v.length > 0 && v.every(isShift);
+
 export function valueOf(key: string | null, value: unknown): Value {
   if (value === null || value === undefined || value === "") return { kind: "none" };
   if (key === "fields" && Array.isArray(value) && value.every((v) => typeof v === "string"))
     return { kind: "fields", names: value };
+  if (isShiftList(value))
+    return {
+      kind: "shifts",
+      shifts: value.map((s) => ({
+        weekday: s.weekday,
+        start: s.start_time,
+        end: s.end_time,
+        zones: s.zone_ids.length,
+      })),
+    };
   if (typeof value === "object") return { kind: "json", text: JSON.stringify(value) };
   if (typeof value === "boolean") return { kind: "bool", value };
   if (typeof value === "number" && key?.endsWith("_millimes") && Number.isSafeInteger(value))
@@ -384,7 +407,10 @@ export function changeOf(details: AuditEvent["details"]): Change | null {
         )
       : null;
   if (keys?.length === 0) return null;
+  // Weekly hours: an empty week beside a written one is "none", not an empty list.
+  const week = isShiftList(before) || isShiftList(after);
   const side = (v: unknown): Entry[] => {
+    if (week && Array.isArray(v) && v.length === 0) return [{ key: null, value: { kind: "none" } }];
     if (keys && isObject(v)) return keys.map((k) => ({ key: k, value: valueOf(k, v[k]) }));
     return [{ key: null, value: valueOf(scalarKey, v) }];
   };

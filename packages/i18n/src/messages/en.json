@@ -2310,7 +2310,8 @@
           "weightPriceWaiting": "Order <n></n>: the merchant has not accepted the price after weighing, the delivery is waiting",
           "noDriverFound": "Order <n></n>: no driver found",
           "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue",
-          "vehiclePaperEnding": "A vehicle paper is ending"
+          "vehiclePaperEnding": "A vehicle paper is ending",
+          "driverUnavailable": "A driver reports being unavailable"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -3338,6 +3339,52 @@
             "courteous": "Courteous",
             "careful": "Careful",
             "late": "Late"
+          }
+        },
+        "planning": {
+          "title": "Schedule",
+          "loading": "Loading the schedule…",
+          "error": "The schedule could not be loaded.",
+          "retry": "Try again",
+          "edit": "Edit working hours",
+          "none": "No working hours entered.",
+          "off": "Day off",
+          "hours": "<start></start> to <end></end>",
+          "noZone": "No zone given",
+          "separator": ", ",
+          "coming": "Next 14 days",
+          "comingNone": "No unavailability and no round in the next 14 days.",
+          "day": "{weekday} <date></date>",
+          "unavailable": "Unavailable",
+          "round": "Round <name></name> at <time></time>, {count, plural, =0 {no stop} one {# stop} other {# stops}}",
+          "form": {
+            "title": "Edit working hours",
+            "hint": "These hours inform the driver. They do not stop you from assigning a ride.",
+            "works": "Works",
+            "start": "Start",
+            "end": "End",
+            "zones": "Zones",
+            "noProfileZone": "This driver has no zone on their profile: the hours will be saved without a zone.",
+            "missing": "Enter the start and the end.",
+            "order": "The end must be after the start.",
+            "notADriverZone": "One of these zones is no longer on the driver's profile. Untick it.",
+            "save": "Save",
+            "saving": "Saving…",
+            "cancel": "Cancel",
+            "errors": {
+              "form": "Some values were refused. Check the hours.",
+              "forbidden": "Your role does not allow editing these hours.",
+              "notFound": "This driver no longer exists.",
+              "busy": "The server is busy: nothing was saved. Try again.",
+              "unavailable": "The service does not answer: nothing was saved.",
+              "unsure": "The connection dropped: the hours may not have been saved. Try again, it is safe."
+            },
+            "leave": {
+              "title": "Leave without saving?",
+              "text": "The changes to the hours will be lost.",
+              "confirm": "Leave",
+              "keep": "Keep editing"
+            }
           }
         }
       },
@@ -5071,6 +5118,7 @@
         "recurringRoundCreated": "Recurring round created",
         "recurringRoundUpdated": "Recurring round changed",
         "recurringRoundStopped": "Recurring round stopped",
+        "driver_hours_updated": "Driver working hours changed",
         "staffFile_read": "HR file read",
         "staffFile_created": "HR file created",
         "staffFile_changed": "HR file changed",
@@ -5258,7 +5306,8 @@
         "payment_method_transfer": "Transfer",
         "payment_method_check": "Cheque"
       },
-      "listSeparator": ", "
+      "listSeparator": ", ",
+      "shift": "{day} <start></start> to <end></end>, {count, plural, =0 {no zone} one {# zone} other {# zones}}"
     },
     "invitation": {
       "title": "Activate your account",
@@ -6860,7 +6909,8 @@
         "weightPriceWaiting": "Price after weighing",
         "noDriverFound": "No driver found",
         "claimAnswerLate": "Reply overdue",
-        "vehiclePaperEnding": "Vehicle paper ending"
+        "vehiclePaperEnding": "Vehicle paper ending",
+        "driverUnavailable": "Driver unavailable"
       }
     },
     "documents": {
@@ -7898,7 +7948,8 @@
       "label": "Main navigation",
       "missions": "Missions",
       "cash": "Cash",
-      "profile": "Profile"
+      "profile": "Profile",
+      "history": "History"
     },
     "language": {
       "title": "Language",
@@ -8477,6 +8528,64 @@
       "continue": "Continue",
       "startDuty": "Start my shift",
       "link": "Permissions"
+    },
+    "activity": {
+      "back": "Back",
+      "offline": "No network. Check the connection and try again.",
+      "loadError": "Loading failed."
+    },
+    "history": {
+      "title": "My history",
+      "monthLabel": "Month shown",
+      "week": "This week",
+      "courses": "{count, plural, one {<n></n> trip} other {<n></n> trips}}",
+      "success": "<percent></percent> successful",
+      "monthHeading": "Whole month: {month}",
+      "rating": "Rating",
+      "ratingValue": "<value></value>",
+      "noRating": "No rating yet",
+      "onTime": "On time",
+      "noTimed": "No delivery with a promised time",
+      "daysLabel": "Days",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "daySucceeded": "{count, plural, =0 {none successful} one {<n></n> successful} other {<n></n> successful}}",
+      "empty": "No trips this month.",
+      "planning": "See my schedule",
+      "missionsLabel": "Trips of the day",
+      "pickup": "Pickup",
+      "delivery": "Delivery",
+      "succeeded": "Successful",
+      "failed": "Failed",
+      "dayEmpty": "No trips that day.",
+      "dayUnknown": "This day is not in your history.",
+      "backToHistory": "Back to history"
+    },
+    "planning": {
+      "title": "My schedule",
+      "daysLabel": "The next 14 days",
+      "today": "Today",
+      "hours": "<from></from> to <to></to>",
+      "hoursZones": "<from></from> to <to></to>, {zones}",
+      "off": "Day off",
+      "leave": "Leave",
+      "unavailable": "Unavailable",
+      "unplanned": "Hours not given yet",
+      "noHours": "Your hours are not given yet.",
+      "round": "Round {name} at <time></time>, {count, plural, one {<n></n> stop} other {<n></n> stops}}",
+      "declare": "Report unavailability",
+      "saved": "Your unavailable days are saved."
+    },
+    "unavailable": {
+      "title": "Unavailability",
+      "intro": "Tick the days you cannot work. Dispatch is told. Missions you already accepted do not change.",
+      "legend": "Days I cannot work",
+      "save": "Save",
+      "saving": "Sending…",
+      "offline": "The connection was cut: your days may not be saved. Your choices are kept. Try again, it is safe.",
+      "error": "Saving failed. Your choices are kept.",
+      "outOfRange": "The days have moved on. Check your choices, then save.",
+      "retry": "Try again"
     }
   },
   "pwa": {
