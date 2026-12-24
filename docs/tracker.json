@@ -1316,7 +1316,7 @@
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",
    "state": "done",
-   "prs": [527]
+   "prs": [527, 531]
   },
   {
    "id": "RC10",
