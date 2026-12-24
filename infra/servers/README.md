@@ -137,6 +137,10 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (FE-13, web push) go in the server env file. The three or none: without them push is off. Make the pair on the host with `node -e "const e=crypto.createECDH('prime256v1');e.generateKeys();console.log(e.getPublicKey('base64url'),e.getPrivateKey('base64url'))"` (public key first); `VAPID_SUBJECT` is a `mailto:` or `https:` address. compose gives the private key to the worker only. Changing the pair ends every browser subscription. The worker also needs outbound HTTPS to the push services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`).
 
+## Webhooks of the merchants (XA4, PRO-07)
+
+`WEBHOOK_SECRET_KEY` (32 bytes, base64) goes in the server env file; compose gives it to the api and the worker. It seals the signing secrets of the merchants' webhooks. Generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files (production refuses it). Without it no webhook is created (503) or sent. When it changes, the stored secrets cannot be opened and every send fails: the merchants must delete their webhooks and add them again. The worker needs outbound HTTPS (port 443) to the merchants' addresses; it refuses every address that is not public.
+
 ## Google sign-in (GH-212)
 
 `GOOGLE_CLIENT_ID` (the OAuth client id of the website, one or several separated by commas) is set in the server env file next to `AUTH_SECRET`. Without it the Google sign-in answers 503. Never reuse the fake value of the example files (`fake-client-id...`): the api refuses it in production, because every Google sign-in would answer 401.

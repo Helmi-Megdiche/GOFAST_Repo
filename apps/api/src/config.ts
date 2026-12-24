@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseTotpKey } from "./auth/totp.ts";
+import { parseSecretKey, parseTotpKey } from "./auth/totp.ts";
 import { isVapidPair, isVapidPublicKey } from "./push/vapid.ts";
 
 const port = (fallback: number) => z.coerce.number().int().min(1).max(65535).default(fallback);
@@ -32,6 +32,8 @@ const Env = z.object({
   ALLOWED_ORIGINS: z.string().default(""),
   /** The key of the second-factor secrets (T60): 32 bytes in base64. Required in production; a fake one lives in `.env.example`. */
   TOTP_KEY: z.string().optional(),
+  /** XA4 (PRO-07): seals the signing secrets of the webhooks: 32 bytes in base64. Unset: none is created, and the worker sends none. */
+  WEBHOOK_SECRET_KEY: z.string().optional(),
   /** The public web origin, for the link of the tracking SMS (https://gofast.tn). Required in production. */
   PUBLIC_WEB_URL: z.string().optional(),
   /** ADM5: the public origin of the back-office, for the link of the staff invitation. Required by the worker in production. */
@@ -77,6 +79,8 @@ const Env = z.object({
  */
 export const EXAMPLE_ALTCHA_HMAC_KEY = "fake-altcha-hmac-key-change-me-0123456789";
 export const EXAMPLE_S3_SECRET_KEY = "fakesecretkey-change-me";
+/** XA4: the bytes 32 to 63, the example WEBHOOK_SECRET_KEY, refused by production like the others. */
+export const EXAMPLE_WEBHOOK_SECRET_KEY = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 
 export type Config = {
   /** INV8 (FIN-03): TTN. `off` starts no loop; `fake` is an in-memory TTN. `sendFrom` and `sellerTaxId` are set when the mode is not `off`. */
@@ -93,6 +97,8 @@ export type Config = {
   authSecret?: string;
   allowedOrigins: string[];
   totpKey?: Buffer;
+  /** XA4: undefined when webhooks are off. */
+  webhookSecretKey?: Buffer;
   publicWebUrl?: string;
   publicBackofficeUrl?: string;
   /** CMD-02: the search server of the address field; undefined when it is off. */
@@ -165,6 +171,19 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error(
       "Invalid environment: TOTP_KEY is the example key of .env.example: set a real one (T60)",
     );
+  }
+  let webhookSecretKey: Buffer | undefined;
+  if (e.WEBHOOK_SECRET_KEY !== undefined) {
+    try {
+      webhookSecretKey = parseSecretKey(e.WEBHOOK_SECRET_KEY, "WEBHOOK_SECRET_KEY");
+    } catch {
+      throw new Error("Invalid environment: WEBHOOK_SECRET_KEY must be 32 bytes in base64");
+    }
+    if (e.NODE_ENV === "production" && e.WEBHOOK_SECRET_KEY === EXAMPLE_WEBHOOK_SECRET_KEY) {
+      throw new Error(
+        "Invalid environment: WEBHOOK_SECRET_KEY is the example key of .env.example: set a real one (PRO-07)",
+      );
+    }
   }
   // GH-212 M2: the example client id ("fake-...") of the env examples would answer 401 to every Google sign-in, which reads as a user
   // error. Production refuses it, as it refuses the example TOTP_KEY.
@@ -276,6 +295,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     authSecret: e.AUTH_SECRET,
     allowedOrigins,
     totpKey,
+    webhookSecretKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
     publicBackofficeUrl: e.PUBLIC_BACKOFFICE_URL || undefined,
     addressSearchUrl: e.ADDRESS_SEARCH_URL,
