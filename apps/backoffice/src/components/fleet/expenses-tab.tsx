@@ -11,6 +11,7 @@ import {
   Card,
   Checkbox,
   Field,
+  Input,
   Select,
   Table,
   TBody,
@@ -24,6 +25,7 @@ import { createFileClient } from "@/lib/claim-files";
 import { dateOnlyToInstant } from "@/lib/dates";
 import { createDocumentKeys, openLibraryDocument } from "@/lib/documents";
 import {
+  correctMileage,
   fetchExpenses,
   removeExpense,
   type ExpenseQuery,
@@ -38,6 +40,7 @@ import {
   readsFleet,
   type ExpenseFilters,
 } from "@/lib/fleet-view";
+import { formatKm, parseKm } from "@/lib/fleet-write";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateInput } from "../audit/filters";
 import { FileTile } from "../file-tile";
@@ -46,7 +49,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { ExpenseDialog } from "./expense-dialog";
-import { FormDialog, useFleetWrite } from "./form-dialog";
+import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Km, Litres, Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
 import { ReceiptPicker, useReceipt } from "./receipt";
 
@@ -89,6 +92,7 @@ export function ExpensesTab({
   const [keys] = useState(() => createDocumentKeys());
   const [editing, setEditing] = useState<FleetExpense | null>(null);
   const [removing, setRemoving] = useState<FleetExpense | null>(null);
+  const [correcting, setCorrecting] = useState<FleetExpense | null>(null);
   const [attaching, setAttaching] = useState<FleetExpense | null>(null);
   const [done, setDone] = useState<{ what: Done; seq: number } | null>(null);
   const changed = () => {
@@ -199,6 +203,10 @@ export function ExpensesTab({
               setDone(null);
               setRemoving(item);
             }}
+            onCorrect={(item) => {
+              setDone(null);
+              setCorrecting(item);
+            }}
             onAttach={(item) => {
               setDone(null);
               setAttaching(item);
@@ -236,6 +244,19 @@ export function ExpensesTab({
           }}
         />
       ) : null}
+      {correcting ? (
+        <MileageCorrection
+          item={correcting}
+          onClose={(stale) => {
+            setCorrecting(null);
+            if (stale) changed();
+          }}
+          onSaved={() => {
+            setCorrecting(null);
+            said("saved");
+          }}
+        />
+      ) : null}
       {attaching ? (
         <AttachDialog
           item={attaching}
@@ -262,6 +283,7 @@ function ExpenseTable({
   attaches,
   onEdit,
   onRemove,
+  onCorrect,
   onAttach,
 }: {
   answer: Extract<ExpensesAnswer, { status: "ok" }>;
@@ -272,6 +294,7 @@ function ExpenseTable({
   attaches: boolean;
   onEdit: (item: FleetExpense) => void;
   onRemove: (item: FleetExpense) => void;
+  onCorrect: (item: FleetExpense) => void;
   onAttach: (item: FleetExpense) => void;
 }) {
   const t = useTranslations("backoffice.fleet.expenses");
@@ -415,6 +438,15 @@ function ExpenseTable({
                             {actions("remove")}
                           </Button>
                         </span>
+                      ) : item.vehicle && item.mileage_km !== null ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t("correctKmOf", words)}
+                          onClick={() => onCorrect(item)}
+                        >
+                          {t("correctKm")}
+                        </Button>
                       ) : null}
                     </Td>
                   ) : null}
@@ -470,6 +502,64 @@ function RemoveExpense({
       </p>
       <p>{t("removeText")}</p>
     </ConfirmDialog>
+  );
+}
+
+/** XA10: in a closed month only the km is corrected, so a mistyped one does not block the odometer. Empty removes it. */
+function MileageCorrection({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: FleetExpense;
+  onClose: (stale: boolean) => void;
+  onSaved: () => void;
+}) {
+  const t = useTranslations("backoffice.fleet.expenses");
+  const actions = useTranslations("backoffice.fleet.actions");
+  const locale = useLocale() as Locale;
+  const [km, setKm] = useState(() =>
+    item.mileage_km === null ? "" : formatKm(item.mileage_km, locale),
+  );
+  const write = useFleetWrite();
+  const said = useFieldError(write.errors);
+  async function submit() {
+    const value = km.trim() ? parseKm(km, locale) : null;
+    if (km.trim() && value === null) return write.setErrors({ mileage_km: "kmInvalid" });
+    const answer = await write.run((client) => correctMileage(client, item.id, value));
+    if (answer && !("failed" in answer)) onSaved();
+  }
+  return (
+    <FormDialog
+      wide={false}
+      title={t("correctKm")}
+      submit={actions("save")}
+      sending={actions("sending")}
+      cancel={actions("cancel")}
+      busy={write.busy}
+      errors={write.errors}
+      problem={write.problem}
+      onSubmit={() => void submit()}
+      onClose={() => onClose(write.stale.current)}
+    >
+      <p className="font-semibold text-ink">
+        {t(`categories.${item.category}`)} · <DateOnly value={item.spent_on} style="mediumDate" /> ·{" "}
+        <Money millimes={item.amount_millimes} />
+      </p>
+      <p>{t("kmOnly")}</p>
+      <Field label={t("mileage")} error={said("mileage_km")}>
+        <Input
+          inputMode="numeric"
+          dir="ltr"
+          autoComplete="off"
+          value={km}
+          onChange={(e) => {
+            setKm(e.target.value);
+            write.clear();
+          }}
+        />
+      </Field>
+    </FormDialog>
   );
 }
 

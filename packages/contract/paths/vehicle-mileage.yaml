@@ -30,7 +30,7 @@ post:
   summary: Type a mileage reading
   description: >-
     Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404.
-    Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in
+    A `read_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in
     Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day)
     or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not
     compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. PROVISIONAL:

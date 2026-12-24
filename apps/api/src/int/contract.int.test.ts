@@ -879,7 +879,7 @@ describe("Schemathesis against the contract", () => {
     );
   });
 
-  // GES-07: mileage, maintenance, equipment and fleet expenses, signed in as the administrator. A made-up vehicle or record id is 404
+  // GES-07: mileage, maintenance, equipment and fleet expenses, signed in as Logistique. A made-up vehicle or record id is 404
   // and a rule across stored data is a documented 409 or 422 (`positive_data_acceptance`); the rules are in fleet.int.test.ts.
   it("GES-07 finds no difference on the fleet operations, signed in as Logistique", async () => {
     await schemathesis(

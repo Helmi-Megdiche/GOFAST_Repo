@@ -855,6 +855,22 @@ describe("GES-07 the expenses", () => {
     expect(await count("gestion.fleet_expenses")).toBe(before);
   });
 
+  it("GES-07: a day before 2000 is 400 invalid on its field, for the four days of the fleet", async () => {
+    const v = await vehicle();
+    const early = "1999-12-31";
+    const asked: [string, Res][] = [
+      ["read_on", await addReading(v, early, 1)],
+      ["spent_on", await postExpense({ spent_on: early })],
+      ["done_on", await postWork({ vehicle_id: v, done_on: early })],
+      ["due_on", await postWork({ vehicle_id: v, due_on: early })],
+    ];
+    for (const [name, res] of asked) expect(errorOf(res), name).toEqual(invalid(name, "invalid"));
+    const made = await expense({ spent_on: "2000-01-01" });
+    expect(errorOf(await patchExpense(made.id, { spent_on: early }))).toEqual(
+      invalid("spent_on", "invalid"),
+    );
+  });
+
   it("GES-07: written with every field, read, corrected and removed; the log keeps amounts and never text", async () => {
     const v = await vehicle({ retired: true, name: "Partner" });
     const made = await expense({
@@ -1167,6 +1183,57 @@ describe("GES-07 XA10 a closed accounting month", () => {
     expect(
       await count("gestion.fleet_expenses where id = $1 and removed_at is null", [old.id]),
     ).toBe(1);
+  });
+
+  it("GES-07: in a closed month the mileage alone is still corrected, checked against the odometer and audited", async () => {
+    await wipe();
+    const v = await vehicle();
+    await reading(v, "2030-01-15", 1000);
+    const old = await expense({
+      category: "fuel",
+      vehicle_id: v,
+      spent_on: "2030-02-28",
+      mileage_km: 90_000,
+      supplier: "Station",
+    });
+    await reading(v, "2030-02-01", 2000);
+    // the typo blocks every later reading of the odometer
+    expect(errorOf(await addReading(v, "2030-03-05", 3000))).toEqual(
+      rule("km", "mileageBelowEarlier"),
+    );
+    await closeThrough("2030-02-01");
+
+    // any other real change is refused, the km with it too
+    for (const body of [
+      { mileage_km: 2500, amount_millimes: 1 },
+      { mileage_km: 2500, supplier: "x" },
+      { mileage_km: null, spent_on: "2030-03-01" },
+      { mileage_km: 2500, vehicle_id: await vehicle() },
+    ])
+      expect(errorOf(await patchExpense(old.id, body)), JSON.stringify(body)).toEqual(
+        rule("spent_on", "monthClosed"),
+      );
+    expect(errorOf(await patchExpense(old.id, { mileage_km: 1500 }))).toEqual(
+      rule("mileage_km", "mileageBelowEarlier"),
+    );
+    // the other fields sent again unchanged are no change
+    const fixed = await ok("PATCH", "/v1/fleet-expenses/{id}", `/v1/fleet-expenses/${old.id}`, {
+      mileage_km: 2500,
+      spent_on: "2030-02-28",
+      supplier: "Station",
+    });
+    expect([fixed.mileage_km, fixed.editable]).toEqual([2500, false]);
+    expect((await addReading(v, "2030-03-05", 3000)).statusCode).toBe(201);
+    const emptied = await ok("PATCH", "/v1/fleet-expenses/{id}", `/v1/fleet-expenses/${old.id}`, {
+      mileage_km: null,
+    });
+    expect(emptied.mileage_km).toBeNull();
+    expect(
+      (await audits(old.id)).slice(1).map((a) => [a.action, a.details.before, a.details.after]),
+    ).toEqual([
+      ["fleetExpense.changed", { mileage_km: 90_000 }, { mileage_km: 2500 }],
+      ["fleetExpense.changed", { mileage_km: 2500 }, { mileage_km: null }],
+    ]);
   });
 
   it("GES-07 GES-05: the checks count the expenses with no receipt up to the end of the month; they warn and are stored", async () => {

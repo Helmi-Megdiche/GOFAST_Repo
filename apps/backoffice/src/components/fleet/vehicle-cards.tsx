@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Button, Card, Field, Input } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import type { ListAnswer } from "@/lib/answers";
 import { todayTunis } from "@/lib/dates";
 import { createDocumentKeys } from "@/lib/documents";
 import { fetchExpenses } from "@/lib/expenses";
@@ -22,14 +23,17 @@ import {
 import type { Vehicle } from "@/lib/vehicles";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateOnly, Money } from "../format";
+import { MoreFooter, usePagedList } from "../list";
 import { LINK } from "../merchants/shared";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Km, MaintenanceBadge, Notice, When } from "./parts";
 
-/** The lists of a vehicle's page are short: the whole of them is on the tabs. */
+/** The lists of a vehicle's page are short: maintenance and expenses are whole on their tabs, older readings are loaded here. */
 const SHORT = 5;
+/** The readings of one "load more". */
+const MORE = 20;
 
 /** GES-07: the mileage, the maintenance to do and the latest expenses of one vehicle. */
 export function VehicleCards({
@@ -41,10 +45,19 @@ export function VehicleCards({
   writes: boolean;
   onChanged: () => void;
 }) {
+  // A reading added or removed changes what is overdue: the maintenance is read again.
+  const [readings, setReadings] = useState(0);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
-      <MileageCard vehicle={vehicle} writes={writes} onChanged={onChanged} />
-      <MaintenanceCard vehicleId={vehicle.id} />
+      <MileageCard
+        vehicle={vehicle}
+        writes={writes}
+        onChanged={() => {
+          setReadings((n) => n + 1);
+          onChanged();
+        }}
+      />
+      <MaintenanceCard vehicleId={vehicle.id} version={readings} />
       <ExpensesCard vehicleId={vehicle.id} />
     </div>
   );
@@ -91,7 +104,6 @@ function MileageCard({
 }) {
   const t = useTranslations("backoffice.fleet.mileage");
   const fleet = useTranslations("backoffice.fleet");
-  const locale = useLocale() as Locale;
   const { answer, reload, refresh } = useRead(
     (client) => fetchMileage(client, vehicle.id, SHORT),
     `mileage:${vehicle.id}`,
@@ -149,36 +161,15 @@ function MileageCard({
       ) : answer.status !== "ok" ? (
         <ReadError message={t("error")} retry={fleet("retry")} onRetry={reload} />
       ) : answer.items.length === 0 ? null : (
-        <ul aria-label={t("last")} className="flex flex-col divide-y divide-row-line">
-          {answer.items.map((reading) => (
-            <li
-              key={`${reading.source}:${reading.id}`}
-              data-reading={reading.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
-            >
-              <span className="whitespace-nowrap">
-                <DateOnly value={reading.read_on} style="mediumDate" />
-              </span>
-              <span className="text-2xs text-muted">{t(`sources.${reading.source}`)}</span>
-              <span className="ms-auto font-semibold text-ink">
-                <Km value={reading.km} />
-              </span>
-              {reading.can_remove && writes ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={t("removeOf", { km: formatKm(reading.km, locale) })}
-                  onClick={() => {
-                    setDone(null);
-                    setRemoving(reading);
-                  }}
-                >
-                  {fleet("actions.remove")}
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <ReadingList
+          vehicleId={vehicle.id}
+          answer={answer}
+          writes={writes}
+          onRemove={(reading) => {
+            setDone(null);
+            setRemoving(reading);
+          }}
+        />
       )}
       {adding ? (
         <MileageDialog
@@ -209,6 +200,68 @@ function MileageCard({
         />
       ) : null}
     </Section>
+  );
+}
+
+function ReadingList({
+  vehicleId,
+  answer,
+  writes,
+  onRemove,
+}: {
+  vehicleId: string;
+  answer: Extract<ListAnswer<MileageReading>, { status: "ok" }>;
+  writes: boolean;
+  onRemove: (reading: MileageReading) => void;
+}) {
+  const t = useTranslations("backoffice.fleet.mileage");
+  const fleet = useTranslations("backoffice.fleet");
+  const locale = useLocale() as Locale;
+  const paged = usePagedList<MileageReading>(answer, (client, cursor) =>
+    fetchMileage(client, vehicleId, MORE, cursor),
+  );
+  return (
+    <>
+      <ul aria-label={t("last")} className="flex flex-col divide-y divide-row-line">
+        {paged.items.map((reading) => (
+          <li
+            key={`${reading.source}:${reading.id}`}
+            data-reading={reading.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
+          >
+            <span className="whitespace-nowrap">
+              <DateOnly value={reading.read_on} style="mediumDate" />
+            </span>
+            <span className="text-2xs text-muted">{t(`sources.${reading.source}`)}</span>
+            <span className="ms-auto font-semibold text-ink">
+              <Km value={reading.km} />
+            </span>
+            {reading.can_remove && writes ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t("removeOf", { km: formatKm(reading.km, locale) })}
+                onClick={() => onRemove(reading)}
+              >
+                {fleet("actions.remove")}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {paged.hasMore || paged.items.length > SHORT ? (
+        // the footer has the padding of a list that fills its card
+        <div className="-mx-5">
+          <MoreFooter
+            count={paged.items.length}
+            hasMore={paged.hasMore}
+            busy={paged.busy}
+            failed={paged.failed}
+            onMore={() => void paged.more()}
+          />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -320,14 +373,17 @@ function RemoveReading({
   );
 }
 
-function MaintenanceCard({ vehicleId }: { vehicleId: string }) {
+function MaintenanceCard({ vehicleId, version }: { vehicleId: string; version: number }) {
   const t = useTranslations("backoffice.fleet.cards");
   const list = useTranslations("backoffice.fleet.maintenance");
   const fleet = useTranslations("backoffice.fleet");
-  const { answer, reload } = useRead(
+  const { answer, reload, refresh } = useRead(
     (client) => fetchMaintenance(client, { state: "todo", vehicle_id: vehicleId, limit: SHORT }),
     `vehicle-maintenance:${vehicleId}`,
   );
+  useEffect(() => {
+    if (version) refresh();
+  }, [version, refresh]);
   return (
     <Section id="maintenance-title" title={t("maintenance")}>
       {answer === null ? (

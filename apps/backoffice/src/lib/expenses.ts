@@ -158,5 +158,13 @@ export const updateExpense = (client: ApiClient, id: string, body: ExpenseChange
     EXPENSE_FIELDS,
   );
 
+/** XA10: the one change a closed month takes. A refusal of anything else is said for the whole dialog. */
+export const correctMileage = (client: ApiClient, id: string, mileage_km: number | null) =>
+  sendFleet(
+    () =>
+      client.PATCH("/v1/fleet-expenses/{id}", { params: { path: { id } }, body: { mileage_km } }),
+    ["mileage_km"],
+  );
+
 export const removeExpense = (client: ApiClient, id: string) =>
   sendFleet(() => client.DELETE("/v1/fleet-expenses/{id}", { params: { path: { id } } }), []);

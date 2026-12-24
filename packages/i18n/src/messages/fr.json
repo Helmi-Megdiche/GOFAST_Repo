@@ -5117,7 +5117,20 @@
         "ends_on": "Dernier jour",
         "max_uses": "Utilisations au total",
         "max_uses_per_customer": "Utilisations par client",
-        "daily_capacity": "Capacité par jour"
+        "daily_capacity": "Capacité par jour",
+        "vehicle_id": "Véhicule",
+        "driver_id": "Livreur",
+        "km": "Kilométrage (km)",
+        "read_on": "Jour du relevé",
+        "due_on": "Date prévue",
+        "due_km": "Kilométrage prévu (km)",
+        "done_on": "Fait le",
+        "done_km": "Kilométrage à la réalisation (km)",
+        "condition": "État",
+        "spent_on": "Date de la dépense",
+        "payment_method": "Mode de paiement",
+        "fuel_ml": "Carburant (ml)",
+        "mileage_km": "Kilométrage au compteur (km)"
       },
       "roles": {
         "driver": "Livreur",
@@ -5191,7 +5204,10 @@
         "condition_good": "Bon état",
         "condition_toRepair": "À réparer",
         "condition_lost": "Perdu",
-        "condition_retired": "Retiré"
+        "condition_retired": "Retiré",
+        "payment_method_cash": "Espèces",
+        "payment_method_transfer": "Virement",
+        "payment_method_check": "Chèque"
       },
       "listSeparator": ", "
     },
@@ -7446,7 +7462,10 @@
         "addedWithoutReceipt": "Dépense ajoutée sans justificatif.",
         "saved": "Dépense enregistrée.",
         "removed": "Dépense retirée.",
-        "receiptAdded": "Justificatif ajouté."
+        "receiptAdded": "Justificatif ajouté.",
+        "correctKm": "Corriger le kilométrage",
+        "correctKmOf": "Corriger le kilométrage : {category}, {day}",
+        "kmOnly": "Le mois est clôturé : seul le kilométrage peut encore être corrigé. Videz le champ pour le retirer."
       },
       "mileage": {
         "title": "Kilométrage",

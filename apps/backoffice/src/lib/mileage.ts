@@ -13,10 +13,11 @@ export async function fetchMileage(
   client: ApiClient,
   id: string,
   limit: number,
+  cursor?: string,
 ): Promise<ListAnswer<MileageReading>> {
   try {
     const { data, response } = await client.GET("/v1/vehicles/{id}/mileage", {
-      params: { path: { id }, query: { limit } },
+      params: { path: { id }, query: cursor ? { limit, cursor } : { limit } },
     });
     return listAnswer(response, data);
   } catch {

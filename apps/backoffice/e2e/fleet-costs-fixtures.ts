@@ -205,7 +205,18 @@ export function costsFake() {
       });
     if (mileage) {
       const readingId = mileage[2];
-      if (method === "GET") return listOf(state.readings);
+      if (method === "GET") {
+        // The cursor of the fake is the place of the next one.
+        const from = Number(query.get("cursor") ?? 0);
+        const to = from + Number(query.get("limit") ?? 50);
+        return {
+          status: 200,
+          body: {
+            items: state.readings.slice(from, to),
+            next_cursor: to < state.readings.length ? String(to) : null,
+          },
+        };
+      }
       if (method === "POST")
         return post(call, state.answers.mileage, () => {
           const made = {

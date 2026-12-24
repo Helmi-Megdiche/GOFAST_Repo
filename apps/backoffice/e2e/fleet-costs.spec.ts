@@ -1,8 +1,10 @@
+import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { JOURNAL, MONTHS } from "./accounting-fixtures";
 import { documents, library } from "./documents-fixtures";
 import { errorReply, SAMI } from "./drivers-fixtures";
 import {
+  E_CLOSED,
   E_FUEL,
   M_BRAKES,
   NOW,
@@ -492,6 +494,149 @@ test("GES-07 A27 a vehicle's page for a reader: the records, no action", async (
   await expect(main(page).getByRole("button")).toHaveCount(0);
 });
 
+test("GES-07 A27 a closed month: the km alone is corrected or emptied, its refusal under the field", async ({
+  page,
+}) => {
+  const { costs, api } = await open(page, "logistics", "/fr/flotte?vue=depenses");
+  const closed = row(page, "Assurance");
+  const correct = closed.getByRole("button", { name: /^Corriger le kilométrage/ });
+  // none without a mileage, none on an open month (it is edited there)
+  await expect(closed).toContainText("Mois clôturé");
+  await expect(correct).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: /^Corriger/ })).toHaveCount(0);
+  costs.expenses.find((e) => e.id === E_CLOSED)!.mileage_km = 90_000;
+  await page.reload();
+
+  await correct.click();
+  await expect(dialog(page).locator("input")).toHaveCount(1);
+  const km = field(page, "Kilométrage au compteur (facultatif)");
+  await expect(km).toHaveValue(/^90.000$/);
+  await km.fill("abc");
+  await inDialog(page, "Enregistrer").click();
+  await expect(km).toHaveAccessibleDescription(/nombre entier de kilomètres/);
+  expect(costs.writes).toEqual([]);
+  costs.answers.expenses.push(
+    errorReply(422, "RULE_REFUSED", [{ name: "mileage_km", reason: "mileageBelowEarlier" }]),
+  );
+  await km.fill("100");
+  await inDialog(page, "Enregistrer").click();
+  await expect(km).toHaveAccessibleDescription(/jour antérieur/);
+  await km.fill("9 000");
+  await inDialog(page, "Enregistrer").click();
+  await expect(page.getByRole("status").filter({ hasText: "Dépense enregistrée." })).toBeFocused();
+  await expect(closed).toContainText(/9.000 km/);
+  expect(costs.writes.at(-1)).toMatchObject({
+    method: "PATCH",
+    path: `/v1/fleet-expenses/${E_CLOSED}`,
+  });
+  expect(costs.writes.at(-1)!.body).toEqual({ mileage_km: 9_000 });
+
+  await correct.click();
+  await km.fill("");
+  await inDialog(page, "Enregistrer").click();
+  await expect(correct).toHaveCount(0);
+  expect(costs.writes.at(-1)!.body).toEqual({ mileage_km: null });
+  expect(api.unexpected).toEqual([]);
+});
+
+test("GES-07 A27 a closed month: a reader corrects no km", async ({ page }) => {
+  const { costs } = await open(page, "management", "/fr/flotte?vue=depenses");
+  costs.expenses.find((e) => e.id === E_CLOSED)!.mileage_km = 90_000;
+  await page.reload();
+  await expect(row(page, "Assurance")).toContainText(/90.000 km/);
+  await expect(main(page).getByRole("button", { name: /^Corriger/ })).toHaveCount(0);
+});
+
+test("GES-07 A27 a vehicle's page: older readings are loaded page by page and can be removed", async ({
+  page,
+}) => {
+  const { costs, api } = await open(page, "logistics", `/fr/flotte/${V_SAMI}`);
+  const mileage = page.getByRole("region", { name: "Kilométrage" });
+  await expect(mileage.locator("li")).toHaveCount(2);
+  await expect(mileage.getByRole("button", { name: "Afficher plus" })).toHaveCount(0);
+  costs.readings = Array.from({ length: 30 }, (_, i) => ({
+    id: `c1aad7c1e-0a52-4c0e-9b6a-1c1a1f5b${String(500 + i).padStart(4, "0")}`,
+    source: "typed" as const,
+    km: 18_000 - i * 100,
+    read_on: `2026-11-${String(30 - i).padStart(2, "0")}`,
+    can_remove: true,
+  }));
+  await page.reload();
+  await expect(mileage.locator("li")).toHaveCount(5);
+  await mileage.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(mileage.locator("li")).toHaveCount(25);
+  await mileage.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(mileage.locator("li")).toHaveCount(30);
+  await expect(mileage.getByRole("button", { name: "Afficher plus" })).toHaveCount(0);
+  await mileage.getByRole("button", { name: /^Retirer le relevé de 15.100 km/ }).click();
+  await inDialog(page, "Retirer").click();
+  await expect(page.getByRole("status").filter({ hasText: "Relevé retiré." })).toBeFocused();
+  expect(costs.writes.at(-1)!.path).toMatch(/\/mileage\/.*0529$/);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("GES-07 A27 a vehicle's page: a reading added or removed reads the maintenance again", async ({
+  page,
+}) => {
+  const { costs } = await open(page, "logistics", `/fr/flotte/${V_SAMI}`);
+  const card = page.getByRole("region", { name: "Entretiens à faire" });
+  const mileage = page.getByRole("region", { name: "Kilométrage" });
+  await expect(card).toContainText("Vidange");
+  await expect(card).not.toContainText("En retard");
+  const vidange = costs.maintenance.find((m) => m.work === "Vidange")!;
+
+  vidange.state = "overdue";
+  await mileage.getByRole("button", { name: "Ajouter un relevé" }).click();
+  await field(page, /^Kilométrage/).fill("30 000");
+  await inDialog(page, "Ajouter").click();
+  await expect(card).toContainText("En retard");
+
+  vidange.state = "planned";
+  await mileage.getByRole("button", { name: /^Retirer le relevé de 30.000 km/ }).click();
+  await inDialog(page, "Retirer").click();
+  await expect(card).not.toContainText("En retard");
+});
+
+test("GES-07 A27 equipment: a holder whose name is erased is said so, never an empty link", async ({
+  page,
+}) => {
+  const { costs } = await open(page, "logistics", "/fr/flotte?vue=materiel");
+  // an account the list of drivers no longer names
+  costs.equipment[0]!.driver = { id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0dff", name: "" };
+  await page.reload();
+  await expect(row(page, "Casque").getByRole("link")).toHaveText("Nom effacé");
+  await button(page, "Modifier : Casque").click();
+  await expect(field(page, /^Livreur/).locator("option:checked")).toHaveText("Nom effacé");
+});
+
+test("GES-07 R202 a receipt whose answer was lost, given up then attached again: the same key", async ({
+  page,
+}, testInfo) => {
+  // a file on disk: its date of change is part of what makes it the same file
+  const file = testInfo.outputPath("facture.pdf");
+  writeFileSync(file, "%PDF-1.4");
+  const { docs } = await open(page, "logistics", "/fr/flotte?vue=depenses");
+  docs.answers.push("abort");
+  await fillFuel(page);
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await inDialog(page, "Ajouter").click();
+  await inDialog(page, "Terminer sans justificatif").click();
+  await expect(rows(page)).toHaveCount(4);
+  // the tab is left and opened again: its components are new
+  await page.getByRole("tab", { name: "Matériel" }).click();
+  await expect(page).toHaveURL(/vue=materiel/);
+  await page.getByRole("tab", { name: "Dépenses" }).click();
+  await rows(page)
+    .first()
+    .getByRole("button", { name: /^Joindre/ })
+    .click();
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await inDialog(page, "Envoyer le justificatif").click();
+  await expect(page.getByRole("status").filter({ hasText: "Justificatif ajouté." })).toBeVisible();
+  expect(docs.uploads).toHaveLength(2);
+  expect(docs.uploads[1]!.key).toBe(docs.uploads[0]!.key);
+});
+
 for (const role of ["accountant", "management"] as const) {
   test(`GES-07 A24 ${role}: the expenses without a receipt warn, with a link to that list`, async ({
     page,
@@ -598,7 +743,7 @@ test.describe("screens", () => {
         page,
       }) => {
         await page.setViewportSize(viewport);
-        const { api, docs } = await open(page, "logistics", `/${locale.code}/flotte`);
+        const { api, docs, costs } = await open(page, "logistics", `/${locale.code}/flotte`);
         const heading = page.locator("main h1");
         await expect(rows(page)).toHaveCount(4);
         await checkPage(page, locale);
@@ -639,13 +784,40 @@ test.describe("screens", () => {
         await checkPage(page, locale);
         await shot(page, `depenses-retry-${size}`, false);
 
+        // More readings than the first page: the card offers the next ones.
+        costs.readings.push(
+          ...Array.from({ length: 6 }, (_, i) => ({
+            id: `c1aad7c1e-0a52-4c0e-9b6a-1c1a1f5b${String(500 + i).padStart(4, "0")}`,
+            source: "typed" as const,
+            km: 17_000 - i * 100,
+            read_on: `2026-10-${20 - i}`,
+            can_remove: true,
+          })),
+        );
         await page.goto(`/${locale.code}/flotte/${V_SAMI}`);
         await expect(page.getByTestId("mileage-current")).toBeVisible();
-        await expect(page.locator("main li[data-reading]")).toHaveCount(2);
+        await expect(page.locator("main li[data-reading]")).toHaveCount(5);
         await expect(page.locator("main form[novalidate] option")).not.toHaveCount(0);
         await checkPage(page, locale);
         await shot(page, `vehicule-${size}`);
         expect(api.unexpected).toEqual([]);
+      });
+
+      test(`GES-07 A27 the km of a closed month in ${size}: no horizontal scroll, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        const { costs } = await open(page, "logistics", `/${locale.code}/flotte?vue=depenses`);
+        costs.expenses.find((e) => e.id === E_CLOSED)!.mileage_km = 17_000;
+        await page.reload();
+        const closed = page.locator(`main tr[data-expense="${E_CLOSED}"]`);
+        await expect(closed).toContainText(/17.000/);
+        await checkPage(page, locale);
+        await shot(page, `depenses-closed-km-${size}`);
+        await closed.getByRole("button", { name: /Corriger|Correct|تصحيح/ }).click();
+        await expect(dialog(page).locator("input")).toHaveCount(1);
+        await checkPage(page, locale);
+        await shot(page, `depenses-closed-km-dialog-${size}`, false);
       });
 
       test(`GES-07 A24 the checks before the closing in ${size}`, async ({ page }) => {

@@ -707,33 +707,46 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.category` | الصنف | Catégorie | [ ] |
 | `backoffice.audit.fields.closed_at` | تاريخ الإغلاق | Clôturée le | [ ] |
 | `backoffice.audit.fields.code` | الرمز | Code | [ ] |
+| `backoffice.audit.fields.condition` | الحالة | État | [ ] |
 | `backoffice.audit.fields.contact_name` | اسم جهة الاتصال | Nom du contact | [ ] |
 | `backoffice.audit.fields.daily_capacity` | السعة اليومية | Capacité par jour | [ ] |
+| `backoffice.audit.fields.done_km` | المسافة عند الإنجاز (كم) | Kilométrage à la réalisation (km) | [ ] |
+| `backoffice.audit.fields.done_on` | تاريخ الإنجاز | Fait le | [ ] |
+| `backoffice.audit.fields.driver_id` | الموزّع | Livreur | [ ] |
+| `backoffice.audit.fields.due_km` | المسافة المقرّرة (كم) | Kilométrage prévu (km) | [ ] |
+| `backoffice.audit.fields.due_on` | التاريخ المقرّر | Date prévue | [ ] |
 | `backoffice.audit.fields.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.audit.fields.ends_on` | اليوم الأخير | Dernier jour | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
 | `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
+| `backoffice.audit.fields.fuel_ml` | الوقود (مل) | Carburant (ml) | [ ] |
 | `backoffice.audit.fields.governorate` | الولاية | Gouvernorat | [ ] |
 | `backoffice.audit.fields.kind` | نوع التخفيض | Type de remise | [ ] |
+| `backoffice.audit.fields.km` | المسافة (كم) | Kilométrage (km) | [ ] |
 | `backoffice.audit.fields.max_discount_millimes` | أقصى تخفيض | Remise maximale | [ ] |
 | `backoffice.audit.fields.max_uses` | مجموع الاستعمالات | Utilisations au total | [ ] |
 | `backoffice.audit.fields.max_uses_per_customer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
+| `backoffice.audit.fields.mileage_km` | قراءة العداد (كم) | Kilométrage au compteur (km) | [ ] |
 | `backoffice.audit.fields.name` | الاسم | Nom | [ ] |
 | `backoffice.audit.fields.name_ar` | الاسم بالعربية | Nom arabe | [ ] |
 | `backoffice.audit.fields.name_en` | الاسم بالإنجليزية | Nom anglais | [ ] |
+| `backoffice.audit.fields.payment_method` | طريقة الدفع | Mode de paiement | [ ] |
 | `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
 | `backoffice.audit.fields.percent` | النسبة | Pourcentage | [ ] |
 | `backoffice.audit.fields.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.audit.fields.points` | الحدود | Contour | [ ] |
 | `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
+| `backoffice.audit.fields.read_on` | يوم القراءة | Jour du relevé | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
+| `backoffice.audit.fields.spent_on` | تاريخ المصروف | Date de la dépense | [ ] |
 | `backoffice.audit.fields.starts_on` | اليوم الأول | Premier jour | [ ] |
 | `backoffice.audit.fields.state` | الحالة | État | [ ] |
 | `backoffice.audit.fields.status` | الحالة | État | [ ] |
 | `backoffice.audit.fields.tax_number` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
 | `backoffice.audit.fields.total_millimes` | المجموع | Total | [ ] |
+| `backoffice.audit.fields.vehicle_id` | المركبة | Véhicule | [ ] |
 | `backoffice.audit.fields.version` | النسخة | Version | [ ] |
 | `backoffice.audit.filters.allTypes` | كل الأنواع | Tous les types | [ ] |
 | `backoffice.audit.filters.allUsers` | كل المستخدمين | Tous les utilisateurs | [ ] |
@@ -835,6 +848,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.condition_toRepair` | تحتاج إصلاحًا | À réparer | [ ] |
 | `backoffice.audit.words.kind_amount` | مبلغ قار | Montant fixe | [ ] |
 | `backoffice.audit.words.kind_percent` | نسبة مئوية | Pourcentage | [ ] |
+| `backoffice.audit.words.payment_method_cash` | نقدًا | Espèces | [ ] |
+| `backoffice.audit.words.payment_method_check` | شيك | Chèque | [ ] |
+| `backoffice.audit.words.payment_method_transfer` | تحويل | Virement | [ ] |
 | `backoffice.audit.words.priority_critical` | حرجة | Critique | [ ] |
 | `backoffice.audit.words.priority_high` | عالية | Haute | [ ] |
 | `backoffice.audit.words.priority_normal` | عادية | Normale | [ ] |
@@ -2221,6 +2237,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.expenses.columns.receipt` | وثيقة الإثبات | Justificatif | [ ] |
 | `backoffice.fleet.expenses.columns.supplier` | المزوّد | Fournisseur | [ ] |
 | `backoffice.fleet.expenses.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.fleet.expenses.correctKm` | تصحيح قراءة العداد | Corriger le kilométrage | [ ] |
+| `backoffice.fleet.expenses.correctKmOf` | تصحيح قراءة العداد: {category}، {day} | Corriger le kilométrage : {category}, {day} | [ ] |
 | `backoffice.fleet.expenses.count` | {count, plural, one {مصروف واحد} two {مصروفان} few {<n>#</n> مصاريف} many {<n>#</n> مصروفًا} other {<n>#</n> مصروف}} | {count, plural, one {<n>#</n> dépense} other {<n>#</n> dépenses}} | [ ] |
 | `backoffice.fleet.expenses.day` | تاريخ المصروف | Date de la dépense | [ ] |
 | `backoffice.fleet.expenses.editOf` | تعديل المصروف: {category}، {day} | Modifier la dépense : {category}, {day} | [ ] |
@@ -2230,6 +2248,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.expenses.error` | تعذّر تحميل المصاريف. | Impossible de charger les dépenses. | [ ] |
 | `backoffice.fleet.expenses.filtersLabel` | تصفية المصاريف | Filtrer les dépenses | [ ] |
 | `backoffice.fleet.expenses.from` | من | Du | [ ] |
+| `backoffice.fleet.expenses.kmOnly` | الشهر مقفل: لا يمكن تصحيح غير قراءة العداد. أفرغ الحقل لحذفها. | Le mois est clôturé : seul le kilométrage peut encore être corrigé. Videz le champ pour le retirer. | [ ] |
 | `backoffice.fleet.expenses.litres` | اللترات (اختياري) | Litres (facultatif) | [ ] |
 | `backoffice.fleet.expenses.loading` | جارٍ تحميل المصاريف… | Chargement des dépenses… | [ ] |
 | `backoffice.fleet.expenses.method` | طريقة الدفع | Mode de paiement | [ ] |

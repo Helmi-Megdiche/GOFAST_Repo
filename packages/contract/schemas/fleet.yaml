@@ -272,8 +272,8 @@ FleetExpense:
     editable:
       type: boolean
       description: >-
-        False when the month of `spent_on` is closed, whoever reads. A receipt can still be added then. It says nothing of the role: only
-        logistics and admin change an expense.
+        False when the month of `spent_on` is closed, whoever reads. Then only the mileage can still be corrected (`updateFleetExpense`,
+        PROVISIONAL) and a receipt added. It says nothing of the role: only logistics and admin change an expense.
     entered_by: { $ref: "payment.yaml#/PaymentActor" }
     entered_at: { $ref: "common.yaml#/UtcTimestamp" }
 FleetExpenseList:

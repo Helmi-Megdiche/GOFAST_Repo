@@ -72,6 +72,7 @@ export function EquipmentTab({
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
   const fleet = useTranslations("backoffice.fleet");
+  const documents = useTranslations("backoffice.documents");
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -163,7 +164,7 @@ export function EquipmentTab({
             <option value="">{t("allDrivers")}</option>
             {(driverList ?? []).map((d) => (
               <option key={d.driver_id} value={d.driver_id}>
-                {d.name}
+                {d.name || documents("noName")}
               </option>
             ))}
           </Select>
@@ -236,6 +237,7 @@ function EquipmentTable({
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
   const actions = useTranslations("backoffice.fleet.actions");
+  const documents = useTranslations("backoffice.documents");
   const paged = usePagedList<Equipment>(answer, (client, cursor) =>
     fetchEquipment(client, filters, cursor),
   );
@@ -281,7 +283,7 @@ function EquipmentTable({
                 <Td label={t("columns.holder")}>
                   {item.driver ? (
                     <Link href={`/livreurs/${item.driver.id}`} className={LINK}>
-                      <Name>{item.driver.name}</Name>
+                      <Name>{item.driver.name || documents("noName")}</Name>
                     </Link>
                   ) : item.vehicle ? (
                     <VehicleCell vehicle={item.vehicle} />
@@ -339,6 +341,7 @@ function EquipmentDialog({
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
   const actions = useTranslations("backoffice.fleet.actions");
+  const documents = useTranslations("backoffice.documents");
   const rtl = useLocale() === "ar";
   const apart = (text: string) => (rtl ? `\u2068${text}\u2069` : text);
   const [form, setForm] = useState<EquipmentForm>(() => equipmentForm(item));
@@ -442,11 +445,13 @@ function EquipmentDialog({
                   {t("choose")}
                 </option>
                 {item?.driver && !drivers?.some((d) => d.driver_id === item.driver!.id) ? (
-                  <option value={item.driver.id}>{apart(item.driver.name)}</option>
+                  <option value={item.driver.id}>
+                    {apart(item.driver.name || documents("noName"))}
+                  </option>
                 ) : null}
                 {(drivers ?? []).map((d) => (
                   <option key={d.driver_id} value={d.driver_id}>
-                    {apart(d.name)}
+                    {apart(d.name || documents("noName"))}
                   </option>
                 ))}
               </Select>

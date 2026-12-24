@@ -15,12 +15,17 @@ export function textOf(name: string, raw: string): string {
   return text;
 }
 
+/** The first day the fleet records: an earlier one is a typing mistake. */
+const FIRST_DAY = "2000-01-01";
+
 /** The fields sent, with their texts cleaned and their days checked. */
 export function cleaned<T extends object>(body: T, texts: string[], days: string[] = []): T {
   const out = { ...body } as Record<string, unknown>;
   for (const k of texts) if (typeof out[k] === "string") out[k] = textOf(k, out[k] as string);
-  for (const k of days)
-    if (typeof out[k] === "string" && !isDay(out[k] as string)) throw invalid(k);
+  for (const k of days) {
+    const value = out[k];
+    if (typeof value === "string" && (!isDay(value) || value < FIRST_DAY)) throw invalid(k);
+  }
   return out as T;
 }
 

@@ -5117,7 +5117,20 @@
         "ends_on": "اليوم الأخير",
         "max_uses": "مجموع الاستعمالات",
         "max_uses_per_customer": "الاستعمالات لكل عميل",
-        "daily_capacity": "السعة اليومية"
+        "daily_capacity": "السعة اليومية",
+        "vehicle_id": "المركبة",
+        "driver_id": "الموزّع",
+        "km": "المسافة (كم)",
+        "read_on": "يوم القراءة",
+        "due_on": "التاريخ المقرّر",
+        "due_km": "المسافة المقرّرة (كم)",
+        "done_on": "تاريخ الإنجاز",
+        "done_km": "المسافة عند الإنجاز (كم)",
+        "condition": "الحالة",
+        "spent_on": "تاريخ المصروف",
+        "payment_method": "طريقة الدفع",
+        "fuel_ml": "الوقود (مل)",
+        "mileage_km": "قراءة العداد (كم)"
       },
       "roles": {
         "driver": "سائق",
@@ -5191,7 +5204,10 @@
         "condition_good": "جيّدة",
         "condition_toRepair": "تحتاج إصلاحًا",
         "condition_lost": "مفقودة",
-        "condition_retired": "مسحوبة"
+        "condition_retired": "مسحوبة",
+        "payment_method_cash": "نقدًا",
+        "payment_method_transfer": "تحويل",
+        "payment_method_check": "شيك"
       },
       "listSeparator": "، "
     },
@@ -7446,7 +7462,10 @@
         "addedWithoutReceipt": "تمت إضافة المصروف دون وثيقة إثبات.",
         "saved": "تم حفظ المصروف.",
         "removed": "تم حذف المصروف.",
-        "receiptAdded": "تمت إضافة وثيقة الإثبات."
+        "receiptAdded": "تمت إضافة وثيقة الإثبات.",
+        "correctKm": "تصحيح قراءة العداد",
+        "correctKmOf": "تصحيح قراءة العداد: {category}، {day}",
+        "kmOnly": "الشهر مقفل: لا يمكن تصحيح غير قراءة العداد. أفرغ الحقل لحذفها."
       },
       "mileage": {
         "title": "عداد المسافة",

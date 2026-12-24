@@ -8,7 +8,8 @@
 -- * The receipts are documents of the library (kind `expense_receipt`, link `expense`): an accounting piece (R105), kept 120 months, never erased
 --   by a period. A removed expense keeps its row and files; its receipts are no longer listed or opened.
 -- * XA10: an expense of a closed month is not created, changed or removed, and its receipts are not removed. The closing counts those without a
---   receipt and warns.
+--   receipt and warns. One exception, PROVISIONAL: a change of `mileage_km` alone is accepted (to a number or none), so a mistyped km does not
+--   block the odometer of the vehicle for good; the odometer check and the audit are as for any change.
 -- * The app login has no right on the four tables (RV-21): definers of fastgo_driver_writer, which read the STORED role (RV-19).
 -- * Lock order of every writer: the record, then the vehicle rows by id, then the closing's advisory lock (shared). A closing only tries for that
 --   lock and takes no row, so it cannot be part of a deadlock.
@@ -776,12 +777,15 @@ end $$;
 
 -- Adds (`p_id` NULL) or changes the fields present. The same values again write nothing, closed month or not. Refusals in the contract's order:
 -- `vehicleRequired`, `fuelNotFuel`, `mileageNoVehicle`, `futureDate`, `monthClosed` (the old or the new day), `vehicleNotFound`, the odometer.
+-- A change whose only difference is `mileage_km` passes a closed month.
 create function core.save_fleet_expense(p_id uuid, p_changes jsonb, p_at timestamptz) returns uuid
   language plpgsql volatile security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
   v_role text := core.driver_staff_actor(array['logistics', 'admin']);
   v_old gestion.fleet_expenses;
   v_new gestion.fleet_expenses;
+  v_rest gestion.fleet_expenses;
+  v_closed boolean;
 begin
   if p_changes is null or p_at is null then
     raise exception 'the changes and the time are required' using errcode = 'null_value_not_allowed';
@@ -816,7 +820,11 @@ begin
     raise exception 'a day to come' using errcode = '22023', hint = 'futureDate';
   end if;
   -- XA10: neither the day it was nor the day it would be. NULL (a new one has no old day) is not closed.
-  if gestion.fleet_books_closed(v_old.spent_on) or gestion.fleet_books_closed(v_new.spent_on) then
+  v_closed := gestion.fleet_books_closed(v_old.spent_on) or gestion.fleet_books_closed(v_new.spent_on);
+  -- the record as it would be, but with its old km
+  v_rest := v_new;
+  v_rest.mileage_km := v_old.mileage_km;
+  if v_closed and (p_id is null or v_rest is distinct from v_old) then
     raise exception 'the accounting month is closed' using errcode = '22023', hint = 'monthClosed';
   end if;
   if v_new.vehicle_id is not null and not exists (select 1 from core.vehicles v where v.id = v_new.vehicle_id) then

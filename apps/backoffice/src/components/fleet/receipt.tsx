@@ -15,6 +15,9 @@ import { FilePicker } from "../documents/add-dialog";
 
 const MAX_MB = String(CLAIM_ATTACHMENT_MAX_BYTES / (1024 * 1024));
 
+// Kept for the life of the page: a receipt whose answer was lost, given up and attached again to the same expense, keeps its key.
+const keys = createDocumentKeys();
+
 /**
  * The receipt of an expense, sent through the documents library (GES-07). The same file for the same expense keeps its Idempotency-Key
  * while its answer is not known (R202). A file the rule refuses is never sent.
@@ -24,7 +27,6 @@ export function useReceipt() {
   const files = useTranslations("backoffice.claims.files.problem");
   const { reload } = useSession();
   const [client] = useState(() => createFileClient());
-  const keys = useRef(createDocumentKeys());
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<DocumentRefusal | "unavailable" | null>(null);
   const [missing, setMissing] = useState(false);
@@ -63,11 +65,11 @@ export function useReceipt() {
     const answer = await createDocument(
       client,
       { kind: "expense_receipt", linkId: expenseId, expiresOn: "", file },
-      keys.current.forAttempt(fingerprint),
+      keys.forAttempt(fingerprint),
     );
     setBusy(false);
     if (answer.status === "ok") {
-      keys.current.done(fingerprint);
+      keys.done(fingerprint);
       return true;
     }
     if (answer.status === "unauthorized") {
@@ -75,7 +77,7 @@ export function useReceipt() {
       return false;
     }
     const said = answer.status === "refused" ? answer.refusal : "unavailable";
-    if (!keepsDocumentKey(said)) keys.current.done(fingerprint);
+    if (!keepsDocumentKey(said)) keys.done(fingerprint);
     setProblem(said);
     return false;
   }

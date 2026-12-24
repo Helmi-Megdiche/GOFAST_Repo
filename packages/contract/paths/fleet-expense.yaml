@@ -26,7 +26,10 @@ patch:
   summary: Correct an expense
   description: >-
     Addition to the cahier (GES-07). DR19: Logistique and Admin only. An expense dated in a closed accounting month cannot be changed,
-    nor moved into one: 422 on `spent_on`, `monthClosed`, whether the old or the new day is closed. Refusals, with nothing written: 400
+    nor moved into one: 422 on `spent_on`, `monthClosed`, whether the old or the new day is closed. One exception (PROVISIONAL): in a
+    closed month a call whose only real change is `mileage_km` (to a number or null) is accepted, so a mistyped km can still be
+    corrected; fields sent with the value they have are no change, and the odometer check and the audit log apply as usual. A day
+    before 2000-01-01 is 400 VALIDATION_FAILED on `spent_on` with `invalid`. Refusals, with nothing written: 400
     VALIDATION_FAILED on `vehicle_id` with `required` (none for `fuel`, `maintenance`, `insurance` or `inspection`), on `fuel_ml` with
     `invalid` (a category other than `fuel`) or on `mileage_km` with `invalid` (no vehicle); then 422 RULE_REFUSED on `spent_on` with
     `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10), on `vehicle_id` with

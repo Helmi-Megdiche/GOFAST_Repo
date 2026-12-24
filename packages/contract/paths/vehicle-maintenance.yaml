@@ -36,7 +36,7 @@ post:
   summary: Plan a maintenance, or record one done
   description: >-
     Addition to the cahier (GES-07). DR19: Logistique and Admin only. `work` is 1 to 120 characters. Planned (no `done_on`) needs
-    `due_on` or `due_km`; done has `done_on`. Refusals, with nothing written: 400 VALIDATION_FAILED on `due_on` with `required` (planned
+    `due_on` or `due_km`; done has `done_on`. A `due_on` or `done_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written: 400 VALIDATION_FAILED on `due_on` with `required` (planned
     with neither `due_on` nor `due_km`) or on `done_km` with `invalid` (`done_km` without `done_on`); then 422 RULE_REFUSED on `done_on`
     with `futureDate` (after today in Africa/Tunis), on `vehicle_id` with `vehicleNotFound`. The odometer never goes back: 422
     RULE_REFUSED on `done_km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of

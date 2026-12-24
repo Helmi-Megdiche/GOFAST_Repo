@@ -5117,7 +5117,20 @@
         "ends_on": "Last day",
         "max_uses": "Total uses",
         "max_uses_per_customer": "Uses per customer",
-        "daily_capacity": "Daily capacity"
+        "daily_capacity": "Daily capacity",
+        "vehicle_id": "Vehicle",
+        "driver_id": "Driver",
+        "km": "Mileage (km)",
+        "read_on": "Day of the reading",
+        "due_on": "Due date",
+        "due_km": "Due mileage (km)",
+        "done_on": "Done on",
+        "done_km": "Mileage when done (km)",
+        "condition": "Condition",
+        "spent_on": "Date of the expense",
+        "payment_method": "Payment method",
+        "fuel_ml": "Fuel (ml)",
+        "mileage_km": "Odometer reading (km)"
       },
       "roles": {
         "driver": "Driver",
@@ -5191,7 +5204,10 @@
         "condition_good": "Good",
         "condition_toRepair": "Needs repair",
         "condition_lost": "Lost",
-        "condition_retired": "Retired"
+        "condition_retired": "Retired",
+        "payment_method_cash": "Cash",
+        "payment_method_transfer": "Transfer",
+        "payment_method_check": "Cheque"
       },
       "listSeparator": ", "
     },
@@ -7446,7 +7462,10 @@
         "addedWithoutReceipt": "Expense added without a receipt.",
         "saved": "Expense saved.",
         "removed": "Expense removed.",
-        "receiptAdded": "Receipt added."
+        "receiptAdded": "Receipt added.",
+        "correctKm": "Correct the mileage",
+        "correctKmOf": "Correct the mileage: {category}, {day}",
+        "kmOnly": "The month is closed: only the mileage can still be corrected. Clear the field to remove it."
       },
       "mileage": {
         "title": "Mileage",
