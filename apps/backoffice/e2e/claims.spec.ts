@@ -58,6 +58,17 @@ const retry = (page: Page, name: string) => page.getByRole("button", { name: `RÃ
 const tile = (page: Page, name: string) =>
   page.getByRole("list", { name: "Fichiers joints" }).getByRole("button", { name });
 
+test("APP-01: a customer with no name is not shown as a closed account", async ({ page }) => {
+  const { api } = await signIn(page, "customer_service");
+  api.state.tickets[0]!.customer!.name = null;
+  const { ref } = api.state.tickets[0]!;
+  await page.goto("/fr/reclamations");
+  await expect(row(page, ref)).toContainText("Client sans nom");
+  await expect(row(page, ref)).not.toContainText("Compte fermÃ©");
+  await row(page, ref).getByRole("link").click();
+  await expect(page.getByRole("region", { name: "Client" })).toContainText("Client sans nom");
+});
+
 test("T30 R804: open, note, answer awaiting the customer, resolve, then archived and read-only; the customer never sees the note", async ({
   page,
 }) => {

@@ -357,6 +357,23 @@ describe("T16 R402 the code offline, then the server checks it again", () => {
     expect(body(ok).proof_status).toBe("verified");
   });
 
+  it("T16 R404 offline_failed_attempts over what a database integer holds: the same rejected path, never a 500", async () => {
+    for (const huge of [2_147_483_648, 18_446_744_073_709_551_616]) {
+      const { d, parcels } = await ready(1);
+      const res = await env.proof(
+        d,
+        parcels[0]!,
+        offline(GOOD, { proof: { offline_failed_attempts: huge } }),
+      );
+      expect([res.statusCode, body(res).proof_status, body(res).reason]).toEqual([
+        200,
+        "rejected",
+        "codeInvalid",
+      ]);
+      expect((await alerts(parcels[0]!)).map((a) => a.kind)).toContain("proofTampered");
+    }
+  });
+
   it("T16 a queued proof captured after the parcel left in transit: missionEnded, no compare, no count, stored false", async () => {
     const { d, parcels, order } = await ready(2);
     await env.q("update core.parcels set status = 'delivery_failed' where id = $1", [parcels[0]]);

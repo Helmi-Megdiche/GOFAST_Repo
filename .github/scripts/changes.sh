@@ -6,7 +6,7 @@
 #   smoke=<true|false>  the full-stack smoke job (GH-183): the real stack from infra/compose, the web driven against the real API.
 #                       True when apps/api, apps/web, any package (the web and the api are built from them), infra/compose or
 #                       infra/docker changed, or when the build or CI itself did (root files, .github). Not for the
-#                       back-office, the driver app, docs, Markdown, deploy.yml or the rest of infra.
+#                       back-office, the driver and client apps, docs, Markdown, deploy.yml or the rest of infra.
 # Per file the FIRST matching rule applies; the result is the OR over all files. An empty list (a push to main, or a
 # diff that could not be read) means everything is true. Plain bash, no dependencies: .github/scripts/changes.test.sh
 # tests every rule, and every pattern of a list, with a broken copy that must fail (the `# MUT-` markers below).
@@ -50,6 +50,8 @@ while IFS= read -r f || [ -n "$f" ]; do
     apps/backoffice/*) code=true ;; # MUT-backoffice
     # The driver app likewise has its own e2e job (gated on code, GH-49) and shares nothing with the web app.
     apps/driver/*) code=true ;; # MUT-driver
+    # The customer's Android app: its own e2e job too (APP-01). packages/native, shared by both apps, follows packages/*.
+    apps/client/*) code=true ;; # MUT-client
     packages/*) code=true; api=true; web=true; smoke=true ;; # MUT-packages
     docs/*) ;; # MUT-docs
     # The smoke tests read infra/compose/smoke (sms-code.sh, seed.mjs): code too, like the other files a test reads (RV-26).

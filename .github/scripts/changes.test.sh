@@ -149,6 +149,11 @@ suite() { # script -> sets pass/fail
   expect "$s" "apps/driver"                                   "$T $F $F $F" "apps/driver/src/x.ts$nl"
   expect "$s" "apps/driver + apps/web: web too"               "$T $F $T $T" "apps/driver/src/x.ts${nl}apps/web/src/a.ts$nl"
   expect "$s" "Markdown inside apps/driver follows its rule"  "$T $F $F $F" "apps/driver/CLAUDE.md$nl"
+  expect "$s" "apps/client"                                   "$T $F $F $F" "apps/client/src/x.ts$nl"
+  expect "$s" "apps/client + apps/web: web too"               "$T $F $T $T" "apps/client/src/x.ts${nl}apps/web/src/a.ts$nl"
+  expect "$s" "Markdown inside apps/client follows its rule"  "$T $F $F $F" "apps/client/CLAUDE.md$nl"
+  # packages/native is a package like the others: code=true, so the driver and the client e2e run.
+  expect "$s" "packages/native"                               "$T $T $T $T" "packages/native/src/x.ts$nl"
   expect "$s" "unknown root file"                             "$T $F $T $F" "something.txt$nl"
 
   # --- OR across files (the strongest result per output wins, nothing is lost).
@@ -191,6 +196,7 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: root .dockerignore filters the build"   "$T $F $T $T" ".dockerignore$nl"
   expect "$s" "smoke: apps/backoffice does not start it"     "$T $F $F $F" "apps/backoffice/src/x.ts$nl"
   expect "$s" "smoke: apps/driver does not start it"         "$T $F $F $F" "apps/driver/src/x.ts$nl"
+  expect "$s" "smoke: apps/client does not start it"         "$T $F $F $F" "apps/client/src/x.ts$nl"
   expect "$s" "smoke: docs does not start it"                 "$F $F $F $F" "docs/status.md$nl"
   expect "$s" "smoke: infra/compose + docs: infra decides"   "$F $F $F $T" "docs/status.md${nl}infra/compose/compose.yaml$nl"
 
@@ -282,6 +288,7 @@ twin no-md            drop md
 twin no-api           drop api
 twin no-backoffice    drop backoffice
 twin no-driver        drop driver
+twin no-client        drop client
 twin no-packages      drop packages
 twin no-turbo         drop turbo
 twin no-package-json  drop pkgjson

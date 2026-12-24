@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { c, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
+import {
+  c,
+  driverSessionStatus,
+  ORIGIN,
+  schemathesis,
+  startContractApi,
+} from "./contract-harness.ts";
 
 startContractApi();
+
+// A run with the seeded driver, who must still be signed in after it: a run that ends this session leaves every later one with 401 only,
+// and Schemathesis passes on those, because 401 is in the contract. The Origin is for the session cookies Schemathesis makes up beside the
+// bearer: without it the cross-site guard answers 403 to most writes, before the route is reached.
+async function asDriver(ids: string[]): Promise<void> {
+  await schemathesis(
+    ids,
+    ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+    [`Authorization: Bearer ${c.driverBearer}`, `Origin: ${ORIGIN}`],
+  );
+  expect(await driverSessionStatus(c.driverBearer)).toBe(200);
+}
 
 describe("Schemathesis against the contract: drivers, their phones, missions and applications", () => {
   // GH-205 DA1: the two public driver routes answer 404 to a schema-valid body or id that is not an enrolled phone (and 429 after the
@@ -21,45 +39,45 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
   // `negative_data_rejection` is off like for the order routes. `ignored_auth` is off on the bearer run only: these routes list the
   // cookie OR the bearer, and Schemathesis checks the cookie by sending a broken one beside the fixed (valid) bearer, which wins by
   // design. The opposite (a broken bearer beside a valid cookie is 401) runs in the Logistique run below and in driver-signin.int.test.ts.
+  // With a driver of its own: listDevices gives deleteDevice the real id of the phone, and removing it ends the session.
   it("finds no difference on the driver session and the phones, signed in with the bearer", async () => {
     await schemathesis(
       ["getDriverSession", "listDevices", "deleteDevice"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
-      [`Authorization: Bearer ${c.driverBearer}`],
+      [`Authorization: Bearer ${c.phoneBearer}`],
     );
   });
   // GH-205 DA2: the availability routes with the bearer. Every body Schemathesis sends is a valid boolean or a refused one (400); a driver
   // with no mission never meets the 409 (that answer is in the contract and in driver-duty.int.test.ts). `ignored_auth` is off for the
   // reason given above.
   it("finds no difference on the driver duty routes, signed in with the bearer", async () => {
-    await schemathesis(
-      ["getDriverDuty", "setDriverDuty"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
-      [`Authorization: Bearer ${c.driverBearer}`],
-    );
+    await asDriver(["getDriverDuty", "setDriverDuty"]);
   });
   // LIV-11: the driver's own history and planning. A month or a day made by Schemathesis is out of range (400 or 422, documented), so
   // `positive_data_acceptance` is off; the 200 answers with rows are in driver-activity.int.test.ts.
   it("LIV-11 finds no difference on the driver's history and planning, signed in with the bearer", async () => {
-    await schemathesis(
-      ["getDriverHistory", "getDriverHistoryDay", "getDriverPlanning", "setDriverUnavailableDays"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
-      [`Authorization: Bearer ${c.driverBearer}`],
-    );
+    await asDriver([
+      "getDriverHistory",
+      "getDriverHistoryDay",
+      "getDriverPlanning",
+      "setDriverUnavailableDays",
+    ]);
   });
   // GH-205 DA3: the mission routes with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's); the
   // seeded driver has a live offer and an accepted leg, so the list answers 200 with rows. Accept, refuse and event answer the
   // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off; `ignored_auth` as above.
   it("finds no difference on the driver mission routes, signed in with the bearer", async () => {
-    await schemathesis(
-      ["listMissions", "acceptMission", "refuseMission", "createMissionEvent", "createParcelProof"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
-      [`Authorization: Bearer ${c.driverBearer}`],
-    );
+    await asDriver([
+      "listMissions",
+      "acceptMission",
+      "refuseMission",
+      "createMissionEvent",
+      "createParcelProof",
+    ]);
   });
   // ESP-07: first on a delivery under way (200, 201, 204, then 429 after 20 sends, all documented), then with made-up ids (404). The limit
-  // is forgotten between the two, so the 429 of the first hides nothing of the second. A new driver: the phone runs above remove the seeded
-  // driver's phone.
+  // is forgotten between the two, so the 429 of the first hides nothing of the second. A new driver, so
+  // that the mission runs above have not moved the delivery.
   let chatBearer = "";
   const chatRun = (pathId?: string) =>
     schemathesis(
@@ -86,11 +104,7 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
   // and a file it makes is almost never a jpeg or a png (400 `invalidType`, documented), so `positive_data_acceptance` is off; the 201,
   // the 200 `stored: false`, the 409, the 422 and the 503 are in driver-photos.int.test.ts. `ignored_auth` as above.
   it("finds no difference on the failure photo upload, signed in with the bearer", async () => {
-    await schemathesis(
-      ["createMissionPhoto"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
-      [`Authorization: Bearer ${c.driverBearer}`],
-    );
+    await asDriver(["createMissionPhoto"]);
   });
   // GH-230: the staff read of a photo, as Logistique. A photo id made by Schemathesis is 404 (documented); the 200 is in driver-photos.int.test.ts.
   it("finds no difference on the failure photo read, signed in as Logistique", async () => {

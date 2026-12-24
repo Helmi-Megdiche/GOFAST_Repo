@@ -14,6 +14,7 @@ post:
   x-roles: [individual, merchant, operations, agent, customer_service, admin]
   x-replay: key
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/IdempotencyKey"
   requestBody:

@@ -64,9 +64,12 @@ export const c = {
   holderAccount: "",
   holderCookie: "",
   closerCookie: "",
+  appBearer: "",
   sessionCookie: "",
   staffCookie: "",
   driverBearer: "",
+  // A second driver, for the run that removes phones only: removing a phone ends its session, and every later run with it would answer 401.
+  phoneBearer: "",
   logisticsCookie: "",
   claimsStaffCookie: "",
   cashierCookie: "",
@@ -78,7 +81,7 @@ export const c = {
   managementCookie: "",
   testDb: undefined as unknown as TestDb,
   // ESP-07: a new delivery under way with a message of each side, of the customer of `sessionCookie` and of a new driver. Made just before
-  // its run: the earlier runs of a file cancel or move the orders and missions they list, and remove the seeded driver's phone. Also forgets
+  // its run: the earlier runs of a file cancel or move the orders and missions they list. Also forgets
   // the 20 messages a minute of both.
   seedChat: async (): Promise<{ order: string; mission: string; bearer: string }> => ({
     order: "",
@@ -304,6 +307,10 @@ export function startContractApi(): void {
       )
     ).rows[0].v as string;
     c.holderCookie = await new SessionStore(redis).create(c.holderAccount, false, holderFrom);
+    // APP-01: the same customer on the client app.
+    c.appBearer = await new SessionStore(redis).create(c.holderAccount, false, holderFrom, {
+      bearer: true,
+    });
     // ADM5: an admin and a management member for the staff account routes, with one invited person and one pending role change to read.
     {
       const staff = async (role: string, name: string, email: string) =>
@@ -357,22 +364,40 @@ export function startContractApi(): void {
     }
     await stagingEnrol(testDb.superClient);
     // GH-205: a driver with a phone (the staging command's code), signed in with the bearer, and a Logistique member with the cookie.
-    const enrolled = await enrol(
-      testDb.superClient,
-      new Keys(deps.authSecret),
-      new Passwords(),
-      { name: "Chauffeur Contrat", phone: "+21620777009", label: "Phone Contrat" },
-      "4821",
-    );
-    const driverFrom = (
-      await q(
-        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
-        [enrolled.driverId],
-      )
-    ).rows[0].v as string;
-    const phone = (
-      await q("select id from core.driver_devices where driver_id = $1", [enrolled.driverId])
-    ).rows[0].id as string;
+    const signedInDriver = async (who: { name: string; phone: string; label: string }) => {
+      const { driverId } = await enrol(
+        testDb.superClient,
+        new Keys(deps.authSecret),
+        new Passwords(),
+        who,
+        "4821",
+      );
+      const { id: deviceId, v } = (
+        await q(
+          `select d.id, extract(epoch from a.sessions_valid_from)::text as v
+             from core.driver_devices d join core.accounts a on a.id = d.driver_id where d.driver_id = $1`,
+          [driverId],
+        )
+      ).rows[0] as { id: string; v: string };
+      const bearer = await new SessionStore(redis).create(driverId, true, v, {
+        deviceId,
+        bearer: true,
+      });
+      return { driverId, bearer };
+    };
+    const enrolled = await signedInDriver({
+      name: "Chauffeur Contrat",
+      phone: "+21620777009",
+      label: "Phone Contrat",
+    });
+    c.driverBearer = enrolled.bearer;
+    c.phoneBearer = (
+      await signedInDriver({
+        name: "Chauffeur Telephones",
+        phone: "+21620777019",
+        label: "Phone Telephones",
+      })
+    ).bearer;
     // GH-205 DA3: two live missions for this driver (an offer on a confirmed order, and an accepted delivery leg with a COD-free cash
     // amount), so listMissions answers 200 with real rows and the response schema is checked on them.
     {
@@ -403,25 +428,12 @@ export function startContractApi(): void {
       };
       c.seedChat = async () => {
         chats += 1;
-        const driver = await enrol(
-          testDb.superClient,
-          keys,
-          new Passwords(),
-          { name: "Chauffeur Chat", phone: `+2162077710${chats}`, label: "Phone Chat" },
-          "4821",
-        );
-        chatDriver = driver.driverId;
-        const seeded = (
-          await q(
-            `select d.id, extract(epoch from a.sessions_valid_from)::text as v
-               from core.driver_devices d join core.accounts a on a.id = d.driver_id where d.driver_id = $1`,
-            [chatDriver],
-          )
-        ).rows[0] as { id: string; v: string };
-        const bearer = await new SessionStore(redis).create(chatDriver, true, seeded.v, {
-          deviceId: seeded.id,
-          bearer: true,
+        const { driverId, bearer } = await signedInDriver({
+          name: "Chauffeur Chat",
+          phone: `+2162077710${chats}`,
+          label: "Phone Chat",
         });
+        chatDriver = driverId;
         const order = (
           await q(
             `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
@@ -444,10 +456,6 @@ export function startContractApi(): void {
         return { order, mission, bearer };
       };
     }
-    c.driverBearer = await new SessionStore(redis).create(enrolled.driverId, true, driverFrom, {
-      deviceId: phone,
-      bearer: true,
-    });
     const logistics = (
       await q(
         `insert into core.accounts (kind, role, full_name) values ('staff', 'logistics', 'Logistique Contrat') returning id`,
@@ -534,6 +542,14 @@ export function startContractApi(): void {
     await stopRedis?.();
     await testDb?.stop();
   });
+}
+
+/** What `GET /v1/driver/session` answers to this bearer: 200 while its driver is signed in. */
+export async function driverSessionStatus(bearer: string): Promise<number> {
+  const res = await fetch(`http://127.0.0.1:${port}/v1/driver/session`, {
+    headers: { Authorization: `Bearer ${bearer}` },
+  });
+  return res.status;
 }
 
 /**

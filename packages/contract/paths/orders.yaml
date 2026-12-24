@@ -65,6 +65,7 @@ post:
   x-opens-session: true
   security:
     - sessionCookie: []
+    - customerBearer: []
     - {}
   x-replay: key
   x-cahier: cahier
@@ -106,6 +107,7 @@ get:
   x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]
   x-replay: none
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - name: status
       in: query

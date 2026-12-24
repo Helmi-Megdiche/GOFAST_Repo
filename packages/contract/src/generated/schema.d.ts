@@ -224,6 +224,26 @@ export interface paths {
         patch: operations["updateStaffAlert"];
         trace?: never;
     };
+    "/v1/app/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in to the Android client app with a proved phone
+         * @description APP-01. Addition to the cahier. The private customer proves their phone by SMS (`createPhoneCheck` and `verifyPhoneCheck`, purpose `appSignIn`), then gets a session token for `Authorization: Bearer` (see the `customerBearer` scheme). It sets no cookie. An active `individual` account of that phone signs in (a password, a Google identity or a guest order changes nothing); a phone with no account gets a light account, as a guest order makes one, with the terms accepted. 422 RULE_REFUSED: `phone_check_id` `invalid` (unknown, used, or made for another phone or purpose); `phone` `notCustomer` when the proved phone belongs to a merchant member, a driver or a staff member: the app is for private customers (PROVISIONAL). Nothing is said about an account before the code is proved. Calls are limited per IP (429).
+         */
+        post: operations["createAppSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit-events": {
         parameters: {
             query?: never;
@@ -5436,6 +5456,19 @@ export interface components {
         };
         /** @description The surcharges of a price, each code at most once, in the order of `SurchargeCode`. Empty when none applies. */
         AppliedSurcharges: components["schemas"]["AppliedSurcharge"][];
+        AppSignedIn: {
+            me: components["schemas"]["Me"];
+            /** @description The opaque session id, sent back as `Authorization: Bearer`. Kept in the phone's secure storage only. */
+            session_token: string;
+        };
+        AppSignInRequest: {
+            /** @description The language of a new account. An existing account keeps its own (R902). */
+            locale: components["schemas"]["Locale"];
+            phone: components["schemas"]["PhoneE164"];
+            phone_check_id: components["schemas"]["PhoneCheckId"];
+            /** @constant */
+            terms_accepted: true;
+        };
         /** @description A mission given to a driver: the pickup, or the delivery of parcels that wait (see `DispatchQueueItem.leg`). `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via` is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional, empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers it to the next eligible driver of `GET /v1/dispatch/drivers`. */
         Assignment: {
             /** @description R304, D8. True when the mission was made over the cash ceiling with the `cash_approval` of the request. Sent only then: absent means that no approval was used. */
@@ -9377,7 +9410,7 @@ export interface components {
          */
         PhoneCheckId: string;
         /** @enum {string} */
-        PhoneCheckPurpose: "order" | "signUp" | "reset" | "googlePhone";
+        PhoneCheckPurpose: "order" | "signUp" | "reset" | "googlePhone" | "appSignIn";
         PhoneCheckRequest: {
             phone: components["schemas"]["PhoneE164"];
             purpose: components["schemas"]["PhoneCheckPurpose"];
@@ -12483,6 +12516,35 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createAppSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSignedIn"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

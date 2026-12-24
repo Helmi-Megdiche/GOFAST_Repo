@@ -48,6 +48,8 @@ Replay column: how a resend has no effect: by a key, by the event id, or because
 
 Addition to the table (CMD-03, #181; the guest role is our addition to the cahier's role list, `x-roles` of `createOrder` in the contract): `POST /v1/orders` also takes a guest with no session, who proves the sender phone by code (`phone_check_id`, purpose `order`); the API makes a light account (no password) and signs it in. The route stays keyed (Key).
 
+Addition to the table (APP-01): `POST /v1/app/sessions` signs a private customer in to the Android client app with a proved phone (`phone_check_id`, purpose `appSignIn`) and answers an opaque session token, sent as `Authorization: Bearer` (never a JWT) on the customer's own routes.
+
 ## Idempotency
 - Route with key: client sends `Idempotency-Key` header with a UUID. **Key kept 24 h with a fingerprint of the request.**
 - Same key, same content: server returns the original response and does nothing again (R202).

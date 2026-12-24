@@ -401,8 +401,11 @@ describe("PRO-07 EX13 the API keys", () => {
       await partner(k.secret, "POST", "/v1/me/api-keys", { body: { name: "x", mode: "live" } }),
     ])
       expect(code(res), res.body).toEqual([401, "AUTH_REQUIRED"]);
-    // createOrder takes a guest too: the key is not read, so this is a guest without the site's Origin
-    expect((await partner(k.secret, "POST", "/v1/orders", { body: order() })).statusCode).toBe(403);
+    // APP-01: createOrder takes a guest too, but a bearer that is no live session (a key is not one) is never a guest
+    expect(code(await partner(k.secret, "POST", "/v1/orders", { body: order() }))).toEqual([
+      401,
+      "AUTH_REQUIRED",
+    ]);
     expect(await everything()).toEqual(before);
   });
 });

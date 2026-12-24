@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Card, Dialog, Icon, Ltr } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
 import { AuthRequiredError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import type { SavedAddress, SavedRecipient } from "@/lib/data/address-book";
 import { addressBookPort } from "@/lib/data";
 import type { BookResult } from "@/lib/data/ports";
@@ -80,7 +80,8 @@ function Book({ session, book, reload }: { session: Session; book: BookData; rel
       return await call();
     } catch (error) {
       if (error instanceof AuthRequiredError) {
-        window.location.assign(signInUrl(locale, window.location.pathname));
+        // The guard already leaves for sign-in when the session is gone: never a second redirect.
+        leaveForSignInOnce(locale, window.location.pathname);
         return { status: "auth" };
       }
       return null;

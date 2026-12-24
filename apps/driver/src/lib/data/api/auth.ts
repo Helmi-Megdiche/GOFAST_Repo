@@ -14,7 +14,8 @@ import type {
 } from "../ports";
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
-import { createKeystoreVault, createSessionToken, type SessionToken } from "./session-token";
+import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
+import { createDriverVault } from "./vault";
 
 type DriverMe = components["schemas"]["DriverMe"];
 
@@ -84,7 +85,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
 
   const bearer = transport() === "bearer";
   const tokens = bearer
-    ? (options.tokens ?? createSessionToken({ vault: createKeystoreVault(), deviceId }))
+    ? (options.tokens ?? createSessionToken({ vault: createDriverVault(), deviceId }))
     : null;
   const usedToken = () => tokens?.current() ?? null;
   /** The token and the session go together. */

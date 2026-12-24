@@ -11,6 +11,7 @@ get:
   x-roles: [individual, merchant]
   x-replay: none
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/OrderId"
   responses:
@@ -39,6 +40,7 @@ put:
   x-roles: [individual, merchant]
   x-replay: state
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/OrderId"
   requestBody:

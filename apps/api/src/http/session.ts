@@ -11,8 +11,25 @@ export type Actor = {
   apiKeyMode?: "live" | "test";
 };
 
-/** GH-205: how the request carries its session. `bearer` only on operations that list `driverBearer`. */
-export type Credentials = { cookies: Record<string, string | undefined>; bearer: string | null };
+/** APP-01: the sessions that may come as `Authorization: Bearer`: the driver app's and the client app's (`individual` only). */
+export type BearerKind = "driver" | "customer";
+
+/** GH-205: how the request carries its session. `bearer` only where `accepts` (what the operation lists) is not empty. */
+export type Credentials = {
+  cookies: Record<string, string | undefined>;
+  bearer: string | null;
+  accepts: readonly BearerKind[];
+};
+
+/**
+ * GH-205: `Authorization: Bearer <session id>`. Anything else (another scheme, a malformed value) is no session, so the request
+ * is 401 like one without credentials; the cookie is not tried instead.
+ */
+export function bearerOf(header: string | undefined): string | null {
+  if (header === undefined) return null;
+  const m = /^Bearer ([A-Za-z0-9_-]{1,100})$/.exec(header);
+  return m ? m[1]! : "";
+}
 
 /**
  * Reads the actor of a request. PR 4a (#9) binds the Redis session. It must read the role and the

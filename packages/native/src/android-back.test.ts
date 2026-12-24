@@ -48,6 +48,13 @@ describe("Android back button (native app only)", () => {
     expect(plugin.exitApp).not.toHaveBeenCalled();
   });
 
+  it("APP-01 with no alert rule, Back goes back", () => {
+    actions.canGoBack.mockReturnValue(true);
+    installAndroidBack({ canGoBack: actions.canGoBack, goBack: actions.goBack });
+    press();
+    expect(actions.goBack).toHaveBeenCalledTimes(1);
+  });
+
   it("with a previous screen it goes back one screen and does not exit", () => {
     actions.canGoBack.mockReturnValue(true);
     installAndroidBack(actions);

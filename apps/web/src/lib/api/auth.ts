@@ -21,7 +21,7 @@ type Me = components["schemas"]["Me"];
 type Client = ReturnType<typeof createApiClient>;
 
 /** Me to the display copy. A staff account is not a customer or merchant session: null. */
-function toSession(me: Me): Session | null {
+export function toSession(me: Me): Session | null {
   if (me.kind !== "customer" && me.kind !== "merchant") return null;
   return {
     accountId: me.account_id,

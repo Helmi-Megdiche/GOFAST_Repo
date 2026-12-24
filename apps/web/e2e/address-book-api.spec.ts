@@ -414,7 +414,7 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
 }) => {
   const api = await fakeApi(page);
   // Record whether a failure text is ever on screen (in sessionStorage, which survives the navigation;
-  // window.name is emptied by it), and hold the sign-in document back so the old page stays up long
+  // window.name is emptied by it), and hold the sign-in route back so the old page stays up long
   // enough for the text to show if it were going to.
   await page.addInitScript(() => {
     new MutationObserver((records) => {
@@ -439,8 +439,13 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   });
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/connexion**", async (route) => {
-    if (route.request().resourceType() === "document") await held;
+  // The account guard is the only one to leave, inside the app. A page load of sign-in on top of it is
+  // a second redirect, which would wipe what the person already types there. Never hold such a load
+  // back: the click below waits for it, and both would wait for each other until the time limit.
+  const pageLoads: string[] = [];
+  await page.route(/\/connexion\?next=/, async (route) => {
+    if (route.request().resourceType() === "document") pageLoads.push(route.request().url());
+    else await held;
     await route.continue();
   });
   await openBook(page);
@@ -458,10 +463,12 @@ test("C08: a 401 on save goes to sign-in and shows no failure message meanwhile;
   api.plan("POST /v1/me/addresses", { status: 401, body: err(401) });
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => api.calls("POST", "/v1/me/addresses").length).toBe(2);
-  // The 401 is answered by the redirect alone: the old page stays up for this wait and shows nothing new.
-  await page.waitForTimeout(500);
+  // The 401 is answered by the redirect alone: the guard puts its waiting line in place of the book.
+  await expect(main(page).getByText("Chargement de votre espace…")).toBeVisible();
   release();
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/, { timeout: 10000 });
+  await expect(page.getByRole("button", { name: "Se connecter", exact: true })).toBeVisible();
+  expect(pageLoads).toEqual([]);
   // "armed" still read back: the channel survived, so an absent flag means nothing was shown.
   expect(
     await page.evaluate(() => [

@@ -6,6 +6,7 @@ get:
   x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]
   x-replay: none
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/OrderId"
   responses:

@@ -4,6 +4,7 @@ import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
 import { UUID_PATTERN } from "./cursor.ts";
+import type { BearerKind } from "./session.ts";
 
 export type Role =
   | "public"
@@ -50,10 +51,10 @@ export type Operation = {
     integerFields?: Set<string>;
   } | null;
   /**
-   * GH-205: the operation lists the `driverBearer` scheme, so `Authorization: Bearer` is read on it (driver sessions only). On
-   * every other operation the header is ignored and only the cookie counts.
+   * GH-205, APP-01: the bearer sessions the operation accepts (the `driverBearer` and `customerBearer` schemes it lists).
+   * `Authorization: Bearer` is read only when this is not empty; else the header is ignored and only the cookie counts.
    */
-  bearer: boolean;
+  bearer: BearerKind[];
   /**
    * XA3 (PRO-07): the operation lists the `partnerKey` scheme: the actor comes from an API key only (`PartnerKeys`), never from a
    * cookie, and a key is read on no other operation.
@@ -104,6 +105,14 @@ export function compileValidators(operations: Map<string, Operation>): void {
     for (const p of op.params) void p.validate;
   }
 }
+
+const BEARER_SCHEMES = [
+  ["driverBearer", "driver"],
+  ["customerBearer", "customer"],
+] as const;
+
+const bearerKinds = (security: Json[]): BearerKind[] =>
+  BEARER_SCHEMES.filter(([scheme]) => security.some((s) => scheme in s)).map(([, kind]) => kind);
 
 function once<T>(make: () => T): () => T {
   let made: { value: T } | undefined;
@@ -207,7 +216,7 @@ function readOperations(path: string): Map<string, Operation> {
         },
         bodyRequired: op.requestBody?.required === true,
         multipart,
-        bearer: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "driverBearer" in s),
+        bearer: bearerKinds((op.security ?? spec.security ?? []) as Json[]),
         partnerKey: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "partnerKey" in s),
         params,
       });

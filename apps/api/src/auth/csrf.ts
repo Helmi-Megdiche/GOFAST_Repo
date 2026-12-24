@@ -4,6 +4,7 @@ import type { FastifyRequest } from "fastify";
 import { ApiError } from "../http/errors.ts";
 import "../http/multipart.ts";
 import { OPERATION } from "../http/operation.ts";
+import { bearerOf } from "../http/session.ts";
 import { OPERATIONS, type Operation } from "../http/tokens.ts";
 
 export const CSRF_OPTIONS = Symbol("fastgo:csrf-options");
@@ -33,7 +34,11 @@ export class CsrfGuard implements CanActivate {
     if (SAFE.has(req.method)) return true;
     const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
     const id = this.reflector.get<string | undefined>(OPERATION, context.getHandler());
-    const opensSession = id !== undefined && this.operations.get(id)?.opensSession === true;
+    const operation = id === undefined ? undefined : this.operations.get(id);
+    // APP-01: the client app sends no Origin. A request with a bearer is no other site's (it takes a CORS preflight, and there is
+    // no CORS), and where it is read the cookie is not (ApiGuard): a dead bearer is 401, never a guest.
+    if (operation?.bearer.includes("customer") && bearerOf(req.headers.authorization)) return true;
+    const opensSession = operation?.opensSession === true;
     if (cookies[this.options.cookieName] === undefined && !opensSession) return true;
     const origin = req.headers.origin;
     if (!origin || !this.options.allowedOrigins.includes(origin))
