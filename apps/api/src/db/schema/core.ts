@@ -122,6 +122,7 @@ export const pricingSettings = core.table("pricing_settings", {
   documentContractMonths: integer("document_contract_months"),
   documentDriverMonths: integer("document_driver_months"),
   documentVehicleMonths: integer("document_vehicle_months"),
+  documentStaffMonths: integer("document_staff_months"),
   quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
@@ -664,6 +665,8 @@ export const documents = core.table("documents", {
   driverId: uuid("driver_id").references(() => accounts.id),
   vehicleId: uuid("vehicle_id").references(() => vehicles.id),
   expenseId: uuid("expense_id").references((): AnyPgColumn => fleetExpenses.id),
+  // GES-06 (0153): references gestion.staff_files, which only the definers read (not declared here)
+  staffFileId: uuid("staff_file_id"),
   fileId: uuid("file_id")
     .notNull()
     .unique()

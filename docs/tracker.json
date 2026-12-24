@@ -1086,6 +1086,13 @@
    "prs": [453]
   },
   {
+   "id": "FIX9",
+   "group": "leftovers",
+   "title": "Back office: filters picked quickly are all kept, and a link pressed right after typing in a search opens",
+   "state": "done",
+   "prs": [PRNUM]
+  },
+  {
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",
@@ -1422,6 +1429,13 @@
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
    "state": "done",
    "prs": [551]
+  },
+  {
+   "id": "XA11",
+   "group": "borest",
+   "title": "Staff files, leave and clocking, seen by Direction and RH only",
+   "state": "done",
+   "prs": [553]
   },
   {
    "id": "XC2",

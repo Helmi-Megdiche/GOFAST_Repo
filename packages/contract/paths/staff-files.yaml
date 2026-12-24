@@ -1,0 +1,68 @@
+get:
+  operationId: listStaffFiles
+  summary: List the HR files
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets
+    403, admin and operations included. Nobody reads their own file as such (no self-service). One file per person, employee or independent
+    (D3), drivers included, by `full_name` then `id`, cursor pagination. PROVISIONAL (cahier silent): the fields of a file and this order.
+    The first page (no `cursor`) is written in the audit log (`staffFiles.read`, entity id `all`, empty details: never the search text, or
+    whether there was one). The audit log (R805) is never erased and admin reads it although DR36 refuses admin.
+  tags: [staff-files]
+  x-roles: [management, hr]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: q
+      in: query
+      description: >-
+        Keeps the files whose `full_name` contains this text, letter case ignored. Trimmed; only spaces is no filter.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - name: present
+      in: query
+      description: >-
+        True keeps the people with `left_on` null or on or after today in Africa/Tunis, false those who have left. Without it, all of them.
+      schema: { type: boolean }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/staff-file.yaml#/StaffFileList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createStaffFile
+  summary: Open the HR file of a person
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403,
+    management, admin and operations included. Refusals, with nothing written: 422 RULE_REFUSED on `account_id` with `accountNotFound`
+    (unknown, not a staff or driver account, or closed); 409 STATE_CONFLICT on `account_id` with `accountHasFile` (one file per account), or
+    on `full_name` with `sameFile` (another file has the same name, letter case and extra spaces ignored, and the same `hired_on`; a call
+    sent twice makes no second file, and a file is never deleted). PROVISIONAL: that rule.
+    Written in the audit log (`staffFile.created`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so
+    it holds ids and field names only, never a value or a name.
+  tags: [staff-files]
+  x-roles: [hr]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/staff-file.yaml#/StaffFileCreate" }
+  responses:
+    "201":
+      description: The file is opened.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/staff-file.yaml#/StaffFile" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

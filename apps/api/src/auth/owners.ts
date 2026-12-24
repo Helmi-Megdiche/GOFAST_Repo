@@ -196,6 +196,26 @@ const FLEET = new Set([
 ]);
 
 /**
+ * GES-06 (DR36): the HR files, leave and clocking, resources of the platform. The contract roles say who may call; the definers of 0153 check
+ * the STORED role (RH writes, Direction and RH read).
+ */
+const STAFF_FILES = new Set([
+  "listStaffFiles",
+  "createStaffFile",
+  "getStaffFile",
+  "updateStaffFile",
+  "listStaffFileAccounts",
+  "listStaffLeaves",
+  "createStaffLeave",
+  "updateStaffLeave",
+  "listStaffShifts",
+  "createStaffShift",
+  "updateStaffShift",
+  "removeStaffShift",
+  "getStaffHours",
+]);
+
+/**
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
  * service reads through the staff definer (`core.dashboard`), which checks the stored role.
  */
@@ -530,6 +550,7 @@ export class AuthOwners extends OwnerCheck {
       ZONES.has(id) ||
       VEHICLES.has(id) ||
       FLEET.has(id) ||
+      STAFF_FILES.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||

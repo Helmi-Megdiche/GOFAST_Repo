@@ -166,6 +166,19 @@ function Documents({ role }: { role: ShellRole }) {
           </span>
         </Alert>
       ) : null}
+      {filters.staff ? (
+        <Alert tone="info">
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{t("staffFilter.label")}</span>
+            <Link href={`/rh/${filters.staff}`} className="font-semibold underline">
+              {t("staffFilter.open")}
+            </Link>
+            <Link href={pathname} className="font-semibold underline">
+              {t("staffFilter.clear")}
+            </Link>
+          </span>
+        </Alert>
+      ) : null}
       {/* Never in the flow: a heading that goes away when it loses the focus would move the row under the next press. The list shows the focus. */}
       <h2 ref={listHeading} tabIndex={-1} className="peer sr-only">
         {t("listHeading")}

@@ -9,6 +9,7 @@ import { VEHICLE_ID, library } from "./documents-fixtures";
 import { NOW as FLEET_NOW, costsFake } from "./fleet-costs-fixtures";
 import { fleetFake } from "./fleet-fixtures";
 import { fakeApi, me, type Call } from "./helpers";
+import { F_SAMI, HR_NOW, hrFake } from "./hr-fixtures";
 import { invoiceApi } from "./invoices-fixtures";
 import { merchantApi } from "./merchant-fixtures";
 import { ITEMS as ORDERS } from "./orders-fixtures";
@@ -28,7 +29,7 @@ const field = (page: Page, name: string) => main(page).getByLabel(name, { exact:
 
 /** Longer than what separates two clicks here, and than the wait of a search field (300 ms). */
 const SLOW_MS = 2000;
-/** From now on the server takes its time to answer a page change. */
+/** The server takes its time to answer a page change. */
 const slowPageChanges = (page: Page) =>
   page.route(
     (url) => url.searchParams.has("_rsc"),
@@ -286,6 +287,22 @@ const CASES: Case[] = [
     search: "?jour=TWO_DAYS_ON",
     shows: async () => {},
   },
+  {
+    screen: "clocking (DR36)",
+    role: "hr",
+    path: "/fr/rh?onglet=pointage",
+    setup: async (page, role) => {
+      await page.clock.setFixedTime(new Date(HR_NOW));
+      return fakeApi(page, { me: me(role), handlers: [hrFake().handler] });
+    },
+    pick: async (page) => {
+      await button(page, "Voir les pointages de Sami Testeur").click();
+      await main(page).getByRole("combobox", { name: "Mois" }).selectOption("2026-11");
+    },
+    search: `?onglet=pointage&mois=2026-11&personne=${F_SAMI}`,
+    shows: (page) =>
+      expect(main(page).getByRole("combobox", { name: "Mois" })).toHaveValue("2026-11"),
+  },
 ];
 
 const searchOf = (page: Page) => new URL(page.url()).searchParams;
@@ -298,12 +315,14 @@ for (const c of CASES)
     await page.goto(c.path);
     await expect(main(page).locator("h1")).toBeVisible();
     await c.pick(page);
-    await page.waitForTimeout(2 * SLOW_MS); // every page change has ended
+    // With the fault this address never comes, at any moment: the first filter is gone for good.
     const wanted = c.search.replace(
       "TWO_DAYS_ON",
       new Date(Date.parse(DAY) + 2 * 86_400_000).toISOString().slice(0, 10),
     );
-    expect(sorted(searchOf(page))).toEqual(sorted(new URLSearchParams(wanted)));
+    await expect
+      .poll(() => sorted(searchOf(page)), { timeout: 3 * SLOW_MS })
+      .toEqual(sorted(new URLSearchParams(wanted)));
     await c.shows(page);
   });
 

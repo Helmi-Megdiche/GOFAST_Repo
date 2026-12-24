@@ -2,7 +2,7 @@ delete:
   operationId: removeDocument
   summary: Remove an uploaded document
   description: >-
-    Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics,
+    Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any but a `staff_document`, which it does not read (404, DR36); hr any `driver_document` and any `staff_document`; agent, logistics,
     customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the
     list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while
     that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who
