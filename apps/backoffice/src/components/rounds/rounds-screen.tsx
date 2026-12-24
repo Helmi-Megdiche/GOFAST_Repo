@@ -8,14 +8,23 @@ import { hasAccess, isBackofficeRole } from "@fastgo/domain";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import {
+  addedStops,
+  isRecurringView,
+  preparedDraft,
+  type DueRecurringRound,
+  type RecurringRound,
+} from "@/lib/recurring-rounds";
+import {
   cancelRound,
   fetchRound,
   fetchRounds,
+  fromRoundStop,
   parseRoundsView,
   roundsSearch,
   shiftDay,
   tunisDay,
   type Round,
+  type EditorStop,
   type RoundRefusal,
   type RoundsView,
 } from "@/lib/rounds";
@@ -25,11 +34,14 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { GiveDialog, type Attempts } from "./give-dialog";
-import { RoundEditor } from "./round-editor";
-import { RoundList } from "./round-list";
+import { DayColumn } from "./day-column";
+import { RecurringRoundForm } from "./recurring-form";
+import { RecurringList } from "./recurring-manage";
+import { RoundEditor, type Prefill } from "./round-editor";
 import { RoundStops } from "./round-stops";
 
 type Notice = { tone: "success" | "error"; text: string };
+type Editing = { round: Round | null; prefill?: Prefill; added?: EditorStop[]; left?: number };
 const LIVE = ["order.status", "mission.status"] as const;
 
 /**
@@ -48,16 +60,20 @@ export function RoundsScreen() {
   const view = parseRoundsView(new URLSearchParams(search));
   const router = useRouter();
   const pathname = usePathname();
-  const go = (next: RoundsView) => {
-    const q = roundsSearch(next);
+  const go = (next: RoundsView, recurring = false) => {
+    const q = [roundsSearch(next), recurring ? "vue=recurrentes" : ""].filter(Boolean).join("&");
     router.push(q ? `${pathname}?${q}` : pathname);
   };
+  const managing = isRecurringView(new URLSearchParams(search));
 
   const [attempts] = useState<Attempts>(() => new Map());
   // Both reads run again after a write by changing their key.
   const [version, setVersion] = useState(0);
   const list = useRead((c) => fetchRounds(c, view.day), `rounds:${view.day}:${version}`, LIVE);
-  const [editing, setEditing] = useState<{ round: Round | null } | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [recurringForm, setRecurringForm] = useState<{ item: RecurringRound | null } | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const { client, reload: reloadSession } = useSession();
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   // A round was just chosen: the focus goes to its stops (below the list on a phone).
@@ -70,8 +86,36 @@ export function RoundsScreen() {
   const reload = () => setVersion((n) => n + 1);
   const stale = (refusal: RoundRefusal) => {
     setEditing(null);
+    setRecurringForm(null);
     setNotice({ tone: "error", text: t(`refusals.${refusal}`) });
     reload();
+  };
+  // Back left the management view: its form is gone.
+  if (recurringForm && !managing) setRecurringForm(null);
+
+  const prepare = (due: DueRecurringRound) => {
+    const { left, ...draft } = preparedDraft(due);
+    setNotice(null);
+    setEditing({
+      round: null,
+      prefill: { ...draft, recurringRoundId: due.recurring_round_id },
+      left,
+    });
+  };
+  /** The round is read first: the late orders go after its stops as they are now. */
+  const addLate = async (due: DueRecurringRound) => {
+    if (due.round_id === null) return;
+    setNotice(null);
+    setOpening(due.recurring_round_id);
+    const answer = await fetchRound(client, due.round_id);
+    setOpening(null);
+    if (answer.status === "unauthorized") return reloadSession();
+    if (answer.status === "notFound") return stale("notFound");
+    if (answer.status !== "ok")
+      return setNotice({ tone: "error", text: t("recurring.due.readError") });
+    if (!answer.item.editable) return stale("roundOver");
+    const more = addedStops(answer.item.stops.map(fromRoundStop), due);
+    setEditing((now) => now ?? { round: answer.item, added: more.stops, left: more.left });
   };
 
   if (list.answer?.status === "forbidden") return <ForbiddenPage />;
@@ -81,16 +125,30 @@ export function RoundsScreen() {
       <PageHeader
         title={nav("tournees")}
         actions={
-          canAct && !editing ? (
-            <Button
-              onClick={() => {
-                setNotice(null);
-                setEditing({ round: null });
-              }}
-            >
-              {t("create")}
-            </Button>
-          ) : null
+          editing || recurringForm ? null : (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setNotice(null);
+                  go({ ...view, round: null }, !managing);
+                }}
+              >
+                {t(managing ? "recurring.back" : "recurring.button")}
+              </Button>
+              {canAct ? (
+                <Button
+                  onClick={() => {
+                    setNotice(null);
+                    if (managing) setRecurringForm({ item: null });
+                    else setEditing({ round: null });
+                  }}
+                >
+                  {t(managing ? "recurring.create" : "create")}
+                </Button>
+              ) : null}
+            </div>
+          )
         }
       />
       <div
@@ -106,6 +164,9 @@ export function RoundsScreen() {
         <RoundEditor
           round={editing.round}
           day={view.day}
+          prefill={editing.prefill}
+          added={editing.added}
+          left={editing.left}
           onClose={() => {
             // A create with no answer may have been done: the list is read again.
             setEditing(null);
@@ -122,6 +183,40 @@ export function RoundsScreen() {
           }}
           onStale={stale}
         />
+      ) : managing ? (
+        recurringForm ? (
+          <RecurringRoundForm
+            item={recurringForm.item}
+            onClose={() => {
+              // A create with no answer may have been done: the list is read again.
+              setRecurringForm(null);
+              reload();
+            }}
+            onSaved={() => {
+              setNotice({
+                tone: "success",
+                text: t(`recurring.result.${recurringForm.item ? "saved" : "created"}`),
+              });
+              setRecurringForm(null);
+              reload();
+            }}
+            onStale={stale}
+          />
+        ) : (
+          <RecurringList
+            version={version}
+            canAct={canAct}
+            onEdit={(item) => {
+              setNotice(null);
+              setRecurringForm({ item });
+            }}
+            onStopped={() => {
+              setNotice({ tone: "success", text: t("recurring.result.stopped") });
+              reload();
+            }}
+            onGone={stale}
+          />
+        )
       ) : (
         <>
           <DayFilter
@@ -132,27 +227,23 @@ export function RoundsScreen() {
             }}
           />
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-            <div className="min-w-0">
-              {list.answer === null ? (
-                <Loading>{t("loading")}</Loading>
-              ) : list.answer.status !== "ok" ? (
-                <ReadError message={t("error")} retry={t("retry")} onRetry={list.reload} />
-              ) : list.answer.list.items.length === 0 ? (
-                <Card>
-                  <p className="text-muted">{t("list.empty")}</p>
-                </Card>
-              ) : (
-                <RoundList
-                  items={list.answer.list.items}
-                  selected={view.round}
-                  onSelect={(id) => {
-                    setNotice(null);
-                    setChosen(id);
-                    go({ ...view, round: id });
-                  }}
-                />
-              )}
-            </div>
+            <DayColumn
+              day={view.day}
+              version={version}
+              live={LIVE}
+              list={list.answer}
+              onRetry={list.reload}
+              selected={view.round}
+              onSelect={(id) => {
+                setNotice(null);
+                setChosen(id);
+                go({ ...view, round: id });
+              }}
+              canAct={canAct}
+              opening={opening}
+              onPrepare={prepare}
+              onAdd={(due) => void addLate(due)}
+            />
             {view.round ? (
               <Detail
                 key={`${view.round}:${version}`}
