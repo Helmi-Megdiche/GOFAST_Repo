@@ -697,6 +697,8 @@ export const NO_ROW: Record<string, string> = {
     "first launch of the driver app, no session yet, public by design (LIV-01, #189); driver-registration.int.test.ts",
   registerDriverPhone:
     "first launch of the driver app, the SMS code is the proof (LIV-01, #189); driver-registration.int.test.ts",
+  createPriceSimulation:
+    'BO-14 (XB5): management, operations and admin, the roles that prepare or approve a grid (DR15, DR17), a set no cahier row gives; `price-simulation.int.test.ts` "DR02 DR03" calls it as every role',
   stopPromoCode:
     'CMD-10 (XA2): management, operations and admin stop a code, a set no cahier row gives; `promo-codes.int.test.ts` "is stopped for good"',
   getMyBalance:

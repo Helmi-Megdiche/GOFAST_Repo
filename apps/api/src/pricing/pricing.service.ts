@@ -666,6 +666,11 @@ export class PricingService {
     };
   }
 
+  /** BO-14: the price of `spec` on a grid the caller already read, stored or not. Writes and reads nothing. */
+  priceOn(platform: Settings, spec: PriceSpec, list: PriceList): Priced {
+    return this.compute(platform, spec, keyed(list));
+  }
+
   /** GH-22 (R206): what the same inputs cost today. The order compares it with the quote it was made from. */
   async priceAt(spec: PriceSpec, at: Date, buyer: Buyer = null): Promise<Priced> {
     return this.d.store.run(

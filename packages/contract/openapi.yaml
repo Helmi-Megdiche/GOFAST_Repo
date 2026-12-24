@@ -431,6 +431,8 @@ paths:
     $ref: paths/price-lists.yaml
   /v1/price-lists/{id}/approve:
     $ref: paths/price-list-approve.yaml
+  /v1/price-simulations:
+    $ref: paths/price-simulations.yaml
   /v1/promo-codes:
     $ref: paths/promo-codes.yaml
   /v1/promo-codes/{id}/approve:

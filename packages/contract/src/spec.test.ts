@@ -1555,6 +1555,10 @@ describe("conventions", () => {
       "components.schemas.IndicatorPrevious.revenue_millimes",
       // RB1 (R706): counted minus expected, below 0 when the driver is short.
       "components.schemas.WeeklyCashGap.gap_millimes",
+      // XB5 (BO-14): new price minus current price, below 0 when the grid lowers prices.
+      "components.schemas.PriceSimulation.difference_millimes",
+      "components.schemas.PriceSimulationService.difference_millimes",
+      "components.schemas.PriceSimulationOrder.difference_millimes",
     ];
     const signedSeen: string[] = [];
     const isMoney = (schema: Json): boolean =>
@@ -1576,6 +1580,8 @@ describe("conventions", () => {
             bad.push(`${where}.${key} (negative outside a discount line)`);
         } else if (
           schema.$ref === ref("IndicatorSignedMoney") ||
+          (Array.isArray(schema.oneOf) &&
+            (schema.oneOf as Json[]).some((s) => s.$ref === ref("IndicatorSignedMoney"))) ||
           (`${where}.${key}` === "components.schemas.WeeklyCashGap.gap_millimes" &&
             schema.type === "integer")
         ) {
@@ -4938,6 +4944,16 @@ describe("ADM2: the price grids (GES-01, BO-13, R206)", () => {
       check("PriceListCreate", { ...body, fees: { ...list.fees, weight_included_g: 2500 } }),
     ).not.toEqual([]);
     expect(check("PriceList", list)).toEqual([]);
+  });
+});
+
+describe("XB5 BO-14: the price simulation", () => {
+  const { op, method } = operations.find((o) => o.id === "createPriceSimulation")!;
+
+  it("DR02 DR14: the roles that prepare or approve a grid run it, and it takes no key: it stores nothing", () => {
+    expect(method.toUpperCase()).toBe("POST");
+    expect(op["x-roles"]).toEqual(["management", "operations", "admin"]);
+    expect(op["x-replay"]).toBe("none");
   });
 });
 

@@ -3151,6 +3151,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.form.packaging` | تغليف GOFAST (TND) | Emballage GOFAST (TND) | [ ] |
 | `backoffice.pricing.form.perKg` | لكل كيلوغرام إضافي (TND) | Par kilogramme en plus (TND) | [ ] |
 | `backoffice.pricing.form.priceRequired` | أدخل سعراً. | Saisissez un prix. | [ ] |
+| `backoffice.pricing.form.raise.apply` | تطبيق | Appliquer | [ ] |
+| `backoffice.pricing.form.raise.base` | صحّح أولا الأسعار الأساسية لهذا العرض. | Corrigez d'abord les prix de base de cette offre. | [ ] |
+| `backoffice.pricing.form.raise.done` | تم تحديث الأسعار الأساسية. | Prix de base mis à jour. | [ ] |
+| `backoffice.pricing.form.raise.hint` | القيمة السالبة تخفض الأسعار. | Une valeur négative baisse les prix. | [ ] |
+| `backoffice.pricing.form.raise.invalid` | أدخل نسبة مئوية صحيحة، مثل 10 أو -5.5. | Saisissez un pourcentage valide, par exemple 10 ou -5,5. | [ ] |
+| `backoffice.pricing.form.raise.percent` | الزيادة في السعر الأساسي (%) | Hausse de la base (%) | [ ] |
+| `backoffice.pricing.form.raise.service` | العرض المراد تعديله | Offre à ajuster | [ ] |
 | `backoffice.pricing.form.remove` | حذف | Retirer | [ ] |
 | `backoffice.pricing.form.removeOf` | حذف السطر {n} | Retirer la ligne {n} | [ ] |
 | `backoffice.pricing.form.removedService` | ستُحذف صيغة {service} من العرض. | La formule {service} sera retirée de l'offre. | [ ] |
@@ -3300,6 +3307,36 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.scopeLabel` | نطاق الجداول | Portée des grilles | [ ] |
 | `backoffice.pricing.scopes.contract` | جداول العقود | Grilles des contrats | [ ] |
 | `backoffice.pricing.scopes.general` | الجدول العام | Grille générale | [ ] |
+| `backoffice.pricing.simulation.columns.current` | الحالي | Actuel | [ ] |
+| `backoffice.pricing.simulation.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.pricing.simulation.columns.difference` | الفارق | Écart | [ ] |
+| `backoffice.pricing.simulation.columns.offer` | العرض | Offre | [ ] |
+| `backoffice.pricing.simulation.columns.order` | الطلب | Commande | [ ] |
+| `backoffice.pricing.simulation.columns.simulated` | الجديد | Nouveau | [ ] |
+| `backoffice.pricing.simulation.counts.compared` | {count, plural, zero {لا طلبات للمقارنة} one {طلب واحد تمت مقارنته} two {طلبان تمت مقارنتهما} few {<n>#</n> طلبات تمت مقارنتها} many {<n>#</n> طلبا تمت مقارنته} other {<n>#</n> طلب تمت مقارنته}} | {count, plural, one {<n>#</n> commande comparée} other {<n>#</n> commandes comparées}} | [ ] |
+| `backoffice.pricing.simulation.counts.lowered` | {count, plural, zero {لا طلبات بسعر أقل} one {طلب واحد بسعر أقل} two {طلبان بسعر أقل} few {<n>#</n> طلبات بسعر أقل} many {<n>#</n> طلبا بسعر أقل} other {<n>#</n> طلب بسعر أقل}} | {count, plural, one {<n>#</n> en baisse} other {<n>#</n> en baisse}} | [ ] |
+| `backoffice.pricing.simulation.counts.raised` | {count, plural, zero {لا طلبات بسعر أعلى} one {طلب واحد بسعر أعلى} two {طلبان بسعر أعلى} few {<n>#</n> طلبات بسعر أعلى} many {<n>#</n> طلبا بسعر أعلى} other {<n>#</n> طلب بسعر أعلى}} | {count, plural, one {<n>#</n> en hausse} other {<n>#</n> en hausse}} | [ ] |
+| `backoffice.pricing.simulation.counts.unchanged` | {count, plural, zero {لا طلبات دون تغيير} one {طلب واحد دون تغيير} two {طلبان دون تغيير} few {<n>#</n> طلبات دون تغيير} many {<n>#</n> طلبا دون تغيير} other {<n>#</n> طلب دون تغيير}} | {count, plural, one {<n>#</n> inchangée} other {<n>#</n> inchangées}} | [ ] |
+| `backoffice.pricing.simulation.current` | بالأسعار الحالية | Aux prix actuels | [ ] |
+| `backoffice.pricing.simulation.effect` | الأثر التقديري مع نفس حجم الطلبات | Effet estimé, volumes inchangés | [ ] |
+| `backoffice.pricing.simulation.empty` | لا توجد طلبات خلال الفترة: لا أثر يمكن تقديره. | Aucune commande sur la période : aucun effet à estimer. | [ ] |
+| `backoffice.pricing.simulation.emptyLeftOut` | لا يمكن للجدول المعمول به حساب أي طلب من هذه الفترة: لا أثر يمكن تقديره. | La grille en vigueur ne permet de calculer aucune commande de la période : aucun effet à estimer. | [ ] |
+| `backoffice.pricing.simulation.generalScope` | لا يُحتسب العملاء الذين لديهم جدول خاص بهم. | Les clients qui ont leur propre grille ne sont pas comptés. | [ ] |
+| `backoffice.pricing.simulation.hint` | اختبر الأثر قبل تطبيقه. | Testez l'effet avant de l'appliquer. | [ ] |
+| `backoffice.pricing.simulation.leftOut` | {count, plural, one {تعذّر حساب سعر طلب واحد من هذه الفترة، وهو غير محتسب.} two {تعذّر حساب سعر طلبين من هذه الفترة، وهما غير محتسبين.} few {تعذّر حساب سعر <n>#</n> طلبات من هذه الفترة، وهي غير محتسبة.} many {تعذّر حساب سعر <n>#</n> طلبا من هذه الفترة، وهي غير محتسبة.} other {تعذّر حساب سعر <n>#</n> طلب من هذه الفترة، وهي غير محتسبة.}} | {count, plural, one {<n>#</n> commande de la période n'a pas pu être calculée et n'est pas comptée.} other {<n>#</n> commandes de la période n'ont pas pu être calculées et ne sont pas comptées.}} | [ ] |
+| `backoffice.pricing.simulation.newTab` | (علامة تبويب جديدة) | (nouvel onglet) | [ ] |
+| `backoffice.pricing.simulation.notOffered` | غير متوفر | Non proposé | [ ] |
+| `backoffice.pricing.simulation.notOfferedWarning` | {count, plural, one {طلب واحد لا يقدمه هذا الجدول (<amount></amount> بالأسعار الحالية). لا يُحتسب في الفارق.} two {طلبان لا يقدمهما هذا الجدول (<amount></amount> بالأسعار الحالية). لا يُحتسبان في الفارق.} few {<n>#</n> طلبات لا يقدمها هذا الجدول (<amount></amount> بالأسعار الحالية). لا تُحتسب في الفارق.} many {<n>#</n> طلبا لا يقدمها هذا الجدول (<amount></amount> بالأسعار الحالية). لا تُحتسب في الفارق.} other {<n>#</n> طلب لا يقدمها هذا الجدول (<amount></amount> بالأسعار الحالية). لا تُحتسب في الفارق.}} | {count, plural, one {<n>#</n> commande n'est pas proposée par cette grille (<amount></amount> aux prix actuels). Elle n'est pas comptée dans l'écart.} other {<n>#</n> commandes ne sont pas proposées par cette grille (<amount></amount> aux prix actuels). Elles ne sont pas comptées dans l'écart.}} | [ ] |
+| `backoffice.pricing.simulation.note` | المقارنة مع الجدول المعمول به اليوم. الزيادة بعد الوزن غير محتسبة. لا يتم تغيير أو حفظ أي شيء. | La comparaison porte sur la grille en vigueur aujourd'hui. Le supplément après pesée n'est pas compté. Rien n'est modifié ni enregistré. | [ ] |
+| `backoffice.pricing.simulation.orders` | الطلبات الأكثر تغيّرا | Les commandes qui changent le plus | [ ] |
+| `backoffice.pricing.simulation.ordersHidden` | قائمة الطلبات مخصصة لمن يطّلعون على الطلبات. | La liste des commandes est réservée aux personnes qui consultent les commandes. | [ ] |
+| `backoffice.pricing.simulation.period` | خلال آخر 30 يوما، من <from></from> إلى <to></to> | Sur les 30 derniers jours, du <from></from> au <to></to> | [ ] |
+| `backoffice.pricing.simulation.run` | محاكاة الأثر | Simuler l'effet | [ ] |
+| `backoffice.pricing.simulation.running` | جارٍ الحساب… | Calcul en cours… | [ ] |
+| `backoffice.pricing.simulation.services` | حسب العرض | Par offre | [ ] |
+| `backoffice.pricing.simulation.simulated` | بالأسعار الجديدة | Aux nouveaux prix | [ ] |
+| `backoffice.pricing.simulation.stale` | تغيّرت الأسعار. أعد تشغيل المحاكاة. | Les prix ont changé. Relancez la simulation. | [ ] |
+| `backoffice.pricing.simulation.title` | محاكاة تغيير | Simuler un changement | [ ] |
 | `backoffice.pricing.since.inForce` | ساري منذ <date></date> | En vigueur depuis le <date></date> | [ ] |
 | `backoffice.pricing.since.past` | لم يعد ساريًا | N'est plus en vigueur | [ ] |
 | `backoffice.pricing.since.pending` | مسودة، البدء المطلوب في <date></date> | Brouillon, départ demandé le <date></date> | [ ] |
