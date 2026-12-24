@@ -7,6 +7,7 @@ import { formatPhone } from "@fastgo/domain";
 import {
   assignRound,
   fetchRoundDrivers,
+  dropsKey,
   isFinal,
   positionOf,
   type Round,
@@ -89,7 +90,8 @@ export function GiveDialog({
       reloadSession();
       return;
     }
-    if (isFinal(result)) attempts.delete(round.id);
+    // RV-39: a 400, 403, 404 or KEY_REUSED proves nothing about the first send: the attempt stays.
+    if (dropsKey(result)) attempts.delete(round.id);
     if (result.status === "ok") onGiven(attempt.driver);
     else if (isFinal(result) && ABOUT_ROUND.includes(result.refusal)) onStale(result.refusal);
     else setRefusal({ refusal: result.refusal, stop: result.stop });
