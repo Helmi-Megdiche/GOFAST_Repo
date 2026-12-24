@@ -1,7 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { failureOf, readOne, type Failure, type OneAnswer } from "./answers";
 import type { ApiClient } from "./api";
-import type { VehicleKind } from "./drivers";
+import { readAll, type VehicleKind } from "./drivers";
 
 // GES-03 (R302, DR19, screen A27): the reads and writes of the fleet, mapped to what a screen does with them. No date is compared in the
 // browser: the state of a paper and its days come from the API (`papers`, `renewals`).
@@ -42,7 +42,13 @@ export const isRed = (vehicle: Parameters<typeof paperLevel>[0]): boolean =>
   });
 
 export type VehiclesAnswer =
-  | { status: "ok"; items: Vehicle[]; nextCursor: string | null; renewalsTotal: number }
+  | {
+      status: "ok";
+      items: Vehicle[];
+      nextCursor: string | null;
+      renewalsTotal: number;
+      maintenanceTotal: number;
+    }
   | { status: "rejected" }
   | Failure;
 
@@ -62,9 +68,27 @@ export async function fetchVehicles(
         items: data.items,
         nextCursor: data.next_cursor,
         renewalsTotal: data.renewals_total,
+        maintenanceTotal: data.maintenance_total,
       };
     if (response.status === 400) return { status: "rejected" };
     return { status: failureOf(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type AllVehiclesAnswer = { status: "ok"; vehicles: Vehicle[] } | Failure;
+
+/** Every vehicle, in service or not, for the choice of a vehicle (GES-07). */
+export async function fetchAllVehicles(client: ApiClient): Promise<AllVehiclesAnswer> {
+  try {
+    const all = await readAll<Vehicle>(async (cursor) => {
+      const { data, response } = await client.GET("/v1/vehicles", {
+        params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } },
+      });
+      return { ok: response.ok, status: response.status, page: data };
+    });
+    return "items" in all ? { status: "ok", vehicles: all.items } : all;
   } catch {
     return { status: "unavailable" };
   }

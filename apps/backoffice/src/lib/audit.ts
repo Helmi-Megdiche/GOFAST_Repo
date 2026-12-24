@@ -108,6 +108,16 @@ const ACTIONS = [
   "ticketTemplate.update",
   "vehicle.changed",
   "vehicle.created",
+  "vehicleMileage.added",
+  "vehicleMileage.removed",
+  "vehicleMaintenance.created",
+  "vehicleMaintenance.changed",
+  "vehicleMaintenance.removed",
+  "equipment.created",
+  "equipment.changed",
+  "fleetExpense.created",
+  "fleetExpense.changed",
+  "fleetExpense.removed",
   "zone.create",
   "zone.update",
 ] as const;
@@ -136,6 +146,10 @@ const ENTITIES = [
   "ticket",
   "ticketTemplate",
   "vehicle",
+  "vehicleMileage",
+  "vehicleMaintenance",
+  "equipment",
+  "fleetExpense",
   "zone",
 ] as const;
 const keysOf = (codes: readonly string[]): Record<string, string> =>
@@ -255,6 +269,15 @@ const ROLES = [
 ];
 /** The coded values of a claim (0088) and of a promo code (CMD-10), as `<field>_<value>`. */
 const WORDS = [
+  "category_fuel",
+  "category_maintenance",
+  "category_insurance",
+  "category_inspection",
+  "category_equipment",
+  "condition_good",
+  "condition_toRepair",
+  "condition_lost",
+  "condition_retired",
   "state_open",
   "state_resolved",
   "priority_critical",

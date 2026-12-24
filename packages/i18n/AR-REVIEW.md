@@ -397,6 +397,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.months.checks.cashLink` | عرض الصناديق | Voir les caisses | [ ] |
 | `backoffice.accounting.months.checks.counts` | {count, plural, zero {<n>#</n> عملية عدّ للتسوية} one {عملية عدّ واحدة (<n>#</n>) للتسوية} two {عمليتا عدّ (<n>#</n>) للتسوية} few {<n>#</n> عمليات عدّ للتسوية} many {<n>#</n> عملية عدّ للتسوية} other {<n>#</n> عملية عدّ للتسوية}} | {count, plural, one {<n>#</n> comptage à régler} other {<n>#</n> comptages à régler}} | [ ] |
 | `backoffice.accounting.months.checks.countsDone` | تمّت تسوية كل عمليات العدّ | Tous les comptages sont réglés | [ ] |
+| `backoffice.accounting.months.checks.expenses` | {count, plural, one {مصروف واحد دون وثيقة إثبات} two {مصروفان دون وثيقة إثبات} few {<n>#</n> مصاريف دون وثيقة إثبات} many {<n>#</n> مصروفًا دون وثيقة إثبات} other {<n>#</n> مصروف دون وثيقة إثبات}} | {count, plural, one {<n>#</n> dépense sans justificatif} other {<n>#</n> dépenses sans justificatif}} | [ ] |
+| `backoffice.accounting.months.checks.expensesDone` | لكلّ المصاريف وثيقة إثبات | Toutes les dépenses ont un justificatif | [ ] |
+| `backoffice.accounting.months.checks.expensesLink` | عرض هذه المصاريف | Voir ces dépenses | [ ] |
 | `backoffice.accounting.months.checks.openCash` | {count, plural, zero {<n>#</n> صندوق لم يُعدّ بعد} one {صندوق واحد (<n>#</n>) لم يُعدّ بعد} two {صندوقان (<n>#</n>) لم يُعدّا بعد} few {<n>#</n> صناديق لم تُعدّ بعد} many {<n>#</n> صندوقًا لم يُعدّ بعد} other {<n>#</n> صندوق لم يُعدّ بعد}} | {count, plural, one {<n>#</n> caisse pas encore comptée} other {<n>#</n> caisses pas encore comptées}} | [ ] |
 | `backoffice.accounting.months.checks.ttn` | {count, plural, zero {<n>#</n> وثيقة في انتظار TTN} one {فاتورة أو إشعار دائن واحد (<n>#</n>) في انتظار TTN} two {وثيقتان (<n>#</n>) في انتظار TTN} few {<n>#</n> فواتير أو إشعارات دائن في انتظار TTN} many {<n>#</n> فاتورة أو إشعار دائن في انتظار TTN} other {<n>#</n> فاتورة أو إشعار دائن في انتظار TTN}} | {count, plural, one {<n>#</n> facture ou avoir attend TTN} other {<n>#</n> factures ou avoirs attendent TTN}} | [ ] |
 | `backoffice.accounting.months.checks.ttnDone` | قبلت TTN الفواتير وإشعارات الدائن | TTN a accepté les factures et les avoirs | [ ] |
@@ -562,6 +565,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
+| `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
+| `backoffice.audit.actions.equipment_created` | إضافة معدّة | Matériel ajouté | [ ] |
+| `backoffice.audit.actions.fleetExpense_changed` | تعديل مصروف | Dépense modifiée | [ ] |
+| `backoffice.audit.actions.fleetExpense_created` | إضافة مصروف | Dépense ajoutée | [ ] |
+| `backoffice.audit.actions.fleetExpense_removed` | حذف مصروف | Dépense retirée | [ ] |
 | `backoffice.audit.actions.lossDeclared` | التصريح بضياع | Déclaration de perte | [ ] |
 | `backoffice.audit.actions.lossValidated` | المصادقة على ضياع | Validation de perte | [ ] |
 | `backoffice.audit.actions.order_edit` | تعديل طلبية | Commande modifiée | [ ] |
@@ -603,6 +611,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
 | `backoffice.audit.actions.ticketTemplate_create` | إنشاء نموذج رد | Modèle de réponse créé | [ ] |
 | `backoffice.audit.actions.ticketTemplate_update` | تعديل نموذج رد | Modèle de réponse modifié | [ ] |
+| `backoffice.audit.actions.vehicleMaintenance_changed` | تعديل صيانة | Entretien modifié | [ ] |
+| `backoffice.audit.actions.vehicleMaintenance_created` | إضافة صيانة | Entretien ajouté | [ ] |
+| `backoffice.audit.actions.vehicleMaintenance_removed` | حذف صيانة | Entretien retiré | [ ] |
+| `backoffice.audit.actions.vehicleMileage_added` | إضافة قراءة العداد | Relevé kilométrique ajouté | [ ] |
+| `backoffice.audit.actions.vehicleMileage_removed` | حذف قراءة العداد | Relevé kilométrique retiré | [ ] |
 | `backoffice.audit.actions.vehicle_changed` | تعديل مركبة | Véhicule modifié | [ ] |
 | `backoffice.audit.actions.vehicle_created` | إضافة مركبة | Véhicule ajouté | [ ] |
 | `backoffice.audit.actions.weeklyControlChecked` | تمت المراقبة الأسبوعية | Contrôle hebdomadaire effectué | [ ] |
@@ -643,6 +656,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.document` | وثيقة | Document | [ ] |
 | `backoffice.audit.entities.driverApplication` | طلب ترشح سائق | Candidature de livreur | [ ] |
 | `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
+| `backoffice.audit.entities.equipment` | معدّة | Matériel | [ ] |
+| `backoffice.audit.entities.fleetExpense` | مصروف | Dépense | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
 | `backoffice.audit.entities.mission` | مهمة | Mission | [ ] |
 | `backoffice.audit.entities.order` | طلبية | Commande | [ ] |
@@ -657,6 +672,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
 | `backoffice.audit.entities.vehicle` | مركبة | Véhicule | [ ] |
+| `backoffice.audit.entities.vehicleMaintenance` | صيانة | Entretien | [ ] |
+| `backoffice.audit.entities.vehicleMileage` | قراءة العداد | Relevé kilométrique | [ ] |
 | `backoffice.audit.entities.weekly_control` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
 | `backoffice.audit.entities.zone` | منطقة | Zone | [ ] |
 | `backoffice.audit.entry` | <field></field>: <value></value> | <field></field> : <value></value> | [ ] |
@@ -800,8 +817,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.category_contact` | تواصل | Contact | [ ] |
 | `backoffice.audit.words.category_damage` | ضرر | Dommage | [ ] |
 | `backoffice.audit.words.category_delay` | تأخير | Retard | [ ] |
+| `backoffice.audit.words.category_equipment` | المعدّات | Matériel | [ ] |
+| `backoffice.audit.words.category_fuel` | الوقود | Carburant | [ ] |
+| `backoffice.audit.words.category_inspection` | الفحص الفنّي | Visite technique | [ ] |
+| `backoffice.audit.words.category_insurance` | التأمين | Assurance | [ ] |
 | `backoffice.audit.words.category_loss` | ضياع | Perte | [ ] |
+| `backoffice.audit.words.category_maintenance` | الصيانة | Entretien | [ ] |
 | `backoffice.audit.words.category_other` | أخرى | Autre | [ ] |
+| `backoffice.audit.words.condition_good` | جيّدة | Bon état | [ ] |
+| `backoffice.audit.words.condition_lost` | مفقودة | Perdu | [ ] |
+| `backoffice.audit.words.condition_retired` | مسحوبة | Retiré | [ ] |
+| `backoffice.audit.words.condition_toRepair` | تحتاج إصلاحًا | À réparer | [ ] |
 | `backoffice.audit.words.kind_amount` | مبلغ قار | Montant fixe | [ ] |
 | `backoffice.audit.words.kind_percent` | نسبة مئوية | Pourcentage | [ ] |
 | `backoffice.audit.words.priority_critical` | حرجة | Critique | [ ] |
@@ -1679,6 +1705,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.link.company` | الشركة (الاسم أو الهاتف) | Société (nom ou téléphone) | [ ] |
 | `backoffice.documents.form.link.customer` | الحريف (الاسم أو الهاتف) | Client (nom ou téléphone) | [ ] |
 | `backoffice.documents.form.link.driver` | السائق (الاسم) | Livreur (nom) | [ ] |
+| `backoffice.documents.form.link.expense` | المصروف (المزوّد أو المركبة أو اليوم YYYY-MM-DD) | Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ) | [ ] |
 | `backoffice.documents.form.link.order` | الطلبية (رقم التتبع) | Commande (numéro de suivi) | [ ] |
 | `backoffice.documents.form.link.vehicle` | المركبة (رقم التسجيل أو الاسم أو السائق) | Véhicule (immatriculation, nom ou livreur) | [ ] |
 | `backoffice.documents.form.linkHint` | أدخل حرفين على الأقل ثم اختر من القائمة. | Saisissez au moins 2 caractères, puis choisissez dans la liste. | [ ] |
@@ -1696,6 +1723,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.kinds.customer_document` | وثيقة حريف | Document client | [ ] |
 | `backoffice.documents.kinds.delivery_proof` | إثبات التسليم | Preuve de livraison | [ ] |
 | `backoffice.documents.kinds.driver_document` | وثيقة سائق | Document livreur | [ ] |
+| `backoffice.documents.kinds.expense_receipt` | وثيقة إثبات مصروف | Justificatif de dépense | [ ] |
 | `backoffice.documents.kinds.invoice` | فاتورة | Facture | [ ] |
 | `backoffice.documents.kinds.order_document` | وثيقة طلبية | Document de commande | [ ] |
 | `backoffice.documents.kinds.vehicle_document` | وثيقة مركبة | Document véhicule | [ ] |
@@ -1733,6 +1761,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.views.autres` | أخرى | Autres | [ ] |
 | `backoffice.documents.views.contrats` | العقود | Contrats | [ ] |
 | `backoffice.documents.views.factures` | الفواتير | Factures | [ ] |
+| `backoffice.documents.views.justificatifs` | وثائق الإثبات | Justificatifs | [ ] |
 | `backoffice.documents.views.preuves` | الإثباتات | Preuves | [ ] |
 | `backoffice.documents.views.vehicules` | المركبات | Véhicules | [ ] |
 | `backoffice.documents.viewsLabel` | التصفية حسب النوع | Filtrer par type | [ ] |
@@ -2015,12 +2044,25 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.zone.label` | {name}، {governorate} | {name}, {governorate} | [ ] |
 | `backoffice.drivers.zone.labelInactive` | {name}، {governorate} (معطّلة) | {name}, {governorate} (désactivée) | [ ] |
 | `backoffice.drivers.zone.unknown` | … | … | [ ] |
+| `backoffice.fleet.actions.add` | إضافة | Ajouter | [ ] |
+| `backoffice.fleet.actions.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.fleet.actions.edit` | تعديل | Modifier | [ ] |
+| `backoffice.fleet.actions.remove` | حذف | Retirer | [ ] |
+| `backoffice.fleet.actions.removing` | جارٍ الحذف… | Retrait… | [ ] |
+| `backoffice.fleet.actions.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.fleet.actions.sending` | جارٍ الحفظ… | Enregistrement… | [ ] |
 | `backoffice.fleet.add` | إضافة مركبة | Ajouter un véhicule | [ ] |
 | `backoffice.fleet.banner` | {count, plural, one {<strong>وثيقة واحدة تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} two {<strong>وثيقتان تنتهيان قريبًا أو انتهت صلاحيتهما.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} few {<strong><n>#</n> وثائق تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} many {<strong><n>#</n> وثيقة تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} other {<strong><n>#</n> وثيقة تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.}} | {count, plural, one {<strong><n>#</n> document expire bientôt ou est expiré.</strong> Un véhicule expiré ne peut plus recevoir de mission.} other {<strong><n>#</n> documents expirent bientôt ou sont expirés.</strong> Un véhicule expiré ne peut plus recevoir de mission.}} | [ ] |
 | `backoffice.fleet.caption` | قائمة المركبات | Liste des véhicules | [ ] |
+| `backoffice.fleet.cards.allExpenses` | عرض مصاريف هذه المركبة | Voir les dépenses de ce véhicule | [ ] |
+| `backoffice.fleet.cards.allMaintenance` | عرض صيانة هذه المركبة | Voir les entretiens de ce véhicule | [ ] |
+| `backoffice.fleet.cards.expenses` | آخر المصاريف | Dernières dépenses | [ ] |
+| `backoffice.fleet.cards.maintenance` | الصيانة المطلوبة | Entretiens à faire | [ ] |
 | `backoffice.fleet.columns.driver` | السائق | Livreur | [ ] |
 | `backoffice.fleet.columns.inspection` | الفحص الفني | Visite technique | [ ] |
 | `backoffice.fleet.columns.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.fleet.columns.mileage` | عداد المسافة | Kilométrage | [ ] |
+| `backoffice.fleet.columns.nextMaintenance` | الصيانة القادمة | Prochain entretien | [ ] |
 | `backoffice.fleet.columns.plate` | رقم التسجيل | Immatriculation | [ ] |
 | `backoffice.fleet.columns.vehicle` | المركبة | Véhicule | [ ] |
 | `backoffice.fleet.detail.back` | الأسطول | Flotte | [ ] |
@@ -2057,7 +2099,143 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.detail.until` | صالح إلى غاية <date></date> | Valable jusqu'au <date></date> | [ ] |
 | `backoffice.fleet.empty` | لا توجد مركبة في الخدمة. | Aucun véhicule en service. | [ ] |
 | `backoffice.fleet.emptyRetired` | لا توجد مركبة خارج الخدمة. | Aucun véhicule retiré. | [ ] |
+| `backoffice.fleet.equipment.add` | إضافة معدّة | Ajouter du matériel | [ ] |
+| `backoffice.fleet.equipment.added` | تمت إضافة المعدّة. | Matériel ajouté. | [ ] |
+| `backoffice.fleet.equipment.allConditions` | كلّ الحالات | Tous les états | [ ] |
+| `backoffice.fleet.equipment.allDrivers` | كلّ الموزّعين | Tous les livreurs | [ ] |
+| `backoffice.fleet.equipment.allVehicles` | كلّ المركبات | Tous les véhicules | [ ] |
+| `backoffice.fleet.equipment.caption` | قائمة المعدّات | Liste du matériel | [ ] |
+| `backoffice.fleet.equipment.choose` | اختر… | Choisir… | [ ] |
+| `backoffice.fleet.equipment.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.fleet.equipment.columns.condition` | الحالة | État | [ ] |
+| `backoffice.fleet.equipment.columns.holder` | الحائز | Détenteur | [ ] |
+| `backoffice.fleet.equipment.columns.name` | الاسم | Nom | [ ] |
+| `backoffice.fleet.equipment.columns.reference` | المرجع | Référence | [ ] |
+| `backoffice.fleet.equipment.condition` | الحالة | État | [ ] |
+| `backoffice.fleet.equipment.conditions.good` | جيّدة | Bon état | [ ] |
+| `backoffice.fleet.equipment.conditions.lost` | مفقودة | Perdu | [ ] |
+| `backoffice.fleet.equipment.conditions.retired` | مسحوبة | Retiré | [ ] |
+| `backoffice.fleet.equipment.conditions.toRepair` | تحتاج إصلاحًا | À réparer | [ ] |
+| `backoffice.fleet.equipment.driver` | بحوزة الموزّع | Détenu par le livreur | [ ] |
+| `backoffice.fleet.equipment.driverField` | الموزّع | Livreur | [ ] |
+| `backoffice.fleet.equipment.driversError` | تعذّر تحميل الموزّعين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.fleet.equipment.driversLoading` | جارٍ تحميل الموزّعين… | Chargement des livreurs… | [ ] |
+| `backoffice.fleet.equipment.editOf` | تعديل: {name} | Modifier : {name} | [ ] |
+| `backoffice.fleet.equipment.editTitle` | تعديل المعدّة | Modifier le matériel | [ ] |
+| `backoffice.fleet.equipment.empty` | لا توجد معدّات. | Aucun matériel. | [ ] |
+| `backoffice.fleet.equipment.emptyFiltered` | لا توجد معدّات مطابقة لهذه التصفية. | Aucun matériel ne correspond à ces filtres. | [ ] |
+| `backoffice.fleet.equipment.error` | تعذّر تحميل المعدّات. | Impossible de charger le matériel. | [ ] |
+| `backoffice.fleet.equipment.filtersLabel` | تصفية المعدّات | Filtrer le matériel | [ ] |
+| `backoffice.fleet.equipment.holder` | بحوزة | Détenu par | [ ] |
+| `backoffice.fleet.equipment.holders.driver` | موزّع | Un livreur | [ ] |
+| `backoffice.fleet.equipment.holders.none` | لا أحد | Personne | [ ] |
+| `backoffice.fleet.equipment.holders.vehicle` | مركبة | Un véhicule | [ ] |
+| `backoffice.fleet.equipment.loading` | جارٍ تحميل المعدّات… | Chargement du matériel… | [ ] |
+| `backoffice.fleet.equipment.name` | الاسم | Nom | [ ] |
+| `backoffice.fleet.equipment.noHolder` | المعدّة المفقودة أو المسحوبة ليست بحوزة أحد. | Un matériel perdu ou retiré n'est détenu par personne. | [ ] |
+| `backoffice.fleet.equipment.noReference` | دون مرجع | Sans référence | [ ] |
+| `backoffice.fleet.equipment.nobody` | لا أحد | Personne | [ ] |
+| `backoffice.fleet.equipment.note` | ملاحظة | Note | [ ] |
+| `backoffice.fleet.equipment.reference` | المرجع (اختياري) | Référence (facultative) | [ ] |
+| `backoffice.fleet.equipment.saved` | تم حفظ المعدّة. | Matériel enregistré. | [ ] |
+| `backoffice.fleet.equipment.search` | الاسم أو المرجع | Nom ou référence | [ ] |
+| `backoffice.fleet.equipment.vehicle` | بحوزة المركبة | Détenu par le véhicule | [ ] |
+| `backoffice.fleet.equipment.vehicleField` | المركبة | Véhicule | [ ] |
 | `backoffice.fleet.error` | تعذّر تحميل المركبات. | Impossible de charger les véhicules. | [ ] |
+| `backoffice.fleet.errors.amountInvalid` | مبلغ غير صالح: أكبر من 0 وبثلاثة أرقام عشرية على الأكثر. | Montant invalide : plus de 0, avec 3 décimales au plus. | [ ] |
+| `backoffice.fleet.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.fleet.errors.categoryRequired` | اختر صنفًا. | Choisissez une catégorie. | [ ] |
+| `backoffice.fleet.errors.dateIncomplete` | تاريخ ناقص: أكمله أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
+| `backoffice.fleet.errors.dateInvalid` | تاريخ غير صالح. | Date invalide. | [ ] |
+| `backoffice.fleet.errors.dayRequired` | أدخل التاريخ. | Indiquez la date. | [ ] |
+| `backoffice.fleet.errors.doneDayRequired` | حدّد أيضًا يوم إنجاز العمل. | Indiquez aussi le jour où le travail a été fait. | [ ] |
+| `backoffice.fleet.errors.driverNotFound` | هذا الموزّع غير موجود أو غير نشط. | Ce livreur est introuvable ou inactif. | [ ] |
+| `backoffice.fleet.errors.driverRequired` | اختر موزّعًا. | Choisissez un livreur. | [ ] |
+| `backoffice.fleet.errors.dueRequired` | حدّد تاريخًا أو مسافة مقرّرة. | Indiquez une date ou un kilométrage prévu. | [ ] |
+| `backoffice.fleet.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.fleet.errors.form` | رُفض الطلب. راجع البيانات المدخلة. | La demande a été refusée. Vérifiez la saisie. | [ ] |
+| `backoffice.fleet.errors.futureDate` | لا يمكن أن يكون التاريخ في المستقبل. | La date ne peut pas être dans le futur. | [ ] |
+| `backoffice.fleet.errors.invalid` | هذه القيمة مرفوضة. | Cette valeur est refusée. | [ ] |
+| `backoffice.fleet.errors.kmInvalid` | أدخل عددًا صحيحًا من الكيلومترات، من 0 إلى 2,000,000. | Saisissez un nombre entier de kilomètres, de 0 à 2 000 000. | [ ] |
+| `backoffice.fleet.errors.litresInvalid` | كمّية غير صالحة: أكبر من 0 وبرقمين عشريين على الأكثر. | Quantité invalide : plus de 0, avec 2 décimales au plus. | [ ] |
+| `backoffice.fleet.errors.methodRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
+| `backoffice.fleet.errors.mileageAboveLater` | هذه المسافة أكبر من قراءة في يوم لاحق. | Ce kilométrage dépasse un relevé d'un jour postérieur. | [ ] |
+| `backoffice.fleet.errors.mileageBelowEarlier` | هذه المسافة أقلّ من قراءة في يوم سابق. | Ce kilométrage est inférieur à un relevé d'un jour antérieur. | [ ] |
+| `backoffice.fleet.errors.monthClosed` | الشهر المحاسبي لهذا التاريخ مقفل. | Le mois de cette date est clôturé en comptabilité. | [ ] |
+| `backoffice.fleet.errors.nameRequired` | أدخل اسمًا. | Indiquez un nom. | [ ] |
+| `backoffice.fleet.errors.notFound` | هذا العنصر لم يعد موجودًا. أغلق النافذة لتحديث القائمة. | Cet élément n'existe plus. Fermez cette fenêtre pour actualiser la liste. | [ ] |
+| `backoffice.fleet.errors.notUsable` | لا يمكن أن يكون للمعدّة المفقودة أو المسحوبة حائز. | Un matériel perdu ou retiré ne peut pas être détenu. | [ ] |
+| `backoffice.fleet.errors.outOfService` | هذه المركبة خارج الخدمة. | Ce véhicule est retiré du service. | [ ] |
+| `backoffice.fleet.errors.referenceTaken` | معدّة أخرى تحمل هذا المرجع. | Un autre matériel a déjà cette référence. | [ ] |
+| `backoffice.fleet.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة بعد قليل. | Le service ne répond pas. Réessayez dans un instant. | [ ] |
+| `backoffice.fleet.errors.unsure` | انقطع الاتصال: لم يتأكّد الحفظ. إعادة الإرسال دون تغيير آمنة؛ وقبل تعديل البيانات راجع القائمة. | La connexion a été coupée : l'enregistrement n'est pas confirmé. Renvoyez sans rien changer, c'est sans risque ; avant de modifier la saisie, vérifiez la liste. | [ ] |
+| `backoffice.fleet.errors.vehicleNotFound` | هذه المركبة غير موجودة. | Ce véhicule est introuvable. | [ ] |
+| `backoffice.fleet.errors.vehicleRequired` | اختر مركبة. | Choisissez un véhicule. | [ ] |
+| `backoffice.fleet.errors.workRequired` | حدّد العمل المطلوب. | Indiquez le travail à faire. | [ ] |
+| `backoffice.fleet.expenses.add` | إضافة مصروف | Ajouter une dépense | [ ] |
+| `backoffice.fleet.expenses.added` | تمت إضافة المصروف. | Dépense ajoutée. | [ ] |
+| `backoffice.fleet.expenses.addedWithoutReceipt` | تمت إضافة المصروف دون وثيقة إثبات. | Dépense ajoutée sans justificatif. | [ ] |
+| `backoffice.fleet.expenses.allCategories` | كلّ الأصناف | Toutes les catégories | [ ] |
+| `backoffice.fleet.expenses.allVehicles` | كلّ المركبات | Tous les véhicules | [ ] |
+| `backoffice.fleet.expenses.amount` | المبلغ باحتساب الأداءات (TND) | Montant TTC (TND) | [ ] |
+| `backoffice.fleet.expenses.attach` | إرفاق | Joindre | [ ] |
+| `backoffice.fleet.expenses.attachLabel` | إرفاق وثيقة إثبات: {category}، {day} | Joindre un justificatif : {category}, {day} | [ ] |
+| `backoffice.fleet.expenses.badPeriod` | تاريخ النهاية يسبق تاريخ البداية. | La date de fin est avant la date de début. | [ ] |
+| `backoffice.fleet.expenses.caption` | قائمة المصاريف | Liste des dépenses | [ ] |
+| `backoffice.fleet.expenses.categories.equipment` | المعدّات | Matériel | [ ] |
+| `backoffice.fleet.expenses.categories.fuel` | الوقود | Carburant | [ ] |
+| `backoffice.fleet.expenses.categories.inspection` | الفحص الفنّي | Visite technique | [ ] |
+| `backoffice.fleet.expenses.categories.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.fleet.expenses.categories.maintenance` | الصيانة | Entretien | [ ] |
+| `backoffice.fleet.expenses.categories.other` | أخرى | Autre | [ ] |
+| `backoffice.fleet.expenses.category` | الصنف | Catégorie | [ ] |
+| `backoffice.fleet.expenses.choose` | اختر… | Choisir… | [ ] |
+| `backoffice.fleet.expenses.clear` | مسح التصفية | Effacer les filtres | [ ] |
+| `backoffice.fleet.expenses.closed` | الشهر مقفل | Mois clôturé | [ ] |
+| `backoffice.fleet.expenses.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.fleet.expenses.columns.amount` | المبلغ | Montant | [ ] |
+| `backoffice.fleet.expenses.columns.category` | الصنف | Catégorie | [ ] |
+| `backoffice.fleet.expenses.columns.day` | التاريخ | Date | [ ] |
+| `backoffice.fleet.expenses.columns.receipt` | وثيقة الإثبات | Justificatif | [ ] |
+| `backoffice.fleet.expenses.columns.supplier` | المزوّد | Fournisseur | [ ] |
+| `backoffice.fleet.expenses.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.fleet.expenses.count` | {count, plural, one {مصروف واحد} two {مصروفان} few {<n>#</n> مصاريف} many {<n>#</n> مصروفًا} other {<n>#</n> مصروف}} | {count, plural, one {<n>#</n> dépense} other {<n>#</n> dépenses}} | [ ] |
+| `backoffice.fleet.expenses.day` | تاريخ المصروف | Date de la dépense | [ ] |
+| `backoffice.fleet.expenses.editOf` | تعديل المصروف: {category}، {day} | Modifier la dépense : {category}, {day} | [ ] |
+| `backoffice.fleet.expenses.editTitle` | تعديل المصروف | Modifier la dépense | [ ] |
+| `backoffice.fleet.expenses.empty` | لا توجد مصاريف مسجّلة. | Aucune dépense enregistrée. | [ ] |
+| `backoffice.fleet.expenses.emptyFiltered` | لا توجد مصاريف مطابقة لهذه التصفية. | Aucune dépense ne correspond à ces filtres. | [ ] |
+| `backoffice.fleet.expenses.error` | تعذّر تحميل المصاريف. | Impossible de charger les dépenses. | [ ] |
+| `backoffice.fleet.expenses.filtersLabel` | تصفية المصاريف | Filtrer les dépenses | [ ] |
+| `backoffice.fleet.expenses.from` | من | Du | [ ] |
+| `backoffice.fleet.expenses.litres` | اللترات (اختياري) | Litres (facultatif) | [ ] |
+| `backoffice.fleet.expenses.loading` | جارٍ تحميل المصاريف… | Chargement des dépenses… | [ ] |
+| `backoffice.fleet.expenses.method` | طريقة الدفع | Mode de paiement | [ ] |
+| `backoffice.fleet.expenses.mileage` | قراءة العداد (اختياري) | Kilométrage au compteur (facultatif) | [ ] |
+| `backoffice.fleet.expenses.missingOnly` | دون وثيقة إثبات فقط | Sans justificatif seulement | [ ] |
+| `backoffice.fleet.expenses.noReceipt` | دون وثيقة إثبات | Sans justificatif | [ ] |
+| `backoffice.fleet.expenses.noVehicle` | دون مركبة | Sans véhicule | [ ] |
+| `backoffice.fleet.expenses.note` | ملاحظة (اختيارية) | Note (facultative) | [ ] |
+| `backoffice.fleet.expenses.open` | فتح | Ouvrir | [ ] |
+| `backoffice.fleet.expenses.openOf` | فتح وثيقة الإثبات {name} | Ouvrir le justificatif {name} | [ ] |
+| `backoffice.fleet.expenses.receipt` | وثيقة الإثبات | Justificatif | [ ] |
+| `backoffice.fleet.expenses.receiptAdded` | تمت إضافة وثيقة الإثبات. | Justificatif ajouté. | [ ] |
+| `backoffice.fleet.expenses.receiptTitle` | إرفاق وثيقة إثبات | Joindre un justificatif | [ ] |
+| `backoffice.fleet.expenses.removeOf` | حذف المصروف: {category}، {day} | Retirer la dépense : {category}, {day} | [ ] |
+| `backoffice.fleet.expenses.removeText` | يختفي من القوائم والمجاميع. لا يمكن بعدها فتح وثائقه، لكن الملفّات تُحفظ. | Elle quitte les listes et les totaux. Ses justificatifs ne sont plus consultables, mais les fichiers sont conservés. | [ ] |
+| `backoffice.fleet.expenses.removeTitle` | حذف هذا المصروف؟ | Retirer cette dépense ? | [ ] |
+| `backoffice.fleet.expenses.removed` | تم حذف المصروف. | Dépense retirée. | [ ] |
+| `backoffice.fleet.expenses.retrySend` | إعادة إرسال وثيقة الإثبات | Renvoyer le justificatif | [ ] |
+| `backoffice.fleet.expenses.saved` | تم حفظ المصروف. | Dépense enregistrée. | [ ] |
+| `backoffice.fleet.expenses.savedNotSent` | حُفظ المصروف، لكن وثيقة الإثبات لم تُرسل. أعد إرسالها هنا: لن يُنشأ المصروف مرّة ثانية. | La dépense est enregistrée, mais le justificatif n'a pas été envoyé. Renvoyez-le ici : la dépense ne sera pas créée une deuxième fois. | [ ] |
+| `backoffice.fleet.expenses.send` | إرسال وثيقة الإثبات | Envoyer le justificatif | [ ] |
+| `backoffice.fleet.expenses.sendingFile` | جارٍ الإرسال والفحص ضدّ الفيروسات… | Envoi et analyse antivirus… | [ ] |
+| `backoffice.fleet.expenses.skip` | إنهاء دون وثيقة إثبات | Terminer sans justificatif | [ ] |
+| `backoffice.fleet.expenses.supplier` | المزوّد (اختياري) | Fournisseur (facultatif) | [ ] |
+| `backoffice.fleet.expenses.to` | إلى | Au | [ ] |
+| `backoffice.fleet.expenses.total` | المجموع | Total | [ ] |
+| `backoffice.fleet.expenses.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.fleet.expenses.vehicleNone` | دون مركبة | Aucun véhicule | [ ] |
 | `backoffice.fleet.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.fleet.form.createTitle` | إضافة مركبة | Ajouter un véhicule | [ ] |
 | `backoffice.fleet.form.dateHint` | آخر يوم صلاحية. | Dernier jour de validité. | [ ] |
@@ -2098,9 +2276,74 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.form.save` | حفظ | Enregistrer | [ ] |
 | `backoffice.fleet.form.sending` | جارٍ الحفظ… | Enregistrement… | [ ] |
 | `backoffice.fleet.form.submit` | إضافة | Ajouter | [ ] |
+| `backoffice.fleet.km` | <n>{value}</n> كم | <n>{value}</n> km | [ ] |
+| `backoffice.fleet.litres` | <n>{value}</n> ل | <n>{value}</n> L | [ ] |
 | `backoffice.fleet.loading` | جارٍ تحميل المركبات… | Chargement des véhicules… | [ ] |
+| `backoffice.fleet.maintenance.add` | إضافة صيانة | Ajouter un entretien | [ ] |
+| `backoffice.fleet.maintenance.added` | تمت إضافة الصيانة. | Entretien ajouté. | [ ] |
+| `backoffice.fleet.maintenance.allVehicles` | كلّ المركبات | Tous les véhicules | [ ] |
+| `backoffice.fleet.maintenance.caption` | قائمة الصيانة | Liste des entretiens | [ ] |
+| `backoffice.fleet.maintenance.choose` | اختر… | Choisir… | [ ] |
+| `backoffice.fleet.maintenance.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.fleet.maintenance.columns.done` | تاريخ الإنجاز | Fait le | [ ] |
+| `backoffice.fleet.maintenance.columns.due` | الموعد | Échéance | [ ] |
+| `backoffice.fleet.maintenance.columns.state` | الحالة | État | [ ] |
+| `backoffice.fleet.maintenance.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.fleet.maintenance.columns.work` | العمل | Travail | [ ] |
+| `backoffice.fleet.maintenance.doneHint` | اتركه فارغًا ما لم يُنجز العمل. | Laissez vide tant que le travail n'est pas fait. | [ ] |
+| `backoffice.fleet.maintenance.doneKm` | المسافة عند الإنجاز (كم) | Kilométrage à la réalisation (km) | [ ] |
+| `backoffice.fleet.maintenance.doneOn` | أُنجزت يوم | Fait le | [ ] |
+| `backoffice.fleet.maintenance.doneTitle` | تسجيل الإنجاز | Marquer comme fait | [ ] |
+| `backoffice.fleet.maintenance.dueHint` | تاريخ أو مسافة أو كلاهما: يُحتسب ما يحلّ أوّلًا. | Une date, un kilométrage ou les deux : le premier atteint compte. | [ ] |
+| `backoffice.fleet.maintenance.dueKm` | مقرّرة عند (كم) | Prévu à (km) | [ ] |
+| `backoffice.fleet.maintenance.dueOn` | مقرّرة يوم | Prévu le | [ ] |
+| `backoffice.fleet.maintenance.editOf` | تعديل: {work} | Modifier : {work} | [ ] |
+| `backoffice.fleet.maintenance.editTitle` | تعديل الصيانة | Modifier l'entretien | [ ] |
+| `backoffice.fleet.maintenance.empty` | لا توجد صيانة للإنجاز. | Aucun entretien à faire. | [ ] |
+| `backoffice.fleet.maintenance.emptyDone` | لا توجد صيانة منجزة. | Aucun entretien fait. | [ ] |
+| `backoffice.fleet.maintenance.error` | تعذّر تحميل الصيانة. | Impossible de charger les entretiens. | [ ] |
+| `backoffice.fleet.maintenance.loading` | جارٍ تحميل الصيانة… | Chargement des entretiens… | [ ] |
+| `backoffice.fleet.maintenance.markDone` | تسجيل الإنجاز | Marquer comme fait | [ ] |
+| `backoffice.fleet.maintenance.markDoneOf` | تسجيل الإنجاز: {work} | Marquer comme fait : {work} | [ ] |
+| `backoffice.fleet.maintenance.note` | ملاحظة | Note | [ ] |
+| `backoffice.fleet.maintenance.removeOf` | حذف: {work} | Retirer : {work} | [ ] |
+| `backoffice.fleet.maintenance.removeText` | تختفي من القوائم. وإن كانت تتضمّن مسافة فلا تُحتسب تلك القراءة. | Il quitte les listes. S'il portait un kilométrage, ce relevé ne compte plus. | [ ] |
+| `backoffice.fleet.maintenance.removeTitle` | حذف هذه الصيانة؟ | Retirer cet entretien ? | [ ] |
+| `backoffice.fleet.maintenance.removed` | تم حذف الصيانة. | Entretien retiré. | [ ] |
+| `backoffice.fleet.maintenance.saved` | تم حفظ الصيانة. | Entretien enregistré. | [ ] |
+| `backoffice.fleet.maintenance.state.done` | منجزة | Fait | [ ] |
+| `backoffice.fleet.maintenance.state.overdue` | متأخّرة | En retard | [ ] |
+| `backoffice.fleet.maintenance.state.planned` | مبرمجة | Prévu | [ ] |
+| `backoffice.fleet.maintenance.state.soon` | قريبًا | Bientôt | [ ] |
+| `backoffice.fleet.maintenance.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.fleet.maintenance.views.done` | المنجزة | Faits | [ ] |
+| `backoffice.fleet.maintenance.views.todo` | للإنجاز | À faire | [ ] |
+| `backoffice.fleet.maintenance.viewsLabel` | تصفية الصيانة | Filtrer les entretiens | [ ] |
+| `backoffice.fleet.maintenance.work` | العمل | Travail | [ ] |
+| `backoffice.fleet.maintenance.workHint` | مثلًا: تغيير الزيت، الإطارات، الفرامل. | Par exemple : vidange, pneus, freins. | [ ] |
+| `backoffice.fleet.maintenanceBanner` | {count, plural, one {<strong>صيانة واحدة قريبة أو متأخّرة.</strong>} two {<strong>صيانتان قريبتان أو متأخّرتان.</strong>} few {<strong><n>#</n> عمليات صيانة قريبة أو متأخّرة.</strong>} many {<strong><n>#</n> عملية صيانة قريبة أو متأخّرة.</strong>} other {<strong><n>#</n> عملية صيانة قريبة أو متأخّرة.</strong>}} | {count, plural, one {<strong><n>#</n> entretien à faire bientôt ou en retard.</strong>} other {<strong><n>#</n> entretiens à faire bientôt ou en retard.</strong>}} | [ ] |
+| `backoffice.fleet.maintenanceBannerLink` | عرض الصيانة | Voir les entretiens | [ ] |
+| `backoffice.fleet.mileage.add` | إضافة قراءة | Ajouter un relevé | [ ] |
+| `backoffice.fleet.mileage.added` | تمت إضافة القراءة. | Relevé ajouté. | [ ] |
+| `backoffice.fleet.mileage.day` | يوم القراءة | Jour du relevé | [ ] |
+| `backoffice.fleet.mileage.error` | تعذّر تحميل القراءات. | Impossible de charger les relevés. | [ ] |
+| `backoffice.fleet.mileage.km` | المسافة (كم) | Kilométrage (km) | [ ] |
+| `backoffice.fleet.mileage.last` | آخر القراءات | Derniers relevés | [ ] |
+| `backoffice.fleet.mileage.loading` | جارٍ تحميل القراءات… | Chargement des relevés… | [ ] |
+| `backoffice.fleet.mileage.none` | لا توجد قراءة. | Aucun relevé. | [ ] |
+| `backoffice.fleet.mileage.readOn` | قراءة يوم <date></date> | Relevé le <date></date> | [ ] |
+| `backoffice.fleet.mileage.removeOf` | حذف قراءة {km} كم | Retirer le relevé de {km} km | [ ] |
+| `backoffice.fleet.mileage.removeText` | لتصحيح إدخال خاطئ. لن تُحتسب في المسافة. | Pour une saisie erronée. Il ne comptera plus dans le kilométrage. | [ ] |
+| `backoffice.fleet.mileage.removeTitle` | حذف هذه القراءة؟ | Retirer ce relevé ? | [ ] |
+| `backoffice.fleet.mileage.removed` | تم حذف القراءة. | Relevé retiré. | [ ] |
+| `backoffice.fleet.mileage.sources.expense` | من مصروف | Dépense | [ ] |
+| `backoffice.fleet.mileage.sources.maintenance` | من صيانة | Entretien | [ ] |
+| `backoffice.fleet.mileage.sources.typed` | مُدخلة | Saisi | [ ] |
+| `backoffice.fleet.mileage.title` | عداد المسافة | Kilométrage | [ ] |
 | `backoffice.fleet.next` | التالي | Suivant | [ ] |
 | `backoffice.fleet.noDriver` | بدون سائق | Sans livreur | [ ] |
+| `backoffice.fleet.noNext` | لا شيء مبرمج | Aucun prévu | [ ] |
+| `backoffice.fleet.noValue` | غير مسجّل | Non relevé | [ ] |
 | `backoffice.fleet.pagination` | صفحات المركبات | Pages des véhicules | [ ] |
 | `backoffice.fleet.paper.inspection.ends` | {days, plural, =0 {ينتهي اليوم} one {خلال # يوم} two {خلال # يوم} few {خلال # أيام} many {خلال # يومًا} other {خلال # يوم}} | {days, plural, =0 {Aujourd'hui} one {Dans # j} other {Dans # j}} | [ ] |
 | `backoffice.fleet.paper.inspection.expired` | منتهي | Expirée | [ ] |
@@ -2112,8 +2355,16 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.previous` | السابق | Précédent | [ ] |
 | `backoffice.fleet.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.fleet.summary` | {count, plural, one {مركبة واحدة في هذه الصفحة} two {مركبتان في هذه الصفحة} few {# مركبات في هذه الصفحة} many {# مركبة في هذه الصفحة} other {# مركبة في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# véhicule sur cette page} other {# véhicules sur cette page}} · Page {page} | [ ] |
-| `backoffice.fleet.title` | الأسطول | Flotte | [ ] |
+| `backoffice.fleet.tabs.depenses` | المصاريف | Dépenses | [ ] |
+| `backoffice.fleet.tabs.entretiens` | الصيانة | Entretiens | [ ] |
+| `backoffice.fleet.tabs.materiel` | المعدّات | Matériel | [ ] |
+| `backoffice.fleet.tabs.vehicules` | المركبات | Véhicules | [ ] |
+| `backoffice.fleet.tabsLabel` | أقسام الأسطول | Rubriques de la flotte | [ ] |
+| `backoffice.fleet.title` | الأسطول والمعدّات | Flotte et matériel | [ ] |
 | `backoffice.fleet.unnamed` | مركبة | Véhicule | [ ] |
+| `backoffice.fleet.vehicleRetired` | {vehicle} (خارج الخدمة) | {vehicle} (retiré) | [ ] |
+| `backoffice.fleet.vehiclesFailed` | تعذّر تحميل المركبات. | Impossible de charger les véhicules. | [ ] |
+| `backoffice.fleet.vehiclesLoading` | جارٍ تحميل المركبات… | Chargement des véhicules… | [ ] |
 | `backoffice.fleet.views.inService` | في الخدمة | En service | [ ] |
 | `backoffice.fleet.views.label` | تصفية المركبات | Filtrer les véhicules | [ ] |
 | `backoffice.fleet.views.retired` | خارج الخدمة | Retirés | [ ] |
