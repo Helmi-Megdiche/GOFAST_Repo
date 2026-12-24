@@ -1,0 +1,124 @@
+import { describe, it } from "vitest";
+import { c, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
+
+startContractApi();
+
+describe("Schemathesis against the contract: drivers, their phones, missions and applications", () => {
+  // GH-205 DA1: the two public driver routes answer 404 to a schema-valid body or id that is not an enrolled phone (and 429 after the
+  // limits), which Schemathesis reads as "rejected" (`positive_data_acceptance`); both are in the contract. The success paths, the lock
+  // and the rights are in driver-signin.int.test.ts.
+  it("finds no difference on the driver sign-in and the device hint (public)", async () => {
+    await schemathesis(
+      ["getDriverDevice", "createDriverSession"],
+      ["unsupported_method", "positive_data_acceptance"],
+      // the cookie sign-in needs an allowed Origin (login CSRF, supervisor on #205); without it every call is 403
+      [`Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-205: the signed-in driver routes with `Authorization: Bearer` (the Android app), then the phones as Logistique with the cookie.
+  // A deleteDevice id made by Schemathesis is 404 (documented); the fixed header means no request lacks the session, so
+  // `negative_data_rejection` is off like for the order routes. `ignored_auth` is off on the bearer run only: these routes list the
+  // cookie OR the bearer, and Schemathesis checks the cookie by sending a broken one beside the fixed (valid) bearer, which wins by
+  // design. The opposite (a broken bearer beside a valid cookie is 401) runs in the Logistique run below and in driver-signin.int.test.ts.
+  it("finds no difference on the driver session and the phones, signed in with the bearer", async () => {
+    await schemathesis(
+      ["getDriverSession", "listDevices", "deleteDevice"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${c.driverBearer}`],
+    );
+  });
+  // GH-205 DA2: the availability routes with the bearer. Every body Schemathesis sends is a valid boolean or a refused one (400); a driver
+  // with no mission never meets the 409 (that answer is in the contract and in driver-duty.int.test.ts). `ignored_auth` is off for the
+  // reason given above.
+  it("finds no difference on the driver duty routes, signed in with the bearer", async () => {
+    await schemathesis(
+      ["getDriverDuty", "setDriverDuty"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${c.driverBearer}`],
+    );
+  });
+  // GH-205 DA3: the mission routes with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's); the
+  // seeded driver has a live offer and an accepted leg, so the list answers 200 with rows. Accept, refuse and event answer the
+  // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off; `ignored_auth` as above.
+  it("finds no difference on the driver mission routes, signed in with the bearer", async () => {
+    await schemathesis(
+      ["listMissions", "acceptMission", "refuseMission", "createMissionEvent", "createParcelProof"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${c.driverBearer}`],
+    );
+  });
+  // GH-230 (LIV-10, R502): the failure photo with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's)
+  // and a file it makes is almost never a jpeg or a png (400 `invalidType`, documented), so `positive_data_acceptance` is off; the 201,
+  // the 200 `stored: false`, the 409, the 422 and the 503 are in driver-photos.int.test.ts. `ignored_auth` as above.
+  it("finds no difference on the failure photo upload, signed in with the bearer", async () => {
+    await schemathesis(
+      ["createMissionPhoto"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${c.driverBearer}`],
+    );
+  });
+  // GH-230: the staff read of a photo, as Logistique. A photo id made by Schemathesis is 404 (documented); the 200 is in driver-photos.int.test.ts.
+  it("finds no difference on the failure photo read, signed in as Logistique", async () => {
+    await schemathesis(
+      ["getPhoto"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the phones, signed in as Logistique", async () => {
+    await schemathesis(
+      ["listDevices", "deleteDevice"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // BO-11, LIV-01 (#189): the first launch (public). A schema-valid code or registration answers 422 (no code was sent) and 429 after the
+  // limits, both documented, so `positive_data_acceptance` is off. The flows are in driver-registration.int.test.ts.
+  it("finds no difference on the driver's first launch (public)", async () => {
+    await schemathesis(
+      ["sendDriverRegistrationCode", "registerDriverPhone"],
+      ["unsupported_method", "positive_data_acceptance"],
+    );
+  });
+  // BO-11 DR19: the drivers as Logistique. A made-up id is 404, a taken phone 422 and the hourly cap 429, all documented;
+  // `negative_data_rejection` is off (the Cookie header is fixed).
+  it("finds no difference on the drivers routes, signed in as Logistique", async () => {
+    await schemathesis(
+      [
+        "listDrivers",
+        "getDriver",
+        "getDriverPerformance",
+        "getDriverRatings",
+        "getDriverCash",
+        "createDriver",
+        "openDriverPhoneRegistration",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-62 (BO-11, FE-05): the public side answers 422 (no solved captcha, no live token) and 429 after the limits, both documented; a
+  // made-up upload_token or file passes the schema, so `positive_data_acceptance` is off. Flows in driver-applications.int.test.ts.
+  it("finds no difference on the driver application (public)", async () => {
+    await schemathesis(
+      ["startDriverApplication", "addDriverApplicationDocument", "createDriverApplication"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+    );
+  });
+  it("finds no difference on the driver applications of staff, signed in as Logistique", async () => {
+    await schemathesis(
+      [
+        "listDriverApplications",
+        "getDriverApplication",
+        "getDriverApplicationDocument",
+        "acceptDriverApplication",
+        "refuseDriverApplication",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+});

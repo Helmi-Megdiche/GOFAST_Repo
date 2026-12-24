@@ -45,8 +45,8 @@ What is left, 21 rows:
 | Level | What it checks | Tools (cahier) | When | Blocks | In the repo today |
 |---|---|---|---|---|---|
 | Unit | Prices, state changes, invoices, cash reconciliation, rights | Jest | Every change | Merge | vitest in `apps/web`, `apps/api`, `packages/domain`, `packages/contract`, `packages/i18n` and `packages/ui` (the cahier says Jest, the repo uses vitest) |
-| Integration | API with real PostgreSQL and Redis, TTN and SMS simulated | Jest, Testcontainers | Every merge | Merge | Testcontainers (PostgreSQL + PostGIS, PgBouncer, Redis) in `apps/api/src/int`, CI job "API integration tests". TTN is a fake until the certificate |
-| Contract | Answers and errors match OpenAPI | Schemathesis | Every merge | Merge | Schemathesis 4.33.4 in `apps/api/src/int/contract.int.test.ts` |
+| Integration | API with real PostgreSQL and Redis, TTN and SMS simulated | Jest, Testcontainers | Every merge | Merge | Testcontainers (PostgreSQL + PostGIS, PgBouncer, Redis) in `apps/api/src/int`, CI jobs "API integration tests shard 1/3" to "3/3", summed up by "API (tests, contract)". TTN is a fake until the certificate |
+| Contract | Answers and errors match OpenAPI | Schemathesis | Every merge | Merge | Schemathesis 4.33.4 in `apps/api/src/int/contract.int.test.ts` and `contract-*.int.test.ts` (one file per area) |
 | E2E ("Parcours") | Scenarios in the browser and the app | Playwright | Every night | Release | Playwright in 3 shards on every PR (#67, #77), including the api-mode specs `auth-api`, `orders-api`, `profile-api` |
 | Mobile ("Terrain") | Real Android phones and iPhone, weak network, locked screen | Manual, test log | End of S2, then before the pilot | G2, G3 | One Android phone on 22 Dec, on mock data (T16, T21). iPhone and the locked-screen day not done |
 | Load | FastGo's 12-month volume, with a margin for peaks | k6 | S6, then before L2 | G3 | Not done |
