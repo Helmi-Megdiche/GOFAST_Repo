@@ -19,16 +19,25 @@ const catalog: components["schemas"]["ServiceCatalog"] = {
       code: "express",
       from_price_millimes: 15_000,
       packaging_price_millimes: null,
-      cutoff_time: null,
+      cutoff_time: "14:00",
     },
     {
       code: "standard",
       from_price_millimes: 10_000,
       packaging_price_millimes: null,
-      cutoff_time: null,
+      cutoff_time: "11:30",
     },
   ],
-  parcel_types: [{ code: "small", limit: null }],
+  parcel_types: [
+    { code: "small", max_weight_g: 5_000, max_side_cm: 40 },
+    { code: "medium", max_weight_g: 12_500, max_side_cm: null },
+    { code: "large", max_weight_g: null, max_side_cm: 120 },
+  ],
+  forbidden_objects: {
+    fr: "Armes et munitions.\nProduits dangereux.",
+    ar: "الأسلحة والذخيرة.\nالمواد الخطرة.",
+    en: "Weapons and ammunition.\nDangerous goods.",
+  },
   extras: [
     { code: "fragile", fee_millimes: 1_100 },
     { code: "declaredValue", fee_millimes: null },

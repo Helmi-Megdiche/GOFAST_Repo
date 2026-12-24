@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { Badge, Button, Card, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Button, Card, Ltr } from "@fastgo/ui";
 import {
   fetchAllPending,
   fetchSettings,
@@ -15,7 +15,7 @@ import { DateTime } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import type { RequestTarget } from "./request-dialog";
-import { SettingValueText, useSettingName } from "./shared";
+import { LocalText, SettingValueText, useSettingName } from "./shared";
 
 async function load(client: Parameters<typeof fetchSettings>[0]) {
   const [settings, pending] = await Promise.all([fetchSettings(client), fetchAllPending(client)]);
@@ -46,13 +46,7 @@ export function ValuesTab({
         <Group
           key={group}
           title={t(`groups.${group}`)}
-          note={
-            group === "fees"
-              ? t("feesNote")
-              : group === "dispatch"
-                ? t("autoDispatchNote")
-                : undefined
-          }
+          note={group in NOTES ? t(NOTES[group as keyof typeof NOTES]) : undefined}
         >
           {items.map((item) => (
             <Row
@@ -67,6 +61,13 @@ export function ValuesTab({
     </div>
   );
 }
+
+const NOTES = {
+  fees: "feesNote",
+  dispatch: "autoDispatchNote",
+  cutoffs: "cutoffsNote",
+  parcels: "parcelsNote",
+} as const;
 
 function Group({
   title,
@@ -103,6 +104,7 @@ function Row({
   const t = useTranslations("backoffice.settings");
   const name = useSettingName();
   const label = name(setting.setting);
+  const isText = setting.unit === "texts";
   return (
     <li
       data-setting={setting.setting}
@@ -112,11 +114,28 @@ function Row({
         <span className="min-w-0 text-sm text-ink">
           {label === setting.setting ? <Ltr mono>{label}</Ltr> : label}
         </span>
-        <span className="ms-auto text-base font-semibold text-ink">
-          <SettingValueText value={setting.value} unit={setting.unit} />
-        </span>
+        {isText && setting.texts ? (
+          <span className="w-full min-w-0 text-sm text-ink">
+            <LocalText texts={setting.texts} />
+          </span>
+        ) : (
+          <span className="ms-auto text-base font-semibold text-ink">
+            {isText ? (
+              <LocalText texts={null} />
+            ) : (
+              <SettingValueText value={setting.value} unit={setting.unit} />
+            )}
+          </span>
+        )}
       </div>
-      {waiting ? (
+      {waiting && isText ? (
+        // A text is too long for a badge.
+        <Alert tone="warning">
+          {t.rich("waiting", {
+            value: () => <LocalText texts={waiting.texts_after} empty={t("request.noTexts")} />,
+          })}
+        </Alert>
+      ) : waiting ? (
         <Badge tone="warning" className="self-start whitespace-normal">
           {t.rich("waiting", {
             value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} />,

@@ -1,4 +1,5 @@
 import type { ExtraCode, ParcelTypeCode, ServiceCode } from "@fastgo/domain";
+import type { Locale } from "@fastgo/i18n";
 import { mockDelay } from "./delay";
 
 /**
@@ -7,7 +8,8 @@ import { mockDelay } from "./delay";
  */
 export type ServiceCatalog = {
   offers: { code: ServiceCode; fromPriceMillimes: number | null; cutoffTime: string | null }[];
-  parcelTypes: { code: ParcelTypeCode; limit: string | null }[];
+  parcelTypes: { code: ParcelTypeCode; maxWeightG: number | null; maxSideCm: number | null }[];
+  forbiddenObjects: Record<Locale, string> | null;
   extras: { code: ExtraCode; feeMillimes: number | null }[];
 };
 
@@ -21,11 +23,12 @@ export async function getServiceOffers(): Promise<ServiceCatalog> {
       { code: "scheduled", fromPriceMillimes: null, cutoffTime: null },
     ],
     parcelTypes: [
-      { code: "document", limit: null },
-      { code: "small", limit: null },
-      { code: "medium", limit: null },
-      { code: "large", limit: null },
+      { code: "document", maxWeightG: null, maxSideCm: null },
+      { code: "small", maxWeightG: null, maxSideCm: null },
+      { code: "medium", maxWeightG: null, maxSideCm: null },
+      { code: "large", maxWeightG: null, maxSideCm: null },
     ],
+    forbiddenObjects: null,
     extras: [
       { code: "fragile", feeMillimes: null },
       { code: "declaredValue", feeMillimes: null },

@@ -23,6 +23,14 @@ const OFF = { active: false, amountMillimes: null, ceilingMillimes: null };
 const settings = {
   maxParcels: 10,
   cashCeilingB2bMillimes: 1_000_000,
+  cutoffMinutes: { express: null, standard: null, scheduled: null },
+  parcelLimits: {
+    document: { maxWeightG: null, maxSideCm: null },
+    small: { maxWeightG: null, maxSideCm: null },
+    medium: { maxWeightG: null, maxSideCm: null },
+    large: { maxWeightG: null, maxSideCm: null },
+  },
+  forbiddenObjects: null,
   surcharges: { night: OFF, rain: OFF, demand: OFF },
 } as Settings;
 const hours = (h: number) => new Date(NOW.getTime() + h * 3_600_000).toISOString();
@@ -468,6 +476,38 @@ describe("DR06 editOrder: apply and refusals", () => {
       ),
     ).toEqual([{ name: "parcel.parcels.1.weight_g", reason: "tooHeavy" }]);
     expect(priceAt).not.toHaveBeenCalled();
+  });
+
+  it("FE-03: the type's weight limit refuses what this edit changes, not what the order already has", async () => {
+    const limited = {
+      ...settings,
+      parcelLimits: {
+        ...settings.parcelLimits,
+        small: { maxWeightG: 1500, maxSideCm: null },
+        document: { maxWeightG: 500, maxSideCm: null },
+      },
+    } as Settings;
+    const { service } = build({ settings: limited });
+    const tooHeavy = (i: number) => ({ name: `parcel.parcels.${i}.weight_g`, reason: "tooHeavy" });
+    const same = [{ weight_g: 1000 }, { weight_g: 2000 }];
+    // The stored 2 kg parcel is over the limit: sent again unchanged, another field is still edited.
+    await expect(
+      service.edit(staff, "o1", edit({ parcel: { parcels: same, content: "Books" } })),
+    ).resolves.toBeDefined();
+    expect(
+      await fields(
+        service.edit(
+          staff,
+          "o1",
+          edit({ parcel: { parcels: [{ weight_g: 1600 }, { weight_g: 2000 }] } }),
+        ),
+      ),
+    ).toEqual([tooHeavy(0)]);
+    // A new type is checked on every parcel, with or without the weights.
+    for (const parcels of [same, undefined])
+      expect(
+        await fields(service.edit(staff, "o1", edit({ parcel: { type: "document", parcels } }))),
+      ).toEqual([tooHeavy(0), tooHeavy(1)]);
   });
 
   it("pickup_failed is not editable: notEditable (reschedule it first)", async () => {

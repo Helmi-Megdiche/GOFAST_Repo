@@ -726,3 +726,20 @@ describe("RA13 R504 R505: a file announces the later fees of its orders", () => 
     expect(res.json().announced_fees).toEqual(await inForce());
   });
 });
+
+describe("FE-03 PRO-02: the weight limit of a parcel type", () => {
+  it("FE-03: a line above the limit of the import's parcel type is refused tooHeavy, a line at it is created", async () => {
+    const m = await merchant("Societe Limite");
+    await q("update core.pricing_settings set parcel_small_max_weight_g = 1500");
+    try {
+      const res = await send(m, csvOf(GOOD, "Lina Test;20999103;3 Rue Test;alpha;Livres;1,6;;;"));
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      expect((res.json() as any).lines.map((l: any) => [l.status, l.errors])).toEqual([
+        ["created", []],
+        ["refused", [{ name: "weight_kg", reason: "tooHeavy" }]],
+      ]);
+    } finally {
+      await q("update core.pricing_settings set parcel_small_max_weight_g = null");
+    }
+  });
+});

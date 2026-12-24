@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import { Alert, Button, Card, Checkbox, RadioCard } from "@fastgo/ui";
 import { AccountExists } from "@/components/auth/code-verification";
 import { Money } from "@/components/money";
@@ -87,7 +88,7 @@ function Review({
   reload,
 }: { draft: OrderDraft } & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo" | "reload">) {
   const t = useTranslations("order.review");
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   const price = useTranslations("order.price");
   const o = useTranslations("offers");
   const addressT = useTranslations("order.address");
@@ -97,7 +98,8 @@ function Review({
   const serviceT = useTranslations("order.service");
   const app = useAppChrome();
   const apiErrors = useTranslations("apiErrors");
-  const { api, reload: reloadCatalog } = useCatalog();
+  const { api, catalog, reload: reloadCatalog } = useCatalog();
+  const servicesT = useTranslations("services");
   const router = useRouter();
   const slotLabel = useSlotLabel();
   const current = useNow();
@@ -664,10 +666,24 @@ function Review({
       </div>
     </>
   ) : null;
+  // FE-03: what the box below is about, once GOFAST has set the list.
+  const forbidden = catalog?.forbiddenObjects?.[locale].trim();
   const terms = (
     <>
+      {forbidden ? (
+        <div
+          id="order-forbidden"
+          // The app's box sits in the bottom bar: a long list scrolls inside it.
+          tabIndex={app ? 0 : undefined}
+          className={`text-xs text-muted ${app ? "max-h-24 overflow-y-auto" : ""}`}
+        >
+          <b className="block text-ink">{servicesT("forbiddenLabel")}</b>
+          <span className="block break-words whitespace-pre-line">{forbidden}</span>
+        </div>
+      ) : null}
       <Checkbox
         id="order-terms"
+        aria-describedby={forbidden ? "order-forbidden" : undefined}
         checked={draft.termsAccepted}
         disabled={locked}
         error={fieldErrors.terms ? formErrors(fieldErrors.terms as "termsRequired") : undefined}

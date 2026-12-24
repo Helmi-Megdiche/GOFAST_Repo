@@ -10,6 +10,7 @@ export type Setting = components["schemas"]["Setting"];
 export type SettingChange = components["schemas"]["SettingChange"];
 export type SettingChangeName = components["schemas"]["SettingChangeName"];
 export type SettingChangeCreate = components["schemas"]["SettingChangeCreate"];
+export type SettingTexts = components["schemas"]["SettingTexts"];
 export type SettingChangeQuery = NonNullable<
   paths["/v1/setting-changes"]["get"]["parameters"]["query"]
 >;
@@ -51,6 +52,20 @@ const GROUPS = {
     "confirm_alert_standard_minutes",
   ],
   promise: ["promise_express_hours", "promise_standard_days"],
+  // FE-02 (QA1): the last time to order each offer.
+  cutoffs: ["cutoff_express_time", "cutoff_standard_time", "cutoff_scheduled_time"],
+  // FE-03 (QA1): the limits of each parcel type, then the objects GOFAST does not carry.
+  parcels: [
+    "parcel_document_max_weight_g",
+    "parcel_small_max_weight_g",
+    "parcel_medium_max_weight_g",
+    "parcel_large_max_weight_g",
+    "parcel_document_max_side_cm",
+    "parcel_small_max_side_cm",
+    "parcel_medium_max_side_cm",
+    "parcel_large_max_side_cm",
+    "forbidden_objects",
+  ],
   // GES-02 (DR31): how long an upload of each kind is kept; null is not decided.
   documents: [
     "document_order_months",
@@ -88,17 +103,45 @@ const NUMBER_UNITS = [
   "days",
   "minutes",
   "months",
+  "centimeters",
 ] as const;
 export type ShownValue =
   | { kind: "off" }
   /** A period nobody has decided (documents): not "off", nothing is erased yet. */
   | { kind: "toSet" }
+  | { kind: "noLimit" }
   | { kind: "money"; millimes: number }
+  | { kind: "time"; hhmm: string }
+  | { kind: "kilograms"; grams: number }
   | { kind: (typeof NUMBER_UNITS)[number] | "number"; n: number };
+
+/** Minutes after midnight (0 to 1439) as HH:MM. */
+export const formatTime = (minutes: number): string =>
+  [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
+
+/** "7:30" or "07:30", Latin or Arabic-Indic digits, to minutes after midnight. */
+export function parseTime(input: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(toLatinDigits(input).trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
+
+/** "2" or "2,5" kg to whole grams, without a float. One decimal, as in every order form (the API refuses a finer limit). */
+export function parseKgToGrams(input: string): number | null {
+  const match = /^(\d{1,9})(?:\.(\d))?$/.exec(toLatinDigits(input).trim().replace(",", "."));
+  return match ? Number(match[1]) * 1000 + Number(match[2] ?? "0") * 100 : null;
+}
 
 /** How a value reads: whole minutes of seconds as minutes, an unknown unit as the bare number. */
 export function displayValue(value: number | null, unit: string, exact = false): ShownValue {
-  if (value === null) return { kind: unit === "months" ? "toSet" : "off" };
+  if (value === null) {
+    if (unit === "months" || unit === "time" || unit === "texts") return { kind: "toSet" };
+    return { kind: unit === "grams" || unit === "centimeters" ? "noLimit" : "off" };
+  }
+  if (unit === "time") return { kind: "time", hhmm: formatTime(value) };
+  if (unit === "grams") return { kind: "kilograms", grams: value };
   if (unit === "millimes") return { kind: "money", millimes: value };
   if (!exact && unit === "seconds" && value > 0 && value % 60 === 0)
     return { kind: "minutes", n: value / 60 };
@@ -114,7 +157,7 @@ export type ValueRules = {
 };
 export type ValueParse =
   | { ok: true; value: number | null }
-  | { ok: false; error: "required" | "invalid" | "bounds" | "unchanged" };
+  | { ok: false; error: "required" | "invalid" | "invalidTime" | "bounds" | "unchanged" };
 
 export function parseSettingValue(
   text: string,
@@ -129,6 +172,12 @@ export function parseSettingValue(
       const parsed = parseMillimes(text, locale);
       if (!parsed.ok || parsed.millimes === null) return { ok: false, error: "invalid" };
       value = parsed.millimes;
+    } else if (rules.unit === "time") {
+      value = parseTime(text);
+      if (value === null) return { ok: false, error: "invalidTime" };
+    } else if (rules.unit === "grams") {
+      value = parseKgToGrams(text);
+      if (value === null) return { ok: false, error: "invalid" };
     } else {
       const digits = toLatinDigits(text).trim();
       if (!/^\d{1,15}$/.test(digits)) return { ok: false, error: "invalid" };
@@ -137,6 +186,35 @@ export function parseSettingValue(
     if (value < rules.minimum || value > rules.maximum) return { ok: false, error: "bounds" };
   }
   return value === rules.current ? { ok: false, error: "unchanged" } : { ok: true, value };
+}
+
+// ---- Texts (FE-03: the forbidden objects) ------------------------------------------------------------------------------------------
+
+export const TEXT_LANGS = ["fr", "ar", "en"] as const;
+export type TextLang = (typeof TEXT_LANGS)[number];
+/** The longest text of one language, counted in characters (code points), as the contract does. */
+export const TEXT_MAX = 1000;
+
+export type TextsParse =
+  | { ok: true; texts: SettingTexts | null }
+  | { ok: false; error: "textsRequired" | "textsTooLong"; lang: TextLang }
+  | { ok: false; error: "unchanged" };
+
+export function parseSettingTexts(
+  draft: SettingTexts,
+  off: boolean,
+  rules: { nullable: boolean; current: SettingTexts | null },
+): TextsParse {
+  if (off && rules.nullable)
+    return rules.current === null ? { ok: false, error: "unchanged" } : { ok: true, texts: null };
+  const texts = { fr: draft.fr.trim(), ar: draft.ar.trim(), en: draft.en.trim() };
+  const missing = TEXT_LANGS.find((lang) => texts[lang] === "");
+  if (missing) return { ok: false, error: "textsRequired", lang: missing };
+  const long = TEXT_LANGS.find((lang) => [...texts[lang]].length > TEXT_MAX);
+  if (long) return { ok: false, error: "textsTooLong", lang: long };
+  return TEXT_LANGS.every((lang) => texts[lang] === rules.current?.[lang])
+    ? { ok: false, error: "unchanged" }
+    : { ok: true, texts };
 }
 
 // ---- Requests -------------------------------------------------------------------------------------------------------------------

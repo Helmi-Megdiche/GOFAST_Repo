@@ -986,6 +986,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.confirm_alert_express_minutes` | تنبيه عن طلب سريع بانتظار التأكيد بعد | Alerte commande Express à confirmer après | [ ] |
 | `backoffice.audit.settings.confirm_alert_standard_minutes` | تنبيه عن طلب عادي بانتظار التأكيد بعد | Alerte commande Standard à confirmer après | [ ] |
 | `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
+| `backoffice.audit.settings.cutoff_express_time` | الساعة القصوى، سريع | Heure limite, Express | [ ] |
+| `backoffice.audit.settings.cutoff_scheduled_time` | الساعة القصوى، مجدول | Heure limite, Programmée | [ ] |
+| `backoffice.audit.settings.cutoff_standard_time` | الساعة القصوى، عادي | Heure limite, Standard | [ ] |
 | `backoffice.audit.settings.demand` | الطلب المرتفع | Forte demande | [ ] |
 | `backoffice.audit.settings.demand_ceiling_millimes` | سقف زيادة الطلب المرتفع | Plafond de la majoration de forte demande | [ ] |
 | `backoffice.audit.settings.demand_surcharge_millimes` | زيادة الطلب المرتفع | Majoration de forte demande | [ ] |
@@ -998,6 +1001,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
+| `backoffice.audit.settings.forbidden_objects` | الأشياء الممنوعة | Objets interdits | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
 | `backoffice.audit.settings.mission_refusals_alert` | عدد حالات الرفض قبل التنبيه | Refus avant alerte | [ ] |
 | `backoffice.audit.settings.night` | الليل | Nuit | [ ] |
@@ -1005,6 +1009,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.night_end_hour` | نهاية الليل (س) | Fin de la nuit (h) | [ ] |
 | `backoffice.audit.settings.night_start_hour` | بداية الليل (س) | Début de la nuit (h) | [ ] |
 | `backoffice.audit.settings.night_surcharge_millimes` | زيادة الليل | Majoration de nuit | [ ] |
+| `backoffice.audit.settings.parcel_document_max_side_cm` | أطول ضلع، مظروف، وثيقة | Plus grand côté, pli, document | [ ] |
+| `backoffice.audit.settings.parcel_document_max_weight_g` | الوزن الأقصى، مظروف، وثيقة | Poids maximal, pli, document | [ ] |
+| `backoffice.audit.settings.parcel_large_max_side_cm` | أطول ضلع، طرد كبير | Plus grand côté, colis volumineux | [ ] |
+| `backoffice.audit.settings.parcel_large_max_weight_g` | الوزن الأقصى، طرد كبير | Poids maximal, colis volumineux | [ ] |
+| `backoffice.audit.settings.parcel_medium_max_side_cm` | أطول ضلع، طرد متوسط | Plus grand côté, colis moyen | [ ] |
+| `backoffice.audit.settings.parcel_medium_max_weight_g` | الوزن الأقصى، طرد متوسط | Poids maximal, colis moyen | [ ] |
+| `backoffice.audit.settings.parcel_small_max_side_cm` | أطول ضلع، طرد صغير | Plus grand côté, petit colis | [ ] |
+| `backoffice.audit.settings.parcel_small_max_weight_g` | الوزن الأقصى، طرد صغير | Poids maximal, petit colis | [ ] |
 | `backoffice.audit.settings.promise_express_hours` | مدة التوصيل السريع (س) | Délai de livraison express (h) | [ ] |
 | `backoffice.audit.settings.promise_standard_days` | مدة التوصيل العادي (أيام) | Délai de livraison standard (jours) | [ ] |
 | `backoffice.audit.settings.proof_distance_alert_m` | مسافة التنبيه لإثبات التسليم (م) | Distance d'alerte de la preuve (m) | [ ] |
@@ -4732,6 +4744,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
+| `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
 | `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
@@ -4748,16 +4761,20 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.feesNote` | تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة. | Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations. | [ ] |
 | `backoffice.settings.groups.alerts` | تنبيهات الاستغلال | Alertes d'exploitation | [ ] |
 | `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.settings.groups.cutoffs` | الساعات القصوى للعروض | Heures limites des offres | [ ] |
 | `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
 | `backoffice.settings.groups.documents` | مدة حفظ الوثائق | Conservation des documents | [ ] |
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
+| `backoffice.settings.groups.parcels` | حدود الطرود والأشياء الممنوعة | Limites des colis et objets interdits | [ ] |
 | `backoffice.settings.groups.promise` | وعد التسليم | Promesse de livraison | [ ] |
 | `backoffice.settings.groups.risk` | عتبات المخاطر | Seuils de risque | [ ] |
 | `backoffice.settings.initial` | القيمة الأولية | Valeur de départ | [ ] |
 | `backoffice.settings.lastChange` | عُدّل في <date></date> | Modifié le <date></date> | [ ] |
 | `backoffice.settings.loading` | جارٍ تحميل الإعدادات… | Chargement des paramètres… | [ ] |
+| `backoffice.settings.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.off` | غير مفعّل | Désactivé | [ ] |
+| `backoffice.settings.parcelsNote` | يُرفض عند الطلب كل طرد أثقل من حد نوعه. أطول ضلع يُعرض فقط. بدون قيمة لا يوجد حد. | Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite. | [ ] |
 | `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
 | `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
 | `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
@@ -4766,8 +4783,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
 | `backoffice.settings.request.done` | أُرسل الطلب. لا يتغير شيء قبل موافقة الإدارة. | Demande envoyée. Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.invalid` | أدخل عدداً صالحاً. | Saisissez un nombre valide. | [ ] |
+| `backoffice.settings.request.invalidTime` | أدخل ساعة صالحة، مثلاً 17:30. | Saisissez une heure valide, par exemple 17:30. | [ ] |
+| `backoffice.settings.request.label.centimeters` | أطول ضلع الجديد (سم) | Nouveau plus grand côté (cm) | [ ] |
 | `backoffice.settings.request.label.count` | القيمة الجديدة (العدد) | Nouvelle valeur (nombre) | [ ] |
 | `backoffice.settings.request.label.days` | القيمة الجديدة (بالأيام) | Nouvelle valeur (jours) | [ ] |
+| `backoffice.settings.request.label.grams` | الوزن الأقصى الجديد (كغ) | Nouveau poids maximal (kg) | [ ] |
 | `backoffice.settings.request.label.hour` | القيمة الجديدة (الساعة، من 0 إلى 23) | Nouvelle valeur (heure, de 0 à 23) | [ ] |
 | `backoffice.settings.request.label.hours` | القيمة الجديدة (بالساعات) | Nouvelle valeur (heures) | [ ] |
 | `backoffice.settings.request.label.meters` | القيمة الجديدة (بالأمتار) | Nouvelle valeur (mètres) | [ ] |
@@ -4777,13 +4797,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.label.number` | القيمة الجديدة | Nouvelle valeur | [ ] |
 | `backoffice.settings.request.label.percent` | القيمة الجديدة (%) | Nouvelle valeur (%) | [ ] |
 | `backoffice.settings.request.label.seconds` | القيمة الجديدة (بالثواني) | Nouvelle valeur (secondes) | [ ] |
+| `backoffice.settings.request.label.time` | الساعة القصوى الجديدة (HH:MM) | Nouvelle heure limite (HH:MM) | [ ] |
+| `backoffice.settings.request.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
+| `backoffice.settings.request.noTexts` | بدون قائمة | Aucune liste | [ ] |
+| `backoffice.settings.request.noTime` | بدون ساعة قصوى | Aucune heure limite | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
 | `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
+| `backoffice.settings.request.texts.ar` | القائمة بالعربية | Liste en arabe | [ ] |
+| `backoffice.settings.request.texts.en` | القائمة بالإنجليزية | Liste en anglais | [ ] |
+| `backoffice.settings.request.texts.fr` | القائمة بالفرنسية | Liste en français | [ ] |
+| `backoffice.settings.request.textsHint` | 1000 حرف على الأكثر. يعرض الموقع هذا النص كما هو. | 1000 caractères au plus. Le site affiche ce texte tel quel. | [ ] |
+| `backoffice.settings.request.textsRequired` | أدخل القائمة باللغات الثلاث. | Saisissez la liste dans les trois langues. | [ ] |
+| `backoffice.settings.request.textsTooLong` | يتجاوز هذا النص 1000 حرف. | Ce texte dépasse 1000 caractères. | [ ] |
 | `backoffice.settings.request.title` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.settings.request.unchanged` | هذه هي القيمة السارية بالفعل. | C'est déjà la valeur en vigueur. | [ ] |
 | `backoffice.settings.requests.action` | إجراء | Action | [ ] |
@@ -4822,16 +4852,19 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.tabs.values` | القيم السارية | Valeurs en vigueur | [ ] |
 | `backoffice.settings.tabsLabel` | أقسام الإعدادات | Sections des paramètres | [ ] |
 | `backoffice.settings.toSet` | لم تُحدَّد بعد | À fixer | [ ] |
+| `backoffice.settings.units.centimeters` | <n></n> سم | <n></n> cm | [ ] |
 | `backoffice.settings.units.count` | <n></n> | <n></n> | [ ] |
 | `backoffice.settings.units.days` | {count, plural, one {<n>#</n> يوم} two {<n>#</n> يومان} few {<n>#</n> أيام} many {<n>#</n> يوماً} other {<n>#</n> يوم}} | {count, plural, one {<n>#</n> jour} other {<n>#</n> jours}} | [ ] |
 | `backoffice.settings.units.hour` | الساعة <n></n> | <n></n> h | [ ] |
 | `backoffice.settings.units.hours` | <n></n> سا | <n></n> h | [ ] |
+| `backoffice.settings.units.kilograms` | <n></n> كغ | <n></n> kg | [ ] |
 | `backoffice.settings.units.meters` | <n></n> م | <n></n> m | [ ] |
 | `backoffice.settings.units.minutes` | <n></n> د | <n></n> min | [ ] |
 | `backoffice.settings.units.months` | {count, plural, zero {<n>#</n> شهر} one {شهر واحد} two {شهران} few {<n>#</n> أشهر} many {<n>#</n> شهرًا} other {<n>#</n> شهر}} | {count, plural, one {<n>#</n> mois} other {<n>#</n> mois}} | [ ] |
 | `backoffice.settings.units.number` | <n></n> | <n></n> | [ ] |
 | `backoffice.settings.units.percent` | <n></n> % | <n></n> % | [ ] |
 | `backoffice.settings.units.seconds` | <n></n> ث | <n></n> s | [ ] |
+| `backoffice.settings.units.time` | <n></n> | <n></n> | [ ] |
 | `backoffice.settings.waiting` | طلب قيد الانتظار: <value></value> | Demande en attente : <value></value> | [ ] |
 | `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
 | `backoffice.shell.alerts.kind.agentValidationRequested` | الطلب <n></n>: السائق ينتظر تأكيدك | Commande <n></n> : le livreur attend votre validation | [ ] |
@@ -7081,6 +7114,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.parcel.option` | خيارات | Options | [ ] |
 | `order.parcel.packaging` | تغليف GOFAST (لكل طرد) | Emballage GOFAST (par colis) | [ ] |
 | `order.parcel.title` | ماذا سنوصل؟ | Que livrons-nous ? | [ ] |
+| `order.parcel.tooHeavy` | الحد الأقصى لهذا النوع من الشحنات هو {kg} كغ لكل طرد. | Ce type d'envoi est limité à {kg} kg par colis. | [ ] |
 | `order.parcel.typeLegend` | نوع الشحنة | Type d'envoi | [ ] |
 | `order.parcel.types.document.hint` | وثائق | Documents | [ ] |
 | `order.parcel.types.document.name` | مظروف | Pli | [ ] |
@@ -7634,6 +7668,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.slot.tomorrow` | غدًا | Demain | [ ] |
 | `recipientLink.title` | توصيلتك | Votre livraison | [ ] |
 | `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
+| `services.cutoffDayBefore` | في اليوم السابق على الساعة <time></time> | La veille à <time></time> | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.failedPickup` | رسوم التنقل (تعذّر الاستلام بسبب العميل) | Frais de déplacement (collecte impossible à cause du client) | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |
@@ -7645,6 +7680,9 @@ native-speaker review before release (CLAUDE.md).
 | `services.forbiddenNote` | يؤكد العميل ذلك عند الطلب. | Le client le confirme à la commande. | [ ] |
 | `services.included` | مشمول | Inclus | [ ] |
 | `services.merchantsOnly` | التجار | Commerçants | [ ] |
+| `services.parcelLimit.both` | حتى <kg></kg> كغ، و<cm></cm> سم لكل ضلع | Jusqu'à <kg></kg> kg, <cm></cm> cm par côté | [ ] |
+| `services.parcelLimit.side` | <cm></cm> سم لكل ضلع على الأكثر | <cm></cm> cm par côté au plus | [ ] |
+| `services.parcelLimit.weight` | حتى <kg></kg> كغ | Jusqu'à <kg></kg> kg | [ ] |
 | `services.parcelTypes.document` | مظروف، وثيقة | Pli, document | [ ] |
 | `services.parcelTypes.large` | طرد كبير | Colis volumineux | [ ] |
 | `services.parcelTypes.medium` | طرد متوسط | Colis moyen | [ ] |

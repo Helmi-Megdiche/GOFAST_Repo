@@ -3,7 +3,7 @@ ServiceCatalog:
   description: >-
     Prices, cut-off times, limits and fees are null until GOFAST sets them; the pages then show the
     placeholder ([PRIX], [HEURE], [LIMITE], [TARIF]). Nothing is invented.
-  required: [offers, parcel_types, extras, zones]
+  required: [offers, parcel_types, forbidden_objects, extras, zones]
   additionalProperties: false
   properties:
     offers:
@@ -21,16 +21,33 @@ ServiceCatalog:
             oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
           cutoff_time:
             type: [string, "null"]
-            description: Local time of day, HH:MM, Africa/Tunis.
+            pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            description: >-
+              FE-02 (QA1). Local time of day, HH:MM, Africa/Tunis: the last time to order this offer; for `scheduled`, on the day before the
+              delivery. Shown only (provisional): no order is refused after it. Null while not set.
     parcel_types:
       type: array
       items:
         type: object
-        required: [code, limit]
+        required: [code, max_weight_g, max_side_cm]
         additionalProperties: false
         properties:
           code: { $ref: "common.yaml#/ParcelTypeCode" }
-          limit: { type: [string, "null"] }
+          max_weight_g:
+            type: [integer, "null"]
+            minimum: 100
+            description: >-
+              FE-03 (QA1). The heaviest parcel of this type, in grams. A quote or an order edit above it answers 422 `tooHeavy`. Null is no
+              limit of the type.
+          max_side_cm:
+            type: [integer, "null"]
+            minimum: 1
+            description: >-
+              FE-03 (QA1, provisional). The longest side of a parcel of this type, in centimetres. Shown only: an order carries no size.
+              Null is no limit.
+    forbidden_objects:
+      description: FE-03 (QA1). The objects GOFAST does not carry, as text in the three languages. Null while not set.
+      oneOf: [{ $ref: "setting.yaml#/SettingTexts" }, { type: "null" }]
     extras:
       type: array
       items:

@@ -78,6 +78,8 @@ for (const path of ["/en", "/en/services"]) {
     await expect(main(page).getByText("Prices cannot be shown right now.")).toHaveCount(0);
     await expect(main(page).getByText("Prices cannot be shown right now.")).toBeVisible();
     await expect(main(page).getByText("[PRICE] TND")).toHaveCount(3);
+    if (path === "/en/services")
+      await expect(main(page)).toContainText("[LIST TO BE VALIDATED BY GOFAST]");
     await expect(main(page).getByText("Loading…")).toHaveCount(0);
     await expect(main(page).getByText(/1[05]\.000/)).toHaveCount(0);
   });
@@ -345,3 +347,47 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+// The fake's catalog has values; /en is its outage, so the English values are unit tests.
+const VALUES = {
+  fr: [
+    "14 h 00",
+    "11 h 30",
+    "Jusqu'à 5 kg, 40 cm par côté",
+    "Jusqu'à 12,5 kg",
+    "120 cm par côté au plus",
+    "Produits dangereux.",
+  ],
+  ar: [
+    "14:00",
+    "11:30",
+    "حتى 5 كغ، و40 سم لكل ضلع",
+    "حتى 12,5 كغ",
+    "120 سم لكل ضلع على الأكثر",
+    "المواد الخطرة.",
+  ],
+} as const;
+
+for (const lang of ["fr", "ar"] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`FE-02 FE-03 services in ${lang} at ${viewport.width} px: cut-off times, limits and forbidden objects`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`/${lang}/services`);
+      for (const text of VALUES[lang]) await expect(main(page)).toContainText(text);
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page)).toEqual([]);
+    });
+  }
+}
+
+test("FE-02 FE-03 an offer page shows its cut-off time and the forbidden objects", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.goto("/fr/services/express");
+  await expect(main(page)).toContainText("14 h 00");
+  await expect(main(page)).toContainText("Armes et munitions.");
+  await expect(main(page)).not.toContainText("[LISTE");
+});

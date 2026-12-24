@@ -62,6 +62,18 @@ export const SETTING_NAMES = [
   "document_driver_months",
   "document_vehicle_months",
   "document_staff_months",
+  "cutoff_express_time",
+  "cutoff_standard_time",
+  "cutoff_scheduled_time",
+  "parcel_document_max_weight_g",
+  "parcel_small_max_weight_g",
+  "parcel_medium_max_weight_g",
+  "parcel_large_max_weight_g",
+  "parcel_document_max_side_cm",
+  "parcel_small_max_side_cm",
+  "parcel_medium_max_side_cm",
+  "parcel_large_max_side_cm",
+  "forbidden_objects",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {
@@ -88,9 +100,15 @@ const iso = (v: unknown): string | null => (v == null ? null : new Date(v as str
 /** A bigint column comes as a string; every value is within the safe integers (`gestion.setting_rule`). */
 const int = (v: unknown): number | null => (v == null ? null : Number(v));
 
-const columns = sql`c.id, c.setting, r.unit, c.contract_id, k.company_id, co.legal_name as company_name, c.value_before, c.value_after, c.status,
+/** A jsonb column of the three languages; SQL NULL and the JSON null of `to_jsonb` both read as null. */
+const texts = (v: unknown) => (v as SettingChangeOut["texts_after"]) ?? null;
+
+const columns = sql`c.id, c.setting, r.unit, c.contract_id, k.company_id, co.legal_name as company_name, c.value_before, c.value_after,
+  c.texts_before, c.texts_after, c.status,
   coalesce(c.status = 'pending' and (
-      (case when c.contract_id is null then (to_jsonb(s) ->> c.setting)::bigint else k.credit_limit_millimes end) is distinct from c.value_before
+      (case when c.setting = 'forbidden_objects' then s.forbidden_objects is distinct from c.texts_before
+            else (case when c.contract_id is null then (to_jsonb(s) ->> c.setting)::bigint else k.credit_limit_millimes end)
+                   is distinct from c.value_before end)
       or exists (select 1 from gestion.setting_changes o where o.setting = c.setting and o.contract_id is not distinct from c.contract_id
                   and o.status = 'approved' and o.approved_at > c.requested_at)
       or (c.contract_id is not null and k.status is distinct from 'approved')), false) as outdated,
@@ -110,6 +128,8 @@ const change = (r: Raw): SettingChangeOut => ({
   company_name: (r.company_name as string | null) ?? null,
   value_before: int(r.value_before),
   value_after: int(r.value_after),
+  texts_before: texts(r.texts_before),
+  texts_after: texts(r.texts_after),
   status: r.status as SettingChangeOut["status"],
   outdated: r.outdated as boolean,
   requested_by: r.requested_by as string,
@@ -132,7 +152,9 @@ export class SettingsRepo implements SettingsPort {
     return this.db.withActor(actor, async (tx) => {
       const found = (
         await tx.execute(
-          sql`select n.setting, r.unit, r.nullable, r.minimum, r.maximum, (to_jsonb(s) ->> n.setting)::bigint as value, c.approved_at, c.approved_by
+          sql`select n.setting, r.unit, r.nullable, r.minimum, r.maximum,
+                     case when r.unit <> 'texts' then (to_jsonb(s) ->> n.setting)::bigint end as value,
+                     case when r.unit = 'texts' then to_jsonb(s) -> n.setting end as texts, c.approved_at, c.approved_by
                 from unnest(array[${names}]::text[]) with ordinality n(setting, position)
                cross join lateral gestion.setting_rule(n.setting) r
                cross join core.pricing_settings s
@@ -146,6 +168,7 @@ export class SettingsRepo implements SettingsPort {
           setting: r.setting as SettingNameOut,
           unit: r.unit as SettingListOut["items"][number]["unit"],
           value: int(r.value),
+          texts: texts(r.texts),
           nullable: r.nullable as boolean,
           minimum: Number(r.minimum),
           maximum: Number(r.maximum),
@@ -195,10 +218,11 @@ export class SettingsRepo implements SettingsPort {
   }
 
   request(actor: Actor, at: Date, body: SettingChangeCreateIn) {
+    const sent = body.texts ? JSON.stringify(body.texts) : null;
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select gestion.request_setting_change(${body.setting}, ${body.contract_id ?? null}::uuid, ${body.value}::bigint,
-              ${at.toISOString()}::timestamptz) as id`,
+              ${sent}::jsonb, ${at.toISOString()}::timestamptz) as id`,
       ),
     );
   }

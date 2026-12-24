@@ -348,6 +348,18 @@ describe("PRO-07 EX13 the API keys", () => {
     ).toBe(1);
   });
 
+  it("FE-03: a partner order above the weight limit of its parcel type is 422 tooHeavy, and nothing is made", async () => {
+    const m = await merchant();
+    const k = await newKey(m, "live");
+    await q("update core.pricing_settings set parcel_small_max_weight_g = 1499");
+    try {
+      expect(problem(await send(k.secret))).toEqual([422, ["parcels.0.weight_g:tooHeavy"]]);
+      expect(await ordersOf(m)).toBe(0);
+    } finally {
+      await q("update core.pricing_settings set parcel_small_max_weight_g = null");
+    }
+  });
+
   it("EX13: another company neither lists nor revokes the key: the same 404 as an unknown id", async () => {
     const a = await merchant();
     const b = await merchant();

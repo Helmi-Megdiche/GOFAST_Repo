@@ -521,7 +521,7 @@ test("legal: four documents with [TEXTE], unknown document is a 404, /legal open
   await expect(page).toHaveURL(/\/fr\/legal\/cgv$/);
 });
 
-test("services: no simulator, placeholders for prices, hours, limits and fees", async ({
+test("FE-02 FE-03 services: no simulator, placeholders for prices, hours, limits and fees", async ({
   page,
 }) => {
   await page.goto("/fr/services");
@@ -535,6 +535,27 @@ test("services: no simulator, placeholders for prices, hours, limits and fees", 
   await expect(main).not.toContainText("Estimer un prix");
   await expect(main).not.toContainText("11,305");
 });
+
+for (const [code, placeholders] of Object.entries({
+  fr: ["[HEURE]", "[LIMITE]", "[LISTE À VALIDER PAR GOFAST]"],
+  en: ["[TIME]", "[LIMIT]", "[LIST TO BE VALIDATED BY GOFAST]"],
+  ar: ["[الساعة]", "[الحد]", "[قائمة يعتمدها GOFAST]"],
+})) {
+  for (const viewport of VIEWPORTS) {
+    test(`FE-02 FE-03 services in ${code} at ${viewport.width} px with nothing set`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`/${code}/services`);
+      const main = page.locator("main");
+      await expect(main.getByText(placeholders[0]!)).toHaveCount(3);
+      await expect(main.getByText(placeholders[1]!)).toHaveCount(4);
+      await expect(main).toContainText(placeholders[2]!);
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page)).toEqual([]);
+    });
+  }
+}
 
 // ── Placeholders in the three languages, time format ──────────────────────────────────────────
 test("placeholders render in fr, ar and en", async ({ page }) => {

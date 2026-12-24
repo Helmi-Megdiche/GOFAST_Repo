@@ -114,7 +114,9 @@ describe("getServiceOffers", () => {
       expect(offer.fromPriceMillimes).toBeNull();
       expect(offer.cutoffTime).toBeNull();
     }
-    for (const type of catalog.parcelTypes) expect(type.limit).toBeNull();
+    for (const type of catalog.parcelTypes)
+      expect([type.maxWeightG, type.maxSideCm]).toEqual([null, null]);
+    expect(catalog.forbiddenObjects).toBeNull();
     for (const extra of catalog.extras) expect(extra.feeMillimes).toBeNull();
   });
 });

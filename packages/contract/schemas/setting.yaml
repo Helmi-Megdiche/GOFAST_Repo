@@ -31,6 +31,18 @@ SettingName:
     - document_driver_months
     - document_vehicle_months
     - document_staff_months
+    - cutoff_express_time
+    - cutoff_standard_time
+    - cutoff_scheduled_time
+    - parcel_document_max_weight_g
+    - parcel_small_max_weight_g
+    - parcel_medium_max_weight_g
+    - parcel_large_max_weight_g
+    - parcel_document_max_side_cm
+    - parcel_small_max_side_cm
+    - parcel_medium_max_side_cm
+    - parcel_large_max_side_cm
+    - forbidden_objects
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -57,6 +69,12 @@ SettingName:
     `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the
     end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null
     nothing of that kind is erased.
+    Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in
+    minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional).
+    Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and
+    `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does
+    not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no
+    limit.
 SurchargeSettingName:
   type: string
   enum:
@@ -82,8 +100,36 @@ SettingChangeName:
     - { type: string, enum: [credit_limit_millimes] }
 SettingUnit:
   type: string
-  enum: [millimes, percent, hour, seconds, count, meters, hours, days, minutes, months]
-  description: What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
+  enum:
+    [
+      millimes,
+      percent,
+      hour,
+      seconds,
+      count,
+      meters,
+      hours,
+      days,
+      minutes,
+      months,
+      time,
+      grams,
+      centimeters,
+      texts,
+    ]
+  description: >-
+    What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
+    `time` is a time of day in Africa/Tunis, in minutes after midnight. `texts` is a text in three languages: the integers are null and the
+    bounds are the length of each text.
+SettingTexts:
+  type: object
+  required: [fr, ar, en]
+  additionalProperties: false
+  description: One text in the three languages of the platform (R901), each with at least one visible character.
+  properties:
+    fr: { type: string, minLength: 1, maxLength: 1000, pattern: "\\S" }
+    ar: { type: string, minLength: 1, maxLength: 1000, pattern: "\\S" }
+    en: { type: string, minLength: 1, maxLength: 1000, pattern: "\\S" }
 SettingValue:
   type: [integer, "null"]
   minimum: 0
@@ -92,14 +138,17 @@ SettingValue:
     A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only.
 Setting:
   type: object
-  required: [setting, unit, value, nullable, minimum, maximum, changed_at, changed_by]
+  required: [setting, unit, value, texts, nullable, minimum, maximum, changed_at, changed_by]
   additionalProperties: false
   properties:
     setting: { $ref: "#/SettingName" }
     unit: { $ref: "#/SettingUnit" }
     value:
       $ref: "#/SettingValue"
-      description: The value in force now.
+      description: The value in force now. Always null for the unit `texts`.
+    texts:
+      description: The text in force now, for the unit `texts`. Null for every other setting, and while no text is set.
+      oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
     nullable: { type: boolean, description: True when null (rule off) may be asked for. }
     minimum:
       { type: integer, description: The lowest value that may be asked for. A technical bound. }
@@ -139,6 +188,11 @@ SettingChangeCreate:
       format: uuid
       description: The merchant contract, for `credit_limit_millimes` only. Absent or null for a setting of the platform.
     value: { $ref: "#/SettingValue" }
+    texts:
+      description: >-
+        For `forbidden_objects` only, and then required, with a null `value`: the new text in the three languages, or null to take the list
+        away. Absent or null for any other setting.
+      oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
 SettingChange:
   type: object
   required:
@@ -151,6 +205,8 @@ SettingChange:
       company_name,
       value_before,
       value_after,
+      texts_before,
+      texts_after,
       status,
       outdated,
       requested_by,
@@ -182,6 +238,12 @@ SettingChange:
     value_after:
       $ref: "#/SettingValue"
       description: The value asked for.
+    texts_before:
+      description: The text in force when the change was asked for (`forbidden_objects`), else null.
+      oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
+    texts_after:
+      description: The text asked for (`forbidden_objects`), else null.
+      oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
     status: { $ref: "#/SettingChangeStatus" }
     outdated:
       type: boolean
