@@ -210,7 +210,7 @@ export const PROVISIONAL = {
    * kept for the kinds above, so a sign-in code is the last to wait.
    */
   // FE-06: `receipt` (the contact form's acknowledgement) has the smallest part: the public form needs no account, so its receipts stop first
-  // (150 of 300) and can never use up the places of the order confirmations.
+  // (at 150 e-mails of 300, all kinds counted) and always leave the last 50 places of the notices to the order confirmations.
   emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3], receipt: [1, 2] },
   /**
    * FE-06, PROVISIONAL (team choice): anyone can type anyone's address on the contact form, so one address gets at most this many receipts;
