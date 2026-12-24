@@ -25,6 +25,11 @@ export const DEADLOCK_RETRY = [
   "closeMe",
   "deleteAddress",
   "deleteRecipient",
+  // GH-537: a round write bumps the revision of the rounds it takes a stop from, after it locked the order
+  "createRound",
+  "updateRound",
+  "cancelRound",
+  "assignRound",
 ] as const;
 export type DeadlockRetryOp = (typeof DEADLOCK_RETRY)[number];
 

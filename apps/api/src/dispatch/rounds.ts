@@ -3,7 +3,7 @@ import { isStorableTimestamp } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Keys } from "../auth/crypto.ts";
 import type { Db, Tx } from "../db/index.ts";
-import { pgCode, pgHint } from "../db/retry.ts";
+import { pgCode, pgHint, type DeadlockRetryOp } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -130,9 +130,13 @@ export class RoundsService {
     this.now = d.now ?? (() => new Date());
   }
 
-  private async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  private async run<T>(
+    actor: Actor,
+    fn: (tx: Tx) => Promise<T>,
+    retry?: DeadlockRetryOp,
+  ): Promise<T> {
     try {
-      return await this.d.db.withActor(actor, fn);
+      return await this.d.db.withActor(actor, fn, retry);
     } catch (error) {
       throw roundErrorOf(error) ?? error;
     }
@@ -166,33 +170,45 @@ export class RoundsService {
   create(actor: Actor, body: RoundWrite): Promise<Schemas["Round"]> {
     checkWrite(body);
     const at = this.now();
-    return this.run(actor, async (tx) => {
-      const id = await first<string>(
-        tx,
-        sql`select core.round_create(${body.name}, ${body.start_at}::timestamptz, ${JSON.stringify(body.stops)}::jsonb, ${at.toISOString()}::timestamptz, ${PROVISIONAL.roundDaysAhead}::integer, ${body.recurring_round_id ?? null}::uuid) as r`,
-      );
-      return this.one(tx, id, at);
-    });
+    return this.run(
+      actor,
+      async (tx) => {
+        const id = await first<string>(
+          tx,
+          sql`select core.round_create(${body.name}, ${body.start_at}::timestamptz, ${JSON.stringify(body.stops)}::jsonb, ${at.toISOString()}::timestamptz, ${PROVISIONAL.roundDaysAhead}::integer, ${body.recurring_round_id ?? null}::uuid) as r`,
+        );
+        return this.one(tx, id, at);
+      },
+      "createRound",
+    );
   }
 
   update(actor: Actor, id: string, body: RoundUpdate): Promise<Schemas["Round"]> {
     checkWrite(body);
     if (!Number.isSafeInteger(body.revision)) throw invalid("revision");
     const at = this.now();
-    return this.run(actor, async (tx) => {
-      await tx.execute(
-        sql`select core.round_update(${id}::uuid, ${body.name}, ${body.start_at}::timestamptz, ${JSON.stringify(body.stops)}::jsonb, ${body.revision}::bigint, ${at.toISOString()}::timestamptz, ${PROVISIONAL.roundDaysAhead}::integer)`,
-      );
-      return this.one(tx, id, at);
-    });
+    return this.run(
+      actor,
+      async (tx) => {
+        await tx.execute(
+          sql`select core.round_update(${id}::uuid, ${body.name}, ${body.start_at}::timestamptz, ${JSON.stringify(body.stops)}::jsonb, ${body.revision}::bigint, ${at.toISOString()}::timestamptz, ${PROVISIONAL.roundDaysAhead}::integer)`,
+        );
+        return this.one(tx, id, at);
+      },
+      "updateRound",
+    );
   }
 
   async cancel(actor: Actor, id: string): Promise<void> {
-    await this.run(actor, async (tx) => {
-      await tx.execute(
-        sql`select core.round_cancel(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
-      );
-    });
+    await this.run(
+      actor,
+      async (tx) => {
+        await tx.execute(
+          sql`select core.round_cancel(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+        );
+      },
+      "cancelRound",
+    );
   }
 
   drivers(actor: Actor, id: string): Promise<Schemas["RoundDriverList"]> {
@@ -207,41 +223,46 @@ export class RoundsService {
   /** Every `waiting` stop to this driver in one transaction, in the order of the round: all or nothing. */
   assign(actor: Actor, id: string, body: RoundAssignment): Promise<Schemas["Round"]> {
     if (!Number.isSafeInteger(body.revision)) throw invalid("revision");
-    return this.run(actor, async (tx) => {
-      // one reading of the clock for every stop (R406)
-      const at = this.now();
-      const locked = await first<Locked>(
-        tx,
-        sql`select core.round_assign_lock(${id}::uuid, ${at.toISOString()}::timestamptz) as r`,
-      );
-      if (locked.over) throw conflict("round", "roundOver");
-      if (locked.revision !== body.revision) throw conflict("round", "roundChanged");
-      // PROVISIONAL (B3): a delivery leaves when it is given and its offline code lasts 12 h, so a round is given on its own day only
-      if (locked.early) throw conflict("round", "tooEarly");
-      const other = locked.stops.some(
-        (s) => (s.state === "accepted" || s.state === "arrived") && s.driver_id !== body.driver_id,
-      );
-      if (other) throw conflict("round", "otherDriver");
-      const waiting = locked.stops.filter((s) => s.state === "waiting");
-      if (waiting.length === 0) throw conflict("round", "nothingToGive");
-      const links: { stop_id: string; mission_id: string }[] = [];
-      for (const stop of waiting) {
-        try {
-          const made = await assignInTx(tx, this.d.keys, {
-            orderId: stop.order_id,
-            driverId: body.driver_id,
-            decide: assignDecision("phone", null),
-            at,
-          });
-          links.push({ stop_id: stop.stop_id, mission_id: made.mission_id });
-        } catch (error) {
-          throw atStop(error, stop.n);
+    return this.run(
+      actor,
+      async (tx) => {
+        // one reading of the clock for every stop (R406)
+        const at = this.now();
+        const locked = await first<Locked>(
+          tx,
+          sql`select core.round_assign_lock(${id}::uuid, ${at.toISOString()}::timestamptz) as r`,
+        );
+        if (locked.over) throw conflict("round", "roundOver");
+        if (locked.revision !== body.revision) throw conflict("round", "roundChanged");
+        // PROVISIONAL (B3): a delivery leaves when it is given and its offline code lasts 12 h, so a round is given on its own day only
+        if (locked.early) throw conflict("round", "tooEarly");
+        const other = locked.stops.some(
+          (s) =>
+            (s.state === "accepted" || s.state === "arrived") && s.driver_id !== body.driver_id,
+        );
+        if (other) throw conflict("round", "otherDriver");
+        const waiting = locked.stops.filter((s) => s.state === "waiting");
+        if (waiting.length === 0) throw conflict("round", "nothingToGive");
+        const links: { stop_id: string; mission_id: string }[] = [];
+        for (const stop of waiting) {
+          try {
+            const made = await assignInTx(tx, this.d.keys, {
+              orderId: stop.order_id,
+              driverId: body.driver_id,
+              decide: assignDecision("phone", null),
+              at,
+            });
+            links.push({ stop_id: stop.stop_id, mission_id: made.mission_id });
+          } catch (error) {
+            throw atStop(error, stop.n);
+          }
         }
-      }
-      await tx.execute(
-        sql`select core.round_given(${id}::uuid, ${body.driver_id}::uuid, ${JSON.stringify(links)}::jsonb)`,
-      );
-      return this.one(tx, id, at);
-    });
+        await tx.execute(
+          sql`select core.round_given(${id}::uuid, ${body.driver_id}::uuid, ${JSON.stringify(links)}::jsonb)`,
+        );
+        return this.one(tx, id, at);
+      },
+      "assignRound",
+    );
   }
 }
