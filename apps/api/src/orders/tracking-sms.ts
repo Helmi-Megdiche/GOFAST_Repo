@@ -7,6 +7,7 @@ import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import type { Db } from "../db/index.ts";
 import { runOutboxPass } from "../db/outbox-pass.ts";
 import type { SmsSender } from "../auth/sms.ts";
+import type { Notice, NoticeRow } from "../notices/whatsapp.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
 export const TRACKING_SMS_TOPIC = "sms.tracking";
@@ -26,12 +27,18 @@ export function trackingText(
   webUrl: string,
   token: string,
 ): string {
-  const t = templates[locale as keyof typeof templates] ?? templates.fr;
-  const lang = locale in templates ? locale : "fr";
-  return t
+  const lang = smsLocale(locale);
+  return templates[lang]
     .replace("{tracking_number}", trackingNumber)
-    .replace("{link}", `${webUrl}/${lang}/d/${token}`);
+    .replace("{link}", recipientLink(lang, webUrl, token));
 }
+
+/** The language of a message: one of the three of the catalogs, else French. */
+export const smsLocale = (locale: string): keyof typeof templates =>
+  locale in templates ? (locale as keyof typeof templates) : "fr";
+/** SUI-02: the recipient's personal link. */
+export const recipientLink = (locale: string, webUrl: string, token: string): string =>
+  `${webUrl}/${smsLocale(locale)}/d/${token}`;
 
 /** SUI-02, R406: a token of 16 random bytes in 22 base64url characters; the database keeps only its sha256 hex. */
 export const mintRecipientToken = (): string => randomBytes(16).toString("base64url");
@@ -42,9 +49,50 @@ export type WorkerWarn = (line: string) => void;
 const logger = new Logger("worker");
 
 /**
+ * The tracking notice of one outbox row, for SMS and WhatsApp alike (SUI-07): the phone and the number are read now, through
+ * `core.sms_tracking_payload`, and a link is minted, in a transaction of its own. Null = nothing to send (a closed account, R105).
+ */
+export async function prepareTrackingSms(
+  db: Db,
+  row: NoticeRow,
+  webUrl: string,
+  now: () => Date,
+): Promise<Notice | null> {
+  // committed before the send: the order's lock ends here, with the minted link kept (GH-335)
+  const { found, token } = await db.withWorker(async (own) => {
+    const got = (
+      await own.execute(
+        sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
+      )
+    ).rows[0] as { p: { phone: string; tracking_number: string; locale: string } | null };
+    let token = "";
+    if (got.p) {
+      // SUI-02: a retry mints a new token (the old one stays valid until its cap); the token is never logged
+      token = mintRecipientToken();
+      const expires = new Date(now().getTime() + PROVISIONAL.recipientLinkDays * 86_400_000);
+      await own.execute(
+        sql`select core.mint_recipient_link(${row.payload.order_id}::uuid, ${hashOf(token)}, ${expires}::timestamptz)`,
+      );
+    }
+    return { found: got.p, token };
+  });
+  if (!found) return null;
+  return {
+    phone: found.phone,
+    template: "tracking",
+    locale: smsLocale(found.locale),
+    params: {
+      tracking_number: found.tracking_number,
+      link: recipientLink(found.locale, webUrl, token),
+    },
+    text: trackingText(found.locale, found.tracking_number, webUrl, token),
+  };
+}
+
+/**
  * One pass over the tracking SMS of the outbox. The row holds a template key, the order and the language; the phone and
- * the number are read now, through `core.sms_tracking_payload` (nothing for a closed account, R105). After a send, or
- * after the last failed try, the payload is emptied. Returns how many rows were closed.
+ * the number are read at send time (`prepareTrackingSms`). After a send, or after the last failed try, the payload is
+ * emptied. Returns how many rows were closed.
  *
  * The rows, their locks, the errors and the three tries are those of `runOutboxPass` (#188, GH-335).
  */
@@ -54,33 +102,16 @@ export async function runTrackingSms(
   webUrl: string,
   now: () => Date = () => new Date(),
   warn: WorkerWarn = (line) => logger.warn(line),
+  afterWhatsapp = false,
 ): Promise<number> {
   return runOutboxPass<{ order_id?: string }>(
     db,
-    { topics: [TRACKING_SMS_TOPIC], job: "sms", now, warn },
+    { topics: [TRACKING_SMS_TOPIC], job: "sms", now, warn, afterWhatsapp },
     async (row) => {
-      // committed before the send: the order's lock ends here, with the minted link kept (GH-335)
-      const { found, token } = await db.withWorker(async (own) => {
-        const got = (
-          await own.execute(
-            sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
-          )
-        ).rows[0] as { p: { phone: string; tracking_number: string; locale: string } | null };
-        let token = "";
-        if (got.p) {
-          // SUI-02: a retry mints a new token (the old one stays valid until its cap); the token is never logged
-          token = mintRecipientToken();
-          const expires = new Date(now().getTime() + PROVISIONAL.recipientLinkDays * 86_400_000);
-          await own.execute(
-            sql`select core.mint_recipient_link(${row.payload.order_id}::uuid, ${hashOf(token)}, ${expires}::timestamptz)`,
-          );
-        }
-        return { found: got.p, token };
-      });
+      const notice = await prepareTrackingSms(db, row, webUrl, now);
       // nothing to send (a closed account): the row is closed and emptied
-      if (!found) return null;
-      return () =>
-        sender.send(found.phone, trackingText(found.locale, found.tracking_number, webUrl, token));
+      if (!notice) return null;
+      return () => sender.send(notice.phone, notice.text);
     },
   );
 }

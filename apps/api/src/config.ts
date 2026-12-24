@@ -49,6 +49,8 @@ const Env = z.object({
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
   /** CLX1: only `fake` exists for now (it sends nothing); the e-mail provider is not chosen yet. */
   EMAIL_PROVIDER: z.enum(["fake"]).default("fake"),
+  /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
+  WHATSAPP_PROVIDER: z.enum(["off", "fake"]).default("off"),
   /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
   TTN_MODE: z.enum(["off", "fake"]).default("off"),
   /** INV8: the invoices issued before this instant are never sent to TTN (the TTN membership opens then). ISO datetime. Required unless TTN_MODE=off. */
@@ -106,6 +108,8 @@ export type Config = {
   /** GH-212: the accepted `aud` of Google ID tokens; empty when the Google sign-in is off. */
   googleClientIds: string[];
   smsProvider: "fake";
+  /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
+  whatsappProvider: "off" | "fake";
   emailProvider: "fake";
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
@@ -238,6 +242,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       );
     }
   }
+  if (e.NODE_ENV === "production" && e.WHATSAPP_PROVIDER === "fake") {
+    throw new Error(
+      "Invalid environment: WHATSAPP_PROVIDER=fake sends nothing and is refused in production",
+    );
+  }
   if (e.NODE_ENV === "production" && e.TTN_MODE === "fake") {
     throw new Error(
       "Invalid environment: TTN_MODE=fake sends nothing to TTN and is refused in production",
@@ -301,6 +310,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     addressSearchUrl: e.ADDRESS_SEARCH_URL,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
+    whatsappProvider: e.WHATSAPP_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
     ttn: {
       mode: e.TTN_MODE,

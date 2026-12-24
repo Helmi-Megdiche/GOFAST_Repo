@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
+import { FakeWhatsappSender } from "./notices/whatsapp.ts";
 import { loadConfig, requireBackofficeUrl, requireVapid } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { S3FileStore } from "./files/file-store.ts";
@@ -45,6 +46,8 @@ let publicUploads: PublicUploadsFigure | undefined;
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
 const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
+  // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
+  whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
   mailer: new FakeEmailSender(),
   publicWebUrl: config.publicWebUrl,
   backofficeUrl: requireBackofficeUrl(config),
