@@ -40,6 +40,7 @@ const SLUGS = [
   "comptabilite",
   "contrats",
   "zones",
+  "rh",
   "flotte",
   "documents",
   "rapports",
@@ -49,20 +50,20 @@ const SLUGS = [
 ];
 const ids = (role: BackofficeRole) => visibleItems(role).map((i) => i.id);
 
-describe("the sidebar of the mockup: 6 groups, 24 items, in order", () => {
-  it("has the 24 slugs in the mockup order, grouped 2, 6, 3, 5, 5, 3", () => {
+describe("the sidebar of the mockup: 6 groups, 25 items, in order", () => {
+  it("has the 24 slugs of the mockup chrome and A26 (rh) after the zones, grouped 2, 6, 3, 5, 6, 3", () => {
     expect(NAV_ITEMS.map((i) => i.slug)).toEqual(SLUGS);
     expect(NAV_GROUPS.map((g) => [g.key, g.items.length])).toEqual([
       ["pilotage", 2],
       ["exploitation", 6],
       ["relation", 3],
       ["finance", 5],
-      ["gestion", 5],
+      ["gestion", 6],
       ["administration", 3],
     ]);
   });
-  it("A26 (RH et gains) has no item: the HR role is L2", () => {
-    expect(NAV_ITEMS.some((i) => i.id === "A26")).toBe(false);
+  it("DR36 A26 (RH) is the item of HR, governed by DR36 alone", () => {
+    expect(NAV_ITEMS.find((i) => i.id === "A26")).toMatchObject({ slug: "rh", rows: ["DR36"] });
   });
   it("every item cites at least one DR row, and the rows exist", () => {
     for (const item of NAV_ITEMS) {
@@ -70,10 +71,10 @@ describe("the sidebar of the mockup: 6 groups, 24 items, in order", () => {
       for (const row of item.rows) expect(Object.keys(RIGHTS), `${item.id} ${row}`).toContain(row);
     }
   });
-  it("every row DR01 to DR35 is used by a screen; DR36 (RH, L2) by none", () => {
+  it("every row DR01 to DR36 is used by a screen", () => {
     const used = new Set<RightRow>(NAV_ITEMS.flatMap((i) => [...i.rows]));
     const all = Object.keys(RIGHTS) as RightRow[];
-    expect(all.filter((r) => !used.has(r))).toEqual(["DR36"]);
+    expect(all.filter((r) => !used.has(r))).toEqual([]);
   });
   it("the action rows are on the screens the senior named", () => {
     const rowsOf = (id: string) => NAV_ITEMS.find((i) => i.id === id)?.rows ?? [];
@@ -91,7 +92,7 @@ describe("the sidebar of the mockup: 6 groups, 24 items, in order", () => {
 
 describe("what each role sees: anything but a dash on one of the item's rows", () => {
   it.each([
-    ["management", 17],
+    ["management", 18],
     ["operations", 20],
     ["agent", 11],
     ["logistics", 13],
@@ -117,7 +118,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
     const hidden = (role: BackofficeRole) =>
       NAV_ITEMS.filter((i) => !ids(role).includes(i.id)).map((i) => i.id);
     expect(hidden("management")).toEqual(["A05", "A06", "A02", "A08", "A09", "A07", "A21"]);
-    expect(hidden("operations")).toEqual(["A21", "A31", "A32", "A33"]);
+    expect(hidden("operations")).toEqual(["A21", "A26", "A31", "A32", "A33"]);
     expect(hidden("customer_service")).toEqual([
       "A30",
       "A05",
@@ -130,6 +131,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
       "A24",
       "A25",
       "A17",
+      "A26",
       "A27",
       "A31",
       "A32",
@@ -145,6 +147,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
       "A07",
       "A12",
       "A17",
+      "A26",
       "A31",
       "A32",
       "A33",
@@ -191,7 +194,7 @@ describe("the landing page is an explicit table, and it is visible to its role",
       accountant: "factures",
       cashier: "caisses",
       admin: "tableau-de-bord",
-      hr: "documents",
+      hr: "rh",
     });
     expect(itemOfSlug(LANDING.accountant)?.id).toBe("A19");
     expect(itemOfSlug(LANDING.cashier)?.id).toBe("A22");
@@ -209,14 +212,20 @@ describe("the landing page is an explicit table, and it is visible to its role",
   });
 });
 
-describe("GES-02 A28 XA5 DR31: hr opens the documents and nothing else", () => {
-  it("has one item, in the group Gestion, and lands on it", () => {
-    expect(visibleItems("hr").map((i) => i.id)).toEqual(["A28"]);
+describe("DR36 DR31: hr opens HR and the documents and nothing else", () => {
+  it("has two items, in the group Gestion, and lands on HR", () => {
+    expect(visibleItems("hr").map((i) => i.id)).toEqual(["A26", "A28"]);
     expect(groupsFor("hr").map((g) => g.key)).toEqual(["gestion"]);
-    expect(landingSlug("hr")).toBe("documents");
+    expect(landingSlug("hr")).toBe("rh");
+  });
+  it("DR36 HR is read by the direction and RH alone: not admin, not operations", () => {
+    expect([...BACKOFFICE_ROLES, "hr" as const].filter((r) => canOpen(r, "rh"))).toEqual([
+      "management",
+      "hr",
+    ]);
   });
   it("refuses every other page, the alerts included", () => {
-    for (const slug of [...SLUGS.filter((s) => s !== "documents"), "alertes"])
+    for (const slug of [...SLUGS.filter((s) => s !== "documents" && s !== "rh"), "alertes"])
       expect(canOpen("hr", slug), slug).toBe(false);
     expect(canOpen("hr", "documents")).toBe(true);
   });

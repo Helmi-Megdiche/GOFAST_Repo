@@ -11,7 +11,7 @@ import type { Messages } from "@fastgo/i18n";
 // GH-25 25b: the navigation of the back-office. Which screens a role is offered comes from the cahier's matrix (DR01 to DR36, p.51 and 52)
 // and nothing else: an item is shown when the role has anything but a dash on at least one of its rows; otherwise the page is "no access",
 // as the API answers 403 for the same rows. The server stays the authority (it checks the rights on every action). The sidebar is the
-// mockup's (docs/ui A01-Bord, admin chrome): 6 groups, 24 items. A26 (RH et gains) has no item: the HR role is L2.
+// mockup's (docs/ui A01-Bord, admin chrome): 6 groups, and the 24 items of that chrome plus A26 (RH, GES-06), which it does not draw.
 
 export type NavGroupKey =
   "pilotage" | "exploitation" | "relation" | "finance" | "gestion" | "administration";
@@ -124,6 +124,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         rows: ["DR14", "DR15", "DR16", "DR17"],
       },
       { id: "A17", slug: "zones", label: "zones", icon: "pin", rows: ["DR18"] },
+      { id: "A26", slug: "rh", label: "rh", icon: "users", rows: ["DR36"] },
       { id: "A27", slug: "flotte", label: "flotte", icon: "truck", rows: ["DR19"] },
       { id: "A28", slug: "documents", label: "documents", icon: "file", rows: ["DR31"] },
       { id: "A29", slug: "rapports", label: "rapports", icon: "print", rows: ["DR32"] },
@@ -154,14 +155,14 @@ export const itemOfSlug = (slug: string): NavItem | undefined =>
 export const PAGES_FOR_ALL: readonly string[] = ["alertes"];
 
 /**
- * Who has a shell: the back-office roles, and `hr` (ADM5), whose only screen for now is the documents (DR31). Every other rule of the
+ * Who has a shell: the back-office roles, and `hr` (ADM5), whose screens are HR (DR36) and the documents (DR31). Every other rule of the
  * back-office stays on `BackofficeRole`, so hr is refused by default.
  */
 export type ShellRole = DocumentRole;
 export const isShellRole = (role: unknown): role is ShellRole =>
   (DOCUMENT_ROLES as readonly unknown[]).includes(role);
 
-const HR_PAGES: readonly string[] = ["documents"];
+const HR_PAGES: readonly string[] = ["rh", "documents"];
 
 // GES-07: the expenses of the fleet (A27, tab Dépenses) are also read by the accountant, who has no DR19.
 const readsExpenses = (role: ShellRole, item: NavItem): boolean =>
@@ -201,7 +202,7 @@ export const LANDING: Readonly<Record<BackofficeRole, string>> & { hr: string } 
   accountant: "factures",
   cashier: "caisses",
   admin: "tableau-de-bord",
-  hr: "documents",
+  hr: "rh",
 };
 
 export const landingSlug = (role: ShellRole): string => LANDING[role];
