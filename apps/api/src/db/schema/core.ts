@@ -809,3 +809,31 @@ export const pickupFees = core.table("pickup_fees", {
     .references(() => accounts.id),
   decidedAt: tstz("decided_at").notNull(),
 });
+
+/** BO-15 A07 (0136): an ordered round of one Tunis day; written by the definers only. */
+export const rounds = core.table("rounds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  startAt: tstz("start_at").notNull(),
+  driverId: uuid("driver_id").references(() => accounts.id),
+  revision: integer("revision").notNull().default(1),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  canceledAt: tstz("canceled_at"),
+});
+
+/** BO-15 A07 (0136): one stop of a round, an order and a leg, in order. */
+export const roundStops = core.table("round_stops", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roundId: uuid("round_id")
+    .notNull()
+    .references(() => rounds.id),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id),
+  leg: text("leg").notNull(),
+  position: integer("position").notNull(),
+  missionId: uuid("mission_id").references(() => missions.id),
+});
