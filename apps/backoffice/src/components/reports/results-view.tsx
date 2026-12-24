@@ -12,6 +12,8 @@ import {
   resultsReportCsv,
   resultsReportFileName,
   resultsRows,
+  resultsTables,
+  type ResultsTableLabels,
   type MissionRow,
   type OrderRow,
   type ReasonRow,
@@ -26,9 +28,35 @@ import { ReportCard, ReportHeader, Tile } from "./shared";
 /** Zones or drivers shown before "show all". */
 const LINES_SHOWN = 10;
 
-function useLabels(): { rows: ResultsLabels; csv: ResultsCsvLabels } {
+function useLabels(): { rows: ResultsLabels; csv: ResultsCsvLabels; tables: ResultsTableLabels } {
   const t = useTranslations("backoffice.reports");
   return {
+    tables: {
+      total: t("csv.groups.total"),
+      cards: {
+        reason: t("results.cards.reason"),
+        zone: t("results.cards.zone"),
+        driver: t("results.cards.driver"),
+        delivery: t("results.cards.delivery"),
+      },
+      columns: {
+        line: t("csv.headers.line"),
+        reason: t("results.columns.reason"),
+        zone: t("results.columns.zone"),
+        driver: t("results.columns.driver"),
+        missions: t("results.columns.missions"),
+        succeeded: t("results.columns.succeeded"),
+        successRate: t("results.csv.successRate"),
+        failed: t("results.columns.failed"),
+        failedMissions: t("results.columns.failedMissions"),
+        share: t("results.columns.share"),
+        orders: t("results.columns.orders"),
+        delivered: t("results.columns.delivered"),
+        deliveredRate: t("results.csv.deliveredRate"),
+        orderFailed: t("results.columns.orderFailed"),
+        awaited: t("results.columns.awaited"),
+      },
+    },
     rows: {
       total: t("csv.groups.total"),
       noZone: t("noZone"),
@@ -77,6 +105,9 @@ export function ResultsView({ report }: { report: ResultsReport }) {
     <>
       <ReportHeader
         report={report}
+        name="results"
+        tables={() => resultsTables(report, locale, labels.rows, labels.tables)}
+        note={t("note")}
         csv={() => resultsReportCsv(report, locale, labels.rows, labels.csv)}
         fileName={resultsReportFileName(report)}
       />

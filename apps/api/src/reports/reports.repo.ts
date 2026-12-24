@@ -3,6 +3,7 @@ import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type {
+  CustomerCounts,
   DelayCounts,
   DriverCounts,
   ReportCounts,
@@ -10,6 +11,8 @@ import type {
   ReportRead,
   ReportsPort,
   ResultCounts,
+  SatisfactionCounts,
+  SatisfactionReportOut,
 } from "./reports.service.ts";
 
 /** The pg error code, wrapped by the driver in `cause`. */
@@ -18,7 +21,7 @@ export const pgCode = (error: unknown): string | undefined => {
   return e.cause?.code ?? e.code;
 };
 
-/** BO-17: one call of a report definer (0096, 0139, 0144), which checks the role itself (42501 = 403). */
+/** BO-17: one call of a report definer (0096, 0139, 0144, 0147), which checks the role itself (42501 = 403). */
 export class ReportsRepo implements ReportsPort {
   constructor(private readonly db: Db) {}
 
@@ -57,6 +60,23 @@ export class ReportsRepo implements ReportsPort {
       ),
     ]);
     return { missions, orders };
+  }
+
+  customers(actor: Actor, q: ReportPeriod & { customers: number }): Promise<CustomerCounts> {
+    return this.call(
+      actor,
+      sql`select core.customers_report(${q.from}::date, ${q.to}::date, ${q.customers}::int) as body`,
+    );
+  }
+
+  satisfaction(
+    actor: Actor,
+    q: ReportRead & { unit: SatisfactionReportOut["period_unit"] },
+  ): Promise<SatisfactionCounts> {
+    return this.call(
+      actor,
+      sql`select core.satisfaction_report(${q.from}::date, ${q.to}::date, ${q.at}::timestamptz, ${q.unit}) as body`,
+    );
   }
 
   private async call<T>(actor: Actor, query: SQL): Promise<T> {

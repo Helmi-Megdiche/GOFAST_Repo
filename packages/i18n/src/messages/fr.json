@@ -6091,8 +6091,8 @@
       "links": "Rapports disponibles",
       "drivers": {
         "title": "Livreurs",
-        "subtitle": "Courses, réussite, livraisons à l'heure et réclamations par livreur",
-        "note": "Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Les livreurs ne sont pas encore notés.",
+        "subtitle": "Courses, réussite, livraisons à l'heure, notes et réclamations par livreur",
+        "note": "Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Une note compte le jour où elle est donnée ; la moyenne est arrondie à l'inférieur.",
         "empty": "Aucune course sur cette période.",
         "tiles": {
           "missions": "Courses",
@@ -6102,7 +6102,9 @@
           "onTimeDetail": "À l'heure : <onTime></onTime> sur <total></total> avec une heure promise",
           "late": "Livraisons en retard",
           "claimed": "Livraisons avec réclamation",
-          "claimedDetail": "{count, plural, one {sur <total></total> livraison} other {sur <total></total> livraisons}}"
+          "claimedDetail": "{count, plural, one {sur <total></total> livraison} other {sur <total></total> livraisons}}",
+          "rating": "Note moyenne",
+          "ratingDetail": "{count, plural, one {<n></n> note} other {<n></n> notes}}"
         },
         "cards": {
           "driver": "Par livreur"
@@ -6113,14 +6115,16 @@
           "succeeded": "Réussies",
           "onTime": "À l'heure",
           "late": "En retard",
-          "claimed": "Livraisons avec réclamation"
+          "claimed": "Livraisons avec réclamation",
+          "ratings": "Notes"
         },
         "csv": {
           "successRate": "Réussite",
           "timed": "Livraisons avec heure promise",
           "onTimeRate": "Ponctualité",
           "group": "livreur",
-          "deliveries": "Livraisons"
+          "deliveries": "Livraisons",
+          "average": "Note moyenne"
         }
       },
       "delays": {
@@ -6200,6 +6204,88 @@
           "deliveredRate": "Taux de commandes livrées",
           "reason": "motif",
           "zone": "zone"
+        }
+      },
+      "exportExcel": "Exporter en Excel",
+      "exportPdf": "Exporter en PDF",
+      "files": {
+        "excel": "Excel",
+        "pdf": "PDF",
+        "csv": "CSV",
+        "failed": "Le fichier n'a pas pu être créé. Réessayez.",
+        "kind": "Type"
+      },
+      "customers": {
+        "title": "Clients",
+        "subtitle": "Commandes, chiffre d'affaires et retours par client",
+        "note": "Une commande compte le jour où elle est créée. Chiffre d'affaires : les totaux toutes taxes comprises des commandes, sans les commandes annulées. Retours : les commandes retournées à l'expéditeur ; le taux les rapporte à toutes les commandes.",
+        "noteNoRevenue": "Une commande compte le jour où elle est créée. Retours : les commandes retournées à l'expéditeur ; le taux les rapporte à toutes les commandes.",
+        "empty": "Aucune commande sur cette période.",
+        "tiles": {
+          "customers": "Clients",
+          "orders": "Commandes",
+          "revenue": "Chiffre d'affaires",
+          "returned": "Retours",
+          "returnedDetail": "Taux de retour : <rate></rate>"
+        },
+        "cards": {
+          "customer": "Par client"
+        },
+        "columns": {
+          "customer": "Client",
+          "customers": "Clients",
+          "orders": "Commandes",
+          "canceled": "Annulées",
+          "returned": "Retours",
+          "returnRate": "Taux de retour",
+          "revenue": "Chiffre d'affaires"
+        },
+        "csv": {
+          "revenueMillimes": "Chiffre d'affaires (millimes)",
+          "group": "client"
+        }
+      },
+      "satisfaction": {
+        "title": "Satisfaction",
+        "subtitle": "Notes et réclamations par période",
+        "note": "Une note compte le jour où elle est donnée, une réclamation le jour où elle est ouverte. Les demandes de contact ne sont pas comptées. Les moyennes et les parts sont arrondies à l'inférieur. Un avis peut porter plusieurs mots ou aucun.",
+        "empty": "Aucune note ni réclamation sur cette période.",
+        "tiles": {
+          "average": "Note moyenne",
+          "ratings": "Notes",
+          "ratingsDetail": "Clients : <customers></customers>, destinataires : <recipients></recipients>",
+          "claims": "Réclamations"
+        },
+        "stars": "{count, plural, one {# étoile} other {# étoiles}}",
+        "cards": {
+          "week": "Par semaine",
+          "month": "Par mois",
+          "stars": "Par note",
+          "tag": "Par mot",
+          "category": "Réclamations par motif",
+          "driver": "Notes par livreur"
+        },
+        "columns": {
+          "week": "Semaine",
+          "month": "Mois",
+          "stars": "Note",
+          "tag": "Mot",
+          "category": "Motif",
+          "driver": "Livreur",
+          "ratings": "Notes",
+          "byCustomers": "Notes des clients",
+          "byRecipients": "Notes des destinataires",
+          "average": "Note moyenne",
+          "claims": "Réclamations",
+          "share": "Part"
+        },
+        "csv": {
+          "week": "semaine",
+          "month": "mois",
+          "stars": "note",
+          "tag": "mot",
+          "category": "motif",
+          "driver": "livreur"
         }
       }
     },
@@ -7755,6 +7841,12 @@
     "manage": "Gérer les cookies"
   },
   "apiPdf": {
+    "report": {
+      "period": "Du {from} au {to}",
+      "readAt": "Chiffres lus le {time}",
+      "page": "Page {page} / {total}",
+      "empty": "Aucune donnée."
+    },
     "title": {
       "invoice": "Facture",
       "receipt": "Reçu de paiement",

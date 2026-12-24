@@ -6091,8 +6091,8 @@
       "links": "Available reports",
       "drivers": {
         "title": "Drivers",
-        "subtitle": "Missions, success, on-time deliveries and claims by driver",
-        "note": "Missions: pickups and deliveries finished with a result. On time: handed over at or before the promised time. A delivery that failed, wholly or in part, is in neither \"On time\" nor \"Late\". A claim is about the order: it does not prove the driver was at fault. There are no driver ratings yet.",
+        "subtitle": "Missions, success, on-time deliveries, ratings and claims by driver",
+        "note": "Missions: the pickups and deliveries finished with a result. On time: handed over at or before the promised time. A failed delivery, wholly or in part, is neither “On time” nor “Late”. A claim is about the order: it is not proof of the driver's fault. A rating counts on the day it was given; the average is rounded down.",
         "empty": "No mission in this period.",
         "tiles": {
           "missions": "Missions",
@@ -6102,7 +6102,9 @@
           "onTimeDetail": "On time: <onTime></onTime> of <total></total> with a promised time",
           "late": "Late deliveries",
           "claimed": "Deliveries with a claim",
-          "claimedDetail": "{count, plural, one {of <total></total> delivery} other {of <total></total> deliveries}}"
+          "claimedDetail": "{count, plural, one {of <total></total> delivery} other {of <total></total> deliveries}}",
+          "rating": "Average rating",
+          "ratingDetail": "{count, plural, one {<n></n> rating} other {<n></n> ratings}}"
         },
         "cards": {
           "driver": "By driver"
@@ -6113,14 +6115,16 @@
           "succeeded": "Succeeded",
           "onTime": "On time",
           "late": "Late",
-          "claimed": "Deliveries with a claim"
+          "claimed": "Deliveries with a claim",
+          "ratings": "Ratings"
         },
         "csv": {
           "successRate": "Success rate",
           "timed": "Deliveries with a promised time",
           "onTimeRate": "On-time rate",
           "group": "driver",
-          "deliveries": "Deliveries"
+          "deliveries": "Deliveries",
+          "average": "Average rating"
         }
       },
       "delays": {
@@ -6200,6 +6204,88 @@
           "deliveredRate": "Rate of orders delivered",
           "reason": "reason",
           "zone": "zone"
+        }
+      },
+      "exportExcel": "Export to Excel",
+      "exportPdf": "Export to PDF",
+      "files": {
+        "excel": "Excel",
+        "pdf": "PDF",
+        "csv": "CSV",
+        "failed": "The file could not be created. Try again.",
+        "kind": "Type"
+      },
+      "customers": {
+        "title": "Customers",
+        "subtitle": "Orders, revenue and returns by customer",
+        "note": "An order counts on the day it was created. Revenue: the order totals with tax, without canceled orders. Returns: the orders returned to the sender; the rate is over all orders.",
+        "noteNoRevenue": "An order counts on the day it was created. Returns: the orders returned to the sender; the rate is over all orders.",
+        "empty": "No order in this period.",
+        "tiles": {
+          "customers": "Customers",
+          "orders": "Orders",
+          "revenue": "Revenue",
+          "returned": "Returns",
+          "returnedDetail": "Return rate: <rate></rate>"
+        },
+        "cards": {
+          "customer": "By customer"
+        },
+        "columns": {
+          "customer": "Customer",
+          "customers": "Customers",
+          "orders": "Orders",
+          "canceled": "Canceled",
+          "returned": "Returns",
+          "returnRate": "Return rate",
+          "revenue": "Revenue"
+        },
+        "csv": {
+          "revenueMillimes": "Revenue (millimes)",
+          "group": "customer"
+        }
+      },
+      "satisfaction": {
+        "title": "Satisfaction",
+        "subtitle": "Ratings and claims over time",
+        "note": "A rating counts on the day it was given, a claim on the day it was opened. Contact requests are not counted. Averages and shares are rounded down. A rating can carry several words or none.",
+        "empty": "No rating or claim in this period.",
+        "tiles": {
+          "average": "Average rating",
+          "ratings": "Ratings",
+          "ratingsDetail": "Customers: <customers></customers>, recipients: <recipients></recipients>",
+          "claims": "Claims"
+        },
+        "stars": "{count, plural, one {# star} other {# stars}}",
+        "cards": {
+          "week": "By week",
+          "month": "By month",
+          "stars": "By stars",
+          "tag": "By word",
+          "category": "Claims by subject",
+          "driver": "Ratings by driver"
+        },
+        "columns": {
+          "week": "Week",
+          "month": "Month",
+          "stars": "Stars",
+          "tag": "Word",
+          "category": "Subject",
+          "driver": "Driver",
+          "ratings": "Ratings",
+          "byCustomers": "Ratings from customers",
+          "byRecipients": "Ratings from recipients",
+          "average": "Average rating",
+          "claims": "Claims",
+          "share": "Share"
+        },
+        "csv": {
+          "week": "week",
+          "month": "month",
+          "stars": "stars",
+          "tag": "word",
+          "category": "subject",
+          "driver": "driver"
         }
       }
     },
@@ -7755,6 +7841,12 @@
     "manage": "Manage cookies"
   },
   "apiPdf": {
+    "report": {
+      "period": "From {from} to {to}",
+      "readAt": "Figures read on {time}",
+      "page": "Page {page} / {total}",
+      "empty": "No data."
+    },
     "title": {
       "invoice": "Invoice",
       "receipt": "Payment receipt",

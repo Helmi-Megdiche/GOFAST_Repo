@@ -7,6 +7,8 @@ import {
   delaysReportCsv,
   delaysReportFileName,
   delaysRows,
+  delaysTables,
+  type DelaysTableLabels,
   type DelaysCsvLabels,
   type DelaysLabels,
   type DelaysReport,
@@ -16,10 +18,22 @@ import { formatCount } from "@/lib/orders-report";
 import { Name } from "../format";
 import { ReportCard, ReportHeader, Tile } from "./shared";
 
-function useLabels(): { rows: DelaysLabels; csv: DelaysCsvLabels } {
+function useLabels(): { rows: DelaysLabels; csv: DelaysCsvLabels; tables: DelaysTableLabels } {
   const t = useTranslations("backoffice.reports");
   const offers = useTranslations("offers");
   return {
+    tables: {
+      cards: { service: t("delays.cards.service"), zone: t("delays.cards.zone") },
+      columns: {
+        service: t("delays.columns.service"),
+        zone: t("delays.columns.zone"),
+        orders: t("delays.columns.orders"),
+        onTime: t("delays.columns.onTime"),
+        onTimeRate: t("delays.csv.onTimeRate"),
+        late: t("delays.columns.late"),
+        awaited: t("delays.columns.awaited"),
+      },
+    },
     rows: {
       total: t("csv.groups.total"),
       noZone: t("noZone"),
@@ -58,6 +72,9 @@ export function DelaysView({ report }: { report: DelaysReport }) {
     <>
       <ReportHeader
         report={report}
+        name="delays"
+        tables={() => delaysTables(report, locale, labels.rows, labels.tables)}
+        note={t("note")}
         csv={() => delaysReportCsv(report, locale, labels.rows, labels.csv)}
         fileName={delaysReportFileName(report)}
       />

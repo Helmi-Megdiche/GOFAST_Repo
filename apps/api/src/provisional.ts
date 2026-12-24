@@ -151,6 +151,13 @@ export const PROVISIONAL = {
   /** BOR9 (A29), PROVISIONAL (team choice): the customers listed by name in the orders report; the others are counted together. */
   reportCustomers: 100,
   /**
+   * XB4 (A29), PROVISIONAL (team choice): the satisfaction report is cut into weeks for a period of at most this many days (a quarter), else into
+   * months.
+   */
+  reportWeeklyMaxDays: 92,
+  /** XB4 (BO-17, T31), PROVISIONAL (team choice): the most cells of one report PDF, so that one file does not hold the process for long. */
+  reportPdfMaxCells: 20_000,
+  /**
    * BOR7 (BO-10, A10 "Proche du plafond"), Helmi's decision of 22 Dec 2026 (the cahier gives no value): a company is near its limit from this
    * percentage of it. The value is in the contract of `CustomerCreditState`.
    */

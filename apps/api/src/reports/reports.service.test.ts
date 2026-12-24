@@ -1,3 +1,4 @@
+import { CLAIM_CATEGORIES } from "@fastgo/domain";
 import { describe, expect, it } from "vitest";
 import type { Actor } from "../http/session.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -27,6 +28,8 @@ const driverCounts = {
     deliveries_timed: 0,
     deliveries_on_time: 0,
     deliveries_claimed: 0,
+    ratings: 3,
+    stars_total: 13,
   },
   by_driver: [],
 };
@@ -52,6 +55,23 @@ const resultCounts = {
   orders: { total: { orders: 1, delivered: 1, failed: 0, awaited: 0 }, by_zone: [] },
 };
 
+const customerCounts = {
+  customers: 0,
+  orders: 0,
+  canceled: 0,
+  returned: 0,
+  revenue_millimes: null,
+};
+const customersBody = { total: customerCounts, by_customer: [], other_customers: customerCounts };
+const satisfactionBody = {
+  total: { ratings: 1, stars_total: 4, by_customers: 1, by_recipients: 0, claims: 2 },
+  by_stars: [5, 4, 3, 2, 1].map((stars) => ({ stars, ratings: stars === 4 ? 1 : 0 })),
+  by_tag: [{ tag: "late" as const, ratings: 1 }],
+  by_category: [{ category: "delay" as const, claims: 2 }],
+  by_period: [],
+  by_driver: [],
+};
+
 const make = () => {
   const calls: unknown[] = [];
   const port: ReportsPort = {
@@ -71,6 +91,14 @@ const make = () => {
       calls.push(q);
       return resultCounts;
     },
+    customers: async (_actor, q) => {
+      calls.push(q);
+      return customersBody;
+    },
+    satisfaction: async (_actor, q) => {
+      calls.push(q);
+      return satisfactionBody;
+    },
   };
   return { calls, service: new ReportsService({ port, now: () => NOW }) };
 };
@@ -78,7 +106,13 @@ const make = () => {
 const refusal = async (
   from: string,
   to: string,
-  report: "ordersReport" | "driversReport" | "delaysReport" | "resultsReport" = "ordersReport",
+  report:
+    | "ordersReport"
+    | "driversReport"
+    | "delaysReport"
+    | "resultsReport"
+    | "customersReport"
+    | "satisfactionReport" = "ordersReport",
 ) => {
   const { service, calls } = make();
   const error = await service[report](actor, { from, to }).then(
@@ -141,8 +175,14 @@ describe("BO-17: the orders report service", () => {
     expect(await refusal("2026-02-01", "2026-02-30")).toEqual(invalid("to"));
   });
 
-  it("BO-17: the drivers, delays and results reports refuse the same periods, nothing read", async () => {
-    for (const report of ["driversReport", "delaysReport", "resultsReport"] as const) {
+  it("BO-17: every other report refuses the same periods, nothing read", async () => {
+    for (const report of [
+      "driversReport",
+      "delaysReport",
+      "resultsReport",
+      "customersReport",
+      "satisfactionReport",
+    ] as const) {
       for (const [from, to, name, reason] of [
         ["2026-02-30", "2026-12-01", "from", "invalid"],
         ["2026-12-02", "2026-12-01", "to", "invalid"],
@@ -184,6 +224,103 @@ describe("BO-17: the orders report service", () => {
       { service: "express", ...none },
       { service: "standard", ...some },
       { service: "scheduled", ...none },
+    ]);
+  });
+});
+
+describe("XB4 BO-17 T31: the customers and satisfaction reports, and the PDF", () => {
+  const period = { from: "2026-12-01", to: "2026-12-15" };
+
+  it("BO-17: the customers report names as many customers as the orders report", async () => {
+    const { service, calls } = make();
+    const out = await service.customersReport(actor, period);
+    expect(calls).toEqual([{ ...period, customers: PROVISIONAL.reportCustomers }]);
+    expect(out).toEqual({ ...period, generated_at: NOW.toISOString(), ...customersBody });
+  });
+
+  it("BO-17 RV-14: every tag and every claim category is listed in the contract order, zero included", async () => {
+    const { service } = make();
+    const out = await service.satisfactionReport(actor, period);
+    expect(out.by_tag).toEqual([
+      { tag: "fast", ratings: 0 },
+      { tag: "courteous", ratings: 0 },
+      { tag: "careful", ratings: 0 },
+      { tag: "late", ratings: 1 },
+    ]);
+    expect(out.by_category).toEqual(
+      CLAIM_CATEGORIES.map((category) => ({ category, claims: category === "delay" ? 2 : 0 })),
+    );
+    expect(out).toMatchObject({ ...period, generated_at: NOW.toISOString(), period_unit: "week" });
+  });
+
+  it("BO-17: weeks up to 92 days, months above", async () => {
+    const { service, calls } = make();
+    // 1 October to 31 December is 92 days; from 30 September it is 93.
+    for (const [from, unit] of [
+      ["2026-10-01", "week"],
+      ["2026-09-30", "month"],
+    ] as const) {
+      const out = await service.satisfactionReport(actor, { from, to: "2026-12-31" });
+      expect(out.period_unit).toBe(unit);
+      expect(calls.at(-1)).toEqual({ from, to: "2026-12-31", at: NOW.toISOString(), unit });
+    }
+  });
+
+  const request = (rows: string[][], tables = 1) => ({
+    report: "results" as const,
+    lang: "fr" as const,
+    ...period,
+    generated_at: NOW.toISOString(),
+    tables: Array.from({ length: tables }, () => ({
+      title: "Zones",
+      columns: [
+        { label: "Zone", numeric: false },
+        { label: "Missions", numeric: true },
+      ],
+      rows,
+    })),
+    note: "",
+  });
+  const refused = async (body: Parameters<ReportsService["reportPdf"]>[0]) =>
+    make()
+      .service.reportPdf(body)
+      .then(
+        () => null,
+        (e: { code: string; fields: unknown }) => [e.code, e.fields],
+      );
+
+  it("BO-17 T31: a PDF has the file name of the screen's report", async () => {
+    const { service } = make();
+    for (const [report, slug] of [
+      ["orders", "commandes"],
+      ["results", "reussite"],
+      ["drivers", "livreurs"],
+      ["delays", "delais"],
+      ["customers", "clients"],
+      ["satisfaction", "satisfaction"],
+    ] as const) {
+      const file = await service.reportPdf({ ...request([["Alpha", "1"]]), report });
+      expect(file.fileName).toBe(`gofast-rapport-${slug}-2026-12-01-2026-12-15.pdf`);
+      expect(file.pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    }
+  });
+
+  it("BO-17: a row with a cell too few or too many is invalid, more than 20 000 cells are tooLong, bad periods as the reports", async () => {
+    const tables = (reason: string) => ["VALIDATION_FAILED", [{ name: "tables", reason }]];
+    expect(await refused(request([["Alpha"]]))).toEqual(tables("invalid"));
+    expect(await refused(request([["Alpha", "1", "2"]]))).toEqual(tables("invalid"));
+    const rows = Array.from({ length: 1000 }, () => ["A", "1"]);
+    // 10 tables of 2 000 cells are the limit; one row more is over it.
+    const over = request(rows, 10);
+    over.tables.push({ ...over.tables[0]!, rows: [["A", "1"]] });
+    expect(await refused(over)).toEqual(tables("tooLong"));
+    expect(await refused({ ...request([]), from: "2026-12-16" })).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "to", reason: "invalid" }],
+    ]);
+    expect(await refused({ ...request([]), from: "2025-01-01" })).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "to", reason: "tooLong" }],
     ]);
   });
 });
