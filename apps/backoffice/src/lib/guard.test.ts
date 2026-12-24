@@ -33,8 +33,8 @@ describe("the shell guard: one answer per case of the brief", () => {
     expect(guardDecision(staff("driver"), { kind: "landing" })).toEqual({ action: "refuse" });
   });
 
-  it("a staff account with no back-office role (null, hr, anything unknown): the no-role page", () => {
-    for (const role of [null, "hr", "root", "", "Admin"])
+  it("a staff account with no back-office role (null, anything unknown): the no-role page", () => {
+    for (const role of [null, "root", "", "Admin"])
       expect(guardDecision(staff(role), { kind: "landing" }), String(role)).toEqual({
         action: "noRole",
       });
@@ -186,6 +186,30 @@ describe("afterSignInPath: back to the same page with the same filters (#231)", 
   it("never returns a protocol-relative address", () => {
     for (const next of ["/commandes//evil.example", "/commandes/.//x", "/commandes/..//commandes"])
       expect(afterSignInPath("agent", next).startsWith("//"), next).toBe(false);
+  });
+});
+
+describe("GES-02 A28 XA5 DR31: hr", () => {
+  it("lands on the documents, opens them, and nothing else", () => {
+    expect(guardDecision(staff("hr"), { kind: "landing" })).toEqual({
+      action: "landing",
+      slug: "documents",
+    });
+    expect(guardDecision(staff("hr"), { kind: "slug", slug: "documents" })).toEqual({
+      action: "allow",
+    });
+    for (const slug of ["commandes", "tableau-de-bord", "alertes", "livreurs", "parametres"])
+      expect(guardDecision(staff("hr"), { kind: "slug", slug }), slug).toEqual({
+        action: "noAccess",
+      });
+    expect(guardDecision(staff("hr"), { kind: "slug", slug: "nope" })).toEqual({
+      action: "notFound",
+    });
+  });
+  it("?next= is honoured on the documents only", () => {
+    expect(afterSignInPath("hr", "/documents?q=x")).toBe("/documents?q=x");
+    expect(afterSignInPath("hr", "/commandes")).toBe("/documents");
+    expect(afterSignInPath("hr", null)).toBe("/documents");
   });
 });
 

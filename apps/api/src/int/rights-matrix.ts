@@ -272,8 +272,7 @@ export const ROWS: Row[] = [
       // RB4 (BO-11): what a driver did over 30 days (screen A13).
       read("getDriverPerformance"),
     ],
-    // Only the end dates of the papers are kept (RB4).
-    missing: { what: "the scans of the driver's documents", blockedBy: "GES-02 is L2" },
+    // The scans of the papers are read in the documents library: row DR31, narrowed by kind (documents.int.test.ts).
   },
   {
     id: "DR20",
@@ -656,6 +655,9 @@ export const NO_ROW: Record<string, string> = {
   closeMe: "own account closing of a customer (R105)",
   listAddresses: "own address book of a customer; me-addresses.int.test.ts",
   createAddress: "own address book of a customer",
+  getMyPushSettings: "the public VAPID key, for a private customer; push.int.test.ts",
+  createMyPushSubscription: "own browsers of a private customer; push.int.test.ts",
+  deleteMyPushSubscription: "own browsers of a private customer; push.int.test.ts",
   updateAddress: "own address book of a customer",
   deleteAddress: "own address book of a customer",
   listRecipients: "own saved recipients of a customer",

@@ -203,6 +203,8 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
       # GH-212: the Google OAuth client ID (not a secret). Empty: the Google sign-in answers 503.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # FE-13: web push, the public key only (the browser gets it). Empty: push is off and its route answers 503.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.
       # Required when APP_ENV=production, and without it the worker leaves sms.tracking rows pending (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
@@ -271,6 +273,10 @@ services:
       # LIVE1: the worker publishes the live events of the outbox to Redis.
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       DATABASE_URL: postgres://fastgo_worker:${FASTGO_WORKER_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
+      # FE-13: web push. The three or none (a part of them stops the worker); the private key reaches this service only.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # Same origin as the api's: the worker sends the tracking SMS (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
       # ADM5: the link of a staff invitation (the back-office origin, no trailing slash). No default: empty, the invitations wait, and with

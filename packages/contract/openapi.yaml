@@ -285,6 +285,8 @@ paths:
     $ref: paths/me-email-checks.yaml
   /v1/me/email:
     $ref: paths/me-email.yaml
+  /v1/me/push-subscriptions:
+    $ref: paths/me-push-subscriptions.yaml
   /v1/me/addresses:
     $ref: paths/me-addresses.yaml
   /v1/me/addresses/{id}:

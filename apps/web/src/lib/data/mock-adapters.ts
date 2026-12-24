@@ -74,6 +74,7 @@ import type {
   PricingPort,
   QuoteAnswer,
   ProfilePort,
+  PushPort,
   HomePort,
   ContactPort,
 } from "./ports";
@@ -409,4 +410,11 @@ export function createMockDriverApplication(): DriverApplicationPort {
     upload: uploadMockDocument,
     submit: ({ token, vehicle }) => submitMockApplication(token, vehicle),
   };
+}
+
+export function createMockPush(): PushPort {
+  const none = async () => {
+    throw new Error("no push without the API");
+  };
+  return { available: false, publicKey: async () => null, save: none, remove: none };
 }

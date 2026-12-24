@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
-import { loadConfig, requireBackofficeUrl } from "./config.ts";
+import { loadConfig, requireBackofficeUrl, requireVapid } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import type { PublicUploadsFigure } from "./files/upload-watch.ts";
@@ -11,6 +11,7 @@ import { FakeEmailSender } from "./mail/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
 import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
+import { WebPushSender } from "./push/sender.ts";
 import { UnsignedSigner } from "./invoices/ttn/signer.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
 
@@ -31,6 +32,8 @@ const files =
     : undefined;
 if (!files)
   new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
+// FE-13: web push, when the three VAPID values are set.
+const vapid = requireVapid(config);
 // #497: the last figure of the public uploads, absent until the first pass.
 let publicUploads: PublicUploadsFigure | undefined;
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
@@ -41,6 +44,7 @@ const loops = startWorkerLoops(db, {
   backofficeUrl: requireBackofficeUrl(config),
   redis,
   files,
+  push: vapid ? new WebPushSender(vapid) : undefined,
   publicUploads: (figure) => {
     publicUploads = figure;
   },

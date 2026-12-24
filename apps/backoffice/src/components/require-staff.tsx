@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, type ReactNode } from "react";
-import { isBackofficeRole } from "@fastgo/domain";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { guardDecision } from "@/lib/guard";
-import { landingSlug, pathOf } from "@/lib/nav";
+import { isShellRole, landingSlug, pathOf } from "@/lib/nav";
 import { AppShell } from "./app-shell";
 import { Busy, NoAccess, Unavailable } from "./guard-pages";
 import { useSession } from "./session";
@@ -68,7 +67,7 @@ export function RequireStaff({ children }: { children: ReactNode }) {
   )
     return bare(<Busy />);
   const me = state.me;
-  if (!me || !isBackofficeRole(me.role)) return bare(<Busy />);
+  if (!me || !isShellRole(me.role)) return bare(<Busy />);
   return (
     <AppShell role={me.role} name={me.name ?? ""}>
       {decision.action === "noAccess" ? (

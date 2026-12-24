@@ -3,8 +3,8 @@ InvoiceStatus:
   type: string
   enum: [unpaid, partial, paid]
   description: >-
-    ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a
-    change of the invoice itself (R602).
+    ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. An invoice
+    with nothing to pay (for example, a promo code took the whole price, R204) is `paid` from the start. Never a change of the invoice itself (R602).
 InvoiceLineKind:
   type: string
   enum: [freight, returnFee, cancelFee, travelFee, retryFee]

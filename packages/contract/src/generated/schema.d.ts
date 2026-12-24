@@ -1884,6 +1884,34 @@ export interface paths {
         patch: operations["updatePickupPoint"];
         trace?: never;
     };
+    "/v1/me/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a browser needs to ask for notifications
+         * @description Addition to the cahier (FE-13, screen IP02, #177). `public_key` is the server's public VAPID key, given to the browser when it subscribes. Null when notifications are off on this server: the website then offers none.
+         */
+        get: operations["getMyPushSettings"];
+        put?: never;
+        /**
+         * Send this browser the notifications of the account's orders
+         * @description Addition to the cahier (FE-13, screen IP02, #177). Stores the subscription the browser got from its push service. Three moments are notified, those of IP02: the driver leaves with the order, the driver arrives, the order is delivered. The SMS leave as before: a notification never replaces one. Sending the same `endpoint` again refreshes it; an endpoint another account held moves to this account (a shared phone). An `endpoint` that is not at a known push service gives 400 with the field `endpoint`, reason `unknownPushService`. An account keeps its ten latest browsers. 503 when notifications are off on this server.
+         */
+        post: operations["createMyPushSubscription"];
+        /**
+         * Stop the notifications of this browser
+         * @description Addition to the cahier (FE-13, screen IP02, #177). The endpoint is a secret, so it is in the body, never in the address. The same answer when the account has no such subscription.
+         */
+        delete: operations["deleteMyPushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/recipients": {
         parameters: {
             query?: never;
@@ -5634,7 +5662,7 @@ export interface components {
             step: 0 | 15 | 30;
         };
         /**
-         * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a change of the invoice itself (R602).
+         * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. An invoice with nothing to pay (for example, a promo code took the whole price, R204) is `paid` from the start. Never a change of the invoice itself (R602).
          * @enum {string}
          */
         InvoiceStatus: "unpaid" | "partial" | "paid";
@@ -7311,6 +7339,24 @@ export interface components {
             parcel_outcomes: components["schemas"]["ParcelStatus"][];
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
+        };
+        /** @description The address the browser's push service gave. A secret, never logged. */
+        PushEndpoint: string;
+        PushSettings: {
+            /** @description The public VAPID key (base64url), or null when notifications are off. */
+            public_key: string | null;
+        };
+        PushSubscriptionInput: {
+            endpoint: components["schemas"]["PushEndpoint"];
+            keys: {
+                /** @description The browser's shared secret, 16 bytes in base64url. */
+                auth: string;
+                /** @description The browser's public key, 65 bytes in base64url. */
+                p256dh: string;
+            };
+        };
+        PushSubscriptionRef: {
+            endpoint: components["schemas"]["PushEndpoint"];
         };
         /** @description R204 and R205. Valid for the time in the settings (15 min), then recalculated and revalidated. */
         Quote: {
@@ -12021,6 +12067,82 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyPushSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public key, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSettings"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createMyPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    deleteMyPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRef"];
+            };
+        };
+        responses: {
+            /** @description No notification is sent to this browser any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

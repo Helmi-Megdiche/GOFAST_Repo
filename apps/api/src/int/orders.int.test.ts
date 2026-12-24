@@ -358,6 +358,7 @@ describe("definer functions", () => {
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
+      "delete_push_subscription", // CLX6 (0135): the browsers of a private customer, owned by fastgo_order_writer
       "delivery_code_targets",
       "delivery_ready_parcels", // R501 R503 (0097)
       "delivery_validatable", // RA2 (0111): internal
@@ -406,6 +407,7 @@ describe("definer functions", () => {
       "driver_registration_wrong_code",
       "driver_renewals_total", // RB4 (0119): owned by fastgo_driver_writer, called by the app
       "driver_sign_in_row",
+      "drop_push_subscription", // CLX6 (0135): the worker only
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "erase_customer_documents", // GES-02 (0133)
@@ -491,6 +493,9 @@ describe("definer functions", () => {
       "proof_gate_closed", // RA2 (0111): internal, the gate of R401
       "public_upload_usage", // #497 (0125): counts and sizes only, called by the app and the worker
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
+      "push_enqueue", // CLX6 (0135): the trigger of core.status_events, writes the notification rows
+      "push_forget_closed", // CLX6 (0135), R105: the trigger of core.accounts
+      "push_payload", // CLX6 (0135): the worker only
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
       "recipient_link_extra", // GH-38 SUI-03 (0057): what the page adds (failures, choices), owned by fastgo_public_reader
@@ -525,6 +530,7 @@ describe("definer functions", () => {
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
+      "save_push_subscription", // CLX6 (0135)
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
@@ -948,6 +954,12 @@ describe("definer functions", () => {
         "record_order_created",
         "sms_tracking_payload",
         "email_order_payload", // CLX1 (0082)
+        "delete_push_subscription", // CLX6 (0135)
+        "drop_push_subscription",
+        "push_enqueue",
+        "push_forget_closed",
+        "push_payload",
+        "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)
         "purge_recipient_positions", // GH-38 SUI-03 (0057)
         "recipient_link_apply", // GH-38 SUI-03 (0057)
@@ -1080,6 +1092,10 @@ describe("definer functions", () => {
           "account_for_login",
           "sms_tracking_payload",
           "email_order_payload", // CLX1: the worker only
+          "push_payload", // CLX6: the worker only
+          "drop_push_subscription",
+          "push_enqueue", // CLX6: the trigger functions, nobody calls them
+          "push_forget_closed",
           "sms_slot_payload", // GH-38 SUI-03: the worker only
           "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only
@@ -1142,6 +1158,8 @@ describe("definer functions", () => {
           f.proname === "sms_tracking_payload" ||
           f.proname === "sms_weight_payload" || // BOR6
           f.proname === "email_order_payload" ||
+          f.proname === "push_payload" || // CLX6 (0135)
+          f.proname === "drop_push_subscription" ||
           f.proname === "sms_slot_payload" ||
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||

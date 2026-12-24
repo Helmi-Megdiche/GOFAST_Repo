@@ -286,3 +286,41 @@ ReturnBalance:
   properties:
     return_balance_millimes: { $ref: "common.yaml#/Money" }
     amount_due_millimes: { $ref: "common.yaml#/Money" }
+PushSettings:
+  type: object
+  additionalProperties: false
+  required: [public_key]
+  properties:
+    public_key:
+      type: [string, "null"]
+      description: The public VAPID key (base64url), or null when notifications are off.
+PushEndpoint:
+  type: string
+  description: The address the browser's push service gave. A secret, never logged.
+  maxLength: 1024
+  pattern: "^https://[!-~]+$"
+PushSubscriptionInput:
+  type: object
+  additionalProperties: false
+  required: [endpoint, keys]
+  properties:
+    endpoint: { $ref: "#/PushEndpoint" }
+    keys:
+      type: object
+      additionalProperties: false
+      required: [p256dh, auth]
+      properties:
+        p256dh:
+          type: string
+          description: The browser's public key, 65 bytes in base64url.
+          pattern: "^B[A-Za-z0-9_-]{86}$"
+        auth:
+          type: string
+          description: The browser's shared secret, 16 bytes in base64url.
+          pattern: "^[A-Za-z0-9_-]{22}$"
+PushSubscriptionRef:
+  type: object
+  additionalProperties: false
+  required: [endpoint]
+  properties:
+    endpoint: { $ref: "#/PushEndpoint" }
