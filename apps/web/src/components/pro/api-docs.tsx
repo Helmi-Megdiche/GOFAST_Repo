@@ -34,6 +34,8 @@ const FIELDS = [
 
 const ERRORS = ["400", "401", "404", "409", "422", "429"] as const;
 const LIMITS = ["rate", "wrongKeys", "keys", "test"] as const;
+const WEBHOOK_RULES = ["ruleRaw", "ruleCompare", "ruleSeveral", "ruleTime"] as const;
+const STANDARD_WEBHOOKS = "https://www.standardwebhooks.com";
 
 const code = (chunks: ReactNode) => (
   <code dir="ltr" className="text-code break-words">
@@ -171,6 +173,50 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
             <li key={limit}>{t(`limits.${limit}`)}</li>
           ))}
         </ul>,
+      )}
+      {section(
+        t("webhooks.title"),
+        <>
+          <p>{t("webhooks.intro")}</p>
+          <p>{t.rich("webhooks.body", { code })}</p>
+          {sample("webhookBody")}
+          <p>{t.rich("webhooks.headers", { code })}</p>
+          <h3 className="font-semibold">{t("webhooks.verifyTitle")}</h3>
+          <p>{t.rich("webhooks.verify", { code })}</p>
+          <ul className="list-disc ps-5">
+            {WEBHOOK_RULES.map((rule) => (
+              <li key={rule}>{t(`webhooks.${rule}`)}</li>
+            ))}
+          </ul>
+          <p>
+            {t.rich("webhooks.standard", {
+              link: (chunks) => (
+                <a
+                  href={STANDARD_WEBHOOKS}
+                  target="_blank"
+                  rel="noreferrer"
+                  dir="ltr"
+                  className="font-semibold text-orange-dark underline"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
+          </p>
+          {sample("verifyNode")}
+          {sample("verifyPhp")}
+          <h3 className="font-semibold">{t("webhooks.answerTitle")}</h3>
+          <p>{t("webhooks.answer")}</p>
+          <p>{t.rich("webhooks.once", { code })}</p>
+          <p>{t("webhooks.retries")}</p>
+          <p>{t("webhooks.order")}</p>
+          <p>{t.rich("webhooks.address", { code })}</p>
+          <p>{t("webhooks.noAnswer")}</p>
+          <h3 className="font-semibold">{t("webhooks.manageTitle")}</h3>
+          <p>{t.rich("webhooks.manage", { code })}</p>
+          {sample("webhookManage")}
+          <p>{t("webhooks.try")}</p>
+        </>,
       )}
     </div>
   );

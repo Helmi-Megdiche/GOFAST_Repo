@@ -60,6 +60,17 @@ export const PROVISIONAL = {
   testOrdersKept: 200,
   testOrdersListed: 20,
   testOrderDays: 30,
+  // XA4 (PRO-07, cahier silent): signed webhooks. At most this many per company, live and test together; the timeout of one send (under the
+  // 8 s hard limit of shutdown.ts); the wait before each new try (8 tries in all); the rows of one claim, in all and per webhook (one
+  // after a failure); the sends in flight at once in one worker; the days an
+  // event is kept.
+  webhooksPerCompany: 5,
+  webhookTimeoutMs: 7_000,
+  webhookRetrySeconds: [60, 300, 1_800, 7_200, 18_000, 36_000, 86_400],
+  webhookBatch: 50,
+  webhookBatchPerHook: 10,
+  webhooksInFlight: 200,
+  webhookDaysKept: 30,
   /**
    * ESP-06, technical cap, provisional (#239), not in the cahier: claims opened per account in a rolling hour, customers only (staff on the
    * phone are not limited). The value is in the contract of `createTicket`.
@@ -76,6 +87,12 @@ export const PROVISIONAL = {
    * is closed to them until the window ends. The values are in the contract of `createQuote`.
    */
   promoMissesPerCaller: { limit: 10, windowMs: 15 * 60_000 },
+  /**
+   * SUI-07, PROVISIONAL (cahier silent): the WhatsApp try of a notice. The provider drops the message `validSeconds` after the
+   * send; the SMS leaves `marginSeconds` later; the report is asked every `checkEverySeconds`; a call is given up after
+   * `timeoutMs`.
+   */
+  whatsapp: { validSeconds: 300, marginSeconds: 60, checkEverySeconds: 30, timeoutMs: 10_000 },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

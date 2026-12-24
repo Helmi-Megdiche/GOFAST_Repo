@@ -5118,6 +5118,8 @@
         "recurringRoundCreated": "Recurring round created",
         "recurringRoundUpdated": "Recurring round changed",
         "recurringRoundStopped": "Recurring round stopped",
+        "team_webhook_created": "Webhook added",
+        "team_webhook_deleted": "Webhook deleted",
         "driver_hours_updated": "Driver working hours changed",
         "staffFile_read": "HR file read",
         "staffFile_created": "HR file created",
@@ -5164,6 +5166,7 @@
         "equipment": "Equipment",
         "fleetExpense": "Expense",
         "recurringRound": "Recurring round",
+        "webhook": "Webhook",
         "staffFile": "HR file"
       },
       "fields": {
@@ -9517,7 +9520,106 @@
       "header": "Header",
       "base": "Base address",
       "create": "Creation example",
-      "read": "Read examples"
+      "read": "Read examples",
+      "webhookBody": "Example of a received message",
+      "verifyNode": "Check in Node.js",
+      "verifyPhp": "Check in PHP",
+      "webhookManage": "Webhook management examples"
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "intro": "A webhook is an address of your server that GOFAST calls each time the status of an order changes, its creation included. You do not have to ask for your orders one by one.",
+      "body": "GOFAST sends a POST request with this content. It holds no name, phone or address: read the order by its <code>order_id</code> to know more. <code>previous_status</code> is <code>null</code> for a new order.",
+      "headers": "Three headers come with each send: <code>webhook-id</code> (the same at every try of one message), <code>webhook-timestamp</code> (the time of this try, in seconds) and <code>webhook-signature</code>.",
+      "verifyTitle": "Check that a message comes from GOFAST",
+      "verify": "The signature is <code>v1,</code> followed by the HMAC-SHA256, in base64, of the text <code>id.timestamp.body</code>. The key of the calculation is the bytes written in base64 after <code>whsec_</code> in your secret.",
+      "ruleRaw": "Compute on the body exactly as received, before reading it as JSON.",
+      "ruleCompare": "Compare with a constant-time function, as in the examples.",
+      "ruleSeveral": "The header may hold several signatures separated by spaces: one is enough.",
+      "ruleTime": "Refuse a message whose time is more than 5 minutes away from yours.",
+      "standard": "This format follows the <link>Standard Webhooks</link> specification: its libraries verify our messages too.",
+      "answerTitle": "Answer",
+      "answer": "Answer with a 2xx status within 7 seconds. Save the message first, then answer. Do long work after.",
+      "once": "The same message may arrive twice. Keep the <code>webhook-id</code> values you have saved and ignore them.",
+      "retries": "Without a 2xx answer, GOFAST sends the message again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h then 24 h: 8 tries in all. Then the message is dropped. These waits are minimums. When your server fails, its messages are tried one at a time until one is received. So they can arrive later.",
+      "order": "The messages of one order arrive in order: the next one waits until the one before is received or dropped.",
+      "address": "The address is public, has a domain name, uses <code>https://</code> and has no port number. No redirect is followed. 5 webhooks at most per company, live and test together.",
+      "manageTitle": "Manage webhooks with a key",
+      "manage": "An administrator manages them in your space, or with one of their keys: <code>GET</code> and <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. The webhook takes the mode of the key, and a key only sees the webhooks of its mode. The secret is given at creation only.",
+      "try": "To try it: add a test webhook, then create an order with a test key. One message arrives at that webhook.",
+      "noAnswer": "“No answer” in the list can mean: no answer within 7 seconds, a name that is not found, a certificate that is not valid, or an address that leads to a private network."
+    }
+  },
+  "webhooks": {
+    "heading": "Webhooks",
+    "text": "Your software is told each time the status of an order changes. The documentation explains how.",
+    "add": "Add",
+    "addLabel": "Add a webhook",
+    "adminOnly": "A company administrator manages the webhooks.",
+    "loading": "Loading your webhooks…",
+    "error": {
+      "title": "We could not load your webhooks.",
+      "retry": "Try again"
+    },
+    "empty": "No webhooks yet.",
+    "columns": {
+      "url": "Address",
+      "mode": "Mode",
+      "event": "Event",
+      "lastSend": "Last send",
+      "actions": "Actions"
+    },
+    "events": {
+      "statusChanged": "Change of an order's status"
+    },
+    "lastSend": {
+      "never": "Nothing sent",
+      "ok": "Received (<status></status>)",
+      "failed": "Failed (<status></status>)",
+      "noAnswer": "No answer"
+    },
+    "delete": "Delete",
+    "deleteLabel": "Delete {url}",
+    "deleteDialog": {
+      "title": "Delete this webhook?",
+      "text": "Nothing more will be sent to this address, not even the messages still waiting. This cannot be undone.",
+      "confirm": "Yes, delete",
+      "keep": "No, keep"
+    },
+    "deleted": "Webhook deleted.",
+    "gone": "This webhook no longer exists. The list has been updated.",
+    "deleteFailed": "The deletion was not confirmed. Check the list, then try again.",
+    "lost": "No answer arrived: the webhook may have been added. Check the list. If it is there, its secret is lost: delete it, then add it again.",
+    "modeHints": {
+      "test": "Told about test orders only.",
+      "live": "Told about real orders."
+    },
+    "form": {
+      "title": "New webhook",
+      "url": "Address",
+      "urlHint": "The address of your site or software that will receive the messages. It starts with https://.",
+      "mode": "Mode",
+      "submit": "Add the webhook",
+      "cancel": "Cancel",
+      "errors": {
+        "required": "Enter the address.",
+        "https": "The address must start with https://.",
+        "invalid": "This address is not valid. Check that it is written in full.",
+        "urlNotAllowed": "This address is not accepted. Give a public https address, with a domain name and no port number, for example https://boutique.example/gofast.",
+        "alreadyExists": "This address is already in the list for this mode.",
+        "tooMany": "5 webhooks at most. Delete one before adding another.",
+        "unavailable": "This service is not available now. Try again later."
+      }
+    },
+    "secret": {
+      "title": "The secret of your new webhook",
+      "label": "Signing secret",
+      "copy": "Copy",
+      "copied": "Secret copied.",
+      "copyFailed": "Copying failed. Select the secret and copy it.",
+      "warning": "Copy it before you leave this page: it will never be shown again. Your software uses it to check that a message comes from GOFAST. Keep it on your server only.",
+      "done": "I have copied the secret",
+      "leave": "Leave this page? The secret will never be shown again."
     }
   },
   "clientApp": {

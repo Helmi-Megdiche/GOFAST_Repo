@@ -638,8 +638,14 @@ export const ROWS: Row[] = [
       write("createPartnerOrder"),
       read("listPartnerOrders"),
       read("getPartnerOrder"),
+      // XA4: the notifications of EX13, the signed webhooks, in the merchant space and on the partner routes.
+      read("listWebhooks"),
+      write("createWebhook"),
+      write("deleteWebhook"),
+      read("listPartnerWebhooks"),
+      write("createPartnerWebhook"),
+      write("deletePartnerWebhook"),
     ],
-    missing: { what: "notifications", blockedBy: "L2: signed webhooks of the partner API (XA4)" },
   },
   {
     id: "EX14",

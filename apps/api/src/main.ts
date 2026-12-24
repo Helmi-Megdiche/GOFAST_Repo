@@ -100,7 +100,12 @@ const reports = reportsOptions({ db });
 // INV5: the proof of a payment is scanned by clamd and stored like the failure photo.
 const payments = paymentsOptions({ db, proofs: { files, scanner } });
 // MER1: the contracts of the merchants (R104). MER5: the order import (PRO-02). MER6: the team and the pickup points.
-const merchants = merchantsOptions({ db, redis, imports: { redis, authSecret } });
+const merchants = merchantsOptions({
+  db,
+  redis,
+  imports: { redis, authSecret },
+  webhookSecretKey: config.webhookSecretKey,
+});
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
 // GH-230: the failure photo of a driver is scanned by clamd (#216) before it is stored.
 const drivers = driverOptions({

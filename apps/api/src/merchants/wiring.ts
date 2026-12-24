@@ -47,6 +47,9 @@ import { ApiKeyResolver } from "./partner/partner-keys.ts";
 import { PartnerOrdersController } from "./partner/partner-orders.controller.ts";
 import { PartnerOrdersRepo } from "./partner/partner-orders.repo.ts";
 import { PartnerOrdersService } from "./partner/partner-orders.service.ts";
+import { PartnerWebhooksController, WebhooksController } from "./webhooks/webhooks.controller.ts";
+import { WebhooksRepo } from "./webhooks/webhooks.repo.ts";
+import { WebhooksService } from "./webhooks/webhooks.service.ts";
 import { TeamController } from "./team.controller.ts";
 import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
@@ -63,6 +66,8 @@ export function merchantsOptions(deps: {
   /** The sessions of a removed member end here, and the invites of a company are counted here. */
   redis: Redis;
   now?: () => Date;
+  /** XA4: WEBHOOK_SECRET_KEY, which seals the secrets; without it no webhook is created (503). */
+  webhookSecretKey?: Buffer;
   /**
    * MER5: the import creates orders like createOrder, so it needs what they need; without it its two routes are not mounted, nor the
    * partner routes (PRO-07), which create orders too and count their keys in this Redis.
@@ -125,7 +130,10 @@ export function merchantsOptions(deps: {
       CompaniesController,
       MerchantHomeController,
       ApiKeysController,
-      ...(imports ? [OrderImportsController, PartnerOrdersController] : []),
+      WebhooksController,
+      ...(imports
+        ? [OrderImportsController, PartnerOrdersController, PartnerWebhooksController]
+        : []),
     ],
     providers: [
       {
@@ -188,6 +196,14 @@ export function merchantsOptions(deps: {
         useValue: new ApiKeysService({ port: new ApiKeysRepo(deps.db), now: deps.now }),
       },
       { provide: PartnerOrdersRepo, useValue: new PartnerOrdersRepo(deps.db) },
+      {
+        provide: WebhooksService,
+        useValue: new WebhooksService({
+          port: new WebhooksRepo(deps.db),
+          key: deps.webhookSecretKey,
+          now: deps.now,
+        }),
+      },
       ...(imports
         ? [
             { provide: OrderImportsService, useValue: imports.service },

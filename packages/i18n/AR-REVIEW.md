@@ -156,7 +156,32 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.samples.create` | مثال على الإنشاء | Exemple de création | [ ] |
 | `apiDocs.samples.header` | الترويسة | En-tête | [ ] |
 | `apiDocs.samples.read` | أمثلة على القراءة | Exemples de lecture | [ ] |
+| `apiDocs.samples.verifyNode` | التحقق بلغة Node.js | Vérification en Node.js | [ ] |
+| `apiDocs.samples.verifyPhp` | التحقق بلغة PHP | Vérification en PHP | [ ] |
+| `apiDocs.samples.webhookBody` | مثال على رسالة مستلمة | Exemple de message reçu | [ ] |
+| `apiDocs.samples.webhookManage` | أمثلة على إدارة webhooks | Exemples de gestion des webhooks | [ ] |
 | `apiDocs.title` | توثيق API | Documentation de l'API | [ ] |
+| `apiDocs.webhooks.address` | العنوان عمومي وله اسم نطاق، ويبدأ بـ <code>https://</code> ولا يحتوي على رقم منفذ. لا يتم اتباع أي إعادة توجيه. 5 webhooks كحد أقصى لكل مؤسسة، الحقيقية والتجريبية معًا. | L'adresse est publique, avec un nom de domaine, en <code>https://</code> et sans numéro de port. Aucune redirection n'est suivie. 5 webhooks au maximum par entreprise, réels et de test ensemble. | [ ] |
+| `apiDocs.webhooks.answer` | أجب برمز 2xx خلال 7 ثوانٍ. احفظ الرسالة أولًا، ثم أجب، وأنجز الأعمال الطويلة بعد ذلك. | Répondez avec un statut 2xx en moins de 7 secondes. Enregistrez d'abord le message, répondez, puis faites les travaux longs. | [ ] |
+| `apiDocs.webhooks.answerTitle` | الرد | Répondre | [ ] |
+| `apiDocs.webhooks.body` | يرسل GOFAST طلب POST بهذا المحتوى. لا يحتوي على اسم ولا هاتف ولا عنوان: اقرأ الطلب عبر <code>order_id</code> لمعرفة المزيد. قيمة <code>previous_status</code> هي <code>null</code> لطلب جديد. | GOFAST envoie une requête POST avec ce contenu. Il ne contient ni nom, ni téléphone, ni adresse : lisez la commande par son <code>order_id</code> pour en savoir plus. <code>previous_status</code> est <code>null</code> pour une nouvelle commande. | [ ] |
+| `apiDocs.webhooks.headers` | ترافق كل إرسال ثلاث ترويسات: <code>webhook-id</code> (نفسه في كل محاولة لنفس الرسالة) و<code>webhook-timestamp</code> (وقت هذه المحاولة بالثواني) و<code>webhook-signature</code>. | Trois en-têtes accompagnent chaque envoi : <code>webhook-id</code> (le même à chaque essai d'un message), <code>webhook-timestamp</code> (l'heure de cet essai, en secondes) et <code>webhook-signature</code>. | [ ] |
+| `apiDocs.webhooks.intro` | الـ webhook هو عنوان على خادمك يتصل به GOFAST كلما تغيّرت حالة طلب، وعند إنشائه أيضًا. لا تحتاج إلى السؤال عن طلباتك واحدًا واحدًا. | Un webhook est une adresse de votre serveur que GOFAST appelle à chaque changement de statut d'une commande, à sa création aussi. Vous n'avez pas à demander les commandes une par une. | [ ] |
+| `apiDocs.webhooks.manage` | يديرها أحد المسؤولين في فضائك، أو بأحد مفاتيحه: <code>GET</code> و<code>POST /v1/partner/webhooks</code>، و<code>DELETE /v1/partner/webhooks/'{id}'</code>. يأخذ الـ webhook وضع المفتاح، ولا يرى المفتاح إلا webhooks وضعه. لا يُعطى السرّ إلا عند الإنشاء. | Un administrateur les gère dans votre espace, ou avec une de ses clés : <code>GET</code> et <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. Le webhook prend le mode de la clé, et une clé ne voit que les webhooks de son mode. Le secret n'est donné qu'à la création. | [ ] |
+| `apiDocs.webhooks.manageTitle` | إدارة webhooks بمفتاح | Gérer les webhooks avec une clé | [ ] |
+| `apiDocs.webhooks.noAnswer` | قد تعني «لا يوجد رد» في القائمة: عدم الرد خلال 7 ثوانٍ، أو اسمًا غير موجود، أو شهادة غير صالحة، أو عنوانًا يؤدي إلى شبكة خاصة. | « Pas de réponse » dans la liste peut vouloir dire : aucune réponse en 7 secondes, un nom introuvable, un certificat non valide, ou une adresse qui mène à un réseau privé. | [ ] |
+| `apiDocs.webhooks.once` | قد تصل الرسالة نفسها مرتين. احتفظ بقيم <code>webhook-id</code> التي حفظتها وتجاهلها. | Un même message peut arriver deux fois. Gardez les <code>webhook-id</code> déjà enregistrés et ignorez-les. | [ ] |
+| `apiDocs.webhooks.order` | تصل رسائل الطلب الواحد بالترتيب: الرسالة التالية تنتظر استلام السابقة أو التخلي عنها. | Les messages d'une même commande arrivent dans l'ordre : le suivant attend que le précédent soit reçu ou abandonné. | [ ] |
+| `apiDocs.webhooks.retries` | إذا لم يصل رد 2xx، يعيد GOFAST الإرسال بعد دقيقة، ثم 5 دقائق، و30 دقيقة، وساعتين، و5 ساعات، و10 ساعات، ثم 24 ساعة: 8 محاولات في المجموع. بعدها يُترك الإرسال. هذه المهل هي الحد الأدنى. عندما يفشل خادمك، تُجرَّب رسائله واحدة تلو الأخرى إلى أن تُستلم إحداها. لذلك قد تصل متأخرة. | Sans réponse 2xx, GOFAST renvoie le message après 1 min, 5 min, 30 min, 2 h, 5 h, 10 h puis 24 h : 8 essais en tout. Ensuite le message est abandonné. Les délais sont des minimums. Quand votre serveur échoue, ses messages sont essayés un par un, jusqu'à ce que l'un soit reçu. Ils peuvent donc arriver plus tard. | [ ] |
+| `apiDocs.webhooks.ruleCompare` | قارن بدالة ذات زمن ثابت، كما في المثالين. | Comparez avec une fonction à temps constant, comme dans les exemples. | [ ] |
+| `apiDocs.webhooks.ruleRaw` | احسب على المحتوى كما استُلم، قبل قراءته كـ JSON. | Calculez sur le corps reçu tel quel, avant de le lire comme du JSON. | [ ] |
+| `apiDocs.webhooks.ruleSeveral` | قد تحتوي الترويسة على عدة توقيعات تفصلها مسافات: يكفي واحد منها. | L'en-tête peut contenir plusieurs signatures séparées par des espaces : une seule suffit. | [ ] |
+| `apiDocs.webhooks.ruleTime` | ارفض كل رسالة يختلف وقتها عن وقتك بأكثر من 5 دقائق. | Refusez un message dont l'heure diffère de plus de 5 minutes de la vôtre. | [ ] |
+| `apiDocs.webhooks.standard` | تتبع هذه الصيغة مواصفة <link>Standard Webhooks</link>: ومكتباتها تتحقق من رسائلنا أيضًا. | Ce format suit la spécification <link>Standard Webhooks</link> : ses bibliothèques vérifient aussi nos messages. | [ ] |
+| `apiDocs.webhooks.title` | Webhooks | Webhooks | [ ] |
+| `apiDocs.webhooks.try` | للتجربة: أضف webhook تجريبيًا، ثم أنشئ طلبًا بمفتاح تجريبي. تصل رسالة واحدة إلى هذا الـ webhook. | Pour essayer : ajoutez un webhook de test, puis créez une commande avec une clé de test. Un message arrive à ce webhook. | [ ] |
+| `apiDocs.webhooks.verify` | التوقيع هو <code>v1,</code> يليه HMAC-SHA256 بصيغة base64 للنص <code>id.timestamp.body</code>. مفتاح الحساب هو البايتات المكتوبة بصيغة base64 بعد <code>whsec_</code> في سرّك. | La signature est <code>v1,</code> suivi du HMAC-SHA256, en base64, du texte <code>id.timestamp.body</code>. La clé du calcul est la suite d'octets écrite en base64 après <code>whsec_</code> dans votre secret. | [ ] |
+| `apiDocs.webhooks.verifyTitle` | التأكد من أن الرسالة من GOFAST | Vérifier que le message vient de GOFAST | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
 | `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.invoiceReminder.dueToday.subject` | GOFAST: يحلّ أجل الفاتورة {number} اليوم | GOFAST : la facture {number} arrive à échéance aujourd'hui | [ ] |
@@ -754,6 +779,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
 | `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
+| `backoffice.audit.actions.team_webhook_created` | إضافة webhook | Webhook ajouté | [ ] |
+| `backoffice.audit.actions.team_webhook_deleted` | حذف webhook | Webhook supprimé | [ ] |
 | `backoffice.audit.actions.ticketTemplate_create` | إنشاء نموذج رد | Modèle de réponse créé | [ ] |
 | `backoffice.audit.actions.ticketTemplate_update` | تعديل نموذج رد | Modèle de réponse modifié | [ ] |
 | `backoffice.audit.actions.vehicleMaintenance_changed` | تعديل صيانة | Entretien modifié | [ ] |
@@ -822,6 +849,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.vehicle` | مركبة | Véhicule | [ ] |
 | `backoffice.audit.entities.vehicleMaintenance` | صيانة | Entretien | [ ] |
 | `backoffice.audit.entities.vehicleMileage` | قراءة العداد | Relevé kilométrique | [ ] |
+| `backoffice.audit.entities.webhook` | Webhook | Webhook | [ ] |
 | `backoffice.audit.entities.weekly_control` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
 | `backoffice.audit.entities.zone` | منطقة | Zone | [ ] |
 | `backoffice.audit.entry` | <field></field>: <value></value> | <field></field> : <value></value> | [ ] |
@@ -7586,6 +7614,58 @@ native-speaker review before release (CLAUDE.md).
 | `tracking.unavailable.title` | التتبع غير متاح مؤقتًا | Suivi momentanément indisponible | [ ] |
 | `tracking.yourParcel.text` | يعرض الرابط الذي وصلك برسالة نصية المبلغ المطلوب ورمز التسليم، ويتيح تغيير الموعد. | Le lien reçu par SMS affiche le montant à payer, le code de remise et permet de changer de créneau. | [ ] |
 | `tracking.yourParcel.title` | هل هذا طردك؟ | C'est votre colis ? | [ ] |
+| `webhooks.add` | إضافة | Ajouter | [ ] |
+| `webhooks.addLabel` | إضافة webhook | Ajouter un webhook | [ ] |
+| `webhooks.adminOnly` | يدير webhooks أحد مسؤولي المؤسسة. | Les webhooks sont gérés par un administrateur de l'entreprise. | [ ] |
+| `webhooks.columns.actions` | الإجراءات | Actions | [ ] |
+| `webhooks.columns.event` | الحدث | Événement | [ ] |
+| `webhooks.columns.lastSend` | آخر إرسال | Dernier envoi | [ ] |
+| `webhooks.columns.mode` | الوضع | Mode | [ ] |
+| `webhooks.columns.url` | العنوان | Adresse | [ ] |
+| `webhooks.delete` | حذف | Supprimer | [ ] |
+| `webhooks.deleteDialog.confirm` | نعم، احذف | Oui, supprimer | [ ] |
+| `webhooks.deleteDialog.keep` | لا، أبقِ | Non, garder | [ ] |
+| `webhooks.deleteDialog.text` | لن يُرسل أي شيء إلى هذا العنوان بعد الآن، حتى الرسائل المنتظرة. لا يمكن التراجع عن هذا الإجراء. | Plus rien ne sera envoyé à cette adresse, même les messages en attente. Cette action est définitive. | [ ] |
+| `webhooks.deleteDialog.title` | حذف هذا الـ webhook؟ | Supprimer ce webhook ? | [ ] |
+| `webhooks.deleteFailed` | لم يتأكد الحذف. تحقّق من القائمة ثم أعد المحاولة. | La suppression n'a pas été confirmée. Vérifiez la liste, puis réessayez. | [ ] |
+| `webhooks.deleteLabel` | حذف {url} | Supprimer {url} | [ ] |
+| `webhooks.deleted` | تم حذف الـ webhook. | Webhook supprimé. | [ ] |
+| `webhooks.empty` | لا يوجد أي webhook بعد. | Aucun webhook pour le moment. | [ ] |
+| `webhooks.error.retry` | أعد المحاولة | Réessayer | [ ] |
+| `webhooks.error.title` | تعذّر تحميل webhooks. | Impossible de charger vos webhooks. | [ ] |
+| `webhooks.events.statusChanged` | تغيّر حالة طلب | Changement de statut d'une commande | [ ] |
+| `webhooks.form.cancel` | إلغاء | Annuler | [ ] |
+| `webhooks.form.errors.alreadyExists` | هذا العنوان موجود في القائمة لهذا الوضع. | Cette adresse est déjà dans la liste pour ce mode. | [ ] |
+| `webhooks.form.errors.https` | يجب أن يبدأ العنوان بـ https://. | L'adresse doit commencer par https://. | [ ] |
+| `webhooks.form.errors.invalid` | هذا العنوان غير صالح. تأكد من كتابته كاملًا. | Cette adresse n'est pas valide. Vérifiez qu'elle est écrite en entier. | [ ] |
+| `webhooks.form.errors.required` | أدخل العنوان. | Indiquez l'adresse. | [ ] |
+| `webhooks.form.errors.tooMany` | 5 webhooks كحد أقصى. احذف أحدها قبل إضافة آخر. | 5 webhooks au maximum. Supprimez-en un avant d'en ajouter un autre. | [ ] |
+| `webhooks.form.errors.unavailable` | هذه الخدمة غير متوفرة حاليًا. أعد المحاولة لاحقًا. | Ce service n'est pas disponible pour le moment. Réessayez plus tard. | [ ] |
+| `webhooks.form.errors.urlNotAllowed` | هذا العنوان غير مقبول. أدخل عنوانًا عموميًا يستخدم https، باسم نطاق ودون رقم منفذ، مثلًا https://boutique.example/gofast. | Cette adresse n'est pas acceptée. Donnez une adresse publique en https, avec un nom de domaine et sans numéro de port, par exemple https://boutique.example/gofast. | [ ] |
+| `webhooks.form.mode` | الوضع | Mode | [ ] |
+| `webhooks.form.submit` | أضف الـ webhook | Ajouter le webhook | [ ] |
+| `webhooks.form.title` | webhook جديد | Nouveau webhook | [ ] |
+| `webhooks.form.url` | العنوان | Adresse | [ ] |
+| `webhooks.form.urlHint` | عنوان موقعك أو برنامجك الذي سيستقبل الرسائل. يبدأ بـ https://. | L'adresse de votre site ou de votre logiciel qui recevra les messages. Elle commence par https://. | [ ] |
+| `webhooks.gone` | لم يعد هذا الـ webhook موجودًا. تم تحديث القائمة. | Ce webhook n'existe plus. La liste a été mise à jour. | [ ] |
+| `webhooks.heading` | Webhooks | Webhooks | [ ] |
+| `webhooks.lastSend.failed` | فشل (<status></status>) | Échec (<status></status>) | [ ] |
+| `webhooks.lastSend.never` | لم يُرسل شيء | Aucun envoi | [ ] |
+| `webhooks.lastSend.noAnswer` | لا يوجد رد | Pas de réponse | [ ] |
+| `webhooks.lastSend.ok` | تم الاستلام (<status></status>) | Reçu (<status></status>) | [ ] |
+| `webhooks.loading` | جارٍ تحميل webhooks… | Chargement de vos webhooks… | [ ] |
+| `webhooks.lost` | لم يصل الرد: ربما أُضيف الـ webhook. تحقّق من القائمة. إذا كان موجودًا فقد ضاع سرّه: احذفه ثم أضفه من جديد. | La réponse n'est pas arrivée : le webhook a peut-être été ajouté. Vérifiez la liste. S'il y est, son secret est perdu : supprimez-le, puis ajoutez-le de nouveau. | [ ] |
+| `webhooks.modeHints.live` | يُعلَم بالطلبات الحقيقية. | Prévenu pour les vraies commandes. | [ ] |
+| `webhooks.modeHints.test` | يُعلَم بالطلبات التجريبية فقط. | Prévenu pour les commandes de test seulement. | [ ] |
+| `webhooks.secret.copied` | تم نسخ السرّ. | Secret copié. | [ ] |
+| `webhooks.secret.copy` | نسخ | Copier | [ ] |
+| `webhooks.secret.copyFailed` | تعذّر النسخ. حدّد السرّ وانسخه. | La copie a échoué. Sélectionnez le secret et copiez-le. | [ ] |
+| `webhooks.secret.done` | لقد نسخت السرّ | J'ai copié le secret | [ ] |
+| `webhooks.secret.label` | سرّ التوقيع | Secret de signature | [ ] |
+| `webhooks.secret.leave` | مغادرة هذه الصفحة؟ لن يُعرض السرّ مرة أخرى. | Quitter cette page ? Le secret ne sera plus jamais affiché. | [ ] |
+| `webhooks.secret.title` | سرّ الـ webhook الجديد | Le secret de votre nouveau webhook | [ ] |
+| `webhooks.secret.warning` | انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. يستعمله برنامجك للتأكد من أن الرسالة من GOFAST. احتفظ به على خادمك فقط. | Copiez-le avant de quitter cette page : il ne sera plus jamais affiché. Votre logiciel s'en sert pour vérifier que le message vient de GOFAST. Gardez-le sur votre serveur seulement. | [ ] |
+| `webhooks.text` | يتم إعلام برنامجك كلما تغيّرت حالة طلب. التوثيق يشرح الطريقة. | Votre logiciel est prévenu à chaque changement de statut d'une commande. La documentation explique comment. | [ ] |
 | `zones.addressLabel` | عنوانك | Votre adresse | [ ] |
 | `zones.addressPlaceholder` | نهج ابن خلدون | Rue Ibn Khaldoun | [ ] |
 | `zones.checking` | جارٍ التحقق… | Vérification… | [ ] |

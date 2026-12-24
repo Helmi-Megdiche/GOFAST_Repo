@@ -125,6 +125,8 @@ async function fakeApi(
       };
     }
     if (path === "/v1/me/test-orders") return { status: 200, body: state.orders };
+    // The webhooks have their own spec (merchant-webhooks-api).
+    if (method === "GET" && path === "/v1/me/webhooks") return { status: 200, body: [] };
     if (path === "/v1/me/api-keys") {
       if (method === "GET") return { status: 200, body: state.keys };
       const made = key({

@@ -1410,6 +1410,13 @@
    "prs": [552]
   },
   {
+   "id": "XA4",
+   "group": "merchants",
+   "title": "Signed notifications (webhooks) to a shop's own software when the status of an order changes, with retries",
+   "state": "done",
+   "prs": [559]
+  },
+  {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",
@@ -1429,6 +1436,13 @@
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
    "state": "done",
    "prs": [551]
+  },
+  {
+   "id": "XC6",
+   "group": "borest",
+   "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",
+   "state": "done",
+   "prs": [560]
   },
   {
    "id": "XC5",

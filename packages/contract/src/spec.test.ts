@@ -6045,8 +6045,23 @@ describe("GES-03 R302: the vehicles (screen A27)", () => {
 
 describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!;
-  const PARTNER = ["createPartnerOrder", "getPartnerOrder", "listPartnerOrders"];
-  const KEYS = ["createApiKey", "listApiKeys", "listTestOrders", "revokeApiKey"];
+  const PARTNER = [
+    "createPartnerOrder",
+    "createPartnerWebhook",
+    "deletePartnerWebhook",
+    "getPartnerOrder",
+    "listPartnerOrders",
+    "listPartnerWebhooks",
+  ];
+  const KEYS = [
+    "createApiKey",
+    "createWebhook",
+    "deleteWebhook",
+    "listApiKeys",
+    "listTestOrders",
+    "listWebhooks",
+    "revokeApiKey",
+  ];
 
   it("the API key opens the /v1/partner routes only, and they accept nothing else", () => {
     const withKey = operations.filter((o) =>
@@ -6080,6 +6095,27 @@ describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
     expect(listed.sort()).toEqual(
       ["created_at", "id", "last4", "last_used_at", "mode", "name", "revoked_at"].sort(),
     );
+  });
+});
+
+describe("XA4 PRO-07 EX13: webhooks", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+
+  it("only the creation answer holds the signing secret, and it is not replayed", () => {
+    expect(Object.keys(schemas.Webhook?.properties as Json).sort()).toEqual(
+      ["created_at", "events", "id", "last_delivery", "mode", "url"].sort(),
+    );
+    expect(Object.keys(schemas.WebhookCreated?.properties as Json)).toContain("secret");
+    for (const id of ["createWebhook", "createPartnerWebhook"])
+      expect(op(id).op["x-replay"], id).toBe("none");
+  });
+
+  it("an event holds no name, phone or address", () => {
+    const data = (schemas.WebhookEvent?.properties as Json).data as Json;
+    expect(Object.keys(data.properties as Json).sort()).toEqual(
+      ["order_id", "previous_status", "status", "test", "tracking_number"].sort(),
+    );
+    expect(data.additionalProperties).toBe(false);
   });
 });
 
