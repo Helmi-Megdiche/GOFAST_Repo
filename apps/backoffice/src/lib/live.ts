@@ -49,6 +49,7 @@ const KINDS: Record<StaffAlertKind, true> = {
   noDriverFound: true,
   claimAnswerLate: true,
   vehiclePaperEnding: true,
+  driverUnavailable: true,
 };
 export const ALERT_KINDS = Object.keys(KINDS) as readonly StaffAlertKind[];
 

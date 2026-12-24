@@ -2300,7 +2300,8 @@
           "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار",
           "noDriverFound": "الطلب <n></n>: لم يتم العثور على سائق",
           "claimAnswerLate": "الشكوى <n></n>: تم تجاوز مهلة الرد على العميل",
-          "vehiclePaperEnding": "إحدى وثائق مركبة على وشك الانتهاء"
+          "vehiclePaperEnding": "إحدى وثائق مركبة على وشك الانتهاء",
+          "driverUnavailable": "سائق يُعلن أنه غير متاح"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -3328,6 +3329,52 @@
             "courteous": "لطيف",
             "careful": "حريص",
             "late": "تأخير"
+          }
+        },
+        "planning": {
+          "title": "جدول العمل",
+          "loading": "جارٍ تحميل جدول العمل…",
+          "error": "تعذّر تحميل جدول العمل.",
+          "retry": "إعادة المحاولة",
+          "edit": "تعديل أوقات العمل",
+          "none": "لم تُسجَّل أي أوقات عمل.",
+          "off": "راحة",
+          "hours": "من <start></start> إلى <end></end>",
+          "noZone": "لم تُحدَّد أي منطقة",
+          "separator": "، ",
+          "coming": "الأيام الـ14 القادمة",
+          "comingNone": "لا يوجد غياب ولا جولة خلال الأيام الـ14 القادمة.",
+          "day": "{weekday} <date></date>",
+          "unavailable": "غير متاح",
+          "round": "جولة <name></name> على الساعة <time></time>، {count, plural, =0 {بلا توقفات} one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}}",
+          "form": {
+            "title": "تعديل أوقات العمل",
+            "hint": "هذه الأوقات لإعلام السائق، ولا تمنع إسناد مهمة إليه.",
+            "works": "يعمل",
+            "start": "البداية",
+            "end": "النهاية",
+            "zones": "المناطق",
+            "noProfileZone": "لا توجد أي منطقة في ملف هذا السائق: ستُحفظ الأوقات دون منطقة.",
+            "missing": "أدخل وقت البداية ووقت النهاية.",
+            "order": "يجب أن تكون النهاية بعد البداية.",
+            "notADriverZone": "إحدى هذه المناطق لم تعد ضمن ملف السائق. أزل علامة اختيارها.",
+            "save": "حفظ",
+            "saving": "جارٍ الحفظ…",
+            "cancel": "تراجع",
+            "errors": {
+              "form": "تم رفض بعض القيم. راجع أوقات العمل.",
+              "forbidden": "دورك لا يسمح بتعديل هذه الأوقات.",
+              "notFound": "لم يعد هذا السائق موجودًا.",
+              "busy": "الخادم مشغول: لم يُحفظ شيء. أعد المحاولة.",
+              "unavailable": "الخدمة لا تستجيب: لم يُحفظ شيء.",
+              "unsure": "انقطع الاتصال: قد لا تكون الأوقات قد حُفظت. أعد المحاولة، فلا خطر في ذلك."
+            },
+            "leave": {
+              "title": "المغادرة دون حفظ؟",
+              "text": "ستضيع التغييرات على أوقات العمل.",
+              "confirm": "مغادرة",
+              "keep": "متابعة التعديل"
+            }
           }
         }
       },
@@ -5058,7 +5105,8 @@
         "fleetExpense_removed": "حذف مصروف",
         "recurringRoundCreated": "إنشاء جولة متكررة",
         "recurringRoundUpdated": "تعديل جولة متكررة",
-        "recurringRoundStopped": "إيقاف جولة متكررة"
+        "recurringRoundStopped": "إيقاف جولة متكررة",
+        "driver_hours_updated": "تعديل أوقات عمل سائق"
       },
       "entities": {
         "account": "حساب",
@@ -5221,7 +5269,8 @@
         "payment_method_transfer": "تحويل",
         "payment_method_check": "شيك"
       },
-      "listSeparator": "، "
+      "listSeparator": "، ",
+      "shift": "{day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}}"
     },
     "invitation": {
       "title": "تفعيل حسابك",
@@ -6823,7 +6872,8 @@
         "weightPriceWaiting": "السعر بعد الوزن",
         "noDriverFound": "لم يتم العثور على سائق",
         "claimAnswerLate": "رد متأخر",
-        "vehiclePaperEnding": "وثيقة مركبة على وشك الانتهاء"
+        "vehiclePaperEnding": "وثيقة مركبة على وشك الانتهاء",
+        "driverUnavailable": "عدم توفر سائق"
       }
     },
     "documents": {

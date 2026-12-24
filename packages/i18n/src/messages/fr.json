@@ -2300,7 +2300,8 @@
           "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
           "noDriverFound": "Commande <n></n> : aucun livreur trouvé",
           "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé",
-          "vehiclePaperEnding": "Un document de véhicule arrive à échéance"
+          "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
+          "driverUnavailable": "Un livreur signale une indisponibilité"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -3328,6 +3329,52 @@
             "courteous": "Courtois",
             "careful": "Soigneux",
             "late": "Retard"
+          }
+        },
+        "planning": {
+          "title": "Planning",
+          "loading": "Chargement du planning…",
+          "error": "Impossible de charger le planning.",
+          "retry": "Réessayer",
+          "edit": "Modifier les horaires",
+          "none": "Aucun horaire renseigné.",
+          "off": "Repos",
+          "hours": "<start></start> à <end></end>",
+          "noZone": "Aucune zone précisée",
+          "separator": ", ",
+          "coming": "Les 14 prochains jours",
+          "comingNone": "Aucune indisponibilité ni tournée sur les 14 prochains jours.",
+          "day": "{weekday} <date></date>",
+          "unavailable": "Indisponible",
+          "round": "Tournée <name></name> à <time></time>, {count, plural, =0 {aucun arrêt} one {# arrêt} other {# arrêts}}",
+          "form": {
+            "title": "Modifier les horaires",
+            "hint": "Ces horaires informent le livreur. Ils n'empêchent pas de lui affecter une course.",
+            "works": "Travaille",
+            "start": "Début",
+            "end": "Fin",
+            "zones": "Zones",
+            "noProfileZone": "Ce livreur n'a aucune zone sur sa fiche : les horaires seront enregistrés sans zone.",
+            "missing": "Indiquez le début et la fin.",
+            "order": "La fin doit suivre le début.",
+            "notADriverZone": "Une de ces zones ne fait plus partie de la fiche du livreur. Décochez-la.",
+            "save": "Enregistrer",
+            "saving": "Enregistrement…",
+            "cancel": "Annuler",
+            "errors": {
+              "form": "Certaines valeurs sont refusées. Vérifiez les horaires.",
+              "forbidden": "Votre rôle ne permet pas de modifier ces horaires.",
+              "notFound": "Ce livreur n'existe plus.",
+              "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
+              "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
+              "unsure": "La connexion a été coupée : les horaires ne sont peut-être pas enregistrés. Réessayez, c'est sans risque."
+            },
+            "leave": {
+              "title": "Quitter sans enregistrer ?",
+              "text": "Les changements des horaires seront perdus.",
+              "confirm": "Quitter",
+              "keep": "Continuer"
+            }
           }
         }
       },
@@ -5058,7 +5105,8 @@
         "fleetExpense_removed": "Dépense retirée",
         "recurringRoundCreated": "Tournée récurrente créée",
         "recurringRoundUpdated": "Tournée récurrente modifiée",
-        "recurringRoundStopped": "Tournée récurrente arrêtée"
+        "recurringRoundStopped": "Tournée récurrente arrêtée",
+        "driver_hours_updated": "Horaires d'un livreur modifiés"
       },
       "entities": {
         "account": "Compte",
@@ -5221,7 +5269,8 @@
         "payment_method_transfer": "Virement",
         "payment_method_check": "Chèque"
       },
-      "listSeparator": ", "
+      "listSeparator": ", ",
+      "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}"
     },
     "invitation": {
       "title": "Activer votre compte",
@@ -6823,7 +6872,8 @@
         "weightPriceWaiting": "Prix après pesée",
         "noDriverFound": "Aucun livreur trouvé",
         "claimAnswerLate": "Réponse en retard",
-        "vehiclePaperEnding": "Document de véhicule à échéance"
+        "vehiclePaperEnding": "Document de véhicule à échéance",
+        "driverUnavailable": "Indisponibilité d'un livreur"
       }
     },
     "documents": {

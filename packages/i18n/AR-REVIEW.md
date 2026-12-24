@@ -489,6 +489,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.claimAnswerLate` | رد متأخر | Réponse en retard | [ ] |
 | `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
 | `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
+| `backoffice.alerts.kinds.driverUnavailable` | عدم توفر سائق | Indisponibilité d'un livreur | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
 | `backoffice.alerts.kinds.noDriverFound` | لم يتم العثور على سائق | Aucun livreur trouvé | [ ] |
 | `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
@@ -567,6 +568,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
+| `backoffice.audit.actions.driver_hours_updated` | تعديل أوقات عمل سائق | Horaires d'un livreur modifiés | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
 | `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
@@ -832,6 +834,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.retry_fee_millimes` | رسوم محاولة توصيل جديدة | Frais d'un nouvel essai de livraison | [ ] |
 | `backoffice.audit.settings.return_fee_millimes` | رسوم الإرجاع إلى المرسل، لكل طرد | Frais de retour à l'expéditeur, par colis | [ ] |
 | `backoffice.audit.settings.travel_fee_millimes` | رسوم التنقل، تعذّر الاستلام | Frais de déplacement, collecte impossible | [ ] |
+| `backoffice.audit.shift` | {day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}} | {day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}} | [ ] |
 | `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
 | `backoffice.audit.system` | النظام | Système | [ ] |
 | `backoffice.audit.title` | سجل التدقيق | Journal d'audit | [ ] |
@@ -2015,6 +2018,44 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.notFound.title` | السائق غير موجود | Livreur introuvable | [ ] |
 | `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
 | `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.detail.planning.coming` | الأيام الـ14 القادمة | Les 14 prochains jours | [ ] |
+| `backoffice.drivers.detail.planning.comingNone` | لا يوجد غياب ولا جولة خلال الأيام الـ14 القادمة. | Aucune indisponibilité ni tournée sur les 14 prochains jours. | [ ] |
+| `backoffice.drivers.detail.planning.day` | {weekday} <date></date> | {weekday} <date></date> | [ ] |
+| `backoffice.drivers.detail.planning.edit` | تعديل أوقات العمل | Modifier les horaires | [ ] |
+| `backoffice.drivers.detail.planning.error` | تعذّر تحميل جدول العمل. | Impossible de charger le planning. | [ ] |
+| `backoffice.drivers.detail.planning.form.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.detail.planning.form.end` | النهاية | Fin | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.forbidden` | دورك لا يسمح بتعديل هذه الأوقات. | Votre rôle ne permet pas de modifier ces horaires. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.form` | تم رفض بعض القيم. راجع أوقات العمل. | Certaines valeurs sont refusées. Vérifiez les horaires. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
+| `backoffice.drivers.detail.planning.form.errors.unsure` | انقطع الاتصال: قد لا تكون الأوقات قد حُفظت. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : les horaires ne sont peut-être pas enregistrés. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.planning.form.hint` | هذه الأوقات لإعلام السائق، ولا تمنع إسناد مهمة إليه. | Ces horaires informent le livreur. Ils n'empêchent pas de lui affecter une course. | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.confirm` | مغادرة | Quitter | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.keep` | متابعة التعديل | Continuer | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.text` | ستضيع التغييرات على أوقات العمل. | Les changements des horaires seront perdus. | [ ] |
+| `backoffice.drivers.detail.planning.form.leave.title` | المغادرة دون حفظ؟ | Quitter sans enregistrer ? | [ ] |
+| `backoffice.drivers.detail.planning.form.missing` | أدخل وقت البداية ووقت النهاية. | Indiquez le début et la fin. | [ ] |
+| `backoffice.drivers.detail.planning.form.noProfileZone` | لا توجد أي منطقة في ملف هذا السائق: ستُحفظ الأوقات دون منطقة. | Ce livreur n'a aucune zone sur sa fiche : les horaires seront enregistrés sans zone. | [ ] |
+| `backoffice.drivers.detail.planning.form.notADriverZone` | إحدى هذه المناطق لم تعد ضمن ملف السائق. أزل علامة اختيارها. | Une de ces zones ne fait plus partie de la fiche du livreur. Décochez-la. | [ ] |
+| `backoffice.drivers.detail.planning.form.order` | يجب أن تكون النهاية بعد البداية. | La fin doit suivre le début. | [ ] |
+| `backoffice.drivers.detail.planning.form.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.drivers.detail.planning.form.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.drivers.detail.planning.form.start` | البداية | Début | [ ] |
+| `backoffice.drivers.detail.planning.form.title` | تعديل أوقات العمل | Modifier les horaires | [ ] |
+| `backoffice.drivers.detail.planning.form.works` | يعمل | Travaille | [ ] |
+| `backoffice.drivers.detail.planning.form.zones` | المناطق | Zones | [ ] |
+| `backoffice.drivers.detail.planning.hours` | من <start></start> إلى <end></end> | <start></start> à <end></end> | [ ] |
+| `backoffice.drivers.detail.planning.loading` | جارٍ تحميل جدول العمل… | Chargement du planning… | [ ] |
+| `backoffice.drivers.detail.planning.noZone` | لم تُحدَّد أي منطقة | Aucune zone précisée | [ ] |
+| `backoffice.drivers.detail.planning.none` | لم تُسجَّل أي أوقات عمل. | Aucun horaire renseigné. | [ ] |
+| `backoffice.drivers.detail.planning.off` | راحة | Repos | [ ] |
+| `backoffice.drivers.detail.planning.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.planning.round` | جولة <name></name> على الساعة <time></time>، {count, plural, =0 {بلا توقفات} one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | Tournée <name></name> à <time></time>, {count, plural, =0 {aucun arrêt} one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.drivers.detail.planning.separator` | ،  | ,  | [ ] |
+| `backoffice.drivers.detail.planning.title` | جدول العمل | Planning | [ ] |
+| `backoffice.drivers.detail.planning.unavailable` | غير متاح | Indisponible | [ ] |
 | `backoffice.drivers.detail.plateMissing` | رقم التسجيل يجب إكماله | immatriculation à compléter | [ ] |
 | `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
 | `backoffice.drivers.detail.ratings.by.customer` | العميل | Client | [ ] |
@@ -4397,6 +4438,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.claimAnswerLate` | الشكوى <n></n>: تم تجاوز مهلة الرد على العميل | Réclamation <n></n> : délai de réponse au client dépassé | [ ] |
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
+| `backoffice.shell.alerts.kind.driverUnavailable` | سائق يُعلن أنه غير متاح | Un livreur signale une indisponibilité | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |

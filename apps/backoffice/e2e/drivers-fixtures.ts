@@ -228,6 +228,39 @@ const page = (items: unknown[], extra: Partial<Page> = {}): Reply => ({
   body: { items, next_cursor: null, ...extra } as Page,
 });
 
+type Planning = components["schemas"]["DriverPlanningForStaff"];
+type Shift = components["schemas"]["WeeklyShift"];
+
+export const SHIFTS: Shift[] = [1, 2, 3, 4, 6].map((weekday) => ({
+  weekday,
+  start_time: weekday === 6 ? "09:00" : "08:00",
+  end_time: weekday === 6 ? "13:00" : "17:00",
+  zone_ids: weekday === 6 ? [] : weekday === 1 ? [Z_LAC, Z_OLD] : [Z_LAC],
+}));
+
+/** The 14 days from TODAY (a Tuesday): one the driver cannot work, one with a round, the rest as the week says. */
+export const planningOf = (driver_id: string, shifts: Shift[] = SHIFTS): Planning => ({
+  driver_id,
+  shifts,
+  days: Array.from({ length: 14 }, (_, i) => ({
+    day: new Date(Date.parse(`${TODAY}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
+    state: i === 2 ? ("unavailable" as const) : ("working" as const),
+    shift: null,
+    unavailable: i === 2,
+    rounds:
+      i === 0
+        ? [
+            {
+              id: "4a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a01",
+              name: "Lac matin",
+              start_at: "2026-12-15T07:30:00Z",
+              stop_count: 6,
+            },
+          ]
+        : [],
+  })),
+});
+
 /**
  * A stateful fake of the drivers routes. `patch` and `revoke` can be a list of replies given in turn (the last one repeats), so a test
  * can answer busy once and then succeed. PATCH applies to the profile when it answers 200.
@@ -249,6 +282,10 @@ export function driversFake(
     cash?: Reply[];
     /** GET /v1/drivers/{id}/ratings: replies given in turn (the last one repeats); default is RATINGS. */
     ratings?: Reply[];
+    /** GET /v1/drivers/{id}/planning: replies given in turn (the last one repeats); default is `planningOf` with the saved hours. */
+    planning?: Reply[];
+    /** PUT /v1/drivers/{id}/weekly-hours: replies given in turn (the last one repeats); default saves. */
+    hours?: Reply[];
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
@@ -258,12 +295,16 @@ export function driversFake(
     revokes: [] as string[],
     creates: [] as unknown[],
     registrations: [] as unknown[],
+    hours: [] as unknown[],
+    shifts: SHIFTS,
     drivers,
     devices,
   };
   let performanceN = 0;
   let cashN = 0;
   let ratingsN = 0;
+  let planningN = 0;
+  let hoursN = 0;
   let createN = 0;
   let registerN = 0;
   let patchN = 0;
@@ -294,6 +335,21 @@ export function driversFake(
         : page(state.drivers, {
             renewals_total: state.drivers.reduce((n, d) => n + d.renewals.length, 0),
           });
+    const planning = /^\/v1\/drivers\/([^/]+)\/(planning|weekly-hours)$/.exec(call.path);
+    if (planning && planning[2] === "planning" && call.method === "GET")
+      return (
+        options.planning?.[Math.min(planningN++, options.planning.length - 1)] ?? {
+          status: 200,
+          body: planningOf(planning[1]!, state.shifts),
+        }
+      );
+    if (planning && planning[2] === "weekly-hours" && call.method === "PUT") {
+      state.hours.push(call.body);
+      const reply = options.hours?.[Math.min(hoursN++, options.hours.length - 1)];
+      if (reply) return reply;
+      state.shifts = (call.body as { shifts: Shift[] }).shifts;
+      return { status: 200, body: planningOf(planning[1]!, state.shifts) };
+    }
     const own = /^\/v1\/drivers\/([^/]+)\/(performance|cash|ratings)$/.exec(call.path);
     if (own && call.method === "GET") {
       const id = own[1]!;
