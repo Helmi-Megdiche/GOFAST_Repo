@@ -358,7 +358,7 @@ const EXPECTED: Record<string, Expect> = {
   // Nothing for the read-only login (names of recipients).
   "core.order_imports": { app: ["SELECT"], ro: "none", rls: true },
   "core.order_import_lines": { app: ["SELECT"], ro: "none", rls: true },
-  // XA3 (0151, PRO-07): the API keys (hashes): definers of fastgo_account_writer only, no right for any login. The test orders: the
+  // XA3 (0152, PRO-07): the API keys (hashes): definers of fastgo_account_writer only, no right for any login. The test orders: the
   // company's own under RLS, written by `record_test_order`.
   "core.api_keys": { app: [], ro: "none", rls: true },
   "core.partner_test_orders": { app: ["SELECT"], ro: "none", rls: true },
@@ -430,7 +430,7 @@ const WORKER: Record<string, Rights> = {
   "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
   "core.status_events": { t: ["SELECT"], c: { UPDATE: ["location"] } },
   "core.outbox": { t: ["SELECT"], c: { UPDATE: ["attempts", "payload", "processed_at"] } },
-  // XA3 (0151): the purge of the test orders older than 30 days: it reads the id and the time, and deletes.
+  // XA3 (0152): the purge of the test orders older than 30 days: it reads the id and the time, and deletes.
   "core.partner_test_orders": { t: ["DELETE"], c: { SELECT: ["created_at", "id"] } },
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.
   "core.orders": { c: { SELECT: ["id", "idempotency_scope"], UPDATE: ["idempotency_scope"] } },
@@ -629,13 +629,13 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
       UPDATE: ["removed_at", "role"],
     },
   },
-  // XA3 (0151, PRO-07): the API keys (never deleted) and the test orders (the oldest above the cap are).
+  // XA3 (0152, PRO-07): the API keys (never deleted) and the test orders (the oldest above the cap are).
   "core.api_keys": { t: ["INSERT", "SELECT"], c: { UPDATE: ["last_used_at", "revoked_at"] } },
   "core.partner_test_orders": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.accounts": {
     c: {
       SELECT: [
-        "closed_at", // 0151: since when a key of a closed account is revoked
+        "closed_at", // 0152: since when a key of a closed account is revoked
         "email",
         "email_verified_at", // 0103 (#213): release_unproved_email and set_verified_email
         "full_name",

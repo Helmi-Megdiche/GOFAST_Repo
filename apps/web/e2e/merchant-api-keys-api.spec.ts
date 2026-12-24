@@ -1,4 +1,4 @@
-import { type Page, type Route } from "@playwright/test";
+import { type Dialog, type Page, type Route } from "@playwright/test";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { LOCALES, VIEWPORTS, axe, checkPage, noOverflow } from "./helpers";
@@ -270,6 +270,22 @@ test("PRO-07: going back while the key is shown asks first; a refused language l
   await main(page).getByRole("link", { name: "Retour aux clés" }).click();
   await createKey(page, "Nouveau site");
   await expect(secretField(page)).toHaveValue(SECRET);
+
+  // the skip link stays on the page, there and back: no question (an unexpected one would be dismissed, and counted)
+  const wrong: string[] = [];
+  const unexpected = (box: Dialog) => {
+    wrong.push(box.message());
+    void box.dismiss();
+  };
+  page.on("dialog", unexpected);
+  await page.locator('a[href="#main"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+  await page.evaluate(() => window.history.back());
+  await expect(page).toHaveURL(/\/pro\/api$/);
+  await expect(secretField(page)).toHaveValue(SECRET);
+  expect(wrong).toEqual([]);
+  page.off("dialog", unexpected);
 
   const asked: string[] = [];
   for (let i = 1; i <= 2; i += 1) {

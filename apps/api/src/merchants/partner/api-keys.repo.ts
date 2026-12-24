@@ -10,7 +10,7 @@ import type { KeyHolder, PartnerKeyPort } from "./partner-keys.ts";
 
 type Raw = Record<string, unknown>;
 
-/** What 0151 raises: the limit of working keys (422), P0002 and 42501. */
+/** What 0152 raises: the limit of working keys (422), P0002 and 42501. */
 const keyErrorOf = (error: unknown): ApiError | undefined =>
   pgCode(error) === "55000" && pgHint(error) === "tooManyKeys"
     ? new ApiError("RULE_REFUSED", [{ name: "name", reason: "tooManyKeys" }])

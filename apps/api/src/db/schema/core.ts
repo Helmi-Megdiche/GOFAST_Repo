@@ -979,7 +979,7 @@ export const deliveryRatings = core.table("delivery_ratings", {
   ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
 });
 
-/** XA3 (0151): the API keys of a company. No right for the app login: definers only, never read with this view. */
+/** XA3 (0152): the API keys of a company. No right for the app login: definers only, never read with this view. */
 export const apiKeys = core.table("api_keys", {
   id: uuid("id").primaryKey().defaultRandom(),
   companyId: uuid("company_id")
@@ -997,7 +997,7 @@ export const apiKeys = core.table("api_keys", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
 
-/** XA3 (0151): what a test key made. No order: nothing of delivery or money reads it. */
+/** XA3 (0152): what a test key made. No order: nothing of delivery or money reads it. */
 export const partnerTestOrders = core.table("partner_test_orders", {
   id: uuid("id").primaryKey(),
   companyId: uuid("company_id")

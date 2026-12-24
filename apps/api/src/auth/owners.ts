@@ -494,7 +494,7 @@ const DOCUMENTS = new Set([
 ]);
 
 /**
- * XA3 (PRO-07, EX13): the API keys and the partner orders. The check is the database: the definers of 0151 (the company of the session or
+ * XA3 (PRO-07, EX13): the API keys and the partner orders. The check is the database: the definers of 0152 (the company of the session or
  * of the key) and the RLS of the orders and of the test orders, which answer "not found" for another company.
  */
 const PARTNER = new Set([

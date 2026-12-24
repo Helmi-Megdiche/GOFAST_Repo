@@ -41,16 +41,23 @@ export function ApiKeySecret({ created, onDone }: { created: CreatedApiKey; onDo
     return () => window.removeEventListener("click", ask, true);
   }, [t]);
 
-  // Going back changes page inside the app with no unload and no click. A second history entry of this same page takes the first
-  // step back, so the question comes while the key is still shown.
+  // Going back changes page inside the app with no unload and no click. A second history entry of this same page, marked, takes the
+  // first step back, so the question comes while the key is still shown. It stays after "Done": one step back then does nothing.
   const guarded = useRef(false);
   useEffect(() => {
-    const guard = () => window.history.pushState(window.history.state, "", window.location.href);
+    const guard = () =>
+      window.history.pushState(
+        { ...window.history.state, keyShown: true },
+        "",
+        window.location.href,
+      );
     if (!guarded.current) {
       guarded.current = true;
       guard();
     }
-    const ask = () => {
+    const ask = (event: PopStateEvent) => {
+      // A link inside the page (the skip link) and the way back from it fire this too, and leave nothing.
+      if (window.location.hash !== "" || event.state?.keyShown) return;
       if (window.confirm(t("leave"))) {
         window.removeEventListener("popstate", ask);
         window.history.back();

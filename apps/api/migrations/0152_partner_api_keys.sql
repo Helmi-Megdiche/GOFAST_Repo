@@ -1,4 +1,4 @@
--- XA3 (PRO-07, EX13; number provisional): the API keys of a merchant company and the test environment of /v1/partner/orders.
+-- XA3 (PRO-07, EX13): the API keys of a merchant company and the test environment of /v1/partner/orders.
 --
 -- * `core.api_keys`: only the SHA-256 of a key and its last 4 characters are stored. The app login has no right on the table at all: it goes through
 --   the definers below, owned by fastgo_account_writer (it already writes the team, 0076). No new role to create on the servers.
