@@ -1,6 +1,6 @@
 import { usesApi } from "@/lib/api/domains";
 import { addressBookPort, pricingPort, profilePort } from "@/lib/data";
-import type { Session } from "@/lib/data/session";
+import { sessionOwner, type Session } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
 import {
   isDraftLocked,
@@ -25,13 +25,14 @@ const noAddress = ({ sender: { address } }: OrderDraft) =>
 /**
  * APP-02: fills the empty sender fields from the account and its first saved address, so a customer
  * with a pinned one starts at "Où va-t-il ?" (AC05). Every read may fail: the form is then filled by
- * hand. An answer after the budget is dropped.
+ * hand. An answer after the budget is dropped, and one that lands after this person signed out: the
+ * phone may already be somebody else's.
  */
 export async function prepareSender(session: Session): Promise<void> {
   if (!mayWriteDraft()) return;
   let late = false;
   const write = (change: (draft: OrderDraft) => OrderDraft) => {
-    if (!late && mayWriteDraft()) updateDraft(change);
+    if (!late && sessionOwner() === session.userId && mayWriteDraft()) updateDraft(change);
   };
 
   write((draft) => {

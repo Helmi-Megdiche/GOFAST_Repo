@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "@/lib/data/session";
+import { setSession, type Session } from "@/lib/data/session";
 import { loadDraft, updateDraft } from "@/lib/order/draft";
 import { PREPARE_BUDGET_MS, prepareSender } from "./prepare-sender";
 
@@ -10,11 +10,13 @@ vi.mock("@/lib/data", () => ({
   pricingPort: () => ({ checkZone: port.checkZone }),
 }));
 
-const session = { accountId: "a1", userId: "a1" } as Session;
+const session = { accountId: "a1", userId: "a1", kind: "customer" } as Session;
 const saved = { text: "Avenue Habib Bourguiba", landmark: "2e étage", pin: { x: 10.18, y: 36.8 } };
 
 beforeEach(() => {
+  vi.clearAllMocks();
   localStorage.clear();
+  setSession(session);
   port.get.mockResolvedValue({ name: "Amel B.", phone: "+21650000000" });
   port.list.mockResolvedValue({ addresses: [saved], recipients: [] });
   port.checkZone.mockResolvedValue({ status: "in-zone", zone: "z1", services: ["standard"] });
@@ -55,6 +57,24 @@ describe("APP-02 the sender filled from the account", () => {
     expect(port.get).not.toHaveBeenCalled();
     expect(loadDraft()!.sender.slot).toBeNull();
   });
+
+  it.each(["get", "list"] as const)(
+    "APP-02 an answer (%s) after the person signed out writes nothing, even for the next one",
+    async (slow) => {
+      let answer = () => {};
+      const held = new Promise<void>((done) => (answer = done));
+      const value = await port[slow]();
+      port[slow].mockClear();
+      port[slow].mockImplementation(() => held.then(() => value));
+      const run = prepareSender(session);
+      await vi.waitFor(() => expect(port[slow]).toHaveBeenCalledTimes(1));
+      localStorage.clear();
+      setSession({ ...session, accountId: "b2", userId: "b2" });
+      answer();
+      await run;
+      expect(loadDraft()).toBeNull();
+    },
+  );
 
   it("APP-02 failed reads leave the form to fill by hand", async () => {
     port.get.mockRejectedValue(new Error("offline"));

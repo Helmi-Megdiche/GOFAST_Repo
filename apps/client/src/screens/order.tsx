@@ -21,6 +21,7 @@ import { SCREEN, ScreenHeader } from "~/components/screen-header";
 import { Splash } from "~/components/splash";
 import { setBackStep } from "~/lib/back";
 import { contactPicker } from "~/lib/contacts";
+import { takeWaitingDestination } from "~/lib/destination";
 import { prepareSender } from "~/lib/prepare-sender";
 
 /** Ordering needs a signed-in person; the website's steps below are told they are in the app. */
@@ -45,7 +46,7 @@ export function OrderIndex() {
   useEffect(() => {
     if (!session) return;
     let gone = false;
-    void prepareSender(session).finally(() => {
+    void Promise.all([prepareSender(session), takeWaitingDestination()]).finally(() => {
       if (!gone) setReady(true);
     });
     return () => {

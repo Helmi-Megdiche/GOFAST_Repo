@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Button, Card, cn, Icon, Logo, Ltr } from "@fastgo/ui";
 import { OrderStatusBadge } from "@/components/account/order-status";
-import { canDrawMap } from "@/components/map/street-map-base";
 import { DateTime } from "@/components/money";
 import { AddressCombobox } from "@/components/order/address-combobox";
 import { Link } from "@/i18n/navigation";
@@ -14,9 +13,9 @@ import type { Session } from "@/lib/data/session";
 import type { OrderStatus } from "@/lib/data/states";
 import { useSession } from "@/lib/data/use-session";
 import { emptyDraft, loadDraft, updateDraft } from "@/lib/order/draft";
-import { withDelegation, withSuggestion } from "@/lib/order/funnel";
 import { seedFromSavedRecipient } from "@/lib/order/saved";
 import { Heading } from "~/components/heading";
+import { forgetDestination, writeDestination } from "~/lib/destination";
 import { frequentRecipients } from "~/lib/frequent";
 import { mayWriteDraft, prepareSender } from "~/lib/prepare-sender";
 import { useStatusBarOnNavy } from "~/lib/status-bar";
@@ -105,6 +104,7 @@ function SendCard({
   const [picked, setPicked] = useState<AddressSuggestion | null>(null);
   const [busy, setBusy] = useState(false);
   const [draft] = useState(() => loadDraft());
+  useEffect(forgetDestination, []);
 
   const from = draft?.sender.address;
   const label = from && (from.text || (from.pin ? words("order.address.pinText") : ""));
@@ -129,23 +129,8 @@ function SendCard({
     const typed = text.trim();
     if (busy) return;
     setBusy(true);
-    if (typed !== "" && mayWriteDraft()) {
-      const suggestion = picked?.text === text ? picked : null;
-      const map = suggestion ? await canDrawMap() : false;
-      updateDraft((current) => {
-        // A picked place always counts: two towns can have the same street name.
-        if (!suggestion && typed === current.recipient.address.text) return current;
-        // Another address is another recipient: nothing of the one before may go there.
-        const { recipient } = emptyDraft();
-        const address = recipient.address;
-        const next = suggestion
-          ? map
-            ? withSuggestion(address, suggestion.text, suggestion.pin)
-            : withDelegation({ ...address, text: suggestion.text }, suggestion.zoneId ?? "")
-          : withDelegation({ ...address, text: typed }, "");
-        return { ...current, recipient: { ...recipient, address: next } };
-      });
-    }
+    if (typed !== "")
+      await writeDestination({ text: typed, picked: picked?.text === text ? picked : null });
     void navigate(`/${locale}/commander`);
   }
 
