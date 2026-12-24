@@ -77,7 +77,7 @@ apps/web/
 - The mock "server" keeps its tables in localStorage on this device (`lib/data/mock-db.ts`):
   `fg.mock.accounts`, `fg.mock.codes` (no code is stored: the n-th code sent is a fixture),
   `fg.mock.orders`, `fg.mock.idempotency`, and since ESP-00 the order model: `fg.mock.accountOrders`,
-  `parcels`, `missions`, `statusEvents`, `deliveryCodes`, `recipientLinks`, `outbox`, since ESP-02 `addresses` and `recipients` (the address book, scoped by `accountId`), since ESP-05/06 `invoices`, `invoiceLines`, `creditNotes` (readers only: no writer of an issued invoice, R602), `tickets`, `ticketMessages`, `ticketKeys` (seed `fg.mock.seed.billing`), since MER6 `team` and `pickupPoints` (saved rows over the account holder and the fixtures; a removed member or an archived point is kept), plus `fg.mock.seed`
+  `parcels`, `missions`, `statusEvents`, `deliveryCodes`, `recipientLinks`, `outbox`, since ESP-02 `addresses` and `recipients` (the address book, scoped by `accountId`), since ESP-05/06 `invoices`, `invoiceLines`, `creditNotes` (readers only: no writer of an issued invoice, R602), `tickets`, `ticketMessages`, `ticketKeys` (seed `fg.mock.seed.billing`), since MER6 `team` and `pickupPoints` (saved rows over the account holder and the fixtures; a removed member or an archived point is kept), since PRO-07 `apiKeys` and `webhooks` (never a key or a signing secret), plus `fg.mock.seed`
   ("orders-v1": the fixture orders are built once through `transition`) and `fg.mock.failNext:<op>`.
   The session is `fg.mock.session` (account id, user id, role, kind, contract,
   verified flag, masked phone only); sign-out never touches the `fg.mock.*` tables. The draft is `fg.order.draft.v1`. Nothing else.

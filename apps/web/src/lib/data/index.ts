@@ -12,6 +12,7 @@ import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
 import { createApiMerchant } from "../api/team";
 import { createApiApiKeys } from "../api/api-keys";
+import { createApiWebhooks } from "../api/webhooks";
 import { createApiMoney } from "../api/merchant-money";
 import { createApiImport, IMPORT_TIMEOUT_MS } from "../api/order-import";
 import { ServerError } from "../api/errors";
@@ -24,6 +25,7 @@ import { createApiDriverApplication, driverClient } from "../api/driver-applicat
 import {
   createMockAddressBook,
   createMockApiKeys,
+  createMockWebhooks,
   createMockClaims,
   createMockAuth,
   createMockContact,
@@ -40,6 +42,7 @@ import {
 import type {
   AddressBookPort,
   ApiKeysPort,
+  WebhooksPort,
   AuthPort,
   ClaimsPort,
   ContactPort,
@@ -173,6 +176,16 @@ export function apiKeysPort(
   return usesApi("account", flag)
     ? createApiApiKeys(createApiClient({ locale }))
     : createMockApiKeys();
+}
+
+/** PRO-07 (P08): the webhooks. Under `account`; the api adapter holds nothing. */
+export function webhooksPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): WebhooksPort {
+  return usesApi("account", flag)
+    ? createApiWebhooks(createApiClient({ locale }))
+    : createMockWebhooks();
 }
 
 /** MER7: the money and figures of the merchant space. Under `account`; the api adapter holds no rows. */
