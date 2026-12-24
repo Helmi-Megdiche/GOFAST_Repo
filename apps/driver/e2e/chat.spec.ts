@@ -131,8 +131,12 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("link", { name: new RegExp(t.open) })).toContainText(badge(2));
       await page.goto(`/${locale.code}/missions/mis-2/messages`);
       await expect(page.getByRole("log").getByText("deux")).toBeVisible();
+      await page.getByLabel(t.label).fill("J'arrive");
       await store(page, "fg.driver.mock.missions", { "mis-2": { ...MIS2!, status: "finished" } });
       await expect(page.getByText(t.closed)).toBeVisible();
+      // What was written and not sent is not lost in silence.
+      await expect(page.getByRole("alert")).toHaveText(t.error.chatClosed);
+      await expect(page.getByText("J'arrive", { exact: true })).toBeVisible();
       await expect(page.getByText("deux")).toHaveCount(0);
       await expect(page.getByLabel(t.label)).toHaveCount(0);
       await checkScreen(page, locale, "chat-closed");

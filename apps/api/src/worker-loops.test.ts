@@ -354,6 +354,45 @@ describe("CLX8 D9: the proof_files loop of the worker", () => {
   });
 });
 
+describe("D9: the personal data the `positions` loop deletes", () => {
+  it("ESP-07: the driver positions, the recipient's position and the chat messages, each even when another fails", async () => {
+    const statements: string[] = [];
+    const db = {
+      withWorker: (work: (tx: unknown) => Promise<unknown>) =>
+        work({
+          execute: (query: unknown) => {
+            statements.push(JSON.stringify(query));
+            return Promise.reject(new Error("one job fails"));
+          },
+        }),
+    } as unknown as Db;
+    const never = 1_000_000;
+    const loops = startWorkerLoops(
+      db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
+      {
+        smsMs: never,
+        emailMs: never,
+        quotesMs: never,
+        idempotencyMs: never,
+        cashMs: never,
+        positionsMs: 5,
+        offersMs: never,
+        confirmationsMs: never,
+        alertsMs: never,
+        recipientReturnsMs: never,
+        liveMs: never,
+        ttnMs: never,
+        auditMs: never,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    expect(statements.join("\n")).toContain("purge_delivery_messages");
+    expect(new Set(statements).size).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("#497: the figure of the public uploads", () => {
   const GiB = 1024 ** 3;
   it("#497: the first pass comes early, warns for the areas at 80 % of their ceiling and hands the figure to the health server", async () => {

@@ -90,6 +90,10 @@ async function setup(page: Page, { kind = "customer", chat, down = false }: Opti
     /** What the next sends answer, then 201. */
     refusals: [] as { status: number; reason?: string }[],
     sends: [] as { key: string | null; text: string }[],
+    /** The next sends are stored, but their answer never comes. */
+    lostAnswers: 0,
+    /** The keys already used: replayed, nothing more is stored. */
+    keys: new Map<string, Message>(),
     read: [] as string[],
     sockets: [] as WebSocketRoute[],
     unexpected: [] as string[],
@@ -133,8 +137,16 @@ async function setup(page: Page, { kind = "customer", chat, down = false }: Opti
             refusal.reason ? [{ name: "chat", reason: refusal.reason }] : [],
           ),
         });
-      const sent = message(50 + state.sends.length, { from: "customer", text });
-      state.chat = { ...state.chat, messages: [...state.chat.messages, sent] };
+      const used = state.sends.at(-1)!.key!;
+      const sent =
+        state.keys.get(used) ?? message(50 + state.sends.length, { from: "customer", text });
+      if (!state.keys.has(used))
+        state.chat = { ...state.chat, messages: [...state.chat.messages, sent] };
+      state.keys.set(used, sent);
+      if (state.lostAnswers > 0) {
+        state.lostAnswers -= 1;
+        return route.abort();
+      }
       return route.fulfill({ status: 201, json: { id: sent.id, sent_at: sent.sent_at } });
     } else if (key === `PUT /v1/orders/${ID}/chat/read`) {
       state.read.push((request.postDataJSON() as { up_to: string }).up_to);
@@ -351,6 +363,38 @@ test("ESP-07 keeps the text after each refusal and sends the same text with the 
   expect(new Set(keys.slice(0, 3)).size).toBe(1);
   expect(keys[3]).not.toBe(keys[0]);
   expect(keys[4]).toBe(keys[3]);
+});
+
+test("ESP-07 R202 a lost answer: the stored message is not said as unsent, and the same text later is a new message", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.lostAnswers = 1;
+  await page.goto(PATH());
+  await openButton(page).click();
+  await write(page, "Oui");
+  await expect(card(page).getByRole("log")).toContainText("Oui");
+  await expect(field(page)).toHaveValue("");
+  await expect(card(page).getByRole("alert")).toHaveCount(0);
+  await write(page, "Oui");
+  await expect(card(page).getByRole("listitem")).toHaveCount(2);
+  await expect(field(page)).toHaveValue("");
+  expect(state.sends[1]!.key).not.toBe(state.sends[0]!.key);
+});
+
+test("ESP-07 R202 a text cleared after a failed send, then written again, takes a new key", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.refusals = [{ status: 500 }];
+  await page.goto(PATH());
+  await openButton(page).click();
+  await write(page, "Oui");
+  await expect(card(page).getByRole("alert")).toContainText("Vérifiez votre connexion");
+  await field(page).fill("");
+  await write(page, "Oui");
+  await expect(field(page)).toHaveValue("");
+  expect(state.sends[1]!.key).not.toBe(state.sends[0]!.key);
 });
 
 test("ESP-07 closing while a message is written keeps the text and says it", async ({ page }) => {

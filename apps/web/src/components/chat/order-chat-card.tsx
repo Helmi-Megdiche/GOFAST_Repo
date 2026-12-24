@@ -12,13 +12,15 @@ import {
   NO_CHAT,
   type ChatMessageView,
   type OrderChatView,
+  type SendChatRefusal,
   type SendChatResult,
 } from "@/lib/data/chat";
 import { watchOrderChat, type ChatWatchState } from "@/lib/data/chat-watch";
-import { createRequestKeys } from "@/lib/data/request-keys";
 import { getSession } from "@/lib/data/session";
 
-type SendError = Exclude<SendChatResult, "sent"> | "required";
+type SendError = SendChatRefusal | "required";
+/** A text sent and not confirmed: its Idempotency-Key, and the messages known before it, which are not it. */
+type Attempt = { text: string; key: string; known: ReadonlySet<string> };
 
 /**
  * ESP-07 (mockup C03 "Contacter le livreur"): the chat with the driver of one order, for /compte and
@@ -49,7 +51,9 @@ export function OrderChatCard({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<SendError | null>(null);
-  const [keys] = useState(() => createRequestKeys());
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  /** The messages this card sent: the thread may not show them yet. */
+  const sentIds = useRef<string[]>([]);
   const busy = useRef(false);
   const watch = useRef<ReturnType<typeof watchOrderChat> | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -107,6 +111,20 @@ export function OrderChatCard({
       .catch(() => undefined);
   }, [expanded, view, code]);
 
+  // The answer was lost but the message is in the thread: it was sent, so it is not offered again.
+  if (
+    attempt &&
+    !sending &&
+    view?.messages.some(
+      (m) => m.from === "customer" && m.text === attempt.text && !attempt.known.has(m.id),
+    )
+  ) {
+    setAttempt(null);
+    setError(null);
+    // What was typed since stays.
+    if (draft.trim() === attempt.text) setDraft("");
+  }
+
   if (!view) return null;
   const open = view.state === "open";
   const unsent = !open && draft.trim() !== "";
@@ -151,20 +169,38 @@ export function OrderChatCard({
     busy.current = true;
     setSending(true);
     setError(null);
+    // The same text again is a retry, with its key; `write` drops the attempt when the text changes.
+    const current: Attempt =
+      attempt?.text === text
+        ? attempt
+        : {
+            text,
+            key: crypto.randomUUID(),
+            known: new Set([...view.messages.map((m) => m.id), ...sentIds.current]),
+          };
+    setAttempt(current);
     let result: SendChatResult = "failed";
     try {
-      result = await ordersPort().sendOrderChatMessage(session, code, text, keys.keyFor(text));
+      result = await ordersPort().sendOrderChatMessage(session, code, text, current.key);
     } catch {
       // Said as any failed send; the same key is used again.
     }
     busy.current = false;
     setSending(false);
-    if (result === "sent") {
-      keys.forget(text);
+    if (typeof result === "object") {
+      sentIds.current.push(result.sentId);
+      setAttempt(null);
       // What was typed while it was on its way stays.
       setDraft((now) => (now.trim() === text ? "" : now));
     } else setError(result);
-    if (result === "sent" || result === "chatClosed") watch.current?.refresh();
+    // After a failure too: the message may be there, only its answer lost.
+    watch.current?.refresh();
+  };
+  const write = (text: string) => {
+    setDraft(text);
+    setError(null);
+    // Another text, or the field cleared: what is written next is a new message, with a new key.
+    if (!sending) setAttempt((last) => (last?.text === text.trim() ? last : null));
   };
 
   return (
@@ -188,10 +224,7 @@ export function OrderChatCard({
               maxLength={CHAT_MAX_LENGTH}
               rows={3}
               dir="auto"
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setError(null);
-              }}
+              onChange={(event) => write(event.target.value)}
             />
           </Field>
           {/* aria-disabled, not disabled: the focus stays on the button. */}

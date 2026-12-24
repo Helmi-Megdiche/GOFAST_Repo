@@ -541,6 +541,33 @@ describe("ESP-07 XC4 how long it is kept", () => {
     }
     expect(await rows(x.order)).toHaveLength(0);
   });
+
+  it("ESP-07 XC4 a message sent while the mission is ending is not stored", async () => {
+    const x = await open();
+    const c = new pg.Client({ connectionString: env.testDb.url("postgres") });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query("update core.missions set end_reason = 'withdrawn' where id = $1", [x.mission]);
+      const late = write(x.owner, x.order, "trop tard");
+      await expect
+        .poll(
+          async () =>
+            (
+              await env.one(
+                "select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like '%send_order_message%'",
+              )
+            ).n,
+          { timeout: 10_000 },
+        )
+        .toBeGreaterThan(0);
+      await c.query("commit");
+      expect(refused(await late)).toEqual(conflict("chatClosed"));
+    } finally {
+      await c.end();
+    }
+    expect(await rows(x.order)).toHaveLength(0);
+  });
 });
 
 describe("ESP-07 XC4 nothing leaks", () => {

@@ -112,12 +112,28 @@ function Composer({ missionId }: { missionId: string }) {
   );
 }
 
-function Closed() {
+function Closed({ missionId }: { missionId: string }) {
   const t = useTranslations("driverApp.chat");
+  const unsent = useChats().composer(missionId).text;
   return (
-    <Alert tone="info" className="mx-4 text-start">
-      {t("closed")}
-    </Alert>
+    <>
+      <Alert tone="info" className="mx-4 text-start">
+        {t("closed")}
+      </Alert>
+      {unsent.trim() === "" ? null : (
+        <div className="flex flex-col gap-1.5 px-4 text-sm">
+          <p role="alert" className="font-medium text-danger">
+            {t("error.chatClosed")}
+          </p>
+          <p
+            dir="auto"
+            className="rounded-lg border border-dashed border-line p-3 wrap-anywhere whitespace-pre-line text-ink"
+          >
+            {unsent}
+          </p>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -141,7 +157,7 @@ function Thread({ mission }: { mission: Mission }) {
       log.current?.querySelector("li:last-child")?.scrollIntoView({ block: "nearest" });
   }, [lastId]);
 
-  if (chat?.state === "closed") return <Closed />;
+  if (chat?.state === "closed") return <Closed missionId={mission.id} />;
   return (
     <>
       <div className="flex flex-col gap-2 px-4">
@@ -198,7 +214,7 @@ export function ChatScreen() {
         <StepHeading>{t("title")}</StepHeading>
         {under === null ? null : <Ltr mono>{under.trackingCode}</Ltr>}
       </div>
-      {under === null ? <Closed /> : <Thread mission={under} />}
+      {under === null ? <Closed missionId={id} /> : <Thread mission={under} />}
     </div>
   );
 }

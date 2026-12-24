@@ -22,7 +22,8 @@ export type OrderChatView = {
   messages: ChatMessageView[];
 };
 
-export type SendChatResult = "sent" | "failed" | "tooMany" | "chatFull" | "chatClosed";
+export type SendChatRefusal = "failed" | "tooMany" | "chatFull" | "chatClosed";
+export type SendChatResult = { sentId: string } | SendChatRefusal;
 
 export const NO_CHAT: OrderChatView = {
   orderId: "",
@@ -40,7 +41,8 @@ export const CHAT_POLL_MS = 30_000;
 
 /** The mock keeps messages in memory only: gone with the page. */
 const mockMessages = new Map<string, ChatMessageView[]>();
-const mockKeys = new Set<string>();
+/** The message each key wrote. */
+const mockKeys = new Map<string, string>();
 
 /** Mock of GET /v1/orders/{id}/chat: open while the driver is on the way. */
 export async function mockOrderChat(session: Session, code: string): Promise<OrderChatView | null> {
@@ -67,20 +69,22 @@ export async function mockSendChatMessage(
 ): Promise<SendChatResult> {
   const chat = await mockOrderChat(session, code);
   if (!chat) return "failed";
-  if (mockKeys.has(key)) return "sent";
+  const known = mockKeys.get(key);
+  if (known) return { sentId: known };
   if (chat.state !== "open") return "chatClosed";
   if (chat.messages.filter((m) => m.from === "customer").length >= CHAT_MAX_MESSAGES)
     return "chatFull";
-  mockKeys.add(key);
+  const id = `${chat.orderId}-${chat.messages.length + 1}`;
+  mockKeys.set(key, id);
   mockMessages.set(chat.orderId, [
     ...chat.messages,
     {
-      id: `${chat.orderId}-${chat.messages.length + 1}`,
+      id,
       from: "customer",
       text: text.trim(),
       sentAtUtc: new Date(now).toISOString(),
       earlier: false,
     },
   ]);
-  return "sent";
+  return { sentId: id };
 }

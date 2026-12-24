@@ -167,6 +167,40 @@ describe("XC4 the one reader of the chats", () => {
     expect(chats.composer("d1")).toMatchObject({ text: "", error: null });
   });
 
+  it("ESP-07 R202 a text cleared after a failed send, then written again, takes a new key", async () => {
+    await render();
+    port.send.mockResolvedValue({ ok: false, reason: "failed" });
+    await act(async () => chats.write("d1", "Oui"));
+    await act(async () => chats.send("d1"));
+    await act(async () => chats.write("d1", ""));
+    await act(async () => chats.write("d1", "Oui"));
+    await act(async () => chats.send("d1"));
+    const keys = port.send.mock.calls.map((call) => call[2] as string);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("ESP-07 R202 a message stored while its answer is lost is not said as unsent; an older one with the same text is not it", async () => {
+    const mine = (id: string) =>
+      ({ id, from: "driver", text: "Oui", sentAt: "2026-12-09T10:00:00.000Z" }) as const;
+    port.read.mockResolvedValue({ ...open(), messages: [mine("old")] });
+    await render();
+    port.send.mockResolvedValue({ ok: false, reason: "failed" });
+    await act(async () => chats.write("d1", "Oui"));
+    await act(async () => chats.send("d1"));
+    expect(chats.composer("d1")).toMatchObject({ text: "Oui", error: "failed" });
+    port.read.mockResolvedValue({ ...open(), messages: [mine("old"), mine("new")] });
+    await message("d1");
+    expect(chats.composer("d1")).toMatchObject({ text: "", error: null });
+  });
+
+  it("ESP-07 keeps a text that was not sent when the mission is over", async () => {
+    await render();
+    await act(async () => chats.write("d1", "J'arrive"));
+    state.missions = [];
+    await render();
+    expect(chats.composer("d1").text).toBe("J'arrive");
+  });
+
   it("ESP-07 does not send a blank text, nor twice while one is on its way", async () => {
     await render();
     await act(async () => chats.write("d1", "   "));

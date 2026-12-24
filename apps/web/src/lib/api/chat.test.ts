@@ -91,7 +91,9 @@ describe("ESP-07 the chat on the API", () => {
 
   it("ESP-07 sends the text with its key", async () => {
     const api = port(() => json(201, { id: "m2", sent_at: "2026-12-24T13:01:00Z" }));
-    expect(await api.orders.sendOrderChatMessage(SESSION, CODE, "Bonjour", "key-1")).toBe("sent");
+    expect(await api.orders.sendOrderChatMessage(SESSION, CODE, "Bonjour", "key-1")).toEqual({
+      sentId: expect.any(String),
+    });
     expect(api.sent).toEqual([{ key: "key-1", body: { text: "Bonjour" } }]);
   });
 

@@ -27,8 +27,8 @@ export type ChatComposer = {
   error: ChatRefusal | "required" | null;
 };
 type Draft = ChatComposer & {
-  /** The Idempotency-Key of the last text sent: kept for a retry of the same text. */
-  attempt: { text: string; key: string } | null;
+  /** The last text sent and not confirmed: its Idempotency-Key, for a retry, and the messages known before it, which are not it. */
+  attempt: { text: string; key: string; known: ReadonlySet<string> } | null;
 };
 
 const NO_VIEW: ChatView = { chat: null, stale: false };
@@ -79,6 +79,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     stale: new Set<string>(),
     sending: new Set<string>(),
     marked: new Map<string, string>(),
+    /** The messages sent from here: the thread may not show them yet. */
+    sent: new Set<string>(),
   });
   const viewsRef = useRef(views);
   const draftsRef = useRef(drafts);
@@ -97,6 +99,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const patchView = useCallback((id: string, change: (view: ChatView) => ChatView) => {
     setViews((previous) => new Map(previous).set(id, change(previous.get(id) ?? NO_VIEW)));
   }, []);
+
+  /** The answer of a send was lost but the message is in the chat: it was sent, so it is not offered again. */
+  const settle = useCallback(
+    (id: string, chat: MissionChat | null | undefined) => {
+      const draft = draftsRef.current.get(id);
+      const attempt = draft?.attempt;
+      if (!attempt || draft.sending) return;
+      const arrived = chat?.messages.some(
+        (m) => m.from === "driver" && m.text === attempt.text && !attempt.known.has(m.id),
+      );
+      if (arrived) patchDraft(id, { ...NO_DRAFT });
+    },
+    [patchDraft],
+  );
 
   const read = useCallback(
     async (id: string) => {
@@ -118,11 +134,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         patchView(id, (view) =>
           chat === null ? { ...view, stale: true } : { chat, stale: false },
         );
+        settle(id, chat);
       } while (box.current.again.has(id));
       box.current.running.delete(id);
       box.current.again.delete(id);
     },
-    [patchView],
+    [patchView, settle],
   );
 
   useEffect(() => {
@@ -140,7 +157,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const without = <T,>(map: ReadonlyMap<string, T>) =>
           new Map([...map].filter(([id]) => box.current.wanted.has(id)));
         setViews(without);
-        setDrafts(without);
+        // A text that was not sent stays, to be said on the closed screen.
+        setDrafts((map) => new Map([...map].filter(([, draft]) => draft.text.trim() !== "")));
       }
       for (const id of added) void read(id);
     });
@@ -180,7 +198,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [live, read]);
 
   const write = useCallback(
-    (id: string, text: string) => patchDraft(id, { text, error: null }),
+    (id: string, text: string) => {
+      const attempt = draftsRef.current.get(id)?.attempt ?? null;
+      // Another text, or the field cleared: what is written next is a new message, with a new key.
+      patchDraft(id, {
+        text,
+        error: null,
+        attempt: attempt?.text === text.trim() ? attempt : null,
+      });
+    },
     [patchDraft],
   );
 
@@ -194,16 +220,26 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         return;
       }
       const attempt =
-        draft.attempt?.text === text ? draft.attempt : { text, key: crypto.randomUUID() };
+        draft.attempt?.text === text
+          ? draft.attempt
+          : {
+              text,
+              key: crypto.randomUUID(),
+              known: new Set([
+                ...(viewsRef.current.get(id)?.chat?.messages ?? []).map((m) => m.id),
+                ...box.current.sent,
+              ]),
+            };
       box.current.sending.add(id);
       patchDraft(id, { attempt, sending: true, error: null });
       const result = await chatPort()
         .send(id, text, attempt.key)
         .catch(() => ({ ok: false, reason: "failed" }) as const);
       box.current.sending.delete(id);
-      if (!box.current.wanted.has(id)) return;
       if (result.ok) {
+        box.current.sent.add(result.id);
         patchDraft(id, { ...NO_DRAFT });
+        if (!box.current.wanted.has(id)) return;
         const sent = { id: result.id, from: "driver", text, sentAt: result.sentAt } as const;
         patchView(id, (view) =>
           view.chat === null || view.chat.messages.some((m) => m.id === sent.id)
@@ -213,8 +249,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       } else {
         patchDraft(id, { sending: false, error: result.reason });
       }
-      if (result.ok || result.reason === "chatClosed" || result.reason === "chatFull")
-        void read(id);
+      // After a failure too: the message may be there, only its answer lost.
+      void read(id);
     },
     [patchDraft, patchView, read],
   );

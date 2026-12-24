@@ -11,13 +11,19 @@ import { useMissions } from "@/components/missions-provider";
 export function ChatNotice() {
   const t = useTranslations("driverApp.chat");
   const locale = useLocale();
-  const { missions, offers } = useMissions();
+  const { missions, offers, delivery } = useMissions();
   const { view } = useChats();
   const openId = useMatch("/:locale/missions/:id/messages")?.params.id;
   const mission =
     offers.length > 0
       ? undefined
-      : missions.find((m) => m.id !== openId && (view(m.id).chat?.unread ?? 0) > 0);
+      : missions.find(
+          (m) =>
+            m.id !== openId &&
+            // Finished here, not yet told to the server: its chat screen is closed.
+            delivery.finished(m.id) === null &&
+            (view(m.id).chat?.unread ?? 0) > 0,
+        );
   return (
     // Always there, so a screen reader hears what appears in it.
     <div aria-live="polite">

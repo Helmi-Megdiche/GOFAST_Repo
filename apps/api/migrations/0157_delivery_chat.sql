@@ -82,6 +82,11 @@ declare
   v_id uuid;
 begin
   if p_mission is null then return jsonb_build_object('refused', 'chatClosed'); end if;
+  -- the order first, as the writes that end a mission do. One send at a time on a mission, so the count below is exact; a mission that
+  -- ended while this waited is closed.
+  perform 1 from core.orders o where o.id = p_order for key share;
+  perform 1 from core.missions m where m.id = p_mission for no key update;
+  if core.open_chat_mission(p_order) is distinct from p_mission then return jsonb_build_object('refused', 'chatClosed'); end if;
   if (select count(*) from core.delivery_messages d where d.mission_id = p_mission and d.sender = p_sender) >= p_max then
     return jsonb_build_object('refused', 'chatFull');
   end if;

@@ -28,8 +28,12 @@ describe("ESP-07 mock chat", () => {
   });
 
   it("ESP-07 keeps what is sent, once per key, and refuses when closed or full", async () => {
-    expect(await mockSendChatMessage(customer, ON_THE_WAY, " Bonjour ", "k1")).toBe("sent");
-    expect(await mockSendChatMessage(customer, ON_THE_WAY, " Bonjour ", "k1")).toBe("sent");
+    expect(await mockSendChatMessage(customer, ON_THE_WAY, " Bonjour ", "k1")).toEqual({
+      sentId: `${ON_THE_WAY}-1`,
+    });
+    expect(await mockSendChatMessage(customer, ON_THE_WAY, " Bonjour ", "k1")).toEqual({
+      sentId: `${ON_THE_WAY}-1`,
+    });
     const chat = await mockOrderChat(customer, ON_THE_WAY);
     expect(chat!.messages.map((m) => m.text)).toEqual(["Bonjour"]);
     expect(await mockSendChatMessage(customer, "FG-5A1D-0008", "Bonjour", "k2")).toBe("chatClosed");

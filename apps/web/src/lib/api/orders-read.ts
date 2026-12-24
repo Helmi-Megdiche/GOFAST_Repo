@@ -506,11 +506,11 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       try {
         const order = await lookupId(code);
         if (order.id === null) return refusal(order.status);
-        const { error, response } = await client.POST("/v1/orders/{id}/chat/messages", {
+        const { data, error, response } = await client.POST("/v1/orders/{id}/chat/messages", {
           params: { path: { id: order.id }, header: { "Idempotency-Key": key } },
           body: { text },
         });
-        if (response.ok) return "sent";
+        if (data) return { sentId: data.id };
         // A 409 on `chat` is a refusal; another one (the key, a busy row) is a failed send.
         const reason = asErrorBody(error)?.error.fields.find((f) => f.name === "chat")?.reason;
         if (response.status === 409 && (reason === "chatClosed" || reason === "chatFull"))
