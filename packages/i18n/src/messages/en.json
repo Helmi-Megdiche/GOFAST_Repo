@@ -6805,6 +6805,27 @@
         "drivers": "With drivers, not counted yet",
         "driversNote": "This amount is not in the total.",
         "link": "See the payouts"
+      },
+      "breakdown": {
+        "zoneTitle": "Results by delivery zone",
+        "offerTitle": "Results by offer",
+        "zone": "Zone",
+        "offer": "Offer",
+        "orders": "Orders",
+        "delivered": "Delivered",
+        "revenue": "Revenue",
+        "deliveryRate": "Delivery rate",
+        "onTime": "Within the promised time",
+        "counts": "<part></part> of <total></total>",
+        "total": "Total",
+        "unassigned": "Credit notes with no particular order",
+        "revenueNote": "Orders and revenue are counted as in the figures above, before VAT and stamp duty.",
+        "ratesNote": "The two rates cover the orders whose promised time ended in the month. These are not the same orders as those created in it.",
+        "loading": "Loading the results by zone and by offer…",
+        "error": "The results by zone and by offer could not be loaded.",
+        "empty": "Nothing this month.",
+        "delaysLink": "See the delays report",
+        "resultsLink": "See successes and failures"
       }
     },
     "weeklyControl": {

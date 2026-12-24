@@ -120,6 +120,7 @@ export const ROWS: Row[] = [
     // XA9 (GES-05): the journals and the ledger are company figures too.
     operations: [
       read("getIndicators"),
+      read("getIndicatorsBreakdown"),
       read("getInvoiceTotals"),
       read("getAccountingJournal"),
       read("getAccountingLedger"),

@@ -1877,6 +1877,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/indicators/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The figures of a month by delivery zone and by offer (screen A30)
+         * @description GES-08 (its performance half), DR02. Orders, revenue and outcomes of `month` (Africa/Tunis) by delivery zone and by offer, in one consistent read. Addition to the cahier (its table has no indicator route). The cost and the margin of GES-08 are not here: they wait for the pay rule of the drivers. PROVISIONAL (QB1, the cahier sets none of these): the orders and the revenue follow the rules of getIndicators and `total` equals its figures when both are read at the same time; the outcomes are those of getDelaysReport and getResultsReport for the same days; the zone is the delivery zone. A credit note counts for the order of its invoice, or of its claim on a monthly invoice; one with neither is in `unassigned_credit_notes_millimes`. Refusals: 400 VALIDATION_FAILED on a missing or bad `month`, or a month that has not started (`future` on `month`).
+         */
+        get: operations["getIndicatorsBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoice-drafts": {
         parameters: {
             query?: never;
@@ -7569,11 +7589,31 @@ export interface components {
             with_drivers_millimes: components["schemas"]["Money"];
         };
         IndicatorCount: number;
+        IndicatorFigures: {
+            /** @description Orders created in the month, canceled ones included, as `orders_created` of `IndicatorVolumes`. */
+            orders_created: components["schemas"]["IndicatorCount"];
+            /** @description Orders that ended in the month as `delivered` or `partially_delivered`, as `orders_delivered` of `IndicatorVolumes`. */
+            orders_delivered: components["schemas"]["IndicatorCount"];
+            outcomes: components["schemas"]["IndicatorOutcomes"];
+            /** @description Billed before VAT and stamp, less the credit notes, as `total_millimes` of `IndicatorRevenue`. */
+            revenue_millimes: components["schemas"]["IndicatorSignedMoney"];
+        };
         /**
          * @description A calendar month in Africa/Tunis, `YYYY-MM`.
          * @example 2026-12
          */
         IndicatorMonth: string;
+        /** @description How the orders whose promised time passed in the month ended. Another set of orders than those created in it. Canceled orders are left out, and so is an Express or Standard order not picked up, which has no promised time. */
+        IndicatorOutcomes: {
+            /** @description Not delivered yet at the time of the read, though the promised time has passed. */
+            awaited: components["schemas"]["IndicatorCount"];
+            /** @description Nothing was or will be handed over (returned or lost), as in `ResultsReportOrderCounts`. */
+            failed: components["schemas"]["IndicatorCount"];
+            /** @description Delivered after the promised time, as in `DelaysReportCounts`. */
+            late: components["schemas"]["IndicatorCount"];
+            /** @description Delivered at or before the promised time, as in `DelaysReportCounts`. */
+            on_time: components["schemas"]["IndicatorCount"];
+        };
         /** @description The whole calendar month before, with the same definitions. */
         IndicatorPrevious: {
             month: components["schemas"]["IndicatorMonth"];
@@ -7608,6 +7648,29 @@ export interface components {
             revenue: components["schemas"]["IndicatorRevenue"];
             volumes: components["schemas"]["IndicatorVolumes"];
         };
+        /** @description The lines of `by_zone`, like those of `by_service`, add up to `total`, except for the revenue: their sum less `unassigned_credit_notes_millimes` is the revenue of `total`. */
+        IndicatorsBreakdown: {
+            /** @description The offers with at least one figure, highest revenue first, then most orders created. */
+            by_service: components["schemas"]["IndicatorService"][];
+            /** @description The delivery zones with at least one figure, highest revenue first, then most orders created, then by French name (no zone last). */
+            by_zone: components["schemas"]["IndicatorZone"][];
+            generated_at: components["schemas"]["UtcTimestamp"];
+            month: components["schemas"]["IndicatorMonth"];
+            total: components["schemas"]["IndicatorFigures"];
+            /** @description Credit notes issued in the month on a monthly invoice, with no claim to tell the order. */
+            unassigned_credit_notes_millimes: components["schemas"]["Money"];
+        };
+        /** @description One offer. */
+        IndicatorService: {
+            /** @description Orders created in the month, canceled ones included, as `orders_created` of `IndicatorVolumes`. */
+            orders_created: components["schemas"]["IndicatorCount"];
+            /** @description Orders that ended in the month as `delivered` or `partially_delivered`, as `orders_delivered` of `IndicatorVolumes`. */
+            orders_delivered: components["schemas"]["IndicatorCount"];
+            outcomes: components["schemas"]["IndicatorOutcomes"];
+            /** @description Billed before VAT and stamp, less the credit notes, as `total_millimes` of `IndicatorRevenue`. */
+            revenue_millimes: components["schemas"]["IndicatorSignedMoney"];
+            service: components["schemas"]["ServiceCode"];
+        };
         /**
          * @description An amount in millimes that can be below 0 (the credit notes of a month can pass what it billed). Never a float.
          * @example 48500
@@ -7618,6 +7681,22 @@ export interface components {
             orders_created: components["schemas"]["IndicatorCount"];
             /** @description Orders that ended in the month as `delivered` or `partially_delivered`, whenever they were created. */
             orders_delivered: components["schemas"]["IndicatorCount"];
+        };
+        /** @description One delivery zone. */
+        IndicatorZone: {
+            /** @description The name in French. */
+            name: string | null;
+            name_ar: string | null;
+            name_en: string | null;
+            /** @description Orders created in the month, canceled ones included, as `orders_created` of `IndicatorVolumes`. */
+            orders_created: components["schemas"]["IndicatorCount"];
+            /** @description Orders that ended in the month as `delivered` or `partially_delivered`, as `orders_delivered` of `IndicatorVolumes`. */
+            orders_delivered: components["schemas"]["IndicatorCount"];
+            outcomes: components["schemas"]["IndicatorOutcomes"];
+            /** @description Billed before VAT and stamp, less the credit notes, as `total_millimes` of `IndicatorRevenue`. */
+            revenue_millimes: components["schemas"]["IndicatorSignedMoney"];
+            /** @description Null for the orders with no delivery zone recorded; the three names are then null too. */
+            zone_id: string | null;
         };
         /** @description The body of a INTERNAL_ERROR answer. The code is fixed by the status. */
         InternalErrorBody: {
@@ -15458,6 +15537,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Indicators"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getIndicatorsBreakdown: {
+        parameters: {
+            query: {
+                /** @description The month, `YYYY-MM` in Africa/Tunis, from 2000-01. The running month gives its figures so far. */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. A month with nothing gives a total of zeros and no line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicatorsBreakdown"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

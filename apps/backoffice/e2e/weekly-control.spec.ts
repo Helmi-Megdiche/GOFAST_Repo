@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
-import { indicators } from "./indicators-fixtures";
+import { breakdown, indicators } from "./indicators-fixtures";
 import {
   EMPTY,
   MARK,
@@ -45,6 +45,11 @@ async function signIn(page: Page, role: Role, options: Options = {}) {
         if (call.method === "GET" && call.path === "/v1/indicators") {
           const month = new URLSearchParams(call.search).get("month")!;
           return { status: 200, body: indicators(month) };
+        }
+        // QB1: the page reads the month by zone and by offer too (indicators-breakdown.spec.ts covers it).
+        if (call.method === "GET" && call.path === "/v1/indicators/breakdown") {
+          const month = new URLSearchParams(call.search).get("month")!;
+          return { status: 200, body: breakdown(month) };
         }
         const match = ROUTE.exec(call.path);
         if (!match) return undefined;
@@ -537,7 +542,7 @@ for (const locale of LOCALES) {
     await signIn(page, "management");
     await page.goto(`/${locale.code}/direction`);
     await expect(main(page).locator('a[href*="?week=2026-11-30"]')).toBeVisible();
-    await expect(main(page).getByRole("region")).toHaveCount(4);
+    await expect(main(page).getByRole("region")).toHaveCount(8);
     await checkPage(page, locale);
   });
 }

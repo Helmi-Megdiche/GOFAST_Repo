@@ -337,6 +337,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getDriversReport",
       "getFleetExpense",
       "getIndicators",
+      "getIndicatorsBreakdown",
       "getInvoice",
       "getInvoiceDraft",
       "getInvoicePdf",

@@ -854,6 +854,15 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // QB1 (GES-08, DR02): the same month by zone and by offer.
+    [
+      "getIndicatorsBreakdown",
+      "GET",
+      "/v1/indicators/breakdown",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // RA17 (DR02, not DR25: company figures): the tiles of A19.
     [
       "getInvoiceTotals",
@@ -1699,6 +1708,9 @@ describe("conventions", () => {
     expect(schemas.IndicatorSignedMoney).toMatchObject({ type: "integer" });
     const signed = [
       "components.schemas.IndicatorRevenue.total_millimes",
+      "components.schemas.IndicatorFigures.revenue_millimes",
+      "components.schemas.IndicatorZone.revenue_millimes",
+      "components.schemas.IndicatorService.revenue_millimes",
       "components.schemas.IndicatorPrevious.revenue_millimes",
       // RB1 (R706): counted minus expected, below 0 when the driver is short.
       "components.schemas.WeeklyCashGap.gap_millimes",

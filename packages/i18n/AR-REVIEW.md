@@ -2968,6 +2968,25 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.tabs.deliveries` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
 | `backoffice.incidents.tabs.label` | نوع الحادث | Type d'incident | [ ] |
 | `backoffice.incidents.tabs.pickups` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
+| `backoffice.indicators.breakdown.counts` | <part></part> من <total></total> | <part></part> sur <total></total> | [ ] |
+| `backoffice.indicators.breakdown.delaysLink` | عرض تقرير الآجال | Voir le rapport des délais | [ ] |
+| `backoffice.indicators.breakdown.delivered` | المسلَّمة | Livrées | [ ] |
+| `backoffice.indicators.breakdown.deliveryRate` | نسبة التسليم | Taux de livraison | [ ] |
+| `backoffice.indicators.breakdown.empty` | لا شيء هذا الشهر. | Rien ce mois-ci. | [ ] |
+| `backoffice.indicators.breakdown.error` | تعذّر تحميل النتائج حسب المنطقة والعرض. | Impossible de charger les résultats par zone et par offre. | [ ] |
+| `backoffice.indicators.breakdown.loading` | جارٍ تحميل النتائج حسب المنطقة والعرض… | Chargement des résultats par zone et par offre… | [ ] |
+| `backoffice.indicators.breakdown.offer` | العرض | Offre | [ ] |
+| `backoffice.indicators.breakdown.offerTitle` | النتائج حسب العرض | Résultats par offre | [ ] |
+| `backoffice.indicators.breakdown.onTime` | في الآجال | Dans les délais | [ ] |
+| `backoffice.indicators.breakdown.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.indicators.breakdown.ratesNote` | تخص النسبتان الطلبات التي انتهى وقتها الموعود خلال الشهر، وهي ليست نفس الطلبات المنشأة خلاله. | Les deux taux portent sur les commandes dont l'heure promise est arrivée à échéance dans le mois. Ce ne sont pas les mêmes que les commandes créées dans le mois. | [ ] |
+| `backoffice.indicators.breakdown.resultsLink` | عرض النجاح والفشل | Voir réussite et échecs | [ ] |
+| `backoffice.indicators.breakdown.revenue` | رقم المعاملات | Chiffre d'affaires | [ ] |
+| `backoffice.indicators.breakdown.revenueNote` | تُحتسب الطلبات ورقم المعاملات كما في الأرقام أعلاه، قبل الأداء على القيمة المضافة والطابع. | Commandes et chiffre d'affaires sont comptés comme dans les chiffres ci-dessus, avant TVA et timbre. | [ ] |
+| `backoffice.indicators.breakdown.total` | المجموع | Total | [ ] |
+| `backoffice.indicators.breakdown.unassigned` | إشعارات دائنة بلا طلب محدد | Avoirs sans commande précise | [ ] |
+| `backoffice.indicators.breakdown.zone` | المنطقة | Zone | [ ] |
+| `backoffice.indicators.breakdown.zoneTitle` | النتائج حسب منطقة التسليم | Résultats par zone de livraison | [ ] |
 | `backoffice.indicators.change` | <percent></percent> مقارنة بشهر {month} | <percent></percent> par rapport à {month} | [ ] |
 | `backoffice.indicators.chooseMonth` | اختر شهرًا | Choisir un mois | [ ] |
 | `backoffice.indicators.cod.drivers` | لدى السائقين، لم يُعدّ بعد | Chez les livreurs, pas encore compté | [ ] |
