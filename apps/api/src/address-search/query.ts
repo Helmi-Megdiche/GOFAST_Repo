@@ -33,7 +33,7 @@ const WAY =
   /(?:^|[\s\d])(rue|avenue|ave|av|route|rte|boulevard|bvd|bd|impasse|place|street|road|شارع|نهج|طريق|ساحة|زنقة)(?=[\s.])/iu;
 /** From here on the text says where the door is, not which street. */
 const DOOR =
-  /(?:^|\s)(?:imm(?:euble)?|r[ée]s(?:idence)?|bloc|app(?:t|artement)?|[ée]tage|magasin|local|bureau|lot|n[°o]|km|en face|face|pr[èe]s|[aà] c[oô]t[ée]|derri[èe]re|devant|proche|next to|near|behind|floor|عمارة|طابق|شقة|إقامة|اقامة|قرب|بجانب|أمام|امام|مقابل|خلف|وراء)(?=[\s.\d]|$).*$/iu;
+  /(?:^|\s)(?:imm(?:euble)?|r[ée]s(?:idence)?|bloc|app(?:t|artement)?|(?:\d+\s*(?:er|e|[èe]me)\s+)?[ée]tage|magasin|local|bureau|lot|n[°o]|km|en face|face|pr[èe]s|[aà] c[oô]t[ée]|derri[èe]re|devant|proche|next to|near|behind|floor|عمارة|طابق|شقة|إقامة|اقامة|قرب|بجانب|أمام|امام|مقابل|خلف|وراء)(?=[\s.\d]|$).*$/iu;
 const GENERIC = new Set(
   "rue avenue ave av route rte boulevard bvd bd impasse place street road de du des la le les l d el al cite the of شارع نهج طريق ساحه زنقه حي".split(
     " ",
@@ -94,13 +94,22 @@ function withoutZone(main: string, zone: SearchZone): string {
   return main;
 }
 
-/** At most three questions: the text as typed, its street in the named délégation, its street anywhere. */
+/** The box around every served zone. */
+const servedBox = (zones: SearchZone[]): SearchZone["box"] => ({
+  minLng: Math.min(...zones.map((zone) => zone.box.minLng)),
+  minLat: Math.min(...zones.map((zone) => zone.box.minLat)),
+  maxLng: Math.max(...zones.map((zone) => zone.box.maxLng)),
+  maxLat: Math.max(...zones.map((zone) => zone.box.maxLat)),
+});
+
+/** At most three questions: the text as typed, its street in the named délégation (else in the served area), its street anywhere. */
 export function asks(text: string, zones: SearchZone[]): Ask[] {
   const typed = clean(text);
   const main = mainPart(text);
   const zone = namedZone(text, zones);
   const list: Ask[] = [{ q: typed }];
   if (zone) list.push({ q: withoutZone(main, zone), box: zone.box });
+  else if (zones.length) list.push({ q: main, box: servedBox(zones) });
   if (fold(main) !== fold(typed)) list.push({ q: main });
   return list;
 }

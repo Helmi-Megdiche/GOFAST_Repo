@@ -17,7 +17,7 @@ describe("CMD-02: the street in a typed address", () => {
     ["12 rue de Marseille", "rue de Marseille"],
     ["25, av. Habib Bourguiba, imm. Carthage, 3e étage", "avenue Habib Bourguiba"],
     ["rue Ibn Khaldoun en face de la poste", "rue Ibn Khaldoun"],
-    ["rue Ibn Khaldoun 3e étage", "rue Ibn Khaldoun 3e"],
+    ["rue Ibn Khaldoun 3e étage", "rue Ibn Khaldoun"],
     ["شارع الحبيب بورقيبة 32", "شارع الحبيب بورقيبة"],
     ["نهج مرسيليا عمارة 4 طابق 2", "نهج مرسيليا"],
     ["rue du 18 janvier 1952", "rue du 18 janvier 1952"],
@@ -28,8 +28,12 @@ describe("CMD-02: the street in a typed address", () => {
 });
 
 describe("CMD-02: what is asked", () => {
-  it("asks the text once when it is a street alone", () => {
-    expect(asks("rue de Marseille", ZONES)).toEqual([{ q: "rue de Marseille" }]);
+  it("asks a street alone as typed, and in the served area so that it comes before a far town", () => {
+    expect(asks("rue de Marseille", ZONES)).toEqual([
+      { q: "rue de Marseille" },
+      { q: "rue de Marseille", box },
+    ]);
+    expect(asks("rue de Marseille", [])).toEqual([{ q: "rue de Marseille" }]);
   });
 
   it("asks the street in the box of a named délégation, then anywhere", () => {
