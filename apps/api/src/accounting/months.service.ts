@@ -8,7 +8,7 @@ import {
 import type { Actor } from "../http/session.ts";
 import { checkPeriod } from "./period.ts";
 
-// XA10 (GES-05, DR02): the trial balance and the month closing of A24. The definers of 0142 hold the rules; this gives the contract's shape.
+// XA10 (GES-05, DR02): the trial balance and the month closing of A24. The definers of 0143 hold the rules; this gives the contract's shape.
 
 type Schemas = components["schemas"];
 export type BalanceOut = Schemas["AccountingBalance"];

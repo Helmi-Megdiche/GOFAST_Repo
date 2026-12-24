@@ -1221,6 +1221,13 @@
    "prs": [534]
   },
   {
+   "id": "XA10",
+   "group": "borest",
+   "title": "Trial balance, and closing of an accounting month: a closed month refuses every entry dated in it",
+   "state": "done",
+   "prs": [543]
+  },
+  {
    "id": "XB3",
    "group": "borest",
    "title": "Reports on drivers and on delays, each with its CSV",

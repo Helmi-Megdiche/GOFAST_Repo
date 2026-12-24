@@ -6,7 +6,7 @@ import type { Actor } from "../http/session.ts";
 import type { BalanceRow, ClosingOut, MonthsOut, MonthsPort } from "./months.service.ts";
 
 /**
- * What the definers of 0142 raise, as the API's own error. 55P03 (the books are being written) is not mapped: the error filter answers 409 `busy`.
+ * What the definers of 0143 raise, as the API's own error. 55P03 (the books are being written) is not mapped: the error filter answers 409 `busy`.
  */
 export const monthErrorOf = (error: unknown): ApiError | undefined => {
   const code = pgCode(error);
