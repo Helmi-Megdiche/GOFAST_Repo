@@ -42,7 +42,8 @@ export function ApiKeySecret({ created, onDone }: { created: CreatedApiKey; onDo
   }, [t]);
 
   // Going back changes page inside the app with no unload and no click. A second history entry of this same page, marked, takes the
-  // first step back, so the question comes while the key is still shown. It stays after "Done": one step back then does nothing.
+  // first step back, so the question comes while the key is still shown. It stays after "Done": one step back then does nothing. A
+  // jump of several pages back at once is not caught.
   const guarded = useRef(false);
   useEffect(() => {
     const guard = () =>
