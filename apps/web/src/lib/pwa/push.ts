@@ -121,10 +121,14 @@ export async function enablePush(
   publicKey: string,
   alive: () => boolean,
 ): Promise<"on" | "idle" | "blocked" | "failed"> {
+  const wasOff = off;
   off = false;
   try {
     const permission = await browser.notification!.requestPermission();
-    if (permission !== "granted") return permission === "denied" ? "blocked" : "idle";
+    if (permission !== "granted") {
+      off = wasOff;
+      return permission === "denied" ? "blocked" : "idle";
+    }
     await browser.serviceWorker!.register("/sw.js", { scope: "/" });
     const subscription = await subscriptionFor(await browser.serviceWorker!.ready, publicKey);
     try {
@@ -137,6 +141,7 @@ export async function enablePush(
     }
     return "on";
   } catch (error) {
+    off = wasOff;
     if (error instanceof AuthRequiredError) throw error;
     return "failed";
   }

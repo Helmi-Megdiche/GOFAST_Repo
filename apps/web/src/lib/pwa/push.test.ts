@@ -298,6 +298,25 @@ describe("refreshPush", () => {
     expect(log).toEqual(["unsubscribe:old"]);
   });
 
+  it("a turn on that failed does not cancel the turn off before it", async () => {
+    const log: string[] = [];
+    const f = fake({ permission: "granted", existing: fakeSubscription(log, OTHER.buffer) });
+    const manager = (await f.browser.serviceWorker!.getRegistration("/"))!.pushManager!;
+    const make = manager.subscribe;
+    manager.subscribe = async (input) => {
+      manager.subscribe = async () => {
+        throw new Error("the browser refuses");
+      };
+      await disablePush(f.browser, f.port);
+      expect(await enablePush(f.browser, f.port, KEY, alive)).toBe("failed");
+      const made = await make(input);
+      made.unsubscribe = async () => (log.push("unsubscribe:made"), true);
+      return made;
+    };
+    await refreshPush(f.browser, f.port, alive);
+    expect(log.at(-1)).toBe("unsubscribe:made");
+  });
+
   it("undoes a new subscription when the turn off came while the browser was making it", async () => {
     const log: string[] = [];
     const f = fake({ permission: "granted", existing: fakeSubscription(log, OTHER.buffer) });
