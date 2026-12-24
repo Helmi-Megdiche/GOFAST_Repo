@@ -8514,6 +8514,7 @@
     }
   },
   "rating": {
+    "deliveredBy": "{count, plural, one {<name></name> a livré votre colis} other {Votre livreur : <name></name>}}",
     "question": "Comment s'est passée la livraison ?",
     "stars": "{count, plural, one {# étoile} other {# étoiles}}",
     "outOf": "{count, plural, one {# étoile sur 5} other {# étoiles sur 5}}",
