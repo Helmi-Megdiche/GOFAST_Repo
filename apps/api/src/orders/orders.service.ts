@@ -84,7 +84,7 @@ export type RecipientLinkWrite = {
   landmark: string | null;
   position: { lat: number; lng: number; accuracy_m: number } | null;
   slot: { start_at: string; end_at: string } | null;
-  /** ESP-07: the stars of the recipient, stored by `core.recipient_rate` (0143). */
+  /** ESP-07: the stars of the recipient, stored by `core.recipient_rate` (0144). */
   rating: number | null;
 };
 /** SUI-02: the token of the personal link is 22 base64url characters (128 random bits); the database keeps its sha256 hex only. */

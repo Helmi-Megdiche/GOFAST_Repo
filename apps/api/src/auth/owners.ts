@@ -45,7 +45,7 @@ const ORDERS = new Set([
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
   "getProofImage",
-  "getOrderRating", // ESP-07: the sender only, checked by the definers of 0143
+  "getOrderRating", // ESP-07: the sender only, checked by the definers of 0144
   "rateOrder",
   "cancelOrder",
   "answerWeightPrice", // RA9 (R208): the members of the company that owns the order (the definer)
@@ -174,7 +174,7 @@ const DASHBOARD = new Set(["getDashboard"]);
 /**
  * BOR9 and XB3 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,
  * `core.drivers_report`, `core.delays_report`, `gestion.indicators`, `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
- * again by `gestion.ledger_reader`.
+ * again by `gestion.ledger_reader`. XA10: the trial balance and the month closing, checked again by the definers of 0143.
  */
 const REPORTS = new Set([
   "getOrdersReport",
@@ -183,6 +183,10 @@ const REPORTS = new Set([
   "getIndicators",
   "getAccountingJournal",
   "getAccountingLedger",
+  "getAccountingBalance",
+  "listAccountingMonths",
+  "closeAccountingMonth",
+  "reopenAccountingMonth",
   "getWeeklyControl",
   "checkWeeklyControl",
 ]);

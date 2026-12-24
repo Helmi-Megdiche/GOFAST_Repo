@@ -49,8 +49,9 @@ post:
     payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line
     and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key
     (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT,
-    reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday) or
-    `nothingToPay` (no parcel to pay); 409 KEY_REUSED when the key was used with other content. One company per call: the back office
+    reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday),
+    `nothingToPay` (no parcel to pay) or `monthClosed` (an invoice would be deducted in a closed accounting month, XA10: the next Tuesday takes
+    the same parcels); 409 KEY_REUSED when the key was used with other content. One company per call: the back office
     loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
   tags: [merchants]
   x-roles: [accountant]

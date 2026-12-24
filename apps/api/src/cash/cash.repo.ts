@@ -68,6 +68,9 @@ export const missionCashErrorOf = (error: unknown): ApiError | undefined => {
     return new ApiError("STATE_CONFLICT", [
       { name: hint === "notOpen" ? "status" : "mission_id", reason: hint },
     ]);
+  // XA10: the cash was collected in a closed month; the driver reads it as a session that is no longer open.
+  if (code === "22023" && hint === "monthClosed")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notOpen" }]);
   if (code === "22023" && hint === "noCash")
     return new ApiError("RULE_REFUSED", [{ name: "collected_millimes", reason: "noCash" }]);
   if (code === "22023" && hint === "reasonRequired")

@@ -41,6 +41,8 @@ export type MerchantRefusal =
   | "keyReused"
   | "stale"
   | "futureDate"
+  | "monthClosed"
+  | "tuesdayMonthClosed"
   | "required"
   | "invalid";
 export type MerchantStep<T> = StepAnswerOf<T, MerchantRefusal>;
@@ -53,10 +55,13 @@ export function merchantRefusalOf(status: number, body: unknown): MerchantRefusa
   if (status === 404) return "notFound";
   if (status === 409) {
     if (error?.code === "KEY_REUSED") return "keyReused";
+    // `createCodPayout`: the month of the payout's Tuesday. A transfer date in a closed month is a 422.
+    if (reasons.includes("monthClosed")) return "tuesdayMonthClosed";
     return CONFLICTS.find((r) => reasons.includes(r)) ?? "stale";
   }
   if (status === 400 || status === 422) {
     if (reasons.includes("futureDate")) return "futureDate";
+    if (reasons.includes("monthClosed")) return "monthClosed";
     return reasons.includes("required") ? "required" : "invalid";
   }
   return null;

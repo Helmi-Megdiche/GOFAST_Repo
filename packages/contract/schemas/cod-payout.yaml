@@ -32,7 +32,7 @@ CodPayoutTransfer:
     transferred_on:
       type: string
       format: date
-      description: The day the transfer was sent, a date in Africa/Tunis. Never after today (422 RULE_REFUSED `futureDate`), nor before the payout's own Tuesday `payout_on` (`beforePayout`, PROVISIONAL).
+      description: The day the transfer was sent, a date in Africa/Tunis. Never after today (422 RULE_REFUSED `futureDate`), nor before the payout's own Tuesday `payout_on` (`beforePayout`, PROVISIONAL), nor in a closed accounting month (`monthClosed`).
 CodPayoutFields:
   type: object
   required:

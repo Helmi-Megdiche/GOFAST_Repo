@@ -1,0 +1,39 @@
+post:
+  operationId: closeAccountingMonth
+  summary: Close an accounting month (screen A24)
+  description: >-
+    XA10 (GES-05). The accountant closes the oldest open month: its balances are kept, an audit entry is written, and from then on no record dated in it can
+    be written. A later correction is a new entry in the open month: a canceled payment (R608) and a credit note (R603) are dated the day they are made.
+    PROVISIONAL (the cahier sets none of these): who closes; months are closed in order; the bank is checked on the accountant's word; driver cash of
+    the month that is not counted yet must be accepted, since its driver can then no longer correct it; invoices waiting for TTN do not stop the closing.
+    Replay by state: a month already closed answers 200 with its closing, nothing is written.
+    Refusals, with nothing written: 400 VALIDATION_FAILED on `month` or `bank_checked`; 422 RULE_REFUSED on `month`, reason `running` (the month is not over)
+    or `notNext` (an older month is open, or the platform has no record that old), or on `open_cash_accepted`, reason `openCash`; 409 STATE_CONFLICT
+    `busy` when records are being written at that moment: ask again.
+  tags: [invoices]
+  x-roles: [accountant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - name: month
+      in: path
+      required: true
+      description: The month, `YYYY-MM` (Africa/Tunis), from 2000 on.
+      schema: { type: string, pattern: "^20[0-9]{2}-(0[1-9]|1[0-2])$" }
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/accounting-months.yaml#/AccountingMonthClose" }
+  responses:
+    "200":
+      description: The closing of the month.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/accounting-months.yaml#/AccountingClosing" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

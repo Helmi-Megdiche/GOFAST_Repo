@@ -1221,6 +1221,13 @@
    "prs": [534]
   },
   {
+   "id": "XA10",
+   "group": "borest",
+   "title": "Trial balance, and closing of an accounting month: a closed month refuses every entry dated in it",
+   "state": "done",
+   "prs": [543]
+  },
+  {
    "id": "XB3",
    "group": "borest",
    "title": "Reports on drivers and on delays, each with its CSV",
@@ -1366,6 +1373,13 @@
    "title": "Price simulator, map of the served zones, quote request form for merchants",
    "state": "done",
    "prs": [527, 531]
+  },
+  {
+   "id": "XC3",
+   "group": "borest",
+   "title": "Rate the delivery: stars from the customer or the recipient, once, and the driver's average on their page",
+   "state": "done",
+   "prs": [541]
   },
   {
    "id": "RC10",

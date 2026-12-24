@@ -860,7 +860,7 @@ export const pushSubscriptions = core.table("push_subscriptions", {
   refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
 });
 
-/** ESP-07 (0143): the one rating of a delivery. Written and read through definers only, never with this view. */
+/** ESP-07 (0144): the one rating of a delivery. Written and read through definers only, never with this view. */
 export const deliveryRatings = core.table("delivery_ratings", {
   id: uuid("id").primaryKey().defaultRandom(),
   orderId: uuid("order_id")

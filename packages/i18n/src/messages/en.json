@@ -3874,7 +3874,8 @@
         "tooLarge": "The proof is larger than 5 MB.",
         "scanDown": "The file scan is unavailable. Try again in a moment.",
         "invalid": "The information sent is not valid.",
-        "unavailable": "The service does not answer. Try again."
+        "unavailable": "The service does not answer. Try again.",
+        "monthClosed": "The month of this date is closed. Choose a date in the open month."
       },
       "pdf": {
         "label": "PDF",
@@ -4095,7 +4096,8 @@
       "tabsLabel": "Accounting views",
       "tabs": {
         "journal": "Journal",
-        "ledger": "General ledger"
+        "ledger": "General ledger",
+        "balance": "Trial balance"
       },
       "period": "Period",
       "journalLabel": "Journal",
@@ -4127,7 +4129,9 @@
         "label": "Description",
         "debit": "Debit",
         "credit": "Credit",
-        "balance": "Balance"
+        "balance": "Balance",
+        "opening": "Opening balance",
+        "closing": "Closing balance"
       },
       "journalCaption": "Entries of the period",
       "ledgerCaption": "Account movements",
@@ -4159,7 +4163,76 @@
       "emptyLedger": "No movement on this account in this period.",
       "error": "The entries could not be loaded.",
       "rejected": "The request was refused. Check the period.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "balanceCaption": "Trial balance of the accounts",
+      "balanceTotal": "Total",
+      "closedBadge": "Closed",
+      "subtitle": {
+        "closing": "{month}, being closed",
+        "running": "{month}, current month"
+      },
+      "months": {
+        "title": "Before closing",
+        "loading": "Loading the closing…",
+        "error": "The closing could not be loaded.",
+        "retry": "Try again",
+        "none": "No month to close",
+        "done": "Done:",
+        "todo": "To do:",
+        "checks": {
+          "cashDone": "All cash desks are counted",
+          "openCash": "{count, plural, one {<n>#</n> cash session not counted yet} other {<n>#</n> cash sessions not counted yet}}",
+          "cashLink": "See the cash desks",
+          "countsDone": "All counts are settled",
+          "counts": "{count, plural, one {<n>#</n> count to settle} other {<n>#</n> counts to settle}}",
+          "ttnDone": "TTN has accepted the invoices and credit notes",
+          "ttn": "{count, plural, one {<n>#</n> invoice or credit note waiting for TTN} other {<n>#</n> invoices or credit notes waiting for TTN}}"
+        },
+        "bankChecked": "Bank statement checked",
+        "acceptCash": "Close with this cash not counted",
+        "acceptCashHint": "Drivers will no longer be able to correct this cash.",
+        "close": "Close the month",
+        "cancel": "Cancel",
+        "block": {
+          "running": "The month is not over: it can be closed from <date></date>.",
+          "cash": "Accept the cash not counted to close.",
+          "bank": "Tick “Bank statement checked” to close."
+        },
+        "closeDialog": {
+          "title": "Close {month}?",
+          "text": "No entry can be dated in this month any more. A later correction goes into the open month. Only Management can reopen it.",
+          "sending": "Closing…"
+        },
+        "closedDone": "{month} is closed.",
+        "lastClosed": "Last closed months",
+        "closed": "Closed",
+        "reopened": "Reopened",
+        "closedBy": "Closed by <bdi>{name}</bdi> on <time></time>",
+        "reopenedBy": "Reopened by <bdi>{name}</bdi> on <time></time>",
+        "reason": "Reason: <bdi>{reason}</bdi>",
+        "showAll": "Show all (<n>{count}</n>)",
+        "showLess": "Show less",
+        "reopen": "Reopen",
+        "reopenDialog": {
+          "title": "Reopen {month}?",
+          "text": "Entries can be dated in this month again, until it is closed once more.",
+          "reason": "Reason",
+          "reasonRequired": "The reason is required.",
+          "sending": "Reopening…"
+        },
+        "reopenedDone": "{month} is reopened.",
+        "refusals": {
+          "running": "The month is not over: it cannot be closed yet.",
+          "notNext": "This is not the next month to close. Months are closed in order. Close this window to refresh.",
+          "openCash": "Some cash is not counted yet. Close this window to accept it or count it.",
+          "busy": "Records are being written right now. Ask again in a moment.",
+          "notClosed": "This month is not closed. Close this window to refresh.",
+          "notLast": "A later month is closed: only the last one can be reopened. Close this window to refresh.",
+          "forbidden": "Your role is not allowed to do this.",
+          "invalid": "The request was refused. Refresh the page.",
+          "unavailable": "The service is not answering. Try again."
+        }
+      }
     },
     "list": {
       "shown": "{count, plural, one {<n>#</n> item shown} other {<n>#</n> items shown}}",
@@ -4181,7 +4254,9 @@
       "futureDate": "The transfer date cannot be in the future.",
       "required": "A required field is empty.",
       "invalid": "The information sent is not valid.",
-      "unavailable": "The service is not responding. Try again."
+      "unavailable": "The service is not responding. Try again.",
+      "monthClosed": "The month of this date is closed. Choose a date in the open month.",
+      "tuesdayMonthClosed": "The month of this Tuesday is closed. Prepare the payout of the following Tuesday."
     },
     "contracts": {
       "title": "Contracts and pricing",
@@ -4942,6 +5017,8 @@
         "roundUpdated": "Round changed",
         "roundAssigned": "Round given to a driver",
         "roundCanceled": "Round deleted",
+        "accountingMonthClosed": "Accounting month closed",
+        "accountingMonthReopened": "Accounting month reopened",
         "vehicle_created": "Vehicle added",
         "vehicle_changed": "Vehicle changed"
       },
@@ -4969,6 +5046,7 @@
         "promoCode": "Promo code",
         "document": "Document",
         "round": "Round",
+        "accountingMonth": "Accounting month",
         "vehicle": "Vehicle"
       },
       "fields": {

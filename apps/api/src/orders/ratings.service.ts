@@ -9,7 +9,7 @@ import { definerErrorOf } from "./orders.repo.ts";
 type Schemas = components["schemas"];
 
 /**
- * ESP-07: the rating of a delivery by the customer who ordered. The definers of 0143 check the owner (any other order is "not found"), the
+ * ESP-07: the rating of a delivery by the customer who ordered. The definers of 0144 check the owner (any other order is "not found"), the
  * delivery, the delay and the one rating per order; the API gives its own clock (RV-08).
  */
 export class OrderRatingsService {
