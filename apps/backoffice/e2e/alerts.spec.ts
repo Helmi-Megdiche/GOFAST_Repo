@@ -56,6 +56,7 @@ const created = (a: StaffAlert) => ({
   driver_id: a.driver?.id ?? null,
   order_id: a.order_id,
   tracking_number: a.tracking_number,
+  ticket_ref: a.ticket_ref,
   created_at: a.created_at,
 });
 
@@ -294,6 +295,46 @@ test("R604 a TTN alert names its invoice or credit note, in the tray and in the 
   await live.ready();
   live.event("alert.created", { ...created(rejected), document_number: rejected.document_number });
   await expect(page.getByRole("list", { name: /alertes/i }).getByText(texts[0]!)).toBeVisible();
+});
+
+test("BO-16 R804 customer service reads a late answer in fr and ar, live too, and opens the claim", async ({
+  page,
+}) => {
+  const late = (over: Partial<StaffAlert> = {}) =>
+    anAlert({
+      kind: "claimAnswerLate",
+      rule: "R804",
+      recipient_role: "customer_service",
+      order_id: null,
+      tracking_number: null,
+      ticket_ref: "T-2041",
+      ...over,
+    });
+  const live = await fakeLive(page);
+  const { store } = await open(page, [late()], "customer_service");
+
+  for (const [locale, sentence, link] of [
+    [LOCALES[1], "الشكوى T-2041: تم تجاوز مهلة الرد على العميل", /^عرض الشكوى/],
+    [LOCALES[0], "Réclamation T-2041 : délai de réponse au client dépassé", /^Voir la réclamation/],
+  ] as const) {
+    await page.goto(`/${locale.code}/alertes`);
+    await expect(rows(page)).toContainText(sentence);
+    await expect(rows(page).locator("[dir=ltr]", { hasText: "T-2041" })).toHaveText("T-2041");
+    await expect(rows(page).getByRole("link", { name: link })).toHaveAttribute(
+      "href",
+      `/${locale.code}/reclamations/T-2041`,
+    );
+    await checkPage(page, locale);
+  }
+
+  await live.ready();
+  const next = late({ ticket_ref: "T-2042", created_at: "2026-12-18T14:20:00Z" });
+  store.alerts.push(next);
+  live.event("alert.created", created(next));
+  const tray = page.getByRole("list", { name: /^Nouvelles alertes|^Alertes/ });
+  await expect(tray).toContainText("Réclamation T-2042 : délai de réponse au client dépassé");
+  await tray.getByRole("link", { name: /^Voir la réclamation : .*T-2042/ }).click();
+  await expect(page).toHaveURL(/\/fr\/reclamations\/T-2042$/);
 });
 
 test("RA7 a failed PATCH keeps the row and says so", async ({ page }) => {

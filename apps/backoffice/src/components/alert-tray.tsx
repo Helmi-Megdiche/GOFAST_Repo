@@ -16,6 +16,7 @@ export const OPEN_ALERT = {
   parcels: "openParcels",
   cash: "openCash",
   invoices: "openInvoices",
+  claim: "openClaim",
 } as const;
 
 /**
