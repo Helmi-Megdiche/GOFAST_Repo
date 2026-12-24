@@ -268,6 +268,16 @@ const snapshot = async () =>
     ),
   );
 
+/** Takes an order out of every simulation, as a cancel does. */
+const cancel = async (id: string) => {
+  await q("set session_replication_role = replica");
+  await q(
+    "update core.orders set status = 'canceled', canceled_at = now(), cancel_fee = 'none' where id = $1",
+    [id],
+  );
+  await q("set session_replication_role = origin");
+};
+
 let individual: Who;
 let merchant: Who;
 let contract: string;
@@ -348,6 +358,32 @@ describe("BO-14: a price grid tried on past orders", () => {
     });
     const general = ok(await simulate({ prices: lines(12000) }));
     expect(item(general, own.id)).toBeUndefined();
+  });
+
+  it("R206: a company whose contract has no grid pays the general one: it is in the general simulation, and its first grid is compared with it", async () => {
+    const bare = await person("merchant");
+    const itsContract = await contractFor(bare);
+    const made = await order(bare);
+    const general = ok(await simulate({ prices: lines(12000) }));
+    expect(item(general, made.id)).toMatchObject({ current_millimes: made.total_millimes });
+    const first = ok(await simulate({ contract_id: itsContract, prices: lines(6000) }));
+    expect(first).toMatchObject({
+      orders: 1,
+      left_out: 0,
+      current_millimes: made.total_millimes,
+      difference_millimes: -4000,
+    });
+    await cancel(made.id);
+  });
+
+  it("an order whose weight no quote accepts is left out, the others are compared", async () => {
+    const heavy = await order(individual);
+    await q("set session_replication_role = replica");
+    await q("update core.parcels set weight_declared_g = 2000000 where order_id = $1", [heavy.id]);
+    await q("set session_replication_role = origin");
+    const sim = ok(await simulate({ prices: lines(12000) }));
+    expect(sim).toMatchObject({ orders: 2, left_out: 1 });
+    await cancel(heavy.id);
   });
 
   it("BO-14 R202: nothing is written, not even an audit row", async () => {

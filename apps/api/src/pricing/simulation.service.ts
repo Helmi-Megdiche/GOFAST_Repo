@@ -153,6 +153,8 @@ export class SimulationService {
         } catch (error) {
           // The rule refuses a price it does not have (`priceUnavailable`): the grid does not sell this order.
           if (error instanceof ApiError && error.code === "RULE_REFUSED") return null;
+          // The domain refuses an order whose data no quote accepts today (a weight, a count): it is left out, the others are compared.
+          if (error instanceof RangeError) return null;
           throw error;
         }
       };

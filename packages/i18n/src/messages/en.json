@@ -5751,6 +5751,7 @@
         "notOfferedWarning": "{count, plural, one {<n>#</n> order is not offered by this grid (<amount></amount> at current prices). It is not counted in the difference.} other {<n>#</n> orders are not offered by this grid (<amount></amount> at current prices). They are not counted in the difference.}}",
         "leftOut": "{count, plural, one {<n>#</n> order of the period could not be priced and is not counted.} other {<n>#</n> orders of the period could not be priced and are not counted.}}",
         "empty": "No order in the period: there is no effect to estimate.",
+        "emptyLeftOut": "The grid in force cannot price any order of the period: there is no effect to estimate.",
         "services": "By offer",
         "orders": "The orders that change most",
         "ordersHidden": "The list of orders is for the people who read orders.",
@@ -5764,7 +5765,8 @@
         },
         "notOffered": "Not offered",
         "newTab": "(new tab)",
-        "note": "The comparison is with the grid in force today. The extra price after weighing is not counted. Nothing is changed or saved."
+        "note": "The comparison is with the grid in force today. The extra price after weighing is not counted. Nothing is changed or saved.",
+        "generalScope": "Customers with their own grid are not counted."
       }
     },
     "settings": {

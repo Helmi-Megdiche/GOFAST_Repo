@@ -111,7 +111,12 @@ export function PriceSimulation({
           </span>
         </Alert>
       ) : current?.phase === "done" ? (
-        <Result result={current.result} headingRef={heading} level={Title === "h2" ? "h3" : "h4"} />
+        <Result
+          result={current.result}
+          general={!content?.contract_id}
+          headingRef={heading}
+          level={Title === "h2" ? "h3" : "h4"}
+        />
       ) : null}
     </Card>
   );
@@ -119,10 +124,13 @@ export function PriceSimulation({
 
 function Result({
   result,
+  general,
   headingRef,
   level: Sub,
 }: {
   result: Simulation;
+  /** The general grid: the customers with a grid of their own are not in the figures (R206). */
+  general: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   level: "h3" | "h4";
 }) {
@@ -142,7 +150,9 @@ function Result({
         <Sub ref={headingRef} tabIndex={-1} className="flex flex-col gap-1">
           <span className="text-sm font-medium text-muted">{t("effect")}</span>
           {empty ? (
-            <span className="text-md font-semibold text-ink">{t("empty")}</span>
+            <span className="text-md font-semibold text-ink">
+              {t(result.left_out > 0 ? "emptyLeftOut" : "empty")}
+            </span>
           ) : (
             <span data-difference className="text-d2 text-ink">
               <SignedMoney millimes={result.difference_millimes} />
@@ -202,7 +212,9 @@ function Result({
       ) : null}
       {result.services.length > 0 ? <Services result={result} level={Sub} /> : null}
       {empty ? null : <Orders items={result.items} level={Sub} />}
-      <p className="text-2xs text-muted">{t("note")}</p>
+      <p className="text-2xs text-muted">
+        {t("note")} {general ? t("generalScope") : null}
+      </p>
     </div>
   );
 }

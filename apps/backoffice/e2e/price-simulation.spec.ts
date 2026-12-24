@@ -240,3 +240,37 @@ test.describe("BO-14 pages", () => {
     }
   }
 });
+
+test("BO-14: nothing to compare says why: no order, or orders the grid in force cannot price", async ({
+  page,
+}) => {
+  await signIn(page, "operations", [grid()]);
+  let left_out = 0;
+  await page.route("**/v1/price-simulations", (route) =>
+    route.fulfill({
+      json: {
+        from: "2026-11-25",
+        to: "2026-12-24",
+        orders: 0,
+        raised: 0,
+        lowered: 0,
+        unchanged: 0,
+        current_millimes: 0,
+        simulated_millimes: 0,
+        difference_millimes: 0,
+        not_offered: { orders: 0, current_millimes: 0 },
+        left_out,
+        services: [],
+        items: [],
+      },
+    }),
+  );
+  await page.goto("/fr/contrats/grilles/nouvelle");
+  await run(page).click();
+  await expect(effect(page)).toContainText("Aucune commande sur la période");
+  await expect(result(page)).toContainText("Les clients qui ont leur propre grille");
+  left_out = 2;
+  await run(page).click();
+  await expect(effect(page)).toContainText("La grille en vigueur ne permet de calculer aucune");
+  await expect(result(page)).not.toContainText("Aucune commande sur la période");
+});

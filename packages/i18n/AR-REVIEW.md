@@ -3314,6 +3314,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.simulation.current` | بالأسعار الحالية | Aux prix actuels | [ ] |
 | `backoffice.pricing.simulation.effect` | الأثر التقديري مع نفس حجم الطلبات | Effet estimé, volumes inchangés | [ ] |
 | `backoffice.pricing.simulation.empty` | لا توجد طلبات خلال الفترة: لا أثر يمكن تقديره. | Aucune commande sur la période : aucun effet à estimer. | [ ] |
+| `backoffice.pricing.simulation.emptyLeftOut` | لا يمكن للجدول المعمول به حساب أي طلب من هذه الفترة: لا أثر يمكن تقديره. | La grille en vigueur ne permet de calculer aucune commande de la période : aucun effet à estimer. | [ ] |
+| `backoffice.pricing.simulation.generalScope` | لا يُحتسب العملاء الذين لديهم جدول خاص بهم. | Les clients qui ont leur propre grille ne sont pas comptés. | [ ] |
 | `backoffice.pricing.simulation.hint` | اختبر الأثر قبل تطبيقه. | Testez l'effet avant de l'appliquer. | [ ] |
 | `backoffice.pricing.simulation.leftOut` | {count, plural, one {تعذّر حساب سعر طلب واحد من هذه الفترة، وهو غير محتسب.} two {تعذّر حساب سعر طلبين من هذه الفترة، وهما غير محتسبين.} few {تعذّر حساب سعر <n>#</n> طلبات من هذه الفترة، وهي غير محتسبة.} many {تعذّر حساب سعر <n>#</n> طلبا من هذه الفترة، وهي غير محتسبة.} other {تعذّر حساب سعر <n>#</n> طلب من هذه الفترة، وهي غير محتسبة.}} | {count, plural, one {<n>#</n> commande de la période n'a pas pu être calculée et n'est pas comptée.} other {<n>#</n> commandes de la période n'ont pas pu être calculées et ne sont pas comptées.}} | [ ] |
 | `backoffice.pricing.simulation.newTab` | (علامة تبويب جديدة) | (nouvel onglet) | [ ] |
