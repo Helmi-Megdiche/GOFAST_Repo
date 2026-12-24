@@ -7,7 +7,7 @@ import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
 
-// ESP-07 (0144): the rating of a delivery, by the customer, by the recipient's link, and as the staff read it. Fake names, fake phones.
+// ESP-07 (0145): the rating of a delivery, by the customer, by the recipient's link, and as the staff read it. Fake names, fake phones.
 
 const DAY = 86_400_000;
 const GOOD = "4821";

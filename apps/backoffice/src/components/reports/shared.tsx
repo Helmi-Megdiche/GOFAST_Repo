@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { rightOf } from "@fastgo/domain";
-import { Button, Card } from "@fastgo/ui";
+import { Button, Card, KpiTile } from "@fastgo/ui";
 import { DateOnly, DateTime } from "../format";
 import { useRole } from "../merchants/shared";
 import { saveFile } from "../save-file";
@@ -62,5 +62,23 @@ export function ReportCard({
       </h4>
       {children}
     </Card>
+  );
+}
+
+export function Tile({
+  id,
+  label,
+  value,
+  detail,
+}: {
+  id: string;
+  label: string;
+  value: ReactNode;
+  detail?: ReactNode;
+}) {
+  return (
+    <div data-tile={id} className="grid">
+      <KpiTile label={label} value={value} detail={detail} />
+    </div>
   );
 }

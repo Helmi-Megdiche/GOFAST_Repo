@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Button, Card, KpiTile, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
+import { Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import {
   driversReportCsv,
@@ -18,7 +18,7 @@ import { canOpen } from "@/lib/nav";
 import { formatCount } from "@/lib/orders-report";
 import { Name } from "../format";
 import { useRole } from "../merchants/shared";
-import { ReportCard, ReportHeader } from "./shared";
+import { ReportCard, ReportHeader, Tile } from "./shared";
 
 /** Drivers shown before "show all". */
 const DRIVERS_SHOWN = 10;
@@ -116,24 +116,6 @@ export function DriversView({ report }: { report: DriversReport }) {
         <DriversCard rows={rows.drivers} />
       )}
     </>
-  );
-}
-
-function Tile({
-  id,
-  label,
-  value,
-  detail,
-}: {
-  id: string;
-  label: string;
-  value: ReactNode;
-  detail?: ReactNode;
-}) {
-  return (
-    <div data-tile={id} className="grid">
-      <KpiTile label={label} value={value} detail={detail} />
-    </div>
   );
 }
 

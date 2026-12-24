@@ -796,6 +796,14 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    [
+      "getResultsReport",
+      "GET",
+      "/v1/reports/results",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // BOR10 (GES-04, DR02): the basic indicators of A30.
     [
       "getIndicators",
@@ -4578,6 +4586,29 @@ describe("BO-17 T31: the drivers and delays reports", () => {
         false,
       );
       expect(check("DelaysReport", { ...delays, by_zone: [{ ...zone, ...extra }] })).toBe(false);
+    }
+  });
+});
+
+describe("XB12 BO-17 T31: the success and failures report", () => {
+  const snake = (code: string) => code.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const counts = ["missions", "succeeded", "failed", ...FAILURE_REASONS.map(snake), "lost"];
+  const orders = ["orders", "delivered", "failed", "awaited"];
+  const zone = ["zone_id", "name", "name_ar", "name_en"];
+
+  it("RV-14: counts every failure reason of the domain, and carries counts and names only", () => {
+    for (const [name, keys] of [
+      ["ResultsReportMissionCounts", counts],
+      ["ResultsReportMissionZone", [...zone, ...counts]],
+      ["ResultsReportDriver", ["driver_id", "name", "has_page", ...counts]],
+      ["ResultsReportOrderCounts", orders],
+      ["ResultsReportOrderZone", [...zone, ...orders]],
+    ] as const) {
+      const schema = schemas[name] as { required: string[]; additionalProperties: boolean };
+      expect(Object.keys(props(name)), name).toEqual(keys);
+      expect(schema.required, name).toEqual(keys);
+      expect(schema.additionalProperties, name).toBe(false);
     }
   });
 });

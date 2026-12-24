@@ -125,6 +125,8 @@ paths:
     $ref: paths/reports-drivers.yaml
   /v1/reports/delays:
     $ref: paths/reports-delays.yaml
+  /v1/reports/results:
+    $ref: paths/reports-results.yaml
   /v1/indicators:
     $ref: paths/indicators.yaml
   /v1/weekly-controls/{week}:

@@ -1707,6 +1707,13 @@ const DEFS: Record<string, Def> = {
       url: "/v1/reports/delays?from=2026-12-01&to=2026-12-31",
     }),
   },
+  getResultsReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/results?from=2026-12-01&to=2026-12-31",
+    }),
+  },
   cancelPayment: {
     success: 200,
     prepare: async () => {

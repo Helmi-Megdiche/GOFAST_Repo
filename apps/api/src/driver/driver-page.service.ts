@@ -24,7 +24,7 @@ export class DriverPageService {
     );
   }
 
-  /** ESP-07: the latest ratings of the same days (0144), never a name. */
+  /** ESP-07: the latest ratings of the same days (0145), never a name. */
   ratings(actor: Actor, id: string): Promise<Schemas["DriverRatings"]> {
     return this.read(
       actor,

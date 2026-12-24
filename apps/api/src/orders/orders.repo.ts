@@ -1232,7 +1232,7 @@ export class OrdersRepo implements OrdersPort {
                 ${w.position ? JSON.stringify(w.position) : null}::jsonb, ${w.slot?.start_at ?? null}::timestamptz,
                 ${w.slot?.end_at ?? null}::timestamptz, ${DELIVERY_ATTEMPTS_MAX}::integer)`,
         );
-      // ESP-07 (0144): checked last; a refusal rolls the other changes back.
+      // ESP-07 (0145): checked last; a refusal rolls the other changes back.
       if (w.rating !== null) {
         const rated = (
           await tx.execute(
