@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Confirmation } from "@/components/order/confirmation";
 import { StepBusy } from "@/components/order/busy";
@@ -14,24 +14,17 @@ import { ServiceStep } from "@/components/order/service-step";
 import { OrderChromeProvider } from "@/components/order/step-chrome";
 import { StepHeading } from "@/components/order/step-heading";
 import { SuspendedGate } from "@/components/order/suspended-gate";
-import { signInUrl } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
 import { STEPS, type StepId } from "@/lib/order/steps";
 import { SCREEN, ScreenHeader } from "~/components/screen-header";
-import { Splash } from "~/components/splash";
 import { setBackStep } from "~/lib/back";
 import { contactPicker } from "~/lib/contacts";
 import { takeWaitingDestination } from "~/lib/destination";
 import { prepareSender } from "~/lib/prepare-sender";
 
-/** Ordering needs a signed-in person; the website's steps below are told they are in the app. */
+/** The website's steps below are told they are in the app. `SignedIn` is around them (app.tsx). */
 export function OrderLayout() {
-  const session = useSession();
-  const locale = useLocale();
-  const { pathname, search } = useLocation();
   const chrome = useMemo(() => ({ pickContact: contactPicker() }), []);
-  if (session === undefined) return <Splash />;
-  if (session === null) return <Navigate to={signInUrl(locale, pathname + search)} replace />;
   return (
     <OrderChromeProvider value={chrome}>
       <Outlet />

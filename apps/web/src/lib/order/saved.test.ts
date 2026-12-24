@@ -36,6 +36,26 @@ describe("saved addresses in the order flow (CMD-02, R201)", () => {
     expect(await addressDraftFromSaved("Rue Ibn Khaldoun", "")).toEqual(picked);
   });
 
+  it("APP-06 R202: an order that waits for its answer keeps its recipient", async () => {
+    updateDraft((draft) => ({
+      ...draft,
+      recipient: { ...draft.recipient, name: "Salma K." },
+      submitAttemptedAt: T0,
+      pendingSubmit: { fingerprint: "fp" },
+    }));
+    const before = loadDraft(T0);
+    await seedFromSavedRecipient({
+      id: "rcp-1",
+      name: "Karim S.",
+      phone: "+21622000110",
+      address: "Avenue Habib Bourguiba",
+      landmark: "",
+      locale: "fr",
+      pin: null,
+    });
+    expect(loadDraft(T0)).toEqual(before);
+  });
+
   it("'Lui envoyer un colis' fills the recipient of the draft and nothing of the sender", async () => {
     updateDraft((draft) => ({
       ...draft,

@@ -13,12 +13,27 @@ describe("APP-01 Android manifest", () => {
     ).toEqual(["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]);
   });
 
-  it("APP-01 exports the launcher only: no service, provider, receiver or deep link", () => {
+  it("APP-01 exports the launcher only: no service, receiver or deep link", () => {
     expect(manifest.match(/android:exported="true"/g)).toHaveLength(1);
-    expect(manifest).not.toMatch(/<(service|provider|receiver)\b/);
+    expect(manifest).not.toMatch(/<(service|receiver)\b/);
     expect(manifest.match(/<intent-filter/g)).toHaveLength(1);
     expect(manifest).toContain("android.intent.category.LAUNCHER");
     expect(manifest).not.toContain("<data ");
+  });
+
+  it("APP-04 has one private file provider, for the opened file and the camera's photo only", () => {
+    const providers = manifest.match(/<provider\b[\s\S]*?<\/provider>/g);
+    expect(providers).toHaveLength(1);
+    expect(providers![0]).toContain('android:exported="false"');
+    expect(providers![0]).toContain('android:grantUriPermissions="true"');
+    expect(providers![0]).toContain('android:authorities="${applicationId}.fileprovider"');
+    const paths = read("src/main/res/xml/file_paths.xml");
+    expect(
+      [...paths.matchAll(/<([a-z-]+path) name="\w+" path="([^"]*)"/g)].map((m) => [m[1], m[2]]),
+    ).toEqual([
+      ["cache-path", "opened/"],
+      ["external-files-path", "Pictures/"],
+    ]);
   });
 
   it("APP-01 nothing is backed up or moved to another phone", () => {

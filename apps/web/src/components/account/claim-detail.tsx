@@ -13,6 +13,7 @@ import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
+import { useAppFrame, useOrderPages, useStillHere } from "./app-frame";
 import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
 import {
   ClaimRules,
@@ -91,16 +92,20 @@ function Found({
 }) {
   const t = useTranslations("claims.detail");
   const c = useTranslations("claims.category");
+  const app = useAppFrame();
+  const orderPages = useOrderPages();
   const { base, claims, merchant } = ORDER_SPACES[space];
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href={claims}
-        className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
-      >
-        <Icon name="al" size="sm" />
-        {t("back")}
-      </Link>
+      {app ? null : (
+        <Link
+          href={claims}
+          className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
+        >
+          <Icon name="al" size="sm" />
+          {t("back")}
+        </Link>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-2xl font-semibold text-ink">{c(claim.category)}</h2>
@@ -184,12 +189,14 @@ function Found({
                 ]}
               />
             ) : null}
-            <Link
-              href={`${base}/${claim.order.code}`}
-              className="text-sm font-semibold text-orange-dark"
-            >
-              {t("viewOrder")}
-            </Link>
+            {orderPages ? (
+              <Link
+                href={`${base}/${claim.order.code}`}
+                className="text-sm font-semibold text-orange-dark"
+              >
+                {t("viewOrder")}
+              </Link>
+            ) : null}
           </Card>
           <ClaimRules order={claim.order} />
         </div>
@@ -270,6 +277,7 @@ function ReplyForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const keys = useRequestKey();
+  const stillHere = useStillHere();
   /** A reply whose answer was lost may be there already. */
   const [maybeSent, setMaybeSent] = useState(false);
   const lostSend = useLostSend();
@@ -313,6 +321,7 @@ function ReplyForm({
     let posted: AttachmentMeta[] = [];
     try {
       const files = await attachments.settle();
+      if (!stillHere(session.accountId)) return;
       if (files === null) {
         release();
         blockOnFiles();
@@ -326,6 +335,7 @@ function ReplyForm({
         { message, attachments: files },
         keys.keyFor(fingerprint),
       );
+      if (!stillHere(session.accountId)) return;
       if (result.status === "sent") {
         // S1: a success ends this request; the same text sent again later is a new one.
         keys.forget(fingerprint);
@@ -346,6 +356,7 @@ function ReplyForm({
         setProblem(e("refused"));
       }
     } catch (error) {
+      if (!stillHere(session.accountId)) return;
       // 401: the session is gone, so the person signs in again and comes back here.
       if (error instanceof AuthRequiredError) {
         leaveForSignInOnce(locale, window.location.pathname);
@@ -414,6 +425,7 @@ function ReopenBlock({
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const stillHere = useStillHere();
 
   const onReopen = async () => {
     if (busy || !session) return;
@@ -421,10 +433,12 @@ function ReopenBlock({
     setProblem(null);
     try {
       const result = await claimsPort().reopen(session, claim.ref);
+      if (!stillHere(session.accountId)) return;
       if (result.status === "reopened") onChanged();
       else if (result.status === "denied") setProblem(e("refused"));
       else onStale("notClosed");
     } catch (error) {
+      if (!stillHere(session.accountId)) return;
       if (error instanceof AuthRequiredError) {
         leaveForSignInOnce(locale, window.location.pathname);
         return;

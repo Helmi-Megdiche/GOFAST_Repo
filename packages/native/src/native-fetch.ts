@@ -17,12 +17,22 @@ export type NativeFetchOptions = {
 /** `idempotency-key` to `Idempotency-Key`: Java reads `Content-Type` by that name. */
 const headerName = (name: string) => name.replace(/(^|-)[a-z]/g, (part) => part.toUpperCase());
 
+/** The `Accept` of a caller that wants bytes: Android answers text otherwise, which spoils a PDF or a picture. */
+const BINARY_ACCEPT = "application/octet-stream";
+
 /** In chunks: a photo is several MB, too many arguments for one `fromCharCode`. */
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000)
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+function fromBase64(value: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 
 export function createNativeFetch({
@@ -53,6 +63,8 @@ export function createNativeFetch({
       // The client's own timer cuts earlier.
       readTimeout: 60_000,
     };
+    const binary = request.headers.get("accept") === BINARY_ACCEPT;
+    if (binary) options.responseType = "arraybuffer";
     const body = new Uint8Array(await request.arrayBuffer());
     if (body.length > 0) {
       if (headers["Content-Type"]?.includes("application/json")) {
@@ -76,8 +88,15 @@ export function createNativeFetch({
       }
     }
     const empty = [204, 205, 304].includes(answer.status);
+    // Android sends base64 only for a success that is not JSON: an error stream and JSON come as text or parsed.
+    const base64 =
+      binary &&
+      answer.status < 400 &&
+      typeof answer.data === "string" &&
+      !answered.get("content-type")?.includes("application/json");
     // Android answers JSON already parsed.
     const text = typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data);
-    return new Response(empty ? null : text, { status: answer.status, headers: answered });
+    const content = base64 ? fromBase64(answer.data as string) : text;
+    return new Response(empty ? null : content, { status: answer.status, headers: answered });
   };
 }

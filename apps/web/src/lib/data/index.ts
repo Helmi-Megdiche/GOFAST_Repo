@@ -9,6 +9,7 @@ import { SEARCH_TIMEOUT_MS } from "../order/address-search";
 import { createApiProfile } from "../api/profile";
 import { createApiPush } from "../api/push";
 import { createApiAddressBook } from "../api/address-book";
+import { createApiInvoices } from "../api/invoices";
 import { createApiHome } from "../api/home";
 import { createApiMerchant } from "../api/team";
 import { createApiApiKeys } from "../api/api-keys";
@@ -31,6 +32,7 @@ import {
   createMockContact,
   createMockDriverApplication,
   createMockHome,
+  createMockInvoices,
   createMockMerchant,
   createMockOrderAccount,
   createMockOrders,
@@ -48,6 +50,7 @@ import type {
   ContactPort,
   DriverApplicationPort,
   HomePort,
+  InvoicesPort,
   LabelsPort,
   MerchantMoneyPort,
   MerchantPort,
@@ -134,6 +137,16 @@ export function addressBookPort(
     apiBooks.set(key, port);
   }
   return port;
+}
+
+/** ESP-05 (C04, C05): the invoices. Under `account`; the api adapter holds nothing. */
+export function invoicesPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): InvoicesPort {
+  return usesApi("account", flag)
+    ? createApiInvoices(createApiClient({ locale }), locale)
+    : createMockInvoices();
 }
 
 const apiClaims = new Map<string, ClaimsPort>();

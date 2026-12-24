@@ -6,7 +6,17 @@ import { build } from "vite";
 import { expect, it } from "vitest";
 
 const WEB = path.resolve(import.meta.dirname, "../../web/src/components");
-const FOLDERS = ["account", "order", "auth", "rating", "tracking", "map", "legal"];
+const FOLDERS = [
+  "account",
+  "order",
+  "auth",
+  "rating",
+  "tracking",
+  "map",
+  "legal",
+  "contact",
+  "help",
+];
 
 it(
   "APP-01 the app's vite config packs every client-space component of the website",

@@ -7,8 +7,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - The app keeps the **website's paths** (`/fr/compte`, `/fr/connexion`, `/fr/commander`), so links in those screens work.
 - `src/web-screens.test.ts` packs the website's client-space folders: a change there that the app cannot pack fails it. turbo.json makes the client's tasks depend on `apps/web/src`.
 - A web component that needs a new `process.env.NEXT_PUBLIC_*` needs it in `vite.config.ts`.
-- XC12 (orders and tracking) and XC13 (invoices) mount the website's screens as routes in `src/app.tsx` and add their tabs to `TABS` in `components/tab-shell.tsx`.
-- For XC13: `components/account/invoices-list.tsx` calls the mock `listInvoices` directly, not a port.
+- XC12 (orders and tracking) mounts the website's screens as routes in `src/app.tsx` and adds its tab to `TABS` in `components/tab-shell.tsx`.
 
 ## Modes
 - `vite build` is always on the API (`auth,orders,pricing,account`), at `VITE_FG_API_ORIGIN` (bad or missing: everything "unavailable", nothing sent). The website's mock adapters and fixtures are replaced by empty modules (`SHOWN_EXAMPLES` in `vite.config.ts` keeps the placeholders people see); `check:dist` fails a bundle that holds them or the dev token store.
@@ -21,8 +20,20 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - A proved number whose sign-in got a 429, a 500 or no answer keeps its proof in memory (`screens/sign-in.tsx`): the next tap retries it, with no second SMS.
 - A display copy without a token is signed out. Storage keys: `fg.client.locale`, `fg.client.welcomed`, the website's `fg.mock.session` (display copy) and `fg.theme`.
 
+## Files (APP-04)
+- A link or `<img>` on `/v1` has no session here: use `ApiFileButton` / `ApiImage` (`@/components/api-file`). A caller of `createApiClient` that wants bytes sends `Accept: application/octet-stream`.
+- `lib/file-viewer.ts` and `FileViewerPlugin.java`: one file in `cache/opened/`, emptied at start and whenever the token is set or cleared.
+- Screens that need a person go under the `SignedIn` layout route.
+
 ## Screens
-AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
+AC01 to AC11 (base, home, order in five screens, confirmation), AC17 to AC20 (invoices, help and claims, account, address book), AC22, AC23, contact, legal documents, not found.
+
+## Account screens (XC13, APP-06)
+- `components/signed-in.tsx` guards them; `PerAccount` (`components/page.tsx`) remounts them for another account.
+- Claim screens sit in `AppFrameProvider` (`@/components/account/app-frame`): no second back link, and "Prendre une photo", shrunk by `@fastgo/native/photo` before the upload.
+- The captcha and the contact request are public routes (`lib/app-fetch.ts`). No "Appeler": GOFAST has given no number.
+- `lib/frame.ts` `orderPages`: false until the app has the order pages (XC12), so no link leads to one. The website's invoice pages stay hidden on the API (`invoicesAvailable`); the app shows them.
+- A photo taken for a claim is written by Capacitor in the app's `Pictures` folder: `FileViewerPlugin.clear` empties it too.
 
 ## Ordering (XC11, APP-02, APP-03)
 - `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.

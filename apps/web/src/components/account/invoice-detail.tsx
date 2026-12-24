@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { Fragment } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
   Button,
@@ -15,22 +16,39 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
+import { ApiFileButton } from "@/components/api-file";
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
+import { invoicesPort } from "@/lib/data";
 import {
-  getInvoice,
   type CreditNoteDetail,
   type InvoiceDetail,
   type InvoiceLineView,
 } from "@/lib/data/invoices";
 import { invoiceLineLabelKey } from "@/lib/data/invoice-model";
+import { useOrderPages } from "./app-frame";
 import { InvoiceStatusBadge } from "./invoices-list";
 import { useLoader } from "./use-loader";
 
-/** C05 (ESP-05): one invoice or credit note of the account. The buyer is read from the snapshot only. */
-export function InvoiceDetailView({ number }: { number: string }) {
+/**
+ * C05 (ESP-05): one invoice or credit note of the account. The buyer is read from the snapshot only. `hideBackLink` is for a
+ * screen with its own back button (the app).
+ */
+export function InvoiceDetailView({
+  number,
+  hideBackLink = false,
+}: {
+  number: string;
+  hideBackLink?: boolean;
+}) {
   const t = useTranslations("invoices.detail");
-  const { state, reload } = useLoader((session) => getInvoice(session, number), number);
+  const locale = useLocale();
+  const port = invoicesPort(undefined, locale);
+  const { state, reload } = useLoader(
+    (session) => port.get(session, number),
+    `${number}|${locale}`,
+  );
+  const example = port.kind === "mock";
 
   if (state.status === "loading") {
     return (
@@ -64,9 +82,9 @@ export function InvoiceDetailView({ number }: { number: string }) {
     );
   }
   return result.kind === "invoice" ? (
-    <InvoiceView invoice={result.invoice} />
+    <InvoiceView invoice={result.invoice} example={example} back={!hideBackLink} />
   ) : (
-    <CreditNoteView note={result.creditNote} />
+    <CreditNoteView note={result.creditNote} example={example} back={!hideBackLink} />
   );
 }
 
@@ -79,12 +97,16 @@ function BackLink() {
   );
 }
 
-function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
+type ViewProps = { example: boolean; back: boolean };
+
+function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & ViewProps) {
   const t = useTranslations("invoices.detail");
   const l = useTranslations("invoices.detail.lines");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
+  const orderPages = useOrderPages();
   const e = useTranslations("invoices");
+  const price = useTranslations("order.price.lines");
   const lineLabel = (line: InvoiceLineView): string => {
     const key = invoiceLineLabelKey(line.kind);
     if (key === "returnFee") return l(key, { index: line.parcelIndex ?? 1 });
@@ -96,7 +118,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
   };
   return (
     <div className="flex flex-col gap-6">
-      <BackLink />
+      {back ? <BackLink /> : null}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-2xl font-semibold text-ink">
@@ -105,15 +127,23 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
           <InvoiceStatusBadge status={invoice.status} />
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button as="a" href={invoice.pdfHref} download variant="secondary">
+          <ApiFileButton
+            href={invoice.pdfHref}
+            fileName={`${invoice.number}.pdf`}
+            variant="secondary"
+          >
             <Icon name="dl" />
             {t("downloadInvoice")}
-          </Button>
+          </ApiFileButton>
           {invoice.receiptHref ? (
-            <Button as="a" href={invoice.receiptHref} download variant="secondary">
+            <ApiFileButton
+              href={invoice.receiptHref}
+              fileName={`receipt-${invoice.number}.pdf`}
+              variant="secondary"
+            >
               <Icon name="dl" />
               {t("downloadReceipt")}
-            </Button>
+            </ApiFileButton>
           ) : null}
         </div>
       </div>
@@ -137,8 +167,8 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
                 term: t("buyer"),
                 value: (
                   <span className="flex flex-col items-end">
-                    {invoice.buyer.name}
-                    <span>{invoice.buyer.address}</span>
+                    <bdi>{invoice.buyer.name}</bdi>
+                    {invoice.buyer.address ? <bdi>{invoice.buyer.address}</bdi> : null}
                     {invoice.buyer.taxNumber ? (
                       <span>
                         {t.rich("buyerTaxId", { num: () => <Ltr>{invoice.buyer.taxNumber}</Ltr> })}
@@ -151,15 +181,21 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
                 term: t("orders"),
                 value: (
                   <span className="flex flex-col items-end">
-                    {invoice.orderCodes.map((code) => (
-                      <Link
-                        key={code}
-                        href={`/compte/commandes/${code}`}
-                        className="text-orange-dark"
-                      >
-                        <Ltr mono>{code}</Ltr>
-                      </Link>
-                    ))}
+                    {invoice.orderCodes.map((code) =>
+                      orderPages ? (
+                        <Link
+                          key={code}
+                          href={`/compte/commandes/${code}`}
+                          className="text-orange-dark"
+                        >
+                          <Ltr mono>{code}</Ltr>
+                        </Link>
+                      ) : (
+                        <Ltr key={code} mono>
+                          {code}
+                        </Ltr>
+                      ),
+                    )}
                   </span>
                 ),
               },
@@ -175,19 +211,30 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
             </THead>
             <TBody>
               {invoice.lines.map((line, index) => (
-                <Tr key={index}>
-                  <Td>
-                    <span className="flex flex-col">
-                      {lineLabel(line)}
-                      <Ltr mono className="text-xs text-muted">
-                        {line.orderCode}
-                      </Ltr>
-                    </span>
-                  </Td>
-                  <Td alignEnd>
-                    <Money millimes={line.netMillimes} />
-                  </Td>
-                </Tr>
+                <Fragment key={index}>
+                  <Tr>
+                    <Td>
+                      <span className="flex flex-col">
+                        {lineLabel(line)}
+                        <Ltr mono className="text-xs text-muted">
+                          {line.orderCode}
+                        </Ltr>
+                      </span>
+                    </Td>
+                    <Td alignEnd>
+                      {/* CMD-10: the transport before discount, then the discount. */}
+                      <Money millimes={line.netMillimes + (line.discountMillimes ?? 0)} />
+                    </Td>
+                  </Tr>
+                  {line.discountMillimes ? (
+                    <Tr>
+                      <Td>{price("discount")}</Td>
+                      <Td alignEnd>
+                        <Money millimes={-line.discountMillimes} />
+                      </Td>
+                    </Tr>
+                  ) : null}
+                </Fragment>
               ))}
             </TBody>
           </Table>
@@ -204,7 +251,15 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
                     <Money millimes={invoice.vatMillimes} />
                   ),
               },
-              { term: t("totals.stamp"), value: <Money millimes={invoice.stampMillimes} /> },
+              {
+                term: t("totals.stamp"),
+                value:
+                  invoice.stampMillimes === null ? (
+                    <span>{p("stamp")}</span>
+                  ) : (
+                    <Money millimes={invoice.stampMillimes} />
+                  ),
+              },
               {
                 term: <strong className="text-ink">{t("totals.total")}</strong>,
                 value: (
@@ -215,7 +270,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
               },
             ]}
           />
-          <p className="text-sm text-muted">{e("example")}</p>
+          {example ? <p className="text-sm text-muted">{e("example")}</p> : null}
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -240,13 +295,16 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
               <p className="text-sm">
                 {t.rich("ttn.id", { num: () => <Ltr>{invoice.ttn?.id}</Ltr> })}
               </p>
-              <div
-                role="img"
-                aria-label={t("ttn.qr")}
-                className="flex size-28 items-center justify-center rounded-md border border-line text-center text-2xs text-muted"
-              >
-                {t("ttn.qr")}
-              </div>
+              {/* A stand-in box: the real QR is printed on the PDF. */}
+              {example ? (
+                <div
+                  role="img"
+                  aria-label={t("ttn.qr")}
+                  className="flex size-28 items-center justify-center rounded-md border border-line text-center text-2xs text-muted"
+                >
+                  {t("ttn.qr")}
+                </div>
+              ) : null}
             </Card>
           ) : null}
 
@@ -282,28 +340,28 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
           >
             {t("contest")}
           </Button>
-          <p className="text-xs text-muted">{t("exampleFiles")}</p>
+          {example ? <p className="text-xs text-muted">{t("exampleFiles")}</p> : null}
         </div>
       </div>
     </div>
   );
 }
 
-function CreditNoteView({ note }: { note: CreditNoteDetail }) {
+function CreditNoteView({ note, example, back }: { note: CreditNoteDetail } & ViewProps) {
   const t = useTranslations("invoices.creditNote");
   const d = useTranslations("invoices.detail");
   const e = useTranslations("invoices");
   return (
     <div className="flex flex-col gap-6">
-      <BackLink />
+      {back ? <BackLink /> : null}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h2 className="text-2xl font-semibold text-ink">
           {t.rich("heading", { num: () => <Ltr mono>{note.number}</Ltr> })}
         </h2>
-        <Button as="a" href={note.pdfHref} download variant="secondary">
+        <ApiFileButton href={note.pdfHref} fileName={`${note.number}.pdf`} variant="secondary">
           <Icon name="dl" />
           {t("download")}
-        </Button>
+        </ApiFileButton>
       </div>
       <Card className="flex max-w-xl flex-col gap-4">
         <KeyValue
@@ -315,8 +373,12 @@ function CreditNoteView({ note }: { note: CreditNoteDetail }) {
         <Link href={`/compte/factures/${note.invoiceNumber}`} className="text-orange-dark">
           {t.rich("of", { num: () => <Ltr mono>{note.invoiceNumber}</Ltr> })}
         </Link>
-        <p className="text-sm text-muted">{e("example")}</p>
-        <p className="text-xs text-muted">{d("exampleFiles")}</p>
+        {example ? (
+          <>
+            <p className="text-sm text-muted">{e("example")}</p>
+            <p className="text-xs text-muted">{d("exampleFiles")}</p>
+          </>
+        ) : null}
       </Card>
     </div>
   );

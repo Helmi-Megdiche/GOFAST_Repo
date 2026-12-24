@@ -24,15 +24,24 @@ export function NewClaimButton({ space }: { space: OrderSpace }) {
 }
 
 /** C06 (ESP-06): the account's claims, most recently updated first. */
-export function ClaimsList({ space }: { space: OrderSpace }) {
+export function ClaimsList({
+  space,
+  look = "table",
+}: {
+  space: OrderSpace;
+  /** "rows": the app's list (AC18). */
+  look?: "table" | "rows";
+}) {
   const { claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.list");
   const c = useTranslations("claims.category");
+  const app = useTranslations("clientApp.help");
+  const rowsLook = look === "rows";
   const { state, reload } = useLoader((session) => claimsPort().list(session), "claims");
 
   if (state.status === "loading") {
     return (
-      <p aria-busy="true" className="text-muted">
+      <p aria-busy="true" className={rowsLook ? "bg-surface p-4 text-muted" : "text-muted"}>
         {t("loading")}
       </p>
     );
@@ -50,6 +59,46 @@ export function ClaimsList({ space }: { space: OrderSpace }) {
     );
   }
   const rows = state.data;
+  if (rows.length === 0 && rowsLook) {
+    return (
+      <div className="flex flex-col gap-1 bg-surface p-4 text-sm">
+        <p className="font-semibold">{t("emptyTitle")}</p>
+        <p className="text-muted">{t("emptyText")}</p>
+      </div>
+    );
+  }
+  if (rowsLook) {
+    return (
+      <ul className="flex flex-col bg-surface">
+        {rows.map((row) => (
+          <li key={row.ref}>
+            <Link
+              href={`${claims}/${row.ref}`}
+              className="flex min-h-16 items-center gap-3 border-b border-line px-4 py-2 text-ink no-underline"
+            >
+              <span className="flex size-10 flex-none items-center justify-center rounded-full bg-fill-subtle">
+                <Icon
+                  name={row.state === "open" || row.state === "toComplete" ? "warn" : "check"}
+                />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-semibold">{c(row.category)}</span>
+                <span className="text-xs text-muted">
+                  {app.rich("claimLine", {
+                    ref: () => <Ltr>{row.ref}</Ltr>,
+                    date: () => <DateTime value={row.updatedAt} style="mediumDate" />,
+                  })}
+                </span>
+              </span>
+              <span className="flex-none">
+                <ClaimStateBadge state={row.state} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   if (rows.length === 0) {
     return (
       <Card className="flex flex-col items-start gap-3">

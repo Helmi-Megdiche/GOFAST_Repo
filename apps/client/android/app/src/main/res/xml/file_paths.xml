@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- APP-04: the one file handed to the phone's viewer (FileViewerPlugin.java). -->
+    <cache-path name="opened" path="opened/" />
+    <!-- The photo that Capacitor's camera capture writes for a file input (BridgeWebChromeClient). -->
+    <external-files-path name="camera" path="Pictures/" />
+</paths>

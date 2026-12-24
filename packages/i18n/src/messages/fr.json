@@ -244,7 +244,8 @@
     "from": "À partir de",
     "notAvailableYet": "Cette section n’est pas encore disponible.",
     "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment.",
-    "breadcrumb": "Fil d'Ariane"
+    "breadcrumb": "Fil d'Ariane",
+    "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier."
   },
   "languageSwitcher": {
     "label": "Langue"
@@ -9867,18 +9868,30 @@
     },
     "account": {
       "privacy": "Confidentialité et données",
-      "signOut": "Se déconnecter"
+      "signOut": "Se déconnecter",
+      "savedCount": "{count, plural, one {# enregistré} other {# enregistrés}}"
     },
     "language": {
       "intro": "Les écrans et les SMS de GOFAST utiliseront cette langue."
     },
     "tabs": {
-      "account": "Compte"
+      "account": "Compte",
+      "invoices": "Factures"
     },
     "order": {
       "stepOf": "{n} sur {total}",
       "when": "Quand ?",
       "done": "C'est enregistré."
+    },
+    "invoices": {
+      "upToDate": "Vous êtes à jour.",
+      "rowLine": "<date></date>, <amount></amount>"
+    },
+    "help": {
+      "title": "Aide et réclamations",
+      "write": "Écrire",
+      "requests": "Vos demandes",
+      "claimLine": "<ref></ref>, <date></date>"
     }
   }
 }
