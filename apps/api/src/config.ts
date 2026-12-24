@@ -1,5 +1,7 @@
+import { createPrivateKey } from "node:crypto";
 import { z } from "zod";
 import { parseSecretKey, parseTotpKey } from "./auth/totp.ts";
+import type { Fcm } from "./push/fcm.ts";
 import { isVapidPair, isVapidPublicKey } from "./push/vapid.ts";
 
 const port = (fallback: number) => z.coerce.number().int().min(1).max(65535).default(fallback);
@@ -86,6 +88,11 @@ const Env = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   /** `mailto:` or `https:`: who the push service may write to. */
   VAPID_SUBJECT: z.string().optional(),
+  /** APP-04: the Firebase service account of the Android app's push. The three or none; none = off. */
+  FCM_PROJECT_ID: z.string().optional(),
+  FCM_CLIENT_EMAIL: z.string().optional(),
+  /** PEM; line breaks may be written as `\n`, as in the service account's JSON file. */
+  FCM_PRIVATE_KEY: z.string().optional(),
 });
 
 /**
@@ -143,7 +150,29 @@ export type Config = {
   clamav: { host?: string; port: number };
   /** FE-13: web push; all undefined when it is off. `requireVapid` gives the worker the complete set. */
   vapid: { publicKey?: string; privateKey?: string; subject?: string };
+  /** APP-04: the app's push; all undefined when it is off. `requireFcm` gives the worker the complete set. */
+  fcm: { projectId?: string; clientEmail?: string; privateKey?: string };
 };
+
+/** APP-04: checked here, with no value in a message. The api needs the project id only, the worker all three (`requireFcm`). */
+function readFcm(projectId?: string, clientEmail?: string, key?: string): Config["fcm"] {
+  // the id is part of the address the worker posts to
+  if (projectId !== undefined && !/^[a-z0-9-]+$/.test(projectId)) {
+    throw new Error("Invalid environment: FCM_PROJECT_ID is not a Firebase project id");
+  }
+  if (key === undefined) return { projectId, clientEmail };
+  const privateKey = key.replaceAll("\\n", "\n");
+  let type: string | undefined;
+  try {
+    type = createPrivateKey(privateKey).asymmetricKeyType;
+  } catch {
+    type = undefined;
+  }
+  if (type !== "rsa") {
+    throw new Error("Invalid environment: FCM_PRIVATE_KEY must be an RSA private key (PEM)");
+  }
+  return { projectId, clientEmail, privateKey };
+}
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -302,7 +331,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (e.VAPID_PRIVATE_KEY !== undefined && !isVapidPair(e.VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY)) {
     throw new Error("Invalid environment: VAPID_PRIVATE_KEY is not the key of VAPID_PUBLIC_KEY");
   }
+  const fcm = readFcm(e.FCM_PROJECT_ID, e.FCM_CLIENT_EMAIL, e.FCM_PRIVATE_KEY);
   return {
+    fcm,
     vapid: {
       publicKey: e.VAPID_PUBLIC_KEY,
       privateKey: e.VAPID_PRIVATE_KEY,
@@ -432,6 +463,17 @@ export function requireVapid(
       "Missing environment: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT go together",
     );
   return { publicKey, privateKey, subject };
+}
+
+/** APP-04: the worker's service account, undefined when the app's push is off. Part of it set is a start-up error. */
+export function requireFcm(config: Config): Fcm | undefined {
+  const { projectId, clientEmail, privateKey } = config.fcm;
+  if (!projectId && !clientEmail && !privateKey) return undefined;
+  if (!projectId || !clientEmail || !privateKey)
+    throw new Error(
+      "Missing environment: FCM_PROJECT_ID, FCM_CLIENT_EMAIL and FCM_PRIVATE_KEY go together",
+    );
+  return { projectId, clientEmail, privateKey };
 }
 
 /** What the `api` and `worker` processes cannot start without. */

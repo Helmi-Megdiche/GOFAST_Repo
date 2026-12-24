@@ -9889,6 +9889,15 @@
       "rateTitle": "How was it?",
       "invoice": "View the invoice",
       "notRateable": "This delivery cannot be rated."
+    },
+    "notifications": {
+      "confirmed": "Order confirmed",
+      "pickedUp": "Parcel picked up",
+      "inTransit": "Your parcel is on its way",
+      "pickupFailed": "Pickup failed",
+      "returned": "Parcel returned",
+      "canceled": "Order canceled",
+      "empty": "No news about your orders yet."
     }
   }
 }

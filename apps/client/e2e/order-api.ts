@@ -123,6 +123,24 @@ export async function orderApi(page: Page, locale: Locale = "fr") {
 export type OrderApi = Awaited<ReturnType<typeof orderApi>>;
 export { ORDER_ID, meFor };
 
+/** APP-04: one order whose public history holds these statuses, an hour apart, before the test's clock. */
+export async function newsApi(page: Page, locale: Locale, statuses: string[]) {
+  const api = await orderApi(page, locale);
+  if (statuses.length === 0) return api;
+  const order = orderOf("Personne 1", 1, { status: "in_transit" });
+  api.orders.push(order);
+  api.answers[`GET /v1/tracking/${order.tracking_number}`] = () => ({
+    status: 200,
+    body: {
+      history: statuses.map((status, i) => ({
+        status,
+        at: new Date(MORNING.getTime() - (statuses.length - i) * 3_600_000).toISOString(),
+      })),
+    },
+  });
+  return api;
+}
+
 /** A signed-in person, without going through the sign-in screens. */
 export async function signedIn(page: Page, locale: Locale = "fr") {
   await page.clock.install({ time: MORNING });

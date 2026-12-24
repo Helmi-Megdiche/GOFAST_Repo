@@ -137,6 +137,10 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (FE-13, web push) go in the server env file. The three or none: without them push is off. Make the pair on the host with `node -e "const e=crypto.createECDH('prime256v1');e.generateKeys();console.log(e.getPublicKey('base64url'),e.getPrivateKey('base64url'))"` (public key first); `VAPID_SUBJECT` is a `mailto:` or `https:` address. compose gives the private key to the worker only. Changing the pair ends every browser subscription. The worker also needs outbound HTTPS to the push services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`).
 
+## Notifications of the Android app (APP-04)
+
+`FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` go in the server env file. The three or none: without them the app offers no notification. The api gets the project id only, the private key reaches the worker alone. In the Firebase console, open the project that holds the app `tn.gofast.client`, then Project settings, Service accounts, "Generate new private key": the JSON file gives `project_id`, `client_email` and `private_key` (keep it on one line, with its `\n`, between double quotes). Delete the file afterwards. The worker needs outbound HTTPS to `oauth2.googleapis.com` and `fcm.googleapis.com`.
+
 ## E-mails (Brevo)
 
 In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `GOFAST`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).

@@ -393,6 +393,8 @@ paths:
     $ref: paths/me-email.yaml
   /v1/me/push-subscriptions:
     $ref: paths/me-push-subscriptions.yaml
+  /v1/me/push-devices:
+    $ref: paths/me-push-devices.yaml
   /v1/me/addresses:
     $ref: paths/me-addresses.yaml
   /v1/me/addresses/{id}:

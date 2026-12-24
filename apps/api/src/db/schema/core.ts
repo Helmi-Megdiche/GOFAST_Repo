@@ -925,13 +925,15 @@ export const roundStops = core.table("round_stops", {
   missionId: uuid("mission_id").references(() => missions.id),
 });
 
-/** FE-13 (0135): the browsers an account is notified on. Secrets: reached through definers only, never read with this view. */
+/** FE-13 (0135), APP-04 (0160): the browsers and app devices an account is notified on. Secrets: reached through definers only, never read with this view. */
 export const pushSubscriptions = core.table("push_subscriptions", {
   id: uuid("id").primaryKey().defaultRandom(),
   accountId: uuid("account_id").notNull(),
+  /** `browser` (with keys) or `app` (the endpoint is a Firebase installation id, no keys). */
+  kind: text("kind").notNull().default("browser"),
   endpoint: text("endpoint").notNull().unique(),
-  p256dh: text("p256dh").notNull(),
-  auth: text("auth").notNull(),
+  p256dh: text("p256dh"),
+  auth: text("auth"),
   createdAt: createdAt(),
   refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
 });

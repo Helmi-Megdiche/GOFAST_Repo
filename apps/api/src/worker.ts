@@ -3,7 +3,13 @@ import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
 import { FakeWhatsappSender } from "./notices/whatsapp.ts";
-import { loadConfig, requireBackofficeUrl, requireEmail, requireVapid } from "./config.ts";
+import {
+  loadConfig,
+  requireBackofficeUrl,
+  requireEmail,
+  requireFcm,
+  requireVapid,
+} from "./config.ts";
 import { Db } from "./db/index.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import type { PublicUploadsFigure } from "./files/upload-watch.ts";
@@ -15,6 +21,7 @@ import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
 import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
+import { FcmSender } from "./push/fcm.ts";
 import { WebPushSender } from "./push/sender.ts";
 import { UnsignedSigner } from "./invoices/ttn/signer.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
@@ -41,8 +48,13 @@ const email = requireEmail(config);
 const mailer = email
   ? new CappedEmailSender(db, new BrevoEmailSender(email), { dailyLimit: email.dailyLimit })
   : new FakeEmailSender();
-// FE-13: web push, when the three VAPID values are set.
+// FE-13: web push, when the three VAPID values are set. APP-04: the Android app, when the three FCM values are.
 const vapid = requireVapid(config);
+const fcm = requireFcm(config);
+const push = {
+  web: vapid ? new WebPushSender(vapid) : undefined,
+  app: fcm ? new FcmSender(fcm) : undefined,
+};
 // XA4 (PRO-07): the signed webhooks, when the key that opens their secrets is set.
 const webhooks = config.webhookSecretKey
   ? { sender: new HttpsWebhookSender(), key: config.webhookSecretKey }
@@ -60,7 +72,7 @@ const loops = startWorkerLoops(db, {
   backofficeUrl: requireBackofficeUrl(config),
   redis,
   files,
-  push: vapid ? new WebPushSender(vapid) : undefined,
+  push: push.web || push.app ? push : undefined,
   webhooks,
   publicUploads: (figure) => {
     publicUploads = figure;

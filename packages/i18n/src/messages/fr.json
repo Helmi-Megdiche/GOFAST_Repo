@@ -9889,6 +9889,15 @@
       "rateTitle": "Comment était-ce ?",
       "invoice": "Voir la facture",
       "notRateable": "Cette livraison ne peut pas être notée."
+    },
+    "notifications": {
+      "confirmed": "Commande confirmée",
+      "pickedUp": "Colis pris en charge",
+      "inTransit": "Votre colis est en route",
+      "pickupFailed": "Collecte ratée",
+      "returned": "Colis rendu",
+      "canceled": "Commande annulée",
+      "empty": "Aucune nouvelle de vos commandes pour le moment."
     }
   }
 }

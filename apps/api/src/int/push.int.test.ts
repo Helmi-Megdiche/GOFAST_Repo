@@ -1,5 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
-import { createDecipheriv, createECDH, createHmac, randomBytes, randomUUID } from "node:crypto";
+import {
+  createDecipheriv,
+  createECDH,
+  createHmac,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,7 +16,8 @@ import { SmsSender } from "../auth/sms.ts";
 import { Db } from "../db/index.ts";
 import { runRecipientSms } from "../orders/recipient-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { runPushOutbox } from "../push/run-push.ts";
+import { FcmSender } from "../push/fcm.ts";
+import { type PushSenders, runPushOutbox } from "../push/run-push.ts";
 import { WebPushSender } from "../push/sender.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 
@@ -80,7 +88,7 @@ let answers: Record<string, number> = {};
 const warnings: string[] = [];
 
 beforeAll(async () => {
-  env = await startDelivery({ vapidPublicKey: vapid.publicKey });
+  env = await startDelivery({ vapidPublicKey: vapid.publicKey, fcm: true });
   workerDb = new Db(env.url("fastgo_worker"), 4);
   service = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -123,7 +131,7 @@ const sender = new WebPushSender(vapid, (url, init) =>
 const run = () =>
   runPushOutbox(
     workerDb,
-    sender,
+    { web: sender },
     () => new Date(env.clock.now),
     (line) => warnings.push(line),
   );
@@ -548,5 +556,176 @@ describe("FE-13 the push service's answers", () => {
     await accept(x);
     await Promise.all([run(), run()]);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("APP-04 the Android app's devices (0160)", () => {
+  const DEVICES = "/v1/me/push-devices";
+  const fid = () => `fid-${randomUUID()}`;
+  const device = (
+    method: "GET" | "POST" | "DELETE",
+    cookie: string | undefined,
+    payload?: object,
+  ) =>
+    env.app.inject({
+      method,
+      url: DEVICES,
+      remoteAddress: "10.77.0.1",
+      ...(payload === undefined ? {} : { payload }),
+      headers: { origin: ORIGIN, ...(cookie ? { cookie: `session=${cookie}` } : {}) },
+    });
+  const register = async (who: { cookie: string }, token = fid()) => {
+    expect((await device("POST", who.cookie, { token })).statusCode).toBe(204);
+    return token;
+  };
+  const rows = async (accountId: string) =>
+    (
+      await env.q(
+        `select kind, endpoint, p256dh, auth from core.push_subscriptions where account_id = $1 order by refreshed_at, endpoint`,
+        [accountId],
+      )
+    ).rows;
+
+  const sentToApp: { fid: string; data: Record<string, string> }[] = [];
+  let fcmAnswer = 200;
+  const key = generateKeyPairSync("rsa", { modulusLength: 2048 })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString();
+  const app = new FcmSender(
+    { projectId: "gofast-test", clientEmail: "push@example.test", privateKey: key },
+    (url, init) => {
+      if (url.includes("oauth2"))
+        return Promise.resolve(Response.json({ access_token: "at", expires_in: 3600 }));
+      sentToApp.push(JSON.parse(String(init.body)).message);
+      const gone = { error: { details: [{ errorCode: "UNREGISTERED" }] } };
+      return Promise.resolve(Response.json(fcmAnswer === 404 ? gone : {}, { status: fcmAnswer }));
+    },
+  );
+  const runBoth = (senders: PushSenders = { web: sender, app }) =>
+    runPushOutbox(
+      workerDb,
+      senders,
+      () => new Date(env.clock.now),
+      (line) => warnings.push(line),
+    );
+  beforeEach(() => {
+    sentToApp.length = 0;
+    fcmAnswer = 200;
+  });
+
+  it("is for a private customer: available, stored without keys, forgotten by its owner only", async () => {
+    const who = await person();
+    const res = await device("GET", who.cookie);
+    expect([res.statusCode, res.json()]).toEqual([200, { available: true }]);
+    expect((await device("GET", undefined)).statusCode).toBe(401);
+    const merchant = await person("merchant");
+    expect((await device("GET", merchant.cookie)).statusCode).toBe(403);
+    expect((await device("POST", merchant.cookie, { token: fid() })).statusCode).toBe(403);
+
+    const token = await register(who);
+    await register(who, token);
+    expect(await rows(who.id)).toEqual([
+      { kind: "app", endpoint: token, p256dh: null, auth: null },
+    ]);
+    const other = await person();
+    expect((await device("DELETE", other.cookie, { token })).statusCode).toBe(204);
+    expect(await rows(who.id)).toHaveLength(1);
+    expect((await device("DELETE", who.cookie, { token })).statusCode).toBe(204);
+    expect(await rows(who.id)).toEqual([]);
+  });
+
+  it("takes the longest token and refuses what is not one, so a browser's address is never one", async () => {
+    const who = await person();
+    await register(who, randomBytes(1536).toString("base64url"));
+    for (const token of ["x".repeat(19), "x".repeat(2049), browser().endpoint, "a b".repeat(10)])
+      expect((await device("POST", who.cookie, { token })).statusCode).toBe(400);
+    expect(await rows(who.id)).toHaveLength(1);
+  });
+
+  it("shares the cap with the browsers, and moves to the account that registers it", async () => {
+    const who = await person();
+    const old = await subscribe(who);
+    for (let i = 0; i < PROVISIONAL.pushMaxSubscriptions; i++) {
+      env.clock.now += 1000;
+      await register(who);
+    }
+    const kept = await rows(who.id);
+    expect(kept).toHaveLength(PROVISIONAL.pushMaxSubscriptions);
+    expect(kept.map((r) => r.endpoint)).not.toContain(old.endpoint);
+    const second = await person();
+    const moved = await register(second, kept[0]!.endpoint as string);
+    expect((await rows(second.id)).map((r) => r.endpoint)).toEqual([moved]);
+    expect((await rows(who.id)).map((r) => r.endpoint)).not.toContain(moved);
+  });
+
+  it("the table refuses a browser without its keys and an app with one", async () => {
+    const who = await person();
+    for (const [kind, p256dh, auth] of [
+      ["browser", null, null],
+      ["browser", "p", null],
+      ["app", "p", null],
+      ["app", null, "a"],
+      ["other", null, null],
+    ])
+      await expect(
+        env.q(
+          `insert into core.push_subscriptions (account_id, kind, endpoint, p256dh, auth, refreshed_at) values ($1, $2, $3, $4, $5, now())`,
+          [who.id, kind, fid(), p256dh, auth],
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+  });
+
+  it("T02 the three moments reach the app as data, the browser as before, each by its sender", async () => {
+    const x = await order();
+    const token = await register(x.owner);
+    await accept(x);
+    env.clock.now += 1000;
+    await arrive(x);
+    env.clock.now += 1000;
+    await deliver(x, 0);
+    expect(await runBoth()).toBe(6);
+    expect(calls.map((c) => c.path)).toEqual([x.phone.path, x.phone.path, x.phone.path]);
+    expect(sentToApp.map((m) => m.fid)).toEqual([token, token, token]);
+    expect(sentToApp.map((m) => m.data)).toEqual(calls.map((c) => decrypt(x.phone, c.body)));
+  });
+
+  it("a kind with no sender closes its row unsent; UNREGISTERED drops the device only", async () => {
+    const x = await order();
+    await register(x.owner);
+    await accept(x);
+    expect(await runBoth({ app })).toBe(2);
+    expect(calls).toEqual([]);
+    expect(sentToApp).toHaveLength(1);
+    await arrive(x);
+    expect(await runBoth({ web: sender })).toBe(2);
+    expect([calls.length, sentToApp.length]).toEqual([1, 1]);
+    fcmAnswer = 404;
+    await deliver(x, 0);
+    await runBoth();
+    expect((await rows(x.owner.id)).map((r) => r.kind)).toEqual(["browser"]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("a password reset and a closed account end the app's notifications", async () => {
+    const x = await order({ subscribed: false });
+    await register(x.owner);
+    env.clock.now += 1000;
+    await env.q("update core.accounts set sessions_valid_from = $2 where id = $1", [
+      x.owner.id,
+      new Date(env.clock.now),
+    ]);
+    env.clock.now += 1000;
+    await accept(x);
+    expect(await runBoth()).toBe(1);
+    expect(sentToApp).toEqual([]);
+    const closing = await person();
+    await register(closing);
+    const res = await env.app.inject({
+      method: "DELETE",
+      url: "/v1/me",
+      headers: { origin: ORIGIN, cookie: `session=${closing.cookie}` },
+    });
+    expect(res.statusCode).toBe(204);
+    expect(await rows(closing.id)).toEqual([]);
   });
 });

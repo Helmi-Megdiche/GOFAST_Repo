@@ -11,6 +11,7 @@ import { HomeScreen } from "~/screens/home";
 import { LanguageScreen } from "~/screens/language";
 import { LegalScreen } from "~/screens/legal";
 import { NotFoundScreen } from "~/screens/not-found";
+import { NotificationsScreen } from "~/screens/notifications";
 import { OrderIndex, OrderLayout, OrderScreen } from "~/screens/order";
 import { OrderDetailScreen } from "~/screens/order-detail";
 import { OrderRatingScreen } from "~/screens/order-rating";
@@ -59,6 +60,7 @@ export function App({ ready }: { ready: boolean }) {
           <Route element={<SignedIn />}>
             <Route path="compte/commandes/:code" element={<OrderDetailScreen />} />
             <Route path="compte/commandes/:code/noter" element={<OrderRatingScreen />} />
+            <Route path="compte/notifications" element={<NotificationsScreen />} />
             <Route path="commander" element={<OrderLayout />}>
               <Route index element={<OrderIndex />} />
               {ORDER_SCREENS.map(([path, screen]) => (
