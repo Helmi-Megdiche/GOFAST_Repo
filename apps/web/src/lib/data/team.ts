@@ -8,6 +8,7 @@ import {
   teamMember,
   type TeamRow,
 } from "./accounts";
+import { revokeKeysCreatedBy } from "./api-keys";
 import type { SavedAddress } from "./address-book";
 import { FIXTURE_PICKUP_POINTS } from "./fixtures/pickup-points";
 import { readTable, writeRow } from "./mock-db";
@@ -50,7 +51,9 @@ export type MerchantResult<T> =
   /** 429: the company sent too many invites in the last hour. */
   | { status: "tooMany" }
   /** 409: the idempotency key was used with another content. */
-  | { status: "keyReused" };
+  | { status: "keyReused" }
+  /** 422: the company has all the working API keys it may have (PRO-07). */
+  | { status: "tooManyKeys" };
 
 /** The signed-in person as stored now: null when they are no longer a member. */
 export function currentMember(session: Session): TeamRow | null {
@@ -146,6 +149,7 @@ export function removeTeamMember(session: Session, id: string): MerchantResult<n
   // A person who never used the account is erased (R105), as on the API: their phone and e-mail are free again.
   const erased = row.passwordSet ? {} : { name: null, phone: "", email: null };
   saveTeamRow({ ...row, ...erased, removed: true });
+  revokeKeysCreatedBy(session.accountId, id);
   return { status: "ok", value: null };
 }
 

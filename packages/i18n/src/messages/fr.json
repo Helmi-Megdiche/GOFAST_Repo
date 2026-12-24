@@ -214,6 +214,14 @@
       "proCompany": {
         "title": "Mon entreprise | GOFAST",
         "description": "Les informations de votre entreprise et votre contrat GOFAST."
+      },
+      "proApi": {
+        "title": "API | GOFAST",
+        "description": "Les clés API de votre entreprise chez GOFAST."
+      },
+      "proApiDocs": {
+        "title": "Documentation de l'API | GOFAST",
+        "description": "Envoyez vos commandes à GOFAST depuis votre boutique."
       }
     },
     "cityPage": {
@@ -1650,7 +1658,8 @@
       "company": "Mon entreprise",
       "points": "Points d'enlèvement",
       "team": "Équipe",
-      "labels": "Étiquettes"
+      "labels": "Étiquettes",
+      "api": "API"
     },
     "home": {
       "title": "Mon compte",
@@ -8550,5 +8559,162 @@
     "already": "Cette livraison a déjà été notée.",
     "byRecipient": "Le destinataire a déjà noté cette livraison.",
     "closed": "Le délai pour noter cette livraison est dépassé."
+  },
+  "apiKeys": {
+    "title": "Connecter votre boutique",
+    "documentation": "Documentation",
+    "loading": "Chargement de vos clés…",
+    "error": {
+      "title": "Impossible de charger vos clés.",
+      "retry": "Réessayer"
+    },
+    "heading": "Clés API",
+    "create": "Créer une clé",
+    "adminOnly": "Les clés sont gérées par un administrateur de l'entreprise.",
+    "empty": "Aucune clé pour le moment.",
+    "columns": {
+      "name": "Nom",
+      "mode": "Mode",
+      "key": "Clé",
+      "created": "Création",
+      "lastUsed": "Dernière utilisation",
+      "actions": "Actions"
+    },
+    "modes": {
+      "live": "Réelle",
+      "test": "Test"
+    },
+    "modeHints": {
+      "live": "Vos commandes sont réelles : enlevées, livrées et facturées.",
+      "test": "Commandes vérifiées et chiffrées, jamais livrées ni facturées."
+    },
+    "neverUsed": "Jamais utilisée",
+    "revoke": "Révoquer",
+    "revokeLabel": "Révoquer {name}",
+    "revokedOn": "Révoquée le <date></date>",
+    "leaveNote": "Les clés créées par une personne cessent de fonctionner quand elle quitte l'entreprise.",
+    "form": {
+      "title": "Nouvelle clé",
+      "name": "Nom",
+      "nameHint": "Par exemple le nom de la boutique qui l'utilisera.",
+      "mode": "Mode",
+      "submit": "Créer la clé",
+      "cancel": "Annuler"
+    },
+    "tooMany": "10 clés actives au maximum. Révoquez-en une avant d'en créer une autre.",
+    "lost": "La réponse n'est pas arrivée : la clé a peut-être été créée. Vérifiez la liste et révoquez toute clé que personne n'a copiée.",
+    "secret": {
+      "title": "Votre nouvelle clé « <name></name> »",
+      "label": "Clé secrète",
+      "copy": "Copier",
+      "copied": "Clé copiée.",
+      "copyFailed": "La copie a échoué. Sélectionnez la clé et copiez-la.",
+      "warning": "Copiez-la avant de quitter cette page : elle ne sera plus jamais affichée. Gardez-la sur votre serveur seulement, jamais dans une page web ou une application.",
+      "done": "J'ai copié la clé",
+      "leave": "Quitter cette page ? La clé ne sera plus jamais affichée."
+    },
+    "revoked": "Clé révoquée.",
+    "gone": "Cette clé n'existe plus. La liste a été mise à jour.",
+    "revokeFailed": "La révocation n'a pas été confirmée. Vérifiez la liste, puis réessayez.",
+    "revokeDialog": {
+      "title": "Révoquer cette clé ?",
+      "text": "La clé « <name></name> » cesse de fonctionner tout de suite : la boutique qui l'utilise ne pourra plus envoyer de commandes. Cette action est définitive.",
+      "confirm": "Oui, révoquer",
+      "keep": "Non, garder"
+    },
+    "test": {
+      "title": "Environnement de test",
+      "text": "Essayez sans créer de vraie livraison. Les commandes envoyées avec une clé de test apparaissent ici.",
+      "loading": "Chargement des commandes de test…",
+      "error": "Impossible de charger les commandes de test.",
+      "empty": "Aucune commande de test. Créez une clé de test et envoyez une commande depuis votre boutique.",
+      "tableLabel": "Dernières commandes de test",
+      "tracking": "Numéro de suivi",
+      "recipient": "Destinataire",
+      "total": "Total",
+      "date": "Date",
+      "noName": "Sans nom"
+    }
+  },
+  "apiDocs": {
+    "title": "Documentation de l'API",
+    "intro": "Envoyez vos commandes à GOFAST depuis votre boutique ou votre logiciel.",
+    "back": "Retour aux clés",
+    "base": {
+      "title": "Adresse de base",
+      "text": "Toutes les adresses commencent ainsi."
+    },
+    "auth": {
+      "title": "La clé",
+      "text": "Envoyez la clé dans l'en-tête Authorization de chaque requête, depuis un serveur seulement. Une session de navigateur n'est pas acceptée."
+    },
+    "modes": {
+      "title": "Test et réel",
+      "test": "Une clé <code>fg_test_</code> vérifie et chiffre les commandes comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées.",
+      "live": "Une clé <code>fg_live_</code> crée de vraies commandes."
+    },
+    "create": {
+      "title": "Créer une commande",
+      "text": "La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC.",
+      "note": "Les dates de l'exemple sont à remplacer par un créneau à venir."
+    },
+    "fields": {
+      "title": "Les champs",
+      "field": "Champ",
+      "required": "Obligatoire",
+      "meaning": "Signification",
+      "yes": "Oui",
+      "no": "Non",
+      "service": "<code>express</code> ou <code>standard</code>.",
+      "parcelType": "<code>document</code>, <code>small</code>, <code>medium</code> ou <code>large</code>.",
+      "parcels": "De 1 à 10 colis.",
+      "weight": "Poids du colis en grammes.",
+      "cod": "Somme à encaisser à la livraison, en millimes. 0 par défaut.",
+      "content": "Ce que contient l'envoi, 300 caractères au plus.",
+      "fragile": "<code>true</code> si l'envoi est fragile.",
+      "paymentMode": "<code>cashPickup</code> (espèces à l'enlèvement) ou <code>account</code> (compte, avec un contrat validé).",
+      "pickupAddress": "Adresse d'enlèvement.",
+      "landmark": "Repère pour trouver l'adresse.",
+      "city": "Nom d'une délégation desservie, en français, arabe ou anglais.",
+      "slot": "Début et fin du créneau d'enlèvement, en UTC.",
+      "recipientName": "Nom du destinataire.",
+      "phone": "Numéro tunisien : <code>+216</code> puis 8 chiffres.",
+      "recipientAddress": "Adresse de livraison.",
+      "instructions": "Consignes pour le livreur.",
+      "acceptedTotal": "Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>)."
+    },
+    "idempotency": {
+      "title": "Idempotency-Key",
+      "text": "Chaque création demande un UUID dans l'en-tête Idempotency-Key. Après une coupure réseau, renvoyez le même UUID avec le même corps : la première réponse revient et rien n'est créé en double. Avec un autre corps, la réponse est 409 <code>KEY_REUSED</code>. Le UUID est gardé 24 heures ; les clés de test et réelles ont chacune les leurs."
+    },
+    "read": {
+      "title": "Lire les commandes",
+      "text": "Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test."
+    },
+    "errors": {
+      "title": "Les erreurs",
+      "text": "Une erreur donne un <code>code</code>, et <code>fields</code> avec le champ et la raison.",
+      "status": "Statut",
+      "meaning": "Signification",
+      "s400": "Un champ manque ou n'est pas valide.",
+      "s401": "Clé absente, inconnue ou révoquée.",
+      "s404": "Commande inconnue : aussi celle d'une autre entreprise, ou d'un autre mode que celui de la clé.",
+      "s409": "<code>KEY_REUSED</code> : même Idempotency-Key avec un autre corps. <code>STATE_CONFLICT</code> (<code>busy</code>) : renvoyez avec la même clé.",
+      "s422": "Une règle refuse la commande. <code>fields</code> dit où et pourquoi, par exemple <code>outOfZone</code>, <code>slotInvalid</code> ou <code>quoteChanged</code>.",
+      "s429": "Trop de requêtes. Attendez le nombre de secondes de l'en-tête <code>Retry-After</code>."
+    },
+    "limits": {
+      "title": "Les limites",
+      "rate": "60 requêtes par minute pour une entreprise, comptées à part pour le réel et le test, lectures comprises.",
+      "wrongKeys": "Après 20 clés fausses depuis une même adresse en 15 minutes, les requêtes sont refusées (429).",
+      "keys": "10 clés actives au maximum par entreprise.",
+      "test": "Les commandes de test sont effacées après 30 jours."
+    },
+    "samples": {
+      "header": "En-tête",
+      "base": "Adresse de base",
+      "create": "Exemple de création",
+      "read": "Exemples de lecture"
+    }
   }
 }

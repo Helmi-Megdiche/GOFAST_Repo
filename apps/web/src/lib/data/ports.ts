@@ -22,6 +22,7 @@ import type { OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
 import type { RateOrderResult, RatingInput } from "./rating";
 import type { Session } from "./session";
+import type { ApiKey, ApiKeyInput, CreatedApiKey, TestOrder } from "./api-keys";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
 import type { SavedAddress, SavedRecipient } from "./address-book";
@@ -578,6 +579,16 @@ export interface ContactPort {
  * The refusals are results; 401, 5xx and a cut throw AuthRequiredError, ServerError and
  * NetworkError. Nothing is cached here.
  */
+/** PRO-07 (screen P08): the API keys of the company and its test orders. */
+export interface ApiKeysPort {
+  readonly kind: "mock" | "api";
+  listKeys(session: Session): Promise<ApiKey[]>;
+  /** No Idempotency-Key: never call it again after a lost answer (the key may exist). */
+  createKey(session: Session, input: ApiKeyInput): Promise<MerchantResult<CreatedApiKey>>;
+  revokeKey(session: Session, id: string): Promise<MerchantResult<null>>;
+  listTestOrders(session: Session): Promise<TestOrder[]>;
+}
+
 export interface MerchantPort {
   readonly kind: "mock" | "api";
   /** PRO-01: the company of the signed-in member. */
