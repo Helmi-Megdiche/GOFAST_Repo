@@ -1,23 +1,19 @@
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
-import { subscribeTheme, themeChoice, type ThemeChoice } from "@fastgo/ui";
-
-const STYLE: Record<ThemeChoice, SystemBarsStyle> = {
-  auto: SystemBarsStyle.Default,
-  light: SystemBarsStyle.Light,
-  dark: SystemBarsStyle.Dark,
-};
+import { subscribeTheme, themeMode, type ThemeMode } from "@fastgo/ui";
 
 /**
- * ESP-07 on Android: the clock and the battery are drawn over the page. Capacitor picks their colour from the phone's setting, so a
- * choice made in the app (AL21) must reach them.
+ * ESP-07 on Android: the clock and the battery are drawn over the page. Capacitor picks their colour once, from the phone's setting, so
+ * they get the mode of the page at each change. Never `Default`: the plugin keeps the light or dark it stood for at that moment, and the
+ * icons would stay as they are when the phone turns dark in the evening.
  */
 export function followThemeOnSystemBars(): void {
   if (!Capacitor.isNativePlatform()) return;
-  let last: ThemeChoice = "auto";
+  let last: ThemeMode | null = null;
   subscribeTheme(() => {
-    const choice = themeChoice();
-    if (choice === last) return;
-    last = choice;
-    void SystemBars.setStyle({ style: STYLE[choice] }).catch(() => undefined);
+    const mode = themeMode();
+    if (mode === last) return;
+    last = mode;
+    const style = mode === "dark" ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+    void SystemBars.setStyle({ style }).catch(() => undefined);
   });
 }
