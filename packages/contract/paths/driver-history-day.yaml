@@ -1,0 +1,27 @@
+get:
+  operationId: getDriverHistoryDay
+  summary: Read the missions of one day of the signed-in driver
+  description: >-
+    Addition to the cahier (LIV-11). Only the signed-in driver's own finished missions with a result, as `getDriverHistory` counts them. A day outside its
+    months is a 400 on `day` with `outOfRange`.
+  tags: [driver]
+  x-roles: [driver]
+  x-replay: none
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - name: day
+      in: path
+      required: true
+      description: An Africa/Tunis day.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: The missions of that day.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver-planning.yaml#/DriverHistoryDay" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

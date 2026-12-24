@@ -177,6 +177,10 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
   );
 
   it.each([
+    "getDriverHistory",
+    "getDriverHistoryDay",
+    "getDriverPlanning",
+    "setDriverUnavailableDays",
     "listMissions",
     "acceptMission",
     "refuseMission",
@@ -201,7 +205,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 259 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 265 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -313,7 +317,11 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getDriverCash",
       "getDriverDevice",
       "getDriverDuty",
+      "getDriverHistory",
+      "getDriverHistoryDay",
       "getDriverPerformance",
+      "getDriverPlanning",
+      "getDriverPlanningForStaff",
       "getDriverProfile",
       "getDriverRatings",
       "getDriverSession",
@@ -448,6 +456,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "returnParcel",
       "revokeApiKey",
       "setDriverDuty",
+      "setDriverUnavailableDays",
+      "setDriverWeeklyHours",
       "setMyEmail",
       "startDriverApplication",
       "stopPromoCode",

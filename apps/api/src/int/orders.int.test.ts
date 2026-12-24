@@ -398,6 +398,8 @@ describe("definer functions", () => {
       "driver_duty_track", // GH-293 (0046): the trigger that keeps the duty periods, owned by fastgo_driver_writer, called by nobody
       "driver_enrol",
       "driver_enrol", // the form with a platform
+      "driver_history", // LIV-11 (0154)
+      "driver_history_day", // LIV-11 (0154)
       "driver_last_position", // BOR1 (0081): internal, the one place that says where a position comes from
       "driver_list_rows",
       "driver_listed", // RB4 (0119): internal, owned by fastgo_driver_writer, called by the two driver-page reads
@@ -406,6 +408,8 @@ describe("definer functions", () => {
       "driver_missions",
       "driver_on_the_way", // SUI-06 (0151): internal, owned by fastgo_order_writer, as the two that call it
       "driver_performance", // RB4 (0119): DR19, owned by fastgo_order_writer, called by the app; it checks the role
+      "driver_planning", // LIV-11 (0154)
+      "driver_planning_days", // LIV-11 (0154): internal
       "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
       "driver_ratings", // ESP-07 (0145): DR19, owned by fastgo_order_writer, called by the app; it checks the role
@@ -433,6 +437,7 @@ describe("definer functions", () => {
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
+      "history_months", // LIV-11 (0154): internal
       "hold_order", // RA6 (0112): R209, owned by fastgo_order_writer
       "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
@@ -484,6 +489,8 @@ describe("definer functions", () => {
       "orders_promo", // CMD-10 (0131)
       "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
       "orders_to_simulate", // XB5 (0140): the past orders of a price simulation, owned by fastgo_order_writer; it checks the role, read only
+      "own_driver", // LIV-11 (0154): internal
+      "own_planning", // LIV-11 (0154)
       "parcel_attempts_alert", // R501 (0097): the trigger function
       // BOR6 (0099): the parcels screen, owned by fastgo_order_writer
       "parcel_detail",
@@ -600,9 +607,11 @@ describe("definer functions", () => {
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
+      "set_driver_shifts", // LIV-11 (0154)
       "set_member_role",
       "set_password",
       "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
+      "set_unavailable_days", // LIV-11 (0154)
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
@@ -648,6 +657,7 @@ describe("definer functions", () => {
       "vehicle_renewals_total", // GES-03 (0142): the two reads of the fleet, fastgo_driver_writer
       "vehicle_rows",
       "weigh_parcel",
+      "zone_label", // LIV-11 (0154): internal
       "zone_load_read", // GES-09 (0146)
       "zone_outline", // ADM6 (0084)
       "zone_points", // ADM6 (0084)
@@ -1175,6 +1185,17 @@ describe("definer functions", () => {
         "satisfaction_report",
         "promised_results", // XB12 (0144): internal, not a definer, as the next
         "mission_outcomes",
+        // LIV-11 (0154): the driver's history and planning; the app calls six, the rest is internal.
+        "own_driver",
+        "history_months",
+        "driver_history",
+        "driver_history_day",
+        "zone_label",
+        "driver_planning_days",
+        "own_planning",
+        "driver_planning",
+        "set_unavailable_days",
+        "set_driver_shifts",
         "mission_results", // XB3 (0139): internal, not a definer
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
@@ -1289,6 +1310,10 @@ describe("definer functions", () => {
           "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only
           "assert_order_actor",
+          "own_driver", // LIV-11 (0154): internal, as the next three
+          "history_months",
+          "zone_label",
+          "driver_planning_days",
           "loss_json", // GH-26: internal, called by the other definers only
           "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
           "dispatch_actor", // GH-293: internal, called by the dispatch reads only

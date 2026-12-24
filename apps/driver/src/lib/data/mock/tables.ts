@@ -30,6 +30,9 @@ export const OFFLINE_KEY = "fg.driver.mock.offline";
 /** Dev switch (e2e): while "1", the mock agent does not validate. */
 export const AGENT_HOLD_KEY = "fg.driver.mock.agentHold";
 
+/** LIV-11: the days each driver said they cannot work, `{driverId: ["YYYY-MM-DD"]}`. */
+export const UNAVAILABLE_KEY = "fg.driver.mock.unavailable";
+
 export function readTable<T>(key: string, isRow: (value: unknown) => value is T): Map<string, T> {
   const rows = new Map<string, T>();
   const raw = readItem(key);

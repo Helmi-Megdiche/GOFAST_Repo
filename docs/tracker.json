@@ -1431,6 +1431,13 @@
    "prs": [551]
   },
   {
+   "id": "XC5",
+   "group": "borest",
+   "title": "Driver app: history and planning, with the weekly hours typed on the driver page (no earnings yet)",
+   "state": "done",
+   "prs": [557]
+  },
+  {
    "id": "XA11",
    "group": "borest",
    "title": "Staff files, leave and clocking, seen by Direction and RH only",
