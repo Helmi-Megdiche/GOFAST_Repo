@@ -1277,6 +1277,13 @@
    "prs": [542]
   },
   {
+   "id": "XB6",
+   "group": "borest",
+   "title": "Fleet follow-up: mileage, fuel, maintenance, equipment, and expenses with their receipts",
+   "state": "done",
+   "prs": [549]
+  },
+  {
    "id": "XB2",
    "group": "borest",
    "title": "Customer service is alerted when a claim passes its 48 h answer time",

@@ -442,6 +442,14 @@ beforeAll(async () => {
     contract: merchantCompany,
     driver_document: driver,
     vehicle_document: vehicle,
+    // GES-07: a fleet expense, its receipt
+    expense_receipt: (
+      await one(
+        `insert into gestion.fleet_expenses (category, amount_millimes, spent_on, payment_method, created_by, created_at)
+         values ('other', 1000, '2030-01-01', 'cash', $1, now()) returning id`,
+        [people.admin.id],
+      )
+    ).id as string,
   };
   const bill = await invoice({ companyId: merchantCompany });
   const note = await creditNote(bill.id);
@@ -1213,10 +1221,12 @@ describe("DR31 GES-02: how long an upload is kept", () => {
         { actor_id: null, actor_role: null, entity: "document", details: { kind: "contract" } },
       ]);
     // each setting erases its own kind
-    for (const [i, kind] of DOCUMENT_UPLOAD_KINDS.entries()) {
+    // GES-07: a receipt has no setting (never erased, fleet.int.test.ts)
+    const withSetting = DOCUMENT_UPLOAD_KINDS.filter((kind) => kind !== "expense_receipt");
+    for (const [i, kind] of withSetting.entries()) {
       for (const column of COLUMNS) await set(column, null);
       const mine = await aged(kind, "3 years");
-      const others = await aged(DOCUMENT_UPLOAD_KINDS[(i + 1) % 5]!, "3 years");
+      const others = await aged(withSetting[(i + 1) % 5]!, "3 years");
       await set(COLUMNS[i]!, 1);
       await erase();
       expect([await gone(mine), await gone(others)], kind).toEqual([true, false]);

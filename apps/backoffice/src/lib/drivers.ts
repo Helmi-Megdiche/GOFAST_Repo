@@ -110,7 +110,7 @@ type PageRead<T> = {
 };
 
 /** Every page of a cursor list, or the failure of the first page that failed. A runaway cursor is `unavailable`, never a partial list. */
-async function readAll<T>(
+export async function readAll<T>(
   get: (cursor: string | null) => Promise<PageRead<T>>,
 ): Promise<{ items: T[] } | Failure> {
   const items: T[] = [];

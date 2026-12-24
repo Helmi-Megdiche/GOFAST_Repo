@@ -167,7 +167,12 @@ export const BALANCE: Balance = {
   closing: sides(ROWS.map((r) => r[2] + r[3] - r[4])),
 };
 
-export const CLEAN: Checks = { open_cash_sessions: 0, undecided_counts: 0, ttn_pending: 0 };
+export const CLEAN: Checks = {
+  open_cash_sessions: 0,
+  undecided_counts: 0,
+  ttn_pending: 0,
+  expenses_without_receipt: 0,
+};
 const party = (name: string) => ({ id: "b1000000-0000-4000-8000-000000000001", name });
 
 export const closing = (month: string, over: Partial<Closing> = {}): Closing => ({

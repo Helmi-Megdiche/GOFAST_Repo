@@ -44,7 +44,21 @@ Vehicle:
     GES-03. A vehicle of the fleet, a driver's own or GOFAST's (the cahier does not tell them apart). PROVISIONAL: a vehicle has one driver at
     most, and a driver one vehicle at most. Its kind is shown and never checked against a parcel (G-41).
   required:
-    [id, name, kind, plate, in_service, driver, insurance_until, inspection_until, papers, renewals]
+    [
+      id,
+      name,
+      kind,
+      plate,
+      in_service,
+      driver,
+      insurance_until,
+      inspection_until,
+      papers,
+      renewals,
+      mileage_km,
+      mileage_on,
+      next_maintenance,
+    ]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -79,9 +93,19 @@ Vehicle:
       maxItems: 2
       items: { $ref: "#/VehiclePaperRenewal" }
       description: The papers to renew, the soonest end first. A paper with no date is not here, `papers` says `missing`.
+    mileage_km:
+      type: [integer, "null"]
+      description: "GES-07: the current mileage, the highest reading of the latest day (`listVehicleMileage`). Null with no reading."
+    mileage_on:
+      type: [string, "null"]
+      format: date
+      description: The day of `mileage_km`.
+    next_maintenance:
+      description: "GES-07: the most urgent planned maintenance. Null with none."
+      oneOf: [{ $ref: "fleet.yaml#/NextMaintenance" }, { type: "null" }]
 VehicleList:
   type: object
-  required: [items, next_cursor, renewals_total]
+  required: [items, next_cursor, renewals_total, maintenance_total]
   additionalProperties: false
   properties:
     items:
@@ -94,6 +118,11 @@ VehicleList:
       type: integer
       minimum: 0
       description: How many papers are to renew (`VehiclePaperRenewal`) over ALL the vehicles in service, whatever the page and the filter.
+    maintenance_total:
+      type: integer
+      minimum: 0
+      description: >-
+        GES-07: how many planned maintenance are `overdue` or `soon` over ALL the vehicles in service, whatever the page and the filter.
 VehicleName:
   type: string
   minLength: 1
