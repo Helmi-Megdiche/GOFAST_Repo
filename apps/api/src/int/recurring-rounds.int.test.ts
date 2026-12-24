@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { runAutoDispatch } from "../dispatch/auto-dispatch.ts";
+import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
 import { ORIGIN, startDelivery, type Env, type Res } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
 
@@ -535,5 +536,27 @@ describe("GES-09: the average and the hold", () => {
     await give(round, d.id);
     await auto();
     expect(await missionOf(second)).toMatchObject({ status: "proposed" });
+  });
+
+  it("GES-09 R303: an offer without an answer goes to the next driver although a recurring round is due", async () => {
+    const shop = await merchant("Boutique Lac");
+    const id = await order(shop);
+    await env.q("update core.pricing_settings set auto_dispatch_lead_minutes = 600");
+    const one = await driver();
+    await auto();
+    expect(await missionOf(id)).toMatchObject({ driver_id: one.id, status: "proposed" });
+    await made([shop]);
+    const two = await driver();
+    env.clock.now += 5 * 60_000;
+    await runOfferTimeouts(worker, () => new Date(env.clock.now));
+    await auto();
+    const missions = await env.q(
+      "select driver_id, status from core.missions where order_id = $1 order by offered_at",
+      [id],
+    );
+    expect(missions.rows).toEqual([
+      { driver_id: one.id, status: "expired" },
+      { driver_id: two.id, status: "proposed" },
+    ]);
   });
 });
