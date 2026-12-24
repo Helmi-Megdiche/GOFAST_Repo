@@ -3,8 +3,13 @@ import { useLocale, useTranslations } from "use-intl";
 import { cn, Icon, type IconName } from "@fastgo/ui";
 
 /** The bottom tabs. Orders and invoices come with their screens (XC12, XC13). */
-const TABS: { to: "" | "compte"; icon: IconName; label: "home" | "account" }[] = [
+const TABS: {
+  to: "" | "compte/factures" | "compte";
+  icon: IconName;
+  label: "home" | "invoices" | "account";
+}[] = [
   { to: "", icon: "home", label: "home" },
+  { to: "compte/factures", icon: "rcpt", label: "invoices" },
   { to: "compte", icon: "user", label: "account" },
 ];
 
@@ -18,7 +23,7 @@ export function TabShell() {
       </main>
       <nav
         aria-label={t("driverApp.tabs.label")}
-        className="sticky bottom-0 z-30 grid flex-none grid-cols-2 border-t border-line bg-surface pb-[var(--inset-bottom)]"
+        className="sticky bottom-0 z-30 grid flex-none auto-cols-fr grid-flow-col border-t border-line bg-surface pb-[var(--inset-bottom)]"
       >
         {TABS.map((tab) => (
           <NavLink
@@ -35,7 +40,7 @@ export function TabShell() {
             >
               <Icon name={tab.icon} />
             </span>
-            {tab.label === "home" ? t("common.home") : t("clientApp.tabs.account")}
+            {tab.label === "home" ? t("common.home") : t(`clientApp.tabs.${tab.label}`)}
           </NavLink>
         ))}
       </nav>
