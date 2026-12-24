@@ -10,7 +10,7 @@ import { PROVISIONAL } from "../provisional.ts";
 import { assignInTx, dispatchErrorOf } from "./dispatch.repo.ts";
 import { assignDecision } from "./dispatch.service.ts";
 
-// BO-15 (XA7, A07): the ordered rounds. The rules of a stop and of a write are the definers' of 0138 and 0144; this file checks the input, gives the
+// BO-15 (XA7, A07): the ordered rounds. The rules of a stop and of a write are the definers' of 0138 and 0146; this file checks the input, gives the
 // stops of a round one by one through the single assignment, and shapes the contract's answers.
 
 type Schemas = components["schemas"];

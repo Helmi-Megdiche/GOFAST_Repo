@@ -3651,6 +3651,45 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.period.show` | عرض | Afficher | [ ] |
 | `backoffice.reports.period.to` | إلى | Au | [ ] |
 | `backoffice.reports.readAt` | قُرئت الأرقام في <time></time> | Chiffres lus le <time></time> | [ ] |
+| `backoffice.reports.results.cards.delivery` | الطلبات حسب منطقة التسليم | Commandes par zone de livraison | [ ] |
+| `backoffice.reports.results.cards.driver` | حسب السائق | Par livreur | [ ] |
+| `backoffice.reports.results.cards.reason` | أسباب الفشل | Motifs d'échec | [ ] |
+| `backoffice.reports.results.cards.zone` | حسب المنطقة | Par zone | [ ] |
+| `backoffice.reports.results.columns.awaited` | قيد التنفيذ | En cours | [ ] |
+| `backoffice.reports.results.columns.delivered` | المسلَّمة | Livrées | [ ] |
+| `backoffice.reports.results.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.reports.results.columns.failed` | الفاشلة | Échouées | [ ] |
+| `backoffice.reports.results.columns.failedMissions` | المهام الفاشلة | Courses échouées | [ ] |
+| `backoffice.reports.results.columns.missions` | المهام | Courses | [ ] |
+| `backoffice.reports.results.columns.orderFailed` | غير المسلَّمة | Non livrées | [ ] |
+| `backoffice.reports.results.columns.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.results.columns.reason` | السبب | Motif | [ ] |
+| `backoffice.reports.results.columns.share` | النسبة | Part | [ ] |
+| `backoffice.reports.results.columns.succeeded` | الناجحة | Réussies | [ ] |
+| `backoffice.reports.results.columns.zone` | المنطقة | Zone | [ ] |
+| `backoffice.reports.results.csv.deliveredRate` | نسبة الطلبات المسلَّمة | Taux de commandes livrées | [ ] |
+| `backoffice.reports.results.csv.reason` | السبب | motif | [ ] |
+| `backoffice.reports.results.csv.share` | النسبة من المهام الفاشلة | Part des échecs | [ ] |
+| `backoffice.reports.results.csv.successRate` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.reports.results.csv.zone` | المنطقة | zone | [ ] |
+| `backoffice.reports.results.empty` | لا توجد مهام ولا طلبات في هذه الفترة. | Aucune course ni commande sur cette période. | [ ] |
+| `backoffice.reports.results.note` | المهام: عمليات الاستلام والتسليم المنتهية بنتيجة، وتُحتسب في يوم تلك النتيجة. التسليم الذي يفشل ولو لطرد واحد يُحتسب فاشلًا. لكل مهمة فاشلة سبب واحد: آخر سبب تم إدخاله، أو «طرد مفقود» إذا لم يذكر السائق سببًا. المنطقة هي منطقة الاستلام بالنسبة للاستلام، ومنطقة التسليم بالنسبة للتسليم. تُحتسب الطلبات في اليوم الذي ينتهي فيه وقتها الموعود، ولا تُحتسب الطلبات الملغاة. الطلب المسلَّم جزئيًا يُحتسب مسلَّمًا. «غير المسلَّمة»: في طريق الإرجاع أو أُعيدت أو فُقدت. «قيد التنفيذ»: ما زال يمكن تسليمها، ولا تدخل في النسبة. | Courses : les missions (collectes et livraisons) terminées avec un résultat, comptées le jour de ce résultat. Une livraison qui échoue, même pour un seul colis, compte comme échouée. Chaque course échouée a un seul motif : le dernier donné, ou « Colis perdu » si le livreur n'en a pas donné. La zone est celle de la collecte pour une collecte, et celle de la livraison pour une livraison. Les commandes comptent le jour où leur heure promise arrive à échéance ; les commandes annulées ne sont pas comptées. Une commande livrée en partie compte comme livrée. « Non livrées » : en retour, retournées ou perdues. « En cours » : elles peuvent encore être livrées, et n'entrent pas dans le taux. | [ ] |
+| `backoffice.reports.results.reasons.addressIncorrect` | العنوان غير صحيح | Adresse incorrecte | [ ] |
+| `backoffice.reports.results.reasons.lost` | طرد مفقود | Colis perdu | [ ] |
+| `backoffice.reports.results.reasons.other` | سبب آخر | Autre | [ ] |
+| `backoffice.reports.results.reasons.phoneUnreachable` | الهاتف لا يرد | Injoignable | [ ] |
+| `backoffice.reports.results.reasons.recipientAbsent` | غائب | Absent | [ ] |
+| `backoffice.reports.results.reasons.recipientRefused` | رفض الطرد | Colis refusé | [ ] |
+| `backoffice.reports.results.subtitle` | النسب والأسباب حسب المنطقة والسائق | Taux et motifs, par zone et par livreur | [ ] |
+| `backoffice.reports.results.tiles.delivered` | الطلبات المسلَّمة | Commandes livrées | [ ] |
+| `backoffice.reports.results.tiles.deliveredDetail` | سُلِّمت: <delivered></delivered> من <total></total> من الطلبات المنتهية | Livrées : <delivered></delivered> sur <total></total> terminées | [ ] |
+| `backoffice.reports.results.tiles.failed` | المهام الفاشلة | Échecs | [ ] |
+| `backoffice.reports.results.tiles.missions` | المهام | Courses | [ ] |
+| `backoffice.reports.results.tiles.orders` | الطلبات المنتظرة | Commandes attendues | [ ] |
+| `backoffice.reports.results.tiles.ordersDetail` | غير المسلَّمة: <failed></failed>، قيد التنفيذ: <awaited></awaited> | Non livrées : <failed></failed>, en cours : <awaited></awaited> | [ ] |
+| `backoffice.reports.results.tiles.success` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.reports.results.tiles.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | Réussies : <succeeded></succeeded> sur <total></total> | [ ] |
+| `backoffice.reports.results.title` | النجاح والفشل | Réussite et échecs | [ ] |
 | `backoffice.reports.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.reports.showAll` | عرض الكل | Tout afficher | [ ] |
 | `backoffice.reports.total` | الطلبات خلال الفترة | Commandes sur la période | [ ] |

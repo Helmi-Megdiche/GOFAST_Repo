@@ -9,6 +9,7 @@ import type {
   ReportPeriod,
   ReportRead,
   ReportsPort,
+  ResultCounts,
 } from "./reports.service.ts";
 
 /** The pg error code, wrapped by the driver in `cause`. */
@@ -17,7 +18,7 @@ export const pgCode = (error: unknown): string | undefined => {
   return e.cause?.code ?? e.code;
 };
 
-/** BO-17: one call of a report definer (0096, 0139), which checks the role itself (42501 = 403). */
+/** BO-17: one call of a report definer (0096, 0139, 0144), which checks the role itself (42501 = 403). */
 export class ReportsRepo implements ReportsPort {
   constructor(private readonly db: Db) {}
 
@@ -40,6 +41,22 @@ export class ReportsRepo implements ReportsPort {
       actor,
       sql`select core.delays_report(${q.from}::date, ${q.to}::date, ${q.at}::timestamptz) as body`,
     );
+  }
+
+  /** Two reads side by side, bounded by the same instant: a year takes seconds in each. */
+  async results(actor: Actor, q: ReportRead): Promise<ResultCounts> {
+    const args = sql`${q.from}::date, ${q.to}::date, ${q.at}::timestamptz`;
+    const [missions, orders] = await Promise.all([
+      this.call<ResultCounts["missions"]>(
+        actor,
+        sql`select core.results_report_missions(${args}) as body`,
+      ),
+      this.call<ResultCounts["orders"]>(
+        actor,
+        sql`select core.results_report_orders(${args}) as body`,
+      ),
+    ]);
+    return { missions, orders };
   }
 
   private async call<T>(actor: Actor, query: SQL): Promise<T> {

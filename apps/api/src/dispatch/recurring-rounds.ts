@@ -7,7 +7,7 @@ import type { Actor } from "../http/session.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { first, invalid, iso, roundErrorOf, stopOf, type StopRow } from "./rounds.ts";
 
-// GES-09 (XA8, A07): the rounds that come back. The rules are the definers' of 0144; this file checks the input and shapes the answers.
+// GES-09 (XA8, A07): the rounds that come back. The rules are the definers' of 0146; this file checks the input and shapes the answers.
 
 type Schemas = components["schemas"];
 export type RecurringRoundWrite = Schemas["RecurringRoundWrite"];

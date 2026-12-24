@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "Reports on orders, drivers and delays, with CSV export"
+   "name": "Reports on orders, success and failures, drivers and delays, with CSV export"
   },
   "LIV-01": {
    "state": "partial",
@@ -1226,6 +1226,13 @@
    "title": "Trial balance, and closing of an accounting month: a closed month refuses every entry dated in it",
    "state": "done",
    "prs": [543]
+  },
+  {
+   "id": "XB12",
+   "group": "borest",
+   "title": "Report on success and failures: rates and reasons by zone and by driver, with its CSV",
+   "state": "done",
+   "prs": [544]
   },
   {
    "id": "XB3",

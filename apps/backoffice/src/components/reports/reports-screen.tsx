@@ -12,14 +12,17 @@ import { fetchDriversReport } from "@/lib/drivers-report";
 import { fetchOrdersReport } from "@/lib/orders-report";
 import { PERIOD_MAX_DAYS, currentMonthPeriod, periodFault, type PeriodFault } from "@/lib/period";
 import type { ReportAnswer } from "@/lib/report";
+import { fetchResultsReport } from "@/lib/results-report";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { DelaysView } from "./delays-view";
 import { DriversView } from "./drivers-view";
 import { ReportView } from "./report-view";
+import { ResultsView } from "./results-view";
 
 const REPORTS = [
   { kind: "orders", pathname: "/rapports" },
+  { kind: "results", pathname: "/rapports/reussite" },
   { kind: "drivers", pathname: "/rapports/livreurs" },
   { kind: "delays", pathname: "/rapports/delais" },
 ] as const;
@@ -51,6 +54,16 @@ export function DelaysReportScreen() {
       kind="delays"
       fetch={fetchDelaysReport}
       view={(report) => <DelaysView key={report.generated_at} report={report} />}
+    />
+  );
+}
+
+export function ResultsReportScreen() {
+  return (
+    <ReportScreen
+      kind="results"
+      fetch={fetchResultsReport}
+      view={(report) => <ResultsView key={report.generated_at} report={report} />}
     />
   );
 }

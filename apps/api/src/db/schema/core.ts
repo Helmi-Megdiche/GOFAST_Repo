@@ -838,7 +838,7 @@ export const rounds = core.table("rounds", {
   recurringDay: date("recurring_day"),
 });
 
-/** GES-09 (0144): a round that comes back on fixed weekdays; written by the definers only. */
+/** GES-09 (0146): a round that comes back on fixed weekdays; written by the definers only. */
 export const recurringRounds = core.table("recurring_rounds", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -852,7 +852,7 @@ export const recurringRounds = core.table("recurring_rounds", {
   stoppedAt: tstz("stopped_at"),
 });
 
-/** GES-09 (0144): the merchants whose orders a recurring round collects. */
+/** GES-09 (0146): the merchants whose orders a recurring round collects. */
 export const recurringRoundCompanies = core.table(
   "recurring_round_companies",
   {

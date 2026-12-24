@@ -32,18 +32,22 @@ export function missionSeed(env: () => Env) {
       m: { order: string; mission: string; parcels: string[] },
       driver: string,
       ms: number,
+      /** `parcel` null: a failed pickup. */
+      o: { reason?: string; parcel?: string | null } = {},
     ) =>
       env().q(
-        `insert into core.mission_failures (order_id, mission_id, parcel_id, driver_id, client_event_id, reason_code, photo_id, occurred_at, received_at)
-         values ($1, $2, $3, $4, $5, 'recipientAbsent', $6, $7, $7)`,
+        `insert into core.mission_failures (order_id, mission_id, parcel_id, driver_id, client_event_id, reason_code, reason_note, photo_id,
+                                            occurred_at, received_at)
+         values ($1, $2, $3, $4, $5, $8, case when $8 = 'other' then 'note' end, $6, $7, $7)`,
         [
           m.order,
           m.mission,
-          m.parcels[0],
+          o.parcel === undefined ? m.parcels[0] : o.parcel,
           driver,
           randomUUID(),
           await env().photo(driver, m.mission),
           at(ms),
+          o.reason ?? "recipientAbsent",
         ],
       ),
     /** A second delivery mission of an order whose first one is finished. */

@@ -40,7 +40,7 @@ const EXPECTED: Record<string, Expect> = {
   // BO-15 A07 (0138) RV-21: the ordered rounds; written and read by the definers of fastgo_order_writer only.
   "core.rounds": { app: [], ro: "none", rls: true },
   "core.round_stops": { app: [], ro: "none", rls: true },
-  // GES-09 (0144) RV-21: the recurring rounds, as the rounds.
+  // GES-09 (0146) RV-21: the recurring rounds, as the rounds.
   "core.recurring_rounds": { app: [], ro: "none", rls: true },
   "core.recurring_round_companies": { app: [], ro: "none", rls: true },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
@@ -1149,7 +1149,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   // BO-15 A07 (0138): the rounds and their stops.
   "core.rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.round_stops": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
-  // GES-09 (0144): the recurring rounds and their merchants.
+  // GES-09 (0146): the recurring rounds and their merchants.
   "core.recurring_rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.recurring_round_companies": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.order_weight_prices": {
@@ -1185,7 +1185,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
   // BO-12 (0088): the name of a company on its claim.
   // GES-02 (0133): a contract is added to an active company only.
-  // GES-09 (0144): the merchants of a recurring round, `suspended_at` to refuse a suspended one.
+  // GES-09 (0146): the merchants of a recurring round, `suspended_at` to refuse a suspended one.
   "core.companies": {
     c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "suspended_at"] },
   },

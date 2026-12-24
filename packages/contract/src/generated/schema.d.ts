@@ -3294,6 +3294,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The success and failures report for a period (screen A29)
+         * @description BO-17, DR32, T31. The success rate and the failure reasons, by zone and by driver. `missions` and `orders` are each one consistent read, both up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. PROVISIONAL (XB12, the cahier sets none of these): `missions` counts what drivers did, by the rule and on the days of `getDriversReport`; `orders` counts how the orders ended, by the rule and on the days of `getDelaysReport`, with the orders returned or lost that it leaves out. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getResultsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/role-changes": {
         parameters: {
             query?: never;
@@ -8439,6 +8459,137 @@ export interface components {
         ReportCount: number;
         /** Format: uuid */
         ResourceId: string;
+        ResultsReport: {
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The missions of the period. Each count of either list sums to that of `total`. */
+            missions: {
+                /** @description The drivers with at least one mission, in the order of `DriversReport.by_driver`. */
+                by_driver: components["schemas"]["ResultsReportDriver"][];
+                /** @description The zones with at least one mission, most missions first, then by French name (no zone last), then by id. */
+                by_zone: components["schemas"]["ResultsReportMissionZone"][];
+                total: components["schemas"]["ResultsReportMissionCounts"];
+            };
+            /** @description The orders whose promised time passed in the period. Each count of `by_zone` sums to that of `total`. */
+            orders: {
+                /** @description The delivery zones with at least one order, most orders first, then by French name (no zone last), then by id. */
+                by_zone: components["schemas"]["ResultsReportOrderZone"][];
+                total: components["schemas"]["ResultsReportOrderCounts"];
+            };
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+        };
+        /** @description The missions of one driver. */
+        ResultsReportDriver: {
+            /** @description Reason `addressIncorrect`. */
+            address_incorrect: components["schemas"]["ReportCount"];
+            /** Format: uuid */
+            driver_id: string;
+            /** @description The other missions, that is a failed pickup or a delivery where a parcel failed or was lost on the road, even when another was handed over. The sum of the six reasons; each of these missions has one reason, that of its last failed parcel. */
+            failed: components["schemas"]["ReportCount"];
+            /** @description Whether `GET /v1/drivers/{id}` finds this driver. */
+            has_page: boolean;
+            /** @description No reason of the driver, a parcel was lost on the road. */
+            lost: components["schemas"]["ReportCount"];
+            /** @description Missions finished with a result in the period, as in `DriversReportCounts`. The sum of `succeeded` and `failed`. */
+            missions: components["schemas"]["ReportCount"];
+            /** @description Null once the account is closed. */
+            name: string | null;
+            /** @description Reason `other`. */
+            other: components["schemas"]["ReportCount"];
+            /** @description Reason `phoneUnreachable`. */
+            phone_unreachable: components["schemas"]["ReportCount"];
+            /** @description Reason `recipientAbsent` of `FailureReasonCode` (on a pickup, the sender). */
+            recipient_absent: components["schemas"]["ReportCount"];
+            /** @description Reason `recipientRefused`. */
+            recipient_refused: components["schemas"]["ReportCount"];
+            /** @description Missions that succeeded, as in `DriversReportCounts`. */
+            succeeded: components["schemas"]["ReportCount"];
+        };
+        /** @description Missions, their results and the reasons of the failures. */
+        ResultsReportMissionCounts: {
+            /** @description Reason `addressIncorrect`. */
+            address_incorrect: components["schemas"]["ReportCount"];
+            /** @description The other missions, that is a failed pickup or a delivery where a parcel failed or was lost on the road, even when another was handed over. The sum of the six reasons; each of these missions has one reason, that of its last failed parcel. */
+            failed: components["schemas"]["ReportCount"];
+            /** @description No reason of the driver, a parcel was lost on the road. */
+            lost: components["schemas"]["ReportCount"];
+            /** @description Missions finished with a result in the period, as in `DriversReportCounts`. The sum of `succeeded` and `failed`. */
+            missions: components["schemas"]["ReportCount"];
+            /** @description Reason `other`. */
+            other: components["schemas"]["ReportCount"];
+            /** @description Reason `phoneUnreachable`. */
+            phone_unreachable: components["schemas"]["ReportCount"];
+            /** @description Reason `recipientAbsent` of `FailureReasonCode` (on a pickup, the sender). */
+            recipient_absent: components["schemas"]["ReportCount"];
+            /** @description Reason `recipientRefused`. */
+            recipient_refused: components["schemas"]["ReportCount"];
+            /** @description Missions that succeeded, as in `DriversReportCounts`. */
+            succeeded: components["schemas"]["ReportCount"];
+        };
+        /** @description The missions of one zone (the pickup zone of a pickup, the delivery zone of a delivery). */
+        ResultsReportMissionZone: {
+            /** @description Reason `addressIncorrect`. */
+            address_incorrect: components["schemas"]["ReportCount"];
+            /** @description The other missions, that is a failed pickup or a delivery where a parcel failed or was lost on the road, even when another was handed over. The sum of the six reasons; each of these missions has one reason, that of its last failed parcel. */
+            failed: components["schemas"]["ReportCount"];
+            /** @description No reason of the driver, a parcel was lost on the road. */
+            lost: components["schemas"]["ReportCount"];
+            /** @description Missions finished with a result in the period, as in `DriversReportCounts`. The sum of `succeeded` and `failed`. */
+            missions: components["schemas"]["ReportCount"];
+            /** @description The name in French. */
+            name: string | null;
+            name_ar: string | null;
+            name_en: string | null;
+            /** @description Reason `other`. */
+            other: components["schemas"]["ReportCount"];
+            /** @description Reason `phoneUnreachable`. */
+            phone_unreachable: components["schemas"]["ReportCount"];
+            /** @description Reason `recipientAbsent` of `FailureReasonCode` (on a pickup, the sender). */
+            recipient_absent: components["schemas"]["ReportCount"];
+            /** @description Reason `recipientRefused`. */
+            recipient_refused: components["schemas"]["ReportCount"];
+            /** @description Missions that succeeded, as in `DriversReportCounts`. */
+            succeeded: components["schemas"]["ReportCount"];
+            /** @description Null for no zone recorded; the three names are then null too. */
+            zone_id: string | null;
+        };
+        /** @description How orders ended. */
+        ResultsReportOrderCounts: {
+            /** @description Not delivered yet at the time of the read, as in `DelaysReportCounts`. */
+            awaited: components["schemas"]["ReportCount"];
+            /** @description At least one parcel was handed over and none can be any more. `on_time` plus `late` of `DelaysReportCounts`. */
+            delivered: components["schemas"]["ReportCount"];
+            /** @description Nothing was or will be handed over (returned or lost). Left out of `DelaysReport`. */
+            failed: components["schemas"]["ReportCount"];
+            /** @description Orders whose promised time passed in the period. The sum of the three other counts. */
+            orders: components["schemas"]["ReportCount"];
+        };
+        /** @description The orders of one delivery zone. */
+        ResultsReportOrderZone: {
+            /** @description Not delivered yet at the time of the read, as in `DelaysReportCounts`. */
+            awaited: components["schemas"]["ReportCount"];
+            /** @description At least one parcel was handed over and none can be any more. `on_time` plus `late` of `DelaysReportCounts`. */
+            delivered: components["schemas"]["ReportCount"];
+            /** @description Nothing was or will be handed over (returned or lost). Left out of `DelaysReport`. */
+            failed: components["schemas"]["ReportCount"];
+            /** @description The name in French. */
+            name: string | null;
+            name_ar: string | null;
+            name_en: string | null;
+            /** @description Orders whose promised time passed in the period. The sum of the three other counts. */
+            orders: components["schemas"]["ReportCount"];
+            /** @description Null for no zone recorded; the three names are then null too. */
+            zone_id: string | null;
+        };
         /** @description R605 (GH-182), ESP-03. What the signed-in private customer owes; the return fees are part of the amount due. */
         ReturnBalance: {
             amount_due_millimes: components["schemas"]["Money"];
@@ -15781,6 +15932,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrdersReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getResultsReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with nothing gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsReport"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
