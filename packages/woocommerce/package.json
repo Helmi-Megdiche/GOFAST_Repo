@@ -1,0 +1,25 @@
+{
+  "name": "@fastgo/woocommerce",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/zip.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastgo/i18n": "workspace:*",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@fastgo/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.14.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { axe, openForm } from "./helpers";
+import { LOCALES, VIEWPORTS, axe, checkPage, openForm } from "./helpers";
 
 /** PRO-07 (P08): the API keys page on the mock data layer. Fixture accounts and fake data. */
 
@@ -62,4 +62,40 @@ test("PRO-07 EX13: on the mock, an admin adds a webhook, sees its secret once an
     .click();
   await page.locator("dialog[open]").getByRole("button", { name: "Oui, supprimer" }).click();
   await expect(row).toHaveCount(0);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`PRO-08 P08: the WooCommerce card leads to its page ${locale.code} ${viewport.width}px, axe, no overflow`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await signInAs(page, "+216 71 000 011");
+      await page.goto(`/${locale.code}/pro/api`);
+      await checkPage(page, locale, `P08-API-mock-${locale.code}-${viewport.width}`);
+      await main(page).locator('a[href$="/pro/api/woocommerce"]').click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/pro/api/woocommerce$`));
+      await expect(
+        main(page).getByRole("listitem").filter({ hasText: "WordPress 6.8" }),
+      ).toBeVisible();
+      await checkPage(page, locale, `P08-WooCommerce-${locale.code}-${viewport.width}`);
+    });
+  }
+}
+
+test("PRO-08: a member downloads the WooCommerce extension as a zip", async ({ page }) => {
+  await signInAs(page, "+216 71 000 012");
+  await page.goto("/fr/pro/api");
+  await main(page).getByRole("link", { name: "Connecter", exact: true }).click();
+  const link = main(page).getByRole("link", { name: "Télécharger l'extension" });
+  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+  expect(download.suggestedFilename()).toBe("gofast-woocommerce.zip");
+  const response = await page.request.get((await link.getAttribute("href"))!);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/zip");
+  expect(response.headers()["content-disposition"]).toContain("attachment");
+  const body = await response.body();
+  expect(body.subarray(0, 2).toString()).toBe("PK");
+  // The names of a zip are stored as plain text.
+  expect(body.includes("gofast-delivery/gofast-delivery.php")).toBe(true);
 });
