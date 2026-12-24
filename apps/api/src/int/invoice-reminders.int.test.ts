@@ -248,6 +248,27 @@ describe("FIN-07: the reminder steps", () => {
     expect(await messages(inv.id)).toHaveLength(4);
   });
 
+  it("FIN-07: two passes at once leave nothing for the next one, also when the database is slow to commit", async () => {
+    // the locks of a claim last until its commit: without one claim at a time, each pass could skip what the other held and both stop
+    const slow = {
+      withWorker: (run: Parameters<Db["withWorker"]>[0]) =>
+        worker.withWorker(async (tx) => {
+          const result = await run(tx);
+          await new Promise((done) => setTimeout(done, Math.random() * 15));
+          return result;
+        }),
+    } as Db;
+    for (let round = 0; round < 40; round += 1) {
+      const c = await company();
+      await member(c.id);
+      await invoice(c);
+      const f = fakes();
+      const at = () => tunis(DUE);
+      const counts = await Promise.all([1, 2].map(() => runInvoiceReminders(slow, f.deps, at)));
+      expect([counts[0]! + counts[1]!, f.attempts.n]).toEqual([4, 4]);
+    }
+  });
+
   it("FIN-07: after an outage from before D+0 to D+31 only the step 30 is sent", async () => {
     const inv = await invoice(await company());
     const f = fakes();
