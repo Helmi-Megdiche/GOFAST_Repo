@@ -26,6 +26,7 @@ export default function PinMap({
   onPin: (pin: Pin | null) => void;
 }) {
   const t = useTranslations("order.address.map");
+  const address = useTranslations("order.address");
   // undefined: being read; null: cannot be read, the map then opens on the country.
   const [outlines, setOutlines] = useState<ZoneOutline[] | null | undefined>(undefined);
   const [handle, setHandle] = useState<StreetMapHandle | null>(null);
@@ -68,7 +69,19 @@ export default function PinMap({
     });
   }
 
-  if (unavailable) return <p className="text-xs text-muted">{t("unavailable")}</p>;
+  if (unavailable) {
+    // A pin placed before is still sent: said, and it can be taken off without the map.
+    return pin ? (
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-xs text-muted">{address("pinText")}</p>
+        <Button type="button" variant="secondary" size="sm" onClick={() => onPin(null)}>
+          {t("remove")}
+        </Button>
+      </div>
+    ) : (
+      <p className="text-xs text-muted">{t("unavailable")}</p>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">

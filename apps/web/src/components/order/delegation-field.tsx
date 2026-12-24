@@ -146,7 +146,6 @@ export function DelegationAddressField({
           onChange={(event) => onChange(typedAddress(value, event.target.value))}
         />
       </Field>
-      <PinMap label={label} zoneId={value.zoneId} pin={value.pin} onPin={place} />
       {failed ? (
         <Alert tone="error">
           <div className="flex flex-col items-start gap-2">
@@ -192,6 +191,7 @@ export function DelegationAddressField({
           </div>
         </Alert>
       ) : null}
+      <PinMap label={label} zoneId={value.zoneId} pin={value.pin} onPin={place} />
     </div>
   );
 }

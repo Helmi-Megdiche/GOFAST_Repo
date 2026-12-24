@@ -8,11 +8,21 @@ import { TILES_PATH } from "./tiles";
  */
 export const ROADS_LAYER = "roads";
 
-/** Street and place names in the page's language, else the local name. */
-export const nameExpression = (locale: string): ExpressionSpecification =>
-  locale === "ar" || locale === "en"
-    ? ["coalesce", ["get", `name:${locale}`], ["get", "name"]]
-    : ["get", "name"];
+/**
+ * The names to try for the page's language, first found first. The local name is Arabic in most of
+ * Tunisia, so English falls back on French (the street signs' other language) before it.
+ */
+export const nameKeys = (locale: string): string[] =>
+  locale === "ar"
+    ? ["name:ar", "name"]
+    : locale === "en"
+      ? ["name:en", "name:fr", "name"]
+      : ["name:fr", "name"];
+
+export const nameExpression = (locale: string): ExpressionSpecification => [
+  "coalesce",
+  ...nameKeys(locale).map((key): ExpressionSpecification => ["get", key]),
+];
 
 const kinds = (...list: string[]): ExpressionSpecification => [
   "in",

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type * as MapLibreModule from "maplibre-gl";
 import type { GeoJSONSource, Map as GlMap, Marker } from "maplibre-gl";
-import { ROADS_LAYER, streetStyle } from "@/lib/map/style";
+import { nameKeys, ROADS_LAYER, streetStyle } from "@/lib/map/style";
 import { hasTiles } from "@/lib/map/tiles";
 import { TUNISIA_BOUNDS, type Pin } from "@/lib/order/map-pin";
 import { boundsOf, type Bounds, type Outline } from "@/lib/zones/outline-map";
@@ -95,8 +95,9 @@ async function streetNear(map: GlMap, position: Pin, locale: string): Promise<st
   );
   let best: { name: string; far: number } | null = null;
   for (const { geometry, properties } of found) {
-    const name: unknown =
-      (locale === "ar" || locale === "en" ? properties[`name:${locale}`] : null) ?? properties.name;
+    const name: unknown = nameKeys(locale)
+      .map((key): unknown => properties[key])
+      .find((value) => value != null);
     if (typeof name !== "string" || name === "") continue;
     const lines =
       geometry.type === "LineString"

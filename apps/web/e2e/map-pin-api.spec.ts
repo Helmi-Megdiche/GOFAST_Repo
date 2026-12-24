@@ -295,6 +295,21 @@ test("CMD-02 W11: without the tile file there is no map, no MapLibre, and the or
   expect(api.unexpected).toEqual([]);
 });
 
+test("CMD-02 W11: a pin placed before is said and can be taken off when the map is gone", async ({
+  page,
+}) => {
+  await setup(page);
+  await openOnPin(page);
+  await page.route("**/tiles/tunisia.pmtiles", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.reload();
+  const remove = page.getByRole("button", { name: "Retirer le repère" });
+  await expect(page.getByTestId("street-map")).toHaveCount(0);
+  await expect(page.getByText("Repère placé sur la carte")).toBeVisible();
+  await remove.click();
+  await expect(page.getByText(/^La carte n.est pas disponible/)).toBeVisible();
+  await expect(remove).toHaveCount(0);
+});
+
 test("CMD-02 R201: a pin out of zone goes to W17", async ({ page }) => {
   const api = await setup(page);
   await openOnPin(page);
