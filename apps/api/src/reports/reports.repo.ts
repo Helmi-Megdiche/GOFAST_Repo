@@ -21,7 +21,7 @@ export const pgCode = (error: unknown): string | undefined => {
   return e.cause?.code ?? e.code;
 };
 
-/** BO-17: one call of a report definer (0096, 0139, 0144, 0148), which checks the role itself (42501 = 403). */
+/** BO-17: one call of a report definer (0096, 0139, 0144, 0150), which checks the role itself (42501 = 403). */
 export class ReportsRepo implements ReportsPort {
   constructor(private readonly db: Db) {}
 
