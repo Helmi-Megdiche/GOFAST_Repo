@@ -1366,7 +1366,9 @@
    "group": "clientextras",
    "title": "Map pin for the addresses of an order",
    "state": "done",
-   "prs": [],
+   "prs": [
+    533
+   ],
    "note": "Self-hosted street map (Helmi, 24 Dec). Tile file owed on staging"
   },
   {
