@@ -720,6 +720,23 @@ describe("GH-49 driver routes", () => {
     ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
     // INV6 (FIN-09): the accountant export, one CSV per kind and period.
     ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
+    // XA9 (GES-05, DR02): the journals and the general ledger of A24.
+    [
+      "getAccountingJournal",
+      "GET",
+      "/v1/accounting-journal",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getAccountingLedger",
+      "GET",
+      "/v1/accounting-ledger",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // BOR9 (BO-17, DR32): the orders report of A29.
     [
       "getOrdersReport",

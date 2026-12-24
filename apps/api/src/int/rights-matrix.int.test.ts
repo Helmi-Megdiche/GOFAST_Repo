@@ -1525,6 +1525,21 @@ const DEFS: Record<string, Def> = {
       url: "/v1/accounting-export?kind=payments&from=2026-12-01&to=2026-12-31",
     }),
   },
+  // XA9 (GES-05): the journals and the ledger of screen A24.
+  getAccountingJournal: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-journal?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  getAccountingLedger: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-ledger?account=customers&from=2026-12-01&to=2026-12-31",
+    }),
+  },
   // BOR10 (GES-04): the indicators of screen A30.
   getIndicators: {
     success: 200,

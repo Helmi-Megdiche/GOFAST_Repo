@@ -225,6 +225,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "exportAccounting",
       "findCustomer",
       "foundParcel",
+      "getAccountingJournal",
+      "getAccountingLedger",
       "getAuditIntegrity",
       "getCaptchaChallenge",
       "getCashSession",

@@ -98,7 +98,7 @@ export function Filters({
 const FIRST_DAY = "2000-01-01";
 
 /** A day that can be typed: the field keeps its own draft while it has the focus, and the address follows it. */
-function DateInput({
+export function DateInput({
   value,
   onCommit,
   ...field

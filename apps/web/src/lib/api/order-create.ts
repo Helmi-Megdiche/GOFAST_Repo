@@ -7,14 +7,15 @@ function addressInput(party: OrderRequest["sender"] | OrderRequest["recipient"])
   return {
     text: party.address,
     landmark: party.landmark,
-    // Never both: the picked délégation wins.
-    ...(party.zoneId ? { zone_id: party.zoneId } : { pin: party.pin }),
+    // Never both: the pin wins, the server takes the délégation from it (CMD-02).
+    ...(!party.pin && party.zoneId ? { zone_id: party.zoneId } : { pin: party.pin }),
   };
 }
 
 /**
- * The web OrderRequest as the contract's OrderCreate. `zone_id` is the picked délégation, and then
- * no pin is sent; the server resolves the zone itself (R201). The address text is the quoted one.
+ * The web OrderRequest as the contract's OrderCreate. An address with a pin sends it and no
+ * `zone_id`; else `zone_id` is the picked délégation. The server resolves the zone itself (R201).
+ * The address text is the quoted one.
  */
 export function toOrderCreate(request: OrderRequest, phoneCheckId?: string): OrderCreate {
   const { sender, recipient, parcel, service } = request;
