@@ -50,7 +50,12 @@ export function RecipientLinkView({ token }: { token: string }) {
           <Card className="text-muted">{tr("searching")}</Card>
         </>
       ) : result.status === "found" ? (
-        <Found key={token} token={token} initial={result.link} />
+        <Found
+          key={token}
+          token={token}
+          initial={result.link}
+          onDead={() => setStored({ token, result: { status: "not-found" } })}
+        />
       ) : (
         <>
           <h1 className="text-h3">
@@ -69,7 +74,7 @@ export function RecipientLinkView({ token }: { token: string }) {
 }
 
 /** The page once the link is found: `link` is replaced by every PATCH answer, which is the fresh view. */
-function Found({ token, initial }: { token: string; initial: View }) {
+function Found({ token, initial, onDead }: { token: string; initial: View; onDead: () => void }) {
   const t = useTranslations("recipientLink");
   const tr = useTranslations("tracking");
   const o = useTranslations("orders");
@@ -80,13 +85,14 @@ function Found({ token, initial }: { token: string; initial: View }) {
     id: token,
     active: link.status === "in_transit",
     read: () => ordersPort().getRecipientLinkDriver(token),
-    // SUI-06: the delivery is over, read the link again; a failed read changes nothing.
-    onOver: () =>
-      void ordersPort()
-        .lookupRecipientLink(token)
-        .then((result) => {
-          if (result.status === "found") setLink(result.link);
-        }),
+    // SUI-06: the delivery is over, read the link again; a dead one shows as such.
+    onOver: async () => {
+      const result = await ordersPort().lookupRecipientLink(token);
+      if (result.status === "unavailable") return false;
+      if (result.status === "found") setLink(result.link);
+      else onDead();
+      return true;
+    },
   });
   const driverName = driver?.state === "onTheWay" ? driver.firstName : null;
   const codes = link.parcels.filter((x) => x.deliveryCode !== null);

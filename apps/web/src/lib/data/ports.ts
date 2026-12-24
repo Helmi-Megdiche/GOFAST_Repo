@@ -142,18 +142,18 @@ export interface OrdersPort {
    */
   rateOrder(session: Session, code: string, input: RatingInput): Promise<RateOrderResult>;
   /**
-   * SUI-06: the driver of an order under way. A refusal (another account's order too) reads as
-   * none. A cut, a 429 or a 5xx throws: the read failed.
+   * SUI-06: the driver of an order under way. Null when there is no such order for this account;
+   * another refusal reads as none. A cut, a 429 or a 5xx throws: the read failed.
    */
-  getOrderDriver(session: Session, code: string): Promise<DeliveryDriverView>;
+  getOrderDriver(session: Session, code: string): Promise<DeliveryDriverView | null>;
   /** R208: the tracking numbers of the orders whose new price waits for the merchant (P01). */
   listPricesToAnswer(session: Session): Promise<string[]>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */
   lookupTracking(code: string): Promise<TrackingResult>;
   /** SUI-02, public, the token is the proof. Never throws: a failure is `unavailable`. */
   lookupRecipientLink(token: string): Promise<RecipientLinkResult>;
-  /** SUI-06, public, the token is the proof. As getOrderDriver. */
-  getRecipientLinkDriver(token: string): Promise<DeliveryDriverView>;
+  /** SUI-06, public, the token is the proof. As getOrderDriver; null for a dead link. */
+  getRecipientLinkDriver(token: string): Promise<DeliveryDriverView | null>;
   /** SUI-03, public, the token is the proof. Replay by state, no Idempotency-Key. Never throws: a failure is `unavailable`. */
   updateRecipientLink(token: string, update: RecipientLinkUpdate): Promise<RecipientUpdateResult>;
 }

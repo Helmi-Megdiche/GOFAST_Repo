@@ -95,7 +95,7 @@ function Found({
   order: OrderDetail;
   space: OrderSpace;
   onChanged: () => void;
-  onDeliveryOver: () => void;
+  onDeliveryOver: () => Promise<boolean>;
 }) {
   const { base, claims, merchant } = ORDER_SPACES[space];
   const m = useTranslations("merchantOrders");

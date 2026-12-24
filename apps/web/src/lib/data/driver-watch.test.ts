@@ -25,10 +25,10 @@ function fakeDoc() {
   return { doc, set, listeners };
 }
 
-function start(read: () => Promise<DeliveryDriverView>) {
+function start(read: () => Promise<DeliveryDriverView | null>) {
   const page = fakeDoc();
   const published: DeliveryDriverView[] = [];
-  const onOver = vi.fn();
+  const onOver = vi.fn(async () => true);
   const reader = vi.fn(read);
   const stop = watchDriver({
     read: reader,
@@ -104,15 +104,46 @@ describe("SUI-06 watchDriver", () => {
     await pass(60_000);
     expect(w.published).toHaveLength(1);
     expect(w.last()!.position).not.toBeNull();
-    await pass(180_001);
+    await pass(239_999);
+    expect(w.last()!.position).not.toBeNull();
+    await pass(1);
     expect(w.last()).toMatchObject({ state: "onTheWay", firstName: "Sami", position: null });
     w.stop();
   });
 
-  it("SUI-06 never publishes a position already older than 300 s", async () => {
-    const w = start(async () => on(301_000));
+  it.each([-26 * 86_400_000, 360_000])(
+    "SUI-06 shows a fresh answer once, whatever this device's clock says (%i ms off)",
+    async (skew) => {
+      const w = start(async () => on(skew));
+      await pass(1000);
+      expect(w.published).toHaveLength(1);
+      expect(w.last()!.position).not.toBeNull();
+      w.stop();
+    },
+  );
+
+  it("SUI-06 reads the page again until that works, while the delivery is over", async () => {
+    let view: DeliveryDriverView = on();
+    const w = start(async () => view);
+    w.onOver.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("cut"));
     await pass(0);
-    expect(w.last()!.position).toBeNull();
+    view = NO_DRIVER;
+    await pass(30_000);
+    expect(w.onOver).toHaveBeenCalledTimes(1);
+    await pass(30_000);
+    expect(w.onOver).toHaveBeenCalledTimes(2);
+    await pass(120_000);
+    expect(w.onOver).toHaveBeenCalledTimes(3);
+    w.stop();
+  });
+
+  it("SUI-06 asks no more once the order or the link is gone, and has the page read again", async () => {
+    const w = start(async () => null);
+    w.onOver.mockResolvedValueOnce(false);
+    await pass(600_000);
+    expect(w.reader).toHaveBeenCalledTimes(1);
+    expect(w.onOver).toHaveBeenCalledTimes(2);
+    expect(w.last()).toEqual(NO_DRIVER);
     w.stop();
   });
 

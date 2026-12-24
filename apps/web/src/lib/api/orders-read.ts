@@ -351,10 +351,11 @@ const LINK_TOKEN = /^[A-Za-z0-9_-]{22}$/;
 
 /**
  * SUI-06: what a refused driver read means. A 429 or a 5xx is a failed read (it says nothing about
- * the delivery); any other refusal reads as no driver.
+ * the delivery); a 404 is null (no such order, or a dead link); any other refusal reads as no driver.
  */
-function noDriver(status: number, error: unknown): DeliveryDriverView {
+function noDriver(status: number, error: unknown): DeliveryDriverView | null {
   if (status === 429 || status >= 500) throw new ServerError(traceIdOf(error));
+  if (status === 404) return null;
   return NO_DRIVER;
 }
 
@@ -443,14 +444,14 @@ export function createApiOrdersRead(client: Client): OrdersRead {
     async getOrderDriver(_session, code) {
       let id = driverIds.get(code);
       if (!id) {
-        if (!isValidTrackingCode(code)) return NO_DRIVER;
+        if (!isValidTrackingCode(code)) return null;
         const tracking = normalizeTrackingCode(code);
         const { data, error, response } = await client.GET("/v1/orders", {
           params: { query: { tracking, limit: 1 } },
         });
         if (!response.ok || !data) return noDriver(response.status, error);
         id = data.items.find((o) => o.tracking_number === tracking)?.id;
-        if (!id) return NO_DRIVER;
+        if (!id) return null;
         driverIds.set(code, id);
       }
       const { data, error, response } = await client.GET("/v1/orders/{id}/driver", {
@@ -461,7 +462,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
     },
 
     async getRecipientLinkDriver(token) {
-      if (!LINK_TOKEN.test(token)) return NO_DRIVER;
+      if (!LINK_TOKEN.test(token)) return null;
       const { data, error, response } = await client.GET("/v1/recipient-links/{token}/driver", {
         params: { path: { token } },
       });

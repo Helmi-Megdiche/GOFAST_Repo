@@ -102,7 +102,9 @@ async function setup(page: Page, { status = "in_transit", tiles = true, kind }: 
   const merchant = kind === "merchant";
   const state = {
     status,
-    driver: driver() as S["DeliveryDriver"] | 500,
+    driver: driver() as S["DeliveryDriver"] | 404 | 500,
+    /** What reading the order or the link answers. */
+    pageRead: 200 as 200 | 404 | 500,
     driverReads: 0,
     reads: 0,
     tileRequests: 0,
@@ -134,7 +136,8 @@ async function setup(page: Page, { status = "in_transit", tiles = true, kind }: 
       key === `GET /v1/recipient-links/${TOKEN}/driver`
     ) {
       state.driverReads += 1;
-      if (state.driver === 500) return route.fulfill({ status: 500, json: apiError(500) });
+      if (typeof state.driver === "number")
+        return route.fulfill({ status: state.driver, json: apiError(state.driver) });
       body = state.driver;
     } else if (key === "GET /v1/me")
       body = {
@@ -156,6 +159,8 @@ async function setup(page: Page, { status = "in_transit", tiles = true, kind }: 
     else if (key === "GET /v1/orders") body = { items: [orderIn(state.status)], next_cursor: null };
     else if (key === `GET /v1/orders/${ID}`) {
       state.reads += 1;
+      if (state.pageRead !== 200)
+        return route.fulfill({ status: state.pageRead, json: apiError(state.pageRead) });
       body = { ...orderIn(state.status), events: [] };
     } else if (key === `GET /v1/orders/${ID}/proofs`) body = { items: [] };
     else if (key === `GET /v1/orders/${ID}/rating`)
@@ -178,6 +183,8 @@ async function setup(page: Page, { status = "in_transit", tiles = true, kind }: 
       };
     else if (key === `GET /v1/recipient-links/${TOKEN}`) {
       state.reads += 1;
+      if (state.pageRead !== 200)
+        return route.fulfill({ status: state.pageRead, json: apiError(state.pageRead) });
       body = linkIn(state.status);
     } else {
       state.unexpected.push(key);
@@ -291,7 +298,8 @@ for (const screen of ["C03", "D1"] as const) {
     await expect(page.locator("main")).toContainText(NO_POSITION);
     await expect(page.locator("main")).toContainText(NAMED[screen].fr);
     await expect(map(page)).toHaveCount(0);
-    expect(state.tileRequests).toBe(0);
+    // Only the look at whether the file is there (M4: no line about a position where no map can be drawn).
+    expect(state.tileRequests).toBe(1);
     expect(await axe(page), "axe violations").toEqual([]);
   });
 
@@ -356,6 +364,41 @@ test("SUI-06 D1 keeps what was typed when it reads the link again, and does not 
   await nextRead(page, state);
   expect(state.reads).toBe(2);
   await expect(note).toHaveValue("Porte bleue");
+});
+
+for (const screen of ["C03", "D1"] as const)
+  test(`SUI-06 ${screen} reads itself again after a failed try at the end of the delivery`, async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    await page.goto(PAGES[screen]("fr"));
+    await drawn(page);
+    const reads = state.reads;
+    state.driver = NONE;
+    state.status = "delivered";
+    state.pageRead = 500;
+    await nextRead(page, state);
+    await expect.poll(() => state.reads).toBeGreaterThan(reads);
+    await expect(page.locator("main")).toContainText("En route");
+    state.pageRead = 200;
+    await nextRead(page, state);
+    await expect(page.locator("main")).toContainText("Livré");
+  });
+
+test("SUI-06 D1 a link that dies stops the reads and shows the dead link page", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.goto(PAGES.D1("fr"));
+  await drawn(page);
+  state.driver = 404;
+  state.pageRead = 404;
+  await nextRead(page, state);
+  await expect(page.locator("main")).toContainText("Lien introuvable");
+  await expect(page.locator("main")).not.toContainText("4827");
+  const asked = state.driverReads;
+  await page.clock.fastForward(120_000);
+  expect(state.driverReads).toBe(asked);
 });
 
 test("SUI-06 the merchant space shows the same driver", async ({ page }) => {

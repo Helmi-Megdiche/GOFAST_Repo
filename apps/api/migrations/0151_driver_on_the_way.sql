@@ -7,6 +7,8 @@
 -- * Which point: the latest one of `core.driver_last_position` (0081, the one place that knows the source; on duty only), only when it was taken
 --   since THIS departure: a point of the ride before is not of this delivery. PROVISIONAL: older than `driver_presence_seconds` (G-40, 300 s, as
 --   on the dispatch map) or less precise than `p_max_accuracy_m`, it is not given.
+-- * Several deliveries at once (PROVISIONAL, asked to Helmi, the cahier is silent): while the driver is stopped at another customer's (`arrived`), and
+--   until a point taken after leaving, no point is given: it would be that customer's address.
 -- * The first name alone, never the full name, phone or id. `destination` is the pin of the order's address, never the position the recipient shared.
 
 do $$
@@ -40,7 +42,10 @@ create function core.driver_on_the_way(p_order uuid, p_at timestamptz, p_max_acc
       left join lateral (select p.* from core.driver_last_position(m.driver_id) p
                           where p.taken_at >= m.accepted_at
                             and p.taken_at >= p_at - make_interval(secs => s.driver_presence_seconds)
-                            and p.accuracy_m <= p_max_accuracy_m) pos on true
+                            and p.accuracy_m <= p_max_accuracy_m
+                            and not exists (select 1 from core.missions x
+                                             where x.driver_id = m.driver_id and x.id <> m.id
+                                               and ((x.status = 'arrived' and x.end_reason is null) or x.finished_at >= p.taken_at))) pos on true
      -- missions_one_active_delivery (0037): one row at most
      where m.order_id = p_order and m.kind = 'delivery' and m.status in ('accepted', 'arrived') and m.end_reason is null
   ), jsonb_build_object('state', 'none', 'first_name', null, 'position', null, 'destination', null))

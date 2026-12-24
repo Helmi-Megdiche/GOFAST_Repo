@@ -21,7 +21,7 @@ export function useLoader<T>(
 ): {
   state: Loaded<T>;
   reload: () => void;
-  refresh: (keep: (data: T) => boolean) => void;
+  refresh: (keep: (data: T) => boolean) => Promise<boolean>;
 } {
   const session = useSession();
   const locale = useLocale();
@@ -59,17 +59,18 @@ export function useLoader<T>(
   }, [id, session]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // Asks again behind what is shown: a failure, or an answer `keep` refuses, changes nothing.
-  const refresh = (keep: (data: T) => boolean) => {
-    if (!session) return;
-    load(session).then(
+  // Asks again behind what is shown: a failure, or an answer `keep` refuses, changes nothing. False: it failed.
+  const refresh = async (keep: (data: T) => boolean): Promise<boolean> => {
+    if (!session) return true;
+    return load(session).then(
       (data) => {
-        if (!keep(data)) return;
+        if (!keep(data)) return true;
         setStored((now) =>
           now?.id === id ? { id, scope, result: { status: "ready", data } } : now,
         );
+        return true;
       },
-      () => {},
+      () => false,
     );
   };
   // A reload of the same screen keeps the data it shows until the new answer arrives, so what the

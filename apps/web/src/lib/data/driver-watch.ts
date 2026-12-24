@@ -1,7 +1,7 @@
 import {
+  DRIVER_ANSWER_MAX_AGE_MS,
   DRIVER_POLL_MS,
-  DRIVER_POSITION_MAX_AGE_MS,
-  driverShown,
+  NO_DRIVER,
   type DeliveryDriverView,
 } from "./delivery-driver";
 
@@ -14,8 +14,10 @@ type WatchedDocument = {
 /**
  * SUI-06: asks where the driver is, at once and then every DRIVER_POLL_MS, never while the tab is
  * hidden (at once when it shows again) and never twice at a time. A failed read keeps the last
- * answer; its position is dropped when it gets too old, answer or not. `onOver` is told when an
- * answer goes from on the way to none. Returns how to stop.
+ * answer; its position is dropped DRIVER_ANSWER_MAX_AGE_MS after that answer. When an answer goes from
+ * on the way to none, `onOver` reads the page again; it answers false when that failed, and is called
+ * again with the next turn. A null answer (the order or the link is not there any more) is told to
+ * `onOver` too and ends the driver reads: each one would count as a miss of the link. Returns how to stop.
  */
 export function watchDriver({
   read,
@@ -23,55 +25,62 @@ export function watchDriver({
   onOver,
   doc,
 }: {
-  read: () => Promise<DeliveryDriverView>;
+  read: () => Promise<DeliveryDriverView | null>;
   publish: (view: DeliveryDriverView) => void;
-  onOver: () => void;
+  onOver: () => Promise<boolean>;
   doc: WatchedDocument;
 }): () => void {
   let stopped = false;
-  let reading = false;
-  let last: DeliveryDriverView | null = null;
+  let busy = false;
+  let gone = false;
+  /** The page still has to be read again. */
+  let over = false;
+  let last: { view: DeliveryDriverView; at: number } | null = null;
   let next: ReturnType<typeof setTimeout> | undefined;
   let stale: ReturnType<typeof setTimeout> | undefined;
 
-  const show = () => {
-    if (!last) return;
-    clearTimeout(stale);
-    const shown = driverShown(last, Date.now());
-    publish(shown);
-    if (shown.position) {
-      const left = Date.parse(shown.position.atUtc) + DRIVER_POSITION_MAX_AGE_MS - Date.now();
-      stale = setTimeout(show, left + 1);
-    }
+  const dropOld = () => {
+    if (!last?.view.position || Date.now() - last.at < DRIVER_ANSWER_MAX_AGE_MS) return;
+    last = { ...last, view: { ...last.view, position: null } };
+    publish(last.view);
   };
 
-  const ask = async () => {
+  const readDriver = async () => {
+    const answer = await read();
+    if (stopped) return;
+    gone = answer === null;
+    const view = answer ?? NO_DRIVER;
+    if (view.state === "onTheWay") over = false;
+    else if (gone || last?.view.state === "onTheWay") over = true;
+    last = { view, at: Date.now() };
+    publish(view);
+    clearTimeout(stale);
+    if (view.position) stale = setTimeout(dropOld, DRIVER_ANSWER_MAX_AGE_MS);
+  };
+
+  const turn = async () => {
     clearTimeout(next);
-    if (stopped || reading || doc.visibilityState === "hidden") return;
-    reading = true;
+    if (stopped || busy || doc.visibilityState === "hidden" || (gone && !over)) return;
+    busy = true;
     try {
-      const answer = await read();
-      if (stopped) return;
-      const over = last?.state === "onTheWay" && answer.state === "none";
-      last = answer;
-      show();
-      if (over) onOver();
+      if (!gone) await readDriver();
+      if (over && !stopped) over = !(await onOver());
     } catch {
       // The last answer stays.
     } finally {
-      reading = false;
-      if (!stopped) next = setTimeout(ask, DRIVER_POLL_MS);
+      busy = false;
+      if (!stopped) next = setTimeout(turn, DRIVER_POLL_MS);
     }
   };
 
   const onVisibility = () => {
     if (doc.visibilityState === "hidden") return;
     // A hidden tab's timers run late: what is too old goes before the new answer comes.
-    show();
-    void ask();
+    dropOld();
+    void turn();
   };
   doc.addEventListener("visibilitychange", onVisibility);
-  void ask();
+  void turn();
 
   return () => {
     stopped = true;

@@ -23,3 +23,6 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 4dd9823018e0cbf670c0ce42b3d52079de2b58f1:infra/compose/waf.test.sh:generic-api-key:239
 # ESP-07 #541: the same fake recipient-link token of the mock fixture (GH-38 above), in a unit test. Never on a server, not a secret.
 5d5e35945cf5b3d3b3386229bbda0e605bc752ce:apps/web/src/lib/api/orders-read.test.ts:generic-api-key:1367
+# SUI-06 #551: fake recipient-link tokens of a unit test and an e2e. Never on a server, not a secret.
+281fdd20d4f578b72b592ab78bb6f840353ab72f:apps/web/src/lib/api/delivery-driver.test.ts:generic-api-key:15
+281fdd20d4f578b72b592ab78bb6f840353ab72f:apps/web/e2e/driver-map-api.spec.ts:generic-api-key:19

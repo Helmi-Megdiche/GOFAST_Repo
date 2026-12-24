@@ -60,7 +60,13 @@ describe("SUI-06 the driver on the API", () => {
     expect(api.asked).toEqual([`/v1/recipient-links/${TOKEN}/driver`]);
   });
 
-  it.each([400, 401, 403, 404])("SUI-06 reads a %i as no driver", async (status) => {
+  it("SUI-06 a 404 is null: no such order, or a dead link", async () => {
+    const api = port(() => json(404, {}));
+    expect(await api.orders.getOrderDriver(SESSION, CODE)).toBeNull();
+    expect(await api.orders.getRecipientLinkDriver(TOKEN)).toBeNull();
+  });
+
+  it.each([400, 401, 403])("SUI-06 reads a %i as no driver", async (status) => {
     const api = port(() => json(status, {}));
     expect(await api.orders.getOrderDriver(SESSION, CODE)).toEqual(NO_DRIVER);
     expect(await api.orders.getRecipientLinkDriver(TOKEN)).toEqual(NO_DRIVER);
@@ -80,8 +86,8 @@ describe("SUI-06 the driver on the API", () => {
 
   it("SUI-06 asks nothing for a malformed token or number", async () => {
     const api = port(() => json(200, answer));
-    expect(await api.orders.getRecipientLinkDriver("short")).toEqual(NO_DRIVER);
-    expect(await api.orders.getOrderDriver(SESSION, "nope")).toEqual(NO_DRIVER);
+    expect(await api.orders.getRecipientLinkDriver("short")).toBeNull();
+    expect(await api.orders.getOrderDriver(SESSION, "nope")).toBeNull();
     expect(api.asked).toEqual([]);
   });
 });

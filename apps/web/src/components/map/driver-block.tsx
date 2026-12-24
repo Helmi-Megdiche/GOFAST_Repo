@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Card } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
@@ -12,8 +12,8 @@ import { canDrawMap } from "./street-map-base";
 type Position = NonNullable<DeliveryDriverView["position"]>;
 
 /**
- * SUI-06: where the driver is, on C03 and D1. Nothing outside the delivery. Without a position a
- * line says so; without a tile file or WebGL nothing shows. `card` puts it in a card of its own.
+ * SUI-06: where the driver is, on C03 and D1. Nothing outside the delivery, nor where no map can be
+ * drawn (no tile file, no WebGL). Without a position a line says so. `card` puts it in a card of its own.
  */
 export function DriverBlock({
   driver,
@@ -23,25 +23,10 @@ export function DriverBlock({
   card?: boolean;
 }) {
   const t = useTranslations("driverTracking");
-  if (driver?.state !== "onTheWay") return null;
-  const wrap = (content: ReactNode) =>
-    card ? <Card className="flex min-w-0 flex-col gap-2">{content}</Card> : content;
-  if (!driver.position) return wrap(<p className="text-sm text-muted">{t("noPosition")}</p>);
-  return <OnMap position={driver.position} destination={driver.destination} wrap={wrap} />;
-}
-
-function OnMap({
-  position,
-  destination,
-  wrap,
-}: {
-  position: Position;
-  destination: DeliveryDriverView["destination"];
-  wrap: (content: ReactNode) => ReactNode;
-}) {
-  const t = useTranslations("driverTracking");
+  const onTheWay = driver?.state === "onTheWay";
   const [drawable, setDrawable] = useState(false);
   useEffect(() => {
+    if (!onTheWay) return;
     let active = true;
     void canDrawMap().then((found) => {
       if (active) setDrawable(found);
@@ -49,17 +34,34 @@ function OnMap({
     return () => {
       active = false;
     };
-  }, []);
-  if (!drawable) return null;
+  }, [onTheWay]);
+  if (!onTheWay || !drawable) return null;
+  const content = driver.position ? (
+    <OnMap
+      position={driver.position}
+      destination={driver.destination}
+      onUnavailable={() => setDrawable(false)}
+    />
+  ) : (
+    <p className="text-sm text-muted">{t("noPosition")}</p>
+  );
+  return card ? <Card className="flex min-w-0 flex-col gap-2">{content}</Card> : content;
+}
 
+function OnMap({
+  position,
+  destination,
+  onUnavailable,
+}: {
+  position: Position;
+  destination: DeliveryDriverView["destination"];
+  onUnavailable: () => void;
+}) {
+  const t = useTranslations("driverTracking");
   const today = isTunisToday(position.atUtc);
-  return wrap(
+  return (
     <div className="flex min-w-0 flex-col gap-1">
-      <DriverMap
-        position={position}
-        destination={destination}
-        onUnavailable={() => setDrawable(false)}
-      />
+      <DriverMap position={position} destination={destination} onUnavailable={onUnavailable} />
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <li className="flex items-center gap-2">
           <span aria-hidden="true" className={`size-3.5 rounded-full ${DRIVER_DOT}`} />
@@ -77,6 +79,6 @@ function OnMap({
           time: () => <DateTime value={position.atUtc} style={today ? "time" : "dateTime"} />,
         })}
       </p>
-    </div>,
+    </div>
   );
 }
