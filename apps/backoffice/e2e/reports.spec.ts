@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { parseCsv } from "./csv";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
 import { emptyReport, report } from "./reports-fixtures";
 
@@ -51,29 +52,6 @@ const exportButton = (page: Page) => page.getByRole("button", { name: "Exporter 
 const heading = (page: Page) => main(page).locator("h3");
 const loaded = (page: Page) =>
   expect(page.getByRole("table", { name: "Par statut" })).toBeVisible();
-
-/** A CSV as rows of fields (quotes doubled, CRLF), without its BOM. */
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [[""]];
-  const add = (row: string[], c: string) => row.push(row.pop()! + c);
-  let quoted = false;
-  const s = text.replace(/^\uFEFF/, "");
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i]!;
-    const row = rows.at(-1)!;
-    if (quoted) {
-      if (c === '"' && s[i + 1] === '"') add(row, s[++i]!);
-      else if (c === '"') quoted = false;
-      else add(row, c);
-    } else if (c === '"') quoted = true;
-    else if (c === ",") row.push("");
-    else if (c === "\r" && s[i + 1] === "\n") {
-      rows.push([""]);
-      i++;
-    } else add(row, c);
-  }
-  return rows;
-}
 
 /** The lines of the screen as [group, label, count, share], from the text of the tile and the tables. */
 async function screenLines(page: Page): Promise<string[][]> {

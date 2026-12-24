@@ -1,0 +1,35 @@
+get:
+  operationId: getDelaysReport
+  summary: The delays report for a period (screen A29)
+  description: >-
+    BO-17, DR32, T31. How the promised time (`eta_at`) was kept, by offer and by delivery zone, read in one consistent read. The days are days in
+    Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer.
+    PROVISIONAL (XB3, the cahier sets none of these): an order belongs to the day its promised time ends (a promise that ends at midnight belongs
+    to the day it closes) and counts once that time has passed. An order delivered in part is judged by its last hand-over. Canceled orders and
+    those of which nothing is or can be handed over (returned, lost) are left out: a failure is not a delay. An Express or Standard order not
+    picked up has no promised time, so it is not here. Refusals: those of `getOrdersReport`.
+  tags: [reports]
+  x-roles: [management, operations, agent, logistics, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: The report. A period with no promise gives zeros and an empty list of zones.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/report.yaml#/DelaysReport" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
