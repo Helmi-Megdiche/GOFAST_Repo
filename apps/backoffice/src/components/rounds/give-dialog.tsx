@@ -261,8 +261,8 @@ function Phone({ driver }: { driver: RoundDriver }) {
     <a
       href={`tel:${driver.phone}`}
       className="inline-flex min-h-11 items-center self-start underline"
-      aria-label={g("call", { name: driver.name })}
     >
+      <span className="sr-only">{g("call", { name: driver.name })}</span>{" "}
       <Ltr>{formatPhone(driver.phone) || driver.phone}</Ltr>
     </a>
   );
