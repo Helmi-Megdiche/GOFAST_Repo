@@ -648,3 +648,123 @@ describe("ADM6 BO-13 a switched-off zone and the drivers who hold it", () => {
     expect((await profile(holder, { zones: [zone.id] })).statusCode).toBe(400);
   });
 });
+
+describe("GES-09 DR18: the stops planned in a zone against its capacity", () => {
+  // a fixed time of day, at least a week ahead: 12:00 in Tunis (UTC+1)
+  const DAY = 24 * 3_600_000;
+  const noon = (Math.floor(Date.now() / DAY) + 9) * DAY + 11 * 3_600_000;
+  const day = new Date(noon).toISOString().slice(0, 10);
+  let seq = 0;
+
+  /** An order picked up in `from` and delivered in `to`, its slots at noon of the day plus `pickup` and `delivery` days. */
+  async function order(
+    from: string,
+    to: string,
+    o: { status?: string; pickup?: number | null; delivery?: number | null; created?: number } = {},
+  ) {
+    seq += 1;
+    const owner = (await account("individual")).id;
+    const address = async (zone: string) =>
+      (
+        await one(
+          "insert into core.addresses (owner_account_id, line, zone_id) values ($1, 'Rue du Test', $2) returning id",
+          [owner, zone],
+        )
+      ).id as string;
+    const pickupAddress = await address(from);
+    const { id: recipient } = await one(
+      "insert into core.recipients (owner_account_id, name, phone_e164, address_id) values ($1, 'Destinataire Test', $2, $3) returning id",
+      [owner, `+2162087${1000 + seq}`, await address(to)],
+    );
+    const slot = (days: number | null | undefined) =>
+      days === null || days === undefined ? null : new Date(noon + days * DAY);
+    await q(
+      `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
+                                pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end, delivery_slot_start,
+                                delivery_slot_end, created_at)
+       values ($1, $2, $2, 'express', 'cashPickup', 'sender', 5000, $3, $4, $5, $6, $6, $7, $7, $8)`,
+      [
+        `FG-L${String(seq).padStart(3, "0")}-0000`,
+        owner,
+        pickupAddress,
+        recipient,
+        o.status ?? "confirmed",
+        slot(o.pickup === undefined ? 0 : o.pickup),
+        slot(o.delivery),
+        new Date(noon + (o.created ?? -3) * DAY),
+      ],
+    );
+  }
+  async function loadOf(id: string, cookie?: string): Promise<Json> {
+    const res = await call("GET", `/v1/zones/load?day=${day}`, cookie ?? (await ops()).cookie);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    expectContract("/v1/zones/load", "get", res);
+    expect(res.json().day).toBe(day);
+    return res.json().items.find((z: Json) => z.zone_id === id);
+  }
+
+  it("GES-09: pickups and deliveries count in their zones on their day, canceled ones left out; ok, low, full", async () => {
+    const a = (await create("Charge A", square(11.0, 34.0))).zone;
+    const b = (await create("Charge B", square(11.1, 34.0), { daily_capacity: 100 })).zone;
+    expect(a).toMatchObject({ daily_capacity: null, stops_today: 0, load: "none" });
+    expect(b).toMatchObject({ daily_capacity: 100, stops_today: 0, load: "ok" });
+    // one pickup in A and one delivery in B each
+    await order(a.id, b.id); // delivery without slot: the pickup's day
+    await order(a.id, b.id, { pickup: -1, delivery: 0 }); // the delivery only
+    await order(a.id, b.id, { delivery: 1 }); // the pickup only
+    await order(a.id, b.id, { pickup: null, created: 0 }); // no slot at all: the day it was made
+    await order(a.id, b.id, { status: "canceled" });
+    await order(a.id, b.id, { pickup: 1 });
+    await order(a.id, b.id, { pickup: null, created: -1 });
+    expect(await loadOf(a.id)).toMatchObject({ stops: 3, daily_capacity: null, load: "none" });
+    expect(await loadOf(b.id)).toMatchObject({ stops: 3, daily_capacity: 100, load: "ok" });
+    for (let i = 3; i < 79; i++) await order(a.id, b.id, { pickup: -1, delivery: 0 });
+    expect(await loadOf(b.id)).toMatchObject({ stops: 79, load: "ok" });
+    await order(a.id, b.id, { pickup: -1, delivery: 0 });
+    expect(await loadOf(b.id)).toMatchObject({ stops: 80, load: "low" });
+    expect((await patch(b.id, { daily_capacity: 80 })).zone.daily_capacity).toBe(80);
+    expect(await loadOf(b.id)).toMatchObject({ stops: 80, load: "full" });
+    const before = clock.now;
+    clock.now = noon;
+    try {
+      expect(await mapZone(b.id)).toMatchObject({ stops_today: 80, load: "full" });
+      const today = await call("GET", "/v1/zones/load", (await ops()).cookie);
+      expect(today.json().day).toBe(day);
+    } finally {
+      clock.now = before;
+    }
+  });
+
+  it("GES-09: the capacity is set, kept when absent, cleared by null, and audited", async () => {
+    const { zone } = await create("Capacité", square(11.2, 34.0));
+    expect((await patch(zone.id, { daily_capacity: 20 })).zone.daily_capacity).toBe(20);
+    expect((await patch(zone.id, { name_en: "Capacity" })).zone.daily_capacity).toBe(20);
+    expect((await patch(zone.id, { daily_capacity: 20 })).zone.daily_capacity).toBe(20);
+    expect((await patch(zone.id, { daily_capacity: null })).zone).toMatchObject({
+      daily_capacity: null,
+      load: "none",
+    });
+    const changes = (await audit(zone.id))
+      .slice(1)
+      .map((e) => e.details)
+      .filter((d) => "daily_capacity" in d.after);
+    expect(changes).toEqual([
+      { before: { daily_capacity: null }, after: { daily_capacity: 20 } },
+      { before: { daily_capacity: 20 }, after: { daily_capacity: null } },
+    ]);
+    expect(await audit(zone.id)).toHaveLength(4);
+    for (const bad of [0, 10001, 1.5])
+      expect(
+        (await call("PATCH", `/v1/zones/${zone.id}`, (await ops()).cookie, { daily_capacity: bad }))
+          .statusCode,
+      ).toBe(400);
+  });
+
+  it("GES-09 DR18: management reads the load, an agent is 403, no session 401", async () => {
+    const { zone } = await create("Lecture", square(11.3, 34.0));
+    await loadOf(zone.id, (await account("management")).cookie);
+    const url = "/v1/zones/load";
+    expect((await call("GET", url, (await account("agent")).cookie)).statusCode).toBe(403);
+    expect((await call("GET", url)).statusCode).toBe(401);
+  });
+});

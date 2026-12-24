@@ -1,0 +1,59 @@
+get:
+  operationId: getOrderRating
+  summary: Read the rating of a delivery (customer)
+  description: >-
+    ESP-07 (level 2, mockups AC14 and AC15). Addition to the cahier (its route table names no rating). Says whether the caller can rate the
+    delivery of their own order, and what they gave. Same scope as `getOrder` for the two customer roles: an individual reads the orders of the
+    account, a merchant those of the company; another account's order answers 404 like an unknown one. The answer never names the driver, and never
+    shows the stars the recipient gave through their link: only that the delivery is already rated (`rated_by`).
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  responses:
+    "200":
+      description: The state of the rating.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/OrderRating" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+put:
+  operationId: rateOrder
+  summary: Rate the delivery of an order (customer)
+  description: >-
+    ESP-07 (level 2, mockup AC15): one to five stars, quick words and an optional comment about the delivery. One rating per delivery, from the
+    customer who ordered or from the recipient (`updateRecipientLink`), whoever answers first; it is never changed afterwards. It counts for
+    the driver of the last hand-over of the order. Staff read it on the driver's page (`getDriverRatings`); the driver never sees who rated.
+    PROVISIONAL (cahier silent): one rating for the two, no change afterwards, and 30 days to rate after the order ends.
+    Replay by state: the same stars, words and comment as the caller's stored rating answer 200 with nothing written.
+    Refusals, 409 STATE_CONFLICT on `stars`, nothing written: `notDelivered` (the order has not ended with a parcel handed over),
+    `alreadyRated` (another rating is stored, by the customer or the recipient), `ratingClosed` (the delay is over).
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order.yaml#/OrderRatingInput" }
+  responses:
+    "200":
+      description: The rating is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/OrderRating" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

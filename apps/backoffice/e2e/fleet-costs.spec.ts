@@ -571,6 +571,24 @@ async function shot(page: Page, name: string, fullPage = true) {
     await page.screenshot({ path: `${folder}/${name}.png`, fullPage });
 }
 
+for (const locale of ["fr", "ar"])
+  test(`GES-07 A27 on a phone the selected tab is brought into view, ${locale}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page, "logistics", `/${locale}/flotte?vue=depenses`);
+    const tab = page.getByRole("tab", { selected: true });
+    await expect
+      .poll(async () => {
+        const [own, list] = [
+          (await tab.boundingBox())!,
+          (await page.getByRole("tablist").boundingBox())!,
+        ];
+        return own.x >= list.x - 1 && own.x + own.width <= list.x + list.width + 1;
+      })
+      .toBe(true);
+  });
+
 test.describe("screens", () => {
   test.use({ deviceScaleFactor: 2 });
   for (const locale of LOCALES) {

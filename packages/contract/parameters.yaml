@@ -160,6 +160,14 @@ RoundId:
   schema:
     type: string
     format: uuid
+RecurringRoundId:
+  name: id
+  in: path
+  required: true
+  description: The recurring round.
+  schema:
+    type: string
+    format: uuid
 RoundDay:
   name: day
   in: query

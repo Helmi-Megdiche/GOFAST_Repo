@@ -513,6 +513,15 @@ describe("Schemathesis against the contract", () => {
     );
   });
 
+  // ESP-07: the seeded order is not delivered, so rateOrder answers 409 (documented). A run of its own, for the time of one test.
+  it("finds no difference on the rating of an order, signed in", async () => {
+    await schemathesis(
+      ["getOrderRating", "rateOrder"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // GH-122: the address book and the saved recipients, signed in as the customer. A PATCH or DELETE with an id made by Schemathesis
   // answers 404 (documented), and a schema-valid body that is blank after trimming answers 400, so `positive_data_acceptance` is off
   // like for the order routes; `negative_data_rejection` too, for the same reason (the Cookie header is fixed). The success paths and
@@ -736,6 +745,7 @@ describe("Schemathesis against the contract", () => {
         "listDrivers",
         "getDriver",
         "getDriverPerformance",
+        "getDriverRatings",
         "getDriverCash",
         "createDriver",
         "openDriverPhoneRegistration",

@@ -589,7 +589,7 @@ begin
            done_on = v_new.done_on, done_km = v_new.done_km, note = v_new.note
      where id = p_id;
   end if;
-  perform core.fleet_audit(v_role, case when p_id is null then 'maintenance.created' else 'maintenance.changed' end, 'vehicleMaintenance',
+  perform core.fleet_audit(v_role, case when p_id is null then 'vehicleMaintenance.created' else 'vehicleMaintenance.changed' end, 'vehicleMaintenance',
                            v_new.id, case when p_id is not null then to_jsonb(v_old) end, to_jsonb(v_new));
   return v_new.id;
 end $$;
@@ -605,7 +605,7 @@ begin
   if not found then raise exception 'maintenance not found' using errcode = 'no_data_found'; end if;
   if v_old.removed_at is not null then return; end if;
   update core.vehicle_maintenance set removed_at = p_at, removed_by = core.app_user_id() where id = p_id;
-  perform core.fleet_audit(v_role, 'maintenance.removed', 'vehicleMaintenance', p_id, to_jsonb(v_old), null);
+  perform core.fleet_audit(v_role, 'vehicleMaintenance.removed', 'vehicleMaintenance', p_id, to_jsonb(v_old), null);
 end $$;
 
 -- ---- equipment -----------------------------------------------------------------------------------------------------------------------------------

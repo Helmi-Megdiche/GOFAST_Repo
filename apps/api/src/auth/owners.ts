@@ -45,6 +45,8 @@ const ORDERS = new Set([
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
   "getProofImage",
+  "getOrderRating", // ESP-07: the sender only, checked by the definers of 0145
+  "rateOrder",
   "cancelOrder",
   "answerWeightPrice", // RA9 (R208): the members of the company that owns the order (the definer)
   "confirmOrder",
@@ -147,6 +149,13 @@ const DISPATCH = new Set([
   "cancelRound",
   "listRoundDrivers",
   "assignRound",
+  // GES-09 (A07): the recurring rounds; the definers of 0146 check the stored role and answer 404 for an unknown or stopped one.
+  "listRecurringRounds",
+  "createRecurringRound",
+  "updateRecurringRound",
+  "stopRecurringRound",
+  "listDueRecurringRounds",
+  "listRecurringRoundMerchants",
   // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
   "listFailedPickups",
 ]);
@@ -155,7 +164,7 @@ const DISPATCH = new Set([
  * ADM6 (BO-13, DR18): the delivery zones, a resource of the platform and of nobody. The contract roles say who may call; the definers of 0084
  * check the STORED role for the map and the writes.
  */
-const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
+const ZONES = new Set(["listZones", "getZonesMap", "listZoneLoads", "createZone", "updateZone"]);
 
 /**
  * GES-03 (DR19): the vehicles, a resource of the platform and of nobody. The contract roles say who may call; the definers of 0142 check
@@ -165,7 +174,7 @@ const VEHICLES = new Set(["listVehicles", "createVehicle", "getVehicle", "update
 
 /**
  * GES-07 (DR19, DR31): the mileage, maintenance, equipment and expenses of the fleet, resources of the platform. The contract roles say who may
- * call; the definers of 0145 check the STORED role.
+ * call; the definers of 0147 check the STORED role.
  */
 const FLEET = new Set([
   "listVehicleMileage",
@@ -383,6 +392,8 @@ const DRIVER = new Set([
   "refuseDriverApplication",
   // RB4 (BO-11): `core.driver_performance` reads the stored role (DR19) and answers 404 itself.
   "getDriverPerformance",
+  // ESP-07: `core.driver_ratings` reads the stored role (DR19) and answers 404 itself.
+  "getDriverRatings",
 ]);
 
 /**

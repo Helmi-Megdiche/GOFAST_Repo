@@ -22,6 +22,7 @@ import type {
   RecipientLinkView,
   RecipientUpdateResult,
 } from "../data/recipient-links";
+import type { OrderRatingView } from "../data/rating";
 import type { TrackingResult } from "../data/tracking";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
@@ -179,6 +180,38 @@ function proofOf(proof: ApiProof): NonNullable<OrderDetail["parcels"][number]["p
   };
 }
 
+type ApiRating = components["schemas"]["OrderRating"];
+
+function ratingViewOf(data: ApiRating): OrderRatingView {
+  return {
+    state: data.state,
+    openUntilUtc: data.open_until,
+    ratedBy: data.rated_by,
+    rating: data.rating
+      ? {
+          stars: data.rating.stars,
+          tags: data.rating.tags,
+          comment: data.rating.comment,
+          ratedAtUtc: data.rating.rated_at,
+        }
+      : null,
+  };
+}
+
+/** ESP-07: like the proofs; null when it could not be read, and the card is then not shown. */
+async function readRating(client: Client, id: string): Promise<OrderRatingView | null> {
+  try {
+    const { data, error, response } = await client.GET("/v1/orders/{id}/rating", {
+      params: { path: { id } },
+    });
+    if (response.status === 401) fail(response.status, error);
+    return response.ok && data ? ratingViewOf(data) : null;
+  } catch (e) {
+    if (e instanceof AuthRequiredError) throw e;
+    return null;
+  }
+}
+
 /** CMD-06: the PDF of the order, made by the API on each call (same session cookie, same scope as the order). */
 const slipOf = (id: string) => (locale: Locale) => `/v1/orders/${id}/slip?lang=${locale}`;
 
@@ -196,7 +229,12 @@ function weightPriceOf(order: ApiOrder): OrderDetail["weightPrice"] {
 }
 
 /** The API order carries no failure reason: it stays empty (RV-28). `proofs` null: the read failed. */
-function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | null): OrderDetail {
+function detailOf(
+  order: ApiOrder,
+  history: ApiTracking,
+  proofs: ApiProof[] | null,
+  rating: OrderRatingView | null,
+): OrderDetail {
   const proofByParcel = new Map((proofs ?? []).map((p) => [p.parcel_id, proofOf(p)]));
   const timeline: TimelineEntry[] = history.history.map((e) => ({
     kind: "order",
@@ -244,6 +282,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
       proof: proofByParcel.get(p.id) ?? null,
     })),
     timeline,
+    rating,
     slipHref: slipOf(order.id),
   };
 }
@@ -255,6 +294,7 @@ type OrdersRead = Pick<
   | "getOrderDetail"
   | "cancelOrder"
   | "answerWeightPrice"
+  | "rateOrder"
   | "listPricesToAnswer"
   | "lookupTracking"
   | "lookupRecipientLink"
@@ -298,6 +338,7 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
         }
       : null,
     positionSharedAtUtc: data.position_shared_at ?? null,
+    rating: data.rating ?? null,
   };
 }
 
@@ -360,11 +401,14 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       // Not in the order: the events come from the public tracking, which has no personal data.
       // SUI-05: the proofs are asked only once a parcel is handed over, along with the events.
       const delivered = order.parcels.some((p) => p.status === "handed_over");
-      const [history, proofs] = await Promise.all([
+      // ESP-07: the rating is asked only once the order has ended with a parcel handed over.
+      const rated = order.status === "delivered" || order.status === "partially_delivered";
+      const [history, proofs, rating] = await Promise.all([
         readHistory(client, order.tracking_number),
         delivered ? readProofs(client, id) : [],
+        rated ? readRating(client, id) : null,
       ]);
-      return { status: "found", order: detailOf(order, history, proofs) };
+      return { status: "found", order: detailOf(order, history, proofs, rating) };
     },
 
     async cancelOrder(_session, code, acceptance): Promise<CancelResult> {
@@ -428,6 +472,24 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         return { status: "changed" };
       if (response.status === 409 && reasons.includes("deliveryRunning"))
         return { status: "running" };
+      return fail(response.status, error);
+    },
+
+    async rateOrder(_session, code, input) {
+      const id = await idOf(client, code);
+      if (!id) return { status: "notFound" };
+      const { data, error, response } = await client.PUT("/v1/orders/{id}/rating", {
+        params: { path: { id } },
+        body: input,
+      });
+      if (response.ok && data) return { status: "rated", rating: ratingViewOf(data) };
+      if (response.status === 404) return { status: "notFound" };
+      const reason = refusalReason(error);
+      if (
+        response.status === 409 &&
+        (reason === "alreadyRated" || reason === "notDelivered" || reason === "ratingClosed")
+      )
+        return { status: "refused", reason };
       return fail(response.status, error);
     },
 
@@ -500,11 +562,18 @@ export function createApiOrdersRead(client: Client): OrdersRead {
             ...(update.slot
               ? { slot: { start_at: update.slot.startUtc, end_at: update.slot.endUtc } }
               : {}),
+            ...(update.rating !== undefined ? { rating: update.rating } : {}),
           },
         });
         if (response.status === 404) return { status: "not-found" };
         if (response.status === 400) return { status: "refused", reason: "invalid" };
-        if (response.status === 409) return { status: "refused", reason: "orderEnded" };
+        if (response.status === 409) {
+          const reason = refusalReason(error);
+          return {
+            status: "refused",
+            reason: reason === "alreadyRated" || reason === "notDelivered" ? reason : "orderEnded",
+          };
+        }
         if (response.status === 422) {
           const reason = refusalReason(error);
           return {
@@ -521,7 +590,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
   };
 }
 
-/** The `reason` of a RULE_REFUSED error body (contract: `slotNotOffered` or `slotInvalid`). */
+/** The `reason` of a refused field (contract: `slotNotOffered`, `slotInvalid`, `alreadyRated`...). */
 function refusalReason(error: unknown): string | null {
   return asErrorBody(error)?.error.fields[0]?.reason ?? null;
 }

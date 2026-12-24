@@ -27,7 +27,8 @@ post:
     must wait for a driver for that leg (the orders of `GET /v1/dispatch/queue`). While the day of the round lasts, automatic dispatch leaves its
     waiting orders to the dispatcher. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `stops.<n>` (from 0) with
     `notAssignable` (the order does not wait for this leg) or `inAnotherRound` (it is still to do in another round of today or later); 422 RULE_REFUSED on `start_at` with
-    `dayOver` (a day before today) or `tooFar` (more than 30 days ahead, PROVISIONAL).
+    `dayOver` (a day before today) or `tooFar` (more than 30 days ahead, PROVISIONAL). With `recurring_round_id` (GES-09), 409 on `recurring_round_id` with `notDue`
+    (unknown, stopped, or not one of its days) or `alreadyMade` (that day has its round).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: key

@@ -7,10 +7,11 @@ import { isDay } from "../vehicles/vehicles.service.ts";
 export const invalid = (name: string, reason = "invalid") =>
   new ApiError("VALIDATION_FAILED", [{ name, reason }]);
 
-/** A free text as it is stored: trimmed, not empty, no control character or NUL. */
+/** A free text as it is stored: trimmed, not empty, no control character or NUL. Only a note has line breaks, stored as `\n`. */
 export function textOf(name: string, raw: string): string {
-  const text = raw.trim();
-  if (!text || /[\p{Cc}\p{Cs}]/u.test(text)) throw invalid(name);
+  const text = (name === "note" ? raw.replace(/\r\n?/g, "\n") : raw).trim();
+  const line = name === "note" ? text.replaceAll("\n", "") : text;
+  if (!text || /[\p{Cc}\p{Cs}]/u.test(line)) throw invalid(name);
   return text;
 }
 

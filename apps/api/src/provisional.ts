@@ -186,6 +186,10 @@ export const PROVISIONAL = {
    * states it (`DriverPerformance`, `DriverCash`).
    */
   driverPageDays: 30,
+  /** ESP-07, PROVISIONAL (cahier silent): the days after the end of an order during which its sender can rate the delivery. */
+  ratingDays: 30,
+  /** ESP-07, PROVISIONAL (cahier silent): the latest ratings of a driver the staff page reads. The contract states it (`DriverRatings`). */
+  driverRatingsShown: 20,
   /**
    * #497, PROVISIONAL (cahier silent): technical values, not business ones. The bytes the public may leave in the object store before a
    * new file is refused (503), by area, so that a flood in one never closes another. Assumed: the real size of the store is not known
@@ -208,6 +212,8 @@ export const PROVISIONAL = {
   noDriverAlertMinutes: 10,
   /** BO-15 (A07), PROVISIONAL (cahier silent): how many days ahead a round may be planned. The 50 stops of a round are the contract's. */
   roundDaysAhead: 30,
+  /** GES-09: the pickups listed per due recurring round, the most stops the contract lets a round have. */
+  roundStops: 50,
   /**
    * FIN-07 (XA1), PROVISIONAL (team choice, cahier silent): the reminders of an unpaid invoice leave only between these hours in Tunis,
    * from the first one (included) to the second (excluded).

@@ -40,9 +40,14 @@ const EXPECTED: Record<string, Expect> = {
   // BO-15 A07 (0138) RV-21: the ordered rounds; written and read by the definers of fastgo_order_writer only.
   "core.rounds": { app: [], ro: "none", rls: true },
   "core.round_stops": { app: [], ro: "none", rls: true },
+  // GES-09 (0146) RV-21: the recurring rounds, as the rounds.
+  "core.recurring_rounds": { app: [], ro: "none", rls: true },
+  "core.recurring_round_companies": { app: [], ro: "none", rls: true },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
   // FE-13 (0135): the browsers and their secret keys: definers of fastgo_order_writer only, no staff role reads them.
   "core.push_subscriptions": { app: [], ro: "none", rls: true },
+  // ESP-07 (0145): the ratings of the deliveries, written and read by the definers of fastgo_order_writer only.
+  "core.delivery_ratings": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -380,7 +385,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.driver_zones": { app: ["DELETE", "INSERT", "SELECT"], ro: "none", rls: true },
   // GES-03 (0142): the vehicles. No right for the app or the read-only login: the definers read and write.
   "core.vehicles": { app: [], ro: "none", rls: true },
-  // GES-07 (0145): mileage, maintenance, equipment and expenses of the fleet. The definers of fastgo_driver_writer read and write.
+  // GES-07 (0147): mileage, maintenance, equipment and expenses of the fleet. The definers of fastgo_driver_writer read and write.
   "core.vehicle_mileage": { app: [], ro: "none", rls: true },
   "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
   "core.equipment": { app: [], ro: "none", rls: true },
@@ -841,7 +846,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
     c: { INSERT: ["application_id", "created_at", "file_id", "kind", "turn"] },
   },
   "core.outbox": { c: { INSERT: ["payload", "topic"] } },
-  // GES-07 (0145): the fleet, and the receipts listed with an expense.
+  // GES-07 (0147): the fleet, and the receipts listed with an expense.
   "core.vehicle_mileage": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["removed_at", "removed_by"] },
@@ -1164,6 +1169,8 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // ESP-07 (0145): the definers that store and read the ratings; R105 empties the comment only.
+  "core.delivery_ratings": { t: ["INSERT", "SELECT"], c: { UPDATE: ["comment"] } },
   // FE-13 (0135): the definers that store, send to and forget the browsers of an account.
   "core.push_subscriptions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // RA7 (0113): the list, the PATCH and the worker's close of the alerts of staff; no insert (the alerts are raised by the cash writer's).
@@ -1197,6 +1204,9 @@ const ORDER_WRITER: Record<string, Rights> = {
   // BO-15 A07 (0138): the rounds and their stops.
   "core.rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.round_stops": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
+  // GES-09 (0146): the recurring rounds and their merchants.
+  "core.recurring_rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "core.recurring_round_companies": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.order_weight_prices": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["answered_at", "answered_by", "status"] },
@@ -1230,7 +1240,10 @@ const ORDER_WRITER: Record<string, Rights> = {
   // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
   // BO-12 (0088): the name of a company on its claim.
   // GES-02 (0133): a contract is added to an active company only.
-  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "status"] } },
+  // GES-09 (0146): the merchants of a recurring round, `suspended_at` to refuse a suspended one.
+  "core.companies": {
+    c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "suspended_at"] },
+  },
   // GES-02 (0133): the documents library: its uploads, the proof images and the papers of the accepted applications.
   "core.documents": {
     c: {
@@ -1240,7 +1253,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "driver_id",
-        "expense_id", // GES-07 (0145)
+        "expense_id", // GES-07 (0147)
         "expires_on",
         "file_id",
         "id",
@@ -1255,7 +1268,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "driver_id",
-        "expense_id", // GES-07 (0145)
+        "expense_id", // GES-07 (0147)
         "expires_on",
         "file_id",
         "id",
@@ -1648,7 +1661,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.driver_profiles": { t: ["SELECT"] },
   // GES-03 (0142): R302 reads the vehicle of the driver. The UPDATE right is for FOR SHARE; the policy refuses every change.
   "core.vehicles": { t: ["SELECT"], c: { UPDATE: ["retired_at"] } },
-  // GES-07 (0145): the receipt of an expense; FOR SHARE needs the UPDATE right.
+  // GES-07 (0147): the receipt of an expense; FOR SHARE needs the UPDATE right.
   "gestion.fleet_expenses": {
     c: {
       SELECT: ["id", "removed_at", "spent_on", "supplier", "vehicle_id"],
@@ -1683,9 +1696,18 @@ const ORDER_WRITER: Record<string, Rights> = {
   // BOR1 (0081): the outlines of the map; ADM6 (0084): the zones admin reads the governorate and writes a zone.
   "core.zones": {
     c: {
-      SELECT: ["active", "area", "governorate", "id", "name", "name_ar", "name_en"],
-      INSERT: ["active", "area", "governorate", "name", "name_ar", "name_en"],
-      UPDATE: ["active", "area", "governorate", "name", "name_ar", "name_en"],
+      SELECT: [
+        "active",
+        "area",
+        "daily_capacity",
+        "governorate",
+        "id",
+        "name",
+        "name_ar",
+        "name_en",
+      ],
+      INSERT: ["active", "area", "daily_capacity", "governorate", "name", "name_ar", "name_en"],
+      UPDATE: ["active", "area", "daily_capacity", "governorate", "name", "name_ar", "name_en"],
     },
   },
   // SUI-05 (0085): order_proofs and proof_file read the accepted proofs and their scanned files (policies: verified attempts, proof files).
@@ -2041,7 +2063,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { UPDATE: ["reopen_reason", "reopened_at", "reopened_by"] },
   },
   "gestion.accounting_closing_balances": { t: ["INSERT", "SELECT"] },
-  // GES-07 (0145): the closing counts the expenses with no receipt.
+  // GES-07 (0147): the closing counts the expenses with no receipt.
   "gestion.fleet_expenses": { c: { SELECT: ["id", "removed_at", "spent_on"] } },
   "core.documents": { c: { SELECT: ["expense_id", "removed_at"] } },
   "gestion.audit_events": {

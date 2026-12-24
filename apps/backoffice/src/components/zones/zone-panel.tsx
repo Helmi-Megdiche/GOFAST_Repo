@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, Dialog } from "@fastgo/ui";
+import { Alert, Button, Card, Dialog, Ltr } from "@fastgo/ui";
 import { governorateName, zoneName, type Locale, type ZoneForm, type ZoneOnMap } from "@/lib/zones";
+import { CapacityBadge } from "./capacity-badge";
 import { useFocusAfterFailure } from "./use-focus-after-failure";
 import { ZoneFields, type TakenNames } from "./zone-fields";
 import { ZoneCounts, ZoneStateBadge } from "./zone-list";
@@ -51,6 +52,7 @@ export function ZonePanel({
         <h2 className="me-auto min-w-0 text-h4 break-words">
           <bdi>{name}</bdi>
         </h2>
+        {zone.active ? <CapacityBadge load={zone.load} /> : null}
         <ZoneStateBadge active={zone.active} />
         <Button size="sm" variant="ghost" onClick={onClose}>
           {t("panel.close")}
@@ -72,6 +74,15 @@ export function ZonePanel({
       </dl>
       <p className="text-sm text-muted">
         <ZoneCounts zone={zone} />
+      </p>
+      <p className="text-sm">
+        {zone.daily_capacity === null
+          ? t("panel.noCapacity")
+          : t.rich("panel.stops", {
+              count: zone.stops_today,
+              n: (chunks) => <Ltr>{chunks}</Ltr>,
+              total: () => <Ltr>{zone.daily_capacity}</Ltr>,
+            })}
       </p>
       {error && !confirming ? <Alert tone="error">{error}</Alert> : null}
       {canWrite ? (
@@ -158,6 +169,8 @@ export function EditPanel({
         onSubmit={(e) => {
           e.preventDefault();
           setTried(true);
+          const bad = fields.current?.querySelector<HTMLElement>("[data-bad]");
+          if (bad) return bad.focus();
           if (form.name.trim() && form.name_ar.trim() && form.name_en.trim()) onSave(form);
         }}
       >

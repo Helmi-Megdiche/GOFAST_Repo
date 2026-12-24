@@ -580,6 +580,11 @@ describe("GES-07 the maintenance", () => {
     expect(await count("core.vehicle_maintenance")).toBe(before);
     const made = await work({ vehicle_id: v, due_on: day(90), work: "  Pneus  " });
     expect([made.work, made.note, made.state]).toEqual(["Pneus", null, "planned"]);
+    // The form's note has several lines; every other text has one.
+    const lines = await patchWork(made.id, { note: " avant\r\narriere\n" });
+    expect((lines.json() as { note: string }).note).toBe("avant\narriere");
+    expect((await patchWork(made.id, { note: null })).statusCode).toBe(200);
+    expect(errorOf(await patchWork(made.id, { work: "a\nb" }))).toEqual(invalid("work", "invalid"));
     expect(errorOf(await patchWork(made.id, { due_on: null }))).toEqual(
       invalid("due_on", "required"),
     );
@@ -660,8 +665,8 @@ describe("GES-07 the maintenance", () => {
     ).toBe(204);
     expect((await patchWork(gone.id, { work: "x" })).statusCode).toBe(404);
     expect((await audits(gone.id)).map((a) => a.action)).toEqual([
-      "maintenance.created",
-      "maintenance.removed",
+      "vehicleMaintenance.created",
+      "vehicleMaintenance.removed",
     ]);
   });
 
@@ -680,9 +685,9 @@ describe("GES-07 the maintenance", () => {
     expect(again.state).toBe("soon");
     const log = await audits(made.id);
     expect(log.map((a) => a.action)).toEqual([
-      "maintenance.created",
-      "maintenance.changed",
-      "maintenance.changed",
+      "vehicleMaintenance.created",
+      "vehicleMaintenance.changed",
+      "vehicleMaintenance.changed",
     ]);
     expect(JSON.stringify(log)).not.toMatch(/Secret|Courroie/);
     expect(log[0]!.details.typed).toEqual(["note", "work"]);

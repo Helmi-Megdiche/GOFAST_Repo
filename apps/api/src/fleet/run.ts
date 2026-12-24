@@ -7,7 +7,7 @@ import { definerErrorOf } from "../orders/orders.repo.ts";
 /** The names of the fields that differ from one route to another. */
 export type Fields = { km?: string; date?: string };
 
-/** The refusals of the definers of 0145 as the contract's errors. */
+/** The refusals of the definers of 0147 as the contract's errors. */
 export function fleetErrorOf(error: unknown, fields: Fields = {}): ApiError | undefined {
   const code = pgCode(error);
   const hint = pgHint(error);

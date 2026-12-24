@@ -262,7 +262,18 @@ DriverPerformance:
   description: >-
     BO-11, screen A13: what a driver did over the last 30 days in Africa/Tunis, today included. Counts, never percentages. The cahier names
     "performance" without defining it, so every definition here is PROVISIONAL.
-  required: [driver_id, from, to, missions, succeeded, deliveries_timed, deliveries_on_time]
+  required:
+    [
+      driver_id,
+      from,
+      to,
+      missions,
+      succeeded,
+      deliveries_timed,
+      deliveries_on_time,
+      ratings,
+      stars_total,
+    ]
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -286,6 +297,38 @@ DriverPerformance:
       type: integer
       minimum: 0
       description: Of `deliveries_timed`, those whose last parcel was handed over at or before the promised time.
+    ratings:
+      type: integer
+      minimum: 0
+      description: ESP-07. The ratings received in the period, dated by the day they were given.
+    stars_total:
+      type: integer
+      minimum: 0
+      description: The sum of the stars of `ratings`. The average is `stars_total / ratings`; there is none when `ratings` is 0.
+DriverRatings:
+  type: object
+  description: ESP-07, screen A13. The latest ratings of a driver over the last 30 days, newest first.
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 20
+      items: { $ref: "#/DriverRating" }
+DriverRating:
+  type: object
+  description: One rating as the staff read it. Never the name of the person who gave it.
+  required: [id, order_id, tracking_number, rated_by, stars, tags, comment, rated_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    rated_by: { $ref: "order.yaml#/RatingAuthor" }
+    stars: { $ref: "order.yaml#/RatingStars" }
+    tags: { $ref: "order.yaml#/RatingTags" }
+    comment: { type: string, description: The free text of the customer; "" when none. }
+    rated_at: { $ref: "common.yaml#/UtcTimestamp" }
 DriverProfileChange:
   type: object
   description: >-

@@ -1,0 +1,114 @@
+# XA8 (GES-09, A07): the rounds that come back. The cahier has one line ("Tournées récurrentes et capacité par zone") and A07 one card ("Tous les jours, 12 colis en moyenne"):
+# the shape below is PROVISIONAL. Sent and answered times of day are Africa/Tunis.
+Weekdays:
+  type: array
+  description: The days of the week, 1 for Monday to 7 for Sunday, each once. Answered in order.
+  minItems: 1
+  maxItems: 7
+  uniqueItems: true
+  items: { type: integer, minimum: 1, maximum: 7 }
+StartTime:
+  type: string
+  pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+  description: The planned start, HH:MM, Africa/Tunis.
+RecurringRoundWrite:
+  type: object
+  required: [name, weekdays, start_time, company_ids]
+  additionalProperties: false
+  properties:
+    name: { $ref: "round.yaml#/RoundName" }
+    weekdays: { $ref: "#/Weekdays" }
+    start_time: { $ref: "#/StartTime" }
+    company_ids: { $ref: "#/CompanyIds" }
+CompanyIds:
+  type: array
+  description: The merchants whose orders the round collects. The same one twice is a 400. 20 is PROVISIONAL.
+  minItems: 1
+  maxItems: 20
+  items: { $ref: "common.yaml#/ResourceId" }
+RecurringRoundUpdate:
+  type: object
+  required: [name, weekdays, start_time, company_ids, revision]
+  additionalProperties: false
+  properties:
+    name: { $ref: "round.yaml#/RoundName" }
+    weekdays: { $ref: "#/Weekdays" }
+    start_time: { $ref: "#/StartTime" }
+    company_ids: { $ref: "#/CompanyIds" }
+    revision: { $ref: "round.yaml#/RoundRevision" }
+RecurringRoundMerchant:
+  type: object
+  required: [company_id, name]
+  additionalProperties: false
+  properties:
+    company_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+RecurringRoundMerchantList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      description: Not paged.
+      items: { $ref: "#/RecurringRoundMerchant" }
+AverageParcels:
+  description: >-
+    The parcels picked up per round ("12 colis en moyenne"), to the nearest whole number: its rounds of the 30 days before today that picked up at least one parcel. Null without any.
+  oneOf: [{ type: integer, minimum: 0 }, { type: "null" }]
+RecurringRound:
+  type: object
+  required: [id, name, weekdays, start_time, merchants, average_parcels, revision]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { $ref: "round.yaml#/RoundName" }
+    weekdays: { $ref: "#/Weekdays" }
+    start_time: { $ref: "#/StartTime" }
+    merchants:
+      type: array
+      description: By name.
+      items: { $ref: "#/RecurringRoundMerchant" }
+    average_parcels: { $ref: "#/AverageParcels" }
+    revision: { $ref: "round.yaml#/RoundRevision" }
+RecurringRoundList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/RecurringRound" }
+DueRecurringRound:
+  type: object
+  required:
+    [recurring_round_id, name, start_at, weekdays, average_parcels, round_id, waiting_count, stops]
+  additionalProperties: false
+  properties:
+    recurring_round_id: { $ref: "common.yaml#/ResourceId" }
+    name: { $ref: "round.yaml#/RoundName" }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    weekdays: { $ref: "#/Weekdays" }
+    average_parcels: { $ref: "#/AverageParcels" }
+    round_id:
+      description: The round already made for that day, else null. A canceled round does not count, so the day can be made again.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    waiting_count:
+      type: integer
+      minimum: 0
+      description: Every pickup that waits for it. Those already in the round are not counted.
+    stops:
+      type: array
+      maxItems: 50
+      description: The first 50 of them by pickup slot, ready for `POST /v1/rounds`.
+      items: { $ref: "round.yaml#/RoundStop" }
+DueRecurringRoundList:
+  type: object
+  required: [day, items]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date, description: "The day answered, in Africa/Tunis." }
+    items:
+      type: array
+      description: By start, then name.
+      items: { $ref: "#/DueRecurringRound" }

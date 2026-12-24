@@ -17,6 +17,13 @@ import {
   type FailureReason,
   type StatusEvent,
 } from "./order-model";
+import {
+  deliveredAt,
+  ratingOf,
+  recipientRatingView,
+  writeRating,
+  type RecipientRatingView,
+} from "./rating";
 import { computeSlotOffer, type SlotOffer, type SlotWindow } from "./recipient-slots";
 import type { OrderStatus, ParcelStatus } from "./states";
 
@@ -44,6 +51,8 @@ export type RecipientLinkView = {
   chosenSlot: (SlotWindow & { chosenAtUtc: string }) | null;
   /** SUI-03 (D2): when a position was last shared; the position itself never comes back. */
   positionSharedAtUtc: string | null;
+  /** ESP-07: null until a parcel is delivered; `stars` is what the recipient gave. */
+  rating: RecipientRatingView | null;
 };
 
 export type { SlotOffer, SlotWindow };
@@ -54,16 +63,24 @@ export type RecipientLinkUpdate = {
   landmark?: string;
   position?: { lat: number; lng: number; accuracyM: number };
   slot?: SlotWindow;
+  /** ESP-07: one to five stars, the one change after the order has ended. */
+  rating?: number;
 };
 
 export type RecipientUpdateResult =
   | { status: "found"; link: RecipientLinkView }
   | { status: "not-found" }
   | { status: "unavailable" }
-  /** 400, 409 `orderEnded` or 422 `slotNotOffered` / `slotInvalid`: nothing was written. */
+  /** 400, 409 `orderEnded` / `alreadyRated` / `notDelivered` or 422 `slot...`: nothing was written. */
   | {
       status: "refused";
-      reason: "invalid" | "orderEnded" | "slotNotOffered" | "slotInvalid";
+      reason:
+        | "invalid"
+        | "orderEnded"
+        | "slotNotOffered"
+        | "slotInvalid"
+        | "alreadyRated"
+        | "notDelivered";
     };
 
 export type RecipientLinkResult =
@@ -215,6 +232,7 @@ async function viewOf(
     ),
     chosenSlot: row.chosenSlot ?? null,
     positionSharedAtUtc: row.position?.sharedAt ?? null,
+    rating: recipientRatingView(order),
   };
 }
 
@@ -236,7 +254,8 @@ const sameWindow = (a: SlotWindow, b: SlotWindow) =>
 
 /**
  * Mock of PATCH /v1/recipient-links/:token (SUI-03). Same order of checks as the contract: the body, the token, then `landmark`,
- * `position`, `slot` (409 orderEnded; for the slot the replay first, then 422 slotNotOffered / slotInvalid). Nothing is written
+ * `position`, `slot` (409 orderEnded; for the slot the replay first, then 422 slotNotOffered / slotInvalid), then `rating`
+ * (ESP-07: 409 notDelivered / alreadyRated). Nothing is written
  * unless every field is accepted. A replay (a value equal to the stored one) writes nothing and answers the link.
  */
 export async function updateRecipientLink(
@@ -248,10 +267,10 @@ export async function updateRecipientLink(
   const keys = Object.keys(update).filter(
     (k) => (update as Record<string, unknown>)[k] !== undefined,
   );
-  const { locale, landmark, position, slot } = update;
+  const { locale, landmark, position, slot, rating } = update;
   const valid =
     keys.length > 0 &&
-    keys.every((k) => ["locale", "landmark", "position", "slot"].includes(k)) &&
+    keys.every((k) => ["locale", "landmark", "position", "slot", "rating"].includes(k)) &&
     (locale === undefined || LOCALES.includes(locale)) &&
     (landmark === undefined || landmark.length <= 300) &&
     (position === undefined ||
@@ -259,7 +278,8 @@ export async function updateRecipientLink(
         Math.abs(position.lng) <= 180 &&
         position.accuracyM >= 0 &&
         position.accuracyM <= 100_000)) &&
-    (slot === undefined || (Date.parse(slot.startUtc) > 0 && Date.parse(slot.endUtc) > 0));
+    (slot === undefined || (Date.parse(slot.startUtc) > 0 && Date.parse(slot.endUtc) > 0)) &&
+    (rating === undefined || (Number.isInteger(rating) && rating >= 1 && rating <= 5));
   if (!valid) return { status: "refused", reason: "invalid" };
   const live = await liveRow(token, now);
   if (!live) return { status: "not-found" };
@@ -294,6 +314,25 @@ export async function updateRecipientLink(
       },
     };
   }
+  let store = false;
+  if (rating !== undefined) {
+    const stored = ratingOf(order.code);
+    if (stored) {
+      if (stored.by !== "recipient" || stored.stars !== rating)
+        return { status: "refused", reason: "alreadyRated" };
+    } else if (deliveredAt(order) === null) {
+      return { status: "refused", reason: "notDelivered" };
+    } else store = true;
+  }
   writeRow<RecipientLinkRow>(RECIPIENT_LINKS, token, next);
+  if (store)
+    writeRating(order.code, {
+      by: "recipient",
+      authorId: null,
+      stars: rating!,
+      tags: [],
+      comment: "",
+      ratedAtUtc: new Date(now).toISOString(),
+    });
   return { status: "found", link: await viewOf(next, order, now) };
 }

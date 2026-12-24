@@ -871,3 +871,55 @@ test("BO-13 sign-out during unsaved work asks first", async ({ page }) => {
   await dialog.getByRole("button", { name: fr.leave.confirm }).click();
   await expect(page).toHaveURL(/\/fr\/connexion/);
 });
+
+test("GES-09 A17 the capacity: badge, panel line, change, empty and a bad number", async ({
+  page,
+}) => {
+  const { writes, state } = await setup(page, {
+    write: () => saved({ ...CENTRE, daily_capacity: 40 }),
+  });
+  state.items = [{ ...CENTRE, daily_capacity: 30, stops_today: 26, load: "low" }, LAC, MARSA];
+  await page.goto(`/fr/zones?zone=${Z_CENTRE}`);
+  const panel = page.getByRole("region", { name: fr.panel.label });
+  await expect(card(page, Z_CENTRE)).toContainText(fr.load.low);
+  await expect(card(page, Z_CENTRE)).toContainText(fr.state.active);
+  await expect(panel).toContainText("26 arrêts prévus aujourd'hui sur 30");
+  await card(page, Z_LAC).click();
+  await expect(panel).toContainText(fr.panel.noCapacity);
+  await card(page, Z_CENTRE).click();
+  await button(page, fr.panel.edit).click();
+  const field = page.getByLabel(fr.form.capacity);
+  await expect(field).toHaveValue("30");
+  await field.fill("0");
+  await expect(page.getByText(fr.form.capacityInvalid)).toBeVisible();
+  await save(page).click();
+  await expect(field).toBeFocused();
+  expect(writes).toEqual([]);
+  await field.fill("40");
+  await save(page).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toEqual({ daily_capacity: 40 });
+});
+
+test("GES-09 A17 an emptied capacity is sent as none, a new zone sends its own", async ({
+  page,
+}) => {
+  const { writes, state } = await setup(page, { write: () => saved(CENTRE) });
+  state.items = [{ ...CENTRE, daily_capacity: 30, stops_today: 31, load: "full" }, LAC, MARSA];
+  await page.goto(`/fr/zones?zone=${Z_CENTRE}`);
+  await expect(card(page, Z_CENTRE)).toContainText(fr.load.full);
+  await button(page, fr.panel.edit).click();
+  await page.getByLabel(fr.form.capacity).fill("");
+  await save(page).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toEqual({ daily_capacity: null });
+  await button(page, fr.draw).click();
+  await fill(page);
+  await page.getByLabel(fr.form.capacity).fill("25");
+  await addByKeyboard(page, "36.86", "10.19");
+  await addByKeyboard(page, "36.88", "10.19");
+  await addByKeyboard(page, "36.88", "10.21");
+  await save(page).click();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]!.body).toMatchObject({ daily_capacity: 25 });
+});

@@ -1263,6 +1263,13 @@
    "prs": [536]
   },
   {
+   "id": "XA8",
+   "group": "borest",
+   "title": "Recurring rounds prepared each day from the merchants' waiting pickups, and a daily capacity per zone with a warning",
+   "state": "done",
+   "prs": [545]
+  },
+  {
    "id": "XB1",
    "group": "borest",
    "title": "Vehicles with their insurance and inspection dates: alerts 30 and 7 days before a paper ends, and dispatch checks the driver's vehicle",
@@ -1380,6 +1387,13 @@
    "title": "Price simulator, map of the served zones, quote request form for merchants",
    "state": "done",
    "prs": [527, 531]
+  },
+  {
+   "id": "XC3",
+   "group": "borest",
+   "title": "Rate the delivery: stars from the customer or the recipient, once, and the driver's average on their page",
+   "state": "done",
+   "prs": [541]
   },
   {
    "id": "RC10",

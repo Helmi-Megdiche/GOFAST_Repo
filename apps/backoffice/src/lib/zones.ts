@@ -88,6 +88,8 @@ export type ZoneForm = {
   name_en: string;
   governorate: Governorate;
   active: boolean;
+  /** GES-09: the daily capacity as typed; empty = not followed. */
+  capacity: string;
 };
 export const NAME_FIELDS = ["name", "name_ar", "name_en"] as const;
 export type NameField = (typeof NAME_FIELDS)[number];
@@ -109,6 +111,7 @@ export const emptyForm = (): ZoneForm => ({
   name_en: "",
   governorate: "Tunis",
   active: true,
+  capacity: "",
 });
 
 export const formOf = (zone: ZoneOnMap): ZoneForm => ({
@@ -119,10 +122,25 @@ export const formOf = (zone: ZoneOnMap): ZoneForm => ({
     ? (zone.governorate as Governorate)
     : "Tunis",
   active: zone.active,
+  capacity: zone.daily_capacity === null ? "" : String(zone.daily_capacity),
 });
 
-export const createBody = (form: ZoneForm, points: LngLat[]): ZoneCreate => ({
+/** `ZoneCapacity` of the contract (a test reads it there). */
+export const CAPACITY_MAX = 10_000;
+
+/** A daily capacity as typed: empty is `null`, `undefined` is not a whole number from 1 to 10000. */
+export function parseCapacity(text: string): number | null | undefined {
+  const digits = toLatinDigits(text).trim();
+  if (!digits) return null;
+  if (!/^\d{1,5}$/.test(digits)) return undefined;
+  const value = Number(digits);
+  return value >= 1 && value <= CAPACITY_MAX ? value : undefined;
+}
+
+export const createBody = ({ capacity, ...form }: ZoneForm, points: LngLat[]): ZoneCreate => ({
   ...form,
+  // Left out, a new zone has none.
+  ...(parseCapacity(capacity) ? { daily_capacity: parseCapacity(capacity) } : {}),
   name: form.name.trim(),
   name_ar: form.name_ar.trim(),
   name_en: form.name_en.trim(),
@@ -141,6 +159,8 @@ export function updateBody(zone: ZoneOnMap, form: ZoneForm, points?: LngLat[]): 
     if (form[field].trim() !== zone[field]) body[field] = form[field].trim();
   if (form.governorate !== zone.governorate) body.governorate = form.governorate;
   if (form.active !== zone.active) body.active = form.active;
+  const capacity = parseCapacity(form.capacity);
+  if (capacity !== undefined && capacity !== zone.daily_capacity) body.daily_capacity = capacity;
   if (points && !samePoints(points, zone.points)) body.points = points;
   return body;
 }
@@ -259,3 +279,30 @@ export function outlineProblem(points: readonly LngLat[]): OutlineProblem | null
     return "tooWide";
   return crossingSides(points).length ? "crossing" : null;
 }
+
+/* ── Capacity (GES-09) ───────────────────────────────────────────────────── */
+
+export type ZoneLoad = components["schemas"]["ZoneLoad"];
+export type ZoneLoadsAnswer = { status: "ok"; items: ZoneLoad[] } | Failure;
+
+export async function fetchZoneLoads(client: ApiClient, day: string): Promise<ZoneLoadsAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/zones/load", { params: { query: { day } } });
+    if (response.ok && data) return { status: "ok", items: data.items };
+    return { status: failureOf(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type FollowedLoad = ZoneLoad & { daily_capacity: number };
+
+/** The zones that have a capacity, the fullest first. */
+export const followedLoads = (items: readonly ZoneLoad[]): FollowedLoad[] =>
+  items
+    .filter((z): z is FollowedLoad => z.daily_capacity !== null)
+    .sort(
+      (a, b) =>
+        b.stops / b.daily_capacity - a.stops / a.daily_capacity ||
+        a.name.localeCompare(b.name, "fr"),
+    );

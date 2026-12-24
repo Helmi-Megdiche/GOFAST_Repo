@@ -910,7 +910,7 @@ const autoQueue = (minutes: number | null) => ({
       { ...ITEM_1, auto_dispatch: "nobody" },
       { ...ITEM_2, auto_dispatch: "searching" },
       { ...ITEM_AGAIN, auto_dispatch: "manual" },
-      { ...ITEM_AGAIN_FREE, auto_dispatch: "later" },
+      { ...ITEM_AGAIN_FREE, auto_dispatch: "recurring" },
       { ...ITEM_HELD, auto_dispatch: "slotOver" },
     ],
     { auto_dispatch_lead_minutes: minutes },
@@ -975,7 +975,7 @@ test("BO-15 each row of the queue shows what automatic dispatch does, without wi
     "FG-7K4M-2QXP": fr.auto.state.nobody,
     "FG-3WNA-9TZD": fr.auto.state.searching,
     "FG-5HRC-4MVD": "À proposer à la main",
-    "FG-8QTB-6NKE": fr.auto.state.later,
+    "FG-8QTB-6NKE": fr.auto.state.recurring,
     "FG-2KDM-7PQX": fr.auto.state.slotOver,
   };
   for (const [code, label] of Object.entries(expected))

@@ -24,6 +24,15 @@ export class DriverPageService {
     );
   }
 
+  /** ESP-07: the latest ratings of the same days (0145), never a name. */
+  ratings(actor: Actor, id: string): Promise<Schemas["DriverRatings"]> {
+    return this.read(
+      actor,
+      sql`select core.driver_ratings(${id}::uuid, ${this.at()}::timestamptz, ${PROVISIONAL.driverPageDays}::integer,
+            ${PROVISIONAL.driverRatingsShown}::integer) as r`,
+    );
+  }
+
   cash(actor: Actor, id: string): Promise<Schemas["DriverCash"]> {
     return this.read(
       actor,
