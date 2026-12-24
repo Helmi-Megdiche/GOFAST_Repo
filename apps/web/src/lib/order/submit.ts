@@ -153,7 +153,9 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   if (result.status === "created") {
     consumeVerification({ channel: "sms", value: request.sender.phone });
     forgetPhoneProof();
-    clearDraft();
+    // Not the draft of somebody who signed in during the send.
+    const held = loadDraft();
+    if (!held || held.idempotencyKey === draft.idempotencyKey) clearDraft();
     if (port.kind === "api") rememberKey(draft.idempotencyKey, result.code);
     if (asGuest) rememberPlaced(result.code);
     if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
@@ -180,7 +182,6 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // forgets it too and the code step (W20) is offered again instead of the same refusal. Any other
   // refusal comes before the server spends the proof: it is kept, no second SMS (RV-31).
   if (result.error === "phoneNotVerified") forgetPhoneProof();
-  const latest = loadDraft() ?? draft;
   // GH-158: the server no longer takes this quote. It is marked expired, so it is never sent again
   // (a new price comes first, also after a retry or the code step) and no cache gives it back.
   // CMD-10: a code the order was refused for comes off, and its quote is dead too.
@@ -190,6 +191,11 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     quoteDesk.forget();
     pricingPort().forgetCatalog();
   }
+  // The person signed out during the send, and somebody else may have started an order: the draft is
+  // never written back (their name, phone and addresses are in it).
+  const latest = loadDraft();
+  if (latest?.idempotencyKey !== draft.idempotencyKey)
+    return { status: "refused", error: result.error };
   let quote = latest.quote;
   if (dead && quote) {
     quote = { ...quote, expiresAt: new Date(now()).toISOString() };
