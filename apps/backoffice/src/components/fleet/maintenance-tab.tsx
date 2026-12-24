@@ -110,7 +110,7 @@ export function MaintenanceTab({
           text={(v) => t(`views.${v}`)}
           onPick={(v) => go({ ...filters, done: v === "done" })}
         />
-        <Field label={t("vehicle")} className="w-full max-w-xs">
+        <Field label={t("vehicle")} className="w-full sm:max-w-xs">
           <Select
             value={filters.vehicle}
             onChange={(e) => go({ ...filters, vehicle: e.target.value })}
