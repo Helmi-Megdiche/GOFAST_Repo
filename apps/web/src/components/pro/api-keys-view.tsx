@@ -29,6 +29,7 @@ import { ApiKeyForm, type ApiKeyFormOutcome } from "./api-key-form";
 import { SecretOnce } from "./secret-once";
 import { TestOrdersCard } from "./api-test-orders";
 import { attempt } from "./attempt";
+import { ShopConnectCards } from "./shop-connect-cards";
 import { LoadError, Loading } from "./load-state";
 import { WebhooksCard } from "./webhooks-card";
 
@@ -167,6 +168,8 @@ export function ApiKeysView() {
           onDone={() => done("webhooks-heading")}
         />
       ) : null}
+
+      <ShopConnectCards />
 
       {state.status === "loading" ? (
         <Loading>{t("loading")}</Loading>

@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
   // Only the api e2e build (playwright.api.config.ts) sets this, so it does not overwrite .next.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   // Workspace packages ship TypeScript source: Next compiles them.
-  transpilePackages: ["@fastgo/ui", "@fastgo/i18n", "@fastgo/domain"],
+  transpilePackages: ["@fastgo/ui", "@fastgo/i18n", "@fastgo/domain", "@fastgo/woocommerce"],
   // Same origin (#20): the browser calls /v1/... on this host, Next forwards it to the API. No CORS,
   // no public API URL. Unset API_ORIGIN (mock mode, CI): no rewrite.
   async rewrites() {

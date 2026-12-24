@@ -29,6 +29,7 @@ Customers order a delivery on the website (or the installable web app on iPhone 
 - `packages/ui`: design tokens (CSS variables plus a Tailwind v4 theme file; v4 has no JS presets), shared components, icons.
 - `packages/i18n`: message catalogs fr / ar / en and helpers.
 - `packages/domain` (`@fastgo/domain`): the business rules as pure functions and types (states, prices, phone, tracking code). No React, Next.js, DOM, storage, Node-only module or catalog, enforced by lint and by a tsconfig without DOM. ESM, source only: `apps/web` transpiles it and `apps/api` bundles it. Rules take amounts, tables and time (`at`) as arguments. Storage, fixtures and mocks stay in the apps. `pnpm test` in this package also runs the suite with the date moved 40 days ahead (RV-08), so CI covers it.
+- `packages/woocommerce` (PRO-08): the WordPress plugin merchants download from `/pro/api/woocommerce` (PHP 7.4, WordPress standard: `composer install && vendor/bin/phpcs`), and the zip `apps/web` builds from it. Its texts are in `packages/i18n` (`woocommercePlugin`). `pnpm --filter @fastgo/api test:shop` runs it in a real shop against the real API.
 - `packages/config`: shared eslint, tsconfig, prettier.
 - Data: PostgreSQL + PostGIS in two schemas (`core`, `gestion`), row-level security, separate DB users, PgBouncer, Redis (sessions, queues), S3-compatible storage. ORM: Drizzle with SQL migrations (RLS and PostGIS in plain SQL). Drizzle replaces the Prisma named in the cahier's tools table (Helmi, 14 Nov 2026).
 - No microservices, no RabbitMQ, no Kubernetes.

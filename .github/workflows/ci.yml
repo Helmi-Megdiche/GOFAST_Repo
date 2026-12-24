@@ -576,11 +576,73 @@ jobs:
       - run: pnpm --filter @fastgo/contract bundle
       - run: pnpm --filter @fastgo/api test:int --shard=${{ matrix.shard }}/3
 
-  # The one name to require for the API: green when every shard of the integration tests passed, or were skipped
+  # PRO-08: the WordPress plugin (packages/woocommerce) in a real shop: WordPress, WooCommerce and MariaDB in containers, the real API and its
+  # webhook worker beside them. About 4 min. WooCommerce comes from wordpress.org, pinned by version and hash, once per version (cache).
+  # Runs when the API or a package changed (`api`), and counts in the check "API (tests, contract)" below.
+  shop:
+    name: WooCommerce shop (order in, status back)
+    needs: [checks, changes]
+    if: ${{ needs.changes.outputs.api == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Docker Hub refused anonymous pulls (429) on 16 and 17 Dec and turned every Docker job red. The daemon pulls from
+      # Google's Docker Hub mirror first and falls back to Docker Hub by itself; images stay pinned by digest (Helmi, 17 Dec).
+      - name: Pull Docker Hub images through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { sudo cat "$f" 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
+          docker info --format '{{.RegistryConfig.Mirrors}}'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pnpm (version from package.json)
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      # The version and its hash are in shop.ts: another version is another key.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/woocommerce-*.zip
+          key: woocommerce-${{ hashFiles('apps/api/src/shop/shop.ts') }}
+          restore-keys: woocommerce-
+
+      - name: Plugin, WordPress coding and security standard
+        working-directory: packages/woocommerce
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
+        run: |
+          composer install --no-interaction --no-progress
+          vendor/bin/phpcs
+
+      - name: Plugin, syntax on PHP 7.4 (the oldest it says it supports)
+        run: >-
+          docker run --rm -v "$PWD/packages/woocommerce/plugin:/p:ro"
+          php@sha256:0d67d81f60f4a400f1b68e3a41e910c98c5e08f49e515f6855561a0f24d37852
+          sh -ec 'find /p -name "*.php" | while read -r f; do php -l "$f"; done'
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @fastgo/contract bundle
+      - run: pnpm --filter @fastgo/api test:shop
+
+  # The one name to require for the API: green when every shard of the integration tests and the WooCommerce shop passed, or were skipped
   # because nothing the API depends on changed. Red when they failed or did not run although they should have.
   api:
     name: API (tests, contract)
-    needs: [changes, api-int]
+    needs: [changes, api-int, shop]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -589,12 +651,15 @@ jobs:
         env:
           API: ${{ needs.changes.outputs.api }}
           INT: ${{ needs.api-int.result }}
+          SHOP: ${{ needs.shop.result }}
         run: |
-          echo "api=$API api-int=$INT"
-          if [ "$INT" = "success" ]; then exit 0; fi
-          if [ "$INT" = "skipped" ] && [ "$API" = "false" ]; then exit 0; fi
-          echo "API integration tests did not pass."
-          exit 1
+          echo "api=$API api-int=$INT shop=$SHOP"
+          for result in "$INT" "$SHOP"; do
+            if [ "$result" = "success" ]; then continue; fi
+            if [ "$result" = "skipped" ] && [ "$API" = "false" ]; then continue; fi
+            echo "The API integration tests or the WooCommerce shop did not pass."
+            exit 1
+          done
 
   # GH-183: the full-stack smoke. The real stack (infra/compose: postgres, pgbouncer, redis, api, ws, web, Caddy) is built and
   # started, seeded with one fake customer account and two fake staff accounts (an admin and an agent, GH-224), and 10
