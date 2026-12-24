@@ -2,7 +2,7 @@ import { createApiClient } from "./client";
 import { AuthRequiredError } from "./errors";
 
 /** Tells the Android app's native fetch to answer bytes (packages/native/src/native-fetch.ts). */
-const BINARY_ACCEPT = "application/octet-stream";
+export const BINARY_ACCEPT = "application/octet-stream";
 /** A file may be several MB on a slow mobile link. */
 export const FILE_TIMEOUT_MS = 60_000;
 

@@ -16,6 +16,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
+import { ApiFileButton } from "@/components/api-file";
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { invoicesPort } from "@/lib/data";
@@ -124,15 +125,23 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
           <InvoiceStatusBadge status={invoice.status} />
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button as="a" href={invoice.pdfHref} download variant="secondary">
+          <ApiFileButton
+            href={invoice.pdfHref}
+            fileName={`${invoice.number}.pdf`}
+            variant="secondary"
+          >
             <Icon name="dl" />
             {t("downloadInvoice")}
-          </Button>
+          </ApiFileButton>
           {invoice.receiptHref ? (
-            <Button as="a" href={invoice.receiptHref} download variant="secondary">
+            <ApiFileButton
+              href={invoice.receiptHref}
+              fileName={`receipt-${invoice.number}.pdf`}
+              variant="secondary"
+            >
               <Icon name="dl" />
               {t("downloadReceipt")}
-            </Button>
+            </ApiFileButton>
           ) : null}
         </div>
       </div>
@@ -341,10 +350,10 @@ function CreditNoteView({ note, example, back }: { note: CreditNoteDetail } & Vi
         <h2 className="text-2xl font-semibold text-ink">
           {t.rich("heading", { num: () => <Ltr mono>{note.number}</Ltr> })}
         </h2>
-        <Button as="a" href={note.pdfHref} download variant="secondary">
+        <ApiFileButton href={note.pdfHref} fileName={`${note.number}.pdf`} variant="secondary">
           <Icon name="dl" />
           {t("download")}
-        </Button>
+        </ApiFileButton>
       </div>
       <Card className="flex max-w-xl flex-col gap-4">
         <KeyValue

@@ -7,6 +7,7 @@
     "./android-back": "./src/android-back.ts",
     "./native-fetch": "./src/native-fetch.ts",
     "./origin": "./src/origin.ts",
+    "./photo": "./src/photo.ts",
     "./session-token": "./src/session-token.ts",
     "./system-bars": "./src/system-bars.ts",
     "./testing": "./src/fake-vault.ts"

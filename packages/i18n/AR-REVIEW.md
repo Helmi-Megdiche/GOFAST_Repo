@@ -5368,7 +5368,12 @@ native-speaker review before release (CLAUDE.md).
 | `claims.state.resolved` | تمت تسويتها | Résolue | [ ] |
 | `claims.state.toComplete` | بانتظار ردّك | À compléter | [ ] |
 | `clientApp.account.privacy` | الخصوصية والبيانات | Confidentialité et données | [ ] |
+| `clientApp.account.savedCount` | {count, plural, one {# محفوظ} two {# محفوظان} few {# محفوظة} many {# محفوظًا} other {# محفوظ}} | {count, plural, one {# enregistré} other {# enregistrés}} | [ ] |
 | `clientApp.account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `clientApp.help.claimLine` | <ref></ref>، <date></date> | <ref></ref>, <date></date> | [ ] |
+| `clientApp.help.requests` | طلباتك | Vos demandes | [ ] |
+| `clientApp.help.title` | المساعدة والشكاوى | Aide et réclamations | [ ] |
+| `clientApp.help.write` | راسلنا | Écrire | [ ] |
 | `clientApp.home.failed` | تعذّر تحميل طلباتك. | Impossible de charger vos commandes. | [ ] |
 | `clientApp.home.frequent` | المستلمون المتكررون | Destinataires fréquents | [ ] |
 | `clientApp.home.from` | من {label}، {address} | Depuis {label}, {address} | [ ] |
@@ -5380,6 +5385,8 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.home.newTitle` | جديد | Nouveau | [ ] |
 | `clientApp.home.signedOut` | سجّل الدخول للوصول إلى حسابك في GOFAST. | Connectez-vous pour retrouver votre compte GOFAST. | [ ] |
 | `clientApp.home.where` | إلى أين يذهب طردك؟ | Où part votre colis ? | [ ] |
+| `clientApp.invoices.rowLine` | <date></date>، <amount></amount> | <date></date>, <amount></amount> | [ ] |
+| `clientApp.invoices.upToDate` | لا توجد مبالغ مستحقة. | Vous êtes à jour. | [ ] |
 | `clientApp.language.intro` | ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة. | Les écrans et les SMS de GOFAST utiliseront cette langue. | [ ] |
 | `clientApp.order.done` | تمّ تسجيل طلبك. | C'est enregistré. | [ ] |
 | `clientApp.order.stepOf` | {n} من {total} | {n} sur {total} | [ ] |
@@ -5389,6 +5396,7 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.signIn.notCustomer` | التطبيق مخصّص للأفراد. يستعمل التجّار موقع GOFAST. | L'application est réservée aux particuliers. Les commerçants utilisent le site web de GOFAST. | [ ] |
 | `clientApp.signIn.title` | ما هو رقم هاتفك؟ | Quel est votre numéro ? | [ ] |
 | `clientApp.tabs.account` | الحساب | Compte | [ ] |
+| `clientApp.tabs.invoices` | الفواتير | Factures | [ ] |
 | `clientApp.welcome.browse` | تصفّح دون حساب | Voir sans compte | [ ] |
 | `clientApp.welcome.start` | ابدأ | Commencer | [ ] |
 | `clientApp.welcome.text` | يظهر السعر قبل تأكيد الطلب، وكل تسليم مثبت. | Le prix est affiché avant de commander et chaque remise est prouvée. | [ ] |

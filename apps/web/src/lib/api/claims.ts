@@ -25,6 +25,7 @@ import type { AttachmentMeta } from "../data/claim-model";
 import { INVOICE_NUMBER } from "../data/invoice-model";
 import type { Session } from "../data/session";
 import type { ClaimsPort } from "../data/ports";
+import { BINARY_ACCEPT } from "./file";
 import type { createApiClient } from "./client";
 import { asErrorBody, AuthRequiredError, fieldNamesOf } from "./errors";
 import { wireName } from "./file-name";
@@ -380,6 +381,7 @@ export function createApiClaims(
           cache: "no-store",
           params: { path: { id: ref, attachment_id: id } },
           parseAs: "blob",
+          headers: { Accept: BINARY_ACCEPT },
         });
       } catch {
         // A cut or a timeout, also while the body is read (as labels.ts).

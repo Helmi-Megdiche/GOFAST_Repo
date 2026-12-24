@@ -27,7 +27,13 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - Screens that need a person go under the `SignedIn` layout route.
 
 ## Screens
-AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
+AC01 to AC11 (base, home, order in five screens, confirmation), AC17 to AC20 (invoices, help and claims, account, address book), AC22, AC23, contact, legal documents, not found.
+
+## Account screens (XC13, APP-06)
+- `components/signed-in.tsx` guards them; `PerAccount` (`components/page.tsx`) remounts them for another account.
+- Claim screens sit in `AppFrameProvider` (`@/components/account/app-frame`): no second back link, and "Prendre une photo", shrunk by `@fastgo/native/photo` before the upload.
+- The captcha and the contact request are public routes (`lib/app-fetch.ts`). No "Appeler": GOFAST has given no number.
+- A downloaded file (invoice PDF, claim attachment) uses the website's links, which a WebView does not save: not handled yet.
 
 ## Ordering (XC11, APP-02, APP-03)
 - `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.

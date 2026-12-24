@@ -9868,18 +9868,30 @@
     },
     "account": {
       "privacy": "الخصوصية والبيانات",
-      "signOut": "تسجيل الخروج"
+      "signOut": "تسجيل الخروج",
+      "savedCount": "{count, plural, one {# محفوظ} two {# محفوظان} few {# محفوظة} many {# محفوظًا} other {# محفوظ}}"
     },
     "language": {
       "intro": "ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة."
     },
     "tabs": {
-      "account": "الحساب"
+      "account": "الحساب",
+      "invoices": "الفواتير"
     },
     "order": {
       "stepOf": "{n} من {total}",
       "when": "متى؟",
       "done": "تمّ تسجيل طلبك."
+    },
+    "invoices": {
+      "upToDate": "لا توجد مبالغ مستحقة.",
+      "rowLine": "<date></date>، <amount></amount>"
+    },
+    "help": {
+      "title": "المساعدة والشكاوى",
+      "write": "راسلنا",
+      "requests": "طلباتك",
+      "claimLine": "<ref></ref>، <date></date>"
     }
   }
 }

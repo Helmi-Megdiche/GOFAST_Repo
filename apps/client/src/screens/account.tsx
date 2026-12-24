@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { Avatar, Button, Icon, Ltr, useTheme, type IconName } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import { addressBookPort } from "@/lib/data";
+import type { Session } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
 import { Heading } from "~/components/heading";
 import { appSession } from "~/lib/app-session";
@@ -32,7 +34,37 @@ function RowBody({
   );
 }
 
-/** AC19. The rows of later slices (addresses, notifications, help) are not shown. */
+/** The book's row, with the number saved once it is known; a failed read shows none. */
+function AddressRow({ session }: { session: Session }) {
+  const t = useTranslations();
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let gone = false;
+    addressBookPort()
+      .list(session)
+      .then(
+        (book) => {
+          if (!gone) setCount(book.addresses.length + book.recipients.length);
+        },
+        () => {},
+      );
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per person (keyed)
+  }, []);
+  return (
+    <Link href="/compte/adresses" className={ROW}>
+      <RowBody
+        icon="pin"
+        title={t("addressBook.title")}
+        detail={count === null ? undefined : t("clientApp.account.savedCount", { count })}
+      />
+    </Link>
+  );
+}
+
+/** AC19. The notifications row of a later slice is not shown. */
 export function AccountScreen() {
   const t = useTranslations();
   const locale = useLocale();
@@ -62,6 +94,11 @@ export function AccountScreen() {
         </div>
       )}
       <ul className="mt-2 flex flex-col bg-surface">
+        {session ? (
+          <li>
+            <AddressRow key={session.accountId} session={session} />
+          </li>
+        ) : null}
         <li>
           <Link href="/compte/apparence" className={ROW}>
             <RowBody icon="bolt" title={t("theme.title")} detail={t(`theme.${choice}`)} />
@@ -74,6 +111,11 @@ export function AccountScreen() {
               title={t("profile.language.title")}
               detail={t(`profile.language.names.${locale}`)}
             />
+          </Link>
+        </li>
+        <li>
+          <Link href="/compte/reclamations" className={ROW}>
+            <RowBody icon="info" title={t("clientApp.help.title")} />
           </Link>
         </li>
         <li>

@@ -9868,18 +9868,30 @@
     },
     "account": {
       "privacy": "Privacy and data",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "savedCount": "{count, plural, one {# saved} other {# saved}}"
     },
     "language": {
       "intro": "GOFAST screens and SMS messages will use this language."
     },
     "tabs": {
-      "account": "Account"
+      "account": "Account",
+      "invoices": "Invoices"
     },
     "order": {
       "stepOf": "{n} of {total}",
       "when": "When?",
       "done": "It is registered."
+    },
+    "invoices": {
+      "upToDate": "You are up to date.",
+      "rowLine": "<date></date>, <amount></amount>"
+    },
+    "help": {
+      "title": "Help and claims",
+      "write": "Write to us",
+      "requests": "Your requests",
+      "claimLine": "<ref></ref>, <date></date>"
     }
   }
 }
