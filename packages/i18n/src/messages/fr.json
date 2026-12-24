@@ -2191,6 +2191,10 @@
     "emailCode": {
       "subject": "GOFAST : votre code de confirmation",
       "text": "Votre code est {code}. Il est valable {minutes} minutes.\n\nSaisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.\n\nSi vous n'avez rien demandé, ignorez ce message.\n\nGOFAST"
+    },
+    "test": {
+      "subject": "GOFAST : e-mail de test",
+      "text": "Ceci est un e-mail de test de GOFAST.\n\nSi vous le recevez, l'envoi fonctionne.\n\nGOFAST"
     }
   },
   "backoffice": {
@@ -2320,7 +2324,8 @@
           "noDriverFound": "Commande <n></n> : aucun livreur trouvé",
           "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé",
           "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
-          "driverUnavailable": "Un livreur signale une indisponibilité"
+          "driverUnavailable": "Un livreur signale une indisponibilité",
+          "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -6921,7 +6926,8 @@
         "noDriverFound": "Aucun livreur trouvé",
         "claimAnswerLate": "Réponse en retard",
         "vehiclePaperEnding": "Document de véhicule à échéance",
-        "driverUnavailable": "Indisponibilité d'un livreur"
+        "driverUnavailable": "Indisponibilité d'un livreur",
+        "emailsHeld": "E-mails en attente"
       }
     },
     "documents": {

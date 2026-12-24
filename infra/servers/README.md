@@ -137,6 +137,16 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (FE-13, web push) go in the server env file. The three or none: without them push is off. Make the pair on the host with `node -e "const e=crypto.createECDH('prime256v1');e.generateKeys();console.log(e.getPublicKey('base64url'),e.getPrivateKey('base64url'))"` (public key first); `VAPID_SUBJECT` is a `mailto:` or `https:` address. compose gives the private key to the worker only. Changing the pair ends every browser subscription. The worker also needs outbound HTTPS to the push services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`).
 
+## E-mails (Brevo)
+
+In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `GOFAST`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
+
+In Brevo, keep the previews of transactional e-mails off and set a retention rule for the logs (1 month is the shortest): the messages hold codes and invitation links. On the free plan Brevo adds a "Sent with Brevo" mark.
+
+To try the settings (it sends one real e-mail and counts under the limit): `docker compose ... exec worker node dist/test-email.js <address> [fr|ar|en]`. It prints `accepted by Brevo`, or why not (`quota`, `refused`, `busy`, `message refused`, `unknown`) with exit code 1. Then look in Brevo's transactional logs: a sender that is not verified can be accepted first and refused there.
+
+The worker counts the e-mails over a rolling 24 hours and stops before the limit, because past it Brevo may accept a message and hold it. The order confirmations and invoice reminders use two thirds of the limit, the staff invitations five sixths, the e-mail codes all of it. A held e-mail waits (no try counted; an e-mail code still expires), the SMS still leave, and Exploitation gets one alert a day and reason in the back-office (limit reached, account refused, or six failures in a row). After a failure the worker waits 30 seconds, then longer, up to 15 minutes; an e-mail code never waits more than 30 seconds.
+
 ## Webhooks of the merchants (XA4, PRO-07)
 
 `WEBHOOK_SECRET_KEY` (32 bytes, base64) goes in the server env file; compose gives it to the api and the worker. It seals the signing secrets of the merchants' webhooks. Generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files (production refuses it). Without it no webhook is created (503) or sent. When it changes, the stored secrets cannot be opened and every send fails: the merchants must delete their webhooks and add them again. The worker needs outbound HTTPS (port 443) to the merchants' addresses; it refuses every address that is not public. GOFAST's own public addresses are not refused: a merchant can make the worker send a POST to them, so never open a service to a source address just because it is one of our servers.

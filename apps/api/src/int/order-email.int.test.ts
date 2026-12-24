@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Email, EmailSender } from "../mail/sender.ts";
 import { runOrderEmails } from "../orders/order-email.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { expectDbError } from "./harness.ts";
 import { startOrderWorld, type OrderWorld, type Who } from "./order-mail-setup.ts";
 
@@ -34,7 +35,8 @@ const rows = async () =>
       "select attempts, processed_at, payload from core.outbox where topic = 'email.orderConfirmation'",
     )
   ).rows;
-const run = async (sender: EmailSender) => runOrderEmails(world.workerDb, sender, WEB);
+const run = async (sender: EmailSender, afterSeconds = 0) =>
+  runOrderEmails(world.workerDb, sender, WEB, () => new Date(Date.now() + afterSeconds * 1000));
 const customer = async (email: string | null = null, locale = "fr"): Promise<Who> => {
   const who = await world.account("individual");
   await world.q("update core.accounts set email = $2, locale = $3 where id = $1", [
@@ -140,15 +142,20 @@ describe("CMD-06: the order confirmation e-mail", () => {
     }
   });
 
-  it("CMD-06: a failing sender is tried 3 times, then the payload is emptied", async () => {
+  it("CMD-06: a failing sender is tried again after each delay, 8 times in all, then the payload is emptied", async () => {
     await world.place(await customer(address()));
     const sender = new CaptureEmail();
     sender.fail = true;
+    const delays = PROVISIONAL.orderEmailTryAfterSeconds;
     expect(await run(sender)).toBe(0);
-    expect(await run(sender)).toBe(0);
-    expect((await rows())[0]).toMatchObject({ attempts: 2, processed_at: null });
-    expect(await run(sender)).toBe(1);
-    expect((await rows())[0]).toMatchObject({ attempts: 3, payload: {} });
+    // not due yet: not tried
+    await run(sender, delays[1]! - 5);
+    expect((await rows())[0]).toMatchObject({ attempts: 1, processed_at: null });
+    for (let i = 1; i < delays.length - 1; i += 1)
+      expect(await run(sender, delays[i]! + 5)).toBe(0);
+    expect((await rows())[0]).toMatchObject({ attempts: 7, processed_at: null });
+    expect(await run(sender, delays.at(-1)! + 5)).toBe(1);
+    expect((await rows())[0]).toMatchObject({ attempts: 8, payload: {} });
   });
 
   it("RV-21: only the worker login may execute the definer", async () => {

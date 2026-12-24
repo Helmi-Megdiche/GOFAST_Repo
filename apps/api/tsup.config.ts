@@ -8,6 +8,7 @@ export default defineConfig({
     main: "src/main.ts",
     ws: "src/ws.ts",
     worker: "src/worker.ts",
+    "test-email": "src/mail/test-email-main.ts",
     "driver-enrol": "src/driver/enrol-main.ts",
     "driver-sim": "src/driver/sim-main.ts",
   },
