@@ -163,6 +163,9 @@ export const ROWS: Row[] = [
       // BO-15 (A07): the ordered rounds of a day.
       read("listRounds"),
       read("getRound"),
+      // GES-09 (A07): the recurring rounds and those due on a day.
+      read("listRecurringRounds"),
+      read("listDueRecurringRounds"),
     ],
   },
   {
@@ -181,6 +184,11 @@ export const ROWS: Row[] = [
       write("cancelRound"),
       read("listRoundDrivers"),
       write("assignRound"),
+      // GES-09 (A07): writing a recurring round, and the merchants it can collect from.
+      write("createRecurringRound"),
+      write("updateRecurringRound"),
+      write("stopRecurringRound"),
+      read("listRecurringRoundMerchants"),
     ],
   },
   {
@@ -272,7 +280,14 @@ export const ROWS: Row[] = [
     id: "DR18",
     letters: { Dir: "V", Ops: "A", Log: "A", Adm: "G" },
     // ADM6 (BO-13): the zones of the delivery area, drawn and edited by Opérations, Logistique and Admin; Direction reads.
-    operations: [read("listZones"), read("getZonesMap"), write("createZone"), write("updateZone")],
+    operations: [
+      read("listZones"),
+      read("getZonesMap"),
+      // GES-09: the stops of a day against the capacity.
+      read("listZoneLoads"),
+      write("createZone"),
+      write("updateZone"),
+    ],
   },
   {
     id: "DR19",
@@ -298,6 +313,8 @@ export const ROWS: Row[] = [
       write("refuseDriverApplication"),
       // RB4 (BO-11): what a driver did over 30 days (screen A13).
       read("getDriverPerformance"),
+      // ESP-07: the latest ratings of a driver (screen A13).
+      read("getDriverRatings"),
     ],
     // The scans of the papers are read in the documents library: row DR31, narrowed by kind (documents.int.test.ts).
   },
@@ -496,6 +513,9 @@ export const ROWS: Row[] = [
       // SUI-05: the proofs of delivery, the sender's own only.
       read("getOrderProofs"),
       read("getProofImage"),
+      // ESP-07: the sender rates the delivery of their own order.
+      read("getOrderRating"),
+      write("rateOrder"),
     ],
   },
   {

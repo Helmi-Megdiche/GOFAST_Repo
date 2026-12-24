@@ -28,7 +28,8 @@ put:
     the round has a driver, when that driver already has the mission (`accepted` or `arrived`): this is how the deliveries that follow a pickup join the round.
     Taking an `accepted` stop out leaves the mission with the driver. A stop `arrived`, `done` or `failed` stays in the round. The driver's app shows the new order at its next
     read. The same content sent again answers 200 and changes nothing, whatever the `revision`. Refusals, with nothing written: 409 STATE_CONFLICT on `round` with `roundChanged` (old `revision`) or `roundOver`; on
-    `stops` with `stopStarted` (a started stop is missing); on `stops.<n>` with `notAssignable` or `inAnotherRound`; 422 RULE_REFUSED on `start_at` with `dayOver` or `tooFar`.
+    `stops` with `stopStarted` (a started stop is missing); on `stops.<n>` with `notAssignable` or `inAnotherRound`; 422 RULE_REFUSED on `start_at` with `dayOver`, `tooFar` or
+    `recurringDay` (GES-09: a round made for a recurring round stays on its day, only its time changes).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: state

@@ -163,7 +163,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 221 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 231 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -215,6 +215,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createPromoCode",
       "createQuote",
       "createRecipient",
+      "createRecurringRound",
       "createRefund",
       "createRound",
       "createSettingChange",
@@ -265,6 +266,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getDriverDuty",
       "getDriverPerformance",
       "getDriverProfile",
+      "getDriverRatings",
       "getDriverSession",
       "getDriversReport",
       "getIndicators",
@@ -281,6 +283,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getOrder",
       "getOrderImport",
       "getOrderProofs",
+      "getOrderRating",
       "getOrderSlip",
       "getOrdersReport",
       "getParcel",
@@ -323,6 +326,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listDocuments",
       "listDriverApplications",
       "listDrivers",
+      "listDueRecurringRounds",
       "listFailedPickups",
       "listInvoiceDrafts",
       "listInvoices",
@@ -334,6 +338,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listPriceLists",
       "listPromoCodes",
       "listRecipients",
+      "listRecurringRoundMerchants",
+      "listRecurringRounds",
       "listRoleChanges",
       "listRoundDrivers",
       "listRounds",
@@ -349,11 +355,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listTicketTemplates",
       "listTickets",
       "listVehicles",
+      "listZoneLoads",
       "listZoneOutlines",
       "listZones",
       "openDriverPhoneRegistration",
       "openStaffInvitation",
       "proposeCreditNote",
+      "rateOrder",
       "receiveParcel",
       "refuseDriverApplication",
       "refuseMission",
@@ -372,6 +380,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "setMyEmail",
       "startDriverApplication",
       "stopPromoCode",
+      "stopRecurringRound",
       "suspendCustomerRecord",
       "transferCodPayout",
       "unassignMission",
@@ -381,6 +390,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateMe",
       "updatePickupPoint",
       "updateRecipient",
+      "updateRecurringRound",
       "updateRound",
       "updateStaffAlert",
       "updateStaffUser",

@@ -21,3 +21,5 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 1bded59cc41338f16ac35182223b80d5cd30976e:apps/backoffice/e2e/invitation.spec.ts:generic-api-key:6
 # A1b #512: the same RFC 6455 sample nonce in a second WebSocket test of waf.test.sh. Not a secret.
 4dd9823018e0cbf670c0ce42b3d52079de2b58f1:infra/compose/waf.test.sh:generic-api-key:239
+# ESP-07 #541: the same fake recipient-link token of the mock fixture (GH-38 above), in a unit test. Never on a server, not a secret.
+5d5e35945cf5b3d3b3386229bbda0e605bc752ce:apps/web/src/lib/api/orders-read.test.ts:generic-api-key:1367

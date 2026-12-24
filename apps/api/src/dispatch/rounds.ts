@@ -10,7 +10,7 @@ import { PROVISIONAL } from "../provisional.ts";
 import { assignInTx, dispatchErrorOf } from "./dispatch.repo.ts";
 import { assignDecision } from "./dispatch.service.ts";
 
-// BO-15 (XA7, A07): the ordered rounds. The rules of a stop and of a write are the definers' of 0138; this file checks the input, gives the
+// BO-15 (XA7, A07): the ordered rounds. The rules of a stop and of a write are the definers' of 0138 and 0146; this file checks the input, gives the
 // stops of a round one by one through the single assignment, and shapes the contract's answers.
 
 type Schemas = components["schemas"];
@@ -19,7 +19,7 @@ export type RoundWrite = Schemas["RoundWrite"];
 export type RoundUpdate = Schemas["RoundUpdate"];
 export type RoundAssignment = Schemas["RoundAssignmentCreate"];
 
-type StopRow = Omit<Schemas["RoundStop"], "window" | "ended_at"> & {
+export type StopRow = Omit<Schemas["RoundStop"], "window" | "ended_at"> & {
   window: { start_at: string; end_at: string } | null;
   ended_at: string | null;
 };
@@ -37,16 +37,16 @@ type Locked = {
   }[];
 };
 
-const iso = (v: string): string => new Date(v).toISOString();
-const first = async <T>(tx: Tx, query: ReturnType<typeof sql>): Promise<T> =>
+export const iso = (v: string): string => new Date(v).toISOString();
+export const first = async <T>(tx: Tx, query: ReturnType<typeof sql>): Promise<T> =>
   ((await tx.execute(query)).rows[0] as { r: T }).r;
 const conflict = (name: string, reason: string) =>
   new ApiError("STATE_CONFLICT", [{ name, reason }]);
-const invalid = (name: string, reason = "invalid") =>
+export const invalid = (name: string, reason = "invalid") =>
   new ApiError("VALIDATION_FAILED", [{ name, reason }]);
 
 /** DR409 and DR422 of 0138 (`field:reason` in the hint); else what a dispatch definer raises. */
-function roundErrorOf(error: unknown): ApiError | undefined {
+export function roundErrorOf(error: unknown): ApiError | undefined {
   const code = pgCode(error);
   if (code === "DR409" || code === "DR422") {
     const [name, reason] = pgHint(error)!.split(":") as [string, string];
@@ -84,6 +84,13 @@ export function statusOf(hasDriver: boolean, states: StopState[]): Schemas["Roun
     : "planned";
 }
 
+/** A stop as the database gives it, with its times in UTC. */
+export const stopOf = (s: StopRow): Schemas["RoundStop"] => ({
+  ...s,
+  window: s.window && { start_at: iso(s.window.start_at), end_at: iso(s.window.end_at) },
+  ended_at: s.ended_at && iso(s.ended_at),
+});
+
 function roundOf(r: RoundRow): Schemas["Round"] {
   return {
     id: r.id,
@@ -95,12 +102,9 @@ function roundOf(r: RoundRow): Schemas["Round"] {
     ),
     driver: r.driver,
     revision: r.revision,
+    recurring_round_id: r.recurring_round_id,
     editable: r.editable,
-    stops: r.stops.map((s) => ({
-      ...s,
-      window: s.window && { start_at: iso(s.window.start_at), end_at: iso(s.window.end_at) },
-      ended_at: s.ended_at && iso(s.ended_at),
-    })),
+    stops: r.stops.map(stopOf),
   };
 }
 
@@ -113,6 +117,7 @@ function summaryOf(r: RoundRow): Schemas["RoundSummary"] {
     start_at: round.start_at,
     status: round.status,
     driver: round.driver,
+    recurring_round_id: round.recurring_round_id,
     stop_count: round.stops.length - count("gone"),
     done_count: count("done"),
     waiting_count: count("waiting"),
@@ -164,7 +169,7 @@ export class RoundsService {
     return this.run(actor, async (tx) => {
       const id = await first<string>(
         tx,
-        sql`select core.round_create(${body.name}, ${body.start_at}::timestamptz, ${JSON.stringify(body.stops)}::jsonb, ${at.toISOString()}::timestamptz, ${PROVISIONAL.roundDaysAhead}::integer) as r`,
+        sql`select core.round_create(${body.name}, ${body.start_at}::timestamptz, ${JSON.stringify(body.stops)}::jsonb, ${at.toISOString()}::timestamptz, ${PROVISIONAL.roundDaysAhead}::integer, ${body.recurring_round_id ?? null}::uuid) as r`,
       );
       return this.one(tx, id, at);
     });

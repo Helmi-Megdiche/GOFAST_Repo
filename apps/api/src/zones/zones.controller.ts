@@ -17,6 +17,7 @@ import {
   ZonesService,
   type ZoneCreateIn,
   type ZoneListOut,
+  type ZoneLoadListOut,
   type ZoneMapOut,
   type ZoneSavedOut,
   type ZoneUpdateIn,
@@ -46,6 +47,16 @@ export class ZonesController {
   @Operation("getZonesMap")
   getZonesMap(@Req() req: FastifyRequest): Promise<ZoneMapOut> {
     return this.zones.map(req.actor!);
+  }
+
+  @Get("zones/load")
+  @HttpCode(200)
+  @Operation("listZoneLoads")
+  listZoneLoads(
+    @Query() query: { day?: string },
+    @Req() req: FastifyRequest,
+  ): Promise<ZoneLoadListOut> {
+    return this.zones.load(req.actor!, query.day);
   }
 
   @Post("zones")

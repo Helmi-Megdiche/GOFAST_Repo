@@ -43,7 +43,7 @@ for (const locale of LOCALES) {
       await expect(page.getByTestId("delivery-code")).toHaveText("4827");
       await expect(page.getByTestId("delivery-code")).toHaveAttribute("dir", "ltr");
       await expect(main).toContainText("FG-7K4M-2QXP");
-      // SUI-03 (spec over mockup): the position can be shared, but there is no "I will not be there", no neighbour, no refusal, no rating
+      // SUI-03 (spec over mockup): the position can be shared, but there is no "I will not be there", no neighbour, no refusal, and no rating before the delivery
       await expect(main.getByRole("button", { name: /position|موقعي/i })).toHaveCount(1);
       await expect(main.getByRole("button")).toHaveCount(1);
       await expect(main.getByTestId("slot-offer")).toHaveCount(0);
@@ -143,6 +143,8 @@ test("T12 a delivery with no failure shows no offer; an ended order shows no way
   await expect(page.locator("main")).toContainText("FG-5A1D-0008");
   await expect(page.getByTestId("share-position")).toHaveCount(0);
   await expect(page.getByTestId("slot-offer")).toHaveCount(0);
+  // ESP-07: the one thing left to do on an ended order is to rate it
+  await expect(page.getByTestId("rating").getByRole("radio")).toHaveCount(5);
 });
 
 const amountAndCode = async (page: Page) => ({

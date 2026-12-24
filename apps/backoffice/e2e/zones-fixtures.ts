@@ -41,6 +41,9 @@ export function zone(
     points,
     drivers: 0,
     orders_today: 0,
+    daily_capacity: null,
+    stops_today: 0,
+    load: "none",
     ...over,
   };
 }

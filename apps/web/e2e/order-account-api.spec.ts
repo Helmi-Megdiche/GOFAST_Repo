@@ -1199,6 +1199,10 @@ async function delivered(
           : apiError(proofs.status),
     });
   });
+  // ESP-07: a delivered order also reads its rating; "closed" shows no card.
+  await page.route(`**/v1/orders/${ORDER_ID}/rating`, (route) =>
+    route.fulfill({ json: { state: "closed", open_until: null, rated_by: null, rating: null } }),
+  );
   await page.route("**/v1/proofs/*/image", async (route) => {
     const status = opts.imageStatus ?? 200;
     if (status !== 200) return route.fulfill({ status, json: apiError(status) });

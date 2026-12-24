@@ -40,6 +40,7 @@ export const zones = core.table("zones", {
   governorate: text("governorate"),
   area: geography("area", "MultiPolygon"),
   active: boolean("active").notNull().default(true),
+  dailyCapacity: integer("daily_capacity"),
 });
 
 export const services = core.table("services", {
@@ -833,7 +834,37 @@ export const rounds = core.table("rounds", {
     .references(() => accounts.id),
   createdAt: tstz("created_at").notNull(),
   canceledAt: tstz("canceled_at"),
+  recurringRoundId: uuid("recurring_round_id").references(() => recurringRounds.id),
+  recurringDay: date("recurring_day"),
 });
+
+/** GES-09 (0146): a round that comes back on fixed weekdays; written by the definers only. */
+export const recurringRounds = core.table("recurring_rounds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  weekdays: smallint("weekdays").array().notNull(),
+  startTime: time("start_time").notNull(),
+  revision: integer("revision").notNull().default(1),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  stoppedAt: tstz("stopped_at"),
+});
+
+/** GES-09 (0146): the merchants whose orders a recurring round collects. */
+export const recurringRoundCompanies = core.table(
+  "recurring_round_companies",
+  {
+    recurringRoundId: uuid("recurring_round_id")
+      .notNull()
+      .references(() => recurringRounds.id),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id),
+  },
+  (t) => [primaryKey({ columns: [t.recurringRoundId, t.companyId] })],
+);
 
 /** BO-15 A07 (0138): one stop of a round, an order and a leg, in order. */
 export const roundStops = core.table("round_stops", {
@@ -858,4 +889,22 @@ export const pushSubscriptions = core.table("push_subscriptions", {
   auth: text("auth").notNull(),
   createdAt: createdAt(),
   refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
+});
+
+/** ESP-07 (0145): the one rating of a delivery. Written and read through definers only, never with this view. */
+export const deliveryRatings = core.table("delivery_ratings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id),
+  driverId: uuid("driver_id")
+    .notNull()
+    .references(() => accounts.id),
+  ratedBy: text("rated_by", { enum: ["customer", "recipient"] }).notNull(),
+  authorId: uuid("author_id").references(() => accounts.id),
+  stars: smallint("stars").notNull(),
+  tags: text("tags").array().notNull().default([]),
+  comment: text("comment").notNull().default(""),
+  ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
 });

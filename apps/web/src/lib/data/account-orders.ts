@@ -11,6 +11,17 @@ import {
 } from "./cancel-option";
 import { mockDelay } from "./delay";
 import { seedOrderFixtures } from "./fixtures/orders";
+import {
+  closesAt,
+  deliveredAt,
+  orderRatingView,
+  ratingOf,
+  writeRating,
+  RATING_COMMENT_MAX,
+  type OrderRatingView,
+  type RateOrderResult,
+  type RatingInput,
+} from "./rating";
 import { consumeFailNext, readTable, writeRow } from "./mock-db";
 import {
   ACCOUNT_ORDERS,
@@ -152,6 +163,43 @@ export async function answerWeightPrice(
   return { status: "answered" };
 }
 
+/** Mock of PUT /v1/orders/{id}/rating (ESP-07). The same values again answer as the first time. */
+export async function rateOrder(
+  session: Session,
+  code: string,
+  input: RatingInput,
+): Promise<RateOrderResult> {
+  await mockDelay();
+  if (consumeFailNext("rateOrder")) throw new NetworkError();
+  const order = getAccountOrder(session, code);
+  if ("notFound" in order) return { status: "notFound" };
+  const now = Date.now();
+  const tags = [...new Set(input.tags)].sort();
+  const comment = input.comment.trim().slice(0, RATING_COMMENT_MAX);
+  const row = ratingOf(order.code);
+  if (row) {
+    const same =
+      row.by === "customer" &&
+      row.stars === input.stars &&
+      row.comment === comment &&
+      row.tags.join() === tags.join();
+    if (!same) return { status: "refused", reason: "alreadyRated" };
+    return { status: "rated", rating: orderRatingView(order, now) };
+  }
+  const ended = deliveredAt(order);
+  if (ended === null) return { status: "refused", reason: "notDelivered" };
+  if (closesAt(ended) <= now) return { status: "refused", reason: "ratingClosed" };
+  writeRating(order.code, {
+    by: "customer",
+    authorId: session.accountId,
+    stars: input.stars,
+    tags,
+    comment,
+    ratedAtUtc: new Date(now).toISOString(),
+  });
+  return { status: "rated", rating: orderRatingView(order, now) };
+}
+
 /** Mock of the data behind C01 (ESP-03). */
 export async function getDashboard(session: Session): Promise<HomeDashboard> {
   await mockDelay();
@@ -251,6 +299,8 @@ export type OrderDetail = {
   /** R208: the new price of a merchant's heavier parcel; null when none was asked. */
   weightPrice: WeightPriceView | null;
   timeline: TimelineEntry[];
+  /** ESP-07: asked only once the order is delivered; null otherwise, or when the read failed. */
+  rating: OrderRatingView | null;
   /** CMD-06: the slip in the page's language. Null hides the button, never an empty link. */
   slipHref: ((locale: Locale) => string) | null;
 };
@@ -317,6 +367,10 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
         proof: p.proof ? { capturedAt: p.proof.capturedAt, codeVerified: true, images: [] } : null,
       })),
       timeline,
+      rating:
+        order.status === "delivered" || order.status === "partially_delivered"
+          ? orderRatingView(order, Date.now())
+          : null,
       slipHref: () => ORDER_SLIP_EXAMPLE_PATH,
     },
   };

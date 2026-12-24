@@ -20,6 +20,7 @@ import type {
 import type { TrackingResult } from "./tracking";
 import type { OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
+import type { RateOrderResult, RatingInput } from "./rating";
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
@@ -135,6 +136,10 @@ export interface OrdersPort {
     decision: WeightPriceDecision,
     totalMillimes: number,
   ): Promise<WeightPriceResult>;
+  /**
+   * ESP-07: rates the delivery, once and for good. Replay by state: no Idempotency-Key.
+   */
+  rateOrder(session: Session, code: string, input: RatingInput): Promise<RateOrderResult>;
   /** R208: the tracking numbers of the orders whose new price waits for the merchant (P01). */
   listPricesToAnswer(session: Session): Promise<string[]>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */

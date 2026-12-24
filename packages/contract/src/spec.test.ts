@@ -2648,6 +2648,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "getDriverCash",
       "getDriverPerformance",
       "getDriverProfile",
+      "getDriverRatings",
       "getDriversReport", // XB3: /v1/reports/drivers
       "listDispatchChoices",
       "listDispatchDrivers",
@@ -2779,7 +2780,33 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "succeeded",
       "deliveries_timed",
       "deliveries_on_time",
+      "ratings",
+      "stars_total",
     ]);
+  });
+
+  it("ESP-07 XC3: a delivery is rated once, by the customer (PUT, replay by state) or the recipient's link; staff of DR19 read it, no name leaves", () => {
+    const read = find("getOrderRating");
+    const write = find("rateOrder");
+    expect([read.path, write.method]).toEqual(["/v1/orders/{id}/rating", "PUT"]);
+    expect(write.op["x-replay"]).toBe("state");
+    for (const o of [read, write])
+      expect(rolesOf(String(o.op.operationId))).toEqual(rolesOf("getOrderProofs"));
+    expect(rolesOf("getDriverRatings")).toEqual(rolesOf("getDriverPerformance"));
+    expect([schemas.RatingStars?.minimum, schemas.RatingStars?.maximum]).toEqual([1, 5]);
+    expect(Object.keys(props("OrderRatingInput"))).toEqual(["stars", "tags", "comment"]);
+    expect(Object.keys(props("RecipientLinkUpdate"))).toContain("rating");
+    expect(Object.keys(props("DriverRating")).sort()).toEqual([
+      "comment",
+      "id",
+      "order_id",
+      "rated_at",
+      "rated_by",
+      "stars",
+      "tags",
+      "tracking_number",
+    ]);
+    expect(JSON.stringify(props("OrderRating"))).not.toContain("driver");
   });
 
   it("BO-11 DR27: the cash of a driver is an addition read by the five cash readers, never Admin or the driver, no replay, 404", () => {
@@ -5120,7 +5147,13 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
         .filter((o) => /^\/v1\/zones(\/|$)/.test(o.path))
         .map((o) => `${o.method} ${o.path}`)
         .sort(),
-    ).toEqual(["GET /v1/zones", "GET /v1/zones/map", "PATCH /v1/zones/{id}", "POST /v1/zones"]);
+    ).toEqual([
+      "GET /v1/zones",
+      "GET /v1/zones/load",
+      "GET /v1/zones/map",
+      "PATCH /v1/zones/{id}",
+      "POST /v1/zones",
+    ]);
     for (const id of ["createZone", "updateZone"])
       expect(roles(id), id).toEqual(["admin", "logistics", "operations"]);
     expect(roles("getZonesMap")).toEqual(roles("listZones"));
@@ -5303,6 +5336,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
       "searching",
       "nobody",
       "manual",
+      "recurring",
       "slotOver",
     ]);
   });

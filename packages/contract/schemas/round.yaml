@@ -40,6 +40,9 @@ RoundWrite:
       maxItems: 50
       description: The same order and leg twice is a 400. 50 is PROVISIONAL.
       items: { $ref: "#/RoundStopRef" }
+    recurring_round_id:
+      description: GES-09. The recurring round this one is made for, on the day of `start_at`. Never changes afterwards.
+      $ref: "common.yaml#/ResourceId"
 RoundUpdate:
   type: object
   required: [name, start_at, stops, revision]
@@ -75,7 +78,8 @@ RoundDriverRef:
       oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
 RoundSummary:
   type: object
-  required: [id, name, start_at, status, driver, stop_count, done_count, waiting_count]
+  required:
+    [id, name, start_at, status, driver, recurring_round_id, stop_count, done_count, waiting_count]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -84,6 +88,9 @@ RoundSummary:
     status: { $ref: "#/RoundStatus" }
     driver:
       oneOf: [{ $ref: "#/RoundDriverRef" }, { type: "null" }]
+    recurring_round_id:
+      description: GES-09. The recurring round it was made for ("récurrente"), else null.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
     stop_count:
       type: integer
       minimum: 0
@@ -141,7 +148,7 @@ RoundWindow:
     end_at: { $ref: "common.yaml#/UtcTimestamp" }
 Round:
   type: object
-  required: [id, name, start_at, status, driver, revision, editable, stops]
+  required: [id, name, start_at, status, driver, recurring_round_id, revision, editable, stops]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -150,6 +157,9 @@ Round:
     status: { $ref: "#/RoundStatus" }
     driver:
       oneOf: [{ $ref: "#/RoundDriverRef" }, { type: "null" }]
+    recurring_round_id:
+      description: GES-09. The recurring round it was made for ("récurrente"), else null.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
     revision: { $ref: "#/RoundRevision" }
     editable:
       type: boolean

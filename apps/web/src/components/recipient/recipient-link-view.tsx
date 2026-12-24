@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Badge, Card, Container, Timeline, TimelineItem } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
+import { RecipientRatingCard } from "@/components/rating/recipient-rating-card";
 import { RecipientFailure } from "./recipient-failure";
 import { RecipientLanguage } from "./recipient-language";
 import { RecipientShare } from "./recipient-share";
@@ -108,6 +109,8 @@ function Found({ token, initial }: { token: string; initial: View }) {
           </Badge>
         </div>
       </Card>
+
+      <RecipientRatingCard token={token} link={link} onLink={setLink} />
 
       {link.lastFailure ? <RecipientFailure token={token} link={link} onLink={setLink} /> : null}
 

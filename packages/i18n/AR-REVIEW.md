@@ -578,6 +578,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.promoCodePrepared` | إعداد رمز ترويجي | Code promo préparé | [ ] |
 | `backoffice.audit.actions.promoCodeStopped` | إيقاف رمز ترويجي | Code promo arrêté | [ ] |
 | `backoffice.audit.actions.proof_fileErased` | حُذف ملف إثبات التسليم | Fichier de preuve effacé | [ ] |
+| `backoffice.audit.actions.recurringRoundCreated` | إنشاء جولة متكررة | Tournée récurrente créée | [ ] |
+| `backoffice.audit.actions.recurringRoundStopped` | إيقاف جولة متكررة | Tournée récurrente arrêtée | [ ] |
+| `backoffice.audit.actions.recurringRoundUpdated` | تعديل جولة متكررة | Tournée récurrente modifiée | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
 | `backoffice.audit.actions.roundAssigned` | إسناد جولة إلى سائق | Tournée donnée à un livreur | [ ] |
@@ -650,6 +653,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.payment` | دفعة | Règlement | [ ] |
 | `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
 | `backoffice.audit.entities.promoCode` | رمز ترويجي | Code promo | [ ] |
+| `backoffice.audit.entities.recurringRound` | جولة متكررة | Tournée récurrente | [ ] |
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
 | `backoffice.audit.entities.round` | جولة | Tournée | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
@@ -687,6 +691,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.closed_at` | تاريخ الإغلاق | Clôturée le | [ ] |
 | `backoffice.audit.fields.code` | الرمز | Code | [ ] |
 | `backoffice.audit.fields.contact_name` | اسم جهة الاتصال | Nom du contact | [ ] |
+| `backoffice.audit.fields.daily_capacity` | السعة اليومية | Capacité par jour | [ ] |
 | `backoffice.audit.fields.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.audit.fields.ends_on` | اليوم الأخير | Dernier jour | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
@@ -1420,6 +1425,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.auto.state.later` | البحث قبل الفترة | Recherche avant le créneau | [ ] |
 | `backoffice.dispatch.auto.state.manual` | للاقتراح يدويًا | À proposer à la main | [ ] |
 | `backoffice.dispatch.auto.state.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
+| `backoffice.dispatch.auto.state.recurring` | في انتظار الجولة المتكررة | Attend la tournée récurrente | [ ] |
 | `backoffice.dispatch.auto.state.searching` | البحث جارٍ | Recherche en cours | [ ] |
 | `backoffice.dispatch.auto.state.slotOver` | انتهت الفترة | Créneau dépassé | [ ] |
 | `backoffice.dispatch.choices.close` | إغلاق | Fermer | [ ] |
@@ -1857,10 +1863,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.activity.missions` | المهام خلال 30 يومًا | Courses 30 j | [ ] |
 | `backoffice.drivers.detail.activity.missionsDetail` | عمليات الاستلام والتسليم | Collectes et livraisons | [ ] |
 | `backoffice.drivers.detail.activity.noMission` | لا توجد مهمة منتهية خلال هذه الفترة. | Aucune course terminée sur la période. | [ ] |
+| `backoffice.drivers.detail.activity.noRating` | لا يوجد تقييم | Aucune note | [ ] |
 | `backoffice.drivers.detail.activity.noTimed` | لا يوجد تسليم بموعد محدَّد. | Aucune livraison avec un délai promis. | [ ] |
 | `backoffice.drivers.detail.activity.onTime` | في الموعد | Dans le délai | [ ] |
 | `backoffice.drivers.detail.activity.onTimeDetail` | تسليمات في الموعد: <onTime></onTime> من <total></total> | {count, plural, one {<onTime></onTime> livraison sur <total></total> à l'heure} other {<onTime></onTime> livraisons sur <total></total> à l'heure}} | [ ] |
 | `backoffice.drivers.detail.activity.period` | من <from></from> إلى <to></to>. | Du <from></from> au <to></to>. | [ ] |
+| `backoffice.drivers.detail.activity.rating` | التقييم | Note | [ ] |
+| `backoffice.drivers.detail.activity.ratingDetail` | {count, plural, zero {من <n></n> تقييم} one {من تقييم واحد (<n></n>)} two {من تقييمين (<n></n>)} few {من <n></n> تقييمات} many {من <n></n> تقييمًا} other {من <n></n> تقييم}} | {count, plural, one {sur <n></n> note} other {sur <n></n> notes}} | [ ] |
 | `backoffice.drivers.detail.activity.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.activity.success` | نسبة النجاح | Réussite | [ ] |
 | `backoffice.drivers.detail.activity.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | {count, plural, one {<succeeded></succeeded> réussie sur <total></total>} other {<succeeded></succeeded> réussies sur <total></total>}} | [ ] |
@@ -1959,6 +1968,19 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.drivers.detail.plateMissing` | رقم التسجيل يجب إكماله | immatriculation à compléter | [ ] |
 | `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
+| `backoffice.drivers.detail.ratings.by.customer` | العميل | Client | [ ] |
+| `backoffice.drivers.detail.ratings.by.recipient` | المستلم | Destinataire | [ ] |
+| `backoffice.drivers.detail.ratings.empty` | لا يوجد أي تقييم خلال آخر 30 يومًا. | Aucune note sur les 30 derniers jours. | [ ] |
+| `backoffice.drivers.detail.ratings.error` | تعذّر تحميل تقييمات هذا السائق. | Impossible de charger les notes de ce livreur. | [ ] |
+| `backoffice.drivers.detail.ratings.hint` | 20 تقييمًا على الأكثر خلال آخر 30 يومًا. لا يرى السائق من قيّمه. | 20 notes au plus, des 30 derniers jours. Le livreur ne voit pas qui a noté. | [ ] |
+| `backoffice.drivers.detail.ratings.loading` | جارٍ تحميل التقييمات… | Chargement des notes… | [ ] |
+| `backoffice.drivers.detail.ratings.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.ratings.stars` | {count, plural, zero {# نجمة من 5} one {نجمة واحدة من 5} two {نجمتان من 5} few {# نجوم من 5} many {# نجمة من 5} other {# نجمة من 5}} | {count, plural, one {# étoile sur 5} other {# étoiles sur 5}} | [ ] |
+| `backoffice.drivers.detail.ratings.tags.careful` | حريص | Soigneux | [ ] |
+| `backoffice.drivers.detail.ratings.tags.courteous` | لطيف | Courtois | [ ] |
+| `backoffice.drivers.detail.ratings.tags.fast` | سريع | Rapide | [ ] |
+| `backoffice.drivers.detail.ratings.tags.late` | تأخير | Retard | [ ] |
+| `backoffice.drivers.detail.ratings.title` | آخر التقييمات | Dernières notes | [ ] |
 | `backoffice.drivers.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
 | `backoffice.drivers.detail.until` | تاريخ الانتهاء: <date></date> | Valable jusqu'au <date></date> | [ ] |
@@ -3703,6 +3725,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.card.progress` | {done, plural, one {محطة منجزة واحدة} two {محطتان منجزتان} few {# محطات منجزة} many {# محطة منجزة} other {# محطة منجزة}} من أصل {total} | {done, plural, one {# arrêt fait} other {# arrêts faits}} sur {total} | [ ] |
 | `backoffice.rounds.card.progressLabel` | تقدّم الجولة {name} | Avancement de la tournée {name} | [ ] |
 | `backoffice.rounds.card.title` | <name></name>، <time></time> | <name></name>, <time></time> | [ ] |
+| `backoffice.rounds.card.titleRecurring` | <name></name>، <time></time>، متكررة | <name></name>, <time></time>, récurrente | [ ] |
 | `backoffice.rounds.card.unassignedStops` | غير مسندة، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | Non affectée, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.create` | إنشاء جولة | Créer une tournée | [ ] |
 | `backoffice.rounds.day.label` | اليوم | Jour | [ ] |
@@ -3799,7 +3822,82 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.list.empty` | لا توجد جولة في هذا اليوم. | Aucune tournée ce jour. | [ ] |
 | `backoffice.rounds.list.label` | جولات اليوم | Tournées du jour | [ ] |
 | `backoffice.rounds.list.prompt` | اختر جولة لعرض محطاتها. | Choisissez une tournée pour voir ses arrêts. | [ ] |
+| `backoffice.rounds.load.error` | تعذّر تحميل حمولة المناطق. | Impossible de charger la charge des zones. | [ ] |
+| `backoffice.rounds.load.loading` | جارٍ تحميل حمولة المناطق… | Chargement de la charge des zones… | [ ] |
+| `backoffice.rounds.load.none` | تُحدَّد السعات في صفحة <zones>المناطق</zones>. | Les capacités se définissent sur la page <zones>Zones</zones>. | [ ] |
+| `backoffice.rounds.load.row` | <name></name>، {count, plural, =0 {لا توجد محطات} one {محطة واحدة} two {محطتان} few {<n>#</n> محطات} many {<n>#</n> محطة} other {<n>#</n> محطة}} من <total></total> | <name></name>, {count, plural, one {<n>#</n> arrêt} other {<n>#</n> arrêts}} sur <total></total> | [ ] |
+| `backoffice.rounds.load.title` | حمولة المناطق في هذا اليوم | Charge des zones ce jour | [ ] |
+| `backoffice.rounds.load.warns` | هذا للتنبيه فقط: لا تُرفض أي طلبية. | Indication seulement : aucune commande n'est refusée. | [ ] |
 | `backoffice.rounds.loading` | جارٍ تحميل الجولات… | Chargement des tournées… | [ ] |
+| `backoffice.rounds.recurring.back` | جولات اليوم | Tournées du jour | [ ] |
+| `backoffice.rounds.recurring.button` | الجولات المتكررة | Tournées récurrentes | [ ] |
+| `backoffice.rounds.recurring.create` | جولة متكررة جديدة | Nouvelle tournée récurrente | [ ] |
+| `backoffice.rounds.recurring.days.long.1` | الاثنين | Lundi | [ ] |
+| `backoffice.rounds.recurring.days.long.2` | الثلاثاء | Mardi | [ ] |
+| `backoffice.rounds.recurring.days.long.3` | الأربعاء | Mercredi | [ ] |
+| `backoffice.rounds.recurring.days.long.4` | الخميس | Jeudi | [ ] |
+| `backoffice.rounds.recurring.days.long.5` | الجمعة | Vendredi | [ ] |
+| `backoffice.rounds.recurring.days.long.6` | السبت | Samedi | [ ] |
+| `backoffice.rounds.recurring.days.long.7` | الأحد | Dimanche | [ ] |
+| `backoffice.rounds.recurring.days.short.1` | الاثنين | lun. | [ ] |
+| `backoffice.rounds.recurring.days.short.2` | الثلاثاء | mar. | [ ] |
+| `backoffice.rounds.recurring.days.short.3` | الأربعاء | mer. | [ ] |
+| `backoffice.rounds.recurring.days.short.4` | الخميس | jeu. | [ ] |
+| `backoffice.rounds.recurring.days.short.5` | الجمعة | ven. | [ ] |
+| `backoffice.rounds.recurring.days.short.6` | السبت | sam. | [ ] |
+| `backoffice.rounds.recurring.days.short.7` | الأحد | dim. | [ ] |
+| `backoffice.rounds.recurring.due.add` | إضافة إلى الجولة | Ajouter à la tournée | [ ] |
+| `backoffice.rounds.recurring.due.error` | تعذّر تحميل الجولات المتكررة لهذا اليوم. | Impossible de charger les tournées récurrentes du jour. | [ ] |
+| `backoffice.rounds.recurring.due.label` | الجولات المتكررة لهذا اليوم | Tournées récurrentes du jour | [ ] |
+| `backoffice.rounds.recurring.due.planned` | مبرمجة | Planifiée | [ ] |
+| `backoffice.rounds.recurring.due.prepare` | إعداد الجولة | Préparer la tournée | [ ] |
+| `backoffice.rounds.recurring.due.readError` | تعذّر فتح الجولة. أعد المحاولة. | Impossible d'ouvrir la tournée. Réessayez. | [ ] |
+| `backoffice.rounds.recurring.due.reading` | جارٍ الفتح… | Ouverture… | [ ] |
+| `backoffice.rounds.recurring.due.title` | <name></name>، متكررة | <name></name>, récurrente | [ ] |
+| `backoffice.rounds.recurring.due.waiting` | {count, plural, =0 {لا توجد طلبية للاستلام حاليًا} one {طلبية واحدة للاستلام} two {طلبيتان للاستلام} few {<n>#</n> طلبيات للاستلام} many {<n>#</n> طلبية للاستلام} other {<n>#</n> طلبية للاستلام}} | {count, plural, =0 {Aucune commande à collecter pour le moment} one {<n>#</n> commande à collecter} other {<n>#</n> commandes à collecter}} | [ ] |
+| `backoffice.rounds.recurring.editor.dateLocked` | اليوم هو يوم الجولة المتكررة. | Le jour est celui de la tournée récurrente. | [ ] |
+| `backoffice.rounds.recurring.editor.left` | {count, plural, one {طلبية واحدة في الانتظار لا تتسع لها الجولة} two {طلبيتان في الانتظار لا تتسع لهما الجولة} few {<n>#</n> طلبيات في الانتظار لا تتسع لها الجولة} many {<n>#</n> طلبية في الانتظار لا تتسع لها الجولة} other {<n>#</n> طلبية في الانتظار لا تتسع لها الجولة}} (50 محطة على الأكثر). | {count, plural, one {<n>#</n> commande en attente ne tient pas dans la tournée} other {<n>#</n> commandes en attente ne tiennent pas dans la tournée}} (50 arrêts au plus). | [ ] |
+| `backoffice.rounds.recurring.everyDay` | كل يوم | Tous les jours | [ ] |
+| `backoffice.rounds.recurring.facts` | {days}، <time></time> | {days}, <time></time> | [ ] |
+| `backoffice.rounds.recurring.factsAverage` | {days}، <time></time>، {count, plural, one {طرد واحد في المتوسط} two {طردان في المتوسط} few {<n>#</n> طرود في المتوسط} many {<n>#</n> طردًا في المتوسط} other {<n>#</n> طرد في المتوسط}} | {days}, <time></time>, {count, plural, one {<n>#</n> colis en moyenne} other {<n>#</n> colis en moyenne}} | [ ] |
+| `backoffice.rounds.recurring.form.chosen` | {count, plural, =0 {لم يتم اختيار أي تاجر} one {تم اختيار تاجر واحد} two {تم اختيار تاجرين} few {تم اختيار <n>#</n> تجار} many {تم اختيار <n>#</n> تاجرًا} other {تم اختيار <n>#</n> تاجر}} (20 على الأكثر) | {count, plural, =0 {Aucun commerçant choisi} one {<n>#</n> commerçant choisi} other {<n>#</n> commerçants choisis}} (20 au plus) | [ ] |
+| `backoffice.rounds.recurring.form.create` | إنشاء الجولة المتكررة | Créer la tournée récurrente | [ ] |
+| `backoffice.rounds.recurring.form.days` | أيام الأسبوع | Jours de la semaine | [ ] |
+| `backoffice.rounds.recurring.form.daysRequired` | اختر يومًا واحدًا على الأقل. | Choisissez au moins un jour. | [ ] |
+| `backoffice.rounds.recurring.form.forbidden` | دورك لا يسمح بتعديل الجولات المتكررة. | Votre rôle ne peut pas modifier les tournées récurrentes. | [ ] |
+| `backoffice.rounds.recurring.form.leaveText` | ستضيع تغييرات الجولة المتكررة. | Les changements de la tournée récurrente seront perdus. | [ ] |
+| `backoffice.rounds.recurring.form.loadingMerchants` | جارٍ تحميل التجار… | Chargement des commerçants… | [ ] |
+| `backoffice.rounds.recurring.form.merchants` | التجار الذين يتم الاستلام منهم | Commerçants chez qui collecter | [ ] |
+| `backoffice.rounds.recurring.form.merchantsError` | تعذّر تحميل التجار. | Impossible de charger les commerçants. | [ ] |
+| `backoffice.rounds.recurring.form.merchantsRequired` | اختر تاجرًا واحدًا على الأقل. | Choisissez au moins un commerçant. | [ ] |
+| `backoffice.rounds.recurring.form.nameHint` | 60 حرفًا على الأكثر. | 60 caractères au plus. | [ ] |
+| `backoffice.rounds.recurring.form.noMatch` | لا يوجد تاجر مطابق. | Aucun commerçant ne correspond. | [ ] |
+| `backoffice.rounds.recurring.form.noMerchants` | لا يوجد تاجر نشط. | Aucun commerçant actif. | [ ] |
+| `backoffice.rounds.recurring.form.notAMerchant` | <name></name> لم يعد تاجرًا نشطًا. ألغِ اختياره ثم احفظ. | <name></name> n'est plus un commerçant actif. Décochez ce commerçant puis enregistrez. | [ ] |
+| `backoffice.rounds.recurring.form.notFound` | هذه الجولة المتكررة لم تعد موجودة. | Cette tournée récurrente n'existe plus. | [ ] |
+| `backoffice.rounds.recurring.form.search` | البحث عن تاجر | Chercher un commerçant | [ ] |
+| `backoffice.rounds.recurring.form.time` | وقت الانطلاق (بتوقيت تونس) | Heure de départ (heure de Tunis) | [ ] |
+| `backoffice.rounds.recurring.form.titleEdit` | تعديل الجولة المتكررة <name></name> | Modifier la tournée récurrente <name></name> | [ ] |
+| `backoffice.rounds.recurring.form.titleNew` | جولة متكررة جديدة | Nouvelle tournée récurrente | [ ] |
+| `backoffice.rounds.recurring.manage.edit` | تعديل | Modifier | [ ] |
+| `backoffice.rounds.recurring.manage.editAria` | تعديل الجولة المتكررة {name} | Modifier la tournée récurrente {name} | [ ] |
+| `backoffice.rounds.recurring.manage.empty` | لا توجد جولة متكررة بعد. | Aucune tournée récurrente pour le moment. | [ ] |
+| `backoffice.rounds.recurring.manage.error` | تعذّر تحميل الجولات المتكررة. | Impossible de charger les tournées récurrentes. | [ ] |
+| `backoffice.rounds.recurring.manage.label` | قائمة الجولات المتكررة | Liste des tournées récurrentes | [ ] |
+| `backoffice.rounds.recurring.manage.loading` | جارٍ تحميل الجولات المتكررة… | Chargement des tournées récurrentes… | [ ] |
+| `backoffice.rounds.recurring.manage.stop` | إيقاف | Arrêter | [ ] |
+| `backoffice.rounds.recurring.manage.stopAria` | إيقاف الجولة المتكررة {name} | Arrêter la tournée récurrente {name} | [ ] |
+| `backoffice.rounds.recurring.manage.title` | الجولات المتكررة | Tournées récurrentes | [ ] |
+| `backoffice.rounds.recurring.result.created` | تم إنشاء الجولة المتكررة. | Tournée récurrente créée. | [ ] |
+| `backoffice.rounds.recurring.result.saved` | تم حفظ الجولة المتكررة. | Tournée récurrente enregistrée. | [ ] |
+| `backoffice.rounds.recurring.result.stopped` | تم إيقاف الجولة المتكررة. | Tournée récurrente arrêtée. | [ ] |
+| `backoffice.rounds.recurring.separator` | ،  | ,  | [ ] |
+| `backoffice.rounds.recurring.stopDialog.confirm` | إيقاف | Arrêter | [ ] |
+| `backoffice.rounds.recurring.stopDialog.keep` | الإبقاء | Garder | [ ] |
+| `backoffice.rounds.recurring.stopDialog.sending` | جارٍ الإيقاف… | Arrêt en cours… | [ ] |
+| `backoffice.rounds.recurring.stopDialog.text` | لن تُقترح في أي يوم بعد الآن. تبقى الجولات التي سبق إعدادها. | Elle ne sera plus proposée aucun jour. Les tournées déjà préparées restent. | [ ] |
+| `backoffice.rounds.recurring.stopDialog.title` | إيقاف الجولة المتكررة {name}؟ | Arrêter la tournée récurrente {name} ? | [ ] |
+| `backoffice.rounds.refusals.alreadyMade` | سبق إعداد جولة هذا اليوم. | La tournée de ce jour a déjà été préparée. | [ ] |
 | `backoffice.rounds.refusals.busy` | الخدمة مشغولة: لم يُسجّل شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
 | `backoffice.rounds.refusals.callOnly` | لا يمكن الوصول إلى هذا السائق إلا بالهاتف. | Ce livreur ne peut être joint que par téléphone. | [ ] |
 | `backoffice.rounds.refusals.cashCeiling` | سيتجاوز هذا السائق سقف المبالغ النقدية. | Ce livreur dépasserait son plafond d'espèces. | [ ] |
@@ -3812,13 +3910,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.refusals.invalid` | الطلب غير صالح. | La demande est invalide. | [ ] |
 | `backoffice.rounds.refusals.keyReused` | أُرسل هذا الطلب من قبل بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
 | `backoffice.rounds.refusals.notADriver` | هذا الحساب ليس حساب سائق. | Ce compte n'est pas un livreur. | [ ] |
+| `backoffice.rounds.refusals.notAMerchant` | أحد التجار لم يعد نشطًا. | Un des commerçants n'est plus actif. | [ ] |
 | `backoffice.rounds.refusals.notAssignable` | لم تعد الطلبية تنتظر سائقًا. | La commande n'attend plus de livreur. | [ ] |
 | `backoffice.rounds.refusals.notAvailable` | لم تظهر على هذا السائق أي إشارة حديثة. | Ce livreur n'a donné aucun signe récent. | [ ] |
+| `backoffice.rounds.refusals.notDue` | هذه الجولة المتكررة غير مبرمجة في هذا اليوم: تم إيقافها أو تغيّرت أيامها. | Cette tournée récurrente n'est pas prévue ce jour : elle a été arrêtée ou ses jours ont changé. | [ ] |
 | `backoffice.rounds.refusals.notFound` | لم تعد الجولة أو الطلبية أو السائق موجودة. | La tournée, la commande ou le livreur n'existe plus. | [ ] |
 | `backoffice.rounds.refusals.nothingToGive` | لا توجد محطة تنتظر سائقًا. | Aucun arrêt n'attend de livreur. | [ ] |
 | `backoffice.rounds.refusals.offDuty` | هذا السائق خارج الخدمة. | Ce livreur n'est pas en service. | [ ] |
 | `backoffice.rounds.refusals.otherDriver` | لا يزال لدى سائق آخر محطات من هذه الجولة. | Un autre livreur a encore des arrêts de cette tournée. | [ ] |
 | `backoffice.rounds.refusals.positionLost` | موقع هذا السائق مفقود. | La position de ce livreur est perdue. | [ ] |
+| `backoffice.rounds.refusals.recurringDay` | تبقى الجولة المتكررة في يومها. غيّروا الوقت فقط. | Une tournée récurrente reste sur son jour. Changez seulement l'heure. | [ ] |
+| `backoffice.rounds.refusals.recurringRoundChanged` | قام شخص آخر بتعديل الجولة المتكررة. أُعيد تحميل القائمة ولم تُحفظ تغييراتك. | Quelqu'un d'autre a modifié la tournée récurrente. La liste a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
 | `backoffice.rounds.refusals.roundChanged` | عدّل شخص آخر الجولة. أُعيد تحميلها ولم تُحفظ تغييراتك. | Quelqu'un d'autre a modifié la tournée. Elle a été rechargée et vos changements n'ont pas été enregistrés. | [ ] |
 | `backoffice.rounds.refusals.roundGiven` | أُسندت محطات إلى سائق: لم يعد بالإمكان حذف الجولة. | Des arrêts sont déjà chez un livreur : la tournée ne peut plus être supprimée. | [ ] |
 | `backoffice.rounds.refusals.roundOver` | انقضى يوم الجولة. | La journée de la tournée est passée. | [ ] |
@@ -4308,6 +4410,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.zones.errors.unavailable` | تعذر الحفظ. تحقق من الاتصال ثم أعد المحاولة. | Enregistrement impossible. Vérifiez la connexion puis réessayez. | [ ] |
 | `backoffice.zones.form.active` | منطقة مفعلة | Zone active | [ ] |
 | `backoffice.zones.form.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.zones.form.capacity` | السعة (محطات في اليوم) | Capacité (arrêts par jour) | [ ] |
+| `backoffice.zones.form.capacityHint` | كل من الاستلام والتسليم يُحتسب محطة واحدة. فارغ: لا تتم متابعة السعة. | Une collecte et une livraison comptent chacune pour un arrêt. Vide : la capacité n'est pas suivie. | [ ] |
+| `backoffice.zones.form.capacityInvalid` | أدخل عددًا صحيحًا من 1 إلى 10000 أو اتركه فارغًا. | Saisissez un nombre entier de 1 à 10000, ou laissez vide. | [ ] |
 | `backoffice.zones.form.editTitle` | تعديل المنطقة | Modifier la zone | [ ] |
 | `backoffice.zones.form.nameRequired` | أدخل اسمًا. | Saisissez un nom. | [ ] |
 | `backoffice.zones.form.save` | حفظ | Enregistrer | [ ] |
@@ -4330,6 +4435,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.zones.list.none` | لا توجد أي منطقة بعد. | Aucune zone pour le moment. | [ ] |
 | `backoffice.zones.list.search` | البحث عن منطقة بالاسم | Chercher une zone par nom | [ ] |
 | `backoffice.zones.list.title` | قائمة المناطق | Liste des zones | [ ] |
+| `backoffice.zones.load.full` | تم بلوغ السعة | Capacité atteinte | [ ] |
+| `backoffice.zones.load.low` | السعة منخفضة | Capacité basse | [ ] |
 | `backoffice.zones.loading` | جارٍ تحميل المناطق | Chargement des zones | [ ] |
 | `backoffice.zones.map.corner` | الزاوية {n} من {count}. استعمل الأسهم لتحريكها ومفتاح الحذف لإزالتها. | Coin {n} sur {count}. Flèches pour le déplacer, Suppr pour le retirer. | [ ] |
 | `backoffice.zones.map.fit` | عرض كل المناطق | Voir toutes les zones | [ ] |
@@ -4346,7 +4453,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.zones.panel.nameAr` | الاسم بالعربية | Nom en arabe | [ ] |
 | `backoffice.zones.panel.nameEn` | الاسم بالإنجليزية | Nom en anglais | [ ] |
 | `backoffice.zones.panel.nameFr` | الاسم بالفرنسية | Nom en français | [ ] |
+| `backoffice.zones.panel.noCapacity` | السعة غير محددة | Capacité non définie | [ ] |
 | `backoffice.zones.panel.redraw` | إعادة الرسم | Redessiner | [ ] |
+| `backoffice.zones.panel.stops` | {count, plural, =0 {لا توجد محطات مبرمجة} one {محطة واحدة مبرمجة} two {محطتان مبرمجتان} few {<n>#</n> محطات مبرمجة} many {<n>#</n> محطة مبرمجة} other {<n>#</n> محطة مبرمجة}} اليوم من <total></total> | {count, plural, one {<n>#</n> arrêt prévu} other {<n>#</n> arrêts prévus}} aujourd'hui sur <total></total> | [ ] |
 | `backoffice.zones.panel.switchOff` | تعطيل | Désactiver | [ ] |
 | `backoffice.zones.panel.switchOn` | تفعيل | Activer | [ ] |
 | `backoffice.zones.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -6500,6 +6609,24 @@ native-speaker review before release (CLAUDE.md).
 | `push.unavailable` | الإشعارات غير متوفرة على هذا الهاتف. | Les notifications ne sont pas disponibles sur ce téléphone. | [ ] |
 | `pwa.name` | GOFAST | GOFAST | [ ] |
 | `pwa.shortName` | GOFAST | GOFAST | [ ] |
+| `rating.already` | تم تقييم هذا التوصيل من قبل. | Cette livraison a déjà été notée. | [ ] |
+| `rating.byRecipient` | قيّم المستلم هذا التوصيل من قبل. | Le destinataire a déjà noté cette livraison. | [ ] |
+| `rating.closed` | انتهت مهلة تقييم هذا التوصيل. | Le délai pour noter cette livraison est dépassé. | [ ] |
+| `rating.comment` | تعليق (اختياري) | Commentaire (facultatif) | [ ] |
+| `rating.commentHint` | لا تكتب رقم هاتف أو معلومات شخصية. | N'écrivez pas de numéro de téléphone ni d'informations personnelles. | [ ] |
+| `rating.failed` | تعذّر الإرسال. حاول من جديد. | L'envoi a échoué. Réessayez. | [ ] |
+| `rating.noStar` | اختر تقييمًا من 1 إلى 5 نجوم. | Choisissez une note de 1 à 5 étoiles. | [ ] |
+| `rating.outOf` | {count, plural, zero {# نجمة من 5} one {نجمة واحدة من 5} two {نجمتان من 5} few {# نجوم من 5} many {# نجمة من 5} other {# نجمة من 5}} | {count, plural, one {# étoile sur 5} other {# étoiles sur 5}} | [ ] |
+| `rating.privacy` | لن يعرف عامل التوصيل من قيّم. لا يمكن تغيير التقييم. | Le livreur ne verra pas qui a noté. La note ne peut pas être modifiée. | [ ] |
+| `rating.question` | كيف كان التوصيل؟ | Comment s'est passée la livraison ? | [ ] |
+| `rating.send` | إرسال | Envoyer | [ ] |
+| `rating.stars` | {count, plural, zero {# نجمة} one {نجمة واحدة} two {نجمتان} few {# نجوم} many {# نجمة} other {# نجمة}} | {count, plural, one {# étoile} other {# étoiles}} | [ ] |
+| `rating.tags.careful` | حريص | Soigneux | [ ] |
+| `rating.tags.courteous` | لطيف | Courtois | [ ] |
+| `rating.tags.fast` | سريع | Rapide | [ ] |
+| `rating.tags.late` | تأخير | Retard | [ ] |
+| `rating.tagsLabel` | بكلمات قليلة (اختياري) | En quelques mots (facultatif) | [ ] |
+| `rating.thanks` | شكرًا على تقييمك. | Merci pour votre note. | [ ] |
 | `recipientLink.address` | عنوان التسليم | Adresse de livraison | [ ] |
 | `recipientLink.arrival` | يصل طردك حوالي | Votre colis arrive vers | [ ] |
 | `recipientLink.code` | الرمز المطلوب تسليمه | Code à donner | [ ] |

@@ -35,10 +35,16 @@ const STALE: RoundRefusal[] = ["roundChanged", "roundOver", "stopStarted", "notF
 
 type Draft = { name: string; date: string; time: string; stops: EditorStop[] };
 
+/** GES-09: a new round made from a recurring round: what it opens with, on a day that cannot change. */
+export type Prefill = Draft & { recurringRoundId: string };
+
 /** A07: the same form creates a round and changes one. The stops are moved with buttons, so a keyboard can do it. */
 export function RoundEditor({
   round,
   day,
+  prefill,
+  added,
+  left = 0,
   onClose,
   onSaved,
   onStale,
@@ -46,12 +52,18 @@ export function RoundEditor({
   round: Round | null;
   /** The day on screen: a new round starts on it, or today when it is past. */
   day: string;
+  prefill?: Prefill;
+  /** GES-09: late orders put after the stops of `round`, not saved yet. */
+  added?: EditorStop[];
+  /** GES-09: the waiting orders that do not fit. */
+  left?: number;
   onClose: () => void;
   onSaved: (round: Round) => void;
   onStale: (refusal: RoundRefusal) => void;
 }) {
   const t = useTranslations("backoffice.rounds");
   const e = useTranslations("backoffice.rounds.editor");
+  const recurring = useTranslations("backoffice.rounds.recurring.editor");
   const { client, reload: reloadSession, signOut } = useSession();
   const router = useRouter();
   const [initial] = useState<Draft>(() => {
@@ -63,9 +75,14 @@ export function RoundEditor({
           time: tunisClock(round.start_at),
           stops: round.stops.map(fromRoundStop),
         }
-      : { name: "", date: day < today ? today : day, time: "", stops: [] };
+      : prefill
+        ? { name: prefill.name, date: prefill.date, time: prefill.time, stops: prefill.stops }
+        : { name: "", date: day < today ? today : day, time: "", stops: [] };
   });
-  const [draft, setDraft] = useState(initial);
+  // The late orders are changes to the round: `initial` stays what is saved.
+  const [draft, setDraft] = useState<Draft>(() =>
+    added ? { ...initial, stops: [...initial.stops, ...added] } : initial,
+  );
   const [checked, setChecked] = useState(false);
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<{ refusal: RoundRefusal; stop: number | null } | null>(
@@ -105,6 +122,8 @@ export function RoundEditor({
   );
 
   const locked = sending || attempt !== null;
+  // GES-09: the round of a recurring round stays on its day.
+  const fixedDay = prefill !== undefined || (round?.recurring_round_id ?? null) !== null;
   const change = (next: Partial<Draft>) => {
     setRefusal(null);
     setDraft((d) => ({ ...d, ...next }));
@@ -145,6 +164,7 @@ export function RoundEditor({
       name: draft.name.trim(),
       start_at: startInstant(draft.date, draft.time),
       stops: draft.stops.map((s) => ({ order_id: s.order_id, leg: s.leg })),
+      ...(prefill ? { recurring_round_id: prefill.recurringRoundId } : {}),
     };
     const key = attempt?.key ?? crypto.randomUUID();
     if (!round && !attempt) setAttempt({ key, body });
@@ -163,7 +183,9 @@ export function RoundEditor({
       return;
     }
     if (!round && dropsKey(result)) setAttempt(null);
-    if (round && STALE.includes(result.refusal)) {
+    // GES-09: stopped, moved to other days, or made by a colleague: the day is read again.
+    const gone = result.refusal === "notDue" || result.refusal === "alreadyMade";
+    if (gone || (round && STALE.includes(result.refusal))) {
       onStale(result.refusal);
       return;
     }
@@ -177,6 +199,11 @@ export function RoundEditor({
       <h2 ref={titleRef} tabIndex={-1} className="text-h4 focus-visible:outline-2">
         {round ? e.rich("titleEdit", { name: () => <bdi>{round.name}</bdi> }) : e("titleNew")}
       </h2>
+      {left > 0 ? (
+        <Alert tone="warning">
+          {recurring.rich("left", { count: left, n: (chunks) => <Ltr>{chunks}</Ltr> })}
+        </Alert>
+      ) : null}
       <p className="sr-only" aria-live="polite">
         {live}
       </p>
@@ -209,13 +236,14 @@ export function RoundEditor({
         </Field>
         <Field
           label={e("date")}
+          hint={fixedDay ? recurring("dateLocked") : undefined}
           error={checked && missing.date ? e("dateRequired") : undefined}
           required
         >
           <Input
             type="date"
             value={draft.date}
-            disabled={locked}
+            disabled={locked || fixedDay}
             onChange={(event) => change({ date: event.target.value })}
           />
         </Field>

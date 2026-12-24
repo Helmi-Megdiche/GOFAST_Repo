@@ -482,6 +482,33 @@ async function roundState(order: string) {
   const missions = await q("select status from core.missions where order_id = $1", [order]);
   return JSON.stringify([rounds.rows, missions.rows]);
 }
+/** A recurring round of one new merchant, as a body and as a row written by operations. */
+async function recurringBody() {
+  const company = (
+    await q("insert into core.companies (legal_name) values ('Société Test') returning id")
+  ).rows[0].id as string;
+  const name = `Tournée ${randomUUID()}`;
+  return { name, body: { name, weekdays: [1], start_time: "09:00", company_ids: [company] } };
+}
+async function aRecurringRound() {
+  const made = await recurringBody();
+  const res = await call("POST", "/v1/recurring-rounds", {
+    body: made.body,
+    cookie: actors.operations!.cookie,
+    key: randomUUID(),
+  });
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  return { ...made, id: res.json().id as string };
+}
+const recurringState = async (name: string) =>
+  JSON.stringify(
+    (
+      await q(
+        "select start_time, revision, stopped_at from core.recurring_rounds where name = $1",
+        [name],
+      )
+    ).rows,
+  );
 const FROM_ROAD = { from: "in_transit" };
 const FAILED = { from: "delivery_failed" };
 
@@ -1032,6 +1059,44 @@ const DEFS: Record<string, Def> = {
       url: `/v1/proofs/${await newImageProof(ownerOf(actor))}/image`,
     }),
   },
+  // ESP-07: the order of the caller (the individual's or the merchant's).
+  getOrderRating: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/rating`,
+    }),
+  },
+  rateOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      // Only a delivered order can be rated: a new order, handed over by the driver as the database records it.
+      const order = await newOrder(ownerOf(actor));
+      const driver = actors.driver!.id;
+      await q(
+        `insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'finished', now())`,
+        [order.id, driver],
+      );
+      await q(
+        `insert into core.status_events (subject_type, subject_id, order_id, from_status, to_status, actor_id, occurred_at)
+         select 'parcel', p.id, p.order_id, 'in_transit', 'handed_over', $2, now() from core.parcels p where p.order_id = $1`,
+        [order.id, driver],
+      );
+      await q("update core.orders set status = 'delivered', ended_at = now() where id = $1", [
+        order.id,
+      ]);
+      return {
+        method: "PUT",
+        url: `/v1/orders/${order.id}/rating`,
+        body: { stars: 5 },
+        snapshot: async () =>
+          String(
+            (await q("select 1 from core.delivery_ratings where order_id = $1", [order.id]))
+              .rowCount,
+          ),
+      };
+    },
+  },
   confirmOrder: {
     success: 200,
     prepare: async () => {
@@ -1188,6 +1253,10 @@ const DEFS: Record<string, Def> = {
   getDriverPerformance: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/performance` }),
+  },
+  getDriverRatings: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/ratings` }),
   },
   getDriverCash: {
     success: 200,
@@ -1394,6 +1463,7 @@ const DEFS: Record<string, Def> = {
   // ADM6 DR18: the zones, drawn far from the seeded délégations.
   listZones: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones" }) },
   getZonesMap: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones/map" }) },
+  listZoneLoads: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/zones/load" }) },
   createZone: {
     success: 201,
     prepare: async () => {
@@ -2773,6 +2843,55 @@ const DEFS: Record<string, Def> = {
         body: { driver_id: actors.driver!.id, revision: 1 },
         key: randomUUID(),
         snapshot: () => roundState(round.order),
+      };
+    },
+  },
+  // GES-09 (A07): the recurring rounds.
+  listRecurringRounds: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/recurring-rounds" }),
+  },
+  listDueRecurringRounds: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/recurring-rounds/due" }),
+  },
+  listRecurringRoundMerchants: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/recurring-rounds/merchants" }),
+  },
+  createRecurringRound: {
+    success: 201,
+    prepare: async () => {
+      const { name, body } = await recurringBody();
+      return {
+        method: "POST",
+        url: "/v1/recurring-rounds",
+        body,
+        key: randomUUID(),
+        snapshot: () => recurringState(name),
+      };
+    },
+  },
+  updateRecurringRound: {
+    success: 200,
+    prepare: async () => {
+      const made = await aRecurringRound();
+      return {
+        method: "PUT",
+        url: `/v1/recurring-rounds/${made.id}`,
+        body: { ...made.body, start_time: "10:00", revision: 1 },
+        snapshot: () => recurringState(made.name),
+      };
+    },
+  },
+  stopRecurringRound: {
+    success: 204,
+    prepare: async () => {
+      const made = await aRecurringRound();
+      return {
+        method: "DELETE",
+        url: `/v1/recurring-rounds/${made.id}`,
+        snapshot: () => recurringState(made.name),
       };
     },
   },

@@ -147,6 +147,8 @@ paths:
     $ref: paths/order-weight-price.yaml
   /v1/orders/{id}/slip:
     $ref: paths/order-slip.yaml
+  /v1/orders/{id}/rating:
+    $ref: paths/order-rating.yaml
   /v1/orders/{id}/proofs:
     $ref: paths/order-proofs.yaml
   /v1/proofs/{id}/image:
@@ -185,6 +187,14 @@ paths:
     $ref: paths/round-drivers.yaml
   /v1/rounds/{id}/driver:
     $ref: paths/round-driver.yaml
+  /v1/recurring-rounds:
+    $ref: paths/recurring-rounds.yaml
+  /v1/recurring-rounds/due:
+    $ref: paths/recurring-rounds-due.yaml
+  /v1/recurring-rounds/merchants:
+    $ref: paths/recurring-round-merchants.yaml
+  /v1/recurring-rounds/{id}:
+    $ref: paths/recurring-round.yaml
   /v1/drivers:
     $ref: paths/drivers.yaml
   /v1/drivers/{id}:
@@ -207,6 +217,8 @@ paths:
     $ref: paths/zones.yaml
   /v1/zones/map:
     $ref: paths/zones-map.yaml
+  /v1/zones/load:
+    $ref: paths/zones-load.yaml
   /v1/zones/{id}:
     $ref: paths/zone.yaml
   /v1/drivers/{id}/profile:
@@ -217,6 +229,8 @@ paths:
     $ref: paths/vehicle.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
+  /v1/drivers/{id}/ratings:
+    $ref: paths/driver-ratings.yaml
   /v1/drivers/{id}/cash:
     $ref: paths/driver-cash.yaml
   /v1/drivers/{id}/phone-registration:

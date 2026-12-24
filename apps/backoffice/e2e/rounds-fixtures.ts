@@ -45,6 +45,7 @@ export const LAC: S["Round"] = {
   start_at: `${DAY}T13:00:00Z`,
   status: "inProgress",
   driver: driverRef,
+  recurring_round_id: null,
   revision: 4,
   editable: true,
   stops: [
@@ -62,6 +63,7 @@ export const MARSA: S["Round"] = {
   start_at: `${DAY}T15:00:00Z`,
   status: "unassigned",
   driver: null,
+  recurring_round_id: null,
   revision: 1,
   editable: true,
   stops: [
@@ -77,6 +79,7 @@ export const summary = (r: S["Round"]): S["RoundSummary"] => ({
   start_at: r.start_at,
   status: r.status,
   driver: r.driver,
+  recurring_round_id: r.recurring_round_id,
   stop_count: r.stops.filter((s) => s.state !== "gone").length,
   done_count: r.stops.filter((s) => s.state === "done").length,
   waiting_count: r.stops.filter((s) => s.state === "waiting").length,
