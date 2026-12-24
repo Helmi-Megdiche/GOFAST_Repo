@@ -3,8 +3,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
-import { Alert, Button, Card, Field, Icon, Ltr, Textarea, connectLive, liveUrl } from "@fastgo/ui";
+import { Alert, Button, Card, Field, Icon, Ltr, Textarea } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
+import { connectAccountLive } from "@/lib/api/live";
 import type { OrderSpace } from "@/lib/account/order-space";
 import { ordersPort } from "@/lib/data";
 import {
@@ -71,10 +72,7 @@ export function OrderChatCard({
         const first = state.view;
         if (first) setExpanded((known) => known ?? first.messages.length > 0);
       },
-      connect:
-        ordersPort().kind === "api"
-          ? (handlers) => connectLive({ url: liveUrl(), ...handlers })
-          : null,
+      connect: ordersPort().kind === "api" ? connectAccountLive : null,
       doc: document,
     });
     watch.current = started;

@@ -8,6 +8,7 @@ import { setTilesOrigin } from "@/lib/map/tiles";
 import { createAppFetch, isPublicRoute } from "./app-fetch";
 import { createDevTokenVault } from "./dev-token-vault";
 import { clearingFiles, clearOpenedFiles, openFile } from "./file-viewer";
+import { appLive } from "./live";
 import { createMockSession } from "./mock-session";
 import { createClientSession, type ClientSession } from "./session";
 
@@ -36,6 +37,7 @@ function create(): ClientSession {
     baseUrl: origin ?? "",
     fetch: createAppFetch({ tokens, send }),
     openFile,
+    live: appLive(origin, tokens),
   });
   return createClientSession({ tokens, auth: sharedAuthPort() });
 }

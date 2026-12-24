@@ -25,6 +25,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - A link or `<img>` on `/v1` has no session here: use `ApiFileButton` / `ApiImage` (`@/components/api-file`). A caller of `createApiClient` that wants bytes sends `Accept: application/octet-stream`.
 - `lib/file-viewer.ts` and `FileViewerPlugin.java`: one file in `cache/opened/`, emptied at start and whenever the token is set or cleared.
 - Screens that need a person go under the `SignedIn` layout route.
+- Live channel (APP-05): `lib/live.ts` sets the transport's `live` (API origin, token in the subprotocols); the website's `connectAccountLive` uses it.
 
 ## Screens
 AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
