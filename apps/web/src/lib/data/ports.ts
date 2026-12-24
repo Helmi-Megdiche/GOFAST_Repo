@@ -21,6 +21,7 @@ import type { TrackingResult } from "./tracking";
 import type { OrderStatus } from "./states";
 import type { SendResult as MockSendResult, VerifyResult as MockVerifyResult } from "./otp";
 import type { RateOrderResult, RatingInput } from "./rating";
+import type { DeliveryDriverView } from "./delivery-driver";
 import type { Session } from "./session";
 import type { NotificationPrefs } from "./accounts";
 import type { Profile } from "./profile";
@@ -140,12 +141,19 @@ export interface OrdersPort {
    * ESP-07: rates the delivery, once and for good. Replay by state: no Idempotency-Key.
    */
   rateOrder(session: Session, code: string, input: RatingInput): Promise<RateOrderResult>;
+  /**
+   * SUI-06: the driver of an order under way. A refusal (another account's order too) reads as
+   * none. A cut, a 429 or a 5xx throws: the read failed.
+   */
+  getOrderDriver(session: Session, code: string): Promise<DeliveryDriverView>;
   /** R208: the tracking numbers of the orders whose new price waits for the merchant (P01). */
   listPricesToAnswer(session: Session): Promise<string[]>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */
   lookupTracking(code: string): Promise<TrackingResult>;
   /** SUI-02, public, the token is the proof. Never throws: a failure is `unavailable`. */
   lookupRecipientLink(token: string): Promise<RecipientLinkResult>;
+  /** SUI-06, public, the token is the proof. As getOrderDriver. */
+  getRecipientLinkDriver(token: string): Promise<DeliveryDriverView>;
   /** SUI-03, public, the token is the proof. Replay by state, no Idempotency-Key. Never throws: a failure is `unavailable`. */
   updateRecipientLink(token: string, update: RecipientLinkUpdate): Promise<RecipientUpdateResult>;
 }

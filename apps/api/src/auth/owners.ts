@@ -47,6 +47,7 @@ const ORDERS = new Set([
   "getProofImage",
   "getOrderRating", // ESP-07: the sender only, checked by the definers of 0145
   "rateOrder",
+  "getOrderDriver", // SUI-06: the sender only, checked by the definer of 0151
   "cancelOrder",
   "answerWeightPrice", // RA9 (R208): the members of the company that owns the order (the definer)
   "confirmOrder",

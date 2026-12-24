@@ -8547,5 +8547,16 @@
     "already": "Cette livraison a déjà été notée.",
     "byRecipient": "Le destinataire a déjà noté cette livraison.",
     "closed": "Le délai pour noter cette livraison est dépassé."
+  },
+  "driverTracking": {
+    "timeline": "<date></date>. Livreur : <name></name>",
+    "onTheWay": "<name></name>, votre livreur, est en route.",
+    "noPosition": "La position du livreur n'est pas disponible pour le moment.",
+    "mapLabel": "Carte : position du livreur",
+    "driverPosition": "Position du livreur",
+    "driver": "Livreur",
+    "destination": "Adresse de livraison",
+    "receivedAt": "Position reçue à <time></time>",
+    "receivedOn": "Position reçue le <time></time>"
   }
 }

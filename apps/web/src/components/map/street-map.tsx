@@ -1,18 +1,12 @@
 "use client";
 
-import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import type * as MapLibreModule from "maplibre-gl";
+import { useEffect, useRef } from "react";
+import { useLocale } from "next-intl";
 import type { GeoJSONSource, Map as GlMap, Marker } from "maplibre-gl";
-import { useTheme } from "@fastgo/ui";
-import { nameKeys, ROADS_LAYER, streetStyle } from "@/lib/map/style";
-import { hasTiles } from "@/lib/map/tiles";
+import { nameKeys, ROADS_LAYER } from "@/lib/map/style";
 import { TUNISIA_BOUNDS, type Pin } from "@/lib/order/map-pin";
 import { boundsOf, type Bounds, type Outline } from "@/lib/zones/outline-map";
-import { OsmCredit } from "./osm-credit";
-
-type MapLibre = typeof MapLibreModule;
+import { corners, MapFrame, still, tokenColor, useStreetMap } from "./street-map-base";
 
 /** The zoom of a placed pin: streets and buildings, enough to find a door. */
 const PIN_ZOOM = 16;
@@ -38,40 +32,16 @@ export type StreetMapHandle = {
   streetNear(position: Pin): Promise<string | null>;
 };
 
-let loaded: Promise<MapLibre> | null = null;
-
-/** MapLibre, fetched only once the tile file is known to be there; its worker is ours (CSP). */
-function loadMapLibre(): Promise<MapLibre> {
-  loaded ??= Promise.all([import("maplibre-gl"), import("pmtiles")])
-    .then(([gl, { Protocol }]) => {
-      gl.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
-      gl.addProtocol("pmtiles", new Protocol().tile);
-      return gl;
-    })
-    .catch((error: unknown) => {
-      loaded = null;
-      throw error;
-    });
-  return loaded;
-}
-
-const hasWebGl = () => Boolean(document.createElement("canvas").getContext("webgl2"));
-
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const inTunisia = ({ lng, lat }: { lng: number; lat: number }): Pin => ({
   x: clamp(lng, TUNISIA_BOUNDS.minLng, TUNISIA_BOUNDS.maxLng),
   y: clamp(lat, TUNISIA_BOUNDS.minLat, TUNISIA_BOUNDS.maxLat),
 });
-const corners = (box: Bounds): [[number, number], [number, number]] => [
-  [box.minLng, box.minLat],
-  [box.maxLng, box.maxLat],
-];
 const shape = (outline: Outline | null) => ({
   type: "Feature" as const,
   properties: {},
   geometry: { type: "MultiPolygon" as const, coordinates: outline ?? [] },
 });
-const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The distance from a point to a segment, in screen pixels. */
 function distance(p: [number, number], a: [number, number], b: [number, number]): number {
@@ -132,13 +102,6 @@ function markerButton(): HTMLButtonElement {
   return button;
 }
 
-/** The colour of a token in the mode in force. */
-const tokenColor = (token: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-
-const ZOOM_BUTTON =
-  "flex size-10 items-center justify-center rounded-md border border-field-border bg-surface text-xl font-semibold text-ink hover:bg-fill-subtle";
-
 /**
  * The street map of the address pin (CMD-02): our tile file, our worker, no outside host. No map at
  * all without the file or WebGL (`onUnavailable`): never a marker on an empty ground. It opens on the
@@ -163,64 +126,28 @@ export default function StreetMap({
   onReady: (handle: StreetMapHandle) => void;
   onUnavailable: () => void;
 }) {
-  const t = useTranslations("order.address.map");
   const locale = useLocale();
-  const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<{ gl: MapLibre; map: GlMap } | null>(null);
   const markerRef = useRef<Marker | null>(null);
   /** The outline the view last answered to. */
   const viewed = useRef<Outline | null>(null);
   // What the map's own listeners and the opening read, without creating the map again.
-  const latest = useRef({ label, outline, bounds, marker, onPin, onReady, onUnavailable });
+  const latest = useRef({ outline, bounds, marker, onPin, onReady });
   useEffect(() => {
-    latest.current = { label, outline, bounds, marker, onPin, onReady, onUnavailable };
+    latest.current = { outline, bounds, marker, onPin, onReady };
   });
 
-  useEffect(() => {
-    let active = true;
-    let map: GlMap | null = null;
-    const give = () => {
-      if (!active) return;
-      active = false;
-      map?.remove();
-      map = null;
-      latest.current.onUnavailable();
-    };
-    void (async () => {
-      if (!hasWebGl() || !(await hasTiles())) return give();
-      const gl = await loadMapLibre();
-      if (!active || !box.current) return;
-      const { marker: pin, outline: shown, bounds: all, label: name } = latest.current;
+  const { box, state } = useStreetMap({
+    label,
+    onUnavailable,
+    view: () => {
+      const { marker: pin, outline: shown, bounds: all } = latest.current;
       const fit = boundsOf([shown]) ?? all ?? TUNISIA_BOUNDS;
       viewed.current = shown;
-      const created = new gl.Map({
-        container: box.current,
-        style: streetStyle(tokenColor, locale, window.location.origin),
-        ...(pin
-          ? { center: [pin.position.x, pin.position.y], zoom: PIN_ZOOM }
-          : { bounds: corners(fit), fitBoundsOptions: { padding: 16 } }),
-        maxBounds: corners(TUNISIA_BOUNDS),
-        attributionControl: false,
-        cooperativeGestures: true,
-        dragRotate: false,
-        pitchWithRotate: false,
-        touchPitch: false,
-        maxPitch: 0,
-        locale: {
-          "Map.Title": name,
-          "CooperativeGesturesHandler.WindowsHelpText": t("gestureWindows"),
-          "CooperativeGesturesHandler.MacHelpText": t("gestureMac"),
-          "CooperativeGesturesHandler.MobileHelpText": t("gestureTouch"),
-        },
-      });
-      map = created;
-      created.touchZoomRotate.disableRotation();
-      created.keyboard.disableRotation();
-      let open = false;
-      // Before the first drawing an error means no map; after it, a tile that fails is left blank.
-      created.on("error", () => {
-        if (!open) give();
-      });
+      return pin
+        ? { center: [pin.position.x, pin.position.y], zoom: PIN_ZOOM }
+        : { bounds: corners(fit), fitBoundsOptions: { padding: 16 } };
+    },
+    setup: (created) => {
       created.on("click", (event) => {
         // The second click of a double click: the view is already moving to the first one.
         if (event.originalEvent.detail > 1) return;
@@ -229,8 +156,6 @@ export default function StreetMap({
         latest.current.onPin(inTunisia(event.lngLat));
       });
       created.once("load", () => {
-        if (!active) return;
-        open = true;
         created.addSource("outline", { type: "geojson", data: shape(latest.current.outline) });
         created.addLayer({
           id: "outline",
@@ -241,29 +166,13 @@ export default function StreetMap({
             "line-width": 1.5,
           },
         });
-        setState({ gl, map: created });
         latest.current.onReady({
           centre: () => inTunisia(created.getCenter()),
           streetNear: (position) => streetNear(created, position, locale),
         });
       });
-    })().catch(give);
-    return () => {
-      active = false;
-      map?.remove();
-      setState(null);
-    };
-  }, [locale, t]);
-
-  // ESP-07: light or dark in place. The map keeps its view, its marker and its outline, whose orange is the same in both.
-  const { mode } = useTheme();
-  useEffect(() => {
-    if (!state) return;
-    for (const layer of streetStyle(tokenColor, locale, window.location.origin).layers)
-      for (const [name, value] of Object.entries(layer.paint ?? {}))
-        if (name.endsWith("-color"))
-          state.map.setPaintProperty(layer.id, name as "line-color", value);
-  }, [state, mode, locale]);
+    },
+  });
 
   const has = marker != null;
   const x = marker?.position.x;
@@ -356,51 +265,17 @@ export default function StreetMap({
   }, [state, outline]);
 
   return (
-    <figure className="flex flex-col gap-1.5">
-      <div
-        dir="ltr"
-        data-testid="street-map"
-        data-ready={state ? "" : undefined}
-        className="relative h-55 w-full overflow-hidden rounded-lg border border-line bg-map sm:h-65"
-      >
-        <div ref={box} className="h-full w-full [&_canvas:focus-visible]:-outline-offset-3" />
-        {state ? (
-          <>
-            {marker ? null : (
-              <span
-                aria-hidden="true"
-                data-testid="map-crosshair"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center"
-              >
-                <span className="absolute h-0.5 w-6 bg-ink" />
-                <span className="absolute h-6 w-0.5 bg-ink" />
-              </span>
-            )}
-            {/* Not half under the open list of places (CMD-02). */}
-            <div className="absolute end-2 top-2 flex flex-col gap-1 group-has-[[role=combobox][aria-expanded=true]]/address:invisible">
-              <button
-                type="button"
-                aria-label={t("zoomIn")}
-                className={ZOOM_BUTTON}
-                onClick={() => state.map.zoomIn()}
-              >
-                <span aria-hidden="true">+</span>
-              </button>
-              <button
-                type="button"
-                aria-label={t("zoomOut")}
-                className={ZOOM_BUTTON}
-                onClick={() => state.map.zoomOut()}
-              >
-                <span aria-hidden="true">−</span>
-              </button>
-            </div>
-          </>
-        ) : (
-          <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-fill" />
-        )}
-      </div>
-      <OsmCredit />
-    </figure>
+    <MapFrame testId="street-map" box={box} map={state?.map ?? null}>
+      {marker ? null : (
+        <span
+          aria-hidden="true"
+          data-testid="map-crosshair"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          <span className="absolute h-0.5 w-6 bg-ink" />
+          <span className="absolute h-6 w-0.5 bg-ink" />
+        </span>
+      )}
+    </MapFrame>
   );
 }

@@ -18,7 +18,11 @@ export type Loaded<T> = { status: "loading" } | { status: "error" } | { status: 
 export function useLoader<T>(
   load: (session: Session) => Promise<T>,
   key: string,
-): { state: Loaded<T>; reload: () => void } {
+): {
+  state: Loaded<T>;
+  reload: () => void;
+  refresh: (keep: (data: T) => boolean) => void;
+} {
   const session = useSession();
   const locale = useLocale();
   const [version, setVersion] = useState(0);
@@ -55,6 +59,19 @@ export function useLoader<T>(
   }, [id, session]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // Asks again behind what is shown: a failure, or an answer `keep` refuses, changes nothing.
+  const refresh = (keep: (data: T) => boolean) => {
+    if (!session) return;
+    load(session).then(
+      (data) => {
+        if (!keep(data)) return;
+        setStored((now) =>
+          now?.id === id ? { id, scope, result: { status: "ready", data } } : now,
+        );
+      },
+      () => {},
+    );
+  };
   // A reload of the same screen keeps the data it shows until the new answer arrives, so what the
   // screen holds (an open dialog, an alert) is not thrown away. A new key never shows an old answer.
   const state: Loaded<T> =
@@ -63,5 +80,5 @@ export function useLoader<T>(
       : stored?.scope === scope && stored.result.status === "ready"
         ? stored.result
         : { status: "loading" };
-  return { state, reload };
+  return { state, reload, refresh };
 }

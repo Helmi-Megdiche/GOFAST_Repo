@@ -2813,6 +2813,33 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(props("RecipientRating"))).toEqual(["state", "stars"]);
   });
 
+  it("SUI-06: the driver of a delivery under way is read by the two customer roles or the recipient's link, never by the tracking", () => {
+    const mine = find("getOrderDriver");
+    const link = find("getRecipientLinkDriver");
+    expect([mine.method, mine.path]).toEqual(["GET", "/v1/orders/{id}/driver"]);
+    expect([link.method, link.path]).toEqual(["GET", "/v1/recipient-links/{token}/driver"]);
+    expect(rolesOf("getOrderDriver")).toEqual(rolesOf("getOrderProofs"));
+    expect(rolesOf("getRecipientLinkDriver")).toEqual(rolesOf("getRecipientLink"));
+    for (const o of [mine, link])
+      expect([o.op["x-cahier"], o.op["x-replay"]]).toEqual(["addition", "none"]);
+    expect(Object.keys(props("DeliveryDriver"))).toEqual([
+      "state",
+      "first_name",
+      "position",
+      "destination",
+    ]);
+    expect(Object.keys(props("DeliveryDriverPosition"))).toEqual(["lat", "lng", "at"]);
+    expect(Object.keys(props("DeliveryPoint"))).toEqual(["lat", "lng"]);
+    // R405: neither the public tracking nor the link's page carries a driver.
+    for (const n of ["PublicTracking", "RecipientLink"]) {
+      expect(Object.keys(props(n)).length, n).toBeGreaterThan(0);
+      expect(
+        Object.keys(props(n)).filter((k) => k.includes("driver")),
+        n,
+      ).toEqual([]);
+    }
+  });
+
   it("BO-11 DR27: the cash of a driver is an addition read by the five cash readers, never Admin or the driver, no replay, 404", () => {
     const o = find("getDriverCash");
     expect([o.method, o.path]).toEqual(["GET", "/v1/drivers/{id}/cash"]);

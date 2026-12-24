@@ -163,7 +163,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 231 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 232 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -284,6 +284,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getOrderImport",
       "getOrderProofs",
       "getOrderRating",
+      "getOrderDriver",
       "getOrderSlip",
       "getOrdersReport",
       "getParcel",
