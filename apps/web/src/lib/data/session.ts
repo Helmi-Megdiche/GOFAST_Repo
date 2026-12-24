@@ -79,7 +79,7 @@ export function setSession(session: Session): void {
 }
 
 let epoch = 0;
-// Only when a person leaves: signed out here, or replaced. A session that expired is still theirs.
+// Only when a person leaves: signed out here, account closed, or replaced. A session that expired is still theirs.
 let departures = 0;
 
 /**
@@ -159,6 +159,7 @@ export function clearSessionCopy(): void {
  */
 export function signOut(): void {
   epoch += 1;
+  departures += 1;
   removeKey(SESSION_KEY);
   removeKey(GOOGLE_PENDING_KEY);
   removeKey(DRAFT_KEY);

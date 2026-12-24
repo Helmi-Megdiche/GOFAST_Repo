@@ -11,11 +11,20 @@ import { describe, expect, it } from "vitest";
 const ALLOWED: Record<string, string> = {
   "apps/web/src/lib/api/client.ts": "the client itself",
   "apps/client/src/lib/app-session.ts": "the transport the client is given (dev build)",
+  "packages/native/src/native-fetch.ts": "the transport the client apps give to their client",
+  "packages/ui/src/lib/live.ts": "the live channel, closed with the screen that opened it",
   "apps/web/src/lib/map/tiles.ts": "the public map file",
   "apps/web/src/components/contact/captcha-altcha.tsx": "the public captcha challenge",
 };
-const OUT =
-  /\bfetch\(|\bXMLHttpRequest\b|\bsendBeacon\b|\bnew (WebSocket|EventSource)\b|\bCapacitorHttp\b/;
+// Any use of the name `fetch` itself (called, aliased, `window.fetch`, `globalThis["fetch"]`), but not a
+// property or a parameter called so, nor the word in a text.
+const OUT = [
+  /(?<![.\w"'`-])fetch\b(?!\s*[?:,)]|["'`-])/,
+  /\b(window|globalThis|self)\s*(\.\s*fetch\b|\[)/,
+  /["']openapi-fetch["']|\bcreateNativeFetch\b|\bCapacitorHttp\b/,
+  /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew (WebSocket|EventSource)\b/,
+];
+const FOLDERS = ["apps/web/src", "apps/client/src", "packages/native/src", "packages/ui/src"];
 const ROOT = path.resolve(__dirname, "../../../../..");
 
 function files(folder: string): string[] {
@@ -31,8 +40,8 @@ const code = (file: string) =>
 
 describe("GH-143: one door to the API", () => {
   it("nothing in the website or the client app calls the network beside the client", () => {
-    const beside = [...files("apps/web/src"), ...files("apps/client/src")].filter((file) =>
-      OUT.test(code(file)),
+    const beside = [...FOLDERS.flatMap(files)].filter((file) =>
+      OUT.some((way) => way.test(code(file))),
     );
     expect(beside.sort()).toEqual(Object.keys(ALLOWED).sort());
   });

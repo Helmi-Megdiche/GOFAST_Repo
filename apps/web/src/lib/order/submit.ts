@@ -1,6 +1,6 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
-import { hasSessionCopy, sessionOwner, whoAsked } from "../data/session";
+import { hasSessionCopy, sessionEpoch, sessionOwner, whoAsked } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
 import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
@@ -78,7 +78,14 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // GH-143: the API client drops the answer of somebody who signed out since; what is done about it
   // must not move the screen of who comes next either. The order, if it was sent, is on the server
   // once and in that person's list at their next sign-in.
-  const left = whoAsked();
+  const departed = whoAsked();
+  const epoch = sessionEpoch();
+  // Also when the session expired and another order was started here since.
+  const left = () =>
+    departed() ||
+    (sessionEpoch() !== epoch &&
+      !isDraftLocked(draft.idempotencyKey) &&
+      loadDraft()?.idempotencyKey !== draft.idempotencyKey);
   let sender = copy;
   if (ordersPort().kind === "api") {
     const live = await orderAccountPort().signedInUser();

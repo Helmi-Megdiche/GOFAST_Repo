@@ -452,3 +452,45 @@ describe("server clock", () => {
     expect(clock.offsetMs()).toBe(40_000);
   });
 });
+
+describe("GH-143: an answer after the driver who asked has left", () => {
+  const next = {
+    ...signedIn,
+    driver_id: "33333333-3333-4333-8333-333333333333",
+    first_name: "Next",
+  };
+  /** Sami's `restore`, answered with `late` once Sami is out and the next driver is in. */
+  async function late(transport: "cookie", answer: () => Response) {
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    let reads = 0;
+    let signIns = 0;
+    const { auth } = setup(
+      async (request) => {
+        const { pathname } = new URL(request.url);
+        if (request.method === "DELETE") return new Response(null, { status: 204 });
+        if (pathname === "/v1/driver/sessions")
+          return json(201, (signIns += 1) === 1 ? signedIn : next);
+        reads += 1;
+        await held;
+        return answer();
+      },
+      { transport },
+    );
+    await auth.signIn(PIN);
+    const asked = auth.restore();
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await auth.signOut();
+    await auth.signIn(PIN);
+    release();
+    await asked;
+    return auth.currentSession();
+  }
+
+  it.each([
+    ["200", () => json(200, me)],
+    ["401", () => json(401, errorBody("AUTH_REQUIRED"))],
+  ])("LIV-01 iPhone (cookie): a late %s leaves the next driver signed in", async (_, answer) => {
+    expect(await late("cookie", answer)).toMatchObject({ firstName: "Next" });
+  });
+});

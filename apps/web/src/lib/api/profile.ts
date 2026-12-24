@@ -10,7 +10,14 @@ import type {
 } from "../data/ports";
 import type { createApiClient } from "./client";
 import { codeRefusal, firstField, waitAfter } from "./code-answers";
-import { AuthRequiredError, NetworkError, ServerError, asErrorBody, traceIdOf } from "./errors";
+import {
+  AuthRequiredError,
+  NetworkError,
+  PersonLeftError,
+  ServerError,
+  asErrorBody,
+  traceIdOf,
+} from "./errors";
 
 type Client = ReturnType<typeof createApiClient>;
 type Me = components["schemas"]["Me"];
@@ -175,6 +182,8 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
         status = answer.response.status;
         error = answer.error;
       } catch (lost) {
+        // Nobody to ask for: the next person's session would answer.
+        if (lost instanceof PersonLeftError) throw lost;
         // The request may have reached the server and closed the account: ask before saying "failed".
         if (lost instanceof NetworkError) return afterUnknownAnswer(client, lost);
         throw lost;

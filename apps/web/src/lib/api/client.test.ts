@@ -8,6 +8,7 @@ import {
   expireSession,
   getSession,
   setSession,
+  signOut,
   type Session,
 } from "../data/session";
 import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
@@ -262,6 +263,7 @@ describe("GH-143: an answer after the person who asked has left", () => {
 
   it.each([
     ["signed out, nobody after", () => clearSessionCopy()],
+    ["the account closed", () => signOut()],
     [
       "signed out, somebody else after",
       () => {

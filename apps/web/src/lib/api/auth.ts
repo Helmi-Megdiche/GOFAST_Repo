@@ -12,7 +12,14 @@ import type {
   SignInResult,
   SignUpResult,
 } from "../data/ports";
-import { adoptSession, clearSessionCopy, getSession, signOut, type Session } from "../data/session";
+import {
+  adoptSession,
+  clearSessionCopy,
+  getSession,
+  sessionEpoch,
+  signOut,
+  type Session,
+} from "../data/session";
 import type { createApiClient } from "./client";
 import { NetworkError } from "./errors";
 import { codeRefusal, firstField, waitAfter } from "./code-answers";
@@ -62,8 +69,12 @@ export function createApiAuth(
   };
 
   const refreshSession = async (): Promise<Session | null> => {
+    const asked = sessionEpoch();
     try {
       const { data, response } = await client.GET("/v1/me");
+      // Older than an expiry (the client lets it through, the person has not left): it must not bring
+      // the session back, nor unlock the draft.
+      if (response.status === 200 && sessionEpoch() !== asked) return getSession();
       if (response.status === 200 && data) {
         const session = toSession(data);
         if (!session) {

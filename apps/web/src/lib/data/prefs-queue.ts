@@ -1,7 +1,10 @@
 import type { NotificationPrefs } from "./accounts";
 
-/** What one request came to: saved, refused, or the answer was lost (the server may have saved it). */
-export type PrefsSendResult = boolean | "unknown";
+/**
+ * What one request came to: saved, refused, the answer was lost (the server may have saved it), or the
+ * person has left (GH-143: the queue stops, or the next request would write on the next person's account).
+ */
+export type PrefsSendResult = boolean | "unknown" | "left";
 
 const same = (a: NotificationPrefs, b: NotificationPrefs) =>
   (Object.keys(a) as (keyof NotificationPrefs)[]).every((k) => a[k] === b[k]);
@@ -34,6 +37,10 @@ export function createPrefsQueue(options: {
     while (!same(saved, wanted)) {
       const snapshot = { ...wanted };
       const result: PrefsSendResult = await options.send(snapshot).catch(() => false);
+      if (result === "left") {
+        running = null;
+        return;
+      }
       if (result === true) {
         saved = snapshot;
         ok = true;
