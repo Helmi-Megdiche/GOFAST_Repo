@@ -183,7 +183,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 259 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 268 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -232,6 +232,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOrderImport",
       "createParcelProof",
       "createPartnerOrder",
+      "createPartnerWebhook",
       "createPayment",
       "createPickupPoint",
       "createPositions",
@@ -252,6 +253,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createTicketTemplate",
       "createVehicle",
       "createVehicleMaintenance",
+      "createWebhook",
       "createZone",
       "createZoneCheck",
       "decidePickupFee",
@@ -260,9 +262,11 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteAddress",
       "deleteDevice",
       "deleteMyPushSubscription",
+      "deletePartnerWebhook",
       "deletePickupPoint",
       "deleteRecipient",
       "deleteSession",
+      "deleteWebhook",
       "editOrder",
       "enterMissionCash",
       "exportAccounting",
@@ -369,6 +373,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listOrders",
       "listParcels",
       "listPartnerOrders",
+      "listPartnerWebhooks",
       "listPayments",
       "listPickupPoints",
       "listPriceLists",
@@ -394,6 +399,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listVehicleMaintenance",
       "listVehicleMileage",
       "listVehicles",
+      "listWebhooks",
       "listZoneLoads",
       "listZoneOutlines",
       "listZones",

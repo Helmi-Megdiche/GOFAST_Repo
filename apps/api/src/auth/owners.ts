@@ -496,7 +496,8 @@ const DOCUMENTS = new Set([
 
 /**
  * XA3 (PRO-07, EX13): the API keys and the partner orders. The check is the database: the definers of 0152 (the company of the session or
- * of the key) and the RLS of the orders and of the test orders, which answer "not found" for another company.
+ * of the key) and the RLS of the orders and of the test orders, which answer "not found" for another company. XA4: the webhooks, the
+ * definers of 0155.
  */
 const PARTNER = new Set([
   "listApiKeys",
@@ -506,6 +507,12 @@ const PARTNER = new Set([
   "createPartnerOrder",
   "listPartnerOrders",
   "getPartnerOrder",
+  "listWebhooks",
+  "createWebhook",
+  "deleteWebhook",
+  "listPartnerWebhooks",
+  "createPartnerWebhook",
+  "deletePartnerWebhook",
 ]);
 
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */

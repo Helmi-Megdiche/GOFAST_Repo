@@ -17,6 +17,13 @@ export type PartnerKeyPort = {
   holderOf(hash: string, at: Date): Promise<KeyHolder | null>;
 };
 
+/** The environment of the key of a partner request. */
+export function keyModeOf(actor: Actor): "live" | "test" {
+  if (actor.apiKeyMode !== "live" && actor.apiKeyMode !== "test")
+    throw new ApiError("ACCESS_DENIED");
+  return actor.apiKeyMode;
+}
+
 const tooMany = (retryAfterMs: number) =>
   new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(retryAfterMs / 1000)));
 
