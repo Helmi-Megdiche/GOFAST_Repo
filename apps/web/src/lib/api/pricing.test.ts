@@ -472,3 +472,74 @@ describe("FE-10 api pricing: the outlines of the map", () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+describe("CMD-02: the address search adapter", () => {
+  const found = {
+    name: "نهج روما",
+    area: "",
+    text: "12 نهج روما",
+    pin: { x: 10.1805, y: 36.7988 },
+    zone_id: null,
+  };
+
+  function port(answer: (request: Request) => Promise<Response>) {
+    const requests: Request[] = [];
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: (request) => {
+        requests.push(request);
+        return answer(request);
+      },
+    });
+    return { requests, pricing: createApiPricing(client) };
+  }
+  const json = (status: number, body: unknown) => async () => Response.json(body, { status });
+  const ask = (pricing: ReturnType<typeof port>["pricing"]) =>
+    pricing.searchAddresses("12 rue de Rome", new AbortController().signal);
+
+  it("CMD-02: posts the text in the body, never cached, and maps the places", async () => {
+    const { requests, pricing } = port(json(200, { available: true, suggestions: [found] }));
+    await expect(ask(pricing)).resolves.toEqual({
+      status: "ok",
+      suggestions: [{ name: found.name, area: "", text: found.text, pin: found.pin, zoneId: null }],
+    });
+    const request = requests[0]!;
+    expect(request.method).toBe("POST");
+    expect(request.url).toBe("http://api.test/v1/address-searches");
+    expect(request.cache).toBe("no-store");
+    await expect(request.clone().json()).resolves.toEqual({ text: "12 rue de Rome" });
+  });
+
+  it("CMD-02: off, refused, broken or cut is unavailable, never a throw", async () => {
+    for (const answer of [
+      json(200, { available: false, suggestions: [] }),
+      json(200, null),
+      json(429, {}),
+      json(500, {}),
+      async () => {
+        throw new Error("cut");
+      },
+    ]) {
+      await expect(ask(port(answer).pricing)).resolves.toEqual({ status: "unavailable" });
+    }
+  });
+
+  it("CMD-02: an abort of the caller cuts the request", async () => {
+    let cut = false;
+    const { pricing } = port(
+      (request) =>
+        new Promise((_, reject) => {
+          request.signal.addEventListener("abort", () => {
+            cut = true;
+            reject(new Error("aborted"));
+          });
+        }),
+    );
+    const controller = new AbortController();
+    const answer = pricing.searchAddresses("12 rue de Rome", controller.signal);
+    await new Promise((done) => setTimeout(done, 0));
+    controller.abort();
+    await expect(answer).resolves.toEqual({ status: "unavailable" });
+    expect(cut).toBe(true);
+  });
+});

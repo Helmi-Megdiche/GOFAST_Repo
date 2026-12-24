@@ -7,6 +7,8 @@ import { Alert, Button, Card, Field, Input } from "@fastgo/ui";
 import { usesApi } from "@/lib/api/domains";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { roundPin, type Pin } from "@/lib/order/map-pin";
+import { AddressCombobox } from "../order/address-combobox";
+import { useSuggestionPick } from "../order/use-suggestion-pick";
 
 const PinMap = dynamic(() => import("../order/pin-map"), { ssr: false });
 
@@ -56,6 +58,18 @@ export function AddressForm({
   const [pin, setPin] = useState(initial?.pin ?? null);
   // The street the pin was placed for, as in the order form: another one asks to check the pin.
   const [pinText, setPinText] = useState(initial?.pin ? initial.text.trim() : undefined);
+  const [suggested, setSuggested] = useState(false);
+  const suggestion = useSuggestionPick(
+    values.text,
+    (text) => setValues((current) => ({ ...current, text })),
+    ({ text, pin: at }, hasMap) => {
+      setValues((current) => ({ ...current, text }));
+      // With no map no pin: never one the customer cannot see; an earlier one was for elsewhere.
+      setPin(hasMap ? roundPin(at) : null);
+      setPinText(hasMap ? text.trim() : undefined);
+      setSuggested(hasMap);
+    },
+  );
   const [errors, setErrors] = useState<{ label?: string; text?: string }>({});
   const [failed, setFailed] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -102,7 +116,7 @@ export function AddressForm({
 
   return (
     <form noValidate aria-labelledby={headingId} onSubmit={onSubmit}>
-      <Card className="flex flex-col gap-4">
+      <Card className="group/address flex flex-col gap-4">
         <h3 id={headingId} className="text-h4">
           {initial ? t("editTitle") : t("addTitle")}
         </h3>
@@ -116,16 +130,28 @@ export function AddressForm({
           />
         </Field>
         <Field label={t("text")} error={message(errors.text)} required>
-          <Input
-            maxLength={limits?.text}
-            ref={textRef}
-            value={values.text}
-            autoComplete="street-address"
-            onChange={(event) => setValues({ ...values, text: event.target.value })}
-            onBlur={() => {
-              if (pin && !pinText) setPinText(values.text.trim() || undefined);
-            }}
-          />
+          {withMap ? (
+            <AddressCombobox
+              maxLength={limits?.text}
+              ref={textRef}
+              value={values.text}
+              autoComplete="street-address"
+              hasMap={suggestion.hasMap}
+              onType={(text) => setValues({ ...values, text })}
+              onPick={suggestion.pick}
+              onBlur={() => {
+                if (pin && !pinText) setPinText(values.text.trim() || undefined);
+              }}
+            />
+          ) : (
+            <Input
+              maxLength={limits?.text}
+              ref={textRef}
+              value={values.text}
+              autoComplete="street-address"
+              onChange={(event) => setValues({ ...values, text: event.target.value })}
+            />
+          )}
         </Field>
         <Field label={t("landmark")}>
           <Input
@@ -140,7 +166,10 @@ export function AddressForm({
             toCheck={pin != null && pinText !== undefined && pinText !== values.text.trim()}
             zoneId={undefined}
             pin={pin}
+            suggested={suggested}
+            onMap={suggestion.onMap}
             onPin={(next) => {
+              setSuggested(false);
               setPin(next && roundPin(next));
               setPinText((next && values.text.trim()) || undefined);
             }}
