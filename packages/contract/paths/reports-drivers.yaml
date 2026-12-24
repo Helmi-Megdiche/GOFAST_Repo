@@ -4,9 +4,9 @@ get:
   description: >-
     BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read.
     The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The
-    CSV of the screen is made from this answer. Ratings (ESP-07) are L2.
+    CSV of the screen is made from this answer. The ratings (ESP-07) are those given in the period.
     PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on
-    the same days; only drivers with a mission in the period are listed; the roles are those of DR32, although DR19 closes the driver files to
+    the same days; only drivers with a mission or a rating in the period are listed; the roles are those of DR32, although DR19 closes the driver files to
     some of them. Refusals: those of `getOrdersReport`.
   tags: [reports]
   x-roles: [management, operations, agent, logistics, customer_service, accountant, admin]
