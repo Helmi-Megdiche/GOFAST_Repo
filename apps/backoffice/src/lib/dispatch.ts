@@ -313,6 +313,7 @@ export const AUTO_STATE_TONE: Record<AutoState, "info" | "warning" | "neutral"> 
   nobody: "warning",
   later: "neutral",
   manual: "neutral",
+  recurring: "neutral",
   slotOver: "warning",
 };
 

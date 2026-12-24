@@ -2831,7 +2831,11 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "tags",
       "tracking_number",
     ]);
-    expect(JSON.stringify(props("OrderRating"))).not.toContain("driver");
+    // AC15: the first name alone, and never on the recipient's link.
+    expect(Object.keys(props("OrderRating")).filter((k) => k.includes("driver"))).toEqual([
+      "driver_first_name",
+    ]);
+    expect(Object.keys(props("RecipientRating"))).toEqual(["state", "stars"]);
   });
 
   it("BO-11 DR27: the cash of a driver is an addition read by the five cash readers, never Admin or the driver, no replay, 404", () => {
@@ -5253,7 +5257,13 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
         .filter((o) => /^\/v1\/zones(\/|$)/.test(o.path))
         .map((o) => `${o.method} ${o.path}`)
         .sort(),
-    ).toEqual(["GET /v1/zones", "GET /v1/zones/map", "PATCH /v1/zones/{id}", "POST /v1/zones"]);
+    ).toEqual([
+      "GET /v1/zones",
+      "GET /v1/zones/load",
+      "GET /v1/zones/map",
+      "PATCH /v1/zones/{id}",
+      "POST /v1/zones",
+    ]);
     for (const id of ["createZone", "updateZone"])
       expect(roles(id), id).toEqual(["admin", "logistics", "operations"]);
     expect(roles("getZonesMap")).toEqual(roles("listZones"));
@@ -5436,6 +5446,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
       "searching",
       "nobody",
       "manual",
+      "recurring",
       "slotOver",
     ]);
   });

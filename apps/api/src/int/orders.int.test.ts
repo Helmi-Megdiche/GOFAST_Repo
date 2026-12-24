@@ -522,6 +522,17 @@ describe("definer functions", () => {
       "record_order_created",
       "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
+      "recurring_audit", // GES-09 (0146)
+      "recurring_average", // GES-09 (0146)
+      "recurring_check_companies", // GES-09 (0146)
+      "recurring_create", // GES-09 (0146)
+      "recurring_due", // GES-09 (0146)
+      "recurring_due_read", // GES-09 (0146)
+      "recurring_holds", // GES-09 (0146)
+      "recurring_merchants", // GES-09 (0146)
+      "recurring_read", // GES-09 (0146)
+      "recurring_stop", // GES-09 (0146)
+      "recurring_update", // GES-09 (0146)
       "refresh_weight_price", // RA9 (0126): internal
       "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
@@ -550,6 +561,7 @@ describe("definer functions", () => {
       "round_leg_mission", // BO-15 A07 (0138): the ordered rounds
       "round_lock_orders", // BO-15 A07 (0138): the ordered rounds
       "round_read", // BO-15 A07 (0138): the ordered rounds
+      "round_stop_json", // GES-09 (0146)
       "round_stop_state", // BO-15 A07 (0138): the ordered rounds
       "round_take_over", // BO-15 A07 (0138): the ordered rounds
       "round_update", // BO-15 A07 (0138): the ordered rounds
@@ -613,9 +625,11 @@ describe("definer functions", () => {
       "vehicle_renewals_total", // GES-03 (0142): the two reads of the fleet, fastgo_driver_writer
       "vehicle_rows",
       "weigh_parcel",
+      "zone_load_read", // GES-09 (0146)
       "zone_outline", // ADM6 (0084)
       "zone_points", // ADM6 (0084)
       "zone_saved", // ADM6 (0084)
+      "zone_stops", // GES-09 (0146)
       "zones_map", // ADM6 (0084)
     ]);
     for (const f of r.rows) {
@@ -1105,6 +1119,20 @@ describe("definer functions", () => {
         "journal_phone_order",
         "reschedule_order",
         "mission_rounds", // BO-15 A07 (0138)
+        "recurring_audit", // GES-09 (0146)
+        "recurring_average", // GES-09 (0146)
+        "recurring_check_companies", // GES-09 (0146)
+        "recurring_create", // GES-09 (0146)
+        "recurring_due", // GES-09 (0146)
+        "recurring_due_read", // GES-09 (0146)
+        "recurring_holds", // GES-09 (0146)
+        "recurring_merchants", // GES-09 (0146)
+        "recurring_read", // GES-09 (0146)
+        "recurring_stop", // GES-09 (0146)
+        "recurring_update", // GES-09 (0146)
+        "round_stop_json", // GES-09 (0146)
+        "zone_load_read", // GES-09 (0146)
+        "zone_stops", // GES-09 (0146)
         "round_assign_lock", // BO-15 A07 (0138)
         "round_cancel", // BO-15 A07 (0138)
         "round_create", // BO-15 A07 (0138)
@@ -1192,6 +1220,13 @@ describe("definer functions", () => {
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "driver_last_position", // BOR1: internal, called by dispatch_map only
           "round_audit", // BO-15 A07 (0138): internal
+          "recurring_audit", // GES-09 (0146): internal
+          "recurring_average", // GES-09 (0146): internal
+          "recurring_check_companies", // GES-09 (0146): internal
+          "recurring_due", // GES-09 (0146): internal
+          "recurring_holds", // GES-09 (0146): internal
+          "round_stop_json", // GES-09 (0146): internal
+          "zone_stops", // GES-09 (0146): internal
           "round_busy", // BO-15 A07 (0138): internal
           "round_holds", // BO-15 A07 (0138): internal
           "round_leg_mission", // BO-15 A07 (0138): internal

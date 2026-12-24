@@ -60,6 +60,14 @@ describe("labels", () => {
         expect(catalog(locale).actions[action], `${locale} ${action}`).toBeTruthy();
     }
   });
+  it("GES-09: the writes of a recurring round and the capacity of a zone have a name", () => {
+    expect(ENTITY_KEYS.recurringRound).toBe("recurringRound");
+    for (const locale of ["fr", "en", "ar"]) {
+      for (const action of ["Created", "Updated", "Stopped"])
+        expect(catalog(locale).actions[`recurringRound${action}`], locale).toBeTruthy();
+      expect(catalog(locale).fields.daily_capacity, locale).toBeTruthy();
+    }
+  });
   it("BO-15 XA6: an automatic offer and its setting have a name", () => {
     expect(ACTION_KEYS.autoDispatchOffered).toBe("autoDispatchOffered");
     for (const locale of ["fr", "en", "ar"])

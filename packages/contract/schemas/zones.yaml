@@ -18,6 +18,15 @@ ZonePoints:
   minItems: 3
   maxItems: 200
   items: { $ref: "dispatch-map.yaml#/MapPoint" }
+ZoneCapacity:
+  description: >-
+    GES-09. The most stops staff want in the zone on one day, a pickup and a delivery being one stop each. Null: not followed. PROVISIONAL: the cahier says only "capacité par zone".
+  oneOf: [{ type: integer, minimum: 1, maximum: 10000 }, { type: "null" }]
+ZoneLoadState:
+  type: string
+  description: >-
+    `none`: the zone has no capacity. `ok`. `low` ("Capacité basse", A17): 80 % of the capacity or more is planned (PROVISIONAL). `full`: all of it, or more.
+  enum: [none, ok, low, full]
 ZoneCreate:
   type: object
   required: [name, name_ar, name_en, governorate, points]
@@ -34,6 +43,7 @@ ZoneCreate:
       type: boolean
       default: true
       description: False to prepare a zone before it opens.
+    daily_capacity: { $ref: "#/ZoneCapacity" }
 ZoneUpdate:
   type: object
   minProperties: 1
@@ -47,6 +57,7 @@ ZoneUpdate:
     governorate: { $ref: "#/ZoneGovernorate" }
     points: { $ref: "#/ZonePoints" }
     active: { type: boolean }
+    daily_capacity: { $ref: "#/ZoneCapacity" }
 ZoneOnMap:
   type: object
   required:
@@ -63,6 +74,9 @@ ZoneOnMap:
     - points
     - drivers
     - orders_today
+    - daily_capacity
+    - stops_today
+    - load
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -95,6 +109,36 @@ ZoneOnMap:
       type: integer
       minimum: 0
       description: PROVISIONAL definition. The orders created today (Tunis time) whose pickup address is in the zone, canceled ones left out.
+    daily_capacity: { $ref: "#/ZoneCapacity" }
+    stops_today: { $ref: "#/ZoneStops" }
+    load: { $ref: "#/ZoneLoadState" }
+ZoneStops:
+  type: integer
+  minimum: 0
+  description: >-
+    PROVISIONAL definition. The stops planned in the zone on the day (Africa/Tunis), done or not: the pickups whose slot starts that day, and the deliveries whose slot starts that day, or
+    whose pickup does when the delivery has no slot. Canceled orders are left out. A second try is not counted again.
+ZoneLoad:
+  type: object
+  required: [zone_id, name, name_ar, name_en, daily_capacity, stops, load]
+  additionalProperties: false
+  properties:
+    zone_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string, description: The name in French. }
+    name_ar: { type: string }
+    name_en: { type: string }
+    daily_capacity: { $ref: "#/ZoneCapacity" }
+    stops: { $ref: "#/ZoneStops" }
+    load: { $ref: "#/ZoneLoadState" }
+ZoneLoadList:
+  type: object
+  required: [day, items]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date, description: "The day answered, in Africa/Tunis." }
+    items:
+      type: array
+      items: { $ref: "#/ZoneLoad" }
 ZoneMap:
   type: object
   required: [items]

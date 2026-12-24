@@ -756,7 +756,7 @@ RatingTags:
 OrderRating:
   type: object
   description: ESP-07. Whether the customer can rate the delivery of the order, and what they gave.
-  required: [state, open_until, rated_by, rating]
+  required: [state, open_until, rated_by, driver_first_name, rating]
   additionalProperties: false
   properties:
     state:
@@ -771,6 +771,10 @@ OrderRating:
     rated_by:
       description: Null unless `state` is `rated`.
       oneOf: [{ $ref: "#/RatingAuthor" }, { type: "null" }]
+    driver_first_name:
+      type: [string, "null"]
+      description: >-
+        The first name of the driver of the last hand-over (mockup AC15). Null unless `state` is `open`, and when the driver's account is closed.
     rating:
       description: What the customer gave. Null when nobody rated, or when the recipient did.
       oneOf: [{ $ref: "#/OrderRatingGiven" }, { type: "null" }]

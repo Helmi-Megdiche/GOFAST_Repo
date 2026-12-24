@@ -8,6 +8,7 @@ import { definerErrorOf } from "../orders/orders.repo.ts";
 import { fold } from "../text/fold.ts";
 import type {
   ZoneCreateIn,
+  ZoneLoadRows,
   ZoneOnMapRow,
   ZoneRow,
   ZoneSavedRow,
@@ -94,13 +95,25 @@ export class ZonesRepo implements ZonesPort {
     }
   }
 
+  async load(actor: Actor, at: Date, day: string | null) {
+    try {
+      return await this.db.withActor(actor, async (tx) => {
+        const query = sql`select core.zone_load_read(${day}::date, ${at.toISOString()}::timestamptz) as out`;
+        return (await tx.execute(query)).rows[0]!.out as ZoneLoadRows;
+      });
+    } catch (error) {
+      throw zoneErrorOf(error) ?? error;
+    }
+  }
+
   create(actor: Actor, at: Date, b: ZoneCreateIn) {
     return this.write(
       actor,
       b,
       null,
       sql`select core.create_zone(${b.name}, ${b.name_ar}, ${b.name_en}, ${b.governorate}, ${JSON.stringify(b.points)}::jsonb,
-                                  ${b.active ?? true}::boolean, ${at.toISOString()}::timestamptz) as out`,
+                                  ${b.active ?? true}::boolean, ${at.toISOString()}::timestamptz,
+                                  ${b.daily_capacity ?? null}::integer) as out`,
     );
   }
 
