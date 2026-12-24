@@ -268,15 +268,18 @@ function Thread({
 }) {
   const t = useTranslations("driverChat");
   const box = useRef<HTMLDivElement>(null);
-  /** The reader is at the newest message: keep them there. */
-  const atEnd = useRef(true);
+  /** The height before the next message: from it, whether the reader is at the newest one, and stays there. */
+  const height = useRef(0);
   const count = view.messages.length;
   const newest = view.messages.at(-1);
 
   useLayoutEffect(() => {
     const el = box.current;
-    // My own message is always shown.
-    if (el && (atEnd.current || newest?.from === "customer")) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    // The position is read now, not kept from the last scroll event, which comes a frame late. My own message is always shown.
+    const atEnd = height.current - el.scrollTop - el.clientHeight < 24;
+    if (atEnd || newest?.from === "customer") el.scrollTop = el.scrollHeight;
+    height.current = el.scrollHeight;
   }, [newest?.id, newest?.from]);
 
   const hasEarlier = view.messages.some((m) => m.earlier);
@@ -303,8 +306,7 @@ function Thread({
         // Reachable so that the keyboard can scroll it.
         tabIndex={count > 0 ? 0 : undefined}
         onScroll={(event) => {
-          const el = event.currentTarget;
-          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          height.current = event.currentTarget.scrollHeight;
         }}
         className="max-h-80 overflow-y-auto"
       >
