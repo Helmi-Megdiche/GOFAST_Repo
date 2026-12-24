@@ -7,7 +7,7 @@ describe("Schemathesis against the contract: cash, invoices and the fleet", () =
   // GH-234 (C3): the cash routes, one run per role. An id made by Schemathesis is 404 (documented, EX17), a body that breaks the schema
   // is 400 and the rules (409, 422) depend on the state of a session, so `positive_data_acceptance` is off like for the order routes.
   // `negative_data_rejection` is off: the fixed session header means no request lacks it. `ignored_auth` is off on the bearer run (the
-  // routes list the cookie OR the bearer, see the driver runs above). The lists carry one session of each state, so every state's body is
+  // routes list the cookie OR the bearer, see contract-drivers.int.test.ts). The lists carry one session of each state, so every state's body is
   // checked against the schema. The full flow, the roles and the refusals are in cash.int.test.ts.
   it("finds no difference on the cash routes, signed in as the driver with the bearer", async () => {
     await schemathesis(
