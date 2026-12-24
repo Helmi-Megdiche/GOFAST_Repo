@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Button, Dialog, Icon } from "@fastgo/ui";
+import { Button, Icon } from "@fastgo/ui";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { claimsPort } from "@/lib/data";
 import type { AttachmentMeta } from "@/lib/data/claim-model";
 import { useSession } from "@/lib/data/use-session";
 import { saveBlob } from "@/lib/save-blob";
+import { PictureDialog } from "@/components/picture-dialog";
 import { useFileSize } from "./file-size";
 
 type Picture = { name: string; url: string };
@@ -25,8 +26,6 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<"fileGone" | "openFailed" | null>(null);
   const [picture, setPicture] = useState<Picture | null>(null);
-  const [broken, setBroken] = useState(false);
-  const actions = useRef<HTMLSpanElement>(null);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -38,8 +37,6 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
 
   useEffect(() => {
     if (!picture) return;
-    // After the dialog's own effect has opened it: the safe button takes the focus.
-    actions.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
     return () => URL.revokeObjectURL(picture.url);
   }, [picture]);
 
@@ -55,9 +52,8 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
       } else {
         const blob = new Blob([result.file], { type: file.type });
         if (file.type.startsWith("image/")) {
-          setBroken(false);
           setPicture({ name: file.name, url: URL.createObjectURL(blob) });
-        } else saveBlob(file.name, blob);
+        } else await saveBlob(file.name, blob);
       }
     } catch (cause) {
       if (cause instanceof AuthRequiredError) {
@@ -108,40 +104,24 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
         </p>
       ) : null}
       {picture ? (
-        <Dialog
-          open
-          wide
+        <PictureDialog
+          src={picture.url}
+          alt={picture.name}
           onClose={() => setPicture(null)}
           title={
             <bdi dir="ltr" className="break-all">
               {picture.name}
             </bdi>
           }
-          actions={
-            <span ref={actions} className="flex flex-wrap justify-end gap-3">
-              <Button as="a" href={picture.url} download={picture.name} variant="ghost">
-                <Icon name="dl" />
-                {t("save")}
-              </Button>
-              <Button type="submit" autoFocus>
-                {t("close")}
-              </Button>
-            </span>
+          closeLabel={t("close")}
+          failedText={t("openFailed")}
+          action={
+            <Button as="a" href={picture.url} download={picture.name} variant="ghost">
+              <Icon name="dl" />
+              {t("save")}
+            </Button>
           }
-        >
-          {broken ? (
-            <p role="alert">{t("openFailed")}</p>
-          ) : (
-            // A local object URL: there is nothing for next/image to optimise.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={picture.url}
-              alt={picture.name}
-              onError={() => setBroken(true)}
-              className="mx-auto max-h-[70vh] max-w-full rounded-md bg-white object-contain"
-            />
-          )}
-        </Dialog>
+        />
       ) : null}
     </div>
   );

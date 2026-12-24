@@ -18,6 +18,8 @@ import type { Locale } from "@fastgo/i18n";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { DateTime, Money } from "@/components/money";
+import { ApiFileButton, ApiImage, inAppFile } from "@/components/api-file";
+import { PictureDialog } from "@/components/picture-dialog";
 import { Link } from "@/i18n/navigation";
 import type { OrderDetail, ParcelView } from "@/lib/data/account-orders";
 import { ordersPort, profilePort } from "@/lib/data";
@@ -157,10 +159,14 @@ function Found({
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-start gap-3">
           {order.slipHref ? (
-            <Button as="a" href={order.slipHref(locale)} download variant="secondary">
+            <ApiFileButton
+              href={order.slipHref(locale)}
+              fileName={`${order.code}.pdf`}
+              variant="secondary"
+            >
               <Icon name="dl" />
               {t("slip")}
-            </Button>
+            </ApiFileButton>
           ) : null}
           {featureAvailable(profilePort(), "claims") ? (
             <Button
@@ -428,8 +434,22 @@ function ProofBlock({ proof }: { proof: Proof }) {
 
 function ProofImage({ image }: { image: Proof["images"][number] }) {
   const t = useTranslations("orders.detail");
+  const dialog = useTranslations("claims.detail");
   const [failed, setFailed] = useState(false);
+  /** Android app: the object URL of the thumbnail, shown full screen. */
+  const [full, setFull] = useState<string | null>(null);
   const signature = image.kind === "signature";
+  const name = t(signature ? "signature" : "photo");
+  const open = t(signature ? "openSignature" : "openPhoto");
+  const frame = `block aspect-[4/3] overflow-hidden rounded-lg border border-line ${signature ? "bg-white p-2" : ""}`;
+  const picture = (
+    <ApiImage
+      src={image.src}
+      alt=""
+      onError={() => setFailed(true)}
+      className={`size-full ${signature ? "object-contain" : "object-cover"}`}
+    />
+  );
 
   return (
     <figure className="flex min-w-0 flex-col gap-1">
@@ -437,27 +457,32 @@ function ProofImage({ image }: { image: Proof["images"][number] }) {
         <p className="flex aspect-[4/3] items-center justify-center rounded-lg border border-line p-2 text-center text-muted">
           {t("imageFailed")}
         </p>
-      ) : (
-        <a
-          href={image.src}
-          target="_blank"
-          rel="noopener"
-          aria-label={t(signature ? "openSignature" : "openPhoto")}
-          className={`block aspect-[4/3] overflow-hidden rounded-lg border border-line ${signature ? "bg-white p-2" : ""}`}
+      ) : inAppFile(image.src) ? (
+        // No new tab and no download in the app: the tap shows the picture full screen.
+        <button
+          type="button"
+          aria-label={open}
+          onClick={(event) => setFull(event.currentTarget.querySelector("img")?.src ?? null)}
+          className={`${frame} w-full`}
         >
-          {/* Not next/image: the optimizer would fetch without the session cookie. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={image.src}
-            alt=""
-            onError={() => setFailed(true)}
-            className={`size-full ${signature ? "object-contain" : "object-cover"}`}
-          />
+          {picture}
+        </button>
+      ) : (
+        <a href={image.src} target="_blank" rel="noopener" aria-label={open} className={frame}>
+          {picture}
         </a>
       )}
-      <figcaption className="text-center text-muted">
-        {t(signature ? "signature" : "photo")}
-      </figcaption>
+      {full ? (
+        <PictureDialog
+          src={full}
+          alt={name}
+          title={name}
+          closeLabel={dialog("close")}
+          failedText={t("imageFailed")}
+          onClose={() => setFull(null)}
+        />
+      ) : null}
+      <figcaption className="text-center text-muted">{name}</figcaption>
     </figure>
   );
 }

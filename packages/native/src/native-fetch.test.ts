@@ -134,3 +134,45 @@ describe("LIV-01 A1b native fetch", () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe("APP-04 native fetch: files", () => {
+  const BYTES = [0x25, 0x50, 0x00, 0xff, 0x0d, 0x0a, 0x80];
+  // Android's Base64.DEFAULT breaks the lines.
+  const base64 = `${btoa(String.fromCharCode(...BYTES)).replace(/(.{4})/g, "$1\n")}`;
+  const file = () =>
+    new Request(`${ORIGIN}/v1/proofs/p1/image`, {
+      headers: { accept: "application/octet-stream" },
+    });
+  const bytesOf = async (response: Response) => [...new Uint8Array(await response.arrayBuffer())];
+
+  it("APP-04 asks for base64 and gives the exact bytes and the content type", async () => {
+    const s = setup({ data: base64, headers: { "Content-Type": "image/jpeg" } });
+    const response = await s.send(file());
+    expect(s.sent().responseType).toBe("arraybuffer");
+    expect(response.headers.get("content-type")).toBe("image/jpeg");
+    expect(await bytesOf(response)).toEqual(BYTES);
+  });
+
+  it("APP-04 leaves an error answer in JSON as it is", async () => {
+    const s = setup({
+      status: 404,
+      data: { error: { code: "NOT_FOUND" } },
+      headers: { "Content-Type": "application/json" },
+    });
+    const response = await s.send(file());
+    expect(await response.json()).toEqual({ error: { code: "NOT_FOUND" } });
+  });
+
+  it("APP-04 leaves a 404 with text as text", async () => {
+    // "test" is valid base64: decoding it would change it.
+    const s = setup({ status: 404, data: "test", headers: { "Content-Type": "text/plain" } });
+    expect(await (await s.send(file())).text()).toBe("test");
+  });
+
+  it("APP-04 does not decode or ask for base64 for another request", async () => {
+    const s = setup({ data: "test", headers: { "Content-Type": "text/plain" } });
+    const response = await s.send(new Request(`${ORIGIN}/v1/x`));
+    expect(s.sent().responseType).toBeUndefined();
+    expect(await response.text()).toBe("test");
+  });
+});

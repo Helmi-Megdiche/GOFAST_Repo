@@ -31,13 +31,23 @@ function isSignInAttempt(request: Request): boolean {
   return request.method === "POST" && new URL(request.url).pathname === "/v1/sessions";
 }
 
-export type ApiTransport = { baseUrl: string; fetch: (input: Request) => Promise<Response> };
+export type ApiTransport = {
+  baseUrl: string;
+  fetch: (input: Request) => Promise<Response>;
+  /** Android app: hands a file to the phone's viewer. Absent: the browser saves it. */
+  openFile?: (name: string, blob: Blob) => Promise<void>;
+};
 
 let transport: ApiTransport | null = null;
 
 /** The Android app (apps/client) sends natively to the API's origin, with its token. The website never calls this. Set it before the first client is made. */
 export function setApiTransport(next: ApiTransport | null): void {
   transport = next;
+}
+
+/** Null on the website. */
+export function apiTransport(): ApiTransport | null {
+  return transport;
 }
 
 /**
