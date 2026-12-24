@@ -192,6 +192,8 @@ native-speaker review before release (CLAUDE.md).
 | `apiEmail.orderConfirmation.text` | تم تسجيل طلبك.  رقم التتبع: {tracking_number}  سجّل الدخول لتنزيل وصل الطلب: {link}  GOFAST | Votre commande est enregistrée.  Numéro de suivi : {tracking_number}  Téléchargez votre bon de commande après connexion : {link}  GOFAST | [ ] |
 | `apiEmail.staffInvitation.subject` | GOFAST: فعّل حساب الفريق الخاص بك | GOFAST : activez votre compte équipe | [ ] |
 | `apiEmail.staffInvitation.text` | تم إنشاء حساب لك ضمن فريق GOFAST.  اختر كلمة المرور واربط تطبيق المصادقة: {link}  هذا الرابط صالح لمدة {hours} ساعة ويُستعمل مرة واحدة فقط.  GOFAST | Un compte équipe GOFAST a été créé pour vous.  Choisissez votre mot de passe et liez votre application d'authentification : {link}  Ce lien est valable {hours} heures et ne sert qu'une fois.  GOFAST | [ ] |
+| `apiEmail.test.subject` | GOFAST: رسالة اختبار | GOFAST : e-mail de test | [ ] |
+| `apiEmail.test.text` | هذه رسالة اختبار من GOFAST.  إذا وصلتك، فالإرسال يعمل.  GOFAST | Ceci est un e-mail de test de GOFAST.  Si vous le recevez, l'envoi fonctionne.  GOFAST | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
 | `apiErrors.AUTH_REQUIRED` | تسجيل الدخول مطلوب أو بيانات الدخول غير صحيحة. | Connexion requise ou identifiants incorrects. | [ ] |
 | `apiErrors.INTERNAL_ERROR` | خطأ داخلي. | Erreur interne. | [ ] |
@@ -637,6 +639,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
 | `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
 | `backoffice.alerts.kinds.driverUnavailable` | عدم توفر سائق | Indisponibilité d'un livreur | [ ] |
+| `backoffice.alerts.kinds.emailsHeld` | رسائل إلكترونية قيد الانتظار | E-mails en attente | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
 | `backoffice.alerts.kinds.noDriverFound` | لم يتم العثور على سائق | Aucun livreur trouvé | [ ] |
 | `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
@@ -4825,6 +4828,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
 | `backoffice.shell.alerts.kind.driverUnavailable` | سائق يُعلن أنه غير متاح | Un livreur signale une indisponibilité | [ ] |
+| `backoffice.shell.alerts.kind.emailsHeld` | رسائل إلكترونية في الانتظار: تم بلوغ الحد اليومي أو رُفض الإرسال | Des e-mails attendent : limite du jour atteinte ou envoi refusé | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |

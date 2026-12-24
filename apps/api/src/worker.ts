@@ -3,11 +3,13 @@ import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
 import { FakeWhatsappSender } from "./notices/whatsapp.ts";
-import { loadConfig, requireBackofficeUrl, requireVapid } from "./config.ts";
+import { loadConfig, requireBackofficeUrl, requireEmail, requireVapid } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import type { PublicUploadsFigure } from "./files/upload-watch.ts";
 import { serveHealth } from "./health-server.ts";
+import { BrevoEmailSender } from "./mail/brevo.ts";
+import { CappedEmailSender } from "./mail/capped.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
 import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
@@ -34,6 +36,11 @@ const files =
     : undefined;
 if (!files)
   new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
+// EM1: Brevo behind the daily limit, one instance for every kind of e-mail; else the fake sender.
+const email = requireEmail(config);
+const mailer = email
+  ? new CappedEmailSender(db, new BrevoEmailSender(email), { dailyLimit: email.dailyLimit })
+  : new FakeEmailSender();
 // FE-13: web push, when the three VAPID values are set.
 const vapid = requireVapid(config);
 // XA4 (PRO-07): the signed webhooks, when the key that opens their secrets is set.
@@ -48,7 +55,7 @@ const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
   // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
-  mailer: new FakeEmailSender(),
+  mailer,
   publicWebUrl: config.publicWebUrl,
   backofficeUrl: requireBackofficeUrl(config),
   redis,

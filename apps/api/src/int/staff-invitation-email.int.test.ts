@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
+import { MailHeldError } from "../mail/not-sent.ts";
 import type { Email } from "../mail/sender.ts";
 import { runStaffInvitationEmails, STAFF_INVITATION_TOPIC } from "../users/invitation-email.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
@@ -114,6 +115,49 @@ describe("ADM5 invitation e-mail retries", () => {
     expect(await pass(30)).toBe(1);
     expect(sent).toEqual([]);
     expect(await row(id)).toMatchObject({ payload: {} });
+  });
+
+  it("ADM5 EM1: a transaction a row: each is locked while sent, and recorded before the next leaves", async () => {
+    const ids = [await queue("one@fastgo.example"), await queue("two@fastgo.example", at(1)())];
+    const seenAtSecond: boolean[] = [];
+    let locked = -1;
+    let n = 0;
+    await runStaffInvitationEmails(
+      workerDb,
+      {
+        send: async () => {
+          if (n++ === 0) return;
+          seenAtSecond.push((await row(ids[0]!)).processed_at !== null);
+          const free = await testDb.superClient.query(
+            "select id from core.outbox where id = $1 for update skip locked",
+            [ids[1]],
+          );
+          locked = free.rowCount ?? -1;
+        },
+      },
+      ORIGIN,
+      at(5),
+    );
+    expect([seenAtSecond, locked]).toEqual([[true], 0]);
+  });
+
+  it("ADM5 EM1: a held e-mail counts no try, writes no line and stops the pass", async () => {
+    const ids = [await queue("h1@fastgo.example"), await queue("h2@fastgo.example", at(1)())];
+    const lines: string[] = [];
+    let tried = 0;
+    const held = {
+      send: async () => {
+        tried += 1;
+        throw new MailHeldError("held");
+      },
+    };
+    expect(
+      await runStaffInvitationEmails(workerDb, held, ORIGIN, at(5), (l) => lines.push(l)),
+    ).toBe(0);
+    expect([tried, lines]).toEqual([1, []]);
+    for (const id of ids) expect(await row(id)).toMatchObject({ attempts: 0, processed_at: null });
+    down = false;
+    expect(await pass(6)).toBe(2);
   });
 
   it("ADM5: waiting rows do not hold back a new one", async () => {

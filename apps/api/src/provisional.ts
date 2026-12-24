@@ -198,6 +198,18 @@ export const PROVISIONAL = {
    * counts once n tries have failed; after the last one the row is closed.
    */
   invitationTryAfterSeconds: [0, 30, 120, 600, 1800, 3600, 7200],
+  /** CMD-06, PROVISIONAL (team choice): when each try of an order's confirmation e-mail is due, as for an invitation. */
+  orderEmailTryAfterSeconds: [0, 30, 120, 600, 1800, 3600, 7200, 21600],
+  /**
+   * E-mail limit, PROVISIONAL (team choice). The part of the day's limit each kind may fill, as [numerator, denominator]: what is left is
+   * kept for the kinds above, so a sign-in code is the last to wait.
+   */
+  emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3] },
+  /**
+   * PROVISIONAL (team choice): how long no e-mail is tried after a failure (ms). `refusedMs` when the provider has no quota or refuses the
+   * account; else `firstMs`, doubling with each failure in a row, up to `maxMs`.
+   */
+  emailPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
   /**
    * GH-62 (BO-11, FE-05): the public driver application. Provisional, admin-editable: no figure in the cahier or in GOFAST's answers.
    * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP;

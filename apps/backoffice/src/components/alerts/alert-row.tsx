@@ -19,6 +19,7 @@ const FAMILY: Record<AlertFamily, { icon: IconName; tint: string }> = {
   order: { icon: "box", tint: "bg-orange-light text-orange-dark" },
   claim: { icon: "msg", tint: "bg-warning-light text-alert-warning" },
   vehicle: { icon: "shield", tint: "bg-warning-light text-alert-warning" },
+  system: { icon: "msg", tint: "bg-warning-light text-alert-warning" },
 };
 
 /** The name of each alert for its link and button: its sentence and time, ranked where two read alike (#342). */

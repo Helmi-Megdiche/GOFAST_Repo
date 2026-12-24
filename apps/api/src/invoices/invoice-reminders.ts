@@ -6,7 +6,7 @@ import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import type { SmsSender } from "../auth/sms.ts";
 import type { Db } from "../db/index.ts";
-import { NotSentError } from "../mail/not-sent.ts";
+import { MailHeldError, NotSentError } from "../mail/not-sent.ts";
 import type { Email, EmailSender } from "../mail/sender.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -49,11 +49,13 @@ export function reminderSms(about: ReminderAbout): string {
 }
 
 /** FIN-07: the e-mail, with a link to the merchant's statements. No fee, penalty or legal text (the cahier gives none). */
-export function reminderEmail(about: ReminderAbout & { webUrl: string }): Omit<Email, "to"> {
+export function reminderEmail(
+  about: ReminderAbout & { webUrl: string },
+): Pick<Email, "subject" | "text" | "lang"> {
   const l = localeOf(about.locale);
   const t = catalogs[l].apiEmail.invoiceReminder[about.overdue ? "overdue" : "dueToday"];
   const link = `${about.webUrl}/${l}/pro/releves`;
-  return { subject: fill(t.subject, about), text: fill(t.text, about, link) };
+  return { lang: l, subject: fill(t.subject, about), text: fill(t.text, about, link) };
 }
 
 /** From 09:00 (included) to 18:00 (excluded) in Tunis. */
@@ -86,7 +88,7 @@ const logger = new Logger("worker");
 /**
  * One pass of the invoice reminders (FIN-07, migration 0130, login `fastgo_worker`): queues the steps reached, then claims, sends and
  * records one message at a time. The claim is committed before the send: a crash after it never sends twice (at most once), and only a
- * `NotSentError` is tried again. Nothing of a
+ * `NotSentError` is tried again. A `MailHeldError` counts no try and ends the e-mails of the pass; the SMS still leave. Nothing of a
  * failure is logged but the row id (it could hold an address). Returns how many messages left.
  */
 export async function runInvoiceReminders(
@@ -107,13 +109,14 @@ export async function runInvoiceReminders(
     tx.execute(sql`select gestion.invoice_reminders_queue(${at}::timestamptz)`),
   );
   let sent = 0;
+  let emailsHeld = false;
   for (let n = 0; n < BATCH; n++) {
     if (stopping() || !sendingHour(now())) break;
     const row = await db.withWorker(
       async (tx) =>
         (
           await tx.execute(
-            sql`select * from gestion.invoice_reminder_claim(${at}::timestamptz, ${now().toISOString()}::timestamptz)`,
+            sql`select * from gestion.invoice_reminder_claim(${at}::timestamptz, ${now().toISOString()}::timestamptz, ${!emailsHeld})`,
           )
         ).rows[0] as Claimed | undefined,
     );
@@ -125,17 +128,26 @@ export async function runInvoiceReminders(
       dueOn: row.due_on,
       overdue: row.overdue,
     };
-    let outcome: "sent" | "refused" | "unknown" = "sent";
+    let outcome: "sent" | "refused" | "unknown" | "held" = "sent";
     try {
       if (row.channel === "sms") await deps.sms.send(row.address, reminderSms(about));
       else
         await deps.mailer.send({
           to: row.address,
+          kind: "notice",
+          ref: row.id,
           ...reminderEmail({ ...about, webUrl: deps.webUrl }),
         });
     } catch (error) {
-      outcome = error instanceof NotSentError ? "refused" : "unknown";
-      warn(JSON.stringify({ event: "worker_send_failed", job: "invoice_reminders", row: row.id }));
+      if (error instanceof MailHeldError) {
+        outcome = "held";
+        emailsHeld = true;
+      } else {
+        outcome = error instanceof NotSentError ? "refused" : "unknown";
+        warn(
+          JSON.stringify({ event: "worker_send_failed", job: "invoice_reminders", row: row.id }),
+        );
+      }
     }
     await db.withWorker((tx) =>
       tx.execute(

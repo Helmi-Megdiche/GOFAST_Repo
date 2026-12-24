@@ -2182,6 +2182,10 @@
     "emailCode": {
       "subject": "GOFAST: your confirmation code",
       "text": "Your code is {code}. It is valid for {minutes} minutes.\n\nEnter it on the GOFAST website to confirm this e-mail address.\n\nIf you did not ask for this, ignore this message.\n\nGOFAST"
+    },
+    "test": {
+      "subject": "GOFAST: test e-mail",
+      "text": "This is a test e-mail from GOFAST.\n\nIf you receive it, sending works.\n\nGOFAST"
     }
   },
   "backoffice": {
@@ -2311,7 +2315,8 @@
           "noDriverFound": "Order <n></n>: no driver found",
           "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue",
           "vehiclePaperEnding": "A vehicle paper is ending",
-          "driverUnavailable": "A driver reports being unavailable"
+          "driverUnavailable": "A driver reports being unavailable",
+          "emailsHeld": "E-mails are waiting: daily limit reached or sending refused"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -6913,7 +6918,8 @@
         "noDriverFound": "No driver found",
         "claimAnswerLate": "Reply overdue",
         "vehiclePaperEnding": "Vehicle paper ending",
-        "driverUnavailable": "Driver unavailable"
+        "driverUnavailable": "Driver unavailable",
+        "emailsHeld": "E-mails waiting"
       }
     },
     "documents": {

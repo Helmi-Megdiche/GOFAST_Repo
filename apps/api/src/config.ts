@@ -47,8 +47,21 @@ const Env = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
-  /** CLX1: only `fake` exists for now (it sends nothing); the e-mail provider is not chosen yet. */
-  EMAIL_PROVIDER: z.enum(["fake"]).default("fake"),
+  /** EM1: `fake` sends nothing (refused in production); `brevo` sends through Brevo's API. The next four are the worker's (`requireEmail`). */
+  EMAIL_PROVIDER: z.enum(["fake", "brevo"]).default("fake"),
+  /** A header value: printable ASCII only, so that a bad paste stops the start and never the sends. */
+  BREVO_API_KEY: z
+    .string()
+    .regex(/^[!-~]+$/, "no space, line break or control character")
+    .optional(),
+  EMAIL_FROM_ADDRESS: z.email().optional(),
+  EMAIL_FROM_NAME: z
+    .string()
+    .max(70)
+    .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "no line break")
+    .default("GOFAST"),
+  /** The provider's limit of e-mails a day (300 on Brevo's free plan). */
+  EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).default(300),
   /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
   WHATSAPP_PROVIDER: z.enum(["off", "fake"]).default("off"),
   /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
@@ -110,7 +123,9 @@ export type Config = {
   smsProvider: "fake";
   /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
   whatsappProvider: "off" | "fake";
-  emailProvider: "fake";
+  emailProvider: "fake" | "brevo";
+  /** EM1: `requireEmail` gives the worker the complete set. */
+  email: { apiKey?: string; fromAddress?: string; fromName: string; dailyLimit: number };
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
   /** #139: the worker's (a longer statement limit). */
@@ -312,6 +327,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     smsProvider: e.SMS_PROVIDER,
     whatsappProvider: e.WHATSAPP_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
+    email: {
+      apiKey: e.BREVO_API_KEY,
+      fromAddress: e.EMAIL_FROM_ADDRESS,
+      fromName: e.EMAIL_FROM_NAME,
+      dailyLimit: e.EMAIL_DAILY_LIMIT,
+    },
     ttn: {
       mode: e.TTN_MODE,
       sendFrom: e.TTN_SEND_FROM ? new Date(e.TTN_SEND_FROM) : undefined,
@@ -385,6 +406,19 @@ export function requireBackofficeUrl(config: Config): string | undefined {
   if (config.nodeEnv === "production" && !config.publicBackofficeUrl?.startsWith("https://"))
     throw new Error("Invalid environment: PUBLIC_BACKOFFICE_URL must be https in production");
   return config.publicBackofficeUrl;
+}
+
+/** EM1: the worker's Brevo set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */
+export function requireEmail(
+  config: Config,
+): { apiKey: string; from: { email: string; name: string }; dailyLimit: number } | undefined {
+  if (config.emailProvider !== "brevo") return undefined;
+  const { apiKey, fromAddress, fromName, dailyLimit } = config.email;
+  const missing = [!apiKey && "BREVO_API_KEY", !fromAddress && "EMAIL_FROM_ADDRESS"].filter(
+    Boolean,
+  );
+  if (!apiKey || !fromAddress) throw new Error(`Missing environment: ${missing.join(", ")}`);
+  return { apiKey, from: { email: fromAddress, name: fromName }, dailyLimit };
 }
 
 /** FE-13: the worker's VAPID set, undefined when push is off. Part of it set is a start-up error (nothing would be sent). */

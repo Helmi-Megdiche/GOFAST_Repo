@@ -228,6 +228,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # FE-13: web push, the public key only (the browser gets it). Empty: push is off and its route answers 503.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      # EM1: `fake` (empty, the default) or `brevo`. The worker sends: it alone gets the key and the sender's address.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       # CMD-02: http://search:2322 with the `search` profile. Empty: no address suggestions. No depends_on on purpose.
       ADDRESS_SEARCH_URL: ${ADDRESS_SEARCH_URL:-}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.
@@ -267,6 +269,7 @@ services:
       DATABASE_URL: postgres://fastgo_app:${FASTGO_APP_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
     command: ["node", "dist/ws.js"]
     healthcheck:
       test:
@@ -304,6 +307,12 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # XA4 (PRO-07): opens the webhooks' signing secrets (the api's value). Empty: no webhook is sent.
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
+      # EM1: the e-mails. With `brevo` the worker does not start without the key and the address. Empty name: GOFAST; empty limit: 300 a day.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
+      EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-}
       # Same origin as the api's: the worker sends the tracking SMS (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
       # ADM5: the link of a staff invitation (the back-office origin, no trailing slash). No default: empty, the invitations wait, and with

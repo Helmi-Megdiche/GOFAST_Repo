@@ -2182,6 +2182,10 @@
     "emailCode": {
       "subject": "GOFAST: رمز التأكيد الخاص بك",
       "text": "رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.\n\nأدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.\n\nGOFAST"
+    },
+    "test": {
+      "subject": "GOFAST: رسالة اختبار",
+      "text": "هذه رسالة اختبار من GOFAST.\n\nإذا وصلتك، فالإرسال يعمل.\n\nGOFAST"
     }
   },
   "backoffice": {
@@ -2311,7 +2315,8 @@
           "noDriverFound": "الطلب <n></n>: لم يتم العثور على سائق",
           "claimAnswerLate": "الشكوى <n></n>: تم تجاوز مهلة الرد على العميل",
           "vehiclePaperEnding": "إحدى وثائق مركبة على وشك الانتهاء",
-          "driverUnavailable": "سائق يُعلن أنه غير متاح"
+          "driverUnavailable": "سائق يُعلن أنه غير متاح",
+          "emailsHeld": "رسائل إلكترونية في الانتظار: تم بلوغ الحد اليومي أو رُفض الإرسال"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -6913,7 +6918,8 @@
         "noDriverFound": "لم يتم العثور على سائق",
         "claimAnswerLate": "رد متأخر",
         "vehiclePaperEnding": "وثيقة مركبة على وشك الانتهاء",
-        "driverUnavailable": "عدم توفر سائق"
+        "driverUnavailable": "عدم توفر سائق",
+        "emailsHeld": "رسائل إلكترونية قيد الانتظار"
       }
     },
     "documents": {
