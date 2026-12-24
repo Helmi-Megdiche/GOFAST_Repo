@@ -1,0 +1,28 @@
+delete:
+  operationId: deletePartnerWebhook
+  summary: Delete a webhook with an API key
+  description: >-
+    XA4 (PRO-07, EX13). Nothing more is sent to it, not even what was waiting, and its
+    secret is erased. Only a member whose team role is `admin`; a `user` gets 403 ACCESS_DENIED. Another company's webhook, or one already
+    deleted, is a 404 like an unknown id. So is a
+    live webhook with a `test` key, or a test one with a `live` key. The role is the one of the person who created the key.
+    The cahier's table names DELETE on `/v1/partner/webhooks`; the id in the path is the addition.
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  responses:
+    "204": { description: Deleted. }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

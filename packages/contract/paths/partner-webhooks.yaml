@@ -1,0 +1,58 @@
+get:
+  operationId: listPartnerWebhooks
+  summary: List the webhooks with an API key
+  description: >-
+    XA4 (PRO-07, EX13). The webhooks of the environment of the key: a `live` key lists the live ones, a `test` key the test ones, newest first.
+    Same key, limits and refusals as `createPartnerOrder`.
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: cahier
+  responses:
+    "200":
+      description: The webhooks.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/webhook.yaml#/Webhook" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createPartnerWebhook
+  summary: Add a webhook with an API key
+  description: >-
+    XA4 (PRO-07, EX13). The webhook takes the environment of the key. The person who created the key must be an `admin` of the company today;
+    else 403 ACCESS_DENIED. The address is `https://` with a domain name and no port, user name or fragment;
+    an IP address or a name of a private network is 422 RULE_REFUSED on `url` with the reason `urlNotAllowed`, and the server checks the
+    addresses the name leads to again at each send. 422 on `url` `alreadyExists` (the same address in the same environment) and `tooManyWebhooks`
+    (5 per company, live and test together; PROVISIONAL, cahier silent). The answer is the only time the signing secret is shown (`secret`,
+    `Cache-Control: no-store`). 503 PROVIDER_UNAVAILABLE while the server has no key to seal the secrets.
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: cahier
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/webhook.yaml#/PartnerWebhookInput" }
+  responses:
+    "201":
+      description: The webhook, with its signing secret shown once.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/webhook.yaml#/WebhookCreated" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

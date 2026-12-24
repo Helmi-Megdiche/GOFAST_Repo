@@ -1,0 +1,94 @@
+WebhookUrl:
+  type: string
+  minLength: 1
+  maxLength: 500
+  pattern: "^https://"
+  description: Where the events are sent, for example `https://boutique.example/gofast`.
+WebhookEventType:
+  type: string
+  enum: [order.status_changed]
+  description: >-
+    XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). PROVISIONAL: the only
+    event, named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
+WebhookDelivery:
+  type: object
+  description: The last send, whatever the event.
+  required: [at, ok, status]
+  additionalProperties: false
+  properties:
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+    ok: { type: boolean, description: True when the address answered with a 2xx status. }
+    status:
+      type: [integer, "null"]
+      description: The HTTP status of the answer. Null when there was none (no connection, too slow, an address that is not allowed).
+Webhook:
+  type: object
+  description: XA4 (PRO-07, screen P08). A webhook as the merchant reads it. Never its signing secret.
+  required: [id, mode, url, events, created_at, last_delivery]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    mode:
+      description: "`live` is told about the real orders, `test` about the test orders only."
+      $ref: "partner.yaml#/ApiKeyMode"
+    url: { $ref: "#/WebhookUrl" }
+    events:
+      type: array
+      items: { $ref: "#/WebhookEventType" }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+    last_delivery:
+      description: Null when nothing was sent yet.
+      oneOf: [{ $ref: "#/WebhookDelivery" }, { type: "null" }]
+WebhookInput:
+  type: object
+  required: [url, mode]
+  additionalProperties: false
+  properties:
+    url: { $ref: "#/WebhookUrl" }
+    mode: { $ref: "partner.yaml#/ApiKeyMode" }
+PartnerWebhookInput:
+  type: object
+  required: [url]
+  additionalProperties: false
+  properties:
+    url: { $ref: "#/WebhookUrl" }
+WebhookCreated:
+  type: object
+  required: [webhook, secret]
+  additionalProperties: false
+  properties:
+    webhook: { $ref: "#/Webhook" }
+    secret:
+      type: string
+      pattern: "^whsec_[A-Za-z0-9+/]{43}=$"
+      description: >-
+        The signing secret, shown in this answer only: `whsec_` then 32 random bytes in base64. The server keeps it sealed and never shows it again.
+WebhookEvent:
+  type: object
+  description: >-
+    XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at
+    every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the
+    HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body,
+    refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success;
+    no redirect is followed. Otherwise the event is sent again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped
+    (PROVISIONAL, cahier silent). The events of one order arrive in order: the next one waits until the one before it is received or dropped.
+  required: [type, timestamp, data]
+  additionalProperties: false
+  properties:
+    type: { $ref: "#/WebhookEventType" }
+    timestamp:
+      description: When the status changed.
+      $ref: "common.yaml#/UtcTimestamp"
+    data:
+      type: object
+      description: No name, phone or address. `getPartnerOrder` gives the order.
+      required: [order_id, tracking_number, status, previous_status, test]
+      additionalProperties: false
+      properties:
+        order_id: { $ref: "common.yaml#/ResourceId" }
+        tracking_number: { type: string }
+        status: { $ref: "common.yaml#/OrderStatus" }
+        previous_status:
+          description: Null for a new order.
+          oneOf: [{ $ref: "common.yaml#/OrderStatus" }, { type: "null" }]
+        test: { type: boolean }
