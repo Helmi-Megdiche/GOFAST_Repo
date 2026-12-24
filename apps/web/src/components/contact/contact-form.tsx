@@ -1,20 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Card, Field, FileAttach, Input, Ltr, Select, Textarea } from "@fastgo/ui";
-import { Confirmation } from "@/components/confirmation";
-import { createContactKey } from "@/lib/contact-key";
+import { Alert, Button, Card, Field, FileAttach, Input, Select, Textarea } from "@fastgo/ui";
 import { contactTypeFromQuery } from "@/lib/contact-type";
-import { contactPort } from "@/lib/data";
-import type { ContactField, ContactResult } from "@/lib/data/ports";
+import type { ContactField } from "@/lib/data/ports";
 import { ParamFromUrl } from "@/components/param-from-url";
 import { contactFormSchema, type ContactFormValues } from "@/lib/forms/schemas";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
-import { CaptchaAltcha } from "./captcha-altcha";
-import { CaptchaMock } from "./captcha-mock";
+import { Captcha } from "./captcha";
+import { RequestSent } from "./request-sent";
+import { useContactSubmission } from "./use-contact-submission";
 
 /** The form state's field of a refusal; `type` is a select that cannot be wrong, so it has no place of its own. */
 const FORM_FIELD: Record<ContactField, keyof ContactFormValues | null> = {
@@ -35,14 +33,7 @@ const FORM_FIELD: Record<ContactField, keyof ContactFormValues | null> = {
  */
 export function ContactForm() {
   const t = useTranslations("contact");
-  const serverErrors = useTranslations("forms.serverErrors");
-  const errorText = useTranslations("contact.errors");
-  const [port] = useState(() => contactPort());
-  // One Idempotency-Key per attempt: kept for a retry (a cut, a refusal), dropped once the ticket is open.
-  const [attempt] = useState(() => createContactKey());
   const message = useErrorMessage();
-  const [ticketId, setTicketId] = useState<string | null>(null);
-  const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
@@ -68,82 +59,43 @@ export function ContactForm() {
     },
   });
 
-  /** The text of an answer that is not a ticket. Null when the answer shows on the fields only. */
-  const refusal = (result: Exclude<ContactResult, { status: "created" }>): string | null => {
-    switch (result.status) {
-      case "invalid": {
-        let focus = true;
-        for (const [field, code] of Object.entries(result.fields) as [ContactField, string][]) {
-          const name = FORM_FIELD[field];
-          if (!name) continue;
-          setError(name, { message: code }, { shouldFocus: focus });
-          focus = false;
-        }
-        return result.other ? errorText("invalid") : null;
+  const { port, ticketId, serverError, send, startOver } = useContactSubmission({
+    onInvalid: (fields) => {
+      let focus = true;
+      for (const [field, code] of fields) {
+        const name = FORM_FIELD[field];
+        if (!name) continue;
+        setError(name, { message: code }, { shouldFocus: focus });
+        focus = false;
       }
-      case "captchaFailed":
-        // The answer is spent: the form drops it and the widget asks for a new challenge.
-        setValue("captchaToken", "");
-        return serverErrors("captchaFailed");
-      case "wait": {
-        const seconds = result.retryAfterSeconds;
-        return seconds === null
-          ? errorText("waitSoon")
-          : errorText("wait", { minutes: Math.max(1, Math.ceil(seconds / 60)) });
-      }
-      case "keyReused":
-        attempt.forget();
-        return errorText("keyReused");
-      case "unavailable":
-        return errorText("unavailable");
-    }
-  };
-
-  const onSubmit = handleSubmit(async (values) => {
-    setServerError(null);
-    const result = await port.submit(
-      {
-        type: values.type,
-        name: values.name,
-        phone: values.phone,
-        email: values.email,
-        trackingCode: values.trackingCode,
-        message: values.message,
-        attachment: values.attachment,
-        captcha: values.captchaToken,
-      },
-      attempt.current(),
-    );
-    if (result.status === "created") {
-      attempt.forget();
-      setTicketId(result.ticketId);
-      return;
-    }
-    setServerError(refusal(result));
+    },
+    onCaptchaFailed: () => setValue("captchaToken", ""),
   });
+
+  const onSubmit = handleSubmit((values) =>
+    send({
+      type: values.type,
+      name: values.name,
+      phone: values.phone,
+      email: values.email,
+      trackingCode: values.trackingCode,
+      message: values.message,
+      attachment: values.attachment,
+      captcha: values.captchaToken,
+    }),
+  );
 
   if (ticketId) {
     return (
-      <Confirmation className="md:basis-[460px]">
-        <Card className="flex flex-col items-start gap-4">
-          <Alert tone="success" className="w-full">
-            <b>{t("success.title")}</b>
-            <br />
-            {t("success.ticket")} <Ltr mono>{ticketId}</Ltr>
-            <br />
-            {port.kind === "api" ? t("success.textApi") : t("success.text")}
-          </Alert>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              reset();
-              setTicketId(null);
-            }}
-          >
-            {t("success.again")}
-          </Button>
-        </Card>
-      </Confirmation>
+      <RequestSent
+        ticketId={ticketId}
+        kind={port.kind}
+        className="md:basis-[460px]"
+        onAgain={() => {
+          reset();
+          startOver();
+        }}
+      />
     );
   }
 
@@ -221,21 +173,17 @@ export function ContactForm() {
       <Controller
         control={control}
         name="captchaToken"
-        render={({ field, fieldState }) => {
-          const captchaProps = {
-            token: field.value,
-            onToken: (token: string) => {
+        render={({ field, fieldState }) => (
+          <Captcha
+            kind={port.kind}
+            token={field.value}
+            onToken={(token) => {
               field.onChange(token);
               if (token) void trigger("captchaToken");
-            },
-            error: message(fieldState.error?.message),
-          };
-          return port.kind === "api" ? (
-            <CaptchaAltcha {...captchaProps} />
-          ) : (
-            <CaptchaMock {...captchaProps} />
-          );
-        }}
+            }}
+            error={message(fieldState.error?.message)}
+          />
+        )}
       />
       {serverError ? <Alert tone="error">{serverError}</Alert> : null}
       <Button type="submit" fullWidth aria-disabled={isSubmitting || undefined}>

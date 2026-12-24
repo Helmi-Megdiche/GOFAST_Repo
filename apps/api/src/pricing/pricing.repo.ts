@@ -6,6 +6,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type {
   AnnouncedFees,
+  OutlineRow,
   PriceList,
   PriceRow,
   PricingStore,
@@ -41,6 +42,21 @@ export class PricingRepo implements PricingStore<Tx> {
            where active and governorate is not null order by governorate, name`,
     );
     return (r.rows as Raw[]).map(zoneRow);
+  }
+
+  /** FE-10: the rows of `zones`, each with its outline, simplified by about 50 m and rounded to 4 decimals as for the staff map (0081). */
+  async outlines(tx: Tx): Promise<OutlineRow[]> {
+    const r = await tx.execute(
+      sql`select id, name, name_ar, name_en, governorate,
+                 public.ST_AsGeoJSON(public.ST_Multi(public.ST_SimplifyPreserveTopology(area::public.geometry, 0.0005)), 4)::jsonb
+                   -> 'coordinates' as outline
+            from core.zones
+           where active and governorate is not null order by governorate, name`,
+    );
+    return (r.rows as Raw[]).map((z) => ({
+      ...zoneRow(z),
+      outline: (z.outline as OutlineRow["outline"]) ?? null,
+    }));
   }
 
   /** R201: `core.zone_at` (ST_Covers, active zones, one zone on a shared border). x = longitude. */

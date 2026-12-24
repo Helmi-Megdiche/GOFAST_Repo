@@ -109,6 +109,66 @@ describe("GET /v1/services", () => {
   });
 });
 
+describe("GET /v1/zone-outlines", () => {
+  type Item = {
+    id: string;
+    name: string;
+    governorate: string;
+    outline: number[][][][] | null;
+  };
+
+  it("FE-10 R201: the zones of the catalog with their outlines, no session, no inactive zone, the contract's keys only", async () => {
+    const catalog = (await app.inject({ method: "GET", url: "/v1/services" })).json();
+    const res = await app.inject({ method: "GET", url: "/v1/zone-outlines" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(Object.keys(body)).toEqual(["items"]);
+    const items = body.items as Item[];
+    expect(items.map((z) => z.id)).toEqual(catalog.zones.map((z: { id: string }) => z.id));
+    expect(items.map((z) => z.id)).not.toContain(ZONES.paused);
+    for (const item of items) {
+      expect(Object.keys(item).sort()).toEqual([
+        "governorate",
+        "governorate_ar",
+        "governorate_en",
+        "id",
+        "name",
+        "name_ar",
+        "name_en",
+        "outline",
+      ]);
+      const zone = catalog.zones.find((z: { id: string }) => z.id === item.id);
+      expect(item).toEqual({ ...zone, outline: item.outline });
+      // A closed MultiPolygon, longitude then latitude, in Grand Tunis (the synthetic squares are at 10..10.4, 36..36.1).
+      expect(item.outline!.length).toBeGreaterThan(0);
+      for (const ring of item.outline!.flat()) {
+        expect(ring.length).toBeGreaterThanOrEqual(4);
+        expect(ring[0]).toEqual(ring[ring.length - 1]);
+        for (const [x, y] of ring) {
+          expect(x).toBeGreaterThan(9.5);
+          expect(x).toBeLessThan(10.6);
+          expect(y).toBeGreaterThanOrEqual(36);
+          expect(y).toBeLessThanOrEqual(37.3);
+        }
+      }
+    }
+  });
+
+  it("FE-10: a zone with no outline is served with null", async () => {
+    const id = randomUUID();
+    await q(
+      `insert into core.zones (id, name, name_ar, name_en, governorate, active) values ($1, 'Delta', 'دلتا', 'Delta', 'Tunis', true)`,
+      [id],
+    );
+    try {
+      const res = await app.inject({ method: "GET", url: "/v1/zone-outlines" });
+      expect(res.json().items.find((z: Item) => z.id === id).outline).toBeNull();
+    } finally {
+      await q("delete from core.zones where id = $1", [id]);
+    }
+  });
+});
+
 describe("GET /v1/services?customer_id=", () => {
   it("R206 BO-04: a visitor gets 400 staffOnly, and a malformed id 400", async () => {
     const res = await app.inject({

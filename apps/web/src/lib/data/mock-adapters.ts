@@ -135,6 +135,8 @@ export function createMockPricing(): PricingPort {
       return null;
     },
     forgetCatalog() {},
+    // No map on the mock (FE-10 is shown on the API only).
+    loadOutlines: async () => null,
     checkZone: (address) => (address.pin ? checkPoint(address.pin) : checkZone(address.text)),
     async quote(ask, at) {
       const result = await getQuote(ask.input, ask.departure.zone, ask.arrival.zone, at);

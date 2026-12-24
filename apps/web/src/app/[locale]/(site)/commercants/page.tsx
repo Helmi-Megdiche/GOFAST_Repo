@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Button, Card, Container, Icon, KeyValue, Section, type IconName } from "@fastgo/ui";
+import { QuoteRequestForm } from "@/components/merchants/quote-request-form";
 import { Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { MERCHANT_EXAMPLE } from "@/lib/data/fixtures/home-example";
@@ -20,7 +21,7 @@ const BENEFITS: {
   { key: "connect", icon: "code" },
 ];
 
-/** Merchant offer. Reference: W03-Commercants. The quote form is replaced by a link to /contact?type=devis. */
+/** Merchant offer. Reference: W03-Commercants. */
 export default async function MerchantsPage({ params }: PageParams) {
   await resolveLocale(params);
   const t = await getTranslations("merchants");
@@ -91,12 +92,14 @@ export default async function MerchantsPage({ params }: PageParams) {
       </Section>
 
       <Section tone="tint" id="devis">
-        <Container className="flex flex-col items-start gap-4">
-          <h2 className="text-d2">{t("talk.title")}</h2>
-          <p className="text-lead">{t("talk.text")}</p>
-          <Button as={Link} href="/contact?type=devis" size="lg">
-            {t("talk.cta")}
-          </Button>
+        <Container className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between md:gap-12">
+          <div className="flex min-w-0 flex-col gap-4">
+            <h2 className="text-d2">{t("talk.title")}</h2>
+            <p className="text-lead">{t("talk.text")}</p>
+          </div>
+          <div className="w-full md:w-[360px] md:shrink-0">
+            <QuoteRequestForm />
+          </div>
         </Container>
       </Section>
     </>

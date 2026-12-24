@@ -1185,3 +1185,17 @@ for (const locale of ["fr", "ar"] as const) {
     });
   }
 }
+
+test("FE-10 W14: a 429 on the quotes says too many attempts, and a retry prices", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  const limited = refused(429, "TOO_MANY_ATTEMPTS");
+  api.plan("POST /v1/quotes", limited, limited, limited);
+  await toService(page);
+  await expect(main(page).getByText("Trop de tentatives, réessayez plus tard.")).toBeVisible();
+  await expect(main(page).getByText("Le prix ne peut pas être calculé")).toHaveCount(0);
+  api.plan("POST /v1/quotes");
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(radio(page, /Standard/)).toBeEnabled();
+});

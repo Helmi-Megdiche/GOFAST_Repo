@@ -426,6 +426,7 @@ const IMPLEMENTED = [
   "getHealth",
   "getStaging",
   "createZoneCheck",
+  "listZoneOutlines",
   "getQuote",
   "getTracking",
   "getRecipientLink",

@@ -331,6 +331,15 @@
    "state": "done",
    "name": "Audience measurement after consent",
    "note": "Matomo not deployed yet"
+  },
+  "FE-10": {
+   "state": "done",
+   "name": "Price simulator and map of the zones",
+   "note": "No street background until #163"
+  },
+  "FE-11": {
+   "state": "done",
+   "name": "Merchants page with a quote request"
   }
  },
  "groups": [
@@ -1198,6 +1207,13 @@
    "prs": [519]
   },
   {
+   "id": "XA5",
+   "group": "borest",
+   "title": "Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set",
+   "state": "done",
+   "prs": [522, 525, 526, 529, 532]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
@@ -1303,11 +1319,11 @@
    "prs": [520, 524]
   },
   {
-   "id": "XA5",
+   "id": "XC1",
    "group": "borest",
-   "title": "Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set",
+   "title": "Price simulator, map of the served zones, quote request form for merchants",
    "state": "done",
-   "prs": [522, 525, 526, 529, 532]
+   "prs": [527, 531]
   },
   {
    "id": "RC10",

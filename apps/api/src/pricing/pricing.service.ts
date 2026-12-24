@@ -50,6 +50,7 @@ export type AppliedSurchargeOut = Schemas["AppliedSurcharge"];
 export type CatalogOut = Schemas["ServiceCatalog"];
 export type ZoneCheckRequest = Schemas["ZoneCheckRequest"];
 export type ZoneCheckOut = Schemas["ZoneCheck"];
+export type ZoneOutlinesOut = Schemas["ZoneOutlines"];
 type LineOut = QuoteOut["lines"][number];
 
 // The four governorates of the zones (migration 0008 CHECK), named as packages/i18n names them (order.address.governorates, approved in #165).
@@ -84,6 +85,17 @@ export type ZoneRow = {
   nameEn: string;
   governorate: string | null;
 };
+/** FE-10: a zone with its shape for the public map (MultiPolygon coordinates, simplified for display); null: none drawn yet. */
+export type OutlineRow = ZoneRow & { outline: Schemas["ZoneOutline"]["outline"] };
+/** A zone as the public answers name it. */
+const zoneOut = (z: ZoneRow) => ({
+  id: z.id,
+  name: z.name,
+  name_ar: z.nameAr,
+  name_en: z.nameEn,
+  governorate: z.governorate ?? "",
+  ...governorateNames(z.governorate),
+});
 /** Who the price is for (R206): a company, read under this actor. Null or absent: a guest or an individual, on the general grid. */
 export type Buyer = { actor: Actor; company: string } | null;
 /** A signed-in merchant buys for their company (`accountId`); everyone else for nobody. */
@@ -188,6 +200,8 @@ export interface PricingStore<Tx = never> {
   /** With an actor when a company's grid may be read: `core.price_grid_at` checks it. */
   run<T>(fn: (tx: Tx) => Promise<T>, actor?: Actor): Promise<T>;
   zones(tx: Tx): Promise<ZoneRow[]>;
+  /** The zones of `zones`, in its order, with their outlines. */
+  outlines(tx: Tx): Promise<OutlineRow[]>;
   zoneAt(tx: Tx, pin: { x: number; y: number }): Promise<ZoneRow | null>;
   activeZone(tx: Tx, id: string): Promise<ZoneRow | null>;
   settingsRow(tx: Tx): Promise<Settings>;
@@ -359,16 +373,19 @@ export class PricingService {
           { code: "return", fee_millimes: settings.returnFeeMillimes },
           { code: "failedPickup", fee_millimes: settings.travelFeeMillimes },
         ],
-        zones: zones.map((z) => ({
-          id: z.id,
-          name: z.name,
-          name_ar: z.nameAr,
-          name_en: z.nameEn,
-          governorate: z.governorate ?? "",
-          ...governorateNames(z.governorate),
-        })),
+        zones: zones.map(zoneOut),
       };
     }, buyer?.actor);
+  }
+
+  // ---- GET /v1/zone-outlines -----------------------------------------------------------------
+
+  /** FE-10: the zones of the catalog with their shapes. For display only: a zone check decides whether an address is served (R201). */
+  async listZoneOutlines(ctx: Ctx): Promise<ZoneOutlinesOut> {
+    await this.limit("zone-outlines-ip", ctx);
+    return this.d.store.run(async (tx) => ({
+      items: (await this.d.store.outlines(tx)).map((z) => ({ ...zoneOut(z), outline: z.outline })),
+    }));
   }
 
   // ---- POST /v1/zone-checks ------------------------------------------------------------------
