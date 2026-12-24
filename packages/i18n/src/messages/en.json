@@ -2279,7 +2279,8 @@
           "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation",
           "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery",
           "weightPriceWaiting": "Order <n></n>: the merchant has not accepted the price after weighing, the delivery is waiting",
-          "noDriverFound": "Order <n></n>: no driver found"
+          "noDriverFound": "Order <n></n>: no driver found",
+          "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -2290,7 +2291,9 @@
         "openCash": "See the cash desks",
         "openCashFor": "See the cash desks: {text}",
         "openInvoices": "See the invoices",
-        "openInvoicesFor": "See the invoices: {text}"
+        "openInvoicesFor": "See the invoices: {text}",
+        "openClaim": "Open the claim",
+        "openClaimFor": "Open the claim: {text}"
       },
       "bell": {
         "label": "{count, plural, one {Alerts, # to handle} other {Alerts, # to handle}}",
@@ -6438,7 +6441,8 @@
         "attemptsExhausted": "Last attempt failed",
         "agentValidationRequested": "Validation requested",
         "weightPriceWaiting": "Price after weighing",
-        "noDriverFound": "No driver found"
+        "noDriverFound": "No driver found",
+        "claimAnswerLate": "Reply overdue"
       }
     },
     "documents": {

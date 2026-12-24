@@ -2279,7 +2279,8 @@
           "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation",
           "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise",
           "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
-          "noDriverFound": "Commande <n></n> : aucun livreur trouvé"
+          "noDriverFound": "Commande <n></n> : aucun livreur trouvé",
+          "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -2290,7 +2291,9 @@
         "openCash": "Voir les caisses",
         "openCashFor": "Voir les caisses : {text}",
         "openInvoices": "Voir les factures",
-        "openInvoicesFor": "Voir les factures : {text}"
+        "openInvoicesFor": "Voir les factures : {text}",
+        "openClaim": "Voir la réclamation",
+        "openClaimFor": "Voir la réclamation : {text}"
       },
       "bell": {
         "label": "{count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}}",
@@ -6438,7 +6441,8 @@
         "attemptsExhausted": "Dernier essai échoué",
         "agentValidationRequested": "Validation demandée",
         "weightPriceWaiting": "Prix après pesée",
-        "noDriverFound": "Aucun livreur trouvé"
+        "noDriverFound": "Aucun livreur trouvé",
+        "claimAnswerLate": "Réponse en retard"
       }
     },
     "documents": {

@@ -527,6 +527,7 @@ describe("definer functions", () => {
       "request_agent_validation", // RA2 (0111): the driver asks
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "run_claim_answer_alerts", // BO-16 R804 (0137): the worker only
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
@@ -1076,6 +1077,7 @@ describe("definer functions", () => {
         "live_alert_update_enqueue",
         "run_staff_alerts",
         "run_weight_price_alerts",
+        "run_claim_answer_alerts", // BO-16 (0137)
         // GES-02 (0133): the documents library, all called by the app
         "create_document",
         "document_links",
@@ -1156,6 +1158,7 @@ describe("definer functions", () => {
           "live_alert_update_enqueue", // RA7: the trigger function, nobody calls it
           "run_staff_alerts", // RA7: the worker only
           "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
+          "run_claim_answer_alerts", // BO-16 R804 (0137): the worker only
         ].includes(f.proname),
         ro: false,
         worker:
@@ -1175,6 +1178,7 @@ describe("definer functions", () => {
           f.proname === "run_confirmation_alerts" || // BOR4
           f.proname === "run_staff_alerts" || // RA7
           f.proname === "run_weight_price_alerts" || // BO-01 R208 (0129)
+          f.proname === "run_claim_answer_alerts" || // BO-16 R804 (0137)
           f.proname === "recipient_return_candidates" || // GH-38 SUI-04
           f.proname === "recipient_return_parcel" ||
           f.proname === "recipient_retry_left" ||
