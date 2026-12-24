@@ -43,7 +43,7 @@
   "FE-13": {
    "state": "partial",
    "name": "Installable web app (PWA)",
-   "note": "Invoices in the installed app and Web Push (#177) not done"
+   "note": "Invoices in the installed app not done; notifications built (#177), still to try on a real iPhone over HTTPS"
   },
   "CMD-01": {
    "state": "done",
@@ -1207,6 +1207,13 @@
    "prs": [519]
   },
   {
+   "id": "XA5",
+   "group": "borest",
+   "title": "Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set",
+   "state": "done",
+   "prs": [522, 525, 526, 529, 532]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
@@ -1373,9 +1380,11 @@
    "id": "CLX6",
    "group": "clientextras",
    "title": "Notifications in the installed app",
-   "state": "blocked",
-   "prs": [],
-   "note": "Launch or later: waits on a decision (#177)"
+   "state": "done",
+   "prs": [
+    530
+   ],
+   "note": "Off until the server has its keys; a real iPhone and Android phone still to try over HTTPS"
   },
   {
    "id": "CLX7",

@@ -15,13 +15,7 @@ export function RoundStops({ round }: { round: Round }) {
       {round.stops.map((stop, index) => (
         <TimelineItem
           key={`${stop.order_id}:${stop.leg}`}
-          state={
-            index === current
-              ? "current"
-              : stop.state === "done" || stop.state === "failed" || stop.state === "gone"
-                ? "done"
-                : "todo"
-          }
+          state={index === current ? "current" : stop.state === "done" ? "done" : "todo"}
         >
           <Stop stop={stop} current={index === current} day={day} />
         </TimelineItem>
@@ -77,7 +71,7 @@ function When({ stop, day }: { stop: RoundStop; day: string }) {
     if (!stop.ended_at) return failed ? null : <span>{t("done")}</span>;
     const ended = stop.ended_at;
     return (
-      <span>
+      <span className={failed ? "font-semibold text-danger" : undefined}>
         {t.rich(failed ? "failedAt" : "doneAt", {
           time: () => <DateTime value={ended} style="time" />,
         })}

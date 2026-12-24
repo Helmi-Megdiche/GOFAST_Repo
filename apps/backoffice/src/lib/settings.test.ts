@@ -143,6 +143,31 @@ describe("DR34 the cards of A33", () => {
       ["risk", ["auto_confirm_refusals_count", "auto_confirm_refusals_days"]],
     ]);
   });
+  it("GES-02 XA5: the five document periods have their own card, in months", () => {
+    const groups = groupSettings(
+      [
+        "document_vehicle_months",
+        "document_driver_months",
+        "document_contract_months",
+        "document_customer_months",
+        "document_order_months",
+      ].map((name) => setting(name, { unit: "months" })),
+    );
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      [
+        "documents",
+        [
+          "document_order_months",
+          "document_customer_months",
+          "document_contract_months",
+          "document_driver_months",
+          "document_vehicle_months",
+        ],
+      ],
+    ]);
+    expect(displayValue(18, "months")).toEqual({ kind: "months", n: 18 });
+    expect(displayValue(null, "months")).toEqual({ kind: "toSet" });
+  });
   it("shows each unit, whole minutes as minutes, null as off", () => {
     expect(displayValue(null, "millimes")).toEqual({ kind: "off" });
     expect(displayValue(120, "seconds")).toEqual({ kind: "minutes", n: 2 });

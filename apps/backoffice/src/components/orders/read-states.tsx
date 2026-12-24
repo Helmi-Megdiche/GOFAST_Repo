@@ -2,8 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Alert, Button } from "@fastgo/ui";
-import { landingSlug, pathOf } from "@/lib/nav";
-import { isBackofficeRole } from "@fastgo/domain";
+import { isShellRole, landingSlug, pathOf } from "@/lib/nav";
 import { NoAccess } from "../guard-pages";
 import { useSession } from "../session";
 
@@ -11,7 +10,7 @@ import { useSession } from "../session";
 export function ForbiddenPage() {
   const { state } = useSession();
   const role = state.phase === "ready" && state.me ? state.me.role : null;
-  return <NoAccess landing={pathOf(isBackofficeRole(role) ? landingSlug(role) : "")} />;
+  return <NoAccess landing={pathOf(isShellRole(role) ? landingSlug(role) : "")} />;
 }
 
 export function Loading({ children }: { children: ReactNode }) {

@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Logo, NavGroup, NavItem, Sidebar, UserMenu } from "@fastgo/ui";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { groupsFor, pathOf } from "@/lib/nav";
-import type { BackofficeRole } from "@fastgo/domain";
+import { groupsFor, pathOf, type ShellRole } from "@/lib/nav";
 import { AlertBell } from "./alerts/alert-bell";
 import { AlertCountProvider } from "./alerts/alert-count";
 import { AlertTray } from "./alert-tray";
@@ -23,7 +22,7 @@ export function AppShell({
   name,
   children,
 }: {
-  role: BackofficeRole;
+  role: ShellRole;
   name: string;
   children: ReactNode;
 }) {
@@ -32,59 +31,68 @@ export function AppShell({
   const router = useRouter();
   const { signOut, signOutFailed } = useSession();
 
-  return (
-    <LiveProvider>
-      <AlertCountProvider>
-        <div className="min-h-screen bg-page md:flex">
-          <Sidebar
-            label={t("shell.navLabel")}
-            logo={<Logo variant="on-dark" className="h-8 w-auto" />}
-            menuLabel={t("shell.menu")}
-            closeLabel={t("shell.closeMenu")}
-            footer={
-              <UserMenu name={name} roleLabel={t(`roles.${role}`)} label={t("shell.user")}>
-                <LocaleSwitcher />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  data-sign-out
-                  onClick={() => {
-                    void signOut().then((done) => {
-                      if (done) router.replace("/connexion");
-                    });
-                  }}
-                >
-                  {t("shell.signOut")}
-                </Button>
-              </UserMenu>
-            }
-          >
-            {groupsFor(role).map((group) => (
-              <NavGroup key={group.key} label={t(`nav.groups.${group.key}`)}>
-                {group.items.map((item) => (
-                  <NavItem
-                    key={item.id}
-                    as={Link}
-                    href={pathOf(item.slug)}
-                    icon={item.icon}
-                    current={
-                      pathname === pathOf(item.slug) || pathname.startsWith(`${pathOf(item.slug)}/`)
-                    }
-                  >
-                    {t(`nav.items.${item.label}`)}
-                  </NavItem>
-                ))}
-              </NavGroup>
+  // hr has one screen (DR31): the bell, the alerts and the live channel are not its to read, so they are not there to call them.
+  const alerted = role !== "hr";
+  const shell = (
+    <div className="min-h-screen bg-page md:flex">
+      <Sidebar
+        label={t("shell.navLabel")}
+        logo={<Logo variant="on-dark" className="h-8 w-auto" />}
+        menuLabel={t("shell.menu")}
+        closeLabel={t("shell.closeMenu")}
+        footer={
+          <UserMenu name={name} roleLabel={t(`roles.${role}`)} label={t("shell.user")}>
+            <LocaleSwitcher />
+            <Button
+              size="sm"
+              variant="secondary"
+              data-sign-out
+              onClick={() => {
+                void signOut().then((done) => {
+                  if (done) router.replace("/connexion");
+                });
+              }}
+            >
+              {t("shell.signOut")}
+            </Button>
+          </UserMenu>
+        }
+      >
+        {groupsFor(role).map((group) => (
+          <NavGroup key={group.key} label={t(`nav.groups.${group.key}`)}>
+            {group.items.map((item) => (
+              <NavItem
+                key={item.id}
+                as={Link}
+                href={pathOf(item.slug)}
+                icon={item.icon}
+                current={
+                  pathname === pathOf(item.slug) || pathname.startsWith(`${pathOf(item.slug)}/`)
+                }
+              >
+                {t(`nav.items.${item.label}`)}
+              </NavItem>
             ))}
-          </Sidebar>
-          <main id="main" className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
+          </NavGroup>
+        ))}
+      </Sidebar>
+      <main id="main" className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
+        {alerted ? (
+          <>
             <AlertBell />
             <AlertTray />
-            {signOutFailed ? <SignOutFailed /> : null}
-            {children}
-          </main>
-        </div>
-      </AlertCountProvider>
+          </>
+        ) : null}
+        {signOutFailed ? <SignOutFailed /> : null}
+        {children}
+      </main>
+    </div>
+  );
+  return alerted ? (
+    <LiveProvider>
+      <AlertCountProvider>{shell}</AlertCountProvider>
     </LiveProvider>
+  ) : (
+    shell
   );
 }

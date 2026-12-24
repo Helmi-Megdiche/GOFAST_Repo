@@ -14,6 +14,10 @@ const OWN_PROFILE = new Set([
   "getMyBalance",
   "createMyEmailCheck",
   "setMyEmail",
+  // FE-13: the caller's own browsers (the definers of 0135 take the account from the session).
+  "getMyPushSettings",
+  "createMyPushSubscription",
+  "deleteMyPushSubscription",
 ]);
 
 /**
@@ -134,7 +138,7 @@ const DISPATCH = new Set([
   "listDispatchOffers",
   // BO-15 (XA6): why automatic dispatch chose; `core.dispatch_choices` checks the stored role and answers 404 for an unknown order.
   "listDispatchChoices",
-  // BO-15 (A07): the rounds; the definers of 0136 check the stored role and answer 404 for an unknown or canceled round.
+  // BO-15 (A07): the rounds; the definers of 0138 check the stored role and answer 404 for an unknown or canceled round.
   "listRounds",
   "createRound",
   "getRound",

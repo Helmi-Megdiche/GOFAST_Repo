@@ -1,0 +1,67 @@
+get:
+  operationId: getMyPushSettings
+  summary: What a browser needs to ask for notifications
+  description: >-
+    Addition to the cahier (FE-13, screen IP02, #177). `public_key` is the server's public VAPID key, given to the browser when it
+    subscribes. Null when notifications are off on this server: the website then offers none.
+  tags: [account]
+  x-roles: [individual]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The public key, or null.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/account.yaml#/PushSettings" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createMyPushSubscription
+  summary: Send this browser the notifications of the account's orders
+  description: >-
+    Addition to the cahier (FE-13, screen IP02, #177). Stores the subscription the browser got from its push service. Three moments are
+    notified, those of IP02: the driver leaves with the order, the driver arrives, the order is delivered. The SMS leave as before: a
+    notification never replaces one. Sending the same `endpoint` again refreshes it; an endpoint another account held moves to this
+    account (a shared phone). An `endpoint` that is not at a known push service gives 400 with the field `endpoint`, reason
+    `unknownPushService`. An account keeps its ten latest browsers. 503 when notifications are off on this server.
+  tags: [account]
+  x-roles: [individual]
+  x-replay: state
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/account.yaml#/PushSubscriptionInput" }
+  responses:
+    "204":
+      description: Stored.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }
+delete:
+  operationId: deleteMyPushSubscription
+  summary: Stop the notifications of this browser
+  description: >-
+    Addition to the cahier (FE-13, screen IP02, #177). The endpoint is a secret, so it is in the body, never in the address. The same
+    answer when the account has no such subscription.
+  tags: [account]
+  x-roles: [individual]
+  x-replay: state
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/account.yaml#/PushSubscriptionRef" }
+  responses:
+    "204":
+      description: No notification is sent to this browser any more.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

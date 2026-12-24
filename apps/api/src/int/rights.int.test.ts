@@ -37,10 +37,12 @@ const EXPECTED: Record<string, Expect> = {
   "core.order_weight_prices": { app: ["SELECT"], ro: "none", rls: true },
   // BO-15 (0132) RV-21: why automatic dispatch chose; written and read by the definers of fastgo_order_writer only.
   "core.auto_dispatch_choices": { app: [], ro: "none", rls: true },
-  // BO-15 A07 (0136) RV-21: the ordered rounds; written and read by the definers of fastgo_order_writer only.
+  // BO-15 A07 (0138) RV-21: the ordered rounds; written and read by the definers of fastgo_order_writer only.
   "core.rounds": { app: [], ro: "none", rls: true },
   "core.round_stops": { app: [], ro: "none", rls: true },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
+  // FE-13 (0135): the browsers and their secret keys: definers of fastgo_order_writer only, no staff role reads them.
+  "core.push_subscriptions": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -1083,6 +1085,8 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // FE-13 (0135): the definers that store, send to and forget the browsers of an account.
+  "core.push_subscriptions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // RA7 (0113): the list, the PATCH and the worker's close of the alerts of staff; no insert (the alerts are raised by the cash writer's).
   "gestion.staff_alerts": {
     c: {
@@ -1111,7 +1115,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // BO-15 (0132): the choices of automatic dispatch, written and read by its definers.
   "core.auto_dispatch_choices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["candidates"] } },
-  // BO-15 A07 (0136): the rounds and their stops.
+  // BO-15 A07 (0138): the rounds and their stops.
   "core.rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.round_stops": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.order_weight_prices": {
@@ -1434,6 +1438,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "phone_e164",
         "phone_verified_at",
         "role",
+        "sessions_valid_from", // FE-13 (0135): push_payload, a password reset ends the notifications
         "status",
       ],
       UPDATE: ["updated_at"],

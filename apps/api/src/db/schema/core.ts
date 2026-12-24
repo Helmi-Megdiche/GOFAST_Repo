@@ -810,7 +810,7 @@ export const pickupFees = core.table("pickup_fees", {
   decidedAt: tstz("decided_at").notNull(),
 });
 
-/** BO-15 A07 (0136): an ordered round of one Tunis day; written by the definers only. */
+/** BO-15 A07 (0138): an ordered round of one Tunis day; written by the definers only. */
 export const rounds = core.table("rounds", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -824,7 +824,7 @@ export const rounds = core.table("rounds", {
   canceledAt: tstz("canceled_at"),
 });
 
-/** BO-15 A07 (0136): one stop of a round, an order and a leg, in order. */
+/** BO-15 A07 (0138): one stop of a round, an order and a leg, in order. */
 export const roundStops = core.table("round_stops", {
   id: uuid("id").primaryKey().defaultRandom(),
   roundId: uuid("round_id")
@@ -836,4 +836,15 @@ export const roundStops = core.table("round_stops", {
   leg: text("leg").notNull(),
   position: integer("position").notNull(),
   missionId: uuid("mission_id").references(() => missions.id),
+});
+
+/** FE-13 (0135): the browsers an account is notified on. Secrets: reached through definers only, never read with this view. */
+export const pushSubscriptions = core.table("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: createdAt(),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
 });

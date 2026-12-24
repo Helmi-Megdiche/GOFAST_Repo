@@ -231,6 +231,14 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.ttn.queued` | الفاتورة في انتظار التسجيل على منصة El Fatoora. | Facture en attente d'enregistrement sur El Fatoora. | [ ] |
 | `apiPdf.ttn.registered` | الفاتورة مسجّلة على منصة El Fatoora. | Facture enregistrée sur El Fatoora. | [ ] |
 | `apiPdf.ttn.rejected` | رُفض تسجيل الفاتورة على منصة El Fatoora. | Enregistrement sur El Fatoora refusé. | [ ] |
+| `apiPush.arrived.body` | الطلب {tracking_number}: السائق عند عنوان المستلم. | Commande {tracking_number} : le livreur est chez le destinataire. | [ ] |
+| `apiPush.arrived.title` | وصل السائق | Le livreur est arrivé | [ ] |
+| `apiPush.delivered.body` | تم تسليم طلبك {tracking_number}. | Votre commande {tracking_number} a été livrée. | [ ] |
+| `apiPush.delivered.title` | تم تسليم الطلب | Commande livrée | [ ] |
+| `apiPush.departure.body` | انطلق طلبك {tracking_number}. | Votre commande {tracking_number} est partie. | [ ] |
+| `apiPush.departure.title` | السائق في الطريق | Le livreur est en route | [ ] |
+| `apiPush.partiallyDelivered.body` | تم تسليم جزء من طلبك {tracking_number}. | Une partie de votre commande {tracking_number} a été livrée. | [ ] |
+| `apiPush.partiallyDelivered.title` | تم تسليم الطلب جزئيًا | Commande livrée en partie | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
 | `apiSms.delivered` | GOFAST: تم تسليم الطرد {tracking_number}. | GOFAST : votre colis {tracking_number} a été livré. | [ ] |
 | `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |
@@ -1523,6 +1531,88 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.documents.add` | إضافة | Ajouter | [ ] |
+| `backoffice.documents.caption` | الوثائق | Documents | [ ] |
+| `backoffice.documents.columns.action` | إجراءات | Actions | [ ] |
+| `backoffice.documents.columns.added` | تاريخ الإضافة | Ajouté | [ ] |
+| `backoffice.documents.columns.document` | الوثيقة | Document | [ ] |
+| `backoffice.documents.columns.linked` | مرتبطة بـ | Lié à | [ ] |
+| `backoffice.documents.columns.retention` | الحفظ | Conservation | [ ] |
+| `backoffice.documents.columns.type` | النوع | Type | [ ] |
+| `backoffice.documents.empty` | لا توجد وثائق. | Aucun document. | [ ] |
+| `backoffice.documents.error` | تعذّر تحميل الوثائق. | Impossible de charger les documents. | [ ] |
+| `backoffice.documents.failure.forbidden` | ليست لديك صلاحية فتح هذه الوثيقة. | Vous n'avez pas le droit d'ouvrir ce document. | [ ] |
+| `backoffice.documents.failure.gone` | هذه الوثيقة لم تعد متاحة: سُحبت أو مُحيت. | Ce document n'est plus disponible : il a été retiré ou effacé. | [ ] |
+| `backoffice.documents.failure.unavailable` | خدمة الملفات لا تستجيب. أعد المحاولة بعد قليل. | Le service des fichiers ne répond pas. Réessayez dans un instant. | [ ] |
+| `backoffice.documents.form.added` | أُضيفت الوثيقة. | Document ajouté. | [ ] |
+| `backoffice.documents.form.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.documents.form.change` | تغيير الملف | Changer de fichier | [ ] |
+| `backoffice.documents.form.choose` | اختيار ملف | Choisir un fichier | [ ] |
+| `backoffice.documents.form.errors.forbidden` | ليست لديك صلاحية إضافة هذا النوع من الوثائق. | Vous n'avez pas le droit d'ajouter ce type de document. | [ ] |
+| `backoffice.documents.form.errors.linkNotFound` | تعذّر العثور على هذا العنصر. اختر عنصرًا آخر. | Cet élément est introuvable. Choisissez-en un autre. | [ ] |
+| `backoffice.documents.form.errors.scanDown` | الفحص ضد الفيروسات أو مخزن الملفات لا يستجيب. أعد المحاولة. | L'antivirus ou le stockage des fichiers ne répond pas. Réessayez. | [ ] |
+| `backoffice.documents.form.expiry` | تاريخ انتهاء الصلاحية (اختياري) | Date d'expiration (facultative) | [ ] |
+| `backoffice.documents.form.expiryInvalid` | أدخل تاريخًا صالحًا. | Saisissez une date valide. | [ ] |
+| `backoffice.documents.form.file` | الملف | Fichier | [ ] |
+| `backoffice.documents.form.fileHint` | صورة (JPEG أو PNG أو WebP) أو PDF، بحد أقصى {size} ميغابايت | Image (JPEG, PNG, WebP) ou PDF, {size} Mo au maximum | [ ] |
+| `backoffice.documents.form.fileRequired` | اختر ملفًا. | Choisissez un fichier. | [ ] |
+| `backoffice.documents.form.kind` | نوع الوثيقة | Type de document | [ ] |
+| `backoffice.documents.form.link.company` | الشركة (الاسم أو الهاتف) | Société (nom ou téléphone) | [ ] |
+| `backoffice.documents.form.link.customer` | الحريف (الاسم أو الهاتف) | Client (nom ou téléphone) | [ ] |
+| `backoffice.documents.form.link.driver` | السائق (الاسم) | Livreur (nom) | [ ] |
+| `backoffice.documents.form.link.order` | الطلبية (رقم التتبع) | Commande (numéro de suivi) | [ ] |
+| `backoffice.documents.form.linkHint` | أدخل حرفين على الأقل ثم اختر من القائمة. | Saisissez au moins 2 caractères, puis choisissez dans la liste. | [ ] |
+| `backoffice.documents.form.linkRequired` | اختر عنصرًا من القائمة. | Choisissez un élément dans la liste. | [ ] |
+| `backoffice.documents.form.noResult` | لا توجد نتائج. | Aucun résultat. | [ ] |
+| `backoffice.documents.form.requiredLabel` | مطلوب | obligatoire | [ ] |
+| `backoffice.documents.form.results` | {count, plural, zero {لا توجد نتائج} one {نتيجة واحدة} two {نتيجتان} few {<n>#</n> نتائج} many {<n>#</n> نتيجة} other {<n>#</n> نتيجة}} | {count, plural, one {<n>#</n> résultat} other {<n>#</n> résultats}} | [ ] |
+| `backoffice.documents.form.searchFailed` | تعذّر البحث. عدّل النص لإعادة المحاولة. | La recherche n'a pas abouti. Modifiez le texte pour réessayer. | [ ] |
+| `backoffice.documents.form.searching` | جارٍ البحث… | Recherche… | [ ] |
+| `backoffice.documents.form.sending` | جارٍ الإرسال والفحص ضد الفيروسات… | Envoi et analyse antivirus… | [ ] |
+| `backoffice.documents.form.submit` | إضافة | Ajouter | [ ] |
+| `backoffice.documents.form.title` | إضافة وثيقة | Ajouter un document | [ ] |
+| `backoffice.documents.kinds.contract` | عقد حريف | Contrat client | [ ] |
+| `backoffice.documents.kinds.credit_note` | إشعار دائن | Avoir | [ ] |
+| `backoffice.documents.kinds.customer_document` | وثيقة حريف | Document client | [ ] |
+| `backoffice.documents.kinds.delivery_proof` | إثبات التسليم | Preuve de livraison | [ ] |
+| `backoffice.documents.kinds.driver_document` | وثيقة سائق | Document livreur | [ ] |
+| `backoffice.documents.kinds.invoice` | فاتورة | Facture | [ ] |
+| `backoffice.documents.kinds.order_document` | وثيقة طلبية | Document de commande | [ ] |
+| `backoffice.documents.kinds.vehicle_document` | وثيقة مركبة | Document véhicule | [ ] |
+| `backoffice.documents.listHeading` | قائمة الوثائق | Liste des documents | [ ] |
+| `backoffice.documents.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.documents.noName` | اسم ممحو | Nom effacé | [ ] |
+| `backoffice.documents.open` | فتح | Ouvrir | [ ] |
+| `backoffice.documents.openOf` | فتح {name} | Ouvrir {name} | [ ] |
+| `backoffice.documents.removal.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.documents.removal.confirm` | سحب | Retirer | [ ] |
+| `backoffice.documents.removal.done` | سُحبت الوثيقة. | Document retiré. | [ ] |
+| `backoffice.documents.removal.forbidden` | ليست لديك صلاحية سحب هذه الوثيقة. | Vous n'avez pas le droit de retirer ce document. | [ ] |
+| `backoffice.documents.removal.gone` | هذه الوثيقة لم تعد موجودة. أغلق هذه النافذة لتحديث القائمة. | Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste. | [ ] |
+| `backoffice.documents.removal.lost` | لم يصل أي رد: ربما تم سحب الوثيقة. أغلق هذه النافذة لإعادة قراءة القائمة. | Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste. | [ ] |
+| `backoffice.documents.removal.sending` | جارٍ السحب… | Retrait… | [ ] |
+| `backoffice.documents.removal.text` | تُزال الوثيقة من القائمة ولا يمكن فتحها بعد ذلك. لا يُمحى الملف الآن: يُحفظ إلى نهاية مدة حفظه، وما دامت هذه المدة غير محددة. | Le document quitte la liste et ne peut plus être ouvert. Le fichier n'est pas effacé maintenant : il est gardé jusqu'à la fin de sa durée de conservation, et tant que cette durée n'est pas fixée. | [ ] |
+| `backoffice.documents.removal.title` | سحب هذه الوثيقة؟ | Retirer ce document ? | [ ] |
+| `backoffice.documents.removal.unavailable` | لم تُسحب الوثيقة. أعد المحاولة. | Le retrait n'a pas abouti. Réessayez. | [ ] |
+| `backoffice.documents.remove` | سحب | Retirer | [ ] |
+| `backoffice.documents.removeOf` | سحب {name} | Retirer {name} | [ ] |
+| `backoffice.documents.retention.contract` | مدة العقد | Durée du contrat | [ ] |
+| `backoffice.documents.retention.expired` | منتهية الصلاحية منذ <date></date> | Expiré depuis le <date></date> | [ ] |
+| `backoffice.documents.retention.expiresIn` | {count, plural, zero {تنتهي صلاحيتها اليوم} one {تنتهي صلاحيتها بعد يوم واحد} two {تنتهي صلاحيتها بعد يومين} few {تنتهي صلاحيتها بعد <n>#</n> أيام} many {تنتهي صلاحيتها بعد <n>#</n> يومًا} other {تنتهي صلاحيتها بعد <n>#</n> يوم}} | {count, plural, one {Expire dans <n>#</n> j} other {Expire dans <n>#</n> j}} | [ ] |
+| `backoffice.documents.retention.months` | {count, plural, zero {<n>#</n> شهر} one {شهر واحد} two {شهران} few {<n>#</n> أشهر} many {<n>#</n> شهرًا} other {<n>#</n> شهر}} | {count, plural, one {<n>#</n> mois} other {<n>#</n> mois}} | [ ] |
+| `backoffice.documents.retention.today` | تنتهي صلاحيتها اليوم | Expire aujourd'hui | [ ] |
+| `backoffice.documents.retention.unset` | لم تُحدَّد بعد | À fixer | [ ] |
+| `backoffice.documents.retention.years` | {count, plural, zero {<n>#</n> سنة} one {سنة واحدة} two {سنتان} few {<n>#</n> سنوات} many {<n>#</n> سنة} other {<n>#</n> سنة}} | {count, plural, one {<n>#</n> an} other {<n>#</n> ans}} | [ ] |
+| `backoffice.documents.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.documents.search` | الرقم أو الاسم أو النوع | Numéro, nom ou type | [ ] |
+| `backoffice.documents.title` | الوثائق | Documents | [ ] |
+| `backoffice.documents.views.all` | الكل | Tous | [ ] |
+| `backoffice.documents.views.autres` | أخرى | Autres | [ ] |
+| `backoffice.documents.views.contrats` | العقود | Contrats | [ ] |
+| `backoffice.documents.views.factures` | الفواتير | Factures | [ ] |
+| `backoffice.documents.views.preuves` | الإثباتات | Preuves | [ ] |
+| `backoffice.documents.views.vehicules` | المركبات | Véhicules | [ ] |
+| `backoffice.documents.viewsLabel` | التصفية حسب النوع | Filtrer par type | [ ] |
 | `backoffice.drivers.applications.accept.cancel` | تراجع | Annuler | [ ] |
 | `backoffice.drivers.applications.accept.errors.busy` | الخادم مشغول: لم يتم أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été fait. Réessayez. | [ ] |
 | `backoffice.drivers.applications.accept.errors.forbidden` | دورك لا يسمح باتخاذ قرار بشأن طلب ترشح. | Votre rôle ne permet pas de décider d'une candidature. | [ ] |
@@ -2281,8 +2371,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.link` | الانتقال إلى صفحتي الرئيسية | Aller à ma page d'accueil | [ ] |
 | `backoffice.noAccess.text` | دورك لا يمنح الوصول إلى هذه الشاشة. | Votre rôle ne donne pas accès à cet écran. | [ ] |
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
-| `backoffice.noRole.hrText` | تم إسناد دور مسؤول الموارد البشرية إليك. ستتوفر شاشاته لاحقًا. | Votre rôle de gestionnaire RH est attribué. Ses écrans arriveront plus tard. | [ ] |
-| `backoffice.noRole.hrTitle` | تم إسناد دورك | Votre rôle est attribué | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
 | `backoffice.orders.actions.cancel` | إلغاء الطلب | Annuler la commande | [ ] |
@@ -3265,12 +3353,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
 | `backoffice.rounds.agentNote` | يمكن لدورك الاطلاع على الجولات. التغييرات مخصصة للوجستيك والعمليات والإدارة. | Votre rôle consulte les tournées. Les changements sont réservés à la logistique, aux opérations et à l'administration. | [ ] |
 | `backoffice.rounds.approveAlone` | يمكن لمسؤول اللوجستيك الموافقة على هذه الطلبية وحدها من صفحة التوزيع. | Le responsable logistique peut approuver cette commande seule dans Dispatch. | [ ] |
-| `backoffice.rounds.card.driver` | <name></name>، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | <name></name>, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
-| `backoffice.rounds.card.driverVehicle` | <name></name>، {vehicle}، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | <name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.card.driver` | <name></name>، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | <name></name>, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.card.driverVehicle` | <name></name>، {vehicle}، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | <name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.card.progress` | {done, plural, one {محطة منجزة واحدة} two {محطتان منجزتان} few {# محطات منجزة} many {# محطة منجزة} other {# محطة منجزة}} من أصل {total} | {done, plural, one {# arrêt fait} other {# arrêts faits}} sur {total} | [ ] |
 | `backoffice.rounds.card.progressLabel` | تقدّم الجولة {name} | Avancement de la tournée {name} | [ ] |
 | `backoffice.rounds.card.title` | <name></name>، <time></time> | <name></name>, <time></time> | [ ] |
-| `backoffice.rounds.card.unassignedStops` | غير مسندة، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | Non affectée, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.card.unassignedStops` | غير مسندة، {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | Non affectée, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.create` | إنشاء جولة | Créer une tournée | [ ] |
 | `backoffice.rounds.day.label` | اليوم | Jour | [ ] |
 | `backoffice.rounds.day.next` | اليوم التالي | Jour suivant | [ ] |
@@ -3340,7 +3428,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.editor.upAria` | رفع المحطة {code} | Monter l'arrêt {code} | [ ] |
 | `backoffice.rounds.editor.waiting` | طلبيات في الانتظار | Commandes en attente | [ ] |
 | `backoffice.rounds.error` | تعذّر تحميل الجولات. | Impossible de charger les tournées. | [ ] |
-| `backoffice.rounds.give.blocked` | <reason></reason>: {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | <reason></reason> : {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.give.blocked` | <reason></reason>: {count, plural, one {محطة واحدة} two {محطتان} few {# محطات} many {# محطة} other {# محطة}} | <reason></reason> : {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.give.call` | اتصل بـ {name} | Appeler {name} | [ ] |
 | `backoffice.rounds.give.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.rounds.give.choose` | إسناد | Donner | [ ] |
@@ -3355,7 +3443,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.give.others` | لا يمكنهم أخذها | Ne peuvent pas la prendre | [ ] |
 | `backoffice.rounds.give.resend` | إعادة الإرسال | Renvoyer | [ ] |
 | `backoffice.rounds.give.sending` | جارٍ الإرسال… | Envoi… | [ ] |
-| `backoffice.rounds.give.text` | اتصل بالسائق أولاً. يُسند الإرسال إليه كل المحطات المنتظرة دفعة واحدة: تصبح الطلبيات على عهدته فورًا. | Appelez d'abord le livreur. L'envoi lui donne en une fois tous les arrêts en attente : les commandes sont à lui tout de suite. | [ ] |
+| `backoffice.rounds.give.text` | اتصل بالسائق أولاً. يُسند الإرسال إليه كل المحطات المنتظرة دفعة واحدة: تصبح الطلبيات على عهدته فورًا. | Appelez d'abord le livreur. L'envoi lui donne en une fois tous les arrêts en attente : les commandes lui sont confiées tout de suite. | [ ] |
 | `backoffice.rounds.give.title` | إسناد الجولة إلى سائق | Donner la tournée à un livreur | [ ] |
 | `backoffice.rounds.give.vehicleMissions` | {vehicle}، {count, plural, zero {لا مهمة جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهمات جارية} many {# مهمة جارية} other {# مهمة جارية}} | {vehicle}, {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
 | `backoffice.rounds.leave.confirm` | مغادرة | Quitter | [ ] |
@@ -3428,6 +3516,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.groups.alerts` | تنبيهات الاستغلال | Alertes d'exploitation | [ ] |
 | `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
 | `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
+| `backoffice.settings.groups.documents` | مدة حفظ الوثائق | Conservation des documents | [ ] |
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
 | `backoffice.settings.groups.promise` | وعد التسليم | Promesse de livraison | [ ] |
@@ -3451,11 +3540,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.label.meters` | القيمة الجديدة (بالأمتار) | Nouvelle valeur (mètres) | [ ] |
 | `backoffice.settings.request.label.millimes` | القيمة الجديدة (TND) | Nouvelle valeur (TND) | [ ] |
 | `backoffice.settings.request.label.minutes` | القيمة الجديدة (بالدقائق) | Nouvelle valeur (minutes) | [ ] |
+| `backoffice.settings.request.label.months` | المدة الجديدة (بالأشهر) | Nouvelle durée (mois) | [ ] |
 | `backoffice.settings.request.label.number` | القيمة الجديدة | Nouvelle valeur | [ ] |
 | `backoffice.settings.request.label.percent` | القيمة الجديدة (%) | Nouvelle valeur (%) | [ ] |
 | `backoffice.settings.request.label.seconds` | القيمة الجديدة (بالثواني) | Nouvelle valeur (secondes) | [ ] |
+| `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
+| `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
@@ -3478,6 +3570,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.requests.now` | تُطبَّق القيمة فور الموافقة. | La valeur s'applique dès la validation. | [ ] |
 | `backoffice.settings.requests.outdatedText` | تمت الموافقة على تغيير آخر أو تغيرت القيمة أو لم يعد العقد سارياً. | Un autre changement a été validé, la valeur a changé ou le contrat n'est plus en vigueur. | [ ] |
 | `backoffice.settings.requests.own` | طلبك: يوافق عليه شخص آخر. | Votre demande : une autre personne la valide. | [ ] |
+| `backoffice.settings.requests.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
 | `backoffice.settings.requests.promiseNote` | يسري الوعد الجديد على الطلبات المستلمة ابتداءً من الآن. | La nouvelle promesse compte pour les commandes enlevées à partir de maintenant. | [ ] |
 | `backoffice.settings.requests.sending` | جارٍ الموافقة… | Validation… | [ ] |
 | `backoffice.settings.requests.setting` | الإعداد | Paramètre | [ ] |
@@ -3495,12 +3588,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.tabs.requests` | الطلبات | Demandes | [ ] |
 | `backoffice.settings.tabs.values` | القيم السارية | Valeurs en vigueur | [ ] |
 | `backoffice.settings.tabsLabel` | أقسام الإعدادات | Sections des paramètres | [ ] |
+| `backoffice.settings.toSet` | لم تُحدَّد بعد | À fixer | [ ] |
 | `backoffice.settings.units.count` | <n></n> | <n></n> | [ ] |
 | `backoffice.settings.units.days` | {count, plural, one {<n>#</n> يوم} two {<n>#</n> يومان} few {<n>#</n> أيام} many {<n>#</n> يوماً} other {<n>#</n> يوم}} | {count, plural, one {<n>#</n> jour} other {<n>#</n> jours}} | [ ] |
 | `backoffice.settings.units.hour` | الساعة <n></n> | <n></n> h | [ ] |
 | `backoffice.settings.units.hours` | <n></n> سا | <n></n> h | [ ] |
 | `backoffice.settings.units.meters` | <n></n> م | <n></n> m | [ ] |
 | `backoffice.settings.units.minutes` | <n></n> د | <n></n> min | [ ] |
+| `backoffice.settings.units.months` | {count, plural, zero {<n>#</n> شهر} one {شهر واحد} two {شهران} few {<n>#</n> أشهر} many {<n>#</n> شهرًا} other {<n>#</n> شهر}} | {count, plural, one {<n>#</n> mois} other {<n>#</n> mois}} | [ ] |
 | `backoffice.settings.units.number` | <n></n> | <n></n> | [ ] |
 | `backoffice.settings.units.percent` | <n></n> % | <n></n> % | [ ] |
 | `backoffice.settings.units.seconds` | <n></n> ث | <n></n> s | [ ] |
@@ -6005,6 +6100,26 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
 | `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
+| `push.back` | العودة إلى حسابي | Retour à mon compte | [ ] |
+| `push.blocked` | إشعارات GOFAST محظورة. اسمح بها في إعدادات هاتفك، ثم عُد إلى هنا. | Les notifications de GOFAST sont bloquées. Autorisez-les dans les réglages de votre téléphone, puis revenez ici. | [ ] |
+| `push.disable` | إيقافها على هذا الهاتف | Désactiver sur ce téléphone | [ ] |
+| `push.enable` | تفعيل الإشعارات | Activer les notifications | [ ] |
+| `push.failed` | تعذّرت العملية. أعد المحاولة. | L'opération a échoué. Réessayez. | [ ] |
+| `push.install` | كيفية التثبيت | Voir comment l'installer | [ ] |
+| `push.invite.link` | اختيار | Choisir | [ ] |
+| `push.invite.text` | انطلاق السائق، وصوله، التسليم: إشعار على هذا الهاتف. | Départ du livreur, arrivée, livraison : une notification sur ce téléphone. | [ ] |
+| `push.invite.title` | كن على علم في الوقت المناسب | Soyez prévenu au bon moment | [ ] |
+| `push.later` | لاحقًا | Plus tard | [ ] |
+| `push.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `push.metaTitle` | الإشعارات | Notifications | [ ] |
+| `push.notInstalled` | تصل الإشعارات في تطبيق GOFAST المثبّت على هاتفك. | Les notifications arrivent dans l'application GOFAST installée sur votre téléphone. | [ ] |
+| `push.on` | الإشعارات مفعّلة على هذا الهاتف. | Les notifications sont activées sur ce téléphone. | [ ] |
+| `push.profileLink` | الإشعارات على هذا الهاتف | Notifications sur ce téléphone | [ ] |
+| `push.smsNote` | حتى بدون إشعارات، تصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
+| `push.text` | انطلاق السائق، وصوله، التسليم: نُعلمك في الوقت المناسب. | Départ du livreur, arrivée, livraison : vous êtes prévenu au bon moment. | [ ] |
+| `push.titleIphone` | تابع طرودك على جهاز iPhone | Suivez vos colis sur votre iPhone | [ ] |
+| `push.titlePhone` | تابع طرودك على هاتفك | Suivez vos colis sur votre téléphone | [ ] |
+| `push.unavailable` | الإشعارات غير متوفرة على هذا الهاتف. | Les notifications ne sont pas disponibles sur ce téléphone. | [ ] |
 | `pwa.name` | GOFAST | GOFAST | [ ] |
 | `pwa.shortName` | GOFAST | GOFAST | [ ] |
 | `recipientLink.address` | عنوان التسليم | Adresse de livraison | [ ] |

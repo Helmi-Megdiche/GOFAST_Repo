@@ -10,7 +10,7 @@ import { PROVISIONAL } from "../provisional.ts";
 import { assignInTx, dispatchErrorOf } from "./dispatch.repo.ts";
 import { assignDecision } from "./dispatch.service.ts";
 
-// BO-15 (XA7, A07): the ordered rounds. The rules of a stop and of a write are the definers' of 0136; this file checks the input, gives the
+// BO-15 (XA7, A07): the ordered rounds. The rules of a stop and of a write are the definers' of 0138; this file checks the input, gives the
 // stops of a round one by one through the single assignment, and shapes the contract's answers.
 
 type Schemas = components["schemas"];
@@ -44,7 +44,7 @@ const conflict = (name: string, reason: string) =>
 const invalid = (name: string, reason = "invalid") =>
   new ApiError("VALIDATION_FAILED", [{ name, reason }]);
 
-/** DR409 and DR422 of 0136 (`field:reason` in the hint); else what a dispatch definer raises. */
+/** DR409 and DR422 of 0138 (`field:reason` in the hint); else what a dispatch definer raises. */
 function roundErrorOf(error: unknown): ApiError | undefined {
   const code = pgCode(error);
   if (code === "DR409" || code === "DR422") {

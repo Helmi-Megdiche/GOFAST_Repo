@@ -117,3 +117,10 @@ test("GH-162: the order flow and the account pages log no CSP violation", async 
   }
   expect(violations).toEqual([]);
 });
+
+test("IP02: /sw.js loads under this policy and is never kept by a cache", async ({ request }) => {
+  const response = await request.get("/sw.js");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("javascript");
+  expect(response.headers()["cache-control"]).toBe("no-cache");
+});

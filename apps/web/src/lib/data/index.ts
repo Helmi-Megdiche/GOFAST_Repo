@@ -6,6 +6,7 @@ import { createApiOrders } from "../api/orders";
 import { createApiLabels, LABELS_TIMEOUT_MS } from "../api/labels";
 import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
+import { createApiPush } from "../api/push";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
 import { createApiMerchant } from "../api/team";
@@ -31,6 +32,7 @@ import {
   createMockLabels,
   createMockPricing,
   createMockProfile,
+  createMockPush,
 } from "./mock-adapters";
 import type {
   AddressBookPort,
@@ -47,6 +49,7 @@ import type {
   OrdersPort,
   PricingPort,
   ProfilePort,
+  PushPort,
 } from "./ports";
 
 /** The page language: <html lang> in the browser, undefined on the server (the client then sends no Accept-Language of its own). */
@@ -99,6 +102,14 @@ export function profilePort(
     apiProfiles.set(key, port);
   }
   return port;
+}
+
+/** IP02: web push. Under `account`; the api adapter holds nothing. */
+export function pushPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): PushPort {
+  return usesApi("account", flag) ? createApiPush(createApiClient({ locale })) : createMockPush();
 }
 
 const apiBooks = new Map<string, AddressBookPort>();

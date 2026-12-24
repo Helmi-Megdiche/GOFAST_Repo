@@ -18,6 +18,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMyBalance",
       "createMyEmailCheck",
       "setMyEmail",
+      "getMyPushSettings",
+      "createMyPushSubscription",
+      "deleteMyPushSubscription",
     ])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });
@@ -149,7 +152,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 208 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 210 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -187,6 +190,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createMissionEvent",
       "createMissionPhoto",
       "createMyEmailCheck",
+      "createMyPushSubscription",
       "createOrder",
       "createOrderImport",
       "createParcelProof",
@@ -212,6 +216,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "declareLoss",
       "deleteAddress",
       "deleteDevice",
+      "deleteMyPushSubscription",
       "deletePickupPoint",
       "deleteRecipient",
       "deleteSession",
@@ -252,6 +257,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMerchantDashboard",
       "getMyBalance",
       "getMyCompany",
+      "getMyPushSettings",
       "getOrder",
       "getOrderImport",
       "getOrderProofs",

@@ -107,19 +107,14 @@ test("a driver account is refused like a customer", async ({ page }) => {
   expect(api.calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /v1/sessions");
 });
 
-test("a staff account with no role (null, hr) goes to /sans-role from anywhere, and sees only a message and sign-out", async ({
+test("a staff account with no role (null) goes to /sans-role from anywhere, and sees only a message and sign-out", async ({
   page,
 }) => {
-  const api = await fakeApi(page, { me: me(null) });
-  for (const role of [null, "hr"]) {
-    api.me = me(role);
-    await page.goto("/fr/commandes");
-    await expect(page).toHaveURL(/\/fr\/sans-role$/);
-    await expect(page.locator("main h1")).toHaveText(
-      role === "hr" ? "Votre rôle est attribué" : "Aucun rôle attribué",
-    );
-    await expect(page.getByRole("navigation", { name: "Back-office" })).toHaveCount(0);
-  }
+  await fakeApi(page, { me: me(null) });
+  await page.goto("/fr/commandes");
+  await expect(page).toHaveURL(/\/fr\/sans-role$/);
+  await expect(page.locator("main h1")).toHaveText("Aucun rôle attribué");
+  await expect(page.getByRole("navigation", { name: "Back-office" })).toHaveCount(0);
 });
 
 test("sign-out ends the session and goes to the sign-in page", async ({ page }) => {

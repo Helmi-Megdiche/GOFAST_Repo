@@ -51,6 +51,14 @@ const GROUPS = {
     "confirm_alert_standard_minutes",
   ],
   promise: ["promise_express_hours", "promise_standard_days"],
+  // GES-02 (DR31): how long an upload of each kind is kept; null is not decided.
+  documents: [
+    "document_order_months",
+    "document_customer_months",
+    "document_contract_months",
+    "document_driver_months",
+    "document_vehicle_months",
+  ],
 } as const satisfies Record<string, readonly string[]>;
 export type SettingGroup = keyof typeof GROUPS | "other";
 
@@ -78,15 +86,18 @@ const NUMBER_UNITS = [
   "hours",
   "days",
   "minutes",
+  "months",
 ] as const;
 export type ShownValue =
   | { kind: "off" }
+  /** A period nobody has decided (documents): not "off", nothing is erased yet. */
+  | { kind: "toSet" }
   | { kind: "money"; millimes: number }
   | { kind: (typeof NUMBER_UNITS)[number] | "number"; n: number };
 
 /** How a value reads: whole minutes of seconds as minutes, an unknown unit as the bare number. */
 export function displayValue(value: number | null, unit: string, exact = false): ShownValue {
-  if (value === null) return { kind: "off" };
+  if (value === null) return { kind: unit === "months" ? "toSet" : "off" };
   if (unit === "millimes") return { kind: "money", millimes: value };
   if (!exact && unit === "seconds" && value > 0 && value % 60 === 0)
     return { kind: "minutes", n: value / 60 };

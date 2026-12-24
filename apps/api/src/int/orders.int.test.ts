@@ -358,6 +358,7 @@ describe("definer functions", () => {
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
+      "delete_push_subscription", // CLX6 (0135): the browsers of a private customer, owned by fastgo_order_writer
       "delivery_code_targets",
       "delivery_ready_parcels", // R501 R503 (0097)
       "delivery_validatable", // RA2 (0111): internal
@@ -406,6 +407,7 @@ describe("definer functions", () => {
       "driver_registration_wrong_code",
       "driver_renewals_total", // RB4 (0119): owned by fastgo_driver_writer, called by the app
       "driver_sign_in_row",
+      "drop_push_subscription", // CLX6 (0135): the worker only
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "erase_customer_documents", // GES-02 (0133)
@@ -449,7 +451,7 @@ describe("definer functions", () => {
       "mission_live_driver", // LIVE3 (0061): the trigger of core.missions, writes the driver's live event
       "mission_picked_up",
       "mission_pickup_failed",
-      "mission_rounds", // BO-15 A07 (0136): the ordered rounds
+      "mission_rounds", // BO-15 A07 (0138): the ordered rounds
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "offer_due", // BO-15 (0132): internal
@@ -492,6 +494,9 @@ describe("definer functions", () => {
       "proof_gate_closed", // RA2 (0111): internal, the gate of R401
       "public_upload_usage", // #497 (0125): counts and sizes only, called by the app and the worker
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
+      "push_enqueue", // CLX6 (0135): the trigger of core.status_events, writes the notification rows
+      "push_forget_closed", // CLX6 (0135), R105: the trigger of core.accounts
+      "push_payload", // CLX6 (0135): the worker only
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
       "recipient_link_extra", // GH-38 SUI-03 (0057): what the page adds (failures, choices), owned by fastgo_public_reader
@@ -521,25 +526,26 @@ describe("definer functions", () => {
       "request_agent_validation", // RA2 (0111): the driver asks
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
-      "round_assign_lock", // BO-15 A07 (0136): the ordered rounds
-      "round_audit", // BO-15 A07 (0136): the ordered rounds
-      "round_busy", // BO-15 A07 (0136): the ordered rounds
-      "round_cancel", // BO-15 A07 (0136): the ordered rounds
-      "round_create", // BO-15 A07 (0136): the ordered rounds
-      "round_drivers", // BO-15 A07 (0136): the ordered rounds
-      "round_given", // BO-15 A07 (0136): the ordered rounds
-      "round_holds", // BO-15 A07 (0136): the ordered rounds
-      "round_labels", // BO-15 A07 (0136): the ordered rounds
-      "round_leg_mission", // BO-15 A07 (0136): the ordered rounds
-      "round_lock_orders", // BO-15 A07 (0136): the ordered rounds
-      "round_read", // BO-15 A07 (0136): the ordered rounds
-      "round_stop_state", // BO-15 A07 (0136): the ordered rounds
-      "round_update", // BO-15 A07 (0136): the ordered rounds
+      "round_assign_lock", // BO-15 A07 (0138): the ordered rounds
+      "round_audit", // BO-15 A07 (0138): the ordered rounds
+      "round_busy", // BO-15 A07 (0138): the ordered rounds
+      "round_cancel", // BO-15 A07 (0138): the ordered rounds
+      "round_create", // BO-15 A07 (0138): the ordered rounds
+      "round_drivers", // BO-15 A07 (0138): the ordered rounds
+      "round_given", // BO-15 A07 (0138): the ordered rounds
+      "round_holds", // BO-15 A07 (0138): the ordered rounds
+      "round_labels", // BO-15 A07 (0138): the ordered rounds
+      "round_leg_mission", // BO-15 A07 (0138): the ordered rounds
+      "round_lock_orders", // BO-15 A07 (0138): the ordered rounds
+      "round_read", // BO-15 A07 (0138): the ordered rounds
+      "round_stop_state", // BO-15 A07 (0138): the ordered rounds
+      "round_update", // BO-15 A07 (0138): the ordered rounds
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
+      "save_push_subscription", // CLX6 (0135)
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
@@ -963,6 +969,12 @@ describe("definer functions", () => {
         "record_order_created",
         "sms_tracking_payload",
         "email_order_payload", // CLX1 (0082)
+        "delete_push_subscription", // CLX6 (0135)
+        "drop_push_subscription",
+        "push_enqueue",
+        "push_forget_closed",
+        "push_payload",
+        "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)
         "purge_recipient_positions", // GH-38 SUI-03 (0057)
         "recipient_link_apply", // GH-38 SUI-03 (0057)
@@ -1040,21 +1052,21 @@ describe("definer functions", () => {
         "phone_order_customer",
         "journal_phone_order",
         "reschedule_order",
-        "mission_rounds", // BO-15 A07 (0136)
-        "round_assign_lock", // BO-15 A07 (0136)
-        "round_cancel", // BO-15 A07 (0136)
-        "round_create", // BO-15 A07 (0136)
-        "round_drivers", // BO-15 A07 (0136)
-        "round_given", // BO-15 A07 (0136)
-        "round_labels", // BO-15 A07 (0136)
-        "round_read", // BO-15 A07 (0136)
-        "round_update", // BO-15 A07 (0136)
-        "round_audit", // BO-15 A07 (0136)
-        "round_busy", // BO-15 A07 (0136)
-        "round_holds", // BO-15 A07 (0136)
-        "round_leg_mission", // BO-15 A07 (0136)
-        "round_lock_orders", // BO-15 A07 (0136)
-        "round_stop_state", // BO-15 A07 (0136)
+        "mission_rounds", // BO-15 A07 (0138)
+        "round_assign_lock", // BO-15 A07 (0138)
+        "round_cancel", // BO-15 A07 (0138)
+        "round_create", // BO-15 A07 (0138)
+        "round_drivers", // BO-15 A07 (0138)
+        "round_given", // BO-15 A07 (0138)
+        "round_labels", // BO-15 A07 (0138)
+        "round_read", // BO-15 A07 (0138)
+        "round_update", // BO-15 A07 (0138)
+        "round_audit", // BO-15 A07 (0138)
+        "round_busy", // BO-15 A07 (0138)
+        "round_holds", // BO-15 A07 (0138)
+        "round_leg_mission", // BO-15 A07 (0138)
+        "round_lock_orders", // BO-15 A07 (0138)
+        "round_stop_state", // BO-15 A07 (0138)
         "auto_dispatch_state", // BO-15 (0132): internal
         "offer_next_driver", // BO-15: internal
         "judge_drivers", // BO-15: internal
@@ -1110,6 +1122,10 @@ describe("definer functions", () => {
           "account_for_login",
           "sms_tracking_payload",
           "email_order_payload", // CLX1: the worker only
+          "push_payload", // CLX6: the worker only
+          "drop_push_subscription",
+          "push_enqueue", // CLX6: the trigger functions, nobody calls them
+          "push_forget_closed",
           "sms_slot_payload", // GH-38 SUI-03: the worker only
           "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only
@@ -1120,12 +1136,12 @@ describe("definer functions", () => {
           "dispatch_waiting",
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "driver_last_position", // BOR1: internal, called by dispatch_map only
-          "round_audit", // BO-15 A07 (0136): internal
-          "round_busy", // BO-15 A07 (0136): internal
-          "round_holds", // BO-15 A07 (0136): internal
-          "round_leg_mission", // BO-15 A07 (0136): internal
-          "round_lock_orders", // BO-15 A07 (0136): internal
-          "round_stop_state", // BO-15 A07 (0136): internal
+          "round_audit", // BO-15 A07 (0138): internal
+          "round_busy", // BO-15 A07 (0138): internal
+          "round_holds", // BO-15 A07 (0138): internal
+          "round_leg_mission", // BO-15 A07 (0138): internal
+          "round_lock_orders", // BO-15 A07 (0138): internal
+          "round_stop_state", // BO-15 A07 (0138): internal
           "auto_dispatch_state", // BO-15 (0132): internal
           "offer_next_driver",
           "judge_drivers",
@@ -1178,6 +1194,8 @@ describe("definer functions", () => {
           f.proname === "sms_tracking_payload" ||
           f.proname === "sms_weight_payload" || // BOR6
           f.proname === "email_order_payload" ||
+          f.proname === "push_payload" || // CLX6 (0135)
+          f.proname === "drop_push_subscription" ||
           f.proname === "sms_slot_payload" ||
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||

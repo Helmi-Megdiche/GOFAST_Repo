@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseTotpKey } from "./auth/totp.ts";
+import { isVapidPair, isVapidPublicKey } from "./push/vapid.ts";
 
 const port = (fallback: number) => z.coerce.number().int().min(1).max(65535).default(fallback);
 
@@ -61,6 +62,11 @@ const Env = z.object({
   /** GH-230 (#216): clamd of infra/compose (the `clamav` service). Required by the api process: a photo is stored after a clean scan only. */
   CLAMAV_HOST: z.string().min(1).optional(),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  /** FE-13: web push (VAPID). The three or none; none = push off. The api needs the public key only, the worker all three. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** `mailto:` or `https:`: who the push service may write to. */
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 /**
@@ -106,6 +112,8 @@ export type Config = {
   };
   /** GH-230: where clamd listens (INSTREAM over TCP). */
   clamav: { host?: string; port: number };
+  /** FE-13: web push; all undefined when it is off. `requireVapid` gives the worker the complete set. */
+  vapid: { publicKey?: string; privateKey?: string; subject?: string };
 };
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
@@ -232,7 +240,27 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: PUBLIC_WEB_URL is required in production (the link of the tracking SMS)",
     );
   }
+  // FE-13: the values are never put in a message. A public key alone is the api process; a private one needs the two others.
+  if (e.VAPID_PUBLIC_KEY !== undefined && !isVapidPublicKey(e.VAPID_PUBLIC_KEY)) {
+    throw new Error("Invalid environment: VAPID_PUBLIC_KEY must be a P-256 public key (base64url)");
+  }
+  if (e.VAPID_SUBJECT !== undefined && !/^(mailto:|https:\/\/)\S+$/.test(e.VAPID_SUBJECT)) {
+    throw new Error("Invalid environment: VAPID_SUBJECT must be a mailto: or https: address");
+  }
+  if (e.VAPID_PRIVATE_KEY !== undefined && (!e.VAPID_PUBLIC_KEY || !e.VAPID_SUBJECT)) {
+    throw new Error(
+      "Invalid environment: VAPID_PUBLIC_KEY and VAPID_SUBJECT are required with VAPID_PRIVATE_KEY",
+    );
+  }
+  if (e.VAPID_PRIVATE_KEY !== undefined && !isVapidPair(e.VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY)) {
+    throw new Error("Invalid environment: VAPID_PRIVATE_KEY is not the key of VAPID_PUBLIC_KEY");
+  }
   return {
+    vapid: {
+      publicKey: e.VAPID_PUBLIC_KEY,
+      privateKey: e.VAPID_PRIVATE_KEY,
+      subject: e.VAPID_SUBJECT,
+    },
     port: e.PORT,
     wsPort: e.WS_PORT,
     workerPort: e.WORKER_PORT,
@@ -322,6 +350,19 @@ export function requireBackofficeUrl(config: Config): string | undefined {
   if (config.nodeEnv === "production" && !config.publicBackofficeUrl?.startsWith("https://"))
     throw new Error("Invalid environment: PUBLIC_BACKOFFICE_URL must be https in production");
   return config.publicBackofficeUrl;
+}
+
+/** FE-13: the worker's VAPID set, undefined when push is off. Part of it set is a start-up error (nothing would be sent). */
+export function requireVapid(
+  config: Config,
+): { publicKey: string; privateKey: string; subject: string } | undefined {
+  const { publicKey, privateKey, subject } = config.vapid;
+  if (!publicKey && !privateKey && !subject) return undefined;
+  if (!publicKey || !privateKey || !subject)
+    throw new Error(
+      "Missing environment: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT go together",
+    );
+  return { publicKey, privateKey, subject };
 }
 
 /** What the `api` and `worker` processes cannot start without. */

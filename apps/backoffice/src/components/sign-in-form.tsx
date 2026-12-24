@@ -11,7 +11,7 @@ import { signInStaff } from "@/lib/api";
 import { staffSignInSchema, type FormErrorCode, type StaffSignInValues } from "@/lib/forms";
 import { afterSignInPath, guardDecision } from "@/lib/guard";
 import { outcomeOf } from "@/lib/sign-in";
-import { isBackofficeRole } from "@fastgo/domain";
+import { isShellRole } from "@/lib/nav";
 import { useSession } from "./session";
 
 type Notice =
@@ -48,11 +48,11 @@ export function SignInForm() {
   const message = (code: string | undefined) =>
     code ? t(`errors.${code as FormErrorCode}`) : undefined;
 
-  // Already signed in as staff: with a back-office role, no form, the landing page; with none (null, hr, unknown), the no-role page.
+  // Already signed in as staff: with a role that has a screen, no form, the landing page; with none (null, unknown), the no-role page.
   useEffect(() => {
     if (state.phase !== "ready" || !state.me) return;
     const decision = guardDecision(state.me, { kind: "landing" });
-    if (decision.action === "landing" && isBackofficeRole(state.me.role))
+    if (decision.action === "landing" && isShellRole(state.me.role))
       router.replace(afterSignInPath(state.me.role, next));
     else if (decision.action === "noRole") router.replace("/sans-role");
   }, [state, router, next]);
@@ -81,7 +81,7 @@ export function SignInForm() {
           return;
         }
         setMe(outcome.me);
-        if (decision.action === "landing" && isBackofficeRole(outcome.me.role))
+        if (decision.action === "landing" && isShellRole(outcome.me.role))
           router.replace(afterSignInPath(outcome.me.role, next));
         else router.replace("/sans-role");
         return;

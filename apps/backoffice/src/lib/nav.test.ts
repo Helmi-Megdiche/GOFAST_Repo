@@ -190,6 +190,7 @@ describe("the landing page is an explicit table, and it is visible to its role",
       accountant: "factures",
       cashier: "caisses",
       admin: "tableau-de-bord",
+      hr: "documents",
     });
     expect(itemOfSlug(LANDING.accountant)?.id).toBe("A19");
     expect(itemOfSlug(LANDING.cashier)?.id).toBe("A22");
@@ -204,6 +205,31 @@ describe("the landing page is an explicit table, and it is visible to its role",
   it("pathOf gives the French slug path, whatever the language", () => {
     expect(pathOf("factures")).toBe("/factures");
     expect(pathOf(landingSlug("cashier"))).toBe("/caisses");
+  });
+});
+
+describe("GES-02 A28 XA5 DR31: hr opens the documents and nothing else", () => {
+  it("has one item, in the group Gestion, and lands on it", () => {
+    expect(visibleItems("hr").map((i) => i.id)).toEqual(["A28"]);
+    expect(groupsFor("hr").map((g) => g.key)).toEqual(["gestion"]);
+    expect(landingSlug("hr")).toBe("documents");
+  });
+  it("refuses every other page, the alerts included", () => {
+    for (const slug of [...SLUGS.filter((s) => s !== "documents"), "alertes"])
+      expect(canOpen("hr", slug), slug).toBe(false);
+    expect(canOpen("hr", "documents")).toBe(true);
+  });
+  it("the documents are read by the eight roles of DR31, not the cashier", () => {
+    expect([...BACKOFFICE_ROLES, "hr" as const].filter((r) => canOpen(r, "documents"))).toEqual([
+      "management",
+      "operations",
+      "agent",
+      "logistics",
+      "customer_service",
+      "accountant",
+      "admin",
+      "hr",
+    ]);
   });
 });
 
