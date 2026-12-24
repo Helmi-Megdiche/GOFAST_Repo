@@ -9880,6 +9880,15 @@
       "stepOf": "{n} of {total}",
       "when": "When?",
       "done": "It is registered."
+    },
+    "orders": {
+      "new": "New delivery",
+      "arrives": "Arrives around <time></time>",
+      "over": "Delivery finished",
+      "rate": "Rate the delivery",
+      "rateTitle": "How was it?",
+      "invoice": "View the invoice",
+      "notRateable": "This delivery cannot be rated."
     }
   }
 }

@@ -18,9 +18,12 @@ type Position = NonNullable<DeliveryDriverView["position"]>;
 export function DriverBlock({
   driver,
   card = false,
+  onMap,
 }: {
   driver: DeliveryDriverView | null;
   card?: boolean;
+  /** Android app: whether a map is drawn, to lay the screen over it. */
+  onMap?: (shown: boolean) => void;
 }) {
   const t = useTranslations("driverTracking");
   const onTheWay = driver?.state === "onTheWay";
@@ -35,6 +38,8 @@ export function DriverBlock({
       active = false;
     };
   }, [onTheWay]);
+  const mapShown = onTheWay && drawable && driver.position !== null;
+  useEffect(() => onMap?.(mapShown), [mapShown, onMap]);
   if (!onTheWay || !drawable) return null;
   const content = driver.position ? (
     <OnMap

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Avatar, Button, Card, Chip, Field, Textarea } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
@@ -22,9 +22,12 @@ type Outcome = { kind: "thanks"; stars: number } | { kind: "already" } | { kind:
 export function OrderRatingCard({
   order,
   onChanged,
+  after,
 }: {
   order: OrderDetail;
   onChanged: () => void;
+  /** Android app: the way back, under what is said once nothing is left to send. */
+  after?: ReactNode;
 }) {
   const t = useTranslations("rating");
   const locale = useLocale() as Locale;
@@ -95,6 +98,7 @@ export function OrderRatingCard({
         {outcome.kind === "already" && rated?.ratedBy === "recipient" ? (
           <p className="text-sm text-muted">{t("byRecipient")}</p>
         ) : null}
+        {after}
       </Card>
     );
   }
@@ -109,6 +113,7 @@ export function OrderRatingCard({
         ) : (
           <p className="text-sm">{t("byRecipient")}</p>
         )}
+        {after}
       </Card>
     );
   }

@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Dialog } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
+import { canLink } from "@/lib/app-links";
 import {
   acceptanceOf,
   type CancelOffer,
@@ -65,14 +66,16 @@ export function CancelPlacedOrder({
   const busyRef = useRef(false);
 
   // N9: the claims page says "not available" while the feature is off, so no link to it.
-  const claim = featureAvailable(profilePort(), "claims") ? (
-    <Link
-      href={{ pathname: `${claims}/nouvelle`, query: { commande: code } }}
-      className="font-semibold text-orange-dark underline"
-    >
-      {t("claim")}
-    </Link>
-  ) : null;
+  const claimPath = `${claims}/nouvelle`;
+  const claim =
+    featureAvailable(profilePort(), "claims") && canLink(claimPath) ? (
+      <Link
+        href={{ pathname: claimPath, query: { commande: code } }}
+        className="font-semibold text-orange-dark underline"
+      >
+        {t("claim")}
+      </Link>
+    ) : null;
 
   if (offer.option === "claimOnly" || problem === "claimOnly") {
     return (

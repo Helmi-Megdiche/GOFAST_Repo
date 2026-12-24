@@ -35,6 +35,8 @@ export type OrderRow = {
   codTotalMillimes: number;
   /** R208: a new price waits for the merchant's answer; absent otherwise. */
   priceToAnswer?: boolean;
+  /** APP-05: the estimated arrival, for the Android app's list. */
+  etaUtc?: string | null;
 };
 
 export type ListOptions = {
@@ -44,6 +46,11 @@ export type ListOptions = {
   bounded?: boolean;
   /** Rows a page; ORDERS_PAGE_SIZE by default. */
   pageSize?: number;
+  /**
+   * The Android app's list (AC12): "En cours" is every order not over, as its home, so a failed
+   * pickup stays in it (RV-14), and the API's rows carry the estimated arrival.
+   */
+  forApp?: boolean;
 };
 
 export type OrdersQuery = {
@@ -158,11 +165,17 @@ const plain = (text: string) =>
 export function buildOrdersPage(
   all: OrderRow[],
   query: OrdersQuery,
-  { pageSize = ORDERS_PAGE_SIZE, found }: { pageSize?: number; found?: OrderRow } = {},
+  {
+    pageSize = ORDERS_PAGE_SIZE,
+    found,
+    forApp = false,
+  }: { pageSize?: number; found?: OrderRow; forApp?: boolean } = {},
 ): OrdersPage {
   const needle = plain(query.q);
+  const open: readonly OrderStatus[] = forApp ? [...IN_PROGRESS, "pickup_failed"] : IN_PROGRESS;
+  const states = { ...FILTER_STATES, inProgress: open };
   const inFilter = (row: OrderRow) =>
-    query.filter === "all" || FILTER_STATES[query.filter].includes(row.status);
+    query.filter === "all" || states[query.filter].includes(row.status);
   const matching = all.filter(
     (row) =>
       inFilter(row) &&
@@ -176,7 +189,7 @@ export function buildOrdersPage(
     rows: matching.slice((page - 1) * pageSize, page * pageSize),
     total: matching.length,
     accountTotal: all.length,
-    inProgressCount: all.filter((row) => IN_PROGRESS.includes(row.status)).length,
+    inProgressCount: all.filter((row) => open.includes(row.status)).length,
     months: [...new Set(all.map((row) => monthOf(row.createdAt)))],
     page,
     pages,

@@ -23,6 +23,7 @@ import type {
   RecipientUpdateResult,
 } from "../data/recipient-links";
 import type { OrderRatingView } from "../data/rating";
+import { sessionEpoch } from "../data/session";
 import { NO_DRIVER, type DeliveryDriverView } from "../data/delivery-driver";
 import type { TrackingResult } from "../data/tracking";
 import { NO_CHAT, type OrderChatView, type SendChatResult } from "../data/chat";
@@ -420,7 +421,8 @@ export function createApiOrdersRead(client: Client): OrdersRead {
     async listOrders(session, query, options) {
       const period = options?.bounded ? periodOf(query.month, new Date()) : null;
       const range = period ? { from: period.from, to: period.to } : undefined;
-      const key = `${session.userId}|${range ? `${range.from}|${range.to}` : "all"}`;
+      // The session's epoch: a read that ran across a sign-out may hold the next person's pages.
+      const key = `${sessionEpoch()}|${session.userId}|${range ? `${range.from}|${range.to}` : "all"}`;
       if (!cached || cached.key !== key || options?.fresh) {
         const entry = { key, list: listAll(client, undefined, range) };
         cached = entry;
@@ -429,8 +431,14 @@ export function createApiOrdersRead(client: Client): OrdersRead {
           if (cached === entry) cached = null;
         });
       }
-      const rows = (await cached.list).map(rowOf);
-      if (!period) return buildOrdersPage(rows, query, { pageSize: options?.pageSize });
+      const row = (order: ApiOrder): OrderRow =>
+        options?.forApp ? { ...rowOf(order), etaUtc: order.eta_at } : rowOf(order);
+      const rows = (await cached.list).map(row);
+      const view = {
+        pageSize: options?.pageSize,
+        forApp: options?.forApp,
+      };
+      if (!period) return buildOrdersPage(rows, query, view);
       const inPeriod = rows.filter((row) => period.includes(row.createdAt));
       // A full number outside the period is asked by itself.
       const code = trackingSearched(query.q);
@@ -438,10 +446,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         code && !inPeriod.some((row) => row.code === code)
           ? await findByTracking(client, code)
           : undefined;
-      return buildOrdersPage(inPeriod, query, {
-        pageSize: options?.pageSize,
-        found: other && rowOf(other),
-      });
+      return buildOrdersPage(inPeriod, query, { ...view, found: other && row(other) });
     },
 
     async getConfirmation(_session, code) {

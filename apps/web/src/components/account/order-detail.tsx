@@ -21,7 +21,7 @@ import { DateTime, Money } from "@/components/money";
 import { ApiFileButton, ApiImage, inAppFile } from "@/components/api-file";
 import { PictureDialog } from "@/components/picture-dialog";
 import { Link } from "@/i18n/navigation";
-import type { OrderDetail, ParcelView } from "@/lib/data/account-orders";
+import type { OrderDetail, OrderDetailResult, ParcelView } from "@/lib/data/account-orders";
 import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
@@ -31,11 +31,11 @@ import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { OrderStatusBadge } from "./order-status";
 import { PromoCodeText } from "@/components/order/promo-code";
 import { WeightPriceCard } from "./weight-price";
-import { useLoader } from "./use-loader";
+import { useLoader, type Loaded } from "./use-loader";
 import { featureAvailable } from "./feature-available";
 import { DriverBlock } from "@/components/map/driver-block";
 import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
-import { NO_DRIVER } from "@/lib/data/delivery-driver";
+import { NO_DRIVER, type DeliveryDriverView } from "@/lib/data/delivery-driver";
 import { getSession } from "@/lib/data/session";
 
 /** C03 (ESP-04, SUI-05, CMD-08): one order of the account, from the event log. */
@@ -43,11 +43,47 @@ export function OrderDetailView({ code, space }: { code: string; space: OrderSpa
   const { base, merchant } = ORDER_SPACES[space];
   const m = useTranslations("merchantOrders");
   const t = useTranslations("orders.detail");
-  const { state, reload, refresh } = useLoader(
-    (session) => ordersPort().getOrderDetail(session, code),
-    code,
-  );
+  const { state, reload, refresh } = useOrderDetail(code);
 
+  if (state.status !== "ready" || state.data.status === "notFound") {
+    return (
+      <OrderUnavailable
+        state={state}
+        reload={reload}
+        base={base}
+        back={merchant ? m("title") : t("back")}
+      />
+    );
+  }
+  return (
+    <Found
+      order={state.data.order}
+      space={space}
+      onChanged={reload}
+      // SUI-06: quiet, so a failed read takes nothing off the screen.
+      onDeliveryOver={refresh}
+    />
+  );
+}
+
+/** The pieces below are also composed by the Android app's order screen (apps/client). */
+export function useOrderDetail(code: string) {
+  return useLoader((session) => ordersPort().getOrderDetail(session, code), code);
+}
+
+/** Loading, failed or not found. */
+export function OrderUnavailable({
+  state,
+  reload,
+  base,
+  back,
+}: {
+  state: Loaded<OrderDetailResult>;
+  reload: () => void;
+  base: string;
+  back: string;
+}) {
+  const t = useTranslations("orders.detail");
   if (state.status === "loading") {
     return (
       <p aria-busy="true" className="text-muted">
@@ -67,26 +103,28 @@ export function OrderDetailView({ code, space }: { code: string; space: OrderSpa
       </Alert>
     );
   }
-  if (state.data.status === "notFound") {
-    return (
-      <Card className="flex flex-col items-start gap-3">
-        <h2 className="text-h4">{t("notFound.title")}</h2>
-        <p className="text-muted">{t("notFound.text")}</p>
-        <Button as={Link} href={base} variant="secondary">
-          {merchant ? m("title") : t("back")}
-        </Button>
-      </Card>
-    );
-  }
   return (
-    <Found
-      order={state.data.order}
-      space={space}
-      onChanged={reload}
-      // SUI-06: quiet, so a failed read takes nothing off the screen.
-      onDeliveryOver={refresh}
-    />
+    <Card className="flex flex-col items-start gap-3">
+      <h2 className="text-h4">{t("notFound.title")}</h2>
+      <p className="text-muted">{t("notFound.text")}</p>
+      <Button as={Link} href={base} variant="secondary">
+        {back}
+      </Button>
+    </Card>
   );
+}
+
+/** SUI-06: the driver of an order in transit. */
+export function useOrderDriver(order: OrderDetail | null, onOver: () => Promise<boolean>) {
+  return useDeliveryDriver({
+    id: order?.code ?? "",
+    active: order?.status === "in_transit",
+    read: async () => {
+      const session = getSession();
+      return session && order ? ordersPort().getOrderDriver(session, order.code) : NO_DRIVER;
+    },
+    onOver,
+  });
 }
 
 function Found({
@@ -106,34 +144,10 @@ function Found({
   const t = useTranslations("orders.detail");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
-  const review = useTranslations("order.review");
-  const price = useTranslations("order.price");
-  const account = useTranslations("account");
-  const status = useTranslations("orders.status");
-  const failure = useTranslations("parcels.failure");
-  const d = useTranslations("driverTracking");
-  const driver = useDeliveryDriver({
-    id: order.code,
-    active: order.status === "in_transit",
-    read: async () => {
-      const session = getSession();
-      return session ? ordersPort().getOrderDriver(session, order.code) : NO_DRIVER;
-    },
-    onOver: onDeliveryOver,
-  });
-  const accepted = merchant && order.weightPrice?.status === "accepted" ? order.weightPrice : null;
+  const driver = useOrderDriver(order, onDeliveryOver);
   const final = FINAL_ORDER_STATES.includes(order.status);
   const showEta = !final && order.status !== "pickup_failed";
   const { count, fragile } = parcelSummary(order.parcels);
-  const timeline = [...order.timeline].reverse();
-  // R105: a closed account has no name; a missing address is left out, never a blank in the sentence.
-  const party = (key: "from" | "to", who: { name: string; address: string | null }) => {
-    const name = who.name === CLOSED_ACCOUNT_NAME ? account("closedName") : who.name;
-    return who.address
-      ? t(key, { name, address: who.address })
-      : t(key === "from" ? "fromNoAddress" : "toNoAddress", { name });
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -210,90 +224,12 @@ function Found({
           </div>
           {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
           <DriverBlock driver={driver} />
-          <Timeline aria-label={t("history")}>
-            {timeline.map((entry, index) => (
-              <TimelineItem
-                key={`${entry.atUtc}-${entry.kind}-${entry.kind === "order" ? entry.status : entry.parcelIndex}`}
-                state={index === 0 && !final ? "current" : "done"}
-              >
-                <b className="font-semibold">
-                  {entry.kind === "order"
-                    ? status(entry.status)
-                    : entry.reason
-                      ? t.rich("timeline.deliveryFailed", {
-                          n: () => <Ltr>{entry.parcelIndex}</Ltr>,
-                          reason: failure(entry.reason),
-                        })
-                      : t.rich("timeline.deliveryFailedNoReason", {
-                          n: () => <Ltr>{entry.parcelIndex}</Ltr>,
-                        })}
-                </b>
-                <br />
-                <span className="text-muted">
-                  {index === 0 &&
-                  entry.kind === "order" &&
-                  entry.status === "in_transit" &&
-                  driver?.state === "onTheWay" &&
-                  driver.firstName ? (
-                    d.rich("timeline", {
-                      date: () => <DateTime value={entry.atUtc} />,
-                      name: () => <bdi>{driver.firstName}</bdi>,
-                    })
-                  ) : (
-                    <DateTime value={entry.atUtc} />
-                  )}
-                </span>
-              </TimelineItem>
-            ))}
-          </Timeline>
+          <OrderTimeline order={order} driver={driver} />
         </Card>
 
         <div className="flex flex-col gap-4">
-          <Card as="section" aria-labelledby="route-title" className="flex flex-col gap-2">
-            <h2 id="route-title" className="text-h4">
-              {t("route")}
-            </h2>
-            <p className="text-sm">{party("from", order.sender)}</p>
-            <p className="text-sm">{party("to", order.recipient)}</p>
-          </Card>
-          <Card as="section" aria-labelledby="price-title" className="flex flex-col gap-3">
-            <h2 id="price-title" className="text-h4">
-              {t("price")}
-            </h2>
-            <KeyValue
-              items={[
-                ...order.priceLines.map((line) => ({
-                  term:
-                    line.kind === "discount" && order.promoCode
-                      ? price.rich("discountWithCode", {
-                          code: () => <PromoCodeText code={order.promoCode!} />,
-                        })
-                      : t(`priceLines.${line.kind}`),
-                  value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
-                })),
-                { term: <b>{t("total")}</b>, value: <Money millimes={order.totalMillimes} /> },
-                ...(order.codTotalMillimes > 0
-                  ? [
-                      {
-                        term: m("codAmount"),
-                        value: <Money millimes={order.codTotalMillimes} />,
-                      },
-                    ]
-                  : []),
-                { term: t("payment"), value: review(`payments.${order.paymentMode}.title`) },
-              ]}
-            />
-            {accepted?.answeredAt ? (
-              <p className="flex items-center gap-2 border-t border-line pt-3 text-sm text-muted">
-                <Icon name="ok" size="sm" className="shrink-0 text-success" />
-                <span>
-                  {t.rich("weightPrice.acceptedOn", {
-                    date: () => <DateTime value={accepted.answeredAt!} />,
-                  })}
-                </span>
-              </p>
-            ) : null}
-          </Card>
+          <RouteCard order={order} />
+          <PriceCard order={order} merchant={merchant} />
           <OrderChatCard
             key={order.code}
             code={order.code}
@@ -325,17 +261,143 @@ function Found({
   );
 }
 
-function ParcelCard({
+export function OrderTimeline({
+  order,
+  driver,
+}: {
+  order: OrderDetail;
+  driver: DeliveryDriverView | null;
+}) {
+  const t = useTranslations("orders.detail");
+  const status = useTranslations("orders.status");
+  const failure = useTranslations("parcels.failure");
+  const d = useTranslations("driverTracking");
+  const final = FINAL_ORDER_STATES.includes(order.status);
+  const timeline = [...order.timeline].reverse();
+  return (
+    <Timeline aria-label={t("history")}>
+      {timeline.map((entry, index) => (
+        <TimelineItem
+          key={`${entry.atUtc}-${entry.kind}-${entry.kind === "order" ? entry.status : entry.parcelIndex}`}
+          state={index === 0 && !final ? "current" : "done"}
+        >
+          <b className="font-semibold">
+            {entry.kind === "order"
+              ? status(entry.status)
+              : entry.reason
+                ? t.rich("timeline.deliveryFailed", {
+                    n: () => <Ltr>{entry.parcelIndex}</Ltr>,
+                    reason: failure(entry.reason),
+                  })
+                : t.rich("timeline.deliveryFailedNoReason", {
+                    n: () => <Ltr>{entry.parcelIndex}</Ltr>,
+                  })}
+          </b>
+          <br />
+          <span className="text-muted">
+            {index === 0 &&
+            entry.kind === "order" &&
+            entry.status === "in_transit" &&
+            driver?.state === "onTheWay" &&
+            driver.firstName ? (
+              d.rich("timeline", {
+                date: () => <DateTime value={entry.atUtc} />,
+                name: () => <bdi>{driver.firstName}</bdi>,
+              })
+            ) : (
+              <DateTime value={entry.atUtc} />
+            )}
+          </span>
+        </TimelineItem>
+      ))}
+    </Timeline>
+  );
+}
+
+export function RouteCard({ order }: { order: OrderDetail }) {
+  const t = useTranslations("orders.detail");
+  const account = useTranslations("account");
+  // R105: a closed account has no name; a missing address is left out, never a blank in the sentence.
+  const party = (key: "from" | "to", who: { name: string; address: string | null }) => {
+    const name = who.name === CLOSED_ACCOUNT_NAME ? account("closedName") : who.name;
+    return who.address
+      ? t(key, { name, address: who.address })
+      : t(key === "from" ? "fromNoAddress" : "toNoAddress", { name });
+  };
+  return (
+    <Card as="section" aria-labelledby="route-title" className="flex flex-col gap-2">
+      <h2 id="route-title" className="text-h4">
+        {t("route")}
+      </h2>
+      <p className="text-sm">{party("from", order.sender)}</p>
+      <p className="text-sm">{party("to", order.recipient)}</p>
+    </Card>
+  );
+}
+
+export function PriceCard({ order, merchant }: { order: OrderDetail; merchant: boolean }) {
+  const m = useTranslations("merchantOrders");
+  const t = useTranslations("orders.detail");
+  const p = useTranslations("placeholders");
+  const review = useTranslations("order.review");
+  const price = useTranslations("order.price");
+  const accepted = merchant && order.weightPrice?.status === "accepted" ? order.weightPrice : null;
+  return (
+    <Card as="section" aria-labelledby="price-title" className="flex flex-col gap-3">
+      <h2 id="price-title" className="text-h4">
+        {t("price")}
+      </h2>
+      <KeyValue
+        items={[
+          ...order.priceLines.map((line) => ({
+            term:
+              line.kind === "discount" && order.promoCode
+                ? price.rich("discountWithCode", {
+                    code: () => <PromoCodeText code={order.promoCode!} />,
+                  })
+                : t(`priceLines.${line.kind}`),
+            value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
+          })),
+          { term: <b>{t("total")}</b>, value: <Money millimes={order.totalMillimes} /> },
+          ...(order.codTotalMillimes > 0
+            ? [
+                {
+                  term: m("codAmount"),
+                  value: <Money millimes={order.codTotalMillimes} />,
+                },
+              ]
+            : []),
+          { term: t("payment"), value: review(`payments.${order.paymentMode}.title`) },
+        ]}
+      />
+      {accepted?.answeredAt ? (
+        <p className="flex items-center gap-2 border-t border-line pt-3 text-sm text-muted">
+          <Icon name="ok" size="sm" className="shrink-0 text-success" />
+          <span>
+            {t.rich("weightPrice.acceptedOn", {
+              date: () => <DateTime value={accepted.answeredAt!} />,
+            })}
+          </span>
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
+export function ParcelCard({
   parcel,
   priceAsked,
   proofsFailed,
   onRetry,
+  proofFirst = false,
 }: {
   parcel: ParcelView;
   /** R208: the merchant answers the new price above, so "you will be told" is not said. */
   priceAsked: boolean;
   proofsFailed: boolean;
   onRetry: () => void;
+  /** AC14, the app's finished order: the proof above the parcel's details. */
+  proofFirst?: boolean;
 }) {
   const t = useTranslations("orders.detail");
   const m = useTranslations("merchantOrders");
@@ -354,6 +416,7 @@ function ParcelCard({
           {statuses(parcel.status)}
         </Badge>
       </div>
+      {proofFirst && parcel.proof ? <ProofBlock proof={parcel.proof} /> : null}
       <KeyValue
         items={[
           { term: t("barcode"), value: <Ltr mono>{parcel.barcode}</Ltr> },
@@ -379,7 +442,7 @@ function ParcelCard({
           })}
         </Alert>
       ) : null}
-      {parcel.proof ? <ProofBlock proof={parcel.proof} /> : null}
+      {!proofFirst && parcel.proof ? <ProofBlock proof={parcel.proof} /> : null}
       {proofsFailed && parcel.status === "handed_over" ? (
         <Alert tone="warning">
           <span className="flex flex-col items-start gap-2">
