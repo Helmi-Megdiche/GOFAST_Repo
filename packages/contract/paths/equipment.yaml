@@ -1,0 +1,71 @@
+get:
+  operationId: listEquipment
+  summary: List the equipment
+  description: >-
+    Addition to the cahier (GES-07, screen A27, tab Matériel). DR19: Direction, Opérations, Logistique and Admin read; every other role
+    gets 403. By name, then `id`, cursor pagination. Every condition is listed unless `condition` is given.
+  tags: [driver]
+  x-roles: [management, operations, logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: condition
+      in: query
+      schema: { $ref: "../schemas/fleet.yaml#/EquipmentCondition" }
+    - name: driver_id
+      in: query
+      description: Keeps the items this driver holds.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: vehicle_id
+      in: query
+      description: Keeps the items this vehicle holds.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: q
+      in: query
+      description: Keeps the items whose name or reference contains this text, letter case ignored. Trimmed; only spaces is no filter.
+      schema: { type: string, minLength: 1, maxLength: 80 }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/EquipmentList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createEquipment
+  summary: Add an item of equipment
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. Refusals, with nothing written: 400 VALIDATION_FAILED on
+    `vehicle_id` with `invalid` when both `driver_id` and `vehicle_id` are given (not null); 422 RULE_REFUSED on `reference` with
+    `referenceTaken` (another item has it, case and spaces ignored); 409 STATE_CONFLICT with `notUsable` on `driver_id` or `vehicle_id`
+    (a holder given to an item that is or becomes `lost` or `retired`); 422 on `driver_id` with `driverNotFound` (unknown, or not
+    active); 422 on `vehicle_id` with `vehicleNotFound` (unknown); 409 on `vehicle_id` with `outOfService`. Written in the audit log,
+    which is the history of the holders. PROVISIONAL: all of these rules.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/fleet.yaml#/EquipmentCreate" }
+  responses:
+    "201":
+      description: Added.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/Equipment" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

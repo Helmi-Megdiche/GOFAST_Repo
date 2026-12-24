@@ -27,6 +27,7 @@ describe("chips: only those that hold a kind the role reads", () => {
       "preuves",
       "contrats",
       "vehicules",
+      "justificatifs",
       "autres",
     ]);
   });
@@ -37,7 +38,13 @@ describe("chips: only those that hold a kind the role reads", () => {
     expect(chipsFor("agent")).toEqual(["all", "preuves", "autres"]);
   });
   it("the accountant reads invoices and contracts, not proofs or vehicles", () => {
-    expect(chipsFor("accountant")).toEqual(["all", "factures", "contrats", "autres"]);
+    expect(chipsFor("accountant")).toEqual([
+      "all",
+      "factures",
+      "contrats",
+      "justificatifs",
+      "autres",
+    ]);
   });
 });
 
@@ -63,6 +70,7 @@ const LABELS = {
   contract: "Contrat client",
   driver_document: "Document livreur",
   vehicle_document: "Document véhicule",
+  expense_receipt: "Justificatif de dépense",
 } as const;
 const label = (kind: keyof typeof LABELS) => LABELS[kind];
 
@@ -234,5 +242,18 @@ describe("A28 review round 1", () => {
     expect(removeRefusalOf(429)).toBe("unavailable");
     expect(removeRefusalOf(500)).toBeNull();
     expect(removeRefusalOf(504)).toBeNull();
+  });
+});
+
+describe("GES-07: the receipt of an expense", () => {
+  it("GES-07 DR31: has its own chip and links to the expenses for those who read them", () => {
+    expect(documentQuery({ view: "justificatifs", q: "" }, "admin", label)).toEqual({
+      kind: ["expense_receipt"],
+    });
+    expect(chipsFor("hr")).not.toContain("justificatifs");
+    expect(linkPath("accountant", { type: "expense", id: "x" })).toBe("/flotte?vue=depenses");
+    expect(linkPath("logistics", { type: "expense", id: "x" })).toBe("/flotte?vue=depenses");
+    expect(linkPath("agent", { type: "expense", id: "x" })).toBeNull();
+    expect(linkPath("hr", { type: "expense", id: "x" })).toBeNull();
   });
 });

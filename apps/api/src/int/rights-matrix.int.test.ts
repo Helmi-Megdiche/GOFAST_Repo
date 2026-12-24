@@ -44,6 +44,7 @@ import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { usersOptions } from "../users/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
 import { vehiclesOptions } from "../vehicles/wiring.ts";
+import { fleetOptions } from "../fleet/wiring.ts";
 import {
   KNOWN_FINDINGS,
   NO_SESSION_ROLES,
@@ -155,6 +156,7 @@ beforeAll(async () => {
     alertsOptions({ db }),
     zonesOptions({ db }),
     vehiclesOptions({ db }),
+    fleetOptions({ db }),
     dispatchOptions({ authSecret: "s".repeat(40), db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
     driverApplicationsOptions({
@@ -935,6 +937,39 @@ async function newVehicle(): Promise<string> {
   return r.rows[0].id as string;
 }
 
+/** GES-07: rows of the fleet, inserted by the owner. */
+const fleetRow = async (text: string, values: unknown[] = []) =>
+  (await q(`${text} returning id`, values)).rows[0].id as string;
+const newReading = async () => {
+  const vehicle = await newVehicle();
+  const id = await fleetRow(
+    `insert into core.vehicle_mileage (vehicle_id, read_on, km, created_by, created_at) values ($1, '2025-01-01', 10, $2, now())`,
+    [vehicle, actors.admin!.id],
+  );
+  return { vehicle, id };
+};
+const newMaintenance = async () =>
+  fleetRow(
+    `insert into core.vehicle_maintenance (vehicle_id, work, due_on, created_by, created_at) values ($1, 'Vidange', '2025-01-01', $2, now())`,
+    [await newVehicle(), actors.admin!.id],
+  );
+const newEquipment = () =>
+  fleetRow(
+    `insert into core.equipment (name, condition, created_by, created_at) values ('Casque', 'good', $1, now())`,
+    [actors.admin!.id],
+  );
+const newExpense = () =>
+  fleetRow(
+    `insert into gestion.fleet_expenses (category, amount_millimes, spent_on, payment_method, created_by, created_at)
+     values ('other', 1000, '2025-01-01', 'cash', $1, now())`,
+    [actors.admin!.id],
+  );
+/** The rows of a table matching `where`, as a snapshot. */
+const rowsOf =
+  (from: string, values: unknown[] = []) =>
+  async () =>
+    JSON.stringify((await q(`select * from ${from}`, values)).rows);
+
 /** GH-62: a received application with one document, inserted by the owner. */
 async function newApplication(): Promise<{ id: string; state: () => Promise<string> }> {
   const key = proofFiles.newKey("driverapp");
@@ -1457,6 +1492,150 @@ const DEFS: Record<string, Def> = {
         body: { name: "Moto Test" },
         snapshot: async () =>
           String((await q("select name from core.vehicles where id = $1", [id])).rows[0].name),
+      };
+    },
+  },
+  // GES-07 DR19: the mileage, maintenance, equipment and expenses of the fleet.
+  listVehicleMileage: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/vehicles/${await newVehicle()}/mileage` }),
+  },
+  addVehicleMileage: {
+    success: 201,
+    prepare: async () => {
+      const id = await newVehicle();
+      return {
+        method: "POST",
+        url: `/v1/vehicles/${id}/mileage`,
+        body: { read_on: "2025-01-01", km: 1 },
+        key: randomUUID(),
+        snapshot: rowsOf("core.vehicle_mileage where vehicle_id = $1", [id]),
+      };
+    },
+  },
+  removeVehicleMileage: {
+    success: 204,
+    prepare: async () => {
+      const { vehicle, id } = await newReading();
+      return {
+        method: "DELETE",
+        url: `/v1/vehicles/${vehicle}/mileage/${id}`,
+        snapshot: rowsOf("core.vehicle_mileage where id = $1", [id]),
+      };
+    },
+  },
+  listVehicleMaintenance: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/vehicle-maintenance" }),
+  },
+  createVehicleMaintenance: {
+    success: 201,
+    prepare: async () => {
+      const id = await newVehicle();
+      return {
+        method: "POST",
+        url: "/v1/vehicle-maintenance",
+        body: { vehicle_id: id, work: "Freins", due_on: "2025-01-01" },
+        key: randomUUID(),
+        snapshot: rowsOf("core.vehicle_maintenance where vehicle_id = $1", [id]),
+      };
+    },
+  },
+  updateVehicleMaintenance: {
+    success: 200,
+    prepare: async () => {
+      const id = await newMaintenance();
+      return {
+        method: "PATCH",
+        url: `/v1/vehicle-maintenance/${id}`,
+        body: { work: "Pneus" },
+        snapshot: rowsOf("core.vehicle_maintenance where id = $1", [id]),
+      };
+    },
+  },
+  removeVehicleMaintenance: {
+    success: 204,
+    prepare: async () => {
+      const id = await newMaintenance();
+      return {
+        method: "DELETE",
+        url: `/v1/vehicle-maintenance/${id}`,
+        snapshot: rowsOf("core.vehicle_maintenance where id = $1", [id]),
+      };
+    },
+  },
+  listEquipment: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/equipment" }) },
+  createEquipment: {
+    success: 201,
+    prepare: async () => {
+      const name = `Sac ${randomUUID()}`;
+      return {
+        method: "POST",
+        url: "/v1/equipment",
+        body: { name },
+        key: randomUUID(),
+        snapshot: rowsOf("core.equipment where name = $1", [name]),
+      };
+    },
+  },
+  updateEquipment: {
+    success: 200,
+    prepare: async () => {
+      const id = await newEquipment();
+      return {
+        method: "PATCH",
+        url: `/v1/equipment/${id}`,
+        body: { name: "Gants" },
+        snapshot: rowsOf("core.equipment where id = $1", [id]),
+      };
+    },
+  },
+  listFleetExpenses: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/fleet-expenses" }),
+  },
+  getFleetExpense: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/fleet-expenses/${await newExpense()}` }),
+  },
+  createFleetExpense: {
+    success: 201,
+    prepare: async () => {
+      const amount = randomInt(1, 1_000_000_000);
+      return {
+        method: "POST",
+        url: "/v1/fleet-expenses",
+        body: {
+          category: "other",
+          amount_millimes: amount,
+          spent_on: "2025-01-01",
+          payment_method: "cash",
+        },
+        key: randomUUID(),
+        snapshot: rowsOf("gestion.fleet_expenses where amount_millimes = $1", [amount]),
+      };
+    },
+  },
+  updateFleetExpense: {
+    success: 200,
+    prepare: async () => {
+      const id = await newExpense();
+      return {
+        method: "PATCH",
+        url: `/v1/fleet-expenses/${id}`,
+        body: { amount_millimes: 2000 },
+        snapshot: rowsOf("gestion.fleet_expenses where id = $1", [id]),
+      };
+    },
+  },
+  removeFleetExpense: {
+    success: 204,
+    prepare: async () => {
+      const id = await newExpense();
+      return {
+        method: "DELETE",
+        url: `/v1/fleet-expenses/${id}`,
+        snapshot: rowsOf("gestion.fleet_expenses where id = $1", [id]),
       };
     },
   },

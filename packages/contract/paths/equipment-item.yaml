@@ -1,0 +1,35 @@
+patch:
+  operationId: updateEquipment
+  summary: Change an item of equipment, its holder or its condition
+  description: >-
+    Addition to the cahier (GES-07). DR19: Logistique and Admin only. `condition` `lost` or `retired` frees the holder. An item is never
+    deleted. A holder already held is not checked again, so another field can be changed while its driver is inactive or its vehicle out
+    of service. Refusals, with nothing written: 400 VALIDATION_FAILED on `vehicle_id` with `invalid` when both `driver_id` and
+    `vehicle_id` are given (not null); 422 RULE_REFUSED on `reference` with `referenceTaken` (another item has it, case and spaces
+    ignored); 409 STATE_CONFLICT with `notUsable` on `driver_id` or `vehicle_id` (a holder given to an item that is or becomes `lost` or
+    `retired`); 422 on `driver_id` with `driverNotFound` (unknown, or not active); 422 on `vehicle_id` with `vehicleNotFound` (unknown);
+    409 on `vehicle_id` with `outOfService`. 404: unknown. Replay by state. Written in the audit log.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/EquipmentId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/fleet.yaml#/EquipmentChange" }
+  responses:
+    "200":
+      description: As it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/fleet.yaml#/Equipment" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -173,6 +173,28 @@ const ZONES = new Set(["listZones", "getZonesMap", "listZoneLoads", "createZone"
 const VEHICLES = new Set(["listVehicles", "createVehicle", "getVehicle", "updateVehicle"]);
 
 /**
+ * GES-07 (DR19, DR31): the mileage, maintenance, equipment and expenses of the fleet, resources of the platform. The contract roles say who may
+ * call; the definers of 0149 check the STORED role.
+ */
+const FLEET = new Set([
+  "listVehicleMileage",
+  "addVehicleMileage",
+  "removeVehicleMileage",
+  "listVehicleMaintenance",
+  "createVehicleMaintenance",
+  "updateVehicleMaintenance",
+  "removeVehicleMaintenance",
+  "listEquipment",
+  "createEquipment",
+  "updateEquipment",
+  "listFleetExpenses",
+  "createFleetExpense",
+  "getFleetExpense",
+  "updateFleetExpense",
+  "removeFleetExpense",
+]);
+
+/**
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
  * service reads through the staff definer (`core.dashboard`), which checks the stored role.
  */
@@ -488,6 +510,7 @@ export class AuthOwners extends OwnerCheck {
       REPORTS.has(id) ||
       ZONES.has(id) ||
       VEHICLES.has(id) ||
+      FLEET.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Badge, Button, Card, KeyValue, Ltr, PageHeader } from "@fastgo/ui";
-import { isBackofficeRole, readableKinds, rightOf, type BackofficeRole } from "@fastgo/domain";
+import { readableKinds, rightOf, type BackofficeRole } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { fetchAllDrivers } from "@/lib/drivers";
 import {
@@ -20,11 +20,13 @@ import {
 } from "@/lib/vehicles";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateOnly, Name } from "../format";
-import { LINK } from "../merchants/shared";
+import { LINK, useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
+import { readsFleet } from "@/lib/fleet-view";
 import { VehiclePaperBadge } from "./paper-badge";
+import { VehicleCards } from "./vehicle-cards";
 import { VehicleFields, incompleteDates } from "./vehicle-fields";
 
 /** What a write left to say after the screen has read the vehicle again. */
@@ -35,14 +37,15 @@ type Notice = "saved" | "retiredNotice" | "reinstatedNotice" | null;
  * out of service. Management and operations read only; the API checks again on every call.
  */
 export function VehicleScreen({ id }: { id: string }) {
+  const role = useRole();
+  // The accountant opens the fleet page for the expenses only: no vehicle is asked for them.
+  return role && readsFleet(role) ? <OneVehicle id={id} role={role} /> : <ForbiddenPage />;
+}
+
+function OneVehicle({ id, role }: { id: string; role: BackofficeRole }) {
   const t = useTranslations("backoffice.fleet.detail");
   const fleet = useTranslations("backoffice.fleet");
-  const { state } = useSession();
-  const role =
-    state.phase === "ready" && state.me && isBackofficeRole(state.me.role)
-      ? (state.me.role as BackofficeRole)
-      : null;
-  const { answer, reload } = useRead((client) => fetchVehicle(client, id), id);
+  const { answer, reload, refresh } = useRead((client) => fetchVehicle(client, id), id);
   // The notice outlives the re-read that follows a write: the screen is unmounted while it reads again.
   const [notice, setNotice] = useState<Notice>(null);
 
@@ -67,8 +70,9 @@ export function VehicleScreen({ id }: { id: string }) {
       ) : (
         <Found
           vehicle={answer.item}
-          canEdit={role !== null && rightOf(role, "DR19") === "G"}
-          documents={role !== null && readableKinds(role).includes("vehicle_document")}
+          canEdit={rightOf(role, "DR19") === "G"}
+          documents={readableKinds(role).includes("vehicle_document")}
+          onRecords={refresh}
           notice={notice}
           onChanged={(what) => {
             setNotice(what);
@@ -86,12 +90,15 @@ function Found({
   documents,
   notice,
   onChanged,
+  onRecords,
 }: {
   vehicle: Vehicle;
   canEdit: boolean;
   documents: boolean;
   notice: Notice;
   onChanged: (what: Notice) => void;
+  /** A reading was typed or removed: the vehicle (its mileage) is read again, the page stays. */
+  onRecords: () => void;
 }) {
   const t = useTranslations("backoffice.fleet");
   const kinds = useTranslations("backoffice.drivers.vehicles");
@@ -185,6 +192,8 @@ function Found({
           />
         </Card>
       </div>
+
+      <VehicleCards vehicle={vehicle} writes={canEdit} onChanged={onRecords} />
 
       {canEdit ? (
         <>

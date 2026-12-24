@@ -356,6 +356,8 @@ function DocumentRow({
     <span className="text-muted">{t("noName")}</span>
   ) : doc.link.type === "order" ? (
     <Ltr>{label}</Ltr>
+  ) : doc.link.type === "expense" ? (
+    <ExpenseLabel label={label} />
   ) : (
     <Name>{label}</Name>
   );
@@ -408,6 +410,19 @@ function DocumentRow({
         </span>
       </Td>
     </Tr>
+  );
+}
+
+/** "2026-12-20 · 123 TU 4567 · Station Agil": the day is shown in the reader's language. */
+function ExpenseLabel({ label }: { label: string }) {
+  const [, day, rest] = /^(\d{4}-\d{2}-\d{2})(.*)$/.exec(label) ?? [];
+  return day ? (
+    <span>
+      <DateOnly value={day} style="mediumDate" />
+      <bdi>{rest}</bdi>
+    </span>
+  ) : (
+    <Name>{label}</Name>
   );
 }
 
