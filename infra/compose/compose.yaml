@@ -228,6 +228,10 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # FE-13: web push, the public key only (the browser gets it). Empty: push is off and its route answers 503.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      # APP-04: the Android app's push. The three or none (empty): off.
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_CLIENT_EMAIL: ${FCM_CLIENT_EMAIL:-}
+      FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
       # CLX4: `fake` (empty, the default) or `brevo`. The worker sends: it alone gets the key and the sender's address.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       # CMD-02: http://search:2322 with the `search` profile. Empty: no address suggestions. No depends_on on purpose.
@@ -305,6 +309,10 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # APP-04: the Android app's push. The three or none (empty): off.
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_CLIENT_EMAIL: ${FCM_CLIENT_EMAIL:-}
+      FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
       # XA4 (PRO-07): opens the webhooks' signing secrets (the api's value). Empty: no webhook is sent.
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
       # CLX4: the e-mails. With `brevo` the worker does not start without the key and the address. Empty name: GOFAST; empty limit: 300 a day.

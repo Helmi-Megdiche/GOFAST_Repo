@@ -59,8 +59,8 @@ const pricing = pricingOptions({
 // CMD-02: the address search; off without ADDRESS_SEARCH_URL.
 const addressSearch = addressSearchOptions({ db, redis, authSecret, url: config.addressSearchUrl });
 const me = meOptions({ db, redis });
-// FE-13: web push. The api holds the public key only; without one it is off.
-const push = pushOptions({ db, publicKey: config.vapid.publicKey });
+// FE-13: web push. The api holds the public key only; without one it is off. APP-04: the app's push is on with the FCM settings.
+const push = pushOptions({ db, publicKey: config.vapid.publicKey, app: config.fcm !== undefined });
 // GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
 // missing (review B1); a store that is down does not stop the api: uploads answer 503 until it is back.
 const files = new S3FileStore(s3);

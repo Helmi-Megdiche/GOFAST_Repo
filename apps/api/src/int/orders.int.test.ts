@@ -614,6 +614,7 @@ describe("definer functions", () => {
       "save_equipment", // GES-07 (0149)
       "save_fleet_expense", // GES-07 (0149)
       "save_maintenance", // GES-07 (0149)
+      "save_push_device", // APP-04 (0160)
       "save_push_subscription", // CLX6 (0135)
       "save_vehicle", // GES-03 (0142): owned by fastgo_driver_writer, called by the app
       "send_mission_message", // ESP-07 (0157)
@@ -1170,6 +1171,7 @@ describe("definer functions", () => {
         "push_payload",
         "webhook_enqueue_status", // XA4 (0156): the trigger functions
         "webhook_enqueue_test",
+        "save_push_device", // APP-04 (0160)
         "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)
         "purge_recipient_positions", // GH-38 SUI-03 (0057)

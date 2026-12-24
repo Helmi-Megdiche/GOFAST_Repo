@@ -35,3 +35,30 @@ export class PushController {
     return this.push.unsubscribe(req.actor!, body.endpoint);
   }
 }
+
+/** APP-04: the Android app of a signed-in private customer. The token is a secret: in the body, never in the address. */
+@Controller("v1/me/push-devices")
+export class PushDeviceController {
+  constructor(@Inject(PushService) private readonly push: PushService) {}
+
+  @Get()
+  @HttpCode(200)
+  @Operation("getMyPushDeviceSettings")
+  getMyPushDeviceSettings(): { available: boolean } {
+    return this.push.appSettings();
+  }
+
+  @Post()
+  @HttpCode(204)
+  @Operation("createMyPushDevice")
+  createMyPushDevice(@Body() body: { token: string }, @Req() req: FastifyRequest): Promise<void> {
+    return this.push.registerDevice(req.actor!, body.token);
+  }
+
+  @Delete()
+  @HttpCode(204)
+  @Operation("deleteMyPushDevice")
+  deleteMyPushDevice(@Body() body: { token: string }, @Req() req: FastifyRequest): Promise<void> {
+    return this.push.unsubscribe(req.actor!, body.token);
+  }
+}

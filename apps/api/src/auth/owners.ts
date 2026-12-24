@@ -18,6 +18,10 @@ const OWN_PROFILE = new Set([
   "getMyPushSettings",
   "createMyPushSubscription",
   "deleteMyPushSubscription",
+  // APP-04: the caller's own app devices (0160).
+  "getMyPushDeviceSettings",
+  "createMyPushDevice",
+  "deleteMyPushDevice",
 ]);
 
 /**

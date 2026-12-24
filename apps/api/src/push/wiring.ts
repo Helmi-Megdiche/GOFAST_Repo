@@ -1,6 +1,6 @@
 import type { AppOptions } from "../app.module.ts";
 import type { Db } from "../db/index.ts";
-import { PushController } from "./push.controller.ts";
+import { PushController, PushDeviceController } from "./push.controller.ts";
 import { PushRepo } from "./push.repo.ts";
 import { PushService } from "./push.service.ts";
 
@@ -8,16 +8,19 @@ import { PushService } from "./push.service.ts";
 export function pushOptions(deps: {
   db: Db;
   publicKey?: string;
+  /** APP-04: the FCM settings are given. */
+  app?: boolean;
   now?: () => Date;
 }): Pick<AppOptions, "controllers" | "providers"> {
   return {
-    controllers: [PushController],
+    controllers: [PushController, PushDeviceController],
     providers: [
       {
         provide: PushService,
         useValue: new PushService({
           port: new PushRepo(deps.db),
           publicKey: deps.publicKey,
+          app: deps.app,
           now: deps.now,
         }),
       },

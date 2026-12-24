@@ -196,7 +196,11 @@ describe("FE-13 the service", () => {
     endpoint: "https://fcm.googleapis.com/fcm/send/abc",
     keys: { p256dh: "p", auth: "a" },
   };
-  const port = (save: () => Promise<void>) => ({ save, remove: () => Promise.resolve() });
+  const port = (save: () => Promise<void>) => ({
+    save,
+    saveDevice: save,
+    remove: () => Promise.resolve(),
+  });
 
   it("push off: no key, a 503 and nothing stored; a browser can still be forgotten", async () => {
     let saved = false;
@@ -226,5 +230,22 @@ describe("FE-13 the service", () => {
     await expect(closed.subscribe(actor, subscription)).rejects.toMatchObject({
       code: "ACCESS_DENIED",
     });
+  });
+
+  it("APP-04 the app's push off: not available, a 503 and nothing stored; a device can still be forgotten", async () => {
+    let saved = false;
+    const off = new PushService({
+      publicKey: "k",
+      port: port(() => {
+        saved = true;
+        return Promise.resolve();
+      }),
+    });
+    expect(off.appSettings()).toEqual({ available: false });
+    await expect(off.registerDevice(actor, "fid-AAAAAAAAAAAAAAAAAA")).rejects.toMatchObject({
+      code: "PROVIDER_UNAVAILABLE",
+    });
+    await expect(off.unsubscribe(actor, "fid-AAAAAAAAAAAAAAAAAA")).resolves.toBeUndefined();
+    expect(saved).toBe(false);
   });
 });
