@@ -330,6 +330,18 @@ describe("SUI-06 which point, name and destination", () => {
     expect(await both(other)).toMatchObject({ position: left });
   });
 
+  it("SUI-06 an offer to the same driver that is withdrawn hides nothing", async () => {
+    const x = await onTheWay();
+    const other = await setup({ driver: x.d });
+    await env.q(
+      "update core.missions set status = 'finished', end_reason = 'withdrawn', finished_at = $2 where id = $1",
+      [other.mission, env.iso()],
+    );
+    env.clock.now += 1000;
+    const position = await send(x.d);
+    expect(await both(x)).toMatchObject({ position });
+  });
+
   it("SUI-06 a point taken before the departure is not given", async () => {
     const x = await setup();
     await send(x.d);

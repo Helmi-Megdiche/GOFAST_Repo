@@ -7,8 +7,8 @@
 -- * Which point: the latest one of `core.driver_last_position` (0081, the one place that knows the source; on duty only), only when it was taken
 --   since THIS departure: a point of the ride before is not of this delivery. PROVISIONAL: older than `driver_presence_seconds` (G-40, 300 s, as
 --   on the dispatch map) or less precise than `p_max_accuracy_m`, it is not given.
--- * Several deliveries at once (PROVISIONAL, asked to Helmi, the cahier is silent): from the driver's "arrived" at another customer's until a point taken more than 2 minutes
---   after that mission ended, no point is given: it would be that customer's address. A point sent before "arrived" is given.
+-- * Several deliveries at once (Helmi, 24 Dec 2026; the 2 minutes are PROVISIONAL): from the driver's "arrived" at another stop (the pickup of this order too) until a point taken more than 2 minutes
+--   after that mission ended, no point is given: it would be that person's address. An offer never accepted hides nothing. A point sent before "arrived" is given.
 -- * The first name alone, never the full name, phone or id. `destination` is the pin of the order's address, never the position the recipient shared.
 
 do $$
@@ -45,7 +45,7 @@ create function core.driver_on_the_way(p_order uuid, p_at timestamptz, p_max_acc
                             and p.accuracy_m <= p_max_accuracy_m
                             and not exists (select 1 from core.missions x
                                              where x.driver_id = m.driver_id and x.id <> m.id
-                                               and ((x.status = 'arrived' and x.end_reason is null) or x.finished_at + interval '2 minutes' >= p.taken_at))) pos on true
+                                               and ((x.status = 'arrived' and x.end_reason is null) or (x.accepted_at is not null and x.finished_at + interval '2 minutes' >= p.taken_at)))) pos on true
      -- missions_one_active_delivery (0037): one row at most
      where m.order_id = p_order and m.kind = 'delivery' and m.status in ('accepted', 'arrived') and m.end_reason is null
   ), jsonb_build_object('state', 'none', 'first_name', null, 'position', null, 'destination', null))
