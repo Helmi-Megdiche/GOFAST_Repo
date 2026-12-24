@@ -299,6 +299,15 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
     }
+    // GES-09: A07 reads what is due and the load of the zones: nothing unless a handler of the spec says otherwise.
+    if (
+      request.method() === "GET" &&
+      (path === "/v1/recurring-rounds/due" || path === "/v1/zones/load")
+    )
+      return json({
+        status: 200,
+        body: { day: url.searchParams.get("day") ?? "2026-12-24", items: [] },
+      });
     // RA7: the bell of the shell reads the alerts on every page: none unless a handler of the spec says otherwise.
     if (request.method() === "GET" && path === "/v1/alerts")
       return json({ status: 200, body: { items: [], next_cursor: null, open_count: 0 } });
