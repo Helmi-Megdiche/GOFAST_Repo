@@ -1703,7 +1703,7 @@ export interface paths {
         put?: never;
         /**
          * Save an address
-         * @description Addition to the cahier. Only the text is kept, never a zone, the address is checked again when it is used (R201).
+         * @description Addition to the cahier. The text and the optional map pin are kept, never a zone, the address is checked again when it is used (R201).
          */
         post: operations["createAddress"];
         delete?: never;
@@ -7620,12 +7620,16 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             label: string;
             landmark: string;
+            /** @description The map pin kept with the address, null when none. */
+            pin: components["schemas"]["Pin"] | null;
             text: string;
         };
         SavedAddressInput: {
             label: string;
             /** @default  */
             landmark: string;
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
             text: string;
         };
         SavedRecipient: {
@@ -7636,6 +7640,8 @@ export interface components {
             locale: components["schemas"]["Locale"];
             name: string;
             phone: components["schemas"]["PhoneE164"];
+            /** @description The map pin kept with the address, null when none. */
+            pin: components["schemas"]["Pin"] | null;
         };
         SavedRecipientInput: {
             address: string;
@@ -7644,6 +7650,8 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             name: string;
             phone: components["schemas"]["PhoneE164"];
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`address`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
         };
         /** @description Prices, cut-off times, limits and fees are null until GOFAST sets them; the pages then show the placeholder ([PRIX], [HEURE], [LIMITE], [TARIF]). Nothing is invented. */
         ServiceCatalog: {

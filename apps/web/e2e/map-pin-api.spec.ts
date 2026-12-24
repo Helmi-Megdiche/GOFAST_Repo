@@ -374,6 +374,64 @@ test("CMD-02: a 429 on the pin's check says so, keeps the pin, and a retry check
   expect(checks(api).at(-1)).toEqual({ pin });
 });
 
+const SAVED = {
+  id: "0b6f7f0e-1111-4222-8333-444455550001",
+  label: "Bureau",
+  text: "12 rue de Rome",
+  landmark: "Porte bleue",
+  pin: CENTRE,
+};
+
+test("CMD-02 R201 W11: a saved address gives its pin back, and its zone is checked once", async ({
+  page,
+}) => {
+  const api = await setup(page);
+  api.plan.set("GET /v1/me/addresses", [{ status: 200, body: [SAVED] }]);
+  await start(page);
+  await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau" });
+  await expect(textbox(page, "Adresse de collecte")).toHaveValue(SAVED.text);
+  await expect(delegation(page)).toHaveValue(ZONES.tunis);
+  await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  await expect(marker(page)).toBeVisible();
+  expect(await stored(page)).toMatchObject({ pin: CENTRE, confirmed: true });
+  expect(checks(api)).toEqual([{ pin: CENTRE }]);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("CMD-02 C08: an address is saved with its pin, and a changed street asks to check it", async ({
+  page,
+}) => {
+  const violations = watchCspViolations(page);
+  const api = await setup(page);
+  api.plan.set("POST /v1/me/addresses", [{ status: 201, body: SAVED }]);
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto("/fr/compte/adresses");
+  await main(page).getByRole("button", { name: "Ajouter" }).click();
+  await main(page).getByLabel("Nom de l'adresse").fill(SAVED.label);
+  const street = main(page).getByRole("textbox").nth(1);
+  await street.fill(SAVED.text);
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  await page.getByRole("button", { name: "Placer le repère au centre de la carte" }).click();
+  await expect(marker(page)).toBeVisible();
+  await street.fill("14 rue de Rome");
+  await expect(main(page).getByTestId("pin-placed")).toHaveText(
+    "L'adresse a changé : vérifiez que le repère est toujours au bon endroit.",
+  );
+  expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+  await shot(page, "api-c08-pin-fr-360");
+  expect(await axe(page), "axe violations").toEqual([]);
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => api.bodies("POST /v1/me/addresses")).toHaveLength(1);
+  const body = api.bodies("POST /v1/me/addresses")[0] as { pin: Pin; text: string };
+  expect(body.text).toBe("14 rue de Rome");
+  expect(body.pin.x).toBeGreaterThan(7.4);
+  expect(String(body.pin.x).split(".")[1]?.length ?? 0).toBeLessThanOrEqual(6);
+  expect(checks(api)).toEqual([]);
+  expect(violations).toEqual([]);
+  expect(api.unexpected).toEqual([]);
+});
+
 for (const locale of ["fr", "ar", "en"] as const) {
   for (const width of [1440, 360]) {
     test(`CMD-02 ${locale} at ${width} px: W11 with a pin (axe, no scroll, no CSP)`, async ({

@@ -169,13 +169,13 @@ function answer(
   }
   if (path === "/v1/me/addresses") {
     if (method === "GET") return { status: 200, body: state.addresses };
-    const row = { id: nextId(), landmark: "", ...(body as Row) };
+    const row = { id: nextId(), landmark: "", pin: null, ...(body as Row) };
     state.addresses.push(row);
     return { status: 201, body: row };
   }
   if (path === "/v1/me/recipients") {
     if (method === "GET") return { status: 200, body: state.recipients };
-    const row = { id: nextId(), locale: "fr", ...(body as Row) };
+    const row = { id: nextId(), locale: "fr", pin: null, ...(body as Row) };
     state.recipients.push(row);
     return { status: 201, body: row };
   }
@@ -209,6 +209,7 @@ function answer(
         address: recipient.address?.text ?? "",
         landmark: recipient.address?.landmark ?? "",
         locale: recipient.sms_language ?? "fr",
+        pin: null,
       });
     }
     return { status: 201, body: orderFor(body as components["schemas"]["OrderCreate"]) };
@@ -225,6 +226,7 @@ const OFFICE = {
   label: "Bureau Lac",
   text: "Avenue Habib Bourguiba",
   landmark: "Face à la poste",
+  pin: null,
 };
 const KARIM = {
   id: uuid(601),
@@ -233,6 +235,7 @@ const KARIM = {
   address: "Rue Ibn Khaldoun",
   landmark: "2e étage",
   locale: "ar",
+  pin: null,
 };
 
 /** From the review step to the order sent: the phone code step is answered when it shows. */
@@ -285,7 +288,7 @@ test("C08: add, edit and delete an address go through POST, PATCH and DELETE", a
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(main(page).getByText("Entrepôt")).toBeVisible();
   expect(api.calls("POST", "/v1/me/addresses").map((c) => c.body)).toEqual([
-    { label: "Entrepôt", text: "5 Rue des Entrepreneurs", landmark: "Portail bleu" },
+    { label: "Entrepôt", text: "5 Rue des Entrepreneurs", landmark: "Portail bleu", pin: null },
   ]);
 
   await main(page).getByRole("button", { name: "Modifier Entrepôt" }).click();
@@ -297,6 +300,7 @@ test("C08: add, edit and delete an address go through POST, PATCH and DELETE", a
     label: "Dépôt",
     text: "5 Rue des Entrepreneurs",
     landmark: "Portail bleu",
+    pin: null,
   });
 
   await main(page).getByRole("button", { name: "Supprimer Dépôt" }).click();

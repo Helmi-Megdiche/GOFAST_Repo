@@ -120,7 +120,7 @@ function RecipientForm({
       <Card className="flex flex-col gap-4">
         <SavedRecipientPicker
           onPick={(saved) => {
-            void addressDraftFromSaved(saved.address, saved.landmark).then((address) => {
+            void addressDraftFromSaved(saved.address, saved.landmark, saved.pin).then((address) => {
               addressField.onChange(address);
               setValue("landmark", saved.landmark);
               setValue("name", saved.name);
@@ -132,7 +132,7 @@ function RecipientForm({
         <SavedAddressPicker
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
-            void addressDraftFromSaved(saved.text, saved.landmark).then((address) => {
+            void addressDraftFromSaved(saved.text, saved.landmark, saved.pin).then((address) => {
               addressField.onChange(address);
               setValue("landmark", saved.landmark);
             });

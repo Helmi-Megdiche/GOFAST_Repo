@@ -1,3 +1,4 @@
+import type { Pin } from "../order/map-pin";
 import type { components } from "@fastgo/contract";
 import type { DriverDocumentCode, VehicleCode } from "./driver";
 import type { CompanyContract, CompanyProfile } from "./company";
@@ -378,7 +379,8 @@ export type BookResult<T> =
   | { status: "invalid"; fields: string[] }
   | { status: "notFound" }
   | { status: "forbidden" };
-export type AddressInput = { label: string; text: string; landmark: string };
+/** `pin` (CMD-02): a value replaces it, null removes it; omitted, it stays only with the same text. */
+export type AddressInput = { label: string; text: string; landmark: string; pin?: Pin | null };
 /** `locale` is sent only when given: the stored language stays otherwise. */
 export type RecipientInput = {
   name: string;
@@ -386,6 +388,7 @@ export type RecipientInput = {
   address: string;
   landmark: string;
   locale?: Locale;
+  pin?: Pin | null;
 };
 
 export interface AddressBookPort {

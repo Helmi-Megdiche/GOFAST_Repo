@@ -89,7 +89,7 @@ const EXPECTED: Record<string, Expect> = {
     rls: true,
   },
   "core.company_members": OWNED,
-  // GH-122 RV-21 (0014): the address book changes only the columns a person edits; the owner and the zone never move.
+  // GH-122 RV-21 (0014): the address book changes only the columns a person edits; the owner and the zone never move. CMD-02: the pin too.
   // GH-23 (0016): INSERT is column by column too, so the app can never write erased_at (a row that looks erased); only close_account does.
   "core.addresses": {
     app: ["SELECT"],
@@ -106,7 +106,7 @@ const EXPECTED: Record<string, Expect> = {
         "owner_company_id",
         "zone_id",
       ],
-      UPDATE: ["archived_at", "label", "landmark", "line"],
+      UPDATE: ["archived_at", "label", "landmark", "line", "location"],
     },
     ro: "no-hash",
     rls: true,

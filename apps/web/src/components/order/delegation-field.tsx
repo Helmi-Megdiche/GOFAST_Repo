@@ -39,11 +39,16 @@ export function useDelegationAddress(value: AddressDraft, onChange: (next: Addre
   useEffect(() => {
     latest.current = value;
   }, [value]);
+  /** The pin whose check is on its way. */
+  const asked = useRef<string | null>(null);
 
   async function check(address: AddressDraft) {
+    const key = address.pin ? `${address.pin.x},${address.pin.y}` : null;
+    asked.current = key;
     setChecking(true);
     setCheckFailed(null);
     const zone = await pricingPort().checkZone(address);
+    if (asked.current === key) asked.current = null;
     // Another délégation or pin was chosen meanwhile: its own check answers.
     const now = latest.current;
     if (now.zoneId !== address.zoneId || !samePin(now.pin, address.pin)) return;
@@ -73,6 +78,14 @@ export function useDelegationAddress(value: AddressDraft, onChange: (next: Addre
     if ((value.zoneId || value.pin) && !value.zone) void check(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A pin that arrives from outside with no zone (a saved address, CMD-02) is checked once: the
+  // dependency stays the same after a failure, and `asked` skips the check `locate` already sent.
+  const unchecked = value.pin && !value.zone ? `${value.pin.x},${value.pin.y}` : null;
+  useEffect(() => {
+    if (unchecked && asked.current !== unchecked) void check(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unchecked]);
 
   // A pickup point or a saved address picked during a check takes the délégation away: nothing is checked.
   const located = Boolean(value.zoneId || value.pin);
