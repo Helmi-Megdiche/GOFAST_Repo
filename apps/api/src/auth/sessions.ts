@@ -23,7 +23,10 @@ type Stored = {
   validFrom: string;
   /** GH-205: the phone of a driver session (`driver_devices.id`). */
   deviceId?: string;
-  /** GH-205: issued for `Authorization: Bearer` (the Android app); such a session is never accepted as a cookie, nor the reverse. */
+  /**
+   * GH-205, APP-01: issued for `Authorization: Bearer` (an Android app); such a session is never accepted as a cookie, nor the
+   * reverse. With a `deviceId` it is a driver's, without one a private customer's.
+   */
   bearer?: boolean;
 };
 export type Session = {
@@ -35,6 +38,8 @@ export type Session = {
 };
 /** GH-205: a driver session, bound to the phone that signed in. Fixed, like a staff session, with its own length. */
 export type DriverBinding = { deviceId: string; bearer: boolean };
+/** APP-01: the client app's session: the customer's 30 day sliding life and cap, sent as a bearer. */
+export type CustomerBearer = { bearer: true; deviceId?: never };
 
 /**
  * Sessions in Redis. The browser holds a random id; Redis holds `sess:<sha256(id)>` with the account
@@ -54,8 +59,9 @@ export class SessionStore {
     accountId: string,
     staff: boolean,
     validFrom: string,
-    driver?: DriverBinding,
+    binding?: DriverBinding | CustomerBearer,
   ): Promise<string> {
+    const driver = binding?.deviceId === undefined ? undefined : binding;
     const id = newSessionId();
     const ttl = driver ? DRIVER_MS : staff ? STAFF_MS : CUSTOMER_MS;
     const key = sessionKeyOf(id);
@@ -65,7 +71,7 @@ export class SessionStore {
       lastRefresh: this.now(),
       fixed: staff || driver !== undefined,
       validFrom,
-      ...(driver ? { deviceId: driver.deviceId, bearer: driver.bearer } : {}),
+      ...(binding ? { deviceId: binding.deviceId, bearer: binding.bearer } : {}),
     };
     await this.redis
       .multi()
@@ -103,7 +109,8 @@ export class SessionStore {
       accountId: s.accountId,
       fixed: s.fixed,
       validFrom: s.validFrom,
-      ...(s.deviceId ? { deviceId: s.deviceId, bearer: s.bearer === true } : {}),
+      ...(s.deviceId ? { deviceId: s.deviceId } : {}),
+      ...(s.deviceId || s.bearer ? { bearer: s.bearer === true } : {}),
     };
   }
 
@@ -195,10 +202,11 @@ export class RedisSessions extends SessionResolver {
   }
 
   /**
-   * GH-205: `bearer` is set (maybe empty, for a malformed header) only on operations that list `driverBearer`; then the cookie is
-   * not read. A bearer session is never accepted as a cookie, nor a cookie session as a bearer.
+   * GH-205: `bearer` is set (maybe empty, for a malformed header) only on operations that take one; then the cookie is not read.
+   * A bearer session is never accepted as a cookie, nor a cookie session as a bearer. APP-01: a bearer of a kind the operation
+   * does not accept is refused too. These refusals leave the session alive: it is good where it belongs.
    */
-  override async resolve({ cookies, bearer }: Credentials): Promise<Actor | null> {
+  override async resolve({ cookies, bearer, accepts }: Credentials): Promise<Actor | null> {
     const viaBearer = bearer !== null;
     const id = viaBearer ? bearer : cookies[this.cookieName];
     if (!id || id.length > 100) return null;
@@ -206,6 +214,7 @@ export class RedisSessions extends SessionResolver {
     if (!session) return null;
     if (viaBearer !== (session.bearer === true)) return null;
     const device = session.deviceId ?? null;
+    if (viaBearer && !accepts.includes(device ? "driver" : "customer")) return null;
     type Row = {
       role: Role;
       status: string;
@@ -222,6 +231,8 @@ export class RedisSessions extends SessionResolver {
       // GH-205: a driver signs in only with a phone and a PIN, and the session lives only while that phone is enrolled to them
       // (DELETE /v1/devices/{id} ends it). A device-bound session of an account that is no longer a driver is refused too.
       (row.role === "driver") === (device !== null) &&
+      // APP-01: the client app's bearer is a private customer's only.
+      !(viaBearer && device === null && row.role !== "individual") &&
       (device === null || row.device_active === true);
     // One transaction: the check, then (driver sessions only, once accepted) last_seen_at of the phone. The definer writes at most
     // once a minute, and only while the phone is enrolled to this driver.

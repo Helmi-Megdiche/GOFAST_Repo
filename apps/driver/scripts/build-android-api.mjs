@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
-import { nativeApiOrigin } from "../src/lib/data/api/origin.ts";
+import { nativeApiOrigin } from "@fastgo/native/origin";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const raw = loadEnv("production", root, "VITE_").VITE_FG_API_ORIGIN;

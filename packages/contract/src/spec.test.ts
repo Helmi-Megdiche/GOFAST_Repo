@@ -68,6 +68,10 @@ const parametersOf = (op: Json): Json[] =>
       : p,
   );
 
+/** APP-01: web push is a browser thing; every other operation of a private customer takes the app's bearer too. */
+const takesCustomerBearer = (roles: string[], path: string) =>
+  roles.includes("individual") && path !== "/v1/me/push-subscriptions";
+
 /** The routes of the cahier's table, as "METHOD /v1/path" with every `{x}` written `{}`. */
 function cahierRoutes(): Set<string> {
   const routes = new Set<string>();
@@ -204,19 +208,26 @@ describe("operations", () => {
   });
 
   it.each(operations.map((o) => [`${o.method} ${o.path}`, o] as const))(
-    "%s: a public route has no security, a driver route takes the cookie or the driver bearer, any other keeps the cookie",
-    (_name, { op }) => {
+    "%s: a public route has no security, a driver or private-customer route adds its bearer, any other keeps the cookie",
+    (_name, { path, op }) => {
       const roles = op["x-roles"] as string[];
       if (roles.includes("public")) {
         expect(roles).toEqual(["public"]);
         expect(op.security).toEqual([]);
       } else if (roles.includes("guest")) {
-        // #181: the cookie, or none (a guest)
-        expect(op.security).toEqual([{ sessionCookie: [] }, {}]);
+        // #181: the cookie, or none (a guest); APP-01: or the Android client app's bearer
+        expect(op.security).toEqual([{ sessionCookie: [] }, { customerBearer: [] }, {}]);
       } else if ((op.tags as string[]).includes("partner")) {
         // PRO-07: the API key alone, never a session
         expect(roles).toEqual(["merchant"]);
         expect(op.security).toEqual([{ partnerKey: [] }]);
+      } else if (takesCustomerBearer(roles, path)) {
+        // APP-01: exactly what a private customer may call; only the sign-out is also a driver's.
+        expect(op.security).toEqual([
+          { sessionCookie: [] },
+          ...(JSON.stringify(op.security).includes("driverBearer") ? [{ driverBearer: [] }] : []),
+          { customerBearer: [] },
+        ]);
       } else if (op.security !== undefined) {
         // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
         expect(roles).toContain("driver");
@@ -993,7 +1004,9 @@ describe("GH-49 driver routes", () => {
       expect(found?.op["x-replay"]).toBe(replay);
       expect(found?.op["x-cahier"]).toBe(origin);
       // A public route has no security (also checked for every route above); a driver route takes the cookie or the bearer.
+      // A private customer's route is checked by the rule above (APP-01).
       if (roles[0] === "public") expect(found?.op.security).toEqual([]);
+      else if (takesCustomerBearer([...roles], path)) return;
       else if ((roles as readonly string[]).includes("driver"))
         expect(found?.op.security).toEqual([{ sessionCookie: [] }, { driverBearer: [] }]);
       else expect(found?.op.security).toBeUndefined();
@@ -1279,7 +1292,63 @@ describe("GH-49 driver routes", () => {
         "setDriverUnavailableDays",
       ].sort(),
     );
-    expect(op("getMe")?.op.security).toBeUndefined();
+    expect(op("getMe")?.op.security).not.toContainEqual({ driverBearer: [] });
+  });
+
+  it("APP-01: the customer bearer is on every operation of a private customer (but web push), and nowhere else", () => {
+    const listed = operations.filter((o) =>
+      JSON.stringify(o.op.security ?? []).includes("customerBearer"),
+    );
+    const byRule = operations.filter((o) =>
+      takesCustomerBearer(o.op["x-roles"] as string[], o.path),
+    );
+    expect(listed.map((o) => o.id).sort()).toEqual(byRule.map((o) => o.id).sort());
+    expect(listed.map((o) => o.id)).toEqual(
+      expect.arrayContaining(["getMe", "createOrder", "listOrders", "deleteSession"]),
+    );
+    expect(op("deleteSession")?.op.security).toEqual([
+      { sessionCookie: [] },
+      { driverBearer: [] },
+      { customerBearer: [] },
+    ]);
+    const scheme = (components.securitySchemes as Json).customerBearer as Json;
+    expect(scheme).toMatchObject({ type: "http", scheme: "bearer" });
+    for (const word of [
+      /never a JWT/,
+      /createAppSession/,
+      /`individual`/,
+      /Keystore/,
+      /only the operations that list it/,
+    ])
+      expect(String(scheme.description)).toMatch(word);
+  });
+
+  it("APP-01: POST /v1/app/sessions is public, sets no cookie and answers the token and Me", () => {
+    const found = op("createAppSession");
+    expect(`${found?.method} ${found?.path}`).toBe("POST /v1/app/sessions");
+    expect(found?.op["x-roles"]).toEqual(["public"]);
+    expect(found?.op["x-replay"]).toBe("none");
+    expect(found?.op["x-cahier"]).toBe("addition");
+    expect(found?.op.security).toEqual([]);
+    expect(found?.op["x-opens-session"]).toBeUndefined();
+    expect(required("AppSignInRequest")).toEqual([
+      "phone",
+      "phone_check_id",
+      "locale",
+      "terms_accepted",
+    ]);
+    expect(props("AppSignInRequest").terms_accepted).toMatchObject({ const: true });
+    expect(schemas.AppSignInRequest?.additionalProperties).toBe(false);
+    expect(required("AppSignedIn")).toEqual(["session_token", "me"]);
+    expect(Object.keys(found?.op.responses as Json).sort()).toEqual([
+      "201",
+      "400",
+      "403",
+      "422",
+      "429",
+      "500",
+    ]);
+    expect(schemas.PhoneCheckPurpose?.enum).toContain("appSignIn");
   });
 
   it("#186 decisions: Android signs in for a bearer, the iPhone PWA keeps the cookie, both one Redis session", () => {

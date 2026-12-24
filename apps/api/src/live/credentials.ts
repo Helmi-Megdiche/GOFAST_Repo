@@ -28,7 +28,8 @@ export function parseCookies(header: string | undefined): Record<string, string>
   return out;
 }
 
-export type Handshake = ({ kind: "bearer" | "cookie" } & Credentials) | { kind: "bad" };
+export type Handshake =
+  ({ kind: "bearer" | "cookie" } & Omit<Credentials, "accepts">) | { kind: "bad" };
 
 /**
  * A `fastgo.bearer.<id>` subprotocol (with `fastgo.live.v1` beside it) is the Android driver app: the bearer is read and the cookie

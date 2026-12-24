@@ -5,7 +5,7 @@ Checked against the inline SVGs in `docs/ui/screens` by rasterising each mockup 
 every Lucide icon and measuring pixel overlap, then reviewing the doubtful ones by eye.
 
 - Stroke width is 1.75 and the grid is 24 px, as in the mockup.
-- **Directional** icons mirror under `dir="rtl"` (`al ar cl cr nav`). Pass `directional={false}`
+- **Directional** icons mirror under `dir="rtl"` (`al ar cl cr nav logout`). Pass `directional={false}`
   to turn it off, or `directional` to turn it on for another icon.
 - The logo is never mirrored.
 
@@ -35,6 +35,8 @@ every Lucide icon and measuring pixel overlap, then reviewing the doubtful ones 
 | `filter` | ListFilter    | exact shape                    |                                                |
 | `flash`  | Zap           | same idea, different drawing   |                                                |
 | `gps`    | LocateFixed   | exact                          |                                                |
+| `globe`  | Globe         | very close                     | the language row (AC19)                        |
+| `logout` | LogOut        | very close                     | directional                                    |
 | `home`   | House         | close                          | door drawn slightly differently                |
 | `list`   | List          | exact shape                    |                                                |
 | `msg`    | MessageSquare | exact shape                    |                                                |

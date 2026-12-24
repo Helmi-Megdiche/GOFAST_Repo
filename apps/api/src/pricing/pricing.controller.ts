@@ -33,6 +33,7 @@ export class PricingController {
       const actor = await this.sessions.resolve({
         cookies: (req.cookies ?? {}) as Record<string, string | undefined>,
         bearer: null,
+        accepts: [],
       });
       return actor ? { ...ctx, accountId: actor.accountId, actor } : ctx;
     } catch {

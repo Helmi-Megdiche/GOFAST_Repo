@@ -1,0 +1,121 @@
+# The two debug APKs of one Android app, called by android.yml (apps/driver) and android-client.yml (apps/client); a caller says when
+# to build. Both are DEV builds for the team to try on a phone: they hold dev parts and fake data, and are never given to a user.
+# The first is on mock data, the second on a real API at http://localhost:4000: the phone reaches the API of the PC by USB with
+# `adb reverse tcp:4000 tcp:<API port>` (the app's CLAUDE.md). No server address or secret is in them.
+# Actions are pinned by commit SHA; the tag is in the comment.
+name: Android debug APKs of one app
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: Folder under apps/, also the package name after @fastgo/
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Android debug APK (mock data)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Enable pnpm (version from package.json)
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      # Builds the web app into dist-devapk/ (never dist/, RV-43) with the dev parts on, and copies it into the Android project.
+      - name: Build the web app and sync Capacitor
+        run: pnpm --filter @fastgo/${{ inputs.app }} android:devapk
+
+      # Checks the Gradle wrapper jar and reports the build. Its own cache is off (CI2): the open-source "basic" provider also saves after a
+      # FAILED build, under a key that is never written again. On 10 Dec it kept the nearly empty cache of a run that Maven Central had
+      # refused (429), and every later run restored that and downloaded everything again. The default "enhanced" provider is proprietary
+      # code under Gradle's terms of use, and GOFAST is a commercial project.
+      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        with:
+          cache-disabled: true
+          cache-provider: basic
+
+      # The Gradle distribution and the Maven downloads. actions/cache saves only when the whole job passed, so an entry is always complete.
+      # The key follows the Gradle files (after `cap sync`, whose generated files name the Capacitor versions); after a change the last
+      # entry is the starting point and only the new files are downloaded. To start from an empty cache, raise v1.
+      - name: Cache the Gradle downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+          key: gradle-downloads-v1-${{ runner.os }}-${{ inputs.app != 'driver' && format('{0}-', inputs.app) || '' }}${{ hashFiles(format('apps/{0}/android/**/*.gradle', inputs.app), format('apps/{0}/android/gradle/wrapper/gradle-wrapper.properties', inputs.app)) }}
+          restore-keys: |
+            gradle-downloads-v1-${{ runner.os }}-${{ inputs.app != 'driver' && format('{0}-', inputs.app) || '' }}
+            gradle-downloads-v1-${{ runner.os }}-
+
+      # Up to 3 tries, 60 s apart, for a run that must download (Maven Central answers 429, too many requests). A real build error fails
+      # 3 times and the job stays red.
+      - name: Build the debug APK
+        working-directory: apps/${{ inputs.app }}/android
+        run: |
+          touch "$RUNNER_TEMP/before-gradle"
+          for try in 1 2 3; do
+            if ./gradlew assembleDebug; then exit 0; fi
+            if [ "$try" -lt 3 ]; then echo "Gradle failed (try $try of 3), waiting 60 s"; sleep 60; fi
+          done
+          exit 1
+
+      # Whether the cache did its job: 0 files with a complete cache.
+      - name: Count the files Gradle downloaded
+        if: ${{ !cancelled() }}
+        run: |
+          echo "Files downloaded from the Maven repositories: $(find ~/.gradle/caches/modules-2/files-* -type f -cnewer "$RUNNER_TEMP/before-gradle" | wc -l)"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gofast-${{ inputs.app }}-DEV-mock-apk
+          path: apps/${{ inputs.app }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      # After the mock APK is uploaded: this build replaces dist-devapk/ and app-debug.apk.
+      - name: Build the web app on the real API and sync Capacitor
+        run: pnpm --filter @fastgo/${{ inputs.app }} android:apiapk
+        env:
+          VITE_FG_API_ORIGIN: http://localhost:4000
+
+      - name: Build the debug APK on the real API
+        working-directory: apps/${{ inputs.app }}/android
+        run: ./gradlew assembleDebug
+
+      - name: Upload the APK on the real API
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gofast-${{ inputs.app }}-DEV-api-apk
+          path: apps/${{ inputs.app }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

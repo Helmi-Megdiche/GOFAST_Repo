@@ -1172,7 +1172,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.client.name` | الاسم | Nom | [ ] |
 | `backoffice.claims.client.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.claims.client.title` | العميل | Client | [ ] |
-| `backoffice.claims.closedAccount` | حساب مغلق | Compte fermé | [ ] |
 | `backoffice.claims.columns.action` | الإجراء | Action | [ ] |
 | `backoffice.claims.columns.agent` | العون | Agent | [ ] |
 | `backoffice.claims.columns.client` | العميل | Client | [ ] |
@@ -5364,6 +5363,22 @@ native-speaker review before release (CLAUDE.md).
 | `claims.state.open` | مفتوحة | Ouverte | [ ] |
 | `claims.state.resolved` | تمت تسويتها | Résolue | [ ] |
 | `claims.state.toComplete` | بانتظار ردّك | À compléter | [ ] |
+| `clientApp.account.privacy` | الخصوصية والبيانات | Confidentialité et données | [ ] |
+| `clientApp.account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `clientApp.home.greeting` | مرحبًا | Bonjour | [ ] |
+| `clientApp.home.greetingName` | مرحبًا {name} | Bonjour {name} | [ ] |
+| `clientApp.home.signedOut` | سجّل الدخول للوصول إلى حسابك في GOFAST. | Connectez-vous pour retrouver votre compte GOFAST. | [ ] |
+| `clientApp.home.soon` | قريبًا: الطلب وتتبّع الطرود داخل التطبيق. | La commande et le suivi arrivent bientôt dans l'application. | [ ] |
+| `clientApp.language.intro` | ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة. | Les écrans et les SMS de GOFAST utiliseront cette langue. | [ ] |
+| `clientApp.signIn.intro` | سنرسل إليك رمزًا عبر رسالة قصيرة للتأكد من أنك صاحب الرقم. | Nous vous enverrons un code par SMS pour vérifier que c'est bien vous. | [ ] |
+| `clientApp.signIn.newCode` | لم يعد التحقق من رقمك صالحاً: يلزم رمز جديد. | La vérification de votre numéro n'est plus valable : un nouveau code est nécessaire. | [ ] |
+| `clientApp.signIn.notCustomer` | التطبيق مخصّص للأفراد. يستعمل التجّار موقع GOFAST. | L'application est réservée aux particuliers. Les commerçants utilisent le site web de GOFAST. | [ ] |
+| `clientApp.signIn.title` | ما هو رقم هاتفك؟ | Quel est votre numéro ? | [ ] |
+| `clientApp.tabs.account` | الحساب | Compte | [ ] |
+| `clientApp.welcome.browse` | تصفّح دون حساب | Voir sans compte | [ ] |
+| `clientApp.welcome.start` | ابدأ | Commencer | [ ] |
+| `clientApp.welcome.text` | يظهر السعر قبل تأكيد الطلب، وكل تسليم مثبت. | Le prix est affiché avant de commander et chaque remise est prouvée. | [ ] |
+| `clientApp.welcome.title` | أرسل طردًا في أقل من دقيقتين. | Envoyez un colis en moins de 2 minutes. | [ ] |
 | `cmd.back` | رجوع | Retour | [ ] |
 | `cmd.busy` | لحظة… | Un instant… | [ ] |
 | `cmd.cancel` | إلغاء | Annuler | [ ] |

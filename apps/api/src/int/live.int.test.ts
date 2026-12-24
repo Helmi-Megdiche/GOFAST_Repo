@@ -282,6 +282,15 @@ describe("LIVE1 handshake", () => {
     ).toBe(401);
   });
 
+  it("APP-01 the client app's customer bearer is refused on the live channel (drivers only until XC12), and stays signed in", async () => {
+    const who = await account("individual");
+    const token = await store.create(who.id, false, await validFromOf(who.id), { bearer: true });
+    expect(
+      (await refused({ protocols: ["fastgo.live.v1", `fastgo.bearer.${token}`] })).status,
+    ).toBe(401);
+    expect(await store.get(token)).not.toBeNull();
+  });
+
   it("LIVE1 a bearer with a cookie beside it: the bearer is read, the cookie is not", async () => {
     const d = await driver();
     const c = await open({

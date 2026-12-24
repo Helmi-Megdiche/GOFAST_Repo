@@ -6,6 +6,7 @@ dist
 dist-e2e
 dist-devapk
 apps/driver/android
+apps/client/android
 coverage
 test-results
 playwright-report

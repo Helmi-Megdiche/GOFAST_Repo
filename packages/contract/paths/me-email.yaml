@@ -10,6 +10,7 @@ put:
   x-roles: [individual, merchant]
   x-replay: none
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   requestBody:
     required: true
     content:

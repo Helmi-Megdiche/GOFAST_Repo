@@ -1,0 +1,20 @@
+{
+  "extends": "@fastgo/config/tsconfig/library.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/i18n/navigation": ["./src/shims/navigation"],
+      "next/navigation": ["./src/shims/next-navigation"],
+      "next/link": ["./src/shims/next-link"],
+      "next/dynamic": ["./src/shims/next-dynamic"],
+      "next/image": ["./src/shims/next-image"],
+      "next-intl": ["./src/shims/next-intl"],
+      "@/*": ["../web/src/*"],
+      "~/*": ["./src/*"]
+    },
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "e2e", "*.ts"],
+  "exclude": ["node_modules", "dist", "dist-e2e"]
+}
