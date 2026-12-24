@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { askCode, fill, h1, me, noOverflow, text, typeCode } from "./helpers";
+import { askCode, fill, h1, me, noOverflow, tab, text, typeCode } from "./helpers";
 import {
   addressBox,
   back,
@@ -12,6 +12,7 @@ import {
   next,
   onStep,
   open,
+  ORDER_NUMBER,
   orderApi,
   parcel,
   payAndAccept,
@@ -321,6 +322,82 @@ test("APP-03 R204: a slot refused by the server while still to come is kept on s
   await bar(page).getByRole("alert").getByRole("button").click();
   await onStep(page, "service", 4);
   await expect(slot).toHaveValue(chosen);
+});
+
+/** Lets the page finish what a late answer starts (a navigation, a write). */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 10; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  });
+
+/** Signs out from the account tab while a request is held. */
+async function leave(page: Page) {
+  // Not a reload: it would cut the held request.
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/fr/compte");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+  });
+  await page.getByRole("button", { name: t.clientApp.account.signOut }).click();
+  await expect(page.getByRole("link", { name: t.auth.signIn.submit })).toBeVisible();
+}
+
+test("APP-03 GH-143 R202: signed out while the order leaves, it is made once and found at the next sign-in", async ({
+  page,
+}) => {
+  const api = await orderApi(page);
+  const create = api.answers["POST /v1/orders"]!;
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  api.answers["POST /v1/orders"] = async (call) => {
+    const answer = await create(call); // the server has made the order
+    await held;
+    return answer;
+  };
+  await validated(page);
+  await expect.poll(() => api.sent("POST /v1/orders").length).toBe(1);
+  await leave(page);
+  const answered = page.waitForResponse("**/v1/orders");
+  release();
+  await answered;
+  await settle(page);
+  await expect(page).toHaveURL(/\/fr\/compte$/);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(RECIPIENT);
+
+  await page.getByRole("link", { name: t.auth.signIn.submit }).click();
+  await askCode(page);
+  await typeCode(page, "123456");
+  await expect(page).not.toHaveURL(/connexion/);
+  await tab(page, "fr", "home").click();
+  await expect(main(page).getByText(ORDER_NUMBER)).toBeVisible();
+  expect(api.sent("POST /v1/orders")).toHaveLength(1);
+});
+
+test("APP-03 GH-143: signed out during the account check, nothing is sent and the screen stays", async ({
+  page,
+}) => {
+  const api = await orderApi(page);
+  await signedIn(page);
+  await toReview(page);
+  await payAndAccept(page);
+  const check = api.answers["GET /v1/me"]!;
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let asked = 0;
+  api.answers["GET /v1/me"] = async (call) => {
+    asked += 1;
+    await held;
+    return check(call);
+  };
+  await next(page).click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await leave(page);
+  const answered = page.waitForResponse("**/v1/me");
+  release();
+  await answered;
+  await settle(page);
+  await expect(page).toHaveURL(/\/fr\/compte$/);
+  await expect(page.getByRole("link", { name: t.auth.signIn.submit })).toBeVisible();
+  expect(api.sent("POST /v1/orders")).toHaveLength(0);
 });
 
 // The mock build (the DEV APK): no API call at all.
