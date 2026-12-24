@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { components } from "@fastgo/contract";
+import { jsonbRefuses } from "../../http/text.ts";
 import { ApiError } from "../../http/errors.ts";
 import type { Actor } from "../../http/session.ts";
 import { apiKeyHash } from "./partner-keys.ts";
@@ -28,7 +29,7 @@ export class ApiKeysService {
   /** The key is in this answer and nowhere else: the database gets its hash and its last 4 characters. */
   async create(actor: Actor, body: ApiKeyIn): Promise<ApiKeyCreatedOut> {
     const name = body.name.trim();
-    if (!name || name.includes("\u0000"))
+    if (!name || jsonbRefuses(name))
       throw new ApiError("VALIDATION_FAILED", [{ name: "name", reason: "invalid" }]);
     const secret = `fg_${body.mode}_${randomBytes(32).toString("hex")}`;
     const last4 = secret.slice(-4);

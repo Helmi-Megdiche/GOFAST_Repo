@@ -301,6 +301,16 @@ describe("PRO-07 EX13 the API keys", () => {
     ).toBe(1);
   });
 
+  it("RV-22 PRO-07: a key name PostgreSQL cannot hold (NUL, a lone surrogate) is 400 on name, no key is made (#567)", async () => {
+    const m = await merchant();
+    for (const name of ["a\u0000", "a\ud83d"]) {
+      const res = await web(m, "POST", "/v1/me/api-keys", { name, mode: "test" });
+      expect(problem(res)).toEqual([400, ["name:invalid"]]);
+    }
+    expect(await count("core.api_keys", "company_id = $1", [m.company])).toBe(0);
+    expect((await newKey(m, "test", "Boutique 😀")).id).toBeTruthy();
+  });
+
   it("PRO-07: 10 working keys at most; a revoked one leaves its place", async () => {
     const m = await merchant();
     const keys: NewKey[] = [];
