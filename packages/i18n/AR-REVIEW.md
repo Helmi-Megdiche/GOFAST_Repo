@@ -6877,6 +6877,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proApi.title` | API \| GOFAST | API \| GOFAST | [ ] |
 | `meta.pages.proApiDocs.description` | أرسل طلباتك إلى GOFAST من متجرك. | Envoyez vos commandes à GOFAST depuis votre boutique. | [ ] |
 | `meta.pages.proApiDocs.title` | توثيق API \| GOFAST | Documentation de l'API \| GOFAST | [ ] |
+| `meta.pages.proApiWooCommerce.description` | حمّل إضافة GOFAST لمتجرك على WooCommerce. | Téléchargez l'extension GOFAST pour votre boutique WooCommerce. | [ ] |
+| `meta.pages.proApiWooCommerce.title` | إضافة WooCommerce \| GOFAST | Extension WooCommerce \| GOFAST | [ ] |
 | `meta.pages.proClaim.description` | متابعة شكوى لمؤسستكم والمراسلات مع خدمة العملاء. | Le suivi d'une réclamation de votre entreprise et les échanges avec le service client. | [ ] |
 | `meta.pages.proClaim.title` | الشكوى \| GOFAST | Réclamation \| GOFAST | [ ] |
 | `meta.pages.proClaimNew.description` | فتح شكوى بخصوص طلب من طلبات مؤسستكم. | Ouvrir une réclamation liée à une commande de votre entreprise. | [ ] |
@@ -7713,6 +7715,136 @@ native-speaker review before release (CLAUDE.md).
 | `webhooks.secret.title` | سرّ الـ webhook الجديد | Le secret de votre nouveau webhook | [ ] |
 | `webhooks.secret.warning` | انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. يستعمله برنامجك للتأكد من أن الرسالة من GOFAST. احتفظ به على خادمك فقط. | Copiez-le avant de quitter cette page : il ne sera plus jamais affiché. Votre logiciel s'en sert pour vérifier que le message vient de GOFAST. Gardez-le sur votre serveur seulement. | [ ] |
 | `webhooks.text` | يتم إعلام برنامجك كلما تغيّرت حالة طلب. التوثيق يشرح الطريقة. | Votre logiciel est prévenu à chaque changement de statut d'une commande. La documentation explique comment. | [ ] |
+| `wooConnect.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
+| `wooConnect.card.action` | ربط | Connecter | [ ] |
+| `wooConnect.card.text` | إضافة تثبّتها، ثم مفتاح تلصقه. | Une extension à installer, puis une clé à coller. | [ ] |
+| `wooConnect.card.title` | WooCommerce | WooCommerce | [ ] |
+| `wooConnect.download` | تنزيل الإضافة | Télécharger l'extension | [ ] |
+| `wooConnect.intro` | تُرسل طلبات WooCommerce إلى GOFAST وتعود حالتها إلى متجرك. | Vos commandes WooCommerce partent chez GOFAST et leur statut revient dans votre boutique. | [ ] |
+| `wooConnect.know.addresses` | تُقبل فقط العناوين التونسية الواقعة في معتمديات مشمولة بالخدمة. | Seules les adresses tunisiennes situées dans une délégation desservie sont acceptées. | [ ] |
+| `wooConnect.know.changes` | الطلب الذي أُرسل لا يتغيّر عندما تعدّله في WooCommerce. لإلغائه، افتحه في فضائك لدى GOFAST. | Une commande déjà envoyée ne change pas quand vous la modifiez dans WooCommerce. Pour l'annuler, ouvrez-la dans votre espace GOFAST. | [ ] |
+| `wooConnect.know.currency` | بالنسبة إلى الدفع عند التسليم، يجب أن تكون المبالغ بالدينار التونسي. | Pour le paiement à la livraison, les montants doivent être en dinars tunisiens. | [ ] |
+| `wooConnect.know.refused` | الطلب المرفوض يبيّن السبب في صفحته على WooCommerce ويمكن إعادة إرساله. | Une commande refusée indique pourquoi sur sa page dans WooCommerce et peut être renvoyée. | [ ] |
+| `wooConnect.knowTitle` | معلومات مفيدة | À savoir | [ ] |
+| `wooConnect.steps.install.needs` | يلزمك WordPress 6.8 أو أحدث، وWooCommerce 9 أو أحدث، وPHP 7.4 أو أحدث، ومتجر يعمل عبر https. | Il faut WordPress 6.8 ou plus récent, WooCommerce 9 ou plus récent, PHP 7.4 ou plus récent et une boutique en https. | [ ] |
+| `wooConnect.steps.install.text` | في WordPress، افتح <path>الإضافات > أضف جديدًا > رفع إضافة</path>، واختر ملف zip الذي نزّلته، ثم فعّل الإضافة. | Dans WordPress, ouvrez <path>Extensions > Ajouter > Téléverser</path>, choisissez le fichier zip téléchargé, puis activez l'extension. | [ ] |
+| `wooConnect.steps.install.title` | ثبّت الإضافة | Installez l'extension | [ ] |
+| `wooConnect.steps.key.test` | ابدأ بمفتاح تجريبي: تُحتسب أسعار الطلبات لكنها لا تُوصَّل. | Commencez par une clé de test : les commandes reçoivent leur prix mais ne sont pas livrées. | [ ] |
+| `wooConnect.steps.key.text` | ينشئ أحد مسؤولي المؤسسة المفتاح في صفحة <keys>API وwebhooks</keys>. | Un administrateur de l'entreprise crée la clé sur la page <keys>API et webhooks</keys>. | [ ] |
+| `wooConnect.steps.key.title` | أنشئ مفتاحًا | Créez une clé | [ ] |
+| `wooConnect.steps.orders.status` | تعود الحالة تلقائيًا: يصبح الطلب المُسلَّم «مكتملًا». | Le statut revient tout seul : une commande livrée passe à « Terminée ». | [ ] |
+| `wooConnect.steps.orders.text` | يُرسل إلى GOFAST كل طلب يصبح «قيد التنفيذ». والطلب المدفوع عند التسليم يحمل المبلغ المطلوب تحصيله. | Chaque commande qui passe à « En cours » est envoyée à GOFAST. Une commande payée à la livraison porte le montant à encaisser. | [ ] |
+| `wooConnect.steps.orders.title` | تُرسل طلباتك | Vos commandes partent | [ ] |
+| `wooConnect.steps.settings.text` | في WordPress، افتح <path>WooCommerce > GOFAST</path>، والصق المفتاح، ثم أدخل عنوان الاستلام وأيام وساعات الاستلام والعرض وطريقة الدفع. | Dans WordPress, ouvrez <path>WooCommerce > GOFAST</path>, collez la clé, puis indiquez l'adresse d'enlèvement, les jours et heures d'enlèvement, l'offre et le paiement. | [ ] |
+| `wooConnect.steps.settings.title` | اضبط الإضافة | Réglez l'extension | [ ] |
+| `wooConnect.stepsTitle` | التثبيت | Installation | [ ] |
+| `wooConnect.title` | ربط WooCommerce | Connecter WooCommerce | [ ] |
+| `woocommercePlugin.account` | على الحساب (عقد مصادق عليه) | Sur compte (contrat validé) | [ ] |
+| `woocommercePlugin.anotherKey` | مفتاح آخر | Une autre clé | [ ] |
+| `woocommercePlugin.area` | معتمدية التسليم | Délégation de livraison | [ ] |
+| `woocommercePlugin.auto` | إرسال كل طلب آليا عندما يصبح «قيد التنفيذ» | Envoyer chaque commande toute seule quand elle passe « En cours » | [ ] |
+| `woocommercePlugin.badHours` | لم يُحفظ: اختر يوما واحدا على الأقل، ووقت نهاية بعد وقت البداية. | Non enregistré : choisissez au moins un jour, et une heure de fin après l'heure de début. | [ ] |
+| `woocommercePlugin.badKey` | هذا ليس مفتاح GOFAST. يبدأ المفتاح بـ fg_live_ أو fg_test_. | Ce n'est pas une clé GOFAST. Une clé commence par fg_live_ ou fg_test_. | [ ] |
+| `woocommercePlugin.badWeight` | لم يُحفظ: يجب أن يكون الوزن المعتاد غراما واحدا على الأقل. | Non enregistré : le poids habituel doit être d'au moins 1 gramme. | [ ] |
+| `woocommercePlugin.cashPickup` | نقدا عند الاستلام | Espèces à l'enlèvement | [ ] |
+| `woocommercePlugin.changedAfterSend` | تغيّر هذا الطلب بعد إرساله. تحتفظ GOFAST بما استلمته، وسيحصّل السائق {amount}. إذا كان ذلك غير صحيح، ألغِ التوصيل في فضائك لدى GOFAST ثم أعد إرسال الطلب. | Cette commande a changé après son envoi. GOFAST garde ce qu'il a reçu, et le livreur encaissera {amount}. Si ce n'est pas juste, annulez la livraison dans votre espace GOFAST, puis renvoyez la commande. | [ ] |
+| `woocommercePlugin.chooseArea` | اختر معتمدية | Choisir une délégation | [ ] |
+| `woocommercePlugin.cityOfOrder` | مدينة الطلب | La ville de la commande | [ ] |
+| `woocommercePlugin.closedAfterSend` | أُرسل هذا الطلب سابقا إلى GOFAST. ألغِ التوصيل من فضائك لدى GOFAST. | Cette commande était déjà envoyée à GOFAST. Annulez la livraison dans votre espace GOFAST. | [ ] |
+| `woocommercePlugin.connect` | ربط | Connecter | [ ] |
+| `woocommercePlugin.connected` | المتجر مرتبط بـ GOFAST. | La boutique est connectée à GOFAST. | [ ] |
+| `woocommercePlugin.connectedLive` | مرتبط. الطلبات توصيلات حقيقية. | Connectée. Les commandes sont de vraies livraisons. | [ ] |
+| `woocommercePlugin.connectedTest` | مرتبط بمفتاح تجربة. لا يُوصَّل أي طلب ولا يُفوتر. | Connectée avec une clé de test. Aucune commande n'est livrée ni facturée. | [ ] |
+| `woocommercePlugin.connection` | الربط | Connexion | [ ] |
+| `woocommercePlugin.disconnect` | فك ربط المتجر | Déconnecter la boutique | [ ] |
+| `woocommercePlugin.disconnected` | لم يعد المتجر مرتبطا بـ GOFAST. | La boutique n'est plus connectée à GOFAST. | [ ] |
+| `woocommercePlugin.disconnectedHere` | مُحي المفتاح هنا، لكن GOFAST لم يُجب. احذف webhook هذا المتجر من فضائك لدى GOFAST. | La clé est effacée ici, mais GOFAST n'a pas répondu. Supprimez le webhook de cette boutique dans votre espace GOFAST. | [ ] |
+| `woocommercePlugin.document` | وثيقة | Document | [ ] |
+| `woocommercePlugin.express` | سريع | Express | [ ] |
+| `woocommercePlugin.gofastKey` | مفتاح GOFAST | Clé GOFAST | [ ] |
+| `woocommercePlugin.howToConnect` | أنشئ مفتاحا في فضائك لدى GOFAST (واجهة API و webhooks) ثم ألصقه هنا. ابدأ بمفتاح تجربة. | Créez une clé dans votre espace GOFAST (API et webhooks), puis collez-la ici. Commencez par une clé de test. | [ ] |
+| `woocommercePlugin.howToSend` | لإرساله، اختر «إرسال إلى GOFAST» من إجراءات الطلب. | Pour l'envoyer, choisissez « Envoyer à GOFAST » dans les actions de la commande. | [ ] |
+| `woocommercePlugin.keyLabel` | المفتاح: | Clé : | [ ] |
+| `woocommercePlugin.landmark` | علامة مميزة (اختياري) | Repère (facultatif) | [ ] |
+| `woocommercePlugin.large` | طرد كبير | Grand colis | [ ] |
+| `woocommercePlugin.lead` | عدد الساعات اللازمة لتحضير طلب | Heures nécessaires pour préparer une commande | [ ] |
+| `woocommercePlugin.looked` | اطّلعت على فضائي لدى GOFAST: هذا الطلب غير موجود فيه | J'ai regardé dans mon espace GOFAST : cette commande n'y est pas | [ ] |
+| `woocommercePlugin.manual` | وإلا فافتح الطلب واختر «إرسال إلى GOFAST» من إجراءات الطلب. | Sinon, ouvrez la commande et choisissez « Envoyer à GOFAST » dans les actions de la commande. | [ ] |
+| `woocommercePlugin.medium` | طرد متوسط | Colis moyen | [ ] |
+| `woocommercePlugin.needAddress` | لم يُحفظ: عنوان الاستلام ومعتمديته ضروريان. | Non enregistré : il faut l'adresse d'enlèvement et sa délégation. | [ ] |
+| `woocommercePlugin.needAdmin` | يجب أن يُنشئ المفتاح أحد مسؤولي شركتك لدى GOFAST. | La clé doit être créée par un administrateur de votre entreprise chez GOFAST. | [ ] |
+| `woocommercePlugin.needHttps` | يجب أن يبدأ عنوان متجرك بـ https:// حتى ترسل GOFAST الحالات. | L'adresse de votre boutique doit commencer par https:// pour que GOFAST envoie les statuts. | [ ] |
+| `woocommercePlugin.noAnswer` | لا تُجيب GOFAST. أعد المحاولة بعد بضع دقائق. | GOFAST ne répond pas. Réessayez dans quelques minutes. | [ ] |
+| `woocommercePlugin.notAllowed` | لا يحق لك القيام بهذا. | Vous n'avez pas le droit de faire cela. | [ ] |
+| `woocommercePlugin.notReadyNotice` | لا يُرسل أي طلب بعد: أدخل عنوان الاستلام أسفله. | Aucune commande n'est encore envoyée : remplissez l'adresse d'enlèvement ci-dessous. | [ ] |
+| `woocommercePlugin.notSentNote` | لم يُرسل إلى GOFAST. {reason} | Pas envoyée à GOFAST. {reason} | [ ] |
+| `woocommercePlugin.notSentShort` | لم يُرسل | Non envoyée | [ ] |
+| `woocommercePlugin.notSentYet` | لم يُرسل إلى GOFAST | Pas envoyée à GOFAST | [ ] |
+| `woocommercePlugin.offer` | العرض | Offre | [ ] |
+| `woocommercePlugin.payment` | كيف تدفع ثمن التوصيل | Comment vous payez la livraison | [ ] |
+| `woocommercePlugin.pickupAddress` | عنوان الاستلام | Adresse d'enlèvement | [ ] |
+| `woocommercePlugin.pickupAndOffer` | الاستلام والعرض | Enlèvement et offre | [ ] |
+| `woocommercePlugin.pickupArea` | معتمدية الاستلام | Délégation d'enlèvement | [ ] |
+| `woocommercePlugin.pickupDays` | أيام الاستلام | Jours d'enlèvement | [ ] |
+| `woocommercePlugin.pickupFrom` | الاستلام ابتداء من | Enlèvement à partir de | [ ] |
+| `woocommercePlugin.pickupUntil` | الاستلام إلى غاية | Enlèvement jusqu'à | [ ] |
+| `woocommercePlugin.price` | سعر التوصيل | Prix de la livraison | [ ] |
+| `woocommercePlugin.reason.address` | اسم المستلم أو عنوانه أو مدينته ناقص. | Il manque le nom, l'adresse ou la ville du destinataire. | [ ] |
+| `woocommercePlugin.reason.cityUnknown` | لا تعرف GOFAST هذه المدينة أو لا توصّل إليها. اختر المعتمدية أسفله ثم أعد إرسال الطلب. | GOFAST ne connaît pas cette ville ou n'y livre pas. Choisissez la délégation ci-dessous, puis renvoyez la commande. | [ ] |
+| `woocommercePlugin.reason.codCurrency` | يجب أن يكون المبلغ المطلوب تحصيله بالدينار التونسي. | Le montant à encaisser doit être en dinars tunisiens. | [ ] |
+| `woocommercePlugin.reason.codTooHigh` | المبلغ المطلوب تحصيله يتجاوز الحد لدى GOFAST. | Le montant à encaisser dépasse la limite de GOFAST. | [ ] |
+| `woocommercePlugin.reason.contract` | يتطلب الدفع على الحساب عقدا مصادقا عليه من GOFAST. | Le règlement sur compte demande un contrat validé par GOFAST. | [ ] |
+| `woocommercePlugin.reason.country` | توصّل GOFAST داخل تونس فقط. | GOFAST livre en Tunisie seulement. | [ ] |
+| `woocommercePlugin.reason.credit` | بلغت سقف رصيدك لدى GOFAST. | Votre plafond d'encours GOFAST est atteint. | [ ] |
+| `woocommercePlugin.reason.heavy` | الطرد أثقل مما تقبله GOFAST. | Le colis est trop lourd pour GOFAST. | [ ] |
+| `woocommercePlugin.reason.interrupted` | انقطع الإرسال. أعد إرسال الطلب من إجراءات الطلب. | L'envoi a été interrompu. Renvoyez la commande depuis les actions de la commande. | [ ] |
+| `woocommercePlugin.reason.key` | ترفض GOFAST المفتاح. إما أنه أُلغي أو أنه ليس المفتاح الصحيح. | GOFAST refuse la clé. Elle a été révoquée, ou ce n'est pas la bonne. | [ ] |
+| `woocommercePlugin.reason.localPickup` | يستلم الحريف هذا الطلب من المتجر. | Le client retire cette commande en boutique. | [ ] |
+| `woocommercePlugin.reason.noSlot` | لا يوجد موعد استلام خلال الأسبوعين القادمين. تحقق من أيام الاستلام وساعاته. | Aucun créneau d'enlèvement dans les deux semaines à venir. Vérifiez les jours et les heures d'enlèvement. | [ ] |
+| `woocommercePlugin.reason.notConnected` | المتجر غير مرتبط بـ GOFAST. افتح WooCommerce > GOFAST. | La boutique n'est pas connectée à GOFAST. Ouvrez WooCommerce > GOFAST. | [ ] |
+| `woocommercePlugin.reason.notReady` | أدخل عنوان الاستلام في WooCommerce > GOFAST. | Remplissez l'adresse d'enlèvement dans WooCommerce > GOFAST. | [ ] |
+| `woocommercePlugin.reason.nothingToShip` | لا يوجد في هذا الطلب ما يُوصَّل. | Cette commande n'a rien à livrer. | [ ] |
+| `woocommercePlugin.reason.orderClosed` | الطلب ملغى أو فاشل أو مُسترجع ثمنه. | La commande est annulée, échouée ou remboursée. | [ ] |
+| `woocommercePlugin.reason.other` | رفضت GOFAST الطلب ({reason}). | GOFAST a refusé la commande ({reason}). | [ ] |
+| `woocommercePlugin.reason.overdue` | توجد فاتورة GOFAST متأخرة: الدفع على الحساب متوقف. | Une facture GOFAST est en retard : le règlement sur compte est arrêté. | [ ] |
+| `woocommercePlugin.reason.phone` | رقم الهاتف ليس رقما تونسيا من 8 أرقام. صحّحه في الطلب. | Le téléphone n'est pas un numéro tunisien à 8 chiffres. Corrigez-le dans la commande. | [ ] |
+| `woocommercePlugin.reason.phoneNotVerified` | على من أنشأ المفتاح أن يتحقق من هاتفه في فضاء GOFAST. | La personne qui a créé la clé doit vérifier son téléphone dans l'espace GOFAST. | [ ] |
+| `woocommercePlugin.reason.pickupCity` | لا تستلم GOFAST من هذه المدينة. صحّحها في WooCommerce > GOFAST. | GOFAST n'enlève pas dans cette ville. Corrigez-la dans WooCommerce > GOFAST. | [ ] |
+| `woocommercePlugin.reason.slot` | موعد الاستلام غير ممكن. تحقق من أيام الاستلام وساعاته. | Le créneau d'enlèvement n'est pas possible. Vérifiez les jours et les heures d'enlèvement. | [ ] |
+| `woocommercePlugin.reason.suspended` | حسابك لدى GOFAST موقوف. | Votre compte GOFAST est suspendu. | [ ] |
+| `woocommercePlugin.reason.unknown` | لم تُجب GOFAST بوضوح: قد يكون التوصيل موجودا بالفعل. اطّلع على فضائك لدى GOFAST قبل إعادة الإرسال. | GOFAST n'a pas répondu clairement : la livraison existe peut-être déjà. Regardez dans votre espace GOFAST avant de la renvoyer. | [ ] |
+| `woocommercePlugin.refresh` | قراءة الحالة لدى GOFAST | Lire le statut GOFAST | [ ] |
+| `woocommercePlugin.refreshFailed` | تعذّرت قراءة الحالة لدى GOFAST. أعد المحاولة بعد بضع دقائق. | Le statut GOFAST n'a pas pu être lu. Réessayez dans quelques minutes. | [ ] |
+| `woocommercePlugin.save` | حفظ | Enregistrer | [ ] |
+| `woocommercePlugin.saved` | حُفظت الإعدادات. | Réglages enregistrés. | [ ] |
+| `woocommercePlugin.send` | إرسال إلى GOFAST | Envoyer à GOFAST | [ ] |
+| `woocommercePlugin.sending` | الإرسال | Envoi | [ ] |
+| `woocommercePlugin.sentNote` | أُرسل إلى GOFAST: {tracking}. سعر التوصيل: {price}. | Envoyée à GOFAST : {tracking}. Prix de la livraison : {price}. | [ ] |
+| `woocommercePlugin.sentTest` | أُرسل إلى GOFAST على سبيل التجربة: {tracking}. لم يُنشأ أي توصيل. سعر توصيل حقيقي: {price}. | Envoyée à GOFAST en test : {tracking}. Aucune livraison n'est créée. Prix d'une vraie livraison : {price}. | [ ] |
+| `woocommercePlugin.settings` | الإعدادات | Réglages | [ ] |
+| `woocommercePlugin.small` | طرد صغير | Petit colis | [ ] |
+| `woocommercePlugin.standard` | عادي | Standard | [ ] |
+| `woocommercePlugin.status.assigned` | عُيّن سائق | Livreur affecté | [ ] |
+| `woocommercePlugin.status.canceled` | أُلغي لدى GOFAST | Annulée chez GOFAST | [ ] |
+| `woocommercePlugin.status.confirmed` | مؤكد | Confirmée | [ ] |
+| `woocommercePlugin.status.delivered` | تم التسليم | Livrée | [ ] |
+| `woocommercePlugin.status.in_transit` | في الطريق | En route | [ ] |
+| `woocommercePlugin.status.lost` | مفقود | Perdue | [ ] |
+| `woocommercePlugin.status.partially_delivered` | سُلّم جزئيا | Livrée en partie | [ ] |
+| `woocommercePlugin.status.picked_up` | تم الاستلام | Enlevée | [ ] |
+| `woocommercePlugin.status.pickup_failed` | تعذّر الاستلام | Enlèvement impossible | [ ] |
+| `woocommercePlugin.status.received` | استلمت GOFAST الطلب | Reçue par GOFAST | [ ] |
+| `woocommercePlugin.status.returned` | أُرجع | Retournée | [ ] |
+| `woocommercePlugin.statusNote` | GOFAST: {status}. | GOFAST : {status}. | [ ] |
+| `woocommercePlugin.testStatus` | تجربة: {status} | Test : {status} | [ ] |
+| `woocommercePlugin.toCheck` | يجب التحقق لدى GOFAST | À vérifier chez GOFAST | [ ] |
+| `woocommercePlugin.toCollect` | المبلغ المطلوب تحصيله من الحريف | À encaisser auprès du client | [ ] |
+| `woocommercePlugin.tooManyWebhooks` | لدى شركتك عدد كبير من webhooks لدى GOFAST. احذف واحدا منها من فضائك لدى GOFAST. | Votre entreprise a trop de webhooks chez GOFAST. Supprimez-en un dans votre espace GOFAST. | [ ] |
+| `woocommercePlugin.trackingNumber` | رقم التتبع | Numéro de suivi | [ ] |
+| `woocommercePlugin.urlRefused` | لا يمكن لـ GOFAST إرسال الحالات إلى هذا المتجر: يجب أن يكون عنوانه عموميا، باسم نطاق ودون رقم منفذ. | GOFAST ne peut pas envoyer les statuts à cette boutique : son adresse doit être publique, avec un nom de domaine et sans numéro de port. | [ ] |
+| `woocommercePlugin.usualParcel` | الطرد المعتاد | Colis habituel | [ ] |
+| `woocommercePlugin.usualWeight` | الوزن بالغرام عندما لا يكون للمنتج وزن | Poids en grammes quand un produit n'en a pas | [ ] |
+| `woocommercePlugin.waiting` | في انتظار الإرسال | En attente d'envoi | [ ] |
 | `zones.addressLabel` | عنوانك | Votre adresse | [ ] |
 | `zones.addressPlaceholder` | نهج ابن خلدون | Rue Ibn Khaldoun | [ ] |
 | `zones.checking` | جارٍ التحقق… | Vérification… | [ ] |

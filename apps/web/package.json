@@ -17,6 +17,7 @@
     "@fastgo/domain": "workspace:*",
     "@fastgo/i18n": "workspace:*",
     "@fastgo/ui": "workspace:*",
+    "@fastgo/woocommerce": "workspace:*",
     "@hookform/resolvers": "^7.0.2",
     "altcha": "2.3.0",
     "maplibre-gl": "6.23.1",

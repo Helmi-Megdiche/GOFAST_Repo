@@ -1,0 +1,13 @@
+{
+  "name": "gofast/woocommerce-checks",
+  "description": "The WordPress coding and security standard for plugin/. Nothing here is shipped.",
+  "license": "proprietary",
+  "require-dev": {
+    "wp-coding-standards/wpcs": "3.4.1"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  }
+}

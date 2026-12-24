@@ -8,6 +8,7 @@ dist-devapk
 apps/driver/android
 apps/client/android
 coverage
+vendor
 test-results
 playwright-report
 pnpm-lock.yaml

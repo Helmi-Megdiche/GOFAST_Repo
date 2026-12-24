@@ -1452,6 +1452,13 @@
    "prs": [562]
   },
   {
+   "id": "XC7",
+   "group": "borest",
+   "title": "WooCommerce plugin: the shop's orders come in, their status goes back",
+   "state": "done",
+   "prs": [564]
+  },
+  {
    "id": "XC6",
    "group": "borest",
    "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",
