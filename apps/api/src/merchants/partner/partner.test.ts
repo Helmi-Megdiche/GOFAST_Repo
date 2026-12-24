@@ -5,6 +5,7 @@ import { scopeOf } from "../../http/idempotency.ts";
 import type { Actor } from "../../http/session.ts";
 import { loadOperations } from "../../http/spec.ts";
 import { PROVISIONAL } from "../../provisional.ts";
+import { ApiKeysService } from "./api-keys.service.ts";
 import { ApiKeyResolver, apiKeyHash } from "./partner-keys.ts";
 import {
   type PartnerOrderIn,
@@ -210,5 +211,17 @@ describe("PRO-07 EX13 a partner order", () => {
       code: "ACCESS_DENIED",
     });
     expect(s.orders.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("PRO-07 a new key", () => {
+  it.each(["   ", "a\u0000b"])("PRO-07: the name %j is a 400 and no key is made", async (name) => {
+    const create = vi.fn();
+    const keys = new ApiKeysService({ port: { create, list: vi.fn(), revoke: vi.fn() } });
+    await expect(keys.create(actor(), { name, mode: "test" })).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name: "name", reason: "invalid" }],
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 });
