@@ -16,6 +16,8 @@ type QuoteRequest = components["schemas"]["QuoteRequest"];
 type Order = components["schemas"]["Order"];
 type OrderCreate = components["schemas"]["OrderCreate"];
 type Me = components["schemas"]["Me"];
+type AddressInput = components["schemas"]["AddressInput"];
+type Pin = NonNullable<AddressInput["pin"]>;
 
 /** The fake accounts of the api specs: the contract wants UUIDs. */
 export const ACCOUNTS = {
@@ -48,10 +50,10 @@ export const ORDER_ID = uuid(201);
 
 /** The API's answer to POST /v1/orders: the order it just stored, built from the request. */
 export function orderFor(body: OrderCreate, over: Partial<Order> = {}): Order {
-  const zone = (id: string | undefined) => ({
-    zone_id: id ?? ZONES.tunis,
-    zone_name: id === ZONES.marsa ? "La Marsa" : "Bab Bhar",
-  });
+  const zone = (address: AddressInput) => {
+    const id = zoneOf(address);
+    return { zone_id: id, zone_name: id === ZONES.marsa ? "La Marsa" : "Bab Bhar" };
+  };
   const party = (p: OrderCreate["sender"] | OrderCreate["recipient"]) => ({
     name: p.name,
     phone: p.phone,
@@ -63,8 +65,8 @@ export function orderFor(body: OrderCreate, over: Partial<Order> = {}): Order {
     tracking_number: ORDER_NUMBER,
     address_unconfirmed: false,
     cod_total_millimes: 0,
-    departure: zone(body.sender.address.zone_id),
-    arrival: zone(body.recipient.address.zone_id),
+    departure: zone(body.sender.address),
+    arrival: zone(body.recipient.address),
     pickup_slot: body.sender.slot,
     status: "received",
     service: body.service.code,
@@ -241,19 +243,19 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
     count: 1,
     millimes,
   });
-  const zone = (id: string | undefined) => ({
-    zone_id: id ?? ZONES.tunis,
-    zone_name: id === ZONES.marsa ? "La Marsa" : "Bab Bhar",
-  });
+  const zone = (address: AddressInput) => {
+    const id = zoneOf(address);
+    return { zone_id: id, zone_name: id === ZONES.marsa ? "La Marsa" : "Bab Bhar" };
+  };
   quotes += 1;
   return {
     id: options.id ?? `00000000-0000-4000-8000-${String(quotes).padStart(12, "0")}`,
     service: body.service,
     parcel_type: body.parcel_type,
-    departure: zone(body.departure.zone_id),
-    arrival: zone(body.arrival.zone_id),
-    departure_pinned: false,
-    arrival_pinned: false,
+    departure: zone(body.departure),
+    arrival: zone(body.arrival),
+    departure_pinned: Boolean(body.departure.pin),
+    arrival_pinned: Boolean(body.arrival.pin),
     parcels: body.parcels,
     packaging: body.packaging,
     fragile: body.fragile,
@@ -285,6 +287,12 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
   };
 }
 
+/** CMD-02: the fake's délégation of a pin: La Marsa east of this longitude, else Bab Bhar. */
+export const PIN_EAST_OF = 10.1812;
+export const pinZone = (pin: Pin) => (pin.x > PIN_EAST_OF ? ZONES.marsa : ZONES.tunis);
+const zoneOf = (address: AddressInput) =>
+  address.zone_id ?? (address.pin ? pinZone(address.pin) : ZONES.tunis);
+
 export const zoneCheck = (zoneId: string): ZoneCheck =>
   zoneId === ZONES.outside
     ? {
@@ -309,7 +317,7 @@ export function funnelReply(key: string, body: unknown): { status: number; body:
   if (key === "GET /v1/me/balance")
     return { status: 200, body: { return_balance_millimes: 0, amount_due_millimes: 0 } };
   if (key === "POST /v1/zone-checks")
-    return { status: 200, body: zoneCheck((body as { zone_id: string }).zone_id) };
+    return { status: 200, body: zoneCheck(zoneOf(body as AddressInput)) };
   if (key === "POST /v1/quotes") return { status: 201, body: quoteFor(body as QuoteRequest) };
   return null;
 }
