@@ -11,6 +11,7 @@ import {
   textbox,
   fillSender,
   typeAddress,
+  addressBox,
 } from "./flow";
 import { funnelReply, orderFor, ZONES } from "./funnel-api";
 
@@ -220,7 +221,8 @@ function answer(
 
 const main = (page: Page) => page.locator("main");
 // The form has three textboxes (name, address, landmark); the accessible name of the address one carries the required mark.
-const textField = (page: Page) => main(page).getByRole("textbox").nth(1);
+const textField = (page: Page) =>
+  main(page).getByRole("combobox", { name: "Adresse", exact: true });
 const OFFICE = {
   id: uuid(501),
   label: "Bureau Lac",
@@ -520,11 +522,11 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
     page.getByLabel("Adresse enregistrée").locator("option", { hasText: "Bureau Lac" }),
   ).toHaveCount(1);
   await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau Lac" });
-  await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
+  await expect(addressBox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   // GH-158: the book stores no délégation, so it is picked by hand and the text stays.
   await expect(page.getByLabel("Délégation")).toHaveValue("");
   await page.getByLabel("Délégation").selectOption(ZONES.tunis);
-  await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
+  await expect(addressBox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -538,7 +540,7 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   ).toHaveCount(0);
   await page.getByLabel("Destinataire enregistré").selectOption({ label: "Karim Sassi" });
   await expect(textbox(page, "Nom du destinataire")).toHaveValue("Karim Sassi");
-  await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
+  await expect(addressBox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
   await expect(page.getByLabel("Délégation")).toHaveValue("");
   await page.getByLabel("Délégation").selectOption(ZONES.marsa);
   await page.getByRole("button", { name: "Continuer" }).click();

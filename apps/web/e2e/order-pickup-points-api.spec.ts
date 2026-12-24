@@ -5,7 +5,7 @@ import type frMessages from "../../../packages/i18n/src/messages/fr.json";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { funnelReply, orderFor, ZONES } from "./funnel-api";
-import { start, textbox } from "./flow";
+import { addressBox, start, textbox } from "./flow";
 import { FIRST_CODE, LOCALES, axe, noOverflow } from "./helpers";
 
 /**
@@ -140,7 +140,7 @@ async function fakeApi(
 }
 
 const card = (page: Page, name: string) => page.getByRole("radio", { name });
-const address = (page: Page, code = "fr") => textbox(page, messages(code).order.sender.address);
+const address = (page: Page, code = "fr") => addressBox(page, messages(code).order.sender.address);
 const landmark = (page: Page, code = "fr") => textbox(page, messages(code).order.sender.landmark);
 const delegation = (page: Page, code = "fr") =>
   page.getByLabel(messages(code).order.address.delegation);
@@ -180,7 +180,7 @@ for (const { code } of ALL_LOCALES) {
     await next.click();
 
     await expect(page).toHaveURL(/\/commander\/destinataire$/);
-    await textbox(page, m.order.recipient.address).fill("Rue Ibn Khaldoun");
+    await addressBox(page, m.order.recipient.address).fill("Rue Ibn Khaldoun");
     await delegation(page, code).selectOption(ZONES.marsa);
     await page.locator('main input[name="name"]').fill("Amel B.");
     await page.locator('main input[name="phone"]').fill("+216 50 000 000");

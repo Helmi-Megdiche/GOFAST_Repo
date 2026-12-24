@@ -15,6 +15,10 @@ export async function start(page: Page, locale = "fr") {
   await expect(page).toHaveURL(new RegExp(`/${locale}/commander/expediteur$`));
 }
 
+/** An address field on the API: a combobox of places (CMD-02). */
+export const addressBox = (page: Page, name: string) =>
+  page.getByRole("combobox", { name, exact: true });
+
 /** The api build (playwright.api.config.ts): the address is text and a délégation (GH-158). */
 export const onApi = (page: Page) => new URL(page.url()).port === "3200";
 
@@ -22,7 +26,7 @@ export const onApi = (page: Page) => new URL(page.url()).port === "3200";
 export async function typeAddress(page: Page, label: string, address: string, zone?: string) {
   if (onApi(page)) {
     const outside = address.startsWith("Route de Sousse");
-    await textbox(page, label).fill(address);
+    await addressBox(page, label).fill(address);
     await page
       .getByLabel("Délégation")
       .selectOption(zone ?? (outside ? ZONES.outside : ZONES.tunis));

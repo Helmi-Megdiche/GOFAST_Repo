@@ -314,6 +314,9 @@ export const zoneCheck = (zoneId: string): ZoneCheck =>
 export function funnelReply(key: string, body: unknown): { status: number; body: unknown } | null {
   if (key === "GET /v1/services") return { status: 200, body: catalog() };
   if (key === "GET /v1/zone-outlines") return { status: 200, body: mapOutlines() };
+  // CMD-02: off unless a spec plans places, so the address fields are plain.
+  if (key === "POST /v1/address-searches")
+    return { status: 200, body: { available: false, suggestions: [] } };
   if (key === "GET /v1/me/balance")
     return { status: 200, body: { return_balance_millimes: 0, amount_due_millimes: 0 } };
   if (key === "POST /v1/zone-checks")

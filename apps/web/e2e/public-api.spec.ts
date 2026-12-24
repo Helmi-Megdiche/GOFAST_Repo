@@ -177,7 +177,7 @@ test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page
   await expect(page.getByRole("combobox", { name: "Délégation", exact: true })).toHaveValue(
     ZONES.marsa,
   );
-  await expect(page.getByRole("textbox", { name: "Adresse de collecte" })).toHaveValue(
+  await expect(page.getByRole("combobox", { name: "Adresse de collecte" })).toHaveValue(
     "12 rue des Orangers",
   );
   // W11 checks the délégation itself when it opens: no answer is handed over.

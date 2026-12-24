@@ -327,7 +327,9 @@ export default function StreetMap({
     shown.current = key;
     if (x === undefined || y === undefined) return;
     markerRef.current?.setLngLat([x, y]);
-    if (before === null || before === key || state.map.getZoom() >= DOOR_ZOOM) return;
+    if (before === null || before === key) return;
+    // A pin set from outside (a suggestion, a saved address) may be out of the view.
+    if (state.map.getZoom() >= DOOR_ZOOM && state.map.getBounds().contains([x, y])) return;
     state.map.easeTo({ center: [x, y], zoom: PIN_ZOOM, ...(still() ? { duration: 0 } : {}) });
   }, [state, x, y]);
 
@@ -364,7 +366,8 @@ export default function StreetMap({
                 <span className="absolute h-6 w-0.5 bg-ink" />
               </span>
             )}
-            <div className="absolute end-2 top-2 flex flex-col gap-1">
+            {/* Not half under the open list of places (CMD-02). */}
+            <div className="absolute end-2 top-2 flex flex-col gap-1 group-has-[[role=combobox][aria-expanded=true]]/address:invisible">
               <button
                 type="button"
                 aria-label={t("zoomIn")}

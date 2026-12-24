@@ -223,6 +223,22 @@ export type ZoneOutline = {
   outline: number[][][][] | null;
 };
 
+/** CMD-02: a place that matches the typed address. */
+export type AddressSuggestion = {
+  name: string;
+  /** Quarter and town; may be empty. */
+  area: string;
+  /** What the address field becomes when picked. */
+  text: string;
+  pin: { x: number; y: number };
+  /** The served délégation around the pin; null outside every zone. */
+  zoneId: string | null;
+};
+
+/** "unavailable": the search is off, refused or did not answer; the form says nothing. */
+export type AddressSearchAnswer =
+  { status: "ok"; suggestions: AddressSuggestion[] } | { status: "unavailable" };
+
 export interface PricingPort {
   readonly kind: "mock" | "api";
   /** Api: false until the catalog is read, so nothing is offered without a known price. */
@@ -233,6 +249,8 @@ export interface PricingPort {
   /** Api: a good answer is kept for the page load; null when it cannot be read. Mock: null. */
   loadOutlines(): Promise<ZoneOutline[] | null>;
   checkZone(address: Pick<AddressDraft, "text" | "pin" | "zoneId">): Promise<ZoneAnswer>;
+  /** CMD-02. Never throws. */
+  searchAddresses(text: string, signal: AbortSignal): Promise<AddressSearchAnswer>;
   /** `at` is this device's time of the request (R205). */
   quote(ask: QuoteAsk, at: number): Promise<QuoteAnswer>;
 }

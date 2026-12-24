@@ -5450,6 +5450,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |
 | `order.address.map.help` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. من دون علامة، يؤكد أحد أعواننا العنوان معك. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous. | [ ] |
 | `order.address.map.label` | الخريطة: {field} | Carte : {field} | [ ] |
+| `order.address.map.moveToDoor` | كثيرًا ما يكون الاقتراح في وسط النهج: حرّك العلامة إلى الباب. | La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte. | [ ] |
 | `order.address.map.pin` | العلامة: {field}. حرّكها بمفاتيح الأسهم، واضغط على Shift للتحرك أسرع. | Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
 | `order.address.map.placeAtCentre` | ضع العلامة في وسط الخريطة | Placer le repère au centre de la carte | [ ] |
 | `order.address.map.placed` | تم وضع العلامة | Repère placé | [ ] |
@@ -5463,6 +5464,10 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `order.address.pinPosition` | العلامة على بُعد {x}% من اليسار و{y}% من الأعلى. اضغط Enter لتثبيتها. | Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer. | [ ] |
 | `order.address.pinText` | علامة على الخريطة | Repère placé sur la carte | [ ] |
+| `order.address.search.count` | {count, plural, zero {لا توجد اقتراحات} one {اقتراح واحد} two {اقتراحان} few {# اقتراحات} many {# اقتراحًا} other {# اقتراح}} | {count, plural, one {# suggestion} other {# suggestions}} | [ ] |
+| `order.address.search.listLabel` | اقتراحات العناوين | Suggestions d'adresses | [ ] |
+| `order.address.search.none` | لم نجد أي مكان. ضع العلامة على الخريطة. | Aucun lieu trouvé. Placez le repère sur la carte. | [ ] |
+| `order.address.search.noneNoMap` | لم نجد أي مكان. واصل بعنوانك. | Aucun lieu trouvé. Continuez avec votre adresse. | [ ] |
 | `order.address.suggestionsLabel` | اقتراحات | Suggestions | [ ] |
 | `order.address.unknown` | لم نتعرّف على العنوان. اختر اقتراحًا أو ضع علامة. | Adresse non reconnue. Choisissez une suggestion ou placez un repère. | [ ] |
 | `order.code.accountExists.googleText` | سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google. | Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google. | [ ] |

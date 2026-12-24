@@ -1,11 +1,10 @@
-import fs from "node:fs";
-import path from "node:path";
 import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { apiError } from "./contract-fixtures";
-import { fillParcel, chooseStandard, payAndAccept, start, textbox } from "./flow";
+import { fillParcel, chooseStandard, payAndAccept, start, textbox, addressBox } from "./flow";
 import { axe, MORNING, noOverflow, shot, watchCspViolations } from "./helpers";
+import { CENTRE, routeTiles } from "./tiles-fixture";
 import { ACCOUNTS, funnelReply, mapOutlines, meFor, orderFor, ZONES } from "./funnel-api";
 
 /**
@@ -18,9 +17,6 @@ type OrderCreate = components["schemas"]["OrderCreate"];
 type Body = Record<string, unknown>;
 type Pin = { x: number; y: number };
 
-const TILES = fs.readFileSync(path.join(process.cwd(), "e2e/fixtures/tunis-centre.pmtiles"));
-/** In the fixture, on Avenue Habib Bourguiba's quarter. */
-const CENTRE: Pin = { x: 10.1805, y: 36.7988 };
 const DRAFT_KEY = "fg.order.draft.v1";
 const UNAVAILABLE =
   "La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous.";
@@ -55,21 +51,7 @@ async function setup(page: Page, { tiles = true } = {}) {
       }),
     );
   }, ACCOUNTS.customer);
-  await page.route("**/tiles/tunisia.pmtiles", (route) => {
-    if (!tiles) return route.fulfill({ status: 404, body: "Not found" });
-    const range = /bytes=(\d+)-(\d+)/.exec(route.request().headers().range ?? "");
-    const from = range ? Number(range[1]) : 0;
-    const to = range ? Math.min(Number(range[2]), TILES.length - 1) : TILES.length - 1;
-    return route.fulfill({
-      status: range ? 206 : 200,
-      body: TILES.subarray(from, to + 1),
-      headers: {
-        "content-type": "application/octet-stream",
-        "accept-ranges": "bytes",
-        ...(range ? { "content-range": `bytes ${from}-${to}/${TILES.length}` } : {}),
-      },
-    });
-  });
+  await routeTiles(page, tiles);
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
     const key = `${request.method()} ${new URL(request.url()).pathname}`;
@@ -115,7 +97,7 @@ const stored = (page: Page, side: "sender" | "recipient" = "sender") =>
 /** W11 with a saved pin at the fixture's centre: the fixture has no low zoom to start from. */
 async function openOnPin(page: Page, pin: Pin = CENTRE) {
   await start(page);
-  await textbox(page, "Adresse de collecte").fill("12 rue de Rome");
+  await addressBox(page, "Adresse de collecte").fill("12 rue de Rome");
   await page.evaluate(
     ([key, at]) => {
       const draft = JSON.parse(localStorage.getItem(key as string)!);
@@ -172,7 +154,7 @@ test("CMD-02 R201 W11: a pin placed by click, drag or keys decides the délégat
 
   // Typing keeps the pin; a délégation picked by hand removes it.
   const kept = (await stored(page)).pin;
-  await textbox(page, "Adresse de collecte").fill("14 rue de Rome");
+  await addressBox(page, "Adresse de collecte").fill("14 rue de Rome");
   expect((await stored(page)).pin).toEqual(kept);
   // R209 could confirm an old pin with the new street: the person is asked to look, until the pin moves.
   await expect(main(page).getByTestId("pin-placed")).toHaveText(
@@ -222,7 +204,7 @@ test("CMD-02 W11: the view follows a délégation picked while the map is still 
     await route.fallback();
   });
   await start(page);
-  await textbox(page, "Adresse de collecte").fill("12 rue de Rome");
+  await addressBox(page, "Adresse de collecte").fill("12 rue de Rome");
   await expect.poll(() => reads).toBeGreaterThan(1);
   await delegation(page).selectOption(ZONES.marsa);
   await expect(map(page)).toHaveAttribute("data-ready", "");
@@ -254,7 +236,7 @@ test("CMD-02 R209 W15: quote and order carry both pins and no zone_id; a reload 
   await page.getByRole("button", { name: "Continuer" }).click();
 
   await expect(page).toHaveURL(/\/commander\/destinataire$/);
-  await textbox(page, "Adresse de livraison").fill("Rue Ibn Khaldoun");
+  await addressBox(page, "Adresse de livraison").fill("Rue Ibn Khaldoun");
   await delegation(page).selectOption(ZONES.marsa);
   await expect(map(page)).toHaveAttribute("data-ready", "");
   await page.getByRole("button", { name: "Placer le repère au centre de la carte" }).click();
@@ -291,7 +273,7 @@ test("CMD-02 W11: without the tile file there is no map, no MapLibre, and the or
 }) => {
   const api = await setup(page, { tiles: false });
   await start(page);
-  await textbox(page, "Adresse de collecte").fill("Avenue Habib Bourguiba");
+  await addressBox(page, "Adresse de collecte").fill("Avenue Habib Bourguiba");
   await delegation(page).selectOption(ZONES.tunis);
   await expect(main(page).getByText(UNAVAILABLE)).toBeVisible();
   await expect(map(page)).toHaveCount(0);
@@ -389,7 +371,7 @@ test("CMD-02 R201 W11: a saved address gives its pin back, and its zone is check
   api.plan.set("GET /v1/me/addresses", [{ status: 200, body: [SAVED] }]);
   await start(page);
   await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau" });
-  await expect(textbox(page, "Adresse de collecte")).toHaveValue(SAVED.text);
+  await expect(addressBox(page, "Adresse de collecte")).toHaveValue(SAVED.text);
   await expect(delegation(page)).toHaveValue(ZONES.tunis);
   await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
   await expect(map(page)).toHaveAttribute("data-ready", "");
@@ -409,7 +391,7 @@ test("CMD-02 C08: an address is saved with its pin, and a changed street asks to
   await page.goto("/fr/compte/adresses");
   await main(page).getByRole("button", { name: "Ajouter" }).click();
   await main(page).getByLabel("Nom de l'adresse").fill(SAVED.label);
-  const street = main(page).getByRole("textbox").nth(1);
+  const street = main(page).getByRole("combobox", { name: "Adresse", exact: true });
   await street.fill(SAVED.text);
   await expect(map(page)).toHaveAttribute("data-ready", "");
   await page.getByRole("button", { name: "Placer le repère au centre de la carte" }).click();
