@@ -60,6 +60,19 @@ function minuteOf(name: string, value: string): string {
   return utc;
 }
 
+/** The sort keys as the API writes them: a tidied name, a day, a UTC instant with milliseconds. */
+const isNameKey = (key: string): boolean =>
+  key !== "" &&
+  [...key].length <= 120 &&
+  key === key.replace(/\s+/g, " ").trim() &&
+  !/[\p{Cc}\p{Cs}]/u.test(key);
+const isDayKey = (key: string): boolean => !key.startsWith("0000") && dayNumber(key) !== null;
+const isInstantKey = (key: string): boolean => {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(key) || key.startsWith("0000")) return false;
+  const ms = Date.parse(key);
+  return !Number.isNaN(ms) && new Date(ms).toISOString() === key;
+};
+
 /** A list's cursor: the sort key and the id of the last row. */
 const cursorAfter = (key: string, id: string) =>
   Buffer.from(JSON.stringify([key, id]), "utf8").toString("base64url");
@@ -71,8 +84,10 @@ function cursorOf(cursor: string | undefined, isKey: (key: string) => boolean) {
       unknown,
       unknown,
     ];
+    // only the exact text the API writes: the same pair written another way is refused
     if (rest.length === 0 && typeof key === "string" && typeof id === "string" && UUID.test(id))
-      if (isKey(key)) return { key, id };
+      if (id === id.toLowerCase() && isKey(key) && cursorAfter(key, id) === cursor)
+        return { key, id };
   } catch {
     // not our cursor: refused below
   }
@@ -126,7 +141,7 @@ export class StaffFilesService {
     q: { q?: string; present?: boolean; cursor?: string; limit: number },
   ): Promise<Schemas["StaffFileList"]> {
     const text = searchOf(q.q);
-    const after = cursorOf(q.cursor, (name) => !name.includes("\u0000"));
+    const after = cursorOf(q.cursor, isNameKey);
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
         sql`select * from gestion.staff_file_rows(null, ${text}::text, ${q.present ?? null}::boolean, ${after?.key ?? null}::text,
@@ -196,7 +211,7 @@ export class StaffFilesService {
     actor: Actor,
     q: { staffFileId?: string; statuses?: string[]; cursor?: string; limit: number },
   ): Promise<Schemas["StaffLeaveList"]> {
-    const after = cursorOf(q.cursor, (day) => !day.startsWith("0000") && dayNumber(day) !== null);
+    const after = cursorOf(q.cursor, isDayKey);
     const statuses = q.statuses?.length
       ? sql`array[${sql.join(
           q.statuses.map((s) => sql`${s}`),
@@ -249,10 +264,7 @@ export class StaffFilesService {
     q: { from: string; to: string; staffFileId?: string; cursor?: string; limit: number },
   ): Promise<Schemas["StaffShiftList"]> {
     periodOf(q.from, q.to);
-    const after = cursorOf(
-      q.cursor,
-      (at) => isStorableTimestamp(at) && !Number.isNaN(Date.parse(at)),
-    );
+    const after = cursorOf(q.cursor, isInstantKey);
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
         sql`select * from gestion.staff_shift_rows(null, ${q.from}::date, ${q.to}::date, ${q.staffFileId ?? null}::uuid,

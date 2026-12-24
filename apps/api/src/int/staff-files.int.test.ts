@@ -739,6 +739,46 @@ describe("GES-06 DR36: clocking and hours", () => {
   });
 });
 
+describe("GES-06 DR36: the cursors", () => {
+  it("GES-06: only the exact form the API writes is taken; anything else is 400 on cursor", async () => {
+    await clear();
+    const f = await file({ full_name: "Amel Curseur" });
+    const enc = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const shifts = "/v1/staff-shifts?from=2030-01-01&to=2030-01-31";
+    for (const [url, keys] of [
+      [
+        shifts,
+        [
+          "2030-01-05T08:00:00+20:00",
+          "2030-01-05T08:00:00+01:00",
+          "2030-01-05T08:00:00Z",
+          "2030-01-05 08:00:00.000Z",
+          "2030-02-30T08:00:00.000Z",
+          "0000-01-05T08:00:00.000Z",
+        ],
+      ],
+      ["/v1/staff-leaves?", ["0000-01-01", "2030-02-30", "2030-1-05", " 2030-01-05"]],
+      ["/v1/staff-files?", ["", " Amel", "Amel  Curseur", "Amel\tCurseur", "a".repeat(121)]],
+    ] as const) {
+      for (const key of keys)
+        expect(await refusal(call("GET", `${url}&cursor=${enc([key, f.id])}`, hr)), key).toEqual(
+          invalid("cursor"),
+        );
+    }
+    // the same pair written another way is not the API's cursor either
+    const at = "2030-01-05T08:00:00.000Z";
+    for (const cursor of [
+      enc([at, f.id.toUpperCase()]),
+      Buffer.from(`[ "${at}", "${f.id}" ]`).toString("base64url"),
+      `${enc([at, f.id])}==`,
+    ])
+      expect(await refusal(call("GET", `${shifts}&cursor=${cursor}`, hr)), cursor).toEqual(
+        invalid("cursor"),
+      );
+    expect((await call("GET", `${shifts}&cursor=${enc([at, f.id])}`, hr)).statusCode).toBe(200);
+  });
+});
+
 describe("GES-06 DR36: who, and what is written down", () => {
   it("DR36: the app login cannot read the tables, and the definers read the stored role", async () => {
     for (const table of ["staff_files", "staff_leaves", "staff_shifts"])
