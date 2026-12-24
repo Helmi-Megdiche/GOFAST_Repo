@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/accounting-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The trial balance of a period (screen A24)
+         * @description XA10 (GES-05, DR02). Every account of the ledger with its opening balance, its debits and credits over the period and its closing balance, from the entries of `getAccountingJournal` (same provisional rules). Same refusals: 400 VALIDATION_FAILED on `from` or `to` (`invalid`, `tooLong` above 366 days). The balances of a closed month are kept at its closing, so the opening does not reread the past.
+         */
+        get: operations["getAccountingBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounting-export": {
         parameters: {
             query?: never;
@@ -58,6 +78,66 @@ export interface paths {
         get: operations["getAccountingLedger"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting-months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The month to close and the last closings (screen A24)
+         * @description XA10 (GES-05, DR02). Up to which day the books are closed, the next month to close with what is still open in it ("Avant la clôture"), and the last 24 closings, newest first, with those that were reopened. While a month is closed, no record dated in it can be written: `createPayment`, `createRefund` and `transferCodPayout` answer 422 `monthClosed` on their day, `createCodPayout` 409 `monthClosed`.
+         */
+        get: operations["listAccountingMonths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting-months/{month}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close an accounting month (screen A24)
+         * @description XA10 (GES-05). The accountant closes the oldest open month: its balances are kept, an audit entry is written, and from then on no record dated in it can be written. A later correction is a new entry in the open month: a canceled payment (R608) and a credit note (R603) are dated the day they are made. PROVISIONAL (the cahier sets none of these): who closes; months are closed in order; the bank is checked on the accountant's word; driver cash of the month that is not counted yet must be accepted, since its driver can then no longer correct it; invoices waiting for TTN do not stop the closing. Replay by state: a month already closed answers 200 with its closing, nothing is written. Refusals, with nothing written: 400 VALIDATION_FAILED on `month` or `bank_checked`; 422 RULE_REFUSED on `month`, reason `running` (the month is not over) or `notNext` (an older month is open, or the platform has no record that old), or on `open_cash_accepted`, reason `openCash`; 409 STATE_CONFLICT `busy` when records are being written at that moment: ask again.
+         */
+        post: operations["closeAccountingMonth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting-months/{month}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen the last closed accounting month (screen A24)
+         * @description XA10 (GES-05). PROVISIONAL (the cahier does not say whether a closed month can be reopened): management reopens the last closed month, with a reason. The closing stays in the list with who reopened it, when and why, an audit entry is written, and the month is closed again with `closeAccountingMonth`. Refusals, with nothing written: 400 VALIDATION_FAILED on `month` or `reason` (blank); 409 STATE_CONFLICT on `month`, reason `notClosed` (also for a second call) or `notLast` (a later month is closed), or `busy` when records are being written at that moment: ask again.
+         */
+        post: operations["reopenAccountingMonth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -359,7 +439,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare the weekly COD payout of a company
-         * @description MER4 (FIN-08, R707, R708, D10, DR30). The accountant prepares, on or after the Tuesday `payout_on`, the payout of one company. It takes every parcel of the company's orders that is delivered, whose COD the driver collected (more than 0) and whose cash session was counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes` are taken from what is left, oldest due date first, never more than what is left; each taken amount is a payment of that invoice (source `codPayout`, method `codOffset`, shown on A21 with the others), so the invoice's due and status follow (INV3). A payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT, reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday) or `nothingToPay` (no parcel to pay); 409 KEY_REUSED when the key was used with other content. One company per call: the back office loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
+         * @description MER4 (FIN-08, R707, R708, D10, DR30). The accountant prepares, on or after the Tuesday `payout_on`, the payout of one company. It takes every parcel of the company's orders that is delivered, whose COD the driver collected (more than 0) and whose cash session was counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes` are taken from what is left, oldest due date first, never more than what is left; each taken amount is a payment of that invoice (source `codPayout`, method `codOffset`, shown on A21 with the others), so the invoice's due and status follow (INV3). A payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT, reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday), `nothingToPay` (no parcel to pay) or `monthClosed` (an invoice would be deducted in a closed accounting month, XA10: the next Tuesday takes the same parcels); 409 KEY_REUSED when the key was used with other content. One company per call: the back office loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
          */
         post: operations["createCodPayout"];
         delete?: never;
@@ -419,7 +499,7 @@ export interface paths {
         put?: never;
         /**
          * Record the transfer of a COD payout
-         * @description MER4 (FIN-08, D10 "virement bancaire ou postal", DR30). The accountant records that the net of a `prepared` payout was sent, with the transfer number and day; it becomes `transferred` and never changes again. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 404 for an unknown payout; 409 STATE_CONFLICT, reason `notPrepared` (already `transferred`, or `offset`); 422 RULE_REFUSED `futureDate` or `beforePayout`; 409 KEY_REUSED when the key was used with other content.
+         * @description MER4 (FIN-08, D10 "virement bancaire ou postal", DR30). The accountant records that the net of a `prepared` payout was sent, with the transfer number and day; it becomes `transferred` and never changes again. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 404 for an unknown payout; 409 STATE_CONFLICT, reason `notPrepared` (already `transferred`, or `offset`); 422 RULE_REFUSED `futureDate`, `beforePayout` or `monthClosed` (its accounting month is closed, XA10); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["transferCodPayout"];
         delete?: never;
@@ -2681,7 +2761,7 @@ export interface paths {
         put?: never;
         /**
          * Enter an offline payment
-         * @description INV3 (FIN-05, R608, DR26). The accountant enters a payment received in cash, by transfer or by cheque, with its reference and date, against one invoice. The invoice's `due_millimes` goes down and its status becomes `partial` or `paid` (the invoice itself never changes, R602). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `invoiceNotFound` on `invoice_id` (no such invoice), `exceedsDue` on `amount_millimes` (more than what is still due, also on a paid invoice), `futureDate` on `paid_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content. R605: when the invoice carries return fees, a payment goes to the freight first, then to the return fees; the return balance that blocks cash orders drops by what reaches the fees (PROVISIONAL order, INV3: the cahier does not say).
+         * @description INV3 (FIN-05, R608, DR26). The accountant enters a payment received in cash, by transfer or by cheque, with its reference and date, against one invoice. The invoice's `due_millimes` goes down and its status becomes `partial` or `paid` (the invoice itself never changes, R602). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `invoiceNotFound` on `invoice_id` (no such invoice), `exceedsDue` on `amount_millimes` (more than what is still due, also on a paid invoice), `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `paid_on`. 409 KEY_REUSED when the key was used with other content. R605: when the invoice carries return fees, a payment goes to the freight first, then to the return fees; the return balance that blocks cash orders drops by what reaches the fees (PROVISIONAL order, INV3: the cahier does not say).
          */
         post: operations["createPayment"];
         delete?: never;
@@ -3017,7 +3097,7 @@ export interface paths {
         put?: never;
         /**
          * Record a traced refund of an issued credit note
-         * @description INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); the amount is at most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route and no list yet (the back-office screens, INV5). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`, `futureDate` on `refunded_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+         * @description INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); the amount is at most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route and no list yet (the back-office screens, INV5). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`, `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `refunded_on`. 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["createRefund"];
         delete?: never;
@@ -3974,6 +4054,36 @@ export interface components {
                 code?: "ACCESS_DENIED";
             };
         };
+        /** @description The two amounts of each total are always equal. */
+        AccountingBalance: {
+            /** @description The sum of the closing balances on each side. */
+            closing: components["schemas"]["LedgerTotals"];
+            /** @description Every account, in the order of the ledger, those with no amount included. */
+            items: components["schemas"]["AccountingBalanceLine"][];
+            /** @description The debits and credits of the period. */
+            movements: components["schemas"]["LedgerTotals"];
+            /** @description The sum of the opening balances on each side. */
+            opening: components["schemas"]["LedgerTotals"];
+        };
+        AccountingBalanceLine: {
+            account: components["schemas"]["LedgerAccountKey"];
+            account_code: components["schemas"]["LedgerAccountCode"];
+            /** @description The balance at the end of the last day. */
+            closing: components["schemas"]["LedgerBalance"];
+            credit_millimes: components["schemas"]["Money"];
+            debit_millimes: components["schemas"]["Money"];
+            /** @description The balance at the start of the first day. */
+            opening: components["schemas"]["LedgerBalance"];
+        };
+        AccountingClosing: {
+            /** @description As they were at the closing. */
+            checks: components["schemas"]["AccountingMonthChecks"];
+            closed_at: components["schemas"]["UtcTimestamp"];
+            closed_by: components["schemas"]["CashParty"];
+            month: components["schemas"]["AccountingMonthKey"];
+            /** @description Null while the month is closed. */
+            reopened: components["schemas"]["AccountingReopening"] | null;
+        };
         /**
          * @description One kind of record per file.
          * @enum {string}
@@ -4002,6 +4112,50 @@ export interface components {
             /** @description The balance at the start of the first day, from every earlier entry. */
             opening: components["schemas"]["LedgerBalance"];
             totals: components["schemas"]["LedgerTotals"];
+        };
+        /** @description What is still open among the records dated up to the end of the month. "Banque pointée" of A24 is the accountant's word and has no figure. */
+        AccountingMonthChecks: {
+            /** @description Cash sessions with driver cash of the month that no cashier has counted yet. */
+            open_cash_sessions: number;
+            /** @description Invoices and credit notes TTN has not accepted (waiting or rejected). */
+            ttn_pending: number;
+            /** @description Counts not settled yet (the driver has not answered, or a gap waits for its decision). Whatever is decided, the entries stay the same. */
+            undecided_counts: number;
+        };
+        AccountingMonthClose: {
+            /**
+             * @description The accountant checked the bank account against its statement ("Banque pointée").
+             * @constant
+             */
+            bank_checked: true;
+            /** @description Needed when `open_cash_sessions` is above 0. The drivers can then no longer correct that cash. */
+            open_cash_accepted?: boolean;
+        };
+        /** @description A month, `YYYY-MM` in Africa/Tunis. */
+        AccountingMonthKey: string;
+        AccountingMonthNext: {
+            checks: components["schemas"]["AccountingMonthChecks"];
+            /** @description False while the month is not over; it cannot be closed yet. */
+            ended: boolean;
+            month: components["schemas"]["AccountingMonthKey"];
+        };
+        AccountingMonthReopen: {
+            reason: string;
+        };
+        AccountingMonths: {
+            /**
+             * Format: date
+             * @description The last closed day. Null while no month is closed.
+             */
+            closed_through: string | null;
+            closings: components["schemas"]["AccountingClosing"][];
+            /** @description The month to close next. Null while the platform holds no record. */
+            next: components["schemas"]["AccountingMonthNext"] | null;
+        };
+        AccountingReopening: {
+            at: components["schemas"]["UtcTimestamp"];
+            by: components["schemas"]["CashParty"];
+            reason: string;
         };
         /** @description The record behind an entry. */
         AccountingSource: {
@@ -4602,7 +4756,7 @@ export interface components {
             reference: string;
             /**
              * Format: date
-             * @description The day the transfer was sent, a date in Africa/Tunis. Never after today (422 RULE_REFUSED `futureDate`), nor before the payout's own Tuesday `payout_on` (`beforePayout`, PROVISIONAL).
+             * @description The day the transfer was sent, a date in Africa/Tunis. Never after today (422 RULE_REFUSED `futureDate`), nor before the payout's own Tuesday `payout_on` (`beforePayout`, PROVISIONAL), nor in a closed accounting month (`monthClosed`).
              */
             transferred_on: string;
         };
@@ -7350,7 +7504,7 @@ export interface components {
             method: components["schemas"]["PaymentMethod"];
             /**
              * Format: date
-             * @description The day the money was received, a date in Africa/Tunis. Never after today (422 `futureDate`).
+             * @description The day the money was received, a date in Africa/Tunis. Never after today (422 `futureDate`), nor in a closed accounting month (`monthClosed`).
              */
             paid_on: string;
             /** @description The transfer or cheque number, or the cash receipt number (R608). Blank after trimming is 400 VALIDATION_FAILED `required`. */
@@ -7940,7 +8094,7 @@ export interface components {
             reference: string;
             /**
              * Format: date
-             * @description The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`).
+             * @description The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`), nor in a closed accounting month (`monthClosed`).
              */
             refunded_on: string;
         };
@@ -9371,6 +9525,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getAccountingBalance: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trial balance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingBalance"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     exportAccounting: {
         parameters: {
             query: {
@@ -9471,6 +9654,94 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAccountingMonths: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The months. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingMonths"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    closeAccountingMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The month, `YYYY-MM` (Africa/Tunis), from 2000 on. */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingMonthClose"];
+            };
+        };
+        responses: {
+            /** @description The closing of the month. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingClosing"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reopenAccountingMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The month, `YYYY-MM` (Africa/Tunis), from 2000 on. */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingMonthReopen"];
+            };
+        };
+        responses: {
+            /** @description The closing, now reopened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingClosing"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

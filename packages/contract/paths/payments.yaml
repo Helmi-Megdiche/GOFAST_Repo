@@ -6,7 +6,7 @@ post:
     invoice. The invoice's `due_millimes` goes down and its status becomes `partial` or `paid` (the invoice itself never changes, R602).
     Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422
     RULE_REFUSED, reason `invoiceNotFound` on `invoice_id` (no such invoice), `exceedsDue` on `amount_millimes` (more than what is still due,
-    also on a paid invoice), `futureDate` on `paid_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+    also on a paid invoice), `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `paid_on`. 409 KEY_REUSED when the key was used with other content.
     R605: when the invoice carries return fees, a payment goes to the freight first, then to the return fees; the return balance that blocks
     cash orders drops by what reaches the fees (PROVISIONAL order, INV3: the cahier does not say).
   tags: [payments]

@@ -8,7 +8,7 @@ post:
     and no list yet (the back-office screens, INV5).
     Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422
     RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`,
-    `futureDate` on `refunded_on` (after today in Africa/Tunis). 409 KEY_REUSED when the key was used with other content.
+    `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `refunded_on`. 409 KEY_REUSED when the key was used with other content.
   tags: [payments]
   x-roles: [accountant]
   x-replay: key

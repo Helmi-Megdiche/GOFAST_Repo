@@ -346,6 +346,9 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.payment_proofs": { app: ["SELECT"], ro: "none", rls: true },
   // RB1 (0105, R706): the weeks management marked as checked. No right for the app or the read-only login: two definers read and write.
   "gestion.weekly_checks": { app: [], ro: "none", rls: true },
+  // XA10 (0142) GES-05: the month closings and their balances. No right for the app or the read-only login: definers read and write.
+  "gestion.accounting_closings": { app: [], ro: "none", rls: true },
+  "gestion.accounting_closing_balances": { app: [], ro: "none", rls: true },
   // MER5 (0073): the reports of the order imports. Read under RLS (the company's own); written whole by `record_order_import` of fastgo_order_writer.
   // Nothing for the read-only login (names of recipients).
   "core.order_imports": { app: ["SELECT"], ro: "none", rls: true },
@@ -1939,6 +1942,12 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.cash_receipts": { c: { SELECT: ["number", "party", "session_id"] } },
   // RB1 (0105): the mark of a week, inserted once by check_week.
   "gestion.weekly_checks": { t: ["INSERT", "SELECT"] },
+  // XA10 (0142): a closing is inserted; only its reopening is added.
+  "gestion.accounting_closings": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["reopen_reason", "reopened_at", "reopened_by"] },
+  },
+  "gestion.accounting_closing_balances": { t: ["INSERT", "SELECT"] },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },

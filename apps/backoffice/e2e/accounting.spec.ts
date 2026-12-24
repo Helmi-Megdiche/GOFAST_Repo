@@ -1,5 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ENTRIES, INVOICE_ID, JOURNAL, LEDGER, OLDER } from "./accounting-fixtures";
+import {
+  BALANCE,
+  CLEAN,
+  ENTRIES,
+  INVOICE_ID,
+  JOURNAL,
+  LEDGER,
+  MONTHS,
+  OLDER,
+  REOPENED_MONTHS,
+  closing,
+} from "./accounting-fixtures";
 import {
   LOCALES,
   VIEWPORTS,
@@ -11,11 +22,20 @@ import {
   type Call,
 } from "./helpers";
 
-// GES-05 INV9 FIN-09 DR02 DR26 (A24 Comptabilité), against a faked /v1: the journals, the ledger and the accountant export of INV6.
+// GES-05 INV9 FIN-09 DR02 DR26 (A24 Comptabilité), against a faked /v1: the journals, the ledger, the trial balance, the month closing and
+// the accountant export of INV6.
 
 type Role = Parameters<typeof me>[0] & string;
 type Answer = (query: URLSearchParams) => { status: number; body?: unknown };
-type Books = { journal?: Answer; ledger?: Answer };
+type Reply = { status: number; body?: unknown } | "abort";
+type Books = {
+  journal?: Answer;
+  ledger?: Answer;
+  balance?: Answer;
+  months?: () => Reply;
+  /** POST close or reopen; `month` is the one of the path. */
+  step?: (step: "close" | "reopen", month: string, body: unknown) => Reply;
+};
 const PATH = "/v1/accounting-export";
 
 /** Signs a role in; the export answers a CSV, or the given refusal. `asked` holds every query sent to the export. */
@@ -26,14 +46,26 @@ async function signIn(
   books: Books = {},
 ) {
   const reads: string[] = [];
-  const handler = ({ path, search }: Call) => {
+  const steps: { path: string; body: unknown }[] = [];
+  const handler = ({ method, path, search, body }: Call) => {
+    const step = /^\/v1\/accounting-months\/([^/]+)\/(close|reopen)$/.exec(path);
+    if (step && method === "POST") {
+      steps.push({ path, body });
+      return books.step?.(step[2] as "close" | "reopen", step[1]!, body);
+    }
+    if (path === "/v1/accounting-months") {
+      reads.push(path);
+      return books.months?.() ?? { status: 200, body: MONTHS };
+    }
     const query = new URLSearchParams(search);
     const answer =
       path === "/v1/accounting-journal"
         ? (books.journal ?? (() => ({ status: 200, body: JOURNAL })))
         : path === "/v1/accounting-ledger"
           ? (books.ledger ?? (() => ({ status: 200, body: LEDGER })))
-          : null;
+          : path === "/v1/accounting-balance"
+            ? (books.balance ?? (() => ({ status: 200, body: BALANCE })))
+            : null;
     if (!answer) return undefined;
     reads.push(`${path}${search}`);
     return answer(query);
@@ -59,8 +91,11 @@ async function signIn(
       body: "number\r\n",
     });
   });
-  return { fake, asked, reads };
+  return { fake, asked, reads, steps };
 }
+
+/** The months read apart from the books, so `reads.at(-1)` stays the last read of a table. */
+const books = (reads: string[]) => reads.filter((r) => !r.startsWith("/v1/accounting-months"));
 
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -204,10 +239,10 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     await page.goto("/fr/comptabilite");
     await expect(page.locator("main h1")).toHaveText("Comptabilité");
     await expect(entries(page)).toHaveCount(ENTRIES.length);
-    expect(reads).toEqual([`/v1/accounting-journal?from=${monthStart()}&to=${today()}`]);
+    expect(books(reads)).toEqual([`/v1/accounting-journal?from=${monthStart()}&to=${today()}`]);
     await tab(page, "Grand livre").click();
     await expect(table(page, "Mouvements du compte").locator("tbody tr")).toHaveCount(2);
-    expect(reads.at(-1)).toBe(
+    expect(books(reads).at(-1)).toBe(
       `/v1/accounting-ledger?from=${monthStart()}&to=${today()}&account=customers`,
     );
     // Only the accountant has DR26.
@@ -255,7 +290,7 @@ test("GES-05 the journal, the account, the tab and the days are sent and stay in
   await main(page).getByRole("combobox", { name: "Journal" }).selectOption({ label: "Banque" });
   await expect(page).toHaveURL(/journal=bank/);
   await expect
-    .poll(() => reads.at(-1))
+    .poll(() => books(reads).at(-1))
     .toBe("/v1/accounting-journal?from=2026-10-01&to=2026-10-31&journal=bank");
   await tab(page, "Grand livre").click();
   await expect(page).toHaveURL(/onglet=grand-livre/);
@@ -263,11 +298,11 @@ test("GES-05 the journal, the account, the tab and the days are sent and stay in
     .getByLabel("Compte", { exact: true })
     .selectOption({ label: "[COMPTE] · Caisse" });
   await expect
-    .poll(() => reads.at(-1))
+    .poll(() => books(reads).at(-1))
     .toBe("/v1/accounting-ledger?from=2026-10-01&to=2026-10-31&account=cashDesk");
   await days(page).getByLabel("Du", { exact: true }).fill("2026-10-15");
   await expect
-    .poll(() => reads.at(-1))
+    .poll(() => books(reads).at(-1))
     .toBe("/v1/accounting-ledger?from=2026-10-15&to=2026-10-31&account=cashDesk");
   await page.reload();
   await expect(tab(page, "Grand livre")).toHaveAttribute("aria-selected", "true");
@@ -304,7 +339,7 @@ test("GES-05 Load more sends the cursor, adds the entries and keeps the totals",
   await expect(entries(page)).toHaveCount(3);
   await main(page).getByRole("button", { name: "Afficher plus" }).click();
   await expect(entries(page)).toHaveCount(3 + OLDER.length);
-  expect(reads.at(-1)).toContain("cursor=page2");
+  expect(books(reads).at(-1)).toContain("cursor=page2");
   for (const text of [
     "Avoir AV-2026-0000001 sur FAC-2026-0000012 · Maison Rim",
     "Annulation du règlement VIR-12 de FAC-2026-0000012 · Maison Rim",
@@ -368,12 +403,12 @@ test("GES-05 a period refused here is never sent, and a 400 of the API is said",
   const to = days(page).getByLabel("Au", { exact: true });
   await expect(to).toHaveAccessibleDescription("La période ne peut pas dépasser 366 jours.");
   await expect(main(page).getByRole("table")).toHaveCount(0);
-  expect(reads).toEqual([]);
+  expect(books(reads)).toEqual([]);
   await page.goto("/fr/comptabilite?du=2026-02-02&au=2026-02-01");
   await expect(to).toHaveAccessibleDescription(
     "La date de fin doit être égale ou postérieure à la date de début.",
   );
-  expect(reads).toEqual([]);
+  expect(books(reads)).toEqual([]);
   await page.goto("/fr/comptabilite");
   await expect(main(page).getByRole("alert")).toHaveText(
     "La demande a été refusée. Vérifiez la période.",
@@ -427,6 +462,322 @@ for (const [view, query] of [
           path: `${shots}/${view}${phone}-${locale.code}.png`,
           fullPage: true,
         });
+        expect(fake.unexpected).toEqual([]);
+        await context.close();
+      });
+    }
+  }
+}
+
+// ---- XA10: the trial balance and the month closing --------------------------------------------------------------------------------------
+
+const NOW = new Date("2026-11-18T09:00:00Z");
+const closeCard = (page: Page) => page.getByRole("region", { name: "Avant la clôture" });
+const closedList = (page: Page) => page.getByRole("region", { name: "Derniers mois clôturés" });
+const closeButton = (page: Page) =>
+  closeCard(page).getByRole("button", { name: "Clôturer le mois" });
+const dialog = (page: Page) => page.getByRole("dialog");
+
+async function open(page: Page, role: Role, api: Books = {}, path = "/fr/comptabilite") {
+  await page.clock.setFixedTime(NOW);
+  const signed = await signIn(page, role, undefined, api);
+  await page.goto(path);
+  return signed;
+}
+
+test("GES-05 the balance shows every account, the totals of each side and a link to its ledger", async ({
+  page,
+}) => {
+  const { reads } = await open(page, "operations");
+  await tab(page, "Balance").click();
+  await expect(page).toHaveURL(/onglet=balance/);
+  const rows = table(page, "Balance des comptes").locator("tbody").first().locator("tr");
+  await expect(rows).toHaveCount(10);
+  expect(books(reads).at(-1)).toBe("/v1/accounting-balance?from=2026-11-01&to=2026-11-18");
+  await expect(rows.first()).toContainText(/411.*Clients.*12\s450,000.*13\s688,000/);
+  await expect(rows.nth(5)).toContainText("[COMPTE]");
+  const totals = table(page, "Balance des comptes").locator("tbody").last();
+  await expect(totals).toContainText("Total");
+  await expect(totals).toContainText(/3\s849,000/);
+  await rows.first().getByRole("link", { name: "Clients" }).click();
+  await expect(page).toHaveURL(/onglet=grand-livre/);
+  await expect(tab(page, "Grand livre")).toHaveAttribute("aria-selected", "true");
+});
+
+test("GES-05 T: the accountant closes October, the page is read again and says so", async ({
+  page,
+}) => {
+  let closed = false;
+  const { reads, steps } = await open(page, "accountant", {
+    months: () => ({
+      status: 200,
+      body: closed
+        ? {
+            closed_through: "2026-10-31",
+            next: { month: "2026-11", ended: false, checks: CLEAN },
+            closings: [closing("2026-10"), ...MONTHS.closings],
+          }
+        : MONTHS,
+    }),
+    step: () => {
+      closed = true;
+      return { status: 200, body: closing("2026-10") };
+    },
+  });
+  await expect(main(page)).toContainText("Octobre 2026, en cours de clôture");
+  await expect(closeCard(page)).toContainText("2 factures ou avoirs attendent TTN");
+  await expect(closeCard(page)).toContainText("Toutes les caisses sont comptées");
+  await expect(closeButton(page)).toBeDisabled();
+  await expect(closeButton(page)).toHaveAccessibleDescription(
+    "Cochez « Banque pointée » pour clôturer.",
+  );
+  await closeCard(page).getByRole("checkbox", { name: "Banque pointée" }).check();
+  await closeButton(page).click();
+  await expect(dialog(page)).toContainText("Seule la Direction peut le rouvrir.");
+  const before = books(reads).length;
+  await dialog(page).getByRole("button", { name: "Clôturer le mois" }).click();
+  await expect(main(page).getByRole("status").filter({ hasText: "est clôturé" })).toHaveText(
+    "Octobre 2026 est clôturé.",
+  );
+  expect(steps).toEqual([
+    { path: "/v1/accounting-months/2026-10/close", body: { bank_checked: true } },
+  ]);
+  await expect.poll(() => books(reads).length).toBe(before + 1);
+  await expect(main(page)).toContainText("Novembre 2026, mois en cours");
+  await expect(closeButton(page)).toBeDisabled();
+  await expect(closeButton(page)).toHaveAccessibleDescription(/à partir du 1 décembre 2026/);
+  await expect(closedList(page)).toContainText("Octobre 2026");
+});
+
+test("GES-05 open cash is shown, linked to the cash desks and must be accepted", async ({
+  page,
+}) => {
+  const { steps } = await open(page, "accountant", {
+    months: () => ({
+      status: 200,
+      body: {
+        ...MONTHS,
+        next: {
+          month: "2026-10",
+          ended: true,
+          checks: { open_cash_sessions: 3, undecided_counts: 1, ttn_pending: 0 },
+        },
+      },
+    }),
+    step: () => ({ status: 200, body: closing("2026-10") }),
+  });
+  await expect(closeCard(page)).toContainText("3 caisses pas encore comptées");
+  await expect(closeCard(page)).toContainText("1 comptage à régler");
+  await closeCard(page).getByRole("checkbox", { name: "Banque pointée" }).check();
+  await expect(closeButton(page)).toBeDisabled();
+  await closeCard(page)
+    .getByRole("checkbox", { name: /espèces non comptées/ })
+    .check();
+  await closeButton(page).click();
+  await dialog(page).getByRole("button", { name: "Clôturer le mois" }).click();
+  await expect.poll(() => steps.length).toBe(1);
+  expect(steps[0]!.body).toEqual({ bank_checked: true, open_cash_accepted: true });
+});
+
+for (const [status, code, reason, text] of [
+  [422, "RULE_REFUSED", "running", "Le mois n'est pas fini : il ne peut pas encore être clôturé."],
+  [422, "RULE_REFUSED", "notNext", "Ce mois n'est pas le prochain à clôturer."],
+  [422, "RULE_REFUSED", "openCash", "Des caisses ne sont pas encore comptées."],
+  [409, "STATE_CONFLICT", "busy", "Redemandez dans un instant."],
+  [403, "ACCESS_DENIED", "", "Votre rôle n'a pas le droit d'effectuer cette action."],
+  [400, "VALIDATION_FAILED", "invalid", "La demande a été refusée."],
+  [0, "", "", "Le service ne répond pas. Réessayez."],
+] as const) {
+  test(`GES-05 closing refused: ${reason || status || "network"}`, async ({ page }) => {
+    const { reads } = await open(page, "accountant", {
+      step: () =>
+        status === 0
+          ? "abort"
+          : {
+              status,
+              body: {
+                error: {
+                  code,
+                  message: "SERVER TEXT",
+                  fields: [{ name: "month", reason }],
+                  trace_id: "tr-e2e",
+                },
+              },
+            },
+    });
+    await closeCard(page).getByRole("checkbox", { name: "Banque pointée" }).check();
+    await closeButton(page).click();
+    await dialog(page).getByRole("button", { name: "Clôturer le mois" }).click();
+    await expect(dialog(page).getByRole("alert")).toContainText(text);
+    await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+    const months = () => reads.filter((r) => r === "/v1/accounting-months").length;
+    const before = months();
+    await dialog(page).getByRole("button", { name: "Annuler" }).click();
+    // A refusal that shows the page is out of date reads it again.
+    const stale = ["running", "notNext", "openCash", "invalid"].includes(reason);
+    await expect.poll(months).toBe(before + (stale ? 1 : 0));
+  });
+}
+
+test("GES-05 management reopens the newest closed month, with a reason", async ({ page }) => {
+  const { steps } = await open(page, "management", {
+    months: () => ({ status: 200, body: REOPENED_MONTHS }),
+    step: () => ({ status: 200, body: closing("2026-09") }),
+  });
+  await expect(closedList(page)).toContainText("Rouvert par Leila M.");
+  await expect(closedList(page)).toContainText("Motif : Avoir oublié");
+  await expect(closeButton(page)).toHaveCount(0);
+  await expect(closeCard(page).getByRole("checkbox")).toHaveCount(0);
+  const reopen = closedList(page).getByRole("button", { name: "Rouvrir" });
+  await expect(reopen).toHaveCount(1);
+  await expect(
+    closedList(page)
+      .locator("li")
+      .filter({ has: page.getByRole("button", { name: "Rouvrir" }) }),
+  ).toContainText("Septembre 2026");
+  await reopen.click();
+  await dialog(page).getByRole("button", { name: "Rouvrir" }).click();
+  const reason = dialog(page).getByLabel("Motif");
+  await expect(reason).toHaveAccessibleDescription("Le motif est obligatoire.");
+  await expect(reason).toHaveAttribute("maxlength", "500");
+  expect(steps).toEqual([]);
+  await reason.fill("  Facture à corriger  ");
+  await dialog(page).getByRole("button", { name: "Rouvrir" }).click();
+  await expect(main(page)).toContainText("Septembre 2026 est rouvert.");
+  expect(steps).toEqual([
+    { path: "/v1/accounting-months/2026-09/reopen", body: { reason: "Facture à corriger" } },
+  ]);
+});
+
+for (const [reason, text] of [
+  ["notClosed", "Ce mois n'est pas clôturé."],
+  ["notLast", "seul le dernier peut être rouvert"],
+  ["busy", "Redemandez dans un instant."],
+] as const) {
+  test(`GES-05 reopening refused: ${reason}`, async ({ page }) => {
+    await open(page, "management", {
+      step: () => ({
+        status: 409,
+        body: {
+          error: {
+            code: "STATE_CONFLICT",
+            message: "SERVER TEXT",
+            fields: [{ name: "month", reason }],
+            trace_id: "tr-e2e",
+          },
+        },
+      }),
+    });
+    await closedList(page).getByRole("button", { name: "Rouvrir" }).click();
+    await dialog(page).getByLabel("Motif").fill("Correction");
+    await dialog(page).getByRole("button", { name: "Rouvrir" }).click();
+    await expect(dialog(page).getByRole("alert")).toContainText(text);
+  });
+}
+
+for (const role of ["operations", "admin"] as const) {
+  test(`DR02 GES-05: ${role} sees the checklist, with no box and no button`, async ({ page }) => {
+    await open(page, role);
+    await expect(closeCard(page)).toContainText("2 factures ou avoirs attendent TTN");
+    await expect(closeCard(page)).not.toContainText("Banque pointée");
+    await expect(closeCard(page).getByRole("button")).toHaveCount(0);
+    await expect(closedList(page)).toContainText("Septembre 2026");
+    await expect(main(page).getByRole("button", { name: "Rouvrir" })).toHaveCount(0);
+  });
+}
+
+test("GES-05 a period inside closed months is badged; six closings, then all; nothing to close", async ({
+  page,
+}) => {
+  const closings = ["09", "08", "07", "06", "05", "04", "03"].map((m) => closing(`2026-${m}`));
+  let next = true;
+  await open(
+    page,
+    "accountant",
+    {
+      months: () => ({
+        status: 200,
+        body: { ...MONTHS, closings, next: next ? MONTHS.next : null },
+      }),
+    },
+    "/fr/comptabilite?du=2026-09-01&au=2026-09-30",
+  );
+  const badge = main(page).getByText("Clôturé", { exact: true });
+  // The badge of the period, then one for each of the six months shown.
+  await expect(badge).toHaveCount(7);
+  await closedList(page)
+    .getByRole("button", { name: /Tout afficher/ })
+    .click();
+  await expect(closedList(page).locator("li")).toHaveCount(7);
+  await days(page).getByLabel("Au", { exact: true }).fill("2026-10-01");
+  await expect(badge).toHaveCount(7);
+  next = false;
+  await page.reload();
+  await expect(closeCard(page)).toContainText("Aucun mois à clôturer");
+});
+
+test("GES-05 the months that cannot be read say so and are asked again", async ({ page }) => {
+  let fail = true;
+  await open(page, "accountant", {
+    months: () =>
+      fail ? (apiError(500, "X") as { status: number }) : { status: 200, body: MONTHS },
+  });
+  await expect(closeCard(page).getByRole("alert")).toContainText(
+    "Impossible de charger la clôture.",
+  );
+  fail = false;
+  await closeCard(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(closeCard(page)).toContainText("Octobre 2026");
+});
+
+const OPEN_CASH = {
+  ...MONTHS,
+  next: {
+    month: "2026-10",
+    ended: true,
+    checks: { open_cash_sessions: 3, undecided_counts: 2, ttn_pending: 2 },
+  },
+};
+const SHOTS = process.env.SHOTS_DIR ?? "test-results/shots";
+
+for (const [name, role, months, locales, widths] of [
+  ["balance", "accountant", MONTHS, ["fr", "ar", "en"], [1440, 360]],
+  ["open-cash", "accountant", OPEN_CASH, ["fr"], [1440, 360]],
+  ["management", "management", REOPENED_MONTHS, ["fr", "ar"], [1440, 360]],
+] as const) {
+  for (const locale of LOCALES.filter((l) => (locales as readonly string[]).includes(l.code))) {
+    for (const viewport of VIEWPORTS.filter((v) =>
+      (widths as readonly number[]).includes(v.width),
+    )) {
+      test(`GES-05 A24 ${name} in ${locale.code} at ${viewport.width}px: closing, no horizontal scroll, axe`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const context = await browser.newContext({ baseURL, viewport, deviceScaleFactor: 2 });
+        const page = await context.newPage();
+        const path = `/${locale.code}/comptabilite${name === "balance" ? "?onglet=balance" : ""}`;
+        const { fake } = await open(
+          page,
+          role,
+          { months: () => ({ status: 200, body: months }) },
+          path,
+        );
+        await expect(page.locator("main table")).toBeVisible();
+        await expect(page.locator("#closing-title")).toBeVisible();
+        await expect(page.locator("#closed-months-title")).toBeVisible();
+        await checkPage(page, locale);
+        const phone = viewport.width < 600 ? "-phone" : "";
+        await page.screenshot({
+          path: `${SHOTS}/${name}${phone}-${locale.code}.png`,
+          fullPage: true,
+        });
+        if (role === "accountant" && name === "balance") {
+          await page.getByRole("checkbox").check();
+          await page.locator("section[aria-labelledby=closing-title]").getByRole("button").click();
+          await expect(dialog(page)).toBeVisible();
+          await checkPage(page, locale);
+          await page.screenshot({ path: `${SHOTS}/dialog${phone}-${locale.code}.png` });
+        }
         expect(fake.unexpected).toEqual([]);
         await context.close();
       });

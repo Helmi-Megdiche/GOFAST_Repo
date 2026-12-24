@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { codPayoutErrorOf } from "./cod-payouts.repo.ts";
 import { CodPayoutsService, type CodPayoutsPort } from "./cod-payouts.service.ts";
 
 // MER4 RV-22: what the input alone decides is answered by the service, before the port (the database) is called.
@@ -33,5 +34,18 @@ describe("FIN-08 createCodPayout", () => {
     const { svc, calls } = setup();
     await svc.create(accountant, { company_id: "c1", payout_on: "2026-12-22" });
     expect(calls).toEqual(["create"]);
+  });
+});
+
+describe("GES-05 what a closed month refuses of a COD payout", () => {
+  it("GES-05 422 on transferred_on for a transfer, 409 on payout_on for a payout with a deduction", () => {
+    expect(codPayoutErrorOf({ code: "22023", hint: "monthClosed" })).toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "transferred_on", reason: "monthClosed" }],
+    });
+    expect(codPayoutErrorOf({ code: "55000", hint: "monthClosed" })).toMatchObject({
+      code: "STATE_CONFLICT",
+      fields: [{ name: "payout_on", reason: "monthClosed" }],
+    });
   });
 });

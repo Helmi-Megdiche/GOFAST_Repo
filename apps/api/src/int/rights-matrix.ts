@@ -118,6 +118,9 @@ export const ROWS: Row[] = [
       read("getInvoiceTotals"),
       read("getAccountingJournal"),
       read("getAccountingLedger"),
+      // XA10: the trial balance and the months are the same figures.
+      read("getAccountingBalance"),
+      read("listAccountingMonths"),
     ],
   },
   {
@@ -349,6 +352,8 @@ export const ROWS: Row[] = [
       write("createRefund"),
       // INV6 (FIN-09): the accountant export holds payments and refunds, so it is the accountant's alone.
       read("exportAccounting"),
+      // XA10 (GES-05): the accountant closes a month (PROVISIONAL, A24).
+      write("closeAccountingMonth"),
       // INV7 (ESP-05): the receipt lists the payments of an invoice, so on the staff side it is the accountant's alone too.
       read("getInvoiceReceipt"),
       // INV5 (FIN-05): the proof of a payment, attached and read by the accountant only.
@@ -646,6 +651,8 @@ export const NO_ROW: Record<string, string> = {
     'R706: management only, narrower than any DR row (DR02, DR25 and DR27 let others in); `weekly-control.int.test.ts` "DR02 R706" calls it as every role',
   checkWeeklyControl:
     'R706: management only, narrower than any DR row; `weekly-control.int.test.ts` "DR02 R706" calls it as every role and checks nothing is written',
+  reopenAccountingMonth:
+    'XA10: management only, narrower than any DR row (PROVISIONAL); `accounting-months.int.test.ts` "DR02 GES-05" calls it as every role and checks nothing is written',
   getHealth: "health probe, public, no data",
   createSession: "sign-in of a customer (R101); the rights of sessions are in auth.int.test.ts",
   createGoogleSession:

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKOFFICE_ROLES } from "@fastgo/domain";
 import {
+  balanceQuery,
   booksSearch,
   canReadBooks,
   journalQuery,
@@ -49,7 +50,7 @@ describe("GES-05 the address of screen A24", () => {
   });
 
   it("GES-05 ignores an unknown tab, journal or account", () => {
-    expect(parse("onglet=balance&journal=x&compte=y")).toEqual(parse(""));
+    expect(parse("onglet=bilan&journal=x&compte=y")).toEqual(parse(""));
   });
 });
 
@@ -86,5 +87,14 @@ describe("DR02 GES-05 who reads the books", () => {
     expect(BACKOFFICE_ROLES.filter(canReadBooks).sort()).toEqual(
       ["accountant", "admin", "management", "operations"].sort(),
     );
+  });
+});
+
+describe("GES-05 the trial balance tab", () => {
+  it("GES-05 is in the address and sends the period only", () => {
+    const filters = parse("onglet=balance&du=2026-10-01&au=2026-10-31");
+    expect(filters.tab).toBe("balance");
+    expect(booksSearch(filters, TODAY)).toBe("onglet=balance&du=2026-10-01&au=2026-10-31");
+    expect(balanceQuery(filters)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
   });
 });

@@ -19,7 +19,7 @@ RefundCreateRequest:
     refunded_on:
       type: string
       format: date
-      description: The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`).
+      description: The day the money was paid back, a date in Africa/Tunis. Never after today (422 `futureDate`), nor in a closed accounting month (`monthClosed`).
 Refund:
   type: object
   required:

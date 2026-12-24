@@ -101,6 +101,13 @@ describe("INV3 R608: what the definers raise, as the API's errors", () => {
     expect(paymentErrorOf(pgError("22023"), "reason")).toBeUndefined();
   });
 
+  it("GES-05 a day in a closed month is 422 on paid_on", () => {
+    expect(paymentErrorOf(pgError("22023", "monthClosed"), "reference")).toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "paid_on", reason: "monthClosed" }],
+    });
+  });
+
   it("maps the hints of 22023 to the contract's 422 and 400, 40001 to 409, 42501 to 403", () => {
     const of = (code: string, hint?: string) =>
       paymentErrorOf(pgError(code, hint), "reference") as ApiError;
