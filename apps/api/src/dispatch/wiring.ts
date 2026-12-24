@@ -8,6 +8,8 @@ import { DispatchController } from "./dispatch.controller.ts";
 import { DispatchRepo } from "./dispatch.repo.ts";
 import { DispatchService } from "./dispatch.service.ts";
 import { DriverProfileService } from "./driver-profile.ts";
+import { RecurringRoundsController } from "./recurring-rounds.controller.ts";
+import { RecurringRoundsService } from "./recurring-rounds.ts";
 import { RoundsController } from "./rounds.controller.ts";
 import { RoundsService } from "./rounds.ts";
 
@@ -31,11 +33,15 @@ export function dispatchOptions(deps: {
     now: deps.now,
   });
   return {
-    controllers: [DispatchController, RoundsController],
+    controllers: [DispatchController, RoundsController, RecurringRoundsController],
     providers: [
       { provide: DispatchService, useValue: service },
       { provide: DispatchReads, useValue: new DispatchReads(deps.db, deps.now) },
       { provide: RoundsService, useValue: new RoundsService({ db: deps.db, keys, now: deps.now }) },
+      {
+        provide: RecurringRoundsService,
+        useValue: new RecurringRoundsService({ db: deps.db, now: deps.now }),
+      },
       { provide: DriverProfileService, useValue: new DriverProfileService(deps.db, deps.now) },
     ],
   };

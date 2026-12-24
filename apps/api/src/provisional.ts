@@ -208,6 +208,8 @@ export const PROVISIONAL = {
   noDriverAlertMinutes: 10,
   /** BO-15 (A07), PROVISIONAL (cahier silent): how many days ahead a round may be planned. The 50 stops of a round are the contract's. */
   roundDaysAhead: 30,
+  /** GES-09: the pickups listed per due recurring round, the most stops the contract lets a round have. */
+  roundStops: 50,
   /**
    * FIN-07 (XA1), PROVISIONAL (team choice, cahier silent): the reminders of an unpaid invoice leave only between these hours in Tunis,
    * from the first one (included) to the second (excluded).
