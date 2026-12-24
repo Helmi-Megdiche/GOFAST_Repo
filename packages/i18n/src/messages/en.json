@@ -4028,7 +4028,6 @@
     },
     "accounting": {
       "title": "Accounting",
-      "journalLater": "The accounting journal will come later.",
       "export": {
         "title": "Export for the chartered accountant",
         "from": "From",
@@ -4046,7 +4045,75 @@
           "tooLong": "The period cannot be longer than {max} days."
         },
         "error": "The export failed. Try again."
-      }
+      },
+      "tabsLabel": "Accounting views",
+      "tabs": {
+        "journal": "Journal",
+        "ledger": "General ledger"
+      },
+      "period": "Period",
+      "journalLabel": "Journal",
+      "allJournals": "All journals",
+      "journals": {
+        "sales": "Sales",
+        "bank": "Bank",
+        "cash": "Cash desk",
+        "misc": "Miscellaneous"
+      },
+      "accountLabel": "Account",
+      "accountOption": "{code} · {name}",
+      "accounts": {
+        "customers": "Customers",
+        "bank": "Bank",
+        "revenue": "Delivery services",
+        "vat": "VAT collected",
+        "stamp": "Stamp duty",
+        "cashDesk": "Cash desk",
+        "driverCash": "Cash held by drivers",
+        "cashToAllocate": "Cash to allocate",
+        "merchantCod": "COD owed to merchants",
+        "cashGap": "Cash differences"
+      },
+      "columns": {
+        "date": "Date",
+        "journal": "Journal",
+        "account": "Account",
+        "label": "Description",
+        "debit": "Debit",
+        "credit": "Credit",
+        "balance": "Balance"
+      },
+      "journalCaption": "Entries of the period",
+      "ledgerCaption": "Account movements",
+      "totals": {
+        "label": "Totals of the period",
+        "debit": "Total debit",
+        "credit": "Total credit"
+      },
+      "opening": "Opening balance",
+      "closing": "Closing balance",
+      "balance": {
+        "debit": "<amount></amount> <side>Debit</side>",
+        "credit": "<amount></amount> <side>Credit</side>"
+      },
+      "source": {
+        "invoice": "Invoice{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "creditNote": "Credit note{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { on <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "payment": "Payment{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { of <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "paymentCancel": "Cancellation of payment{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { of <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "refund": "Refund{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { of credit note <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "freightCollected": "Cash received by the driver{hasReference, select, yes {, order <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codCollected": "COD received{hasReference, select, yes {, order <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "cashCount": "Cash count{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codPayout": "COD payout{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}"
+      },
+      "note": "Chart of accounts to be confirmed with the chartered accountant. [COMPTE]: the account number is not set yet.",
+      "loading": "Loading the entries…",
+      "emptyJournal": "No entry in this period.",
+      "emptyLedger": "No movement on this account in this period.",
+      "error": "The entries could not be loaded.",
+      "rejected": "The request was refused. Check the period.",
+      "retry": "Try again"
     },
     "list": {
       "shown": "{count, plural, one {<n>#</n> item shown} other {<n>#</n> items shown}}",

@@ -335,6 +335,32 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
+| `backoffice.accounting.accountLabel` | الحساب | Compte | [ ] |
+| `backoffice.accounting.accountOption` | {code} · {name} | {code} · {name} | [ ] |
+| `backoffice.accounting.accounts.bank` | البنك | Banque | [ ] |
+| `backoffice.accounting.accounts.cashDesk` | الصندوق | Caisse | [ ] |
+| `backoffice.accounting.accounts.cashGap` | فوارق الصندوق | Écarts de caisse | [ ] |
+| `backoffice.accounting.accounts.cashToAllocate` | نقد ينتظر التخصيص | Espèces à imputer | [ ] |
+| `backoffice.accounting.accounts.customers` | العملاء | Clients | [ ] |
+| `backoffice.accounting.accounts.driverCash` | نقد لدى السائقين | Espèces chez les livreurs | [ ] |
+| `backoffice.accounting.accounts.merchantCod` | مبالغ الدفع عند الاستلام المستحقة للتجار | COD dû aux commerçants | [ ] |
+| `backoffice.accounting.accounts.revenue` | خدمات التوصيل | Prestations de livraison | [ ] |
+| `backoffice.accounting.accounts.stamp` | الطابع الجبائي | Timbre fiscal | [ ] |
+| `backoffice.accounting.accounts.vat` | الأداء على القيمة المضافة المحصّل | TVA collectée | [ ] |
+| `backoffice.accounting.allJournals` | كل اليوميات | Tous les journaux | [ ] |
+| `backoffice.accounting.balance.credit` | <amount></amount> <side>دائن</side> | <amount></amount> <side>Créditeur</side> | [ ] |
+| `backoffice.accounting.balance.debit` | <amount></amount> <side>مدين</side> | <amount></amount> <side>Débiteur</side> | [ ] |
+| `backoffice.accounting.closing` | الرصيد الختامي | Solde de clôture | [ ] |
+| `backoffice.accounting.columns.account` | الحساب | Compte | [ ] |
+| `backoffice.accounting.columns.balance` | الرصيد | Solde | [ ] |
+| `backoffice.accounting.columns.credit` | دائن | Crédit | [ ] |
+| `backoffice.accounting.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.accounting.columns.debit` | مدين | Débit | [ ] |
+| `backoffice.accounting.columns.journal` | اليومية | Journal | [ ] |
+| `backoffice.accounting.columns.label` | البيان | Libellé | [ ] |
+| `backoffice.accounting.emptyJournal` | لا توجد قيود في هذه الفترة. | Aucune écriture sur cette période. | [ ] |
+| `backoffice.accounting.emptyLedger` | لا توجد حركات على هذا الحساب في هذه الفترة. | Aucun mouvement sur ce compte pour cette période. | [ ] |
+| `backoffice.accounting.error` | تعذّر تحميل القيود. | Impossible de charger les écritures. | [ ] |
 | `backoffice.accounting.export.error` | تعذّر التصدير. أعد المحاولة. | L'export a échoué. Réessayez. | [ ] |
 | `backoffice.accounting.export.errors.badDate` | اختر تاريخين صحيحين. | Choisissez deux dates valides. | [ ] |
 | `backoffice.accounting.export.errors.order` | يجب أن يكون تاريخ النهاية مساويًا لتاريخ البداية أو بعده. | La date de fin doit être égale ou postérieure à la date de début. | [ ] |
@@ -347,8 +373,35 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.export.kindsLabel` | ملفات CSV للتنزيل | Fichiers CSV à télécharger | [ ] |
 | `backoffice.accounting.export.title` | تصدير للخبير المحاسب | Export expert-comptable | [ ] |
 | `backoffice.accounting.export.to` | إلى | Au | [ ] |
-| `backoffice.accounting.journalLater` | ستتوفر دفاتر المحاسبة لاحقًا. | Le journal comptable viendra plus tard. | [ ] |
+| `backoffice.accounting.journalCaption` | قيود الفترة | Écritures de la période | [ ] |
+| `backoffice.accounting.journalLabel` | اليومية | Journal | [ ] |
+| `backoffice.accounting.journals.bank` | البنك | Banque | [ ] |
+| `backoffice.accounting.journals.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.accounting.journals.misc` | عمليات متنوعة | Opérations diverses | [ ] |
+| `backoffice.accounting.journals.sales` | المبيعات | Ventes | [ ] |
+| `backoffice.accounting.ledgerCaption` | حركات الحساب | Mouvements du compte | [ ] |
+| `backoffice.accounting.loading` | جارٍ تحميل القيود… | Chargement des écritures… | [ ] |
+| `backoffice.accounting.note` | دليل الحسابات ينتظر مصادقة الخبير المحاسب. [COMPTE]: رقم الحساب لم يُحدَّد بعد. | Plan comptable à valider avec l'expert-comptable. [COMPTE] : le numéro du compte n'est pas encore fixé. | [ ] |
+| `backoffice.accounting.opening` | الرصيد الافتتاحي | Solde d'ouverture | [ ] |
+| `backoffice.accounting.period` | الفترة | Période | [ ] |
+| `backoffice.accounting.rejected` | رُفض الطلب. تحقّق من الفترة. | La demande a été refusée. Vérifiez la période. | [ ] |
+| `backoffice.accounting.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.accounting.source.cashCount` | جرد الصندوق{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Comptage de caisse{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.codCollected` | استلام مبلغ الدفع عند الاستلام{hasReference, select, yes {، الطلب <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | COD reçu{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.codPayout` | تحويل مبالغ الدفع عند الاستلام{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Reversement COD{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.creditNote` | إشعار دائن{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { على الفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Avoir{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { sur <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.freightCollected` | نقد استلمه السائق{hasReference, select, yes {، الطلب <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Espèces reçues par le livreur{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.invoice` | فاتورة{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Facture{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.payment` | تسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.paymentCancel` | إلغاء التسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Annulation du règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.source.refund` | استرداد{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { لإشعار الدائن <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Remboursement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de l'avoir <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.tabs.journal` | دفتر اليومية | Journal | [ ] |
+| `backoffice.accounting.tabs.ledger` | دفتر الأستاذ | Grand livre | [ ] |
+| `backoffice.accounting.tabsLabel` | عروض المحاسبة | Vues comptables | [ ] |
 | `backoffice.accounting.title` | المحاسبة | Comptabilité | [ ] |
+| `backoffice.accounting.totals.credit` | مجموع الدائن | Total crédit | [ ] |
+| `backoffice.accounting.totals.debit` | مجموع المدين | Total débit | [ ] |
+| `backoffice.accounting.totals.label` | مجاميع الفترة | Totaux de la période | [ ] |
 | `backoffice.alerts.allKinds` | كل الأنواع | Tous les types | [ ] |
 | `backoffice.alerts.done.handled` | تم تحديد التنبيه كمعالج. | Alerte marquée comme traitée. | [ ] |
 | `backoffice.alerts.done.reopened` | تمت إعادة فتح التنبيه. | Alerte rouverte. | [ ] |

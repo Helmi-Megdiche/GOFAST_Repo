@@ -4028,7 +4028,6 @@
     },
     "accounting": {
       "title": "المحاسبة",
-      "journalLater": "ستتوفر دفاتر المحاسبة لاحقًا.",
       "export": {
         "title": "تصدير للخبير المحاسب",
         "from": "من",
@@ -4046,7 +4045,75 @@
           "tooLong": "لا يمكن أن تتجاوز الفترة {max} يومًا."
         },
         "error": "تعذّر التصدير. أعد المحاولة."
-      }
+      },
+      "tabsLabel": "عروض المحاسبة",
+      "tabs": {
+        "journal": "دفتر اليومية",
+        "ledger": "دفتر الأستاذ"
+      },
+      "period": "الفترة",
+      "journalLabel": "اليومية",
+      "allJournals": "كل اليوميات",
+      "journals": {
+        "sales": "المبيعات",
+        "bank": "البنك",
+        "cash": "الصندوق",
+        "misc": "عمليات متنوعة"
+      },
+      "accountLabel": "الحساب",
+      "accountOption": "{code} · {name}",
+      "accounts": {
+        "customers": "العملاء",
+        "bank": "البنك",
+        "revenue": "خدمات التوصيل",
+        "vat": "الأداء على القيمة المضافة المحصّل",
+        "stamp": "الطابع الجبائي",
+        "cashDesk": "الصندوق",
+        "driverCash": "نقد لدى السائقين",
+        "cashToAllocate": "نقد ينتظر التخصيص",
+        "merchantCod": "مبالغ الدفع عند الاستلام المستحقة للتجار",
+        "cashGap": "فوارق الصندوق"
+      },
+      "columns": {
+        "date": "التاريخ",
+        "journal": "اليومية",
+        "account": "الحساب",
+        "label": "البيان",
+        "debit": "مدين",
+        "credit": "دائن",
+        "balance": "الرصيد"
+      },
+      "journalCaption": "قيود الفترة",
+      "ledgerCaption": "حركات الحساب",
+      "totals": {
+        "label": "مجاميع الفترة",
+        "debit": "مجموع المدين",
+        "credit": "مجموع الدائن"
+      },
+      "opening": "الرصيد الافتتاحي",
+      "closing": "الرصيد الختامي",
+      "balance": {
+        "debit": "<amount></amount> <side>مدين</side>",
+        "credit": "<amount></amount> <side>دائن</side>"
+      },
+      "source": {
+        "invoice": "فاتورة{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "creditNote": "إشعار دائن{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { على الفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "payment": "تسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "paymentCancel": "إلغاء التسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "refund": "استرداد{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { لإشعار الدائن <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "freightCollected": "نقد استلمه السائق{hasReference, select, yes {، الطلب <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codCollected": "استلام مبلغ الدفع عند الاستلام{hasReference, select, yes {، الطلب <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "cashCount": "جرد الصندوق{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codPayout": "تحويل مبالغ الدفع عند الاستلام{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}"
+      },
+      "note": "دليل الحسابات ينتظر مصادقة الخبير المحاسب. [COMPTE]: رقم الحساب لم يُحدَّد بعد.",
+      "loading": "جارٍ تحميل القيود…",
+      "emptyJournal": "لا توجد قيود في هذه الفترة.",
+      "emptyLedger": "لا توجد حركات على هذا الحساب في هذه الفترة.",
+      "error": "تعذّر تحميل القيود.",
+      "rejected": "رُفض الطلب. تحقّق من الفترة.",
+      "retry": "إعادة المحاولة"
     },
     "list": {
       "shown": "{count, plural, one {عنصر معروض: <n>#</n>} two {عنصران معروضان: <n>#</n>} few {<n>#</n> عناصر معروضة} many {<n>#</n> عنصرًا معروضًا} other {<n>#</n> عنصر معروض}}",

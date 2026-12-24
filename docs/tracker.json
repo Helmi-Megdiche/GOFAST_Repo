@@ -1214,6 +1214,13 @@
    "prs": [522, 525, 526, 529, 532]
   },
   {
+   "id": "XA9",
+   "group": "borest",
+   "title": "Accounting journals and general ledger, worked out from invoices, payments, driver cash and COD payouts",
+   "state": "done",
+   "prs": [534]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",

@@ -112,7 +112,13 @@ export const ROWS: Row[] = [
     id: "DR02",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
     // RA17: the totals above the invoice list are company figures (DR02), not an invoice (DR25).
-    operations: [read("getIndicators"), read("getInvoiceTotals")],
+    // XA9 (GES-05): the journals and the ledger are company figures too.
+    operations: [
+      read("getIndicators"),
+      read("getInvoiceTotals"),
+      read("getAccountingJournal"),
+      read("getAccountingLedger"),
+    ],
   },
   {
     id: "DR03",

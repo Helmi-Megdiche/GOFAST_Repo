@@ -1,0 +1,49 @@
+get:
+  operationId: getAccountingJournal
+  summary: The accounting journals of a period (screen A24)
+  description: >-
+    XA9 (GES-05, DR02). The balanced entries of the period, newest day first, whole entries on every page. Nothing is typed: each entry is worked out
+    from a record the platform already keeps (an invoice, an issued credit note, a payment, its cancel, a refund, cash collected by a driver, a
+    count, a COD payout), on that record's own day in Africa/Tunis. A canceled payment stays, and its cancel is a second entry on the day of
+    the cancel (R608). The one exception is a driver's corrected cash amount: the collection is restated on its own day, and the payment it
+    replaces gives no entry. An invoice of 0 gives no entry. A monthly draft (FIN-02) gives none until it is issued.
+    The figures are for the four roles of DR02. The `reference` of a payment, its cancel and a refund is null for all but the accountant (DR26),
+    and that of a count is null
+    for the admin (DR27).
+    PROVISIONAL (the cahier has one line for GES-05 and the mockup says "Plan comptable à valider avec l'expert-comptable"): the accounts and the
+    posting rules; these four roles see the amount, the invoice and the buyer of each payment; a credit note is taken whole from `revenue` while
+    no VAT is decided (reponses-gofast.md:30); a check is on `bank` the day it
+    is paid; the `cashGap` of a count stays there, whatever was decided on the gap.
+    Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), more than 366 days (`tooLong` on
+    `to`), or a bad `cursor` (`invalid`).
+  tags: [invoices]
+  x-roles: [management, operations, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: journal
+      in: query
+      description: Keeps one journal.
+      schema: { $ref: "../schemas/accounting-ledger.yaml#/AccountingJournalKey" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/accounting-ledger.yaml#/AccountingJournal" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
