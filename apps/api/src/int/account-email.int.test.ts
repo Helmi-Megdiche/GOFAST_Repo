@@ -296,7 +296,12 @@ describe("ESP-01 R101: adding and changing the e-mail with a code", () => {
       expect(keys).not.toEqual([]);
       await redis.del(...keys);
     };
-    for (let i = 0; i < 10; i += 1) expect((await ask(who, nextEmail())).statusCode).toBe(202);
+    const first = nextEmail();
+    expect((await ask(who, first)).statusCode).toBe(202);
+    // refused: too early for the same address. It does not count in the day.
+    for (let i = 0; i < 9; i += 1) expect((await ask(who, first)).statusCode).toBe(429);
+    await quarter();
+    for (let i = 0; i < 9; i += 1) expect((await ask(who, nextEmail())).statusCode).toBe(202);
     await quarter();
     for (let i = 0; i < 5; i += 1) expect((await ask(who, nextEmail())).statusCode).toBe(202);
     const refused = await ask(who, nextEmail());

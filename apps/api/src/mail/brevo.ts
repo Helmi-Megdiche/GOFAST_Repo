@@ -6,6 +6,8 @@ import { type Email, EmailSender } from "./sender.ts";
 const SEND_URL = "https://api.brevo.com/v3/smtp/email";
 /** Brevo forgets an idempotency key after 15 minutes. */
 const KEY_MS = 15 * 60_000;
+/** Longer than the 10 s fetch gives a connection: a server that cannot reach Brevo must read as "never connected", not as "may have left". */
+export const SEND_TIMEOUT_MS = 15_000;
 /** The request never reached Brevo. */
 const NEVER_CONNECTED = new Set([
   "ECONNREFUSED",
@@ -66,7 +68,7 @@ export class BrevoEmailSender extends EmailSender {
   constructor(
     private readonly account: { apiKey: string; from: { email: string; name: string } },
     private readonly transport: typeof fetch = fetch,
-    private readonly timeoutMs = 10_000,
+    private readonly timeoutMs = SEND_TIMEOUT_MS,
     private readonly now: () => Date = () => new Date(),
   ) {
     super();

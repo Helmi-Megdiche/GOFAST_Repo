@@ -145,7 +145,7 @@ In Brevo, keep the previews of transactional e-mails off and set a retention rul
 
 To try the settings (it sends one real e-mail and counts under the limit): `docker compose ... exec worker node dist/test-email.js <address> [fr|ar|en]`. It prints `accepted by Brevo`, or why not (`quota`, `refused`, `busy`, `message refused`, `unknown`) with exit code 1. Then look in Brevo's transactional logs: a sender that is not verified can be accepted first and refused there.
 
-The worker counts the e-mails over a rolling 24 hours and stops before the limit, because past it Brevo may accept a message and hold it. The order confirmations and invoice reminders use two thirds of the limit, the staff invitations five sixths, the e-mail codes all of it. A held e-mail waits (no try counted; an e-mail code still expires), the SMS still leave, and Exploitation gets one alert a day and reason in the back-office (limit reached, account refused, or no answer for about 15 minutes). After a failure the worker waits 30 seconds, then longer, up to 15 minutes; an e-mail code never waits more than 30 seconds.
+The worker counts the e-mails over a rolling 24 hours and stops before the limit, because past it Brevo may accept a message and hold it. The order confirmations and invoice reminders use two thirds of the limit, the staff invitations five sixths, the e-mail codes all of it. A held e-mail waits (no try counted; an e-mail code still expires), the SMS still leave, and Exploitation gets one alert a day and reason in the back-office (limit reached, account refused, or six failures in a row). After a failure the worker waits 30 seconds, then longer, up to 15 minutes; an e-mail code never waits more than 30 seconds.
 
 ## Webhooks of the merchants (XA4, PRO-07)
 
