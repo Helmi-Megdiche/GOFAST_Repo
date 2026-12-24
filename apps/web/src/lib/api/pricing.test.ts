@@ -399,12 +399,62 @@ describe("api pricing: quote", () => {
 
   it.each([
     ["a 400", () => json(400, {})],
-    ["a 429", () => json(429, {})],
     ["a 500", () => json(500, {})],
     ["an unknown reason", () => refused({ name: "x", reason: "newReason" })],
     ["a cut", () => Promise.reject(new TypeError("network"))],
   ])("%s is 'unavailable': no amount", async (_name, respond) => {
     const { port } = setup(respond);
     expect(await port.quote(ask, T0)).toEqual({ status: "unavailable" });
+  });
+
+  it("FE-10 a 429 of an ask without a promo code is 'limited'", async () => {
+    const { port } = setup(() => json(429, {}));
+    expect(await port.quote(ask, T0)).toEqual({ status: "limited" });
+    expect(await port.quote({ ...ask, promoCode: "ETE" }, T0)).toEqual({ status: "promoLimited" });
+  });
+});
+
+describe("FE-10 api pricing: the outlines of the map", () => {
+  const item = {
+    id: DEPARTURE,
+    name: "Ariana Ville",
+    name_ar: "أريانة المدينة",
+    name_en: "Ariana Ville",
+    governorate: "Ariana",
+    governorate_ar: "أريانة",
+    governorate_en: "Ariana",
+    outline: null,
+  };
+
+  it("FE-10 reads them once and keeps a good answer", async () => {
+    const { port, calls } = setup(() => json(200, { items: [item] }));
+    const [a, b] = await Promise.all([port.loadOutlines(), port.loadOutlines()]);
+    expect(await port.loadOutlines()).toEqual(a);
+    expect(a).toEqual(b);
+    expect(calls.map((c) => c.path)).toEqual(["/v1/zone-outlines"]);
+    expect(a).toEqual([
+      {
+        id: DEPARTURE,
+        name: "Ariana Ville",
+        nameAr: "أريانة المدينة",
+        nameEn: "Ariana Ville",
+        governorate: "Ariana",
+        governorateAr: "أريانة",
+        governorateEn: "Ariana",
+        outline: null,
+      },
+    ]);
+  });
+
+  it.each([
+    ["a 429", () => json(429, {})],
+    ["a 500", () => json(500, {})],
+    ["a cut", () => Promise.reject(new TypeError("network"))],
+  ])("FE-10 %s is null and is not kept", async (_name, fail) => {
+    let attempt = 0;
+    const { port, calls } = setup(() => (attempt++ === 0 ? fail() : json(200, { items: [item] })));
+    expect(await port.loadOutlines()).toBeNull();
+    expect(await port.loadOutlines()).toHaveLength(1);
+    expect(calls).toHaveLength(2);
   });
 });

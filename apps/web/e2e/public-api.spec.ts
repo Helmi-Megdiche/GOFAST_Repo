@@ -86,7 +86,7 @@ for (const path of ["/en", "/en/services"]) {
 async function openZones(page: Page) {
   const api = await fakeApi(page);
   await page.goto("/fr/zones");
-  const select = page.getByLabel("Délégation");
+  const select = page.getByRole("combobox", { name: "Délégation", exact: true });
   // The options come with the catalog, after hydration.
   await expect(select.getByRole("option", { name: "La Marsa" })).toBeAttached();
   const submit = page.getByRole("button", { name: "Vérifier" });
@@ -150,7 +150,10 @@ test("GH-164 zones: a late answer for another délégation is not shown", async 
       zone_name: "Bab Bhar",
     },
   });
-  await late;
+  await (await late).finished();
+  // Nothing of the old answer before the new one is asked.
+  await page.waitForTimeout(300);
+  await expect(main(page).getByText("Cette adresse est desservie.")).toHaveCount(0);
   await submit.click();
   await expect(main(page).getByText("Nous n'y livrons pas encore.")).toBeVisible();
   await expect(main(page).getByText("Cette adresse est desservie.")).toHaveCount(0);
@@ -171,7 +174,9 @@ test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page
 
   await page.getByRole("button", { name: "Voir le prix" }).click();
   await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-  await expect(page.getByLabel("Délégation")).toHaveValue(ZONES.marsa);
+  await expect(page.getByRole("combobox", { name: "Délégation", exact: true })).toHaveValue(
+    ZONES.marsa,
+  );
   await expect(page.getByRole("textbox", { name: "Adresse de collecte" })).toHaveValue(
     "12 rue des Orangers",
   );

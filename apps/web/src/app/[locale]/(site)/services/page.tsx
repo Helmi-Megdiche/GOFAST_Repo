@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import type { Locale } from "@fastgo/i18n";
 import { Alert, Card, Container, Section } from "@fastgo/ui";
 import { PageHero } from "@/components/page-hero";
+import { PriceSimulator } from "@/components/services/price-simulator";
 import { PriceTables } from "@/components/services/price-tables";
 import { usesApi } from "@/lib/api/domains";
 import { readPublicCatalog } from "@/lib/data/public-catalog";
@@ -19,30 +20,42 @@ async function ApiPriceTables({ locale }: { locale: Locale }) {
   return <PriceTables {...await readPublicCatalog({ locale })} />;
 }
 
-/** Services and prices (FE-02, FE-03). Reference: W02-Services, without the price simulator (FE-10 is L2). */
+/** Services and prices (FE-02, FE-03); on the API, the price simulator (FE-10). Reference: W02-Services. */
 export default async function ServicesPage({ params }: PageParams) {
   const locale = await resolveLocale(params);
   const t = await getTranslations("services");
   const p = await getTranslations("placeholders");
   const c = await getTranslations("common");
+  const forbidden = (
+    <Alert tone="warning">
+      <b>{t("forbiddenLabel")}</b> {p("list")}. {t("forbiddenNote")}
+    </Alert>
+  );
 
   return (
     <>
       <PageHero eyebrow={t("eyebrow")} title={t("title")} />
       <Section compact>
-        <Container className="flex flex-col gap-6">
-          {usesApi("pricing") ? (
-            <Suspense fallback={<Card role="status">{c("loading")}</Card>}>
-              <ApiPriceTables locale={locale} />
-            </Suspense>
-          ) : (
+        {usesApi("pricing") ? (
+          // FE-10: the simulator is first on a phone, and beside the tables from `md`.
+          <Container className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
+            {/* Outside Suspense: a form under it would be replaced while being filled. */}
+            <div className="min-w-0 md:col-start-2 md:row-start-1 md:h-full">
+              <PriceSimulator />
+            </div>
+            <div className="flex min-w-0 flex-col gap-6 md:col-start-1 md:row-start-1">
+              <Suspense fallback={<Card role="status">{c("loading")}</Card>}>
+                <ApiPriceTables locale={locale} />
+              </Suspense>
+              {forbidden}
+            </div>
+          </Container>
+        ) : (
+          <Container className="flex flex-col gap-6">
             <PriceTables {...await readPublicCatalog({ locale })} />
-          )}
-
-          <Alert tone="warning">
-            <b>{t("forbiddenLabel")}</b> {p("list")}. {t("forbiddenNote")}
-          </Alert>
-        </Container>
+            {forbidden}
+          </Container>
+        )}
       </Section>
     </>
   );

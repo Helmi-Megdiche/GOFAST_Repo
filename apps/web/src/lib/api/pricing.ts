@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
+import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk, ZoneOutline } from "../data/ports";
 import { sessionOwner } from "../data/session";
 import type { ApiQuoteInfo, DraftQuote } from "../order/draft";
 import type { createApiClient } from "./client";
@@ -123,6 +123,27 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
   /** Whose prices `pending` and `catalog` are. */
   let owner: string | null = null;
 
+  let outlines: Promise<ZoneOutline[] | null> | null = null;
+
+  async function readOutlines(): Promise<ZoneOutline[] | null> {
+    try {
+      const { data, response } = await client.GET("/v1/zone-outlines");
+      if (!response.ok || !data) return null;
+      return data.items.map((zone) => ({
+        id: zone.id,
+        name: zone.name,
+        nameAr: zone.name_ar,
+        nameEn: zone.name_en,
+        governorate: zone.governorate,
+        governorateAr: zone.governorate_ar,
+        governorateEn: zone.governorate_en,
+        outline: zone.outline,
+      }));
+    } catch {
+      return null;
+    }
+  }
+
   async function read(): Promise<Catalog | null> {
     try {
       const { data, response } = await client.GET("/v1/services", { cache: "no-store" });
@@ -163,6 +184,14 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
       catalog = null;
     },
 
+    loadOutlines() {
+      outlines ??= readOutlines().then((found) => {
+        if (!found) outlines = null;
+        return found;
+      });
+      return outlines;
+    },
+
     async checkZone(address) {
       const body = address.zoneId
         ? { zone_id: address.zoneId }
@@ -199,7 +228,7 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
           },
         });
         if (response.ok && data) return { status: "ok", quote: toDraftQuote(data, ask, at) };
-        if (response.status === 429 && ask.promoCode) return { status: "promoLimited" };
+        if (response.status === 429) return { status: ask.promoCode ? "promoLimited" : "limited" };
         return response.status === 422 ? quoteRefusal(error) : { status: "unavailable" };
       } catch {
         return { status: "unavailable" };
