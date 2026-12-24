@@ -13,7 +13,11 @@ import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
-import { purgeWebhookDeliveries, runWebhooks } from "../merchants/webhooks/run-webhooks.ts";
+import {
+  purgeWebhookDeliveries,
+  runWebhooks,
+  webhookRunner,
+} from "../merchants/webhooks/run-webhooks.ts";
 import { type SendResult, WebhookSender } from "../merchants/webhooks/sender.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -41,8 +45,9 @@ const q = (text: string, values: unknown[] = []) => testDb.superClient.query(tex
 const square = (lon: number, lat: number) =>
   `ST_Multi(ST_GeomFromText('POLYGON((${lon} ${lat}, ${lon + 0.1} ${lat}, ${lon + 0.1} ${lat + 0.1}, ${lon} ${lat + 0.1}, ${lon} ${lat}))', 4326))::geography`;
 
-/** Every line the API and the worker logged in this file. */
+/** Every line the API and the worker logged in this file, and the secrets given to merchants: read by the last test. */
 const logged: string[] = [];
+const secrets: string[] = [];
 
 async function startApp(webhookSecretKey?: Buffer) {
   const deps = { db: appDb, redis, authSecret: SECRET, totpKey: Buffer.alloc(32, 6) };
@@ -188,6 +193,7 @@ type Hook = { id: string; secret: string; url: string };
 async function hook(who: Who, mode: "live" | "test" = "live", to = url()): Promise<Hook> {
   const res = await web(who, "POST", "/v1/me/webhooks", { url: to, mode });
   expect(res.statusCode, res.body).toBe(201);
+  secrets.push(res.json().secret);
   return { id: res.json().webhook.id, secret: res.json().secret, url: to };
 }
 
@@ -352,10 +358,6 @@ describe("PRO-07 EX13 the webhooks of a company", () => {
       { action: "team.webhook_created", entity: "webhook", details },
       { action: "team.webhook_deleted", entity: "webhook", details },
     ]);
-    for (const line of logged) {
-      expect(line).not.toContain(secret.slice(6));
-      expect(line).not.toContain("jeton-prive");
-    }
   });
 
   it("EX13: a `user` reads them, and adds or deletes none (403)", async () => {
@@ -558,7 +560,7 @@ describe("PRO-07 EX13 the events", () => {
     expect(bodies(s)[0].data.test).toBe(false);
   });
 
-  it("PRO-07: a webhook deleted while the status changes does not make the change fail", async () => {
+  it("PRO-07: a webhook deleted while the status changes makes the change neither fail nor wait", async () => {
     const m = await merchant();
     const h = await hook(m);
     const id = await seedOrder({ company: m.company });
@@ -569,11 +571,10 @@ describe("PRO-07 EX13 the events", () => {
     try {
       await deleting.query("begin");
       await deleting.query("delete from core.webhooks where id = $1", [h.id]);
-      const change = event(id, null, "received", changing);
-      change.catch(() => undefined);
-      await new Promise((r) => setTimeout(r, 300));
+      // the app's own limit would stop a change that waits
+      await changing.query("set lock_timeout = '200ms'");
+      await event(id, null, "received", changing);
       await deleting.query("commit");
-      await change;
     } finally {
       await deleting.end();
       await changing.end();
@@ -643,10 +644,10 @@ describe("PRO-07 EX13 replay", () => {
     const m = await merchant();
     await hook(m);
     await waiting(m.company, 1);
-    const s = new FakeSender(() => {
-      throw new Error("the process died");
-    });
-    await expect(pass(s)).rejects.toThrow("the process died");
+    // the process that claimed never comes back
+    const s = new FakeSender(() => new Promise<never>(() => undefined));
+    void pass(s);
+    await vi.waitFor(() => expect(s.sent).toHaveLength(1));
     expect(await rows()).toMatchObject([{ state: "pending", attempts: 1 }]);
     s.answer = () => OK;
     expect(await pass(s)).toBe(0);
@@ -776,6 +777,90 @@ describe("PRO-07 EX13 retries", () => {
     expect(s.sent.filter((x) => x.url === url("dead"))).toHaveLength(10);
   });
 
+  it("EX13: a slow shop does not hold back the others, and is not claimed again while it is slow", async () => {
+    const slow = await merchant();
+    const quick = await merchant();
+    await hook(slow, "live", url("slow"));
+    await hook(quick, "live", url("quick"));
+    await waiting(slow.company, 15);
+    await waiting(quick.company, 25);
+    const held: ((r: SendResult) => void)[] = [];
+    const s = new FakeSender((to) =>
+      to === url("slow") ? new Promise<SendResult>((r) => held.push(r)) : OK,
+    );
+    const runner = webhookRunner(workerDb, s, KEY, now, () => undefined);
+    const sentTo = (name: string) => s.sent.filter((x) => x.url === url(name)).length;
+    for (const expected of [10, 20, 25]) {
+      await runner.tick();
+      await vi.waitFor(async () => expect(await rows("state = 'sent'")).toHaveLength(expected));
+      expect(sentTo("quick")).toBe(expected);
+      expect(sentTo("slow")).toBe(10);
+    }
+    for (const release of held.splice(0)) release(OK);
+    await runner.idle();
+    await runner.tick();
+    expect(sentTo("slow")).toBe(15);
+    for (const release of held) release(OK);
+    await runner.idle();
+    expect(await rows("state = 'pending'")).toEqual([]);
+  });
+
+  it("PRO-07: after a failure a shop gets one event at a time until one is received", async () => {
+    const m = await merchant();
+    await hook(m);
+    await waiting(m.company, 25);
+    let up = false;
+    const s = new FakeSender(() => (up ? OK : KO));
+    const count = async () => {
+      s.sent = [];
+      await pass(s);
+      return s.sent.length;
+    };
+    expect(await count()).toBe(10);
+    expect(await count()).toBe(1);
+    up = true;
+    expect(await count()).toBe(1);
+    expect(await count()).toBe(10);
+  });
+
+  it("PRO-07: a database fault at the record loses nothing: the event goes again with the same id", async () => {
+    const m = await merchant();
+    await hook(m);
+    await waiting(m.company, 1);
+    const s = new FakeSender();
+    const real = workerDb.withWorker.bind(workerDb);
+    let calls = 0;
+    const broken = vi
+      .spyOn(workerDb, "withWorker")
+      .mockImplementation(((fn: never) =>
+        ++calls === 2 ? Promise.reject(new Error("lost")) : real(fn)) as never);
+    try {
+      await pass(s);
+    } finally {
+      broken.mockRestore();
+    }
+    expect(warned.at(-1)).toContain("worker_webhook_unrecorded");
+    clock += 60_000;
+    expect(await pass(s)).toBe(1);
+    expect(s.sent[1]!.headers["webhook-id"]).toBe(s.sent[0]!.headers["webhook-id"]);
+  });
+
+  it("R105: the webhooks of a company go with its last member, not before", async () => {
+    const admin = await merchant();
+    const other = await member(admin.company, "user");
+    const elsewhere = await merchant();
+    await hook(admin);
+    await hook(elsewhere);
+    const close = async (who: Who) =>
+      expect((await web(who, "DELETE", "/v1/me")).statusCode).toBe(204);
+    const left = async () =>
+      (await q("select company_id from core.webhooks")).rows.map((r) => r.company_id).sort();
+    await close(other);
+    expect(await left()).toEqual([admin.company, elsewhere.company].sort());
+    await close(admin);
+    expect(await left()).toEqual([elsewhere.company]);
+  });
+
   it("PRO-07: 50 in a pass, dealt in turns across the webhooks", async () => {
     const a = await merchant();
     const b = await merchant();
@@ -868,4 +953,14 @@ describe("PRO-07 the rights on the two tables", () => {
       await expect(as("fastgo_worker", sql), sql).rejects.toThrow(/permission denied/);
     await expect(as("fastgo_worker", "select id, url from core.webhooks")).resolves.toEqual([]);
   });
+});
+
+// Last: it reads what every test above made the API and the worker log.
+it("EX13: no signing secret and no path of an address in any log line", () => {
+  expect(secrets.length).toBeGreaterThan(20);
+  expect(warned.length).toBeGreaterThan(0);
+  for (const line of [...logged, ...warned]) {
+    expect(line).not.toContain("jeton-prive");
+    for (const secret of secrets) expect(line).not.toContain(secret.slice(6));
+  }
 });

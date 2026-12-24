@@ -352,7 +352,7 @@ describe("definer functions", () => {
       "create_promo_code", // CMD-10 (0131)
       "create_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "create_ticket_template", // BO-12 (0088)
-      "create_webhook", // XA4 (0155)
+      "create_webhook", // XA4 (0156)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "customer_person", // BOR7 (0095): owned by fastgo_account_writer
@@ -365,7 +365,7 @@ describe("definer functions", () => {
       "declare_loss",
       "delays_report", // XB3 (0139): BO-17, owned by fastgo_order_writer, called by the app; it checks the role
       "delete_push_subscription", // CLX6 (0135): the browsers of a private customer, owned by fastgo_order_writer
-      "delete_webhook", // XA4 (0155)
+      "delete_webhook", // XA4 (0156)
       "delivery_code_targets",
       "delivery_ready_parcels", // R501 R503 (0097)
       "delivery_validatable", // RA2 (0111): internal
@@ -658,9 +658,9 @@ describe("definer functions", () => {
       "vehicle_fleet_facts", // GES-07 (0149)
       "vehicle_renewals_total", // GES-03 (0142): the two reads of the fleet, fastgo_driver_writer
       "vehicle_rows",
-      "webhook_enqueue_status", // XA4 (0155)
-      "webhook_enqueue_test", // XA4 (0155)
-      "webhooks_of", // XA4 (0155)
+      "webhook_enqueue_status", // XA4 (0156)
+      "webhook_enqueue_test", // XA4 (0156)
+      "webhooks_of", // XA4 (0156)
       "weigh_parcel",
       "zone_label", // LIV-11 (0154): internal
       "zone_load_read", // GES-09 (0146)
@@ -869,7 +869,7 @@ describe("definer functions", () => {
         [
           "api_keys_of",
           "create_api_key",
-          "create_webhook", // XA4 (0155), as the two below
+          "create_webhook", // XA4 (0156), as the two below
           "delete_webhook",
           "webhooks_of",
           "partner_key_actor",
@@ -1124,7 +1124,7 @@ describe("definer functions", () => {
         "push_enqueue",
         "push_forget_closed",
         "push_payload",
-        "webhook_enqueue_status", // XA4 (0155): the trigger functions
+        "webhook_enqueue_status", // XA4 (0156): the trigger functions
         "webhook_enqueue_test",
         "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)

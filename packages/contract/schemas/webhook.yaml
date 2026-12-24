@@ -70,8 +70,8 @@ WebhookEvent:
     every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the
     HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body,
     refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success;
-    no redirect is followed. Otherwise the event is sent again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped
-    (PROVISIONAL, cahier silent). The events of one order arrive in order: the next one waits until the one before it is received or dropped.
+    no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped
+    (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped.
   required: [type, timestamp, data]
   additionalProperties: false
   properties:

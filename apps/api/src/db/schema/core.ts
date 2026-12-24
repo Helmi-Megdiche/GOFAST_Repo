@@ -1047,7 +1047,7 @@ export const partnerTestOrders = core.table("partner_test_orders", {
   createdAt: createdAt(),
 });
 
-/** XA4 (0155): the webhooks of a company. No right for the app login: definers only, never read with this view. */
+/** XA4 (0156): the webhooks of a company. No right for the app login: definers only, never read with this view. */
 export const webhooks = core.table("webhooks", {
   id: uuid("id").primaryKey(),
   companyId: uuid("company_id")
@@ -1067,7 +1067,7 @@ export const webhooks = core.table("webhooks", {
   lastStatus: integer("last_status"),
 });
 
-/** XA4 (0155): one row per event and webhook (`id` is the `webhook-id`), written by triggers, sent by the worker. */
+/** XA4 (0156): one row per event and webhook (`id` is the `webhook-id`), written by triggers, sent by the worker. */
 export const webhookDeliveries = core.table("webhook_deliveries", {
   id: uuid("id").primaryKey().defaultRandom(),
   webhookId: uuid("webhook_id")

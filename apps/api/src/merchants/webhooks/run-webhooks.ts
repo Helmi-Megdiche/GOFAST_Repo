@@ -2,9 +2,9 @@ import { Logger } from "@nestjs/common";
 import type { components } from "@fastgo/contract";
 import { sql } from "drizzle-orm";
 import { decryptSecret } from "../../auth/totp.ts";
-import type { Db } from "../../db/index.ts";
+import { type Db, pgCode } from "../../db/index.ts";
 import { PROVISIONAL } from "../../provisional.ts";
-import type { WebhookSender } from "./sender.ts";
+import type { SendResult, WebhookSender } from "./sender.ts";
 import { webhookHeaders } from "./signature.ts";
 
 export const WEBHOOKS_EVERY_MS = 2_000;
@@ -39,79 +39,77 @@ const bodyOf = (row: Row): string =>
     },
   } satisfies components["schemas"]["WebhookEvent"]);
 
+export type WebhookRunner = {
+  /** Claims what is due and starts sending it. Ends when the claim does, not the sends: a slow shop delays nobody's next claim. */
+  tick(): Promise<void>;
+  /** Waits for the sends in flight, at most the timeout of one send. */
+  idle(): Promise<void>;
+};
+
 /**
- * One pass of the webhooks (PRO-07), at least once, with no transaction open while it sends.
+ * The webhooks (PRO-07), at least once, with no transaction open while it sends.
  *
  * 1. Claim: of each (webhook, order), only the OLDEST pending event, when due, so the events of an order arrive in order; a few per webhook,
- *    dealt in turns, so that a busy or dead shop does not starve the others. The claim counts the try and moves `next_attempt_at` to the next
- *    one: that is the lease, so a crash after it means a later send with the same `webhook-id`, never a lost event. `skip locked`, and the
- *    conditions read again on the locked row, keep two workers off the same row.
+ *    dealt in turns, none for a webhook that still has a send in flight here, and one at a time after a failure, so a busy, slow or dead
+ *    shop holds few of the places. The claim counts the try and moves `next_attempt_at` to the next one: that is the lease, so a crash
+ *    after it means a later send with the same `webhook-id`, never a lost event. `skip locked`, and the conditions read again on the
+ *    locked row, keep two workers off the same row.
  * 2. Send them all at once.
  * 3. Record, one transaction per row. An event is dropped after its last try.
  *
- * Returns how many were sent. The log holds counts, HTTP statuses and a webhook id: never a URL or a secret.
+ * The log holds counts, HTTP statuses, database codes and a webhook id: never a URL or a secret.
  */
-export async function runWebhooks(
+export function webhookRunner(
   db: Db,
   sender: WebhookSender,
   key: Buffer,
   now: () => Date = () => new Date(),
   warn: (line: string) => void = (line) => logger.warn(line),
-): Promise<number> {
+  onSent: () => void = () => {},
+): WebhookRunner {
   const delays = PROVISIONAL.webhookRetrySeconds;
   const tries = delays.length + 1;
-  const at = now();
-  const stamp = at.toISOString();
-  const claimed = await db.withWorker(async (tx) => {
-    // the last try was claimed and never recorded (a crash)
-    await tx.execute(sql`
-      update core.webhook_deliveries set state = 'failed', done_at = ${stamp}::timestamptz
-       where state = 'pending' and attempts >= ${tries} and next_attempt_at <= ${stamp}::timestamptz`);
-    const r = await tx.execute(sql`
-      with head as (
-        select distinct on (webhook_id, order_id) id, webhook_id, seq, next_attempt_at
-          from core.webhook_deliveries where state = 'pending'
-         order by webhook_id, order_id, seq),
-      ranked as (
-        select id, seq, next_attempt_at, row_number() over (partition by webhook_id order by next_attempt_at, seq) as turn
-          from head where next_attempt_at <= ${stamp}::timestamptz),
-      due as (
-        select d.id from core.webhook_deliveries d join ranked r on r.id = d.id
-         where r.turn <= ${PROVISIONAL.webhookBatchPerHook}
-           and d.state = 'pending' and d.next_attempt_at <= ${stamp}::timestamptz and d.attempts < ${tries}
-         order by r.turn, r.next_attempt_at, r.seq
-         limit ${PROVISIONAL.webhookBatch}
-           for update of d skip locked)
-      update core.webhook_deliveries d
-         set attempts = d.attempts + 1,
-             next_attempt_at = ${stamp}::timestamptz
-               + make_interval(secs => coalesce((${sql.param(delays)}::integer[])[d.attempts + 1], ${delays[0]!}))
-        from due, core.webhooks w
-       where d.id = due.id and w.id = d.webhook_id
-      returning d.id, d.webhook_id, d.order_id, d.tracking_number, d.status, d.previous_status, d.occurred_at::text as occurred_at,
-                d.attempts, w.url, w.mode, w.secret_sealed`);
-    return r.rows as Row[];
-  });
+  /** Sends in flight, by webhook. */
+  const busy = new Map<string, number>();
+  const batches = new Set<Promise<void>>();
 
-  const failures: (number | null)[] = [];
-  const unreadable = new Set<string>();
-  let sent = 0;
-  const deliver = async (row: Row) => {
-    let result: { ok: boolean; status: number | null } = { ok: false, status: null };
-    let secret: Buffer | undefined;
-    try {
-      secret = decryptSecret(row.secret_sealed, key, row.webhook_id);
-    } catch {
-      unreadable.add(row.webhook_id);
-    }
-    if (secret) {
-      const body = bodyOf(row);
-      result = await sender.send(row.url, webhookHeaders(secret, row.id, now(), body), body);
-    }
-    const { ok, status } = result;
-    if (ok) sent += 1;
-    else failures.push(status);
-    await db.withWorker(async (tx) => {
+  const claim = (stamp: string, room: number) =>
+    db.withWorker(async (tx) => {
+      // the last try was claimed and never recorded (a crash)
+      await tx.execute(sql`
+        update core.webhook_deliveries set state = 'failed', done_at = ${stamp}::timestamptz
+         where state = 'pending' and attempts >= ${tries} and next_attempt_at <= ${stamp}::timestamptz`);
+      const r = await tx.execute(sql`
+        with head as (
+          select distinct on (webhook_id, order_id) id, webhook_id, seq, next_attempt_at
+            from core.webhook_deliveries
+           where state = 'pending' and webhook_id <> all(${sql.param([...busy.keys()])}::uuid[])
+           order by webhook_id, order_id, seq),
+        ranked as (
+          select h.id, h.seq, h.next_attempt_at, w.last_ok,
+                 row_number() over (partition by h.webhook_id order by h.next_attempt_at, h.seq) as turn
+            from head h join core.webhooks w on w.id = h.webhook_id
+           where h.next_attempt_at <= ${stamp}::timestamptz),
+        due as (
+          select d.id from core.webhook_deliveries d join ranked r on r.id = d.id
+           where r.turn <= case when r.last_ok is false then 1 else ${PROVISIONAL.webhookBatchPerHook}::integer end
+             and d.state = 'pending' and d.next_attempt_at <= ${stamp}::timestamptz and d.attempts < ${tries}
+           order by r.turn, r.next_attempt_at, r.seq
+           limit ${room}
+             for update of d skip locked)
+        update core.webhook_deliveries d
+           set attempts = d.attempts + 1,
+               next_attempt_at = ${stamp}::timestamptz
+                 + make_interval(secs => coalesce((${sql.param(delays)}::integer[])[d.attempts + 1], ${delays[0]!}))
+          from due, core.webhooks w
+         where d.id = due.id and w.id = d.webhook_id
+        returning d.id, d.webhook_id, d.order_id, d.tracking_number, d.status, d.previous_status, d.occurred_at::text as occurred_at,
+                  d.attempts, w.url, w.mode, w.secret_sealed`);
+      return r.rows as Row[];
+    });
+
+  const record = (row: Row, stamp: string, { ok, status }: SendResult) =>
+    db.withWorker(async (tx) => {
       // the webhook first, as a delete locks it: no deadlock. A result of an older send never replaces a newer one.
       await tx.execute(sql`
         update core.webhooks set last_at = ${stamp}::timestamptz, last_ok = ${ok}, last_status = ${status}
@@ -126,22 +124,82 @@ export async function runWebhooks(
           update core.webhook_deliveries set state = 'failed', done_at = ${done}::timestamptz
            where id = ${row.id} and state = 'pending' and attempts = ${row.attempts}`);
     });
-  };
 
-  const done = await Promise.allSettled(claimed.map(deliver));
-  for (const webhook of unreadable)
-    warn(JSON.stringify({ event: "worker_webhook_unreadable_secret", webhook }));
-  if (failures.length > 0)
-    warn(
-      JSON.stringify({
-        event: "worker_webhook_failed",
-        count: failures.length,
-        statuses: failures,
+  const sendAll = async (rows: Row[], stamp: string) => {
+    const failures: (number | null)[] = [];
+    const unreadable = new Set<string>();
+    const unrecorded: string[] = [];
+    await Promise.all(
+      rows.map(async (row) => {
+        try {
+          let result: SendResult = { ok: false, status: null };
+          let secret: Buffer | undefined;
+          try {
+            secret = decryptSecret(row.secret_sealed, key, row.webhook_id);
+          } catch {
+            unreadable.add(row.webhook_id);
+          }
+          if (secret) {
+            const body = bodyOf(row);
+            result = await sender.send(row.url, webhookHeaders(secret, row.id, now(), body), body);
+          }
+          if (result.ok) onSent();
+          else failures.push(result.status);
+          await record(row, stamp, result);
+        } catch (error) {
+          // not recorded: the lease ends and it is sent again, with the same id
+          unrecorded.push(pgCode(error) ?? "unknown");
+        } finally {
+          const left = busy.get(row.webhook_id)! - 1;
+          if (left > 0) busy.set(row.webhook_id, left);
+          else busy.delete(row.webhook_id);
+        }
       }),
     );
-  // every send of the pass has ended (stop() waits for them); then a database error goes to the loop
-  const broken = done.find((r) => r.status === "rejected");
-  if (broken) throw broken.reason;
+    for (const webhook of unreadable)
+      warn(JSON.stringify({ event: "worker_webhook_unreadable_secret", webhook }));
+    if (failures.length > 0)
+      warn(
+        JSON.stringify({
+          event: "worker_webhook_failed",
+          count: failures.length,
+          statuses: failures,
+        }),
+      );
+    if (unrecorded.length > 0)
+      warn(JSON.stringify({ event: "worker_webhook_unrecorded", codes: unrecorded }));
+  };
+
+  return {
+    async tick() {
+      const flying = [...busy.values()].reduce((sum, n) => sum + n, 0);
+      const room = Math.min(PROVISIONAL.webhookBatch, PROVISIONAL.webhooksInFlight - flying);
+      if (room <= 0) return;
+      const stamp = now().toISOString();
+      const rows = await claim(stamp, room);
+      if (rows.length === 0) return;
+      for (const row of rows) busy.set(row.webhook_id, (busy.get(row.webhook_id) ?? 0) + 1);
+      const batch = sendAll(rows, stamp).finally(() => batches.delete(batch));
+      batches.add(batch);
+    },
+    async idle() {
+      await Promise.all(batches);
+    },
+  };
+}
+
+/** One claim and its sends, to the end. Returns how many were sent. */
+export async function runWebhooks(
+  db: Db,
+  sender: WebhookSender,
+  key: Buffer,
+  now?: () => Date,
+  warn?: (line: string) => void,
+): Promise<number> {
+  let sent = 0;
+  const runner = webhookRunner(db, sender, key, now, warn, () => (sent += 1));
+  await runner.tick();
+  await runner.idle();
   return sent;
 }
 

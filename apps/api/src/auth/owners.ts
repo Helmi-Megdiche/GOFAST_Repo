@@ -525,7 +525,7 @@ const DOCUMENTS = new Set([
 /**
  * XA3 (PRO-07, EX13): the API keys and the partner orders. The check is the database: the definers of 0152 (the company of the session or
  * of the key) and the RLS of the orders and of the test orders, which answer "not found" for another company. XA4: the webhooks, the
- * definers of 0155.
+ * definers of 0156.
  */
 const PARTNER = new Set([
   "listApiKeys",

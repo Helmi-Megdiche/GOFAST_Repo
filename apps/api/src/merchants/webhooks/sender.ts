@@ -1,4 +1,4 @@
-import { lookup as dnsLookup } from "node:dns/promises";
+import { Resolver } from "node:dns/promises";
 import type { ClientRequest, IncomingMessage } from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
@@ -13,8 +13,39 @@ export abstract class WebhookSender {
   abstract send(url: string, headers: Record<string, string>, body: string): Promise<SendResult>;
 }
 
+type Found = { address: string; family: number }[];
+
+/**
+ * The addresses of a name, asked over the network (c-ares), never with `dns.lookup`: that one runs in the few threads the whole process
+ * shares and cannot be cancelled, so the names of one shop whose name server is dead would hold up every other shop.
+ */
+export async function resolveName(
+  hostname: string,
+  signal: AbortSignal,
+  servers?: string[],
+): Promise<Found> {
+  const resolver = new Resolver({ timeout: 2_000, tries: 2 });
+  if (servers) resolver.setServers(servers);
+  const cancel = () => resolver.cancel();
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const [v4, v6] = await Promise.allSettled([
+      resolver.resolve4(hostname),
+      resolver.resolve6(hostname),
+    ]);
+    if (v4.status === "rejected" && v6.status === "rejected") throw v4.reason;
+    return [
+      ...(v4.status === "fulfilled" ? v4.value : []).map((address) => ({ address, family: 4 })),
+      ...(v6.status === "fulfilled" ? v6.value : []).map((address) => ({ address, family: 6 })),
+    ];
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
 export type WebhookSenderDeps = {
-  resolve?: (hostname: string) => Promise<{ address: string; family: number }[]>;
+  /** Given a signal that ends with the send. */
+  resolve?: (hostname: string, signal: AbortSignal) => Promise<Found>;
   isPublic?: (address: string) => boolean;
   request?: (
     options: https.RequestOptions,
@@ -33,19 +64,20 @@ export class HttpsWebhookSender extends WebhookSender {
     super();
   }
 
-  private readonly lookup: LookupFunction = (hostname, options, callback) => {
-    const resolve = this.d.resolve ?? ((host) => dnsLookup(host, { all: true, verbatim: true }));
+  private lookup(signal: AbortSignal): LookupFunction {
+    const resolve = this.d.resolve ?? resolveName;
     const isPublic = this.d.isPublic ?? isPublicAddress;
-    resolve(hostname).then(
-      (found) => {
-        if (found.length === 0 || !found.every((a) => isPublic(a.address)))
-          return callback(new Error("address refused"), "");
-        if (options.all) callback(null, found);
-        else callback(null, found[0]!.address, found[0]!.family);
-      },
-      (error: NodeJS.ErrnoException) => callback(error, ""),
-    );
-  };
+    return (hostname, options, callback) =>
+      void resolve(hostname, signal).then(
+        (found) => {
+          if (found.length === 0 || !found.every((a) => isPublic(a.address)))
+            return callback(new Error("address refused"), "");
+          if (options.all) callback(null, found);
+          else callback(null, found[0]!.address, found[0]!.family);
+        },
+        (error: NodeJS.ErrnoException) => callback(error, ""),
+      );
+  }
 
   override send(url: string, headers: Record<string, string>, body: string): Promise<SendResult> {
     const none: SendResult = { ok: false, status: null };
@@ -55,7 +87,9 @@ export class HttpsWebhookSender extends WebhookSender {
     return new Promise((done) => {
       let request: ClientRequest | undefined;
       let timer: NodeJS.Timeout | undefined;
+      const over = new AbortController();
       const end = (result: SendResult) => {
+        over.abort();
         clearTimeout(timer);
         request?.destroy();
         done(result);
@@ -71,7 +105,7 @@ export class HttpsWebhookSender extends WebhookSender {
             method: "POST",
             headers: { ...headers, "content-length": String(Buffer.byteLength(body)) },
             agent: false,
-            lookup: this.lookup,
+            lookup: this.lookup(over.signal),
           },
           (res) => {
             const status = res.statusCode ?? 0;

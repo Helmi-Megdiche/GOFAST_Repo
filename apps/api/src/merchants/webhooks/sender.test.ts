@@ -1,9 +1,10 @@
 import { createHmac } from "node:crypto";
+import dgram from "node:dgram";
 import http from "node:http";
 import type https from "node:https";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { HttpsWebhookSender, type WebhookSenderDeps } from "./sender.ts";
+import { HttpsWebhookSender, resolveName, type WebhookSenderDeps } from "./sender.ts";
 import { newWebhookSecret, secretText, webhookHeaders } from "./signature.ts";
 
 describe("PRO-07 EX13 the Standard Webhooks signature", () => {
@@ -169,6 +170,50 @@ describe("PRO-07 EX13 the webhook sender", () => {
     const s = sender({ resolve: () => new Promise(() => undefined), timeoutMs: 200 });
     expect(await send(s)).toEqual({ ok: false, status: null });
     expect(connections).toBe(0);
+  });
+
+  it("PRO-07: a dead name server holds up nobody else: names do not share the threads of the process", async () => {
+    // answers A 127.0.0.1 for `ok.example`, no AAAA, and nothing at all for any other name
+    const dns = dgram.createSocket("udp4");
+    let asked = 0;
+    dns.on("message", (query, from) => {
+      asked++;
+      if (!query.includes("\x02ok\x07example")) return;
+      const question = query.subarray(12, query.indexOf(0, 12) + 5);
+      const isA = question.readUInt16BE(question.length - 4) === 1;
+      const head = Buffer.from(query.subarray(0, 12));
+      head.writeUInt16BE(0x8180, 2);
+      head.writeUInt16BE(isA ? 1 : 0, 6);
+      head.writeUInt32BE(0, 8);
+      const record = Buffer.from([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 127, 0, 0, 1]);
+      dns.send(Buffer.concat([head, question, ...(isA ? [record] : [])]), from.port, from.address);
+    });
+    await new Promise<void>((done) => dns.bind(0, "127.0.0.1", done));
+    const servers = [`127.0.0.1:${dns.address().port}`];
+    try {
+      const through = sender({ resolve: (h, signal) => resolveName(h, signal, servers) });
+      const dead = Promise.all(
+        Array.from({ length: 50 }, (_, i) =>
+          send(
+            sender({ resolve: (h, signal) => resolveName(h, signal, servers), timeoutMs: 1_500 }),
+            `https://dead${i}.example/x`,
+          ),
+        ),
+      );
+      await new Promise((r) => setTimeout(r, 50));
+      expect(asked).toBeGreaterThan(0);
+      const started = Date.now();
+      expect(await send(through, "https://ok.example/x")).toEqual({ ok: true, status: 204 });
+      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(new Set((await dead).map((r) => r.status))).toEqual(new Set([null]));
+
+      const over = new AbortController();
+      const cut = resolveName("dead.example", over.signal, servers);
+      over.abort();
+      await expect(cut).rejects.toMatchObject({ code: "ECANCELLED" });
+    } finally {
+      dns.close();
+    }
   });
 
   it("EX13: an endless body is not read: the status is enough and the connection is closed", async () => {

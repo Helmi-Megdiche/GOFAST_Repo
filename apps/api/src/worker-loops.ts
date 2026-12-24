@@ -30,7 +30,7 @@ import { runLiveOutbox } from "./live/outbox-live.ts";
 import type { EmailSender } from "./mail/sender.ts";
 import {
   purgeWebhookDeliveries,
-  runWebhooks,
+  webhookRunner,
   WEBHOOKS_EVERY_MS,
 } from "./merchants/webhooks/run-webhooks.ts";
 import type { WebhookSender } from "./merchants/webhooks/sender.ts";
@@ -207,11 +207,9 @@ export function startWorkerLoops(
     const push = deps.push;
     loop("push", every.pushMs ?? PUSH_EVERY_MS, () => runPushOutbox(db, push));
   }
-  // XA4 (PRO-07): the signed webhooks, in their own loop: a slow shop holds nothing else. A pass ends within the timeout of one send.
-  if (deps.webhooks) {
-    const { sender, key } = deps.webhooks;
-    loop("webhooks", every.webhooksMs ?? WEBHOOKS_EVERY_MS, () => runWebhooks(db, sender, key));
-  }
+  // XA4 (PRO-07): the signed webhooks, in their own loop. A pass does not wait for its sends: a slow shop holds nothing else.
+  const webhooks = deps.webhooks && webhookRunner(db, deps.webhooks.sender, deps.webhooks.key);
+  if (webhooks) loop("webhooks", every.webhooksMs ?? WEBHOOKS_EVERY_MS, () => webhooks.tick());
   // CLX1 (CMD-06): only with the web address, which the link needs.
   if (deps.publicWebUrl) {
     const url = deps.publicWebUrl;
@@ -338,6 +336,8 @@ export function startWorkerLoops(
       stopping = true;
       for (const h of handles) clearInterval(h);
       await Promise.all([...inFlight]);
+      // no pass runs any more, so no new send starts
+      await webhooks?.idle();
     },
   };
 }

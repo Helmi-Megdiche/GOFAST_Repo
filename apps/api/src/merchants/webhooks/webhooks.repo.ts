@@ -9,7 +9,7 @@ import type { NewWebhook, WebhookMode, WebhookOut, WebhooksPort } from "./webhoo
 
 type Raw = Record<string, unknown>;
 
-/** What 0155 raises: the two refusals of an address (422), P0002 and 42501. */
+/** What 0156 raises: the two refusals of an address (422), P0002 and 42501. */
 const webhookErrorOf = (error: unknown): ApiError | undefined => {
   const hint = pgHint(error);
   if (pgCode(error) === "55000" && (hint === "alreadyExists" || hint === "tooManyWebhooks"))
