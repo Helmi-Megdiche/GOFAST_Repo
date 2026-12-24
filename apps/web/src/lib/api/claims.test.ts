@@ -268,7 +268,7 @@ describe("api claims adapter, context (C07 opening)", () => {
     ...over,
   });
 
-  it("an invoice is never hers on the api (invoices stay hidden): notFound, no call", async () => {
+  it("a number that is no invoice number: notFound, no call", async () => {
     const { claims, calls } = setup(() => json(500, {}));
     expect(await claims.context(SESSION, { commande: null, facture: "F-2026-0001" })).toEqual({
       status: "notFound",

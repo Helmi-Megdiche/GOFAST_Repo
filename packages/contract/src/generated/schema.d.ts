@@ -7610,6 +7610,18 @@ export interface components {
             tax_number: string | null;
         };
         InvoiceCount: number;
+        /** @description An issued credit note as the customer reads it on their invoice; its PDF is `GET /v1/credit-notes/{id}/pdf`. */
+        InvoiceCreditNote: {
+            id: components["schemas"]["ResourceId"];
+            issued_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description R603.
+             * @example AV-2026-0000001
+             */
+            number: string;
+            /** @description The amount credited, tax included. */
+            total_millimes: components["schemas"]["Money"];
+        };
         /** @description An invoice with its buyer and lines (`GET /v1/invoices/{id}`). */
         InvoiceDetail: components["schemas"]["InvoiceFields"] & {
             buyer: components["schemas"]["InvoiceBuyer"];
@@ -7657,6 +7669,8 @@ export interface components {
         /** @description A draft as the list returns it. No extra field is allowed. */
         InvoiceDraftSummary: components["schemas"]["InvoiceDraftFields"];
         InvoiceFields: {
+            /** @description ESP-05 "avoirs": the ISSUED credit notes of the invoice, oldest first, for the customer who reads their own invoice. A proposed or approved one is never shown (R803). Staff never get the field (they have `listCreditNotes`). Optional. */
+            credit_notes?: components["schemas"]["InvoiceCreditNote"][];
             /** @description The account that ordered (the sender's account). For a merchant, the company is in `buyer` of the detail. A monthly invoice (MER2, `period` given) bills orders of several members: its customer is the company's oldest member when it is issued (PROVISIONAL, MER2, as INV1 does for a company order whose creator is no longer a member). */
             customer_id: components["schemas"]["ResourceId"];
             /** @description What is still to pay. Equal to the total while no payment is recorded (INV3). */

@@ -19,6 +19,22 @@ VatRate:
   description: >-
     The VAT rate in hundredths of a percent (1250 = 12.5 %, an example only). Null while the rate is not given: VAT and stamp are not coded before the
     accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`.
+InvoiceCreditNote:
+  type: object
+  required: [id, number, issued_at, total_millimes]
+  additionalProperties: false
+  description: An issued credit note as the customer reads it on their invoice; its PDF is `GET /v1/credit-notes/{id}/pdf`.
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    number:
+      type: string
+      pattern: "^AV-[0-9]{4}-[0-9]{7}$"
+      description: R603.
+      examples: ["AV-2026-0000001"]
+    issued_at: { $ref: "common.yaml#/UtcTimestamp" }
+    total_millimes:
+      $ref: "common.yaml#/Money"
+      description: The amount credited, tax included.
 InvoiceFields:
   type: object
   required:
@@ -62,6 +78,13 @@ InvoiceFields:
       $ref: "common.yaml#/Money"
       description: What is still to pay. Equal to the total while no payment is recorded (INV3).
     status: { $ref: "#/InvoiceStatus" }
+    credit_notes:
+      type: array
+      items: { $ref: "#/InvoiceCreditNote" }
+      description: >-
+        ESP-05 "avoirs": the ISSUED credit notes of the invoice, oldest first, for the customer who reads their own invoice. A proposed
+        or approved one is never shown (R803). Staff never get the field (they have `listCreditNotes`). Optional.
+      x-cahier: addition
     period:
       $ref: "invoice-draft.yaml#/InvoicePeriod"
       description: >-

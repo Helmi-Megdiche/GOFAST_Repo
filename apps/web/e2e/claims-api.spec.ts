@@ -363,6 +363,8 @@ test("C07 new: without ?commande the orders of the API are offered; an unknown o
   const api = await fakeApi(page, {
     "GET /v1/orders": (call) =>
       call.search.includes("tracking=") ? orders() : orders(ORDER, OTHER_ORDER),
+    // XC13: ?facture reads the invoice by its number; none here.
+    "GET /v1/invoices": () => ({ status: 200, body: { items: [], next_cursor: null } }),
   });
   await page.goto("/fr/compte/reclamations/nouvelle");
   const select = main(page).getByLabel("Commande concernée");
