@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
@@ -433,6 +434,42 @@ describe("ESP-07 the table and R105", () => {
     const closed = await call("DELETE", "/v1/me", o.owner);
     expect(closed.status, JSON.stringify(closed.body)).toBe(204);
     expect(await rowsOf(o.order)).toMatchObject([{ stars: 4, comment: "" }]);
+  });
+
+  it("ESP-07 R105: a rating sent while the account is closing leaves no comment behind", async () => {
+    const o = await delivered();
+    const { created_by: user } = await env.one("select created_by from core.orders where id = $1", [
+      o.order,
+    ]);
+    const c = new pg.Client({ connectionString: env.testDb.url("fastgo_app") });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query(
+        "select set_config('app.user_id', $1, true), set_config('app.role', 'individual', true)",
+        [user],
+      );
+      expect((await c.query("select core.close_account() as r")).rows[0].r).toBe("closed");
+      const late = rate(o.owner, o.order, { stars: 1, comment: "Karim a crié" });
+      // The rating is really waiting for the close before it commits.
+      await expect
+        .poll(
+          async () =>
+            (
+              await env.one(
+                "select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like '%rate_order%'",
+                [],
+              )
+            ).n,
+          { timeout: 10_000 },
+        )
+        .toBeGreaterThan(0);
+      await c.query("commit");
+      expect((await late).status).toBe(404);
+    } finally {
+      await c.end();
+    }
+    expect(await rowsOf(o.order)).toHaveLength(0);
   });
 
   it("ESP-07 fastgo_app reads nothing of the table directly", async () => {

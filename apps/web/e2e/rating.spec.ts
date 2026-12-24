@@ -194,6 +194,22 @@ test("ESP-07 rated elsewhere while the page is open: both pages say so", async (
   await expect(other.getByRole("radio")).toHaveCount(0);
 });
 
+test("ESP-07 the link closes while the page is open: the page says so, not to try again", async ({
+  page,
+}) => {
+  await page.goto(`/fr/d/${LINK}`);
+  await page.locator("main fieldset label").nth(2).click();
+  await page.evaluate((token) => {
+    const key = "fg.mock.recipientLinks";
+    const links = JSON.parse(localStorage.getItem(key)!);
+    links[token].expiresAt = "2026-01-01T00:00:00.000Z";
+    localStorage.setItem(key, JSON.stringify(links));
+  }, LINK);
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByText(/Ce lien n'est plus valable/)).toBeVisible();
+  await expect(page.getByText("L'envoi a échoué. Réessayez.")).toHaveCount(0);
+});
+
 test("ESP-07 after 30 days nothing is asked", async ({ page }) => {
   await signIn(page);
   await page.clock.setFixedTime(new Date("2026-12-10T08:00:00Z"));

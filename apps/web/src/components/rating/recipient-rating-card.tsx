@@ -18,8 +18,9 @@ export function RecipientRatingCard({
   onLink: (link: RecipientLinkView) => void;
 }) {
   const t = useTranslations("rating");
+  const dead = useTranslations("recipientLink.dead");
   const [stars, setStars] = useState<number | null>(null);
-  const [error, setError] = useState<"noStar" | "failed" | null>(null);
+  const [error, setError] = useState<"noStar" | "failed" | "dead" | null>(null);
   const [sending, setSending] = useState(false);
   // Set once this page has sent: the answer takes the focus, not the one of a page just opened.
   const [sent, setSent] = useState(false);
@@ -53,8 +54,8 @@ export function RecipientRatingCard({
       if (fresh.status === "found") {
         setSent(true);
         onLink(fresh.link);
-      } else setError("failed");
-    } else setError("failed");
+      } else setError(fresh.status === "not-found" ? "dead" : "failed");
+    } else setError(result.status === "not-found" ? "dead" : "failed");
     busyRef.current = false;
     setSending(false);
   }
@@ -84,9 +85,12 @@ export function RecipientRatingCard({
           firstRef={firstRef}
         />
         {error === "failed" ? <Alert tone="error">{t("failed")}</Alert> : null}
+        {/* The link closed while the page was open: sending again cannot work. */}
+        {error === "dead" ? <Alert tone="warning">{dead("text")}</Alert> : null}
         <Button type="submit" fullWidth disabled={sending}>
           {t("send")}
         </Button>
+        <p className="text-center text-sm text-muted">{t("privacy")}</p>
       </form>
     </Card>
   );

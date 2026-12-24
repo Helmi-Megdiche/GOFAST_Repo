@@ -6,7 +6,7 @@
 -- * No app login reads or writes the table: only the definers below, owned by `fastgo_order_writer`. Each checks its caller itself. The driver
 --   has no read at all.
 -- * R105: the free comment may name a person, so it is erased with the account that wrote it. The stars stay.
--- * Locks: the order row (FOR NO KEY UPDATE, as `core.recipient_link_lock`), then the insert. Time is `p_at` (RV-08).
+-- * Locks: the customer's account (FOR SHARE), the order row (FOR NO KEY UPDATE, as `core.recipient_link_lock`), then the insert. Time is `p_at` (RV-08).
 
 do $$
 begin
@@ -112,6 +112,10 @@ begin
   if p_order is null or p_stars is null or p_tags is null or p_comment is null or p_at is null or p_days is null then
     raise exception 'every parameter is required' using errcode = 'null_value_not_allowed';
   end if;
+  -- The active account first, FOR SHARE, as every writer of a person's rows (0016): a comment sent while the account closes waits, then finds
+  -- it closed, so none is written after the erasure (R105).
+  perform 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active' for share;
+  if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
   select o.ended_at + make_interval(days => p_days) into v_until from core.orders o
    where o.id = p_order and (o.owner_account_id = core.app_user_id() or o.owner_company_id = core.app_company_id())
      for no key update;
