@@ -15,10 +15,10 @@ Owner: Helmi (`@Helmi-Megdiche`), testing. Built on 20 Nov 2026 from `main` at `
 | Group | Rows | Status |
 |---|---|---|
 | T | 61 | Covered 45, Partial 9, Not covered 1, Blocked 6 |
-| DR | 36 | Covered 33, Partial 2, Not covered 1 |
+| DR | 36 | Covered 33, Partial 3 |
 | EX | 17 | Covered 16, Not covered 1 |
 | CC | 4 | Covered 3, Partial 1 |
-| **All** | **118** | **Covered 97, Partial 12, Not covered 3, Blocked 6** |
+| **All** | **118** | **Covered 97, Partial 13, Not covered 2, Blocked 6** |
 
 Before this reading the total was Covered 73, Partial 31, Not covered 6, Blocked 8. On 8 Nov it was Covered 10, Partial 15, Not covered 22, Blocked 71.
 
@@ -29,7 +29,7 @@ What is left, 21 rows:
 - GOFAST's accountant (VAT and stamp rates): DR34, CC3.
 - Reading by people: T32 (native speakers), T33 (screen reader), T51 (texts and CGV signed).
 - Rules not fully built: DR06 (logistics limited to its own work), T29 (the rows below with no route).
-- L2: DR36, EX13.
+- L2: DR36 (pay and its export), EX13.
 
 ## Status
 
@@ -209,7 +209,7 @@ Cahier key: D decides or validates, G manages, A acts in their own work, V sees,
 | DR33 | Créer des comptes et attribuer des rôles: Adm G; every other role gets 403 | Integration | P1 | G3 | API, BO | Covered | API (ADM5): `GET/POST /v1/users`, `PATCH /v1/users/{id}`, `POST /v1/users/{id}/invitation`, admin only, checked again on the stored account by the definers of migration 0089. `apps/api/src/int/rights-matrix.int.test.ts` (each role on the four operations, no session 401); `apps/api/src/int/staff-users.int.test.ts` "DR33: <role> gets 403 on the four routes and nothing is written", "DR33 RV-19: the database checks the stored account, not what the session says", "DR33: own role and own access are 409 ownAccount; own name is fine". Screen A31 (ADM7): `apps/backoffice/e2e/users.spec.ts` "DR33: the admin sees the three tabs, the accounts and the invite button", "DR33: management has no accounts tab and never calls /v1/users", "DR33: the <role> gets "Accès refusé" and nothing is called". The last admin who can sign in stays (#438): `apps/api/src/int/staff-users.int.test.ts` "DR33: the last admin who can sign in is not taken away by an approval" and "DR33: an other admin ..." (locked, missing or working second factor) and "DR33: the last admin who can sign in is not ... by an admin whose own second factor is locked" |
 | DR34 | Changer un plafond, un taux ou un droit comptable: Dir D, Adm A; every other role gets 403 | Integration | P1 | G3 | API, BO | Partial | API (ADM3): `createSettingChange` (Adm), `approveSettingChange` (Dir), `listSettings` and `listSettingChanges` (both), for the ceilings, cash and risk thresholds, the delivery promise and a contract's credit ceiling; the rights matrix (`rights-matrix.int.test.ts`) and `apps/api/src/int/settings.int.test.ts` "DR34: admin asks, management approves, both read; every other role gets 403 and nothing is written". API for the accounting right (ADM5): `GET /v1/role-changes` (management, admin), `POST /v1/role-changes/{id}/approve` (management); the request is made by the admin through the account routes. `apps/api/src/int/rights-matrix.int.test.ts` (`listRoleChanges`, `approveRoleChange` as every role); `apps/api/src/int/staff-users.int.test.ts` "DR34: ..." and "CC3 ...". Missing: the VAT and stamp rates, no route (waits for the written answer of GOFAST's accountant). Screen of the settings (ADM8, A33): `apps/backoffice/e2e/settings.spec.ts` "T54 CC3 DR34: ...". Screen of the accounting right (ADM7, A31): `apps/backoffice/e2e/users.spec.ts` "DR34 CC3: ..." Fees (RA3): `apps/api/src/int/fee-settings.int.test.ts` "CC3 DR34 ...", `apps/backoffice/e2e/settings.spec.ts` "DR34 CC3 BO-13 ...". |
 | DR35 | Consulter le journal d'audit: Dir V, Adm V; every other role gets 403 | Integration | P1 | G3 | API, BO | Covered | Real API: `apps/api/src/int/audit.int.test.ts` "DR35: management and admin read it and check it; every other role is 403, no session 401", and `rights-matrix.int.test.ts` for `listAuditEvents`, `listAuditFilters` and `getAuditIntegrity`, every role. Screen A32 (ADM7): `apps/backoffice/e2e/audit.spec.ts` "DR35: the <role> reads the log" (management, admin), "DR35: the <role> gets "Accès refusé" and nothing is called" (the 6 others) |
-| DR36 | Gérer dossiers, congés, pointage et gains (L2): Dir V, RH G; every other role gets 403 | Integration | P1 | G3 | API, BO | Not covered | L2; `apps/api/src/int/rights-matrix.int.test.ts` `it.todo` "DR36 no route yet: L2: HR files, leave, clocking and pay" |
+| DR36 | Gérer dossiers, congés, pointage et gains (L2): Dir V, RH G; every other role gets 403 | Integration | P1 | G3 | API, BO | Partial | GES-06 (XA11, 0151). Real API: HR files, leave and clocking are mapped in `apps/api/src/int/rights-matrix.ts` and called as every role by `rights-matrix.int.test.ts`; `apps/api/src/int/staff-files.int.test.ts` "DR36: admin, operations and logistics get 403 and see no staff document; hr adds, reads and removes; management only reads". Missing: pay, pay slips and the payroll export (XA12), no route yet |
 
 ### Outside people's rights (EX01 to EX17)
 
