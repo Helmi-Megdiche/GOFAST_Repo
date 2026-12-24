@@ -236,3 +236,17 @@ describe("GH-192: every handler that sets the session cookie is flagged in the c
       expect(handled.has(id), `${id} is handled now: drop it from the list`).toBe(false);
   });
 });
+
+describe("APP-01: CsrfGuard and the client app's bearer", () => {
+  const bearer = { authorization: "Bearer abc_DEF-123" };
+  const noOrigin = { method: "POST", cookies: {}, headers: { ...bearer } };
+  it("lets the app place an order without an Origin: its request carries a bearer, not a cookie", () => {
+    expect(run(noOrigin, "createOrder")).toBe(true);
+  });
+  it("keeps the rule for every other shape of a session opener", () => {
+    const denied = expect.objectContaining({ code: "ACCESS_DENIED" });
+    for (const headers of [{}, { authorization: "Basic abc" }, { authorization: "Bearer " }])
+      expect(() => run({ ...noOrigin, headers }, "createOrder")).toThrow(denied);
+    expect(() => run(noOrigin, "createSession")).toThrow(denied);
+  });
+});

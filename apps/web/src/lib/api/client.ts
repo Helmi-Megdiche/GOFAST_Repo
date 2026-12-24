@@ -31,6 +31,15 @@ function isSignInAttempt(request: Request): boolean {
   return request.method === "POST" && new URL(request.url).pathname === "/v1/sessions";
 }
 
+export type ApiTransport = { baseUrl: string; fetch: (input: Request) => Promise<Response> };
+
+let transport: ApiTransport | null = null;
+
+/** The Android app (apps/client) sends natively to the API's origin, with its token. The website never calls this. Set it before the first client is made. */
+export function setApiTransport(next: ApiTransport | null): void {
+  transport = next;
+}
+
 /**
  * Typed client on the contract. A cut or a timeout becomes NetworkError (the "lost answer" path),
  * before or after the headers: the body is read whole inside the guard, so the timeout covers it too.
@@ -40,8 +49,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const { locale, cookie, timeoutMs = 10_000 } = options;
   const clearOn401 = options.clearSessionOn401 ?? usesApi("auth");
   const baseUrl =
-    options.baseUrl ?? (typeof window === "undefined" ? (process.env.API_ORIGIN ?? "") : "");
-  const send = options.fetch ?? ((request: Request) => fetch(request));
+    options.baseUrl ??
+    transport?.baseUrl ??
+    (typeof window === "undefined" ? (process.env.API_ORIGIN ?? "") : "");
+  const send = options.fetch ?? transport?.fetch ?? ((request: Request) => fetch(request));
 
   const guarded = async (input: Request): Promise<Response> => {
     const controller = new AbortController();

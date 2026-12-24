@@ -1,8 +1,7 @@
 # Debug APK of the driver app on mock data (GH-49). A DEV build for the team to try on an Android phone: it holds the dev
 # enrolment screen and fake drivers, so it is never given to a driver. It is not a required check and does not touch ci.yml.
 # Actions are pinned by commit SHA; the tag is in the comment.
-# The same job then builds a second DEV APK on a real API at http://localhost:4000: the phone reaches the API of the PC by USB with
-# `adb reverse tcp:4000 tcp:<API port>` (apps/driver/CLAUDE.md). No server address or secret is in it.
+# The job is android-apk.yml, shared with the client app: it then builds a second DEV APK on a real API at http://localhost:4000.
 name: Android debug APK
 
 # A pull request runs it only for the driver app itself (CI2). The web code the APK wraps, shared packages included, is built and
@@ -12,15 +11,19 @@ on:
   pull_request:
     paths:
       - "apps/driver/**"
+      - "packages/native/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-apk.yml"
   push:
     branches: [main]
     paths:
       - "apps/driver/**"
       - "packages/domain/**"
       - "packages/i18n/**"
+      - "packages/native/**"
       - "packages/ui/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-apk.yml"
 
 permissions:
   contents: read
@@ -31,102 +34,6 @@ concurrency:
 
 jobs:
   apk:
-    name: Android debug APK (mock data)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Enable pnpm (version from package.json)
-        run: |
-          npm install -g corepack@latest
-          corepack enable
-          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
-
-      - run: pnpm install --frozen-lockfile
-
-      # Builds the web app into dist-devapk/ (never dist/, RV-43) with the dev screen on, and copies it into the Android project.
-      - name: Build the web app and sync Capacitor
-        run: pnpm --filter @fastgo/driver android:devapk
-
-      # Checks the Gradle wrapper jar and reports the build. Its own cache is off (CI2): the open-source "basic" provider also saves after a
-      # FAILED build, under a key that is never written again. On 10 Dec it kept the nearly empty cache of a run that Maven Central had
-      # refused (429), and every later run restored that and downloaded everything again. The default "enhanced" provider is proprietary
-      # code under Gradle's terms of use, and GOFAST is a commercial project.
-      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
-        with:
-          cache-disabled: true
-          cache-provider: basic
-
-      # The Gradle distribution and the Maven downloads. actions/cache saves only when the whole job passed, so an entry is always complete.
-      # The key follows the Gradle files (after `cap sync`, whose generated files name the Capacitor versions); after a change the last
-      # entry is the starting point and only the new files are downloaded. To start from an empty cache, raise v1.
-      - name: Cache the Gradle downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/wrapper
-            ~/.gradle/caches/modules-2
-          key: gradle-downloads-v1-${{ runner.os }}-${{ hashFiles('apps/driver/android/**/*.gradle', 'apps/driver/android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-downloads-v1-${{ runner.os }}-
-
-      # Up to 3 tries, 60 s apart, for a run that must download (Maven Central answers 429, too many requests). A real build error fails
-      # 3 times and the job stays red.
-      - name: Build the debug APK
-        working-directory: apps/driver/android
-        run: |
-          touch "$RUNNER_TEMP/before-gradle"
-          for try in 1 2 3; do
-            if ./gradlew assembleDebug; then exit 0; fi
-            if [ "$try" -lt 3 ]; then echo "Gradle failed (try $try of 3), waiting 60 s"; sleep 60; fi
-          done
-          exit 1
-
-      # Whether the cache did its job: 0 files with a complete cache.
-      - name: Count the files Gradle downloaded
-        if: ${{ !cancelled() }}
-        run: |
-          echo "Files downloaded from the Maven repositories: $(find ~/.gradle/caches/modules-2/files-* -type f -cnewer "$RUNNER_TEMP/before-gradle" | wc -l)"
-
-      - name: Upload the APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gofast-driver-DEV-mock-apk
-          path: apps/driver/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
-      # After the mock APK is uploaded: this build replaces dist-devapk/ and app-debug.apk.
-      - name: Build the web app on the real API and sync Capacitor
-        run: pnpm --filter @fastgo/driver android:apiapk
-        env:
-          VITE_FG_API_ORIGIN: http://localhost:4000
-
-      - name: Build the debug APK on the real API
-        working-directory: apps/driver/android
-        run: ./gradlew assembleDebug
-
-      - name: Upload the APK on the real API
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gofast-driver-DEV-api-apk
-          path: apps/driver/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+    uses: ./.github/workflows/android-apk.yml
+    with:
+      app: driver

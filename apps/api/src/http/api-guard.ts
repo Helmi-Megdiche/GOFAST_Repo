@@ -10,7 +10,7 @@ import type { FastifyRequest } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
-import { OwnerCheck, PartnerKeys, SessionResolver, type Actor } from "./session.ts";
+import { bearerOf, OwnerCheck, PartnerKeys, SessionResolver, type Actor } from "./session.ts";
 import {
   type InvalidInputHooks,
   ON_INVALID_INPUT,
@@ -18,11 +18,13 @@ import {
   OPERATIONS,
 } from "./tokens.ts";
 
+export { bearerOf };
+
 declare module "fastify" {
   interface FastifyRequest {
     actor?: Actor | null;
     operation?: Op;
-    /** GH-205: the session id the request came with as `Authorization: Bearer` (driver routes only), for the sign-out. */
+    /** GH-205: the session id the request came with as `Authorization: Bearer` (where the operation takes one), for the sign-out. */
     bearerSession?: string;
   }
 }
@@ -54,13 +56,11 @@ export function toFields(errors: AjvError[], prefix = ""): FieldError[] {
 }
 
 /**
- * GH-205: `Authorization: Bearer <session id>`. Anything else (another scheme, a malformed value) is no session, so the request
- * is 401 like one without credentials; the cookie is not tried instead.
+ * APP-01: on a route a private customer also uses, a `Basic` header is the staging wall's (the browser sends it with every call and
+ * Caddy passes it on), not a session: the website's cookie counts. The driver-only routes keep their rule.
  */
-export function bearerOf(header: string | undefined): string | null {
-  if (header === undefined) return null;
-  const m = /^Bearer ([A-Za-z0-9_-]{1,100})$/.exec(header);
-  return m ? m[1]! : "";
+function sessionHeader(op: Op, header: string | undefined): string | null {
+  return op.bearer.includes("customer") && /^basic /i.test(header ?? "") ? null : bearerOf(header);
 }
 
 /**
@@ -101,14 +101,16 @@ export class ApiGuard implements CanActivate {
       if (!req.actor) throw new ApiError("AUTH_REQUIRED");
       await this.authorize(req, op, req.actor);
     } else if (!op.roles.includes("public")) {
-      const bearer = op.bearer ? bearerOf(req.headers.authorization) : null;
+      const bearer = op.bearer.length > 0 ? sessionHeader(op, req.headers.authorization) : null;
       if (bearer) req.bearerSession = bearer;
       req.actor = await this.sessions.resolve({
         cookies: (req.cookies ?? {}) as Record<string, string | undefined>,
         bearer,
+        accepts: op.bearer,
       });
-      // #181: a route open to a guest takes a request with no live session; the handler sees `actor` null.
-      if (!req.actor && op.roles.includes("guest")) req.actor = null;
+      // #181: a route open to a guest takes a request with no live session; the handler sees `actor` null. APP-01: not one that
+      // says it is signed in: a dead bearer is 401, never a guest.
+      if (!req.actor && op.roles.includes("guest") && bearer === null) req.actor = null;
       else if (!req.actor) throw new ApiError("AUTH_REQUIRED");
       else await this.authorize(req, op, req.actor);
     }

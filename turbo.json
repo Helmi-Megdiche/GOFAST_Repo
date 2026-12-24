@@ -23,6 +23,23 @@
     },
     "test:e2e": {
       "cache": false
+    },
+    "@fastgo/client#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"],
+      "outputs": ["dist/**"]
+    },
+    "@fastgo/client#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]
+    },
+    "@fastgo/client#test": {
+      "dependsOn": ["^bundle"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]
+    },
+    "@fastgo/client#lint": {
+      "dependsOn": ["^lint"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]
     }
   }
 }

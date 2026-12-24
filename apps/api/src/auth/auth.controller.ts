@@ -123,6 +123,16 @@ export class AuthController {
     return s.me;
   }
 
+  @Post("app/sessions")
+  @HttpCode(201)
+  @Operation("createAppSession")
+  createAppSession(
+    @Body() body: Schemas["AppSignInRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["AppSignedIn"]> {
+    return this.auth.appSignIn(body, ctxOf(req));
+  }
+
   @Post("sessions/google")
   @HttpCode(201)
   @Operation("createGoogleSession")

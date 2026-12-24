@@ -16,6 +16,7 @@ get:
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none
   x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - name: id
       in: path

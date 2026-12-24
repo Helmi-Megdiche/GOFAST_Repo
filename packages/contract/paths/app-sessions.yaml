@@ -1,0 +1,32 @@
+post:
+  operationId: createAppSession
+  summary: Sign in to the Android client app with a proved phone
+  description: >-
+    APP-01. Addition to the cahier. The private customer proves their phone by SMS (`createPhoneCheck` and
+    `verifyPhoneCheck`, purpose `appSignIn`), then gets a session token for `Authorization: Bearer` (see the `customerBearer`
+    scheme). It sets no cookie. An active `individual` account of that phone signs in (a password, a Google identity or a guest
+    order changes nothing); a phone with no account gets a light account, as a guest order makes one, with the terms accepted.
+    422 RULE_REFUSED: `phone_check_id` `invalid` (unknown, used, or made for another phone or purpose); `phone` `notCustomer`
+    when the proved phone belongs to a merchant member, a driver or a staff member: the app is for private customers
+    (PROVISIONAL). Nothing is said about an account before the code is proved. Calls are limited per IP (429).
+  tags: [auth]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/account.yaml#/AppSignInRequest" }
+  responses:
+    "201":
+      description: Signed in.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/account.yaml#/AppSignedIn" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

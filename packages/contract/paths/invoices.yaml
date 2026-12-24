@@ -11,6 +11,7 @@ get:
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - name: status
       in: query

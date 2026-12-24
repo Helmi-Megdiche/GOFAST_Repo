@@ -5392,7 +5392,6 @@
         "due": "Réponse due",
         "action": "Action"
       },
-      "closedAccount": "Compte fermé",
       "unassigned": "Non attribué",
       "unnamed": "Sans nom",
       "openLink": "Ouvrir",
@@ -9671,6 +9670,36 @@
       "tooMany": "Message non envoyé : trop de messages à la suite. Réessayez dans une minute.",
       "chatFull": "Message non envoyé : le nombre maximal de messages est atteint pour cette livraison.",
       "chatClosed": "Message non envoyé : la livraison n'est plus en cours."
+    }
+  },
+  "clientApp": {
+    "welcome": {
+      "title": "Envoyez un colis en moins de 2 minutes.",
+      "text": "Le prix est affiché avant de commander et chaque remise est prouvée.",
+      "start": "Commencer",
+      "browse": "Voir sans compte"
+    },
+    "signIn": {
+      "title": "Quel est votre numéro ?",
+      "intro": "Nous vous enverrons un code par SMS pour vérifier que c'est bien vous.",
+      "notCustomer": "L'application est réservée aux particuliers. Les commerçants utilisent le site web de GOFAST.",
+      "newCode": "La vérification de votre numéro n'est plus valable : un nouveau code est nécessaire."
+    },
+    "home": {
+      "greeting": "Bonjour",
+      "greetingName": "Bonjour {name}",
+      "signedOut": "Connectez-vous pour retrouver votre compte GOFAST.",
+      "soon": "La commande et le suivi arrivent bientôt dans l'application."
+    },
+    "account": {
+      "privacy": "Confidentialité et données",
+      "signOut": "Se déconnecter"
+    },
+    "language": {
+      "intro": "Les écrans et les SMS de GOFAST utiliseront cette langue."
+    },
+    "tabs": {
+      "account": "Compte"
     }
   }
 }
