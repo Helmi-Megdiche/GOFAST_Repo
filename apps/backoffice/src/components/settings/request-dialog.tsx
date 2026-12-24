@@ -229,7 +229,10 @@ export function RequestDialog({
               ref={box}
               label={t(OFF_LABELS[target.unit] ?? "disable")}
               checked={off}
-              onChange={(e) => setOff(e.target.checked)}
+              onChange={(e) => {
+                setOff(e.target.checked);
+                setProblem(null);
+              }}
             />
           ) : null}
           {target.setting === "auto_dispatch_lead_minutes" ? <p>{a("autoDispatchNote")}</p> : null}

@@ -382,7 +382,7 @@ test("FE-02 FE-03 DR34: admin asks a cut-off time, a weight in kg and the forbid
   await expect(row(page, "cutoff_express_time")).toContainText("Demande en attente : 17:30");
 
   await ask("parcel_small_max_weight_g");
-  await expect(dialog).toContainText("Entre 0,001 et 999,9.");
+  await expect(dialog).toContainText("Entre 0,1 et 999,9.");
   await expect(dialog.getByRole("checkbox", { name: "Aucune limite" })).toBeVisible();
   await dialog.getByRole("textbox", { name: "Nouveau poids maximal (kg)" }).fill("2,5");
   await send.click();
@@ -395,6 +395,10 @@ test("FE-02 FE-03 DR34: admin asks a cut-off time, a weight in kg and the forbid
   await send.click();
   await expect(dialog).toContainText("Saisissez la liste dans les trois langues.");
   await expect(area("arabe")).toBeFocused();
+  const none = dialog.getByRole("checkbox", { name: "Aucune liste" });
+  await none.check();
+  await expect(dialog).not.toContainText("Saisissez la liste dans les trois langues.");
+  await none.uncheck();
   await expect(area("arabe")).toHaveAttribute("dir", "rtl");
   await area("arabe").fill(FORBIDDEN.ar);
   await area("anglais").fill("x".repeat(1001));

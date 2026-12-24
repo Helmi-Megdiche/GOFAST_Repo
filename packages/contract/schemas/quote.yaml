@@ -35,7 +35,7 @@ ServiceCatalog:
           code: { $ref: "common.yaml#/ParcelTypeCode" }
           max_weight_g:
             type: [integer, "null"]
-            minimum: 1
+            minimum: 100
             description: >-
               FE-03 (QA1). The heaviest parcel of this type, in grams. A quote or an order edit above it answers 422 `tooHeavy`. Null is no
               limit of the type.

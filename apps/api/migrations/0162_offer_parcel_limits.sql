@@ -29,10 +29,10 @@ alter table core.pricing_settings
   add constraint pricing_settings_cutoff_express_time check (cutoff_express_time is null or cutoff_express_time between 0 and 1439),
   add constraint pricing_settings_cutoff_standard_time check (cutoff_standard_time is null or cutoff_standard_time between 0 and 1439),
   add constraint pricing_settings_cutoff_scheduled_time check (cutoff_scheduled_time is null or cutoff_scheduled_time between 0 and 1439),
-  add constraint pricing_settings_parcel_document_max_weight_g check (parcel_document_max_weight_g is null or parcel_document_max_weight_g between 1 and 999900),
-  add constraint pricing_settings_parcel_small_max_weight_g check (parcel_small_max_weight_g is null or parcel_small_max_weight_g between 1 and 999900),
-  add constraint pricing_settings_parcel_medium_max_weight_g check (parcel_medium_max_weight_g is null or parcel_medium_max_weight_g between 1 and 999900),
-  add constraint pricing_settings_parcel_large_max_weight_g check (parcel_large_max_weight_g is null or parcel_large_max_weight_g between 1 and 999900),
+  add constraint pricing_settings_parcel_document_max_weight_g check (parcel_document_max_weight_g is null or parcel_document_max_weight_g between 100 and 999900),
+  add constraint pricing_settings_parcel_small_max_weight_g check (parcel_small_max_weight_g is null or parcel_small_max_weight_g between 100 and 999900),
+  add constraint pricing_settings_parcel_medium_max_weight_g check (parcel_medium_max_weight_g is null or parcel_medium_max_weight_g between 100 and 999900),
+  add constraint pricing_settings_parcel_large_max_weight_g check (parcel_large_max_weight_g is null or parcel_large_max_weight_g between 100 and 999900),
   add constraint pricing_settings_parcel_document_max_side_cm check (parcel_document_max_side_cm is null or parcel_document_max_side_cm between 1 and 1000),
   add constraint pricing_settings_parcel_small_max_side_cm check (parcel_small_max_side_cm is null or parcel_small_max_side_cm between 1 and 1000),
   add constraint pricing_settings_parcel_medium_max_side_cm check (parcel_medium_max_side_cm is null or parcel_medium_max_side_cm between 1 and 1000),
@@ -96,10 +96,10 @@ create or replace function gestion.setting_rule(p_setting text) returns table (u
       ('cutoff_express_time',            'time',         true,  0,  1439),
       ('cutoff_standard_time',           'time',         true,  0,  1439),
       ('cutoff_scheduled_time',          'time',         true,  0,  1439),
-      ('parcel_document_max_weight_g',   'grams',        true,  1,  999900),
-      ('parcel_small_max_weight_g',      'grams',        true,  1,  999900),
-      ('parcel_medium_max_weight_g',     'grams',        true,  1,  999900),
-      ('parcel_large_max_weight_g',      'grams',        true,  1,  999900),
+      ('parcel_document_max_weight_g',   'grams',        true,  100,  999900),
+      ('parcel_small_max_weight_g',      'grams',        true,  100,  999900),
+      ('parcel_medium_max_weight_g',     'grams',        true,  100,  999900),
+      ('parcel_large_max_weight_g',      'grams',        true,  100,  999900),
       ('parcel_document_max_side_cm',    'centimeters',  true,  1,  1000),
       ('parcel_small_max_side_cm',       'centimeters',  true,  1,  1000),
       ('parcel_medium_max_side_cm',      'centimeters',  true,  1,  1000),
@@ -200,6 +200,10 @@ begin
   end if;
   if (p_value is null and not r.nullable) or (p_value is not null and (p_value < r.minimum or p_value > r.maximum)) then
     raise exception 'value out of bounds' using errcode = 'invalid_parameter_value', hint = 'invalid', detail = 'value';
+  end if;
+  -- Every order form takes a weight in steps of 0.1 kg: a finer limit could not be typed, and one under 0.1 kg would refuse every parcel.
+  if r.unit = 'grams' and p_value % 100 <> 0 then
+    raise exception 'a weight limit goes by 100 g' using errcode = 'invalid_parameter_value', hint = 'invalid', detail = 'value';
   end if;
   if p_contract is not null then
     select c.status, c.company_id, c.credit_limit_millimes into k from core.contracts c where c.id = p_contract;

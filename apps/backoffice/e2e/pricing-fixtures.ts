@@ -206,7 +206,7 @@ const SETTINGS = [
   ...["document", "small", "medium", "large"].map((type) =>
     setting(`parcel_${type}_max_weight_g`, "grams", null, {
       nullable: true,
-      minimum: 1,
+      minimum: 100,
       maximum: 999_900,
     }),
   ),

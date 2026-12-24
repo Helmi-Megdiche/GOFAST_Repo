@@ -128,10 +128,10 @@ export function parseTime(input: string): number | null {
   return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
 }
 
-/** "2", "2,5" or "0.125" kg (three decimals at most) to whole grams, without a float. */
+/** "2" or "2,5" kg to whole grams, without a float. One decimal, as in every order form (the API refuses a finer limit). */
 export function parseKgToGrams(input: string): number | null {
-  const match = /^(\d{1,9})(?:\.(\d{1,3}))?$/.exec(toLatinDigits(input).trim().replace(",", "."));
-  return match ? Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0")) : null;
+  const match = /^(\d{1,9})(?:\.(\d))?$/.exec(toLatinDigits(input).trim().replace(",", "."));
+  return match ? Number(match[1]) * 1000 + Number(match[2] ?? "0") * 100 : null;
 }
 
 /** How a value reads: whole minutes of seconds as minutes, an unknown unit as the bare number. */

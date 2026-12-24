@@ -908,6 +908,18 @@ describe("FE-02 FE-03: cut-off times, parcel limits and forbidden objects", () =
     expect((await quote("small", 5001)).status).toBe(201);
   });
 
+  it("FE-03: a weight limit goes by 100 g, from 100 g, as the order forms take it", async () => {
+    for (const value of [50, 250, 1001])
+      expect(
+        refusal(
+          await call("POST", "/v1/setting-changes", {
+            who: admin,
+            body: { setting: "parcel_document_max_weight_g", value },
+          }),
+        ),
+      ).toEqual([400, "VALIDATION_FAILED", ["value:invalid"]]);
+  });
+
   it("FE-03: the list is asked, approved by another person, outdated, unchanged and taken away", async () => {
     const first = await askedTexts(list);
     expect(first).toMatchObject({

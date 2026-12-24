@@ -71,7 +71,7 @@ SettingName:
     nothing of that kind is erased.
     Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in
     minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional).
-    Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 1 to 999900, the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and
+    Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and
     `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does
     not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no
     limit.

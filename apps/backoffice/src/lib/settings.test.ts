@@ -279,11 +279,11 @@ describe("FE-02 FE-03 times, weights and texts", () => {
 
   it("FE-03: reads kilograms to whole grams without a float", () => {
     expect(parseKgToGrams("2,5")).toBe(2500);
-    expect(parseKgToGrams("1.005")).toBe(1005);
-    expect(parseKgToGrams("٠٫١٢٥")).toBe(125);
+    expect(parseKgToGrams("0.1")).toBe(100);
+    expect(parseKgToGrams("٠٫٥")).toBe(500);
     expect(parseKgToGrams("999.9")).toBe(999_900);
-    for (const text of ["1,0005", "-1", "2kg", ""]) expect(parseKgToGrams(text)).toBeNull();
-    const grams = { minimum: 1, maximum: 999_900 };
+    for (const text of ["0,05", "0,25", "1,0005", "-1", "2kg", ""]) expect(parseKgToGrams(text)).toBeNull();
+    const grams = { minimum: 100, maximum: 999_900 };
     expect(value("0", "grams", grams)).toEqual({ ok: false, error: "bounds" });
     expect(value("1000", "grams", grams)).toEqual({ ok: false, error: "bounds" });
   });
