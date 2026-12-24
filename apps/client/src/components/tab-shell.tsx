@@ -2,15 +2,17 @@ import { NavLink, Outlet } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { cn, Icon, type IconName } from "@fastgo/ui";
 
-/** The bottom tabs. Orders and invoices come with their screens (XC12, XC13). */
+/** The bottom tabs. */
 const TABS: {
-  to: "" | "compte/factures" | "compte";
+  to: string;
   icon: IconName;
-  label: "home" | "invoices" | "account";
+  label:
+    "common.home" | "account.nav.orders" | "clientApp.tabs.invoices" | "clientApp.tabs.account";
 }[] = [
-  { to: "", icon: "home", label: "home" },
-  { to: "compte/factures", icon: "rcpt", label: "invoices" },
-  { to: "compte", icon: "user", label: "account" },
+  { to: "", icon: "home", label: "common.home" },
+  { to: "compte/commandes", icon: "list", label: "account.nav.orders" },
+  { to: "compte/factures", icon: "rcpt", label: "clientApp.tabs.invoices" },
+  { to: "compte", icon: "user", label: "clientApp.tabs.account" },
 ];
 
 export function TabShell() {
@@ -40,7 +42,7 @@ export function TabShell() {
             >
               <Icon name={tab.icon} />
             </span>
-            {tab.label === "home" ? t("common.home") : t(`clientApp.tabs.${tab.label}`)}
+            {t(tab.label)}
           </NavLink>
         ))}
       </nav>

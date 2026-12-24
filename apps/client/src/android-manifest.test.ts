@@ -7,18 +7,45 @@ const read = (file: string) => readFileSync(path.join(app, file), "utf8");
 const manifest = read("src/main/AndroidManifest.xml");
 
 describe("APP-01 Android manifest", () => {
-  it("APP-01 asks for the network and nothing else", () => {
+  it("APP-01 asks for the network and, for APP-04, to show notifications; nothing else", () => {
     expect(
       [...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]),
-    ).toEqual(["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]);
+    ).toEqual([
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.POST_NOTIFICATIONS",
+    ]);
   });
 
-  it("APP-01 exports the launcher only: no service, receiver or deep link", () => {
+  it("APP-01 exports the launcher only: no receiver or deep link", () => {
     expect(manifest.match(/android:exported="true"/g)).toHaveLength(1);
-    expect(manifest).not.toMatch(/<(service|receiver)\b/);
-    expect(manifest.match(/<intent-filter/g)).toHaveLength(1);
+    expect(manifest).not.toMatch(/<receiver\b/);
+    // the launcher's, and the messaging service's
+    expect(manifest.match(/<intent-filter/g)).toHaveLength(2);
     expect(manifest).toContain("android.intent.category.LAUNCHER");
     expect(manifest).not.toContain("<data ");
+  });
+
+  it("APP-04 has one private messaging service, and Firebase stays quiet until asked", () => {
+    const services = manifest.match(/<service\b[\s\S]*?<\/service>/g);
+    expect(services).toHaveLength(1);
+    expect(services![0]).toContain('android:name=".PushService"');
+    expect(services![0]).toContain('android:exported="false"');
+    expect(services![0]).toContain('android:name="com.google.firebase.MESSAGING_EVENT"');
+    for (const [name, value] of [
+      ["firebase_messaging_installation_id_enabled", "true"],
+      ["firebase_messaging_auto_init_enabled", "false"],
+      ["firebase_analytics_collection_enabled", "false"],
+    ])
+      expect(manifest).toMatch(new RegExp(`"${name}"\\s+android:value="${value}"`));
+    expect(read("build.gradle")).toContain("com.google.firebase:firebase-messaging:26.0.3");
+    expect(read("../.gitignore")).toMatch(/^google-services\.json$/m);
+  });
+
+  it("APP-04 the Java shows no words of its own, and shows nothing while off", () => {
+    const java = (name: string) => read(`src/main/java/tn/gofast/client/${name}.java`);
+    expect(java("PushService")).toMatch(/getBoolean\("on", false\)\) \{\s+return;/);
+    expect(java("PushPlugin")).toContain('call.getString("channelName")');
   });
 
   it("APP-04 has one private file provider, for the opened file and the camera's photo only", () => {

@@ -5388,9 +5388,23 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.invoices.rowLine` | <date></date>، <amount></amount> | <date></date>, <amount></amount> | [ ] |
 | `clientApp.invoices.upToDate` | لا توجد مبالغ مستحقة. | Vous êtes à jour. | [ ] |
 | `clientApp.language.intro` | ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة. | Les écrans et les SMS de GOFAST utiliseront cette langue. | [ ] |
+| `clientApp.notifications.canceled` | تم إلغاء الطلب | Commande annulée | [ ] |
+| `clientApp.notifications.confirmed` | تم تأكيد الطلب | Commande confirmée | [ ] |
+| `clientApp.notifications.empty` | لا جديد حول طلباتكم حالياً. | Aucune nouvelle de vos commandes pour le moment. | [ ] |
+| `clientApp.notifications.inTransit` | طردكم في الطريق | Votre colis est en route | [ ] |
+| `clientApp.notifications.pickedUp` | تم استلام الطرد | Colis pris en charge | [ ] |
+| `clientApp.notifications.pickupFailed` | لم يتم الاستلام | Collecte ratée | [ ] |
+| `clientApp.notifications.returned` | تم إرجاع الطرد | Colis rendu | [ ] |
 | `clientApp.order.done` | تمّ تسجيل طلبك. | C'est enregistré. | [ ] |
 | `clientApp.order.stepOf` | {n} من {total} | {n} sur {total} | [ ] |
 | `clientApp.order.when` | متى؟ | Quand ? | [ ] |
+| `clientApp.orders.arrives` | يصل حوالي <time></time> | Arrive vers <time></time> | [ ] |
+| `clientApp.orders.invoice` | عرض الفاتورة | Voir la facture | [ ] |
+| `clientApp.orders.new` | توصيلة جديدة | Nouvelle livraison | [ ] |
+| `clientApp.orders.notRateable` | لا يمكن تقييم هذا التوصيل. | Cette livraison ne peut pas être notée. | [ ] |
+| `clientApp.orders.over` | انتهى التوصيل | Livraison terminée | [ ] |
+| `clientApp.orders.rate` | قيّم التوصيل | Noter la livraison | [ ] |
+| `clientApp.orders.rateTitle` | كيف كان التوصيل؟ | Comment était-ce ? | [ ] |
 | `clientApp.signIn.intro` | سنرسل إليك رمزًا عبر رسالة قصيرة للتأكد من أنك صاحب الرقم. | Nous vous enverrons un code par SMS pour vérifier que c'est bien vous. | [ ] |
 | `clientApp.signIn.newCode` | لم يعد التحقق من رقمك صالحاً: يلزم رمز جديد. | La vérification de votre numéro n'est plus valable : un nouveau code est nécessaire. | [ ] |
 | `clientApp.signIn.notCustomer` | التطبيق مخصّص للأفراد. يستعمل التجّار موقع GOFAST. | L'application est réservée aux particuliers. Les commerçants utilisent le site web de GOFAST. | [ ] |

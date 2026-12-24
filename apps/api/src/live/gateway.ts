@@ -92,11 +92,10 @@ export function startLiveGateway(opts: {
         if (!origin || !allowedOrigins.includes(origin))
           return refuse(socket, "ACCESS_DENIED", lang);
       }
-      // APP-01: drivers only; the client app's bearer comes with XC12.
       const credentials: Credentials = {
         cookies: hs.cookies,
         bearer: hs.bearer,
-        accepts: ["driver"],
+        accepts: ["driver", "customer"],
       };
       const actor = await sessions.resolve(credentials);
       const id = hs.kind === "bearer" ? hs.bearer : hs.cookies[cookieName];

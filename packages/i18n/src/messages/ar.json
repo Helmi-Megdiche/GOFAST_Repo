@@ -9883,6 +9883,24 @@
       "when": "متى؟",
       "done": "تمّ تسجيل طلبك."
     },
+    "orders": {
+      "new": "توصيلة جديدة",
+      "arrives": "يصل حوالي <time></time>",
+      "over": "انتهى التوصيل",
+      "rate": "قيّم التوصيل",
+      "rateTitle": "كيف كان التوصيل؟",
+      "invoice": "عرض الفاتورة",
+      "notRateable": "لا يمكن تقييم هذا التوصيل."
+    },
+    "notifications": {
+      "confirmed": "تم تأكيد الطلب",
+      "pickedUp": "تم استلام الطرد",
+      "inTransit": "طردكم في الطريق",
+      "pickupFailed": "لم يتم الاستلام",
+      "returned": "تم إرجاع الطرد",
+      "canceled": "تم إلغاء الطلب",
+      "empty": "لا جديد حول طلباتكم حالياً."
+    },
     "invoices": {
       "upToDate": "لا توجد مبالغ مستحقة.",
       "rowLine": "<date></date>، <amount></amount>"

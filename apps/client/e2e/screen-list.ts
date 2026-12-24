@@ -12,12 +12,15 @@ import {
   type LocaleCase,
   me,
 } from "./helpers";
+import { delivered, openAt, ordersApi, rating, running, sample } from "./orders-fakes";
+import { routeTiles } from "../../web/e2e/tiles-fixture";
 import {
   addressBox,
   CENTRE,
   delegation,
   field,
   main,
+  newsApi,
   next,
   office,
   onStep,
@@ -34,6 +37,72 @@ import {
   ZONES,
 } from "./order-api";
 import { accountApi, INVOICE, openSignedIn, ticket } from "./account-api";
+
+const t = (code: Locale) => text(code);
+const RUNNING = running();
+const DONE = delivered();
+const detail = (order: { tracking_number: string }) => `/compte/commandes/${order.tracking_number}`;
+
+/** APP-04, APP-05: the order screens, each in one state. */
+const ORDER_SCREENS = (
+  [
+    ["orders-list", "/compte/commandes", {}],
+    ["orders-all", "/compte/commandes?statut=toutes", {}],
+    ["orders-search", "/compte/commandes?q=zzz", {}],
+    ["orders-empty", "/compte/commandes", { none: true }],
+    ["orders-error", "/compte/commandes", { fail: "GET /v1/orders" }],
+    ["orders-running", detail(RUNNING), {}],
+    ["orders-running-map", detail(RUNNING), { map: true }],
+    ["orders-delivered", detail(DONE), {}],
+    ["orders-rated", detail(DONE), { rated: true }],
+    ["orders-rate", `${detail(DONE)}/noter`, {}],
+    ["orders-rate-closed", `${detail(DONE)}/noter`, { closed: true }],
+    ["orders-not-found", "/compte/commandes/FG-0000-0000", {}],
+  ] satisfies [
+    string,
+    string,
+    { none?: boolean; fail?: string; map?: boolean; rated?: boolean; closed?: boolean },
+  ][]
+).map(([name, path, state]) => ({
+  name,
+  async open(page: Page, { code }: LocaleCase) {
+    const api = await ordersApi(page, code, "none" in state ? [] : sample());
+    if ("fail" in state) api.answers[state.fail] = () => ({ status: 500 });
+    if ("rated" in state)
+      api.state.rating = rating({
+        state: "rated",
+        rated_by: "customer",
+        rating: { stars: 4, tags: ["fast"], comment: "", rated_at: "2026-11-04T08:00:00Z" },
+      });
+    if ("closed" in state) api.state.rating = rating({ state: "closed" });
+    api.state.chat.messages.push({
+      id: "00000000-0000-4000-8000-000000000960",
+      from: "driver",
+      text: "Je suis en bas.",
+      sent_at: "2026-11-04T08:20:00Z",
+      earlier: false,
+    });
+    await routeTiles(page, "map" in state);
+    await openAt(page, path, code);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+    if (name === "orders-running" || name === "orders-running-map")
+      await expect(page.getByRole("log")).toContainText("Je suis en bas.");
+    if (name === "orders-running-map")
+      await expect(page.getByTestId("driver-map")).toHaveAttribute("data-ready", "");
+    // A long list: at its end, where nothing lies under the button or the tab bar.
+    if (name === "orders-all") {
+      await expect(main(page).getByRole("listitem")).toHaveCount(sample().length);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    }
+    if (name === "orders-error")
+      await expect(main(page)).toContainText(t(code).orders.list.error.title);
+    if (name === "orders-delivered")
+      await expect(main(page).locator("figure img")).toHaveAttribute("src", /^blob:/);
+    if (name === "orders-rate-closed")
+      await expect(main(page)).toContainText(t(code).rating.closed);
+  },
+}));
 
 /** Every screen of the app on the faked API, each opened from nothing: screens.spec.ts checks them, shots.spec.ts pictures them. */
 export const SCREENS: {
@@ -178,7 +247,7 @@ export const SCREENS: {
       );
       await signedIn(page, code);
       await page.goto(`/${code}`);
-      await expect(main(page).locator("div[data-inverse].rounded-xl")).toHaveCount(2);
+      await expect(main(page).locator("a[data-inverse].rounded-xl")).toHaveCount(2);
       await expect(
         page.getByRole("region", { name: text(code).clientApp.home.frequent }),
       ).toBeVisible();
@@ -270,6 +339,25 @@ export const SCREENS: {
       await signedIn(page, code);
       await page.goto(`/${code}/commander`);
       await expect(main(page)).toContainText(text(code).order.suspended.text);
+    },
+  },
+  ...ORDER_SCREENS,
+  {
+    name: "notifications",
+    async open(page, { code }) {
+      await newsApi(page, code, ["confirmed", "in_transit", "delivered", "pickup_failed"]);
+      await signedIn(page, code);
+      await page.goto(`/${code}/compte/notifications`);
+      await expect(main(page).getByRole("listitem")).toHaveCount(4);
+    },
+  },
+  {
+    name: "notifications-empty",
+    async open(page, { code }) {
+      await newsApi(page, code, []);
+      await signedIn(page, code);
+      await page.goto(`/${code}/compte/notifications`);
+      await expect(main(page)).toContainText(text(code).clientApp.notifications.empty);
     },
   },
   // XC13. The signed-in invoice screens need the invoices on the API (task A).

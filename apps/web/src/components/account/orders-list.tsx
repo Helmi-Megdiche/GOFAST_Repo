@@ -28,6 +28,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { ordersPort } from "@/lib/data";
 import type { OrderFilter, OrdersPage, OrdersQuery } from "@/lib/data/account-orders";
+import type { ListOptions } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
@@ -51,37 +52,65 @@ const FILTERS: OrderFilter[] = ["all", "inProgress", "delivered", "failed"];
 
 type Href = (next: Partial<OrdersQuery>) => { pathname: string; query: Record<string, string> };
 
+/** How a screen reads its URL and writes it back; the Android app has its own default chip. */
+export type OrdersListUrl = {
+  parse: typeof parseOrdersQuery;
+  toParams: typeof ordersQueryToParams;
+};
+const WEBSITE_URL: OrdersListUrl = { parse: parseOrdersQuery, toParams: ordersQueryToParams };
+
+/** The list of the URL's query: C02 and the Android app's screen (apps/client). */
+export function useOrdersList(
+  space: OrderSpace,
+  url: OrdersListUrl = WEBSITE_URL,
+  extra?: ListOptions,
+) {
+  const { base, merchant, pageSize } = ORDER_SPACES[space];
+  const params = useSearchParams();
+  const router = useRouter();
+  const query = url.parse(params);
+  // The first read and a "Try again" ask the source; filters and pages reuse the list (S6).
+  const freshRef = useRef(true);
+  const { state, reload: reloadList } = useLoader((session) => {
+    const fresh = freshRef.current;
+    freshRef.current = false;
+    return ordersPort().listOrders(session, query, {
+      fresh,
+      bounded: merchant,
+      pageSize,
+      ...extra,
+    });
+  }, JSON.stringify(query));
+  const reload = () => {
+    freshRef.current = true;
+    reloadList();
+  };
+  const href: Href = (next) => ({
+    pathname: base,
+    query: url.toParams({ ...query, page: 1, ...next }),
+  });
+  const go = (next: Partial<OrdersQuery>) => router.replace(href(next), { scroll: false });
+  return { query, state, reload, href, go };
+}
+
+/** "YYYY-MM" to the middle of that month, so the Tunis time zone cannot move it to another one. */
+export function monthLabel(month: string, locale: Locale): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return formatDate(Date.UTC(year, number - 1, 15, 12), locale, "month");
+}
+
 /**
  * C02 (ESP-04): search, filter chips, month, pages. The URL is the source of truth
  * (`?statut=&mois=&q=&page=`): it is read on every render and every control only writes it, so a
  * reload or a shared link shows the same list. Changing a filter goes back to page 1.
  */
 export function OrdersList({ space }: { space: OrderSpace }) {
-  const { base, merchant, pageSize } = ORDER_SPACES[space];
+  const { merchant } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
   const m = useTranslations("merchantOrders");
-  const params = useSearchParams();
-  const router = useRouter();
-  const query = parseOrdersQuery(params);
-  // The first read and a "Try again" ask the source; filters and pages reuse the list (S6).
-  const freshRef = useRef(true);
-  const { state, reload: reloadList } = useLoader((session) => {
-    const fresh = freshRef.current;
-    freshRef.current = false;
-    return ordersPort().listOrders(session, query, { fresh, bounded: merchant, pageSize });
-  }, JSON.stringify(query));
-  const reload = () => {
-    freshRef.current = true;
-    reloadList();
-  };
+  const { query, state, reload, href, go } = useOrdersList(space);
   const searchId = useId();
   const hintId = useId();
-
-  const href: Href = (next) => ({
-    pathname: base,
-    query: ordersQueryToParams({ ...query, page: 1, ...next }),
-  });
-  const go = (next: Partial<OrdersQuery>) => router.replace(href(next), { scroll: false });
 
   const onSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -197,11 +226,6 @@ function MonthSelect({
   const id = useId();
   // The month in the URL stays selectable while the list is loading or if it has no order.
   const options = value && !months.includes(value) ? [value, ...months] : months;
-  // "YYYY-MM" to the middle of that month, so the Tunis time zone cannot move it to another one.
-  const label = (month: string) => {
-    const [year, number] = month.split("-").map(Number) as [number, number];
-    return formatDate(Date.UTC(year, number - 1, 15, 12), locale, "month");
-  };
   return (
     <div className="flex items-center gap-2">
       <label htmlFor={id} className="text-xs font-medium text-muted">
@@ -216,7 +240,7 @@ function MonthSelect({
         <option value="">{anyLabel}</option>
         {options.map((month) => (
           <option key={month} value={month}>
-            {label(month)}
+            {monthLabel(month, locale)}
           </option>
         ))}
       </Select>
@@ -385,39 +409,55 @@ function Results({
           </TBody>
         </Table>
       </Frame>
-      {page.pages > 1 ? (
-        <nav aria-label={t("pagination")} className="flex items-center justify-between gap-3">
-          {page.page > 1 ? (
-            <Button
-              as={Link}
-              href={href({ page: page.page - 1 })}
-              scroll={false}
-              variant="secondary"
-              size="sm"
-            >
-              {t("previous")}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <span className="text-sm text-muted">
-            {t("page", { page: page.page, pages: page.pages })}
-          </span>
-          {page.page < page.pages ? (
-            <Button
-              as={Link}
-              href={href({ page: page.page + 1 })}
-              scroll={false}
-              variant="secondary"
-              size="sm"
-            >
-              {t("next")}
-            </Button>
-          ) : (
-            <span />
-          )}
-        </nav>
-      ) : null}
+      <OrdersPagination page={page} href={href} />
     </>
+  );
+}
+
+export function OrdersPagination({
+  page,
+  href,
+  className,
+}: {
+  page: OrdersPage;
+  href: Href;
+  className?: string;
+}) {
+  const t = useTranslations("orders.list");
+  if (page.pages <= 1) return null;
+  return (
+    <nav aria-label={t("pagination")} className="flex items-center justify-between gap-3">
+      {page.page > 1 ? (
+        <Button
+          as={Link}
+          href={href({ page: page.page - 1 })}
+          scroll={false}
+          variant="secondary"
+          size="sm"
+          className={className}
+        >
+          {t("previous")}
+        </Button>
+      ) : (
+        <span />
+      )}
+      <span className="text-sm text-muted">
+        {t("page", { page: page.page, pages: page.pages })}
+      </span>
+      {page.page < page.pages ? (
+        <Button
+          as={Link}
+          href={href({ page: page.page + 1 })}
+          scroll={false}
+          variant="secondary"
+          size="sm"
+          className={className}
+        >
+          {t("next")}
+        </Button>
+      ) : (
+        <span />
+      )}
+    </nav>
   );
 }

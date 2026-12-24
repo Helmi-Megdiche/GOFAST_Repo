@@ -10,9 +10,11 @@ with the rest of the contract). This file is the protocol around them. Values ma
 - Sign-in, the same sessions as REST, nothing new:
   - the session cookie (website, back-office, iPhone driver PWA). The `Origin` header must be one of the allowed origins
     (the CSRF list of REST), because a browser sends the cookie to a WebSocket of another site too;
-  - the Android driver app (`driverBearer`): a browser WebSocket cannot set `Authorization`, so the session id goes in the
-    subprotocol list, `Sec-WebSocket-Protocol: fastgo.live.v1, fastgo.bearer.<session id>`. The server answers with
+  - the Android apps, driver (`driverBearer`) and client (`customerBearer`, a private customer only): a browser WebSocket
+    cannot set `Authorization`, so the session id goes in the subprotocol list, `Sec-WebSocket-Protocol: fastgo.live.v1, fastgo.bearer.<session id>`. The server answers with
     `fastgo.live.v1` only. As for REST, a bearer session is never accepted as a cookie, nor the reverse. Never in the URL.
+    The `Origin` header is not checked for a bearer (the apps' WebView sends `https://localhost`): no browser adds the token
+    by itself.
 - Every account role may connect; what each session receives is decided per event by its rights.
 - Refused before the upgrade, with the usual `ErrorBody` JSON: 401 `AUTH_REQUIRED` (no session, ended session), 403
   `ACCESS_DENIED` (cookie without an allowed `Origin`), 429 `TOO_MANY_ATTEMPTS` with `Retry-After` (the person already has 20
@@ -20,7 +22,7 @@ with the rest of the contract). This file is the protocol around them. Values ma
   only sees a close 1006), so after a failed handshake the client makes one REST read of its own session (`GET /v1/me`, or
   `GET /v1/driver/session` in the driver app): a 401 there means sign in again, anything else means retry with the backoff.
 - A cookie and a `fastgo.bearer.` subprotocol together: the bearer is read and the cookie is not, as on a REST route that
-  takes `driverBearer`.
+  takes `driverBearer` or `customerBearer`.
 
 ## Frames
 

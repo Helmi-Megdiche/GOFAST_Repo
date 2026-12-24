@@ -4,6 +4,7 @@ import { IntlProvider } from "use-intl";
 import { isLocale, localeDir, messages, type Locale } from "@fastgo/i18n";
 import { readStoredLocale } from "~/lib/locale";
 import { NotFoundScreen } from "~/screens/not-found";
+import { PushBridge } from "./push-bridge";
 import { SkipLink } from "./skip-link";
 import { Splash } from "./splash";
 
@@ -23,6 +24,7 @@ export function LocaleLayout({ ready }: { ready: boolean }) {
       {ready ? (
         <>
           <SkipLink />
+          <PushBridge />
           {known ? <Outlet /> : <NotFoundScreen />}
         </>
       ) : (

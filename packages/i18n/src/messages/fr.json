@@ -9883,6 +9883,24 @@
       "when": "Quand ?",
       "done": "C'est enregistré."
     },
+    "orders": {
+      "new": "Nouvelle livraison",
+      "arrives": "Arrive vers <time></time>",
+      "over": "Livraison terminée",
+      "rate": "Noter la livraison",
+      "rateTitle": "Comment était-ce ?",
+      "invoice": "Voir la facture",
+      "notRateable": "Cette livraison ne peut pas être notée."
+    },
+    "notifications": {
+      "confirmed": "Commande confirmée",
+      "pickedUp": "Colis pris en charge",
+      "inTransit": "Votre colis est en route",
+      "pickupFailed": "Collecte ratée",
+      "returned": "Colis rendu",
+      "canceled": "Commande annulée",
+      "empty": "Aucune nouvelle de vos commandes pour le moment."
+    },
     "invoices": {
       "upToDate": "Vous êtes à jour.",
       "rowLine": "<date></date>, <amount></amount>"

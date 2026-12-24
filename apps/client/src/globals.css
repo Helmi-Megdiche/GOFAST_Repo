@@ -28,15 +28,52 @@
 }
 
 /* APP-03: 48 px tap targets on the order screens, whose controls are the website's. */
-[data-app-order] :is(input:not([type="checkbox"], [type="radio"]), select) {
+:is([data-app-order], [data-app-orders]) :is(input:not([type="checkbox"], [type="radio"]), select) {
   height: 3rem;
 }
-[data-app-order] button {
+[data-app-order] button,
+[data-app-orders] main button:not(.maplibregl-map button) {
   min-height: 3rem;
 }
 [data-app-order] label:has(> input[type="checkbox"]) {
   min-height: 3rem;
   align-items: center;
+}
+
+/*
+ * AC13: the website's driver map, edge to edge at the top. Its legend is the top of the sheet, over the map's lower edge; the OSM
+ * credit moves onto the map, above it (ODbL: it stays visible).
+ */
+[data-app-map] [data-testid="driver-map"] {
+  height: 45dvh;
+  border-width: 0;
+  border-radius: 0;
+}
+[data-app-map] figure {
+  position: relative;
+}
+[data-app-map] figcaption {
+  position: absolute;
+  inset-inline-end: 0.5rem;
+  bottom: 1.75rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+}
+[data-app-map] ul {
+  position: relative;
+  z-index: 1;
+  margin-top: -1.75rem;
+  padding: 1.25rem 1rem 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--color-surface);
+}
+[data-app-map] figure ~ p {
+  padding-inline: 1rem;
+}
+/* In Arabic the back button sits where the map's zoom buttons are: they go under it. */
+[dir="rtl"] [data-app-map] [data-testid="driver-map"] > div.absolute {
+  top: 4.5rem;
 }
 
 /* XC13: the same targets on the app's forms of claims, contact and the address book. */

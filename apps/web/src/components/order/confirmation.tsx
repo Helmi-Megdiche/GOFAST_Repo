@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { isValidTrackingCode } from "@fastgo/domain";
 import { Alert, Button, Card, Icon, Ltr, Timeline, TimelineItem } from "@fastgo/ui";
+import { ApiFileButton } from "@/components/api-file";
 import { DateTime } from "@/components/money";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { Link } from "@/i18n/navigation";
@@ -128,7 +129,6 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
 
   const { pickup, slipHref, cancelOffer } = order;
   const checking = checkingStep(order.status);
-  // AC11: no slip (a WebView link carries no bearer) and no tracking yet (XC12) in the app.
   return (
     <Frame app={app !== null}>
       <Placed heading={heading} code={order.code} />
@@ -184,7 +184,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           onChanged={() => setAttempt((n) => n + 1)}
         />
       )}
-      {app ? <HomeButton /> : null}
+      {app ? <AppActions code={order.code} slip={slipHref?.(locale) ?? null} /> : null}
     </Frame>
   );
 }
@@ -201,13 +201,24 @@ function Frame({ app, children }: { app: boolean; children: ReactNode }) {
   );
 }
 
-/** The app's one way on from a placed order. */
-function HomeButton() {
-  const t = useTranslations("notFound");
+/** AC11 in the app: the order's own screen, then home. */
+function AppActions({ code, slip }: { code: string; slip: string | null }) {
+  const t = useTranslations("order.confirmation");
+  const c = useTranslations("notFound");
+  const detail = useTranslations("orders.detail");
   return (
-    <div className="mt-auto w-full">
-      <Button as={Link} href="/" size="lg" fullWidth>
-        {t("home")}
+    <div className="mt-auto flex w-full flex-col gap-3">
+      <Button as={Link} href={`/compte/commandes/${code}`} size="lg" fullWidth>
+        {t("track")}
+      </Button>
+      {slip ? (
+        <ApiFileButton href={slip} fileName={`${code}.pdf`} variant="secondary" size="lg" fullWidth>
+          <Icon name="dl" />
+          {detail("slip")}
+        </ApiFileButton>
+      ) : null}
+      <Button as={Link} href="/" variant="ghost" size="lg" fullWidth>
+        {c("home")}
       </Button>
     </div>
   );
@@ -234,6 +245,17 @@ function Placed({ heading, code }: { heading: ReactNode; code: string }) {
         </p>
       </div>
     </>
+  );
+}
+
+function HomeButton() {
+  const t = useTranslations("notFound");
+  return (
+    <div className="mt-auto w-full">
+      <Button as={Link} href="/" size="lg" fullWidth>
+        {t("home")}
+      </Button>
+    </div>
   );
 }
 

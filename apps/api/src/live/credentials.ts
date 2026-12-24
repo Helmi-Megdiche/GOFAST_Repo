@@ -32,7 +32,7 @@ export type Handshake =
   ({ kind: "bearer" | "cookie" } & Omit<Credentials, "accepts">) | { kind: "bad" };
 
 /**
- * A `fastgo.bearer.<id>` subprotocol (with `fastgo.live.v1` beside it) is the Android driver app: the bearer is read and the cookie
+ * A `fastgo.bearer.<id>` subprotocol (with `fastgo.live.v1` beside it) is one of the Android apps: the bearer is read and the cookie
  * is not. Otherwise the cookie. A bearer without the protocol name is a malformed handshake.
  */
 export function readCredentials(headers: {

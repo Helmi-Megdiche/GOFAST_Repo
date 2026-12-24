@@ -282,13 +282,26 @@ describe("LIVE1 handshake", () => {
     ).toBe(401);
   });
 
-  it("APP-01 the client app's customer bearer is refused on the live channel (drivers only until XC12), and stays signed in", async () => {
+  it("APP-05 the client app's customer bearer opens the channel from the WebView's origin; not as a cookie, nor a cookie session as a bearer", async () => {
     const who = await account("individual");
     const token = await store.create(who.id, false, await validFromOf(who.id), { bearer: true });
+    const protocols = ["fastgo.live.v1", `fastgo.bearer.${token}`];
+    // https://localhost is not an allowed origin: the bearer does not depend on the list
+    const c = await open({ protocols, origin: "https://localhost" });
+    expect((await c.next("ready")).type).toBe("ready");
+    c.ws.close();
+    expect((await refused({ cookie: token, origin: ORIGIN })).status).toBe(401);
+    expect(
+      (await refused({ protocols: ["fastgo.live.v1", `fastgo.bearer.${who.session}`] })).status,
+    ).toBe(401);
+  });
+
+  it("APP-05 a merchant's bearer is refused: the client app is a private customer's", async () => {
+    const m = await account("merchant");
+    const token = await store.create(m.id, false, await validFromOf(m.id), { bearer: true });
     expect(
       (await refused({ protocols: ["fastgo.live.v1", `fastgo.bearer.${token}`] })).status,
     ).toBe(401);
-    expect(await store.get(token)).not.toBeNull();
   });
 
   it("LIVE1 a bearer with a cookie beside it: the bearer is read, the cookie is not", async () => {
@@ -426,6 +439,20 @@ describe("LIVE1 end of session", () => {
       expect(Date.now() - t).toBeLessThan(2000);
       // a destroyed session cannot reconnect
       expect((await refused({ cookie: a.session, origin: ORIGIN })).status).toBe(401);
+    } finally {
+      await stop();
+    }
+  });
+
+  it("APP-05 a client app sign-out closes its socket with 4401", async () => {
+    await listen(5000);
+    try {
+      const a = await account("individual");
+      const token = await store.create(a.id, false, await validFromOf(a.id), { bearer: true });
+      const c = await open({ protocols: ["fastgo.live.v1", `fastgo.bearer.${token}`] });
+      await c.next("ready");
+      await store.destroy(token);
+      expect(await c.closed).toBe(4401);
     } finally {
       await stop();
     }
@@ -742,6 +769,26 @@ describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by th
 });
 
 void sql;
+
+describe("APP-05 presence and the client app", () => {
+  it("APP-05 R305: the client app's socket stamps no phone", async () => {
+    const writes: unknown[] = [];
+    const spy = {
+      withNoActor: async (run: unknown) => void writes.push(run),
+    } as unknown as Db;
+    const who = await account("individual");
+    const token = await store.create(who.id, false, await validFromOf(who.id), { bearer: true });
+    await listen(100, undefined, stampLivePresence(spy));
+    try {
+      const c = await open({ protocols: ["fastgo.live.v1", `fastgo.bearer.${token}`] });
+      await c.next("heartbeat");
+      expect(writes).toEqual([]);
+      c.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+});
 
 describe("LIVE3 R305 presence on the live channel (callOnly)", () => {
   beforeAll(async () => {

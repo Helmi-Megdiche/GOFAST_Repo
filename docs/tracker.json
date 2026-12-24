@@ -1445,6 +1445,13 @@
    "prs": [570]
   },
   {
+   "id": "XC12",
+   "group": "clientextras",
+   "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
+   "state": "done",
+   "prs": [576]
+  },
+  {
    "id": "XC13",
    "group": "clientextras",
    "title": "Android client app: invoices, addresses and recipients, help and claims (APP-06)",

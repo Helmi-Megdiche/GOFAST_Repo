@@ -7,7 +7,6 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - The app keeps the **website's paths** (`/fr/compte`, `/fr/connexion`, `/fr/commander`), so links in those screens work.
 - `src/web-screens.test.ts` packs the website's client-space folders: a change there that the app cannot pack fails it. turbo.json makes the client's tasks depend on `apps/web/src`.
 - A web component that needs a new `process.env.NEXT_PUBLIC_*` needs it in `vite.config.ts`.
-- XC12 (orders and tracking) mounts the website's screens as routes in `src/app.tsx` and adds its tab to `TABS` in `components/tab-shell.tsx`.
 
 ## Modes
 - `vite build` is always on the API (`auth,orders,pricing,account`), at `VITE_FG_API_ORIGIN` (bad or missing: everything "unavailable", nothing sent). The website's mock adapters and fixtures are replaced by empty modules (`SHOWN_EXAMPLES` in `vite.config.ts` keeps the placeholders people see); `check:dist` fails a bundle that holds them or the dev token store.
@@ -24,15 +23,23 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - A link or `<img>` on `/v1` has no session here: use `ApiFileButton` / `ApiImage` (`@/components/api-file`). A caller of `createApiClient` that wants bytes sends `Accept: application/octet-stream`.
 - `lib/file-viewer.ts` and `FileViewerPlugin.java`: one file in `cache/opened/`, emptied at start and whenever the token is set or cleared.
 - Screens that need a person go under the `SignedIn` layout route.
+- Live channel (APP-05): `lib/live.ts` sets the transport's `live` (API origin, token in the subprotocols); the website's `connectAccountLive` uses it.
 
 ## Screens
-AC01 to AC11 (base, home, order in five screens, confirmation), AC17 to AC20 (invoices, help and claims, account, address book), AC22, AC23, contact, legal documents, not found.
+AC01 to AC20 (base, home, order in five screens, confirmation, orders, tracking, proof, rating, notifications, invoices, help and claims, account, address book), AC22, AC23, contact, legal documents, not found.
+
+## Notifications (APP-04, `compte/notifications`)
+- Off until both sides have their settings: `google-services.json` of the Firebase app `tn.gofast.client` in `android/app/` (git-ignored; without it the build works and the screen says unavailable), and `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` on the server (`infra/servers/README.md`).
+- `lib/push.ts`, `PushPlugin.java`, `PushService.java`. The server sends data only; the service shows it while the person has them on. Every end of a session turns them off (`endingPush` in `lib/app-session.ts`), and the next person turns them on again.
+- The token is the Firebase installation id (`register()`/`onRegistered`, `firebase_messaging_installation_id_enabled`), not the deprecated registration token.
+- The list under the switch is built from the 8 newest orders and their public history (`listNews`, limits PROVISIONAL). No invoice line and no unread mark: not in our data.
+- Unproven: no Firebase project exists, so the Java, compiled by CI, never ran on a phone, and no message went through Google. To check on a device: the first and the second `register()` answer with `onRegistered`, `unregister()` calls `onUnregistered`, a tap on a notification with the app closed and open.
 
 ## Account screens (XC13, APP-06)
 - `components/signed-in.tsx` guards them; `PerAccount` (`components/page.tsx`) remounts them for another account.
 - Claim screens sit in `AppFrameProvider` (`@/components/account/app-frame`): no second back link, and "Prendre une photo", shrunk by `@fastgo/native/photo` before the upload.
 - The captcha and the contact request are public routes (`lib/app-fetch.ts`). No "Appeler": GOFAST has given no number.
-- `lib/frame.ts` `orderPages`: false until the app has the order pages (XC12), so no link leads to one. The website's invoice pages stay hidden on the API (`invoicesAvailable`); the app shows them.
+- The website's invoice pages stay hidden on the API (`invoicesAvailable`); the app shows them.
 - A photo taken for a claim is written by Capacitor in the app's `Pictures` folder: `FileViewerPlugin.clear` empties it too.
 
 ## Ordering (XC11, APP-02, APP-03)
@@ -42,7 +49,10 @@ AC01 to AC11 (base, home, order in five screens, confirmation), AC17 to AC20 (in
 - Contacts: `ContactPickerPlugin.java` opens Android's picker for one number, so no permission.
 - The map reads `/tiles/tunisia.pmtiles` from the API's server (`setTilesOrigin`); Caddy allows another origin on that file only.
 - Home is the root: Android Back leaves the app there (`lib/back.ts`).
-- Left to XC12: "Suivre" on home and on the confirmation, and the slip.
+
+## Orders and tracking (XC12, APP-04, APP-05)
+- `screens/orders.tsx` (AC12), `order-detail.tsx` (AC13 running, AC14 over) and `order-rating.tsx` (AC15) compose pieces exported by `@/components/account/order-detail` and `orders-list`: change the piece, not a copy.
+- `lib/orders-url.ts`: no `?statut=` is "En cours" (`statut=toutes` is "Toutes"); the app's "En cours" keeps a failed pickup (`forApp`).
 
 ## Tests and CI
 - `pnpm --filter @fastgo/client test:e2e` (`e2e/`, 360 and 412 px): two builds side by side, the app on the API with `/v1` answered by `page.route` fakes (`e2e/helpers.ts`), and the mock build. CI job `e2e-client` (two shards); `apps/client/*` is "code only" in `.github/scripts/changes.sh`.

@@ -2325,6 +2325,34 @@ export interface paths {
         patch: operations["updatePickupPoint"];
         trace?: never;
     };
+    "/v1/me/push-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the Android app can be sent notifications
+         * @description Addition to the cahier (APP-04). False when notifications of the app are off on this server: the app then offers none.
+         */
+        get: operations["getMyPushDeviceSettings"];
+        put?: never;
+        /**
+         * Send this phone the notifications of the account's orders
+         * @description Addition to the cahier (APP-04). `token` is the app's Firebase installation ID. The same three moments as web push, and the SMS leave as before. Sending it again refreshes it; one another account held moves to this account (a shared phone). Browsers and phones share the account's ten places. 503 when the app's notifications are off on this server.
+         */
+        post: operations["createMyPushDevice"];
+        /**
+         * Stop the notifications of this phone
+         * @description Addition to the cahier (APP-04). The token is a secret, so it is in the body, never in the address. The same answer when the account has no such phone, and when notifications are off.
+         */
+        delete: operations["deleteMyPushDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/push-subscriptions": {
         parameters: {
             query?: never;
@@ -9851,6 +9879,14 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
         };
+        PushDeviceRef: {
+            /** @description The app's Firebase installation ID. A secret, never logged. */
+            token: string;
+        };
+        PushDeviceSettings: {
+            /** @description False when the app's notifications are off on this server. */
+            available: boolean;
+        };
         /** @description The address the browser's push service gave. A secret, never logged. */
         PushEndpoint: string;
         PushSettings: {
@@ -16188,6 +16224,82 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyPushDeviceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether they are on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceSettings"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createMyPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceRef"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    deleteMyPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceRef"];
+            };
+        };
+        responses: {
+            /** @description No notification is sent to this phone any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

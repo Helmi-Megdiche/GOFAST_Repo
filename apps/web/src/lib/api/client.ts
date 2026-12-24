@@ -36,6 +36,8 @@ export type ApiTransport = {
   fetch: (input: Request) => Promise<Response>;
   /** Android app: hands a file to the phone's viewer. Absent: the browser saves it. */
   openFile?: (name: string, blob: Blob) => Promise<void>;
+  /** Android app: the live channel. `protocols` is null when there is no token. Absent: the page's own origin and cookie. */
+  live?: { url: string; protocols: () => string[] | null };
 };
 
 let transport: ApiTransport | null = null;

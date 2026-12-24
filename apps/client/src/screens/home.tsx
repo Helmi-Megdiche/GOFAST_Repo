@@ -36,7 +36,18 @@ export function HomeScreen() {
         key={locale}
         className="flex flex-col gap-4 bg-inverse px-4 pt-[calc(1rem+var(--inset-top))] pb-14 text-on-inverse"
       >
-        <Logo variant="on-dark" alt={words("driverApp.logoAlt")} className="h-9 self-start" />
+        <div className="flex items-center justify-between">
+          <Logo variant="on-dark" alt={words("driverApp.logoAlt")} className="h-9" />
+          {session ? (
+            <Link
+              href="/compte/notifications"
+              aria-label={words("push.metaTitle")}
+              className="-me-2 flex size-12 items-center justify-center text-on-inverse"
+            >
+              <Icon name="bell" size="lg" />
+            </Link>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-1">
           <Heading className="font-display text-2xl font-bold">
             {first ? t("greetingName", { name: first }) : t("greeting")}
@@ -233,8 +244,9 @@ function InProgress({ session }: { session: Session }) {
       </div>
     );
   return rows?.map((row) => (
-    <div
+    <Link
       key={row.code}
+      href={`/compte/commandes/${row.code}`}
       data-inverse
       className="flex flex-col gap-3 rounded-xl bg-inverse p-4 text-on-inverse"
     >
@@ -244,15 +256,23 @@ function InProgress({ session }: { session: Session }) {
         </p>
         <OrderStatusBadge status={row.status} />
       </div>
-      {row.etaUtc ? (
-        <p className="font-display text-[32px] leading-tight font-bold">
-          <DateTime value={row.etaUtc} style="time" />
-        </p>
-      ) : null}
+      <div className="flex items-end justify-between gap-3">
+        {row.etaUtc ? (
+          <p className="font-display text-[32px] leading-tight font-bold">
+            <DateTime value={row.etaUtc} style="time" />
+          </p>
+        ) : (
+          <span />
+        )}
+        <span className="flex items-center gap-1 text-sm font-medium">
+          {words("orders.list.track")}
+          <Icon name="cr" size="sm" />
+        </span>
+      </div>
       <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white/20">
         <div className={cn("h-full rounded-full bg-orange", PROGRESS[row.status])} />
       </div>
-    </div>
+    </Link>
   ));
 }
 

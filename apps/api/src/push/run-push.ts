@@ -2,8 +2,9 @@ import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import type { FcmSender } from "./fcm.ts";
 import { type PushMoment, pushMessage } from "./message.ts";
-import type { PushSender } from "./sender.ts";
+import type { PushResult, PushSender } from "./sender.ts";
 
 export const PUSH_TOPICS = ["push.departure", "push.arrived", "push.delivered"] as const;
 export const PUSH_EVERY_MS = 2_000;
@@ -17,14 +18,16 @@ type Row = {
   created_at: string;
   payload: { order_id?: string; subscription_id?: string; at?: string };
 };
-type Found = {
-  endpoint: string;
-  p256dh: string;
-  auth: string;
+/** Web push (FE-13) and the Android app (APP-04); either may be missing (its settings are not given). */
+export type PushSenders = { web?: PushSender; app?: FcmSender };
+type Found = (
+  | { kind: "browser"; endpoint: string; p256dh: string; auth: string }
+  | { kind: "app"; endpoint: string }
+) & {
   locale: string;
   tracking_number: string;
   status: string;
-} | null;
+};
 
 const logger = new Logger("worker");
 
@@ -37,7 +40,7 @@ const logger = new Logger("worker");
  */
 export async function runPushOutbox(
   db: Db,
-  sender: PushSender,
+  senders: PushSenders,
   now: () => Date = () => new Date(),
   warn: (line: string) => void = (line) => logger.warn(line),
 ): Promise<number> {
@@ -72,6 +75,20 @@ export async function runPushOutbox(
       ),
     );
 
+  const send = (found: Found, moment: PushMoment, ttl: number): Promise<PushResult> | null => {
+    const message = pushMessage(found.locale, moment, found.status, found.tracking_number);
+    if (found.kind === "app")
+      return senders.app?.send({ token: found.endpoint, data: message, ttl }) ?? null;
+    return (
+      senders.web?.send({
+        endpoint: found.endpoint,
+        keys: { p256dh: found.p256dh, auth: found.auth },
+        payload: JSON.stringify(message),
+        ttl,
+      }) ?? null
+    );
+  };
+
   /** `false`: it failed and is to be tried again, so the later rows of this browser wait. */
   const deliver = async (row: Row): Promise<boolean> => {
     const moment = row.topic.slice("push.".length) as PushMoment;
@@ -89,17 +106,11 @@ export async function runPushOutbox(
               await tx.execute(
                 sql`select core.push_payload(${order ?? null}::uuid, ${subscription ?? null}::uuid) as p`,
               )
-            ).rows[0]!.p as Found,
+            ).rows[0]!.p as Found | null,
         );
-        if (found) {
-          const result = await sender.send({
-            endpoint: found.endpoint,
-            keys: { p256dh: found.p256dh, auth: found.auth },
-            payload: JSON.stringify(
-              pushMessage(found.locale, moment, found.status, found.tracking_number),
-            ),
-            ttl: left,
-          });
+        // no sender for its kind: closed unsent
+        const result = found && (await send(found, moment, left));
+        if (result) {
           if (result.outcome === "failed") {
             status = result.status;
             throw new Error("push failed");

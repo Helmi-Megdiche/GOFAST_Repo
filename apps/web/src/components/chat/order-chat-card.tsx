@@ -1,10 +1,21 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+  type ReactNode,
+} from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
-import { Alert, Button, Card, Field, Icon, Ltr, Textarea, connectLive, liveUrl } from "@fastgo/ui";
+import { Alert, Button, Card, Field, Icon, Ltr, Textarea } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
+import { connectAccountLive } from "@/lib/api/live";
 import type { OrderSpace } from "@/lib/account/order-space";
 import { ordersPort } from "@/lib/data";
 import {
@@ -32,11 +43,16 @@ export function OrderChatCard({
   space,
   orderStatus,
   driverState,
+  openRef,
+  onShown,
 }: {
   code: string;
   space: OrderSpace;
   orderStatus: string;
   driverState: string | null;
+  /** Android app (AC13): its driver row opens the chat, when the card is there. */
+  openRef?: Ref<() => void>;
+  onShown?: (shown: boolean) => void;
 }) {
   const t = useTranslations("driverChat");
   const titleId = useId();
@@ -71,10 +87,7 @@ export function OrderChatCard({
         const first = state.view;
         if (first) setExpanded((known) => known ?? first.messages.length > 0);
       },
-      connect:
-        ordersPort().kind === "api"
-          ? (handlers) => connectLive({ url: liveUrl(), ...handlers })
-          : null,
+      connect: ordersPort().kind === "api" ? connectAccountLive : null,
       doc: document,
     });
     watch.current = started;
@@ -111,6 +124,15 @@ export function OrderChatCard({
       .catch(() => undefined);
   }, [expanded, view, code]);
 
+  const shown =
+    view !== null && (view.state === "open" || view.messages.length > 0 || draft.trim() !== "");
+  useEffect(() => onShown?.(shown), [shown, onShown]);
+  useImperativeHandle(openRef, () => () => {
+    opened.current = true;
+    setExpanded(true);
+    title.current?.focus();
+  });
+
   // The answer was lost but the message is in the thread: it was sent, so it is not offered again.
   if (
     attempt &&
@@ -128,7 +150,7 @@ export function OrderChatCard({
   if (!view) return null;
   const open = view.state === "open";
   const unsent = !open && draft.trim() !== "";
-  if (!open && view.messages.length === 0 && !unsent) return null;
+  if (!shown) return null;
 
   if (!expanded) {
     return (
@@ -342,7 +364,7 @@ function Line({
   message: ChatMessageView;
   space: OrderSpace;
   now: number;
-  before: React.ReactNode;
+  before: ReactNode;
 }) {
   const t = useTranslations("driverChat");
   const locale = useLocale() as Locale;

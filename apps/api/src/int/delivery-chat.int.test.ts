@@ -652,6 +652,16 @@ describe("ESP-07 XC4 nothing leaks", () => {
       const stranger = await listen({ cookie: other.owner.cookie });
       const otherDriver = await listen({ bearer: other.d.bearer });
       const staff = await listen({ cookie: (await env.staff("admin")).cookie });
+      // APP-05: the same people in the client app
+      const appBearer = async (id: string) => {
+        const { v } = await env.one(
+          "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+          [id],
+        );
+        return new SessionStore(redis).create(id, false, v as string, { bearer: true });
+      };
+      const app = await listen({ bearer: await appBearer(x.owner.id) });
+      const otherApp = await listen({ bearer: await appBearer(other.owner.id) });
       sent(await write(x.owner, x.order, "ZZLIVE un"));
       sent(await dWrite(x.d, x.mission, "ZZLIVE deux"));
       await drain(redis);
@@ -675,7 +685,11 @@ describe("ESP-07 XC4 nothing leaks", () => {
         ["driver.message", { mission_id: x.mission, from: "driver" }],
       ]);
       await new Promise((r) => setTimeout(r, 300));
-      expect([stranger(), otherDriver(), staff()]).toEqual([[], [], []]);
+      expect([stranger(), otherDriver(), staff(), otherApp()]).toEqual([[], [], [], []]);
+      expect(app().map((f) => [f.name, f.data.order_id])).toEqual([
+        ["order.message", x.order],
+        ["order.message", x.order],
+      ]);
       expect(JSON.stringify([owner(), driver()])).not.toContain("ZZLIVE");
     } finally {
       for (const ws of sockets) ws.terminate();

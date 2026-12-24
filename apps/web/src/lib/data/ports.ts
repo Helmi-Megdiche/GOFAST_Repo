@@ -1,3 +1,4 @@
+import type { NewsItem } from "./news";
 import type { OrderChatView, SendChatResult } from "./chat";
 import type { Pin } from "../order/map-pin";
 import type { components } from "@fastgo/contract";
@@ -119,6 +120,8 @@ export interface OrdersPort {
    * number searched is found outside it.
    */
   listOrders(session: Session, query: OrdersQuery, options?: ListOptions): Promise<OrdersPage>;
+  /** APP-04 (AC16): what happened to the newest orders. Throws NetworkError, AuthRequiredError or ServerError. */
+  listNews(session: Session): Promise<NewsItem[]>;
   /**
    * CMD-06, W16. Null when there is no such order. Api: needs a session and throws like
    * getOrderDetail. Mock: reads this device's orders, so a guest has one too.

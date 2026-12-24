@@ -40,6 +40,7 @@ describe("GH-205: the driver bearer", () => {
       expect(operations.get(id)!.bearer, id).toEqual(["customer"]);
     expect(operations.get("deleteSession")!.bearer).toEqual(["driver", "customer"]);
     expect(operations.get("listMissions")!.bearer).toEqual(["driver"]);
+    expect(operations.get("createMyPushDevice")!.bearer).toEqual(["customer"]);
     for (const id of ["createAppSession", "createMyPushSubscription", "createSession"])
       expect(operations.get(id)!.bearer, id).toEqual([]);
   });

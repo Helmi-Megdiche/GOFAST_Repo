@@ -9883,6 +9883,24 @@
       "when": "When?",
       "done": "It is registered."
     },
+    "orders": {
+      "new": "New delivery",
+      "arrives": "Arrives around <time></time>",
+      "over": "Delivery finished",
+      "rate": "Rate the delivery",
+      "rateTitle": "How was it?",
+      "invoice": "View the invoice",
+      "notRateable": "This delivery cannot be rated."
+    },
+    "notifications": {
+      "confirmed": "Order confirmed",
+      "pickedUp": "Parcel picked up",
+      "inTransit": "Your parcel is on its way",
+      "pickupFailed": "Pickup failed",
+      "returned": "Parcel returned",
+      "canceled": "Order canceled",
+      "empty": "No news about your orders yet."
+    },
     "invoices": {
       "upToDate": "You are up to date.",
       "rowLine": "<date></date>, <amount></amount>"

@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { Badge, type BadgeTone } from "@fastgo/ui";
 import type { OrderStatus } from "@/lib/data/states";
 
-const LOOK: Record<
+export const ORDER_STATUS_LOOK: Record<
   OrderStatus,
   { tone: BadgeTone; icon: "clock" | "truck" | "check" | "x" | "warn" }
 > = {
@@ -23,7 +23,7 @@ const LOOK: Record<
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const t = useTranslations("orders.status");
   return (
-    <Badge tone={LOOK[status].tone} icon={LOOK[status].icon}>
+    <Badge tone={ORDER_STATUS_LOOK[status].tone} icon={ORDER_STATUS_LOOK[status].icon}>
       {t(status)}
     </Badge>
   );

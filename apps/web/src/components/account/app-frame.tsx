@@ -9,15 +9,11 @@ import { getSession } from "@/lib/data/session";
  */
 export type AppFrame = {
   preparePhoto: (file: File) => Promise<Blob | null>;
-  /** False while the app has no order page (XC12): no link leads to one. */
-  orderPages: boolean;
 };
 
 const Frame = createContext<AppFrame | null>(null);
 export const AppFrameProvider = Frame.Provider;
 export const useAppFrame = () => useContext(Frame);
-/** Can a link to an order open here? */
-export const useOrderPages = () => useContext(Frame)?.orderPages ?? true;
 
 /** After an await: false once the screen is gone or the account is another one, so a late answer does nothing. */
 export function useStillHere(): (accountId: string) => boolean {

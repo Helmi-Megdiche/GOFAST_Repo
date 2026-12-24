@@ -65,7 +65,11 @@ export default function DriverMap({
           maxLng: Math.max(from.lng, to.lng),
           maxLat: Math.max(from.lat, to.lat),
         }),
-        fitBoundsOptions: { padding: 48, maxZoom: 16 },
+        // Wider at the sides: the zoom buttons, and the app's back button, stand there.
+        fitBoundsOptions: {
+          padding: { top: 48, bottom: 48, left: 72, right: 72 },
+          maxZoom: 16,
+        },
       };
     },
   });

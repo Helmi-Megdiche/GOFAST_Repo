@@ -38,8 +38,7 @@ import {
 } from "./merchants/webhooks/run-webhooks.ts";
 import type { WebhookSender } from "./merchants/webhooks/sender.ts";
 import { runStaffAlerts, STAFF_ALERTS_EVERY_MS } from "./alerts/staff-alerts.ts";
-import { PUSH_EVERY_MS, runPushOutbox } from "./push/run-push.ts";
-import type { PushSender } from "./push/sender.ts";
+import { PUSH_EVERY_MS, type PushSenders, runPushOutbox } from "./push/run-push.ts";
 import {
   CONFIRMATION_ALERT_EVERY_MS,
   runConfirmationAlerts,
@@ -127,7 +126,7 @@ export type WorkerLoops = {
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long), and the counts of the notices WhatsApp handed back to SMS. The tracking SMS job also handles a database
  * error row by row itself (#188, `runOutboxPass`: a transaction per row, the same line, and one `worker_row_error` line with the row id). The jobs'
  * own code is not here.
- * With the VAPID keys, the web push notifications leave in their own loop (FE-13), with no transaction open while they are sent.
+ * With the VAPID keys or the FCM settings, the push notifications leave in their own loop (FE-13, APP-04), with no transaction open while they are sent.
  * With a file store, the images of the proofs older than 12 months are erased (CLX8, D9) once a day, with a first pass a few minutes
  * after the start: a daily interval alone never fires on a worker restarted by every deploy. A pass stopped by stop() ends after the
  * file in progress.
@@ -149,8 +148,8 @@ export function startWorkerLoops(
     files?: Pick<FileStore, "delete">;
     /** #497: given the figure of each pass (the worker's `GET /health`). */
     publicUploads?: (figure: PublicUploadsFigure) => void;
-    /** FE-13: given only when the VAPID keys are set; no keys, no loop. */
-    push?: PushSender;
+    /** FE-13, APP-04: given only when one of the two senders is set up; none, no loop. */
+    push?: PushSenders;
     /** XA4 (PRO-07): given only when WEBHOOK_SECRET_KEY is set; no key, no loop. */
     webhooks?: { sender: WebhookSender; key: Buffer };
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */

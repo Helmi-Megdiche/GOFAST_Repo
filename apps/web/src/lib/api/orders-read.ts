@@ -1,3 +1,4 @@
+import { NEWS_ORDERS, newsOf } from "../data/news";
 import { exceedsWeightTolerance, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
@@ -293,6 +294,7 @@ function detailOf(
 type OrdersRead = Pick<
   OrdersPort,
   | "listOrders"
+  | "listNews"
   | "getConfirmation"
   | "getOrderDetail"
   | "getOrderDriver"
@@ -429,8 +431,14 @@ export function createApiOrdersRead(client: Client): OrdersRead {
           if (cached === entry) cached = null;
         });
       }
-      const rows = (await cached.list).map(rowOf);
-      if (!period) return buildOrdersPage(rows, query, { pageSize: options?.pageSize });
+      const row = (order: ApiOrder): OrderRow =>
+        options?.forApp ? { ...rowOf(order), etaUtc: order.eta_at } : rowOf(order);
+      const rows = (await cached.list).map(row);
+      const view = {
+        pageSize: options?.pageSize,
+        forApp: options?.forApp,
+      };
+      if (!period) return buildOrdersPage(rows, query, view);
       const inPeriod = rows.filter((row) => period.includes(row.createdAt));
       // A full number outside the period is asked by itself.
       const code = trackingSearched(query.q);
@@ -438,10 +446,32 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         code && !inPeriod.some((row) => row.code === code)
           ? await findByTracking(client, code)
           : undefined;
-      return buildOrdersPage(inPeriod, query, {
-        pageSize: options?.pageSize,
-        found: other && rowOf(other),
+      return buildOrdersPage(inPeriod, query, { ...view, found: other && row(other) });
+    },
+
+    async listNews() {
+      const { data, error, response } = await client.GET("/v1/orders", {
+        params: { query: { limit: NEWS_ORDERS } },
       });
+      if (!response.ok || !data) fail(response.status, error);
+      const reads = await Promise.allSettled(
+        data.items.slice(0, NEWS_ORDERS).map(async (order) => ({
+          code: order.tracking_number,
+          history: (await readHistory(client, order.tracking_number)).history.map((e) => ({
+            status: e.status,
+            atUtc: e.at,
+          })),
+        })),
+      );
+      const failed = reads.filter((r) => r.status === "rejected");
+      const signedOut = failed.find((r) => r.reason instanceof AuthRequiredError);
+      // one order's history may fail; all of them is an error to retry
+      if (signedOut || (failed.length > 0 && failed.length === reads.length))
+        throw (signedOut ?? failed[0]!).reason;
+      return newsOf(
+        reads.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
+        Date.now(),
+      );
     },
 
     async getConfirmation(_session, code) {

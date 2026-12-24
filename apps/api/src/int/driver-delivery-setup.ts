@@ -42,6 +42,8 @@ export async function startDelivery(
   extra: {
     files?: MemoryFileStore;
     vapidPublicKey?: string;
+    /** APP-04: the app's push is on (with `vapidPublicKey`). */
+    fcm?: boolean;
     reports?: boolean;
     records?: boolean;
     /** The idempotency store of the real API (core.idempotency_keys) instead of the in-memory one. */
@@ -78,7 +80,7 @@ export async function startDelivery(
     ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
     // FE-13: the push routes and the account's own, for the file that asks for them.
     ...(extra.vapidPublicKey
-      ? [meOptions(deps), pushOptions({ ...deps, publicKey: extra.vapidPublicKey })]
+      ? [meOptions(deps), pushOptions({ ...deps, publicKey: extra.vapidPublicKey, app: extra.fcm })]
       : []),
     // BO-17: the reports of screen A29, on the same clock.
     ...(extra.reports ? [reportsOptions({ db, now: () => new Date(clock.now) })] : []),

@@ -29,7 +29,7 @@ describe("#139: worker passes and the database limits", () => {
       {
         sender: { send: vi.fn() } as never,
         mailer: { send: vi.fn() },
-        ...(job === "push" ? { push: { send: vi.fn() } } : {}),
+        ...(job === "push" ? { push: { web: { send: vi.fn() } } } : {}),
       },
       {
         smsMs: job === "sms" ? 5 : 1_000_000,

@@ -64,7 +64,7 @@ function AddressRow({ session }: { session: Session }) {
   );
 }
 
-/** AC19. The notifications row of a later slice is not shown. */
+/** AC19. */
 export function AccountScreen() {
   const t = useTranslations();
   const locale = useLocale();
@@ -94,6 +94,13 @@ export function AccountScreen() {
         </div>
       )}
       <ul className="mt-2 flex flex-col bg-surface">
+        {session ? (
+          <li>
+            <Link href="/compte/notifications" className={ROW}>
+              <RowBody icon="bell" title={t("push.metaTitle")} />
+            </Link>
+          </li>
+        ) : null}
         {session ? (
           <li>
             <AddressRow key={session.accountId} session={session} />

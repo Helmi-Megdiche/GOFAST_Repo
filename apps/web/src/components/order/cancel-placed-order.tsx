@@ -65,9 +65,10 @@ export function CancelPlacedOrder({
   const busyRef = useRef(false);
 
   // N9: the claims page says "not available" while the feature is off, so no link to it.
+  const claimPath = `${claims}/nouvelle`;
   const claim = featureAvailable(profilePort(), "claims") ? (
     <Link
-      href={{ pathname: `${claims}/nouvelle`, query: { commande: code } }}
+      href={{ pathname: claimPath, query: { commande: code } }}
       className="font-semibold text-orange-dark underline"
     >
       {t("claim")}
