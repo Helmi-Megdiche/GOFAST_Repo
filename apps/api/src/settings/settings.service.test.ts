@@ -34,7 +34,7 @@ describe("DR34: one list of settings", () => {
   );
   const ruleNames = [...rules.matchAll(/\('([a-z0-9_]+)',/g)].map((m) => m[1]!);
 
-  // The newest definition is 0151's (`create or replace`, and the CHECK replaced).
+  // The newest definition is 0153's (`create or replace`, and the CHECK replaced).
   it("setting_rule holds the contract's SettingName and SurchargeSettingName, in order, and the credit ceiling", () => {
     expect(ruleNames).toEqual([...contractNames, ...surchargeNames, "credit_limit_millimes"]);
     expect([...SETTING_NAMES]).toEqual(contractNames);

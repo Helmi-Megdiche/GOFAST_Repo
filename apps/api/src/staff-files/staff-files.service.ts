@@ -120,7 +120,7 @@ function refusalOf(error: unknown): ApiError | undefined {
 }
 
 /**
- * GES-06 (DR36, screen A26): HR files, leave and clocking. The database answers through the definers of 0151, which read the staff
+ * GES-06 (DR36, screen A26): HR files, leave and clocking. The database answers through the definers of 0153, which read the staff
  * member's stored role (RV-19) and write the audit log; the app login has no right on the tables. Nothing here is logged: names, jobs and
  * notes are personal data.
  */

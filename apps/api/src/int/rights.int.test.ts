@@ -390,7 +390,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
   "core.equipment": { app: [], ro: "none", rls: true },
   "gestion.fleet_expenses": { app: [], ro: "none", rls: true },
-  // GES-06 (0151): HR files, leave and clocking, through the definers only
+  // GES-06 (0153): HR files, leave and clocking, through the definers only
   "gestion.staff_files": { app: [], ro: "none", rls: true },
   "gestion.staff_leaves": { app: [], ro: "none", rls: true },
   "gestion.staff_shifts": { app: [], ro: "none", rls: true },
@@ -541,7 +541,7 @@ const ERASER: Record<string, Rights> = {
         "document_customer_months",
         "document_driver_months",
         "document_order_months",
-        "document_staff_months", // GES-06 (0151)
+        "document_staff_months", // GES-06 (0153)
         "document_vehicle_months",
       ],
     },
@@ -620,7 +620,7 @@ const PUBLIC_READER: Record<string, Rights> = {
 // account. It reads no order column but the scope and its owner. MER6 (0076): it writes a status and a phone only to erase a never-used
 // invite; remove_member checks that it is the caller's company (the policy alone does not, #387).
 const ACCOUNT_WRITER: Record<string, Rights> = {
-  // GES-06 (0151): the definers of the HR files, leave and clocking (never a DELETE).
+  // GES-06 (0153): the definers of the HR files, leave and clocking (never a DELETE).
   "gestion.staff_files": {
     t: ["SELECT"],
     c: {
@@ -1280,7 +1280,7 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "suspended_at"] },
   },
   // GES-02 (0133): the documents library: its uploads, the proof images and the papers of the accepted applications.
-  // GES-06 (0151): the library names the person of an HR file.
+  // GES-06 (0153): the library names the person of an HR file.
   "gestion.staff_files": { c: { SELECT: ["full_name", "id"] } },
   "core.documents": {
     c: {
@@ -1297,7 +1297,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "kind",
         "order_id",
         "removed_at",
-        "staff_file_id", // GES-06 (0151)
+        "staff_file_id", // GES-06 (0153)
         "vehicle_id", // GES-03 (0142)
       ],
       INSERT: [
@@ -1720,7 +1720,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "document_customer_months",
         "document_driver_months",
         "document_order_months",
-        "document_staff_months", // GES-06 (0151)
+        "document_staff_months", // GES-06 (0153)
         "document_vehicle_months",
         "driver_presence_seconds",
         "mission_offer_seconds",
@@ -1862,7 +1862,7 @@ const SETTING_COLUMNS = [
   "document_customer_months",
   "document_driver_months",
   "document_order_months",
-  "document_staff_months", // GES-06 (0151)
+  "document_staff_months", // GES-06 (0153)
   "document_vehicle_months",
   "driver_alerts_escalate_count",
   "driver_alerts_window_hours",
