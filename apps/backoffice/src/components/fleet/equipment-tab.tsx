@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { EQUIPMENT_CONDITIONS, equipmentCanBeHeld, type EquipmentCondition } from "@fastgo/domain";
@@ -23,7 +23,6 @@ import {
 } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import type { ListAnswer } from "@/lib/answers";
-import { createDebounce } from "@/lib/debounce";
 import { createDocumentKeys } from "@/lib/documents";
 import { fetchAllDrivers, type DriverItem } from "@/lib/drivers";
 import {
@@ -52,7 +51,8 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
-import { useAddressFilters } from "./use-address-filters";
+import { useAddressFilters } from "../use-address-filters";
+import { useSearchField } from "../use-search-field";
 
 const TONE: Record<EquipmentCondition, BadgeTone> = {
   good: "success",
@@ -79,49 +79,26 @@ export function EquipmentTab({
     parseEquipmentFilters(new URLSearchParams(params.toString())),
     equipmentSearch,
   );
-  const choices = useVehicleChoices(true);
-  const drivers = useRead((client) => fetchAllDrivers(client), "fleet:drivers");
-  const driverList = drivers.answer?.status === "ok" ? drivers.answer.drivers : null;
-  const { answer, reload, refresh } = useRead(
-    (client) => fetchEquipment(client, filters),
-    `equipment ${JSON.stringify(filters)}`,
-  );
-  const [keys] = useState(() => createDocumentKeys());
-  const [editing, setEditing] = useState<Equipment | null>(null);
   const [done, setDone] = useState<{ what: "added" | "saved"; seq: number } | null>(null);
-
   const go = (next: EquipmentFilters, how: "push" | "replace" = "push") => {
     setDone(null);
     move(next, how);
   };
-  // The field follows the address when it changes from elsewhere, not when the field itself wrote it.
-  const [text, setText] = useState(filters.q);
-  const [written, setWritten] = useState(filters.q);
-  if (filters.q !== written) {
-    setText(filters.q);
-    setWritten(filters.q);
-  }
-  const latest = useRef({ filters, text, go });
-  useEffect(() => {
-    latest.current = { filters, text, go };
-  });
-  const debounce = useRef<ReturnType<typeof createDebounce> | null>(null);
-  useEffect(() => {
-    const d = createDebounce(
-      () => {
-        const q = latest.current.text.trim();
-        setWritten(q);
-        latest.current.go({ ...latest.current.filters, q }, "replace");
-      },
-      300,
-      2000,
-    );
-    debounce.current = d;
-    return () => d.cancel();
-  }, []);
+  const field = useSearchField(filters.q, (q) => go({ ...filters, q }, "replace"));
+  // What the list on screen answers: the search waits for the typing to stop.
+  const read = { ...filters, q: field.settled };
+  const choices = useVehicleChoices(true);
+  const drivers = useRead((client) => fetchAllDrivers(client), "fleet:drivers");
+  const driverList = drivers.answer?.status === "ok" ? drivers.answer.drivers : null;
+  const { answer, reload, refresh } = useRead(
+    (client) => fetchEquipment(client, read),
+    `equipment ${JSON.stringify(read)}`,
+  );
+  const [keys] = useState(() => createDocumentKeys());
+  const [editing, setEditing] = useState<Equipment | null>(null);
 
   if (answer?.status === "forbidden") return <ForbiddenPage />;
-  const filtered = Boolean(filters.condition || filters.vehicle || filters.driver || filters.q);
+  const filtered = Boolean(read.condition || read.vehicle || read.driver || read.q);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Notice seq={done?.seq ?? 0} text={done ? t(done.what) : null} />
@@ -136,19 +113,20 @@ export function EquipmentTab({
             dir="auto"
             autoComplete="off"
             maxLength={EQUIPMENT_SEARCH_MAX}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              debounce.current?.call();
-            }}
+            value={field.text}
+            onChange={(e) => field.type(e.target.value)}
           />
         </Field>
         <Field label={t("condition")}>
           <Select
             value={filters.condition}
-            onChange={(e) =>
-              go({ ...filters, condition: e.target.value as EquipmentFilters["condition"] })
-            }
+            onChange={(e) => {
+              go({
+                ...filters,
+                q: field.settle(),
+                condition: e.target.value as EquipmentFilters["condition"],
+              });
+            }}
           >
             <option value="">{t("allConditions")}</option>
             {EQUIPMENT_CONDITIONS.map((c) => (
@@ -161,7 +139,9 @@ export function EquipmentTab({
         <Field label={t("driver")}>
           <Select
             value={filters.driver}
-            onChange={(e) => go({ ...filters, driver: e.target.value })}
+            onChange={(e) => {
+              go({ ...filters, q: field.settle(), driver: e.target.value });
+            }}
           >
             <option value="">{t("allDrivers")}</option>
             {(driverList ?? []).map((d) => (
@@ -174,7 +154,9 @@ export function EquipmentTab({
         <Field label={t("vehicle")}>
           <Select
             value={filters.vehicle}
-            onChange={(e) => go({ ...filters, vehicle: e.target.value })}
+            onChange={(e) => {
+              go({ ...filters, q: field.settle(), vehicle: e.target.value });
+            }}
           >
             <option value="">{t("allVehicles")}</option>
             <VehicleOptions vehicles={choices.vehicles} />
@@ -189,7 +171,7 @@ export function EquipmentTab({
         <Card flush className="flex flex-col">
           <EquipmentTable
             answer={answer}
-            filters={filters}
+            filters={read}
             filtered={filtered}
             writes={writes}
             onEdit={(item) => {

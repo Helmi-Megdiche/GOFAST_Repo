@@ -22,7 +22,7 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { DateOnly, DateTime, Money, ltrNumber } from "@/components/format";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import { formatNumber } from "@/lib/indicators";
 import { invoiceRow, type InvoiceRow } from "@/lib/invoice-rows";
@@ -69,6 +69,7 @@ import {
   SettlementBadges,
 } from "./shared";
 import { TotalTiles, TotalsError } from "./totals";
+import { useAddressFilters } from "../use-address-filters";
 
 /**
  * A19 (FIN-02, FIN-03, FIN-04, FIN-07, DR25): the invoices, newest first, under four totals over all of them (RA17). The address is the
@@ -80,13 +81,10 @@ import { TotalTiles, TotalsError } from "./totals";
 export function InvoicesScreen() {
   const t = useTranslations("backoffice.invoices");
   const params = useSearchParams();
-  const filters = parseInvoiceFilters(new URLSearchParams(params.toString()));
-  const router = useRouter();
-  const pathname = usePathname();
-  const go = (next: InvoiceFilters) => {
-    const q = filtersToSearch(next);
-    router.push(q ? `${pathname}?${q}` : pathname);
-  };
+  const [filters, go] = useAddressFilters(
+    parseInvoiceFilters(new URLSearchParams(params.toString())),
+    filtersToSearch,
+  );
   const { state } = useSession();
   const me = state.phase === "ready" ? state.me : null;
   const role = me && isBackofficeRole(me.role) ? me.role : null;

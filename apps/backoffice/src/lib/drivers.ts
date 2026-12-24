@@ -320,12 +320,19 @@ const sameSet = (a: string[], b: string[]) =>
 /**
  * The PATCH body: only what differs from the profile, zones as the WHOLE list (it replaces the previous one). An emptied field is `null`.
  * `null` when nothing changed: the screen says so and sends nothing (the body would be refused, `minProperties: 1`).
+ * `unsure`: the fields of a save whose answer never came. The server may hold them already, so they are sent whatever the form says now,
+ * also when the old value was put back.
  */
-export function patchBody(profile: DriverProfile, form: DriverForm): DriverProfileChange | null {
+export function patchBody(
+  profile: DriverProfile,
+  form: DriverForm,
+  unsure: ReadonlySet<string> = new Set(),
+): DriverProfileChange | null {
   const body: DriverProfileChange = {};
-  if (!sameSet(profile.zones, form.zones)) body.zones = [...form.zones];
+  if (!sameSet(profile.zones, form.zones) || unsure.has("zones")) body.zones = [...form.zones];
   const licence = form.licence === "" ? null : form.licence;
-  if (licence !== profile.licence_until) body.licence_until = licence;
+  if (licence !== profile.licence_until || unsure.has("licence_until"))
+    body.licence_until = licence;
   return Object.keys(body).length === 0 ? null : body;
 }
 

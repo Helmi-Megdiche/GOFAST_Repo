@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Icon, PageHeader, Tabs } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import { isShellRole, type ShellRole } from "@/lib/nav";
 import {
@@ -21,6 +20,7 @@ import { parseMonth } from "@/lib/tunis-time";
 import { ltrNumber } from "../format";
 import { ForbiddenPage } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useAddressFilters } from "../use-address-filters";
 import { useSession } from "../session";
 import { ClockingTab } from "./clocking-tab";
 import { EmployeesTab, type Presence } from "./employees-tab";
@@ -50,12 +50,16 @@ export function HrScreen() {
 function Hr({ role }: { role: ShellRole }) {
   const t = useTranslations("backoffice.hr");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const writes = writesHr(role);
-  const tab = parseHrTab(params.get("onglet"));
-  const month = parseMonth(params.get("mois"), todayTunis());
-  const person = parsePerson(params.get("personne"));
+  const [filters, move] = useAddressFilters(
+    {
+      tab: parseHrTab(params.get("onglet")),
+      month: parseMonth(params.get("mois"), todayTunis()),
+      person: parsePerson(params.get("personne")),
+    },
+    (next) => hrSearch(next.tab, next.month, next.person),
+  );
+  const { tab, month, person } = filters;
 
   // The search of a name stays here: never in the address.
   const [text, setText] = useState("");
@@ -83,9 +87,9 @@ function Hr({ role }: { role: ShellRole }) {
   const [adding, setAdding] = useState(false);
 
   if (files.answer?.status === "forbidden") return <ForbiddenPage />;
-  const go = (next: HrTab, nextMonth = month, nextPerson = person) => {
+  const go = (next: Partial<typeof filters>) => {
     setAdding(false);
-    router.push(`${pathname}?${hrSearch(next, nextMonth, nextPerson)}`, { scroll: false });
+    move({ ...filters, ...next });
   };
   const closeAdd = () => setAdding(false);
   const panel = (name: HrTab) =>
@@ -117,8 +121,8 @@ function Hr({ role }: { role: ShellRole }) {
             writes={writes}
             month={month}
             person={person}
-            onMonth={(next) => go("pointage", next)}
-            onPerson={(next) => go("pointage", month, next)}
+            onMonth={(next) => go({ month: next })}
+            onPerson={(next) => go({ person: next })}
             adding={adding}
             onCloseAdd={closeAdd}
           />
@@ -142,7 +146,7 @@ function Hr({ role }: { role: ShellRole }) {
       <Tabs
         label={t("tabsLabel")}
         value={tab}
-        onChange={(next) => go(next as HrTab)}
+        onChange={(next) => go({ tab: next as HrTab })}
         items={HR_TABS.map((name) => ({
           value: name,
           label:

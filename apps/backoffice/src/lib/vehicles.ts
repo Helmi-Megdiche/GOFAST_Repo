@@ -182,24 +182,32 @@ export function createBody(form: VehicleForm): { body: VehicleCreate } | { error
 /**
  * The PATCH body: only the fields that differ from the vehicle. `null` when nothing changed (nothing is sent). A plate or a kind cannot be
  * emptied: left empty on a vehicle that never had one, it is not sent.
+ * `unsure`: the fields of a save whose answer never came. The server may hold them already, so they are sent whatever the form says now,
+ * also when the old value was typed back.
  */
 export function changeBody(
   vehicle: Vehicle,
   form: VehicleForm,
+  unsure: ReadonlySet<string> = new Set(),
 ): { body: VehicleChange | null } | { errors: FieldErrors } {
   const body: VehicleChange = {};
   const plate = plateAsStored(form.plate);
-  if (plate === "" && vehicle.plate !== null) return { errors: { plate: "plateMissing" } };
-  if (plate !== "" && plate !== vehicle.plate) body.plate = form.plate.trim();
-  if (form.kind !== "" && form.kind !== vehicle.kind) body.kind = form.kind;
+  if (plate === "" && (vehicle.plate !== null || unsure.has("plate")))
+    return { errors: { plate: "plateMissing" } };
+  if (plate !== "" && (plate !== vehicle.plate || unsure.has("plate")))
+    body.plate = form.plate.trim();
+  if (form.kind === "" && unsure.has("kind")) return { errors: { kind: "kind" } };
+  if (form.kind !== "" && (form.kind !== vehicle.kind || unsure.has("kind"))) body.kind = form.kind;
   const name = orNull(form.name.trim());
-  if (name !== vehicle.name) body.name = name;
+  if (name !== vehicle.name || unsure.has("name")) body.name = name;
   const driver = orNull(form.driverId);
-  if (driver !== (vehicle.driver?.id ?? null)) body.driver_id = driver;
+  if (driver !== (vehicle.driver?.id ?? null) || unsure.has("driver_id")) body.driver_id = driver;
   const insurance = orNull(form.insurance);
-  if (insurance !== vehicle.insurance_until) body.insurance_until = insurance;
+  if (insurance !== vehicle.insurance_until || unsure.has("insurance_until"))
+    body.insurance_until = insurance;
   const inspection = orNull(form.inspection);
-  if (inspection !== vehicle.inspection_until) body.inspection_until = inspection;
+  if (inspection !== vehicle.inspection_until || unsure.has("inspection_until"))
+    body.inspection_until = inspection;
   return { body: Object.keys(body).length === 0 ? null : body };
 }
 

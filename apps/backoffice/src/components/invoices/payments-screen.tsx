@@ -25,7 +25,6 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { DateOnly, Money, Name } from "@/components/format";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import {
   cancelPayment,
@@ -49,7 +48,6 @@ import {
   parsePaymentFilters,
   paymentFiltersToSearch,
   paymentQuery,
-  type PaymentFilters,
   type PaymentMethod,
 } from "@/lib/payments-filters";
 import { useSession } from "../session";
@@ -57,6 +55,7 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { MoreFooter, usePagedList } from "../list";
 import { PaymentStatusBadge, ReceiptLink, useRefusalText, useStep } from "./shared";
+import { useAddressFilters } from "../use-address-filters";
 
 type Notice = "saved" | "savedNoProof" | "proofAdded" | "canceled";
 
@@ -70,16 +69,13 @@ const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 export function PaymentsScreen() {
   const t = useTranslations("backoffice.payments");
   const params = useSearchParams();
-  const filters = parsePaymentFilters(new URLSearchParams(params.toString()));
-  const router = useRouter();
-  const pathname = usePathname();
+  const [filters, go, current] = useAddressFilters(
+    parsePaymentFilters(new URLSearchParams(params.toString())),
+    paymentFiltersToSearch,
+  );
   const [notice, setNotice] = useState<Notice | null>(null);
   // A saved payment starts a clean form.
   const [round, setRound] = useState(0);
-  const go = (next: PaymentFilters) => {
-    const q = paymentFiltersToSearch(next);
-    router.push(q ? `${pathname}?${q}` : pathname);
-  };
   const query = paymentQuery(filters);
   const { answer, reload } = useRead(
     (client) => fetchPayments(client, query),
@@ -144,7 +140,7 @@ export function PaymentsScreen() {
             setNotice(proofFailed ? "savedNoProof" : "saved");
             setRound((n) => n + 1);
             reload();
-            if (filters.invoice) go({ ...filters, invoice: "" });
+            if (current().invoice) go({ ...current(), invoice: "" });
           }}
         />
       </div>
