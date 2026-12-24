@@ -481,10 +481,14 @@ describe("LIV-10 arrival, pickup and failed pickup wait in the queue too", () =>
         await flush();
         sender.queueCash(money("m1"));
         await flush();
+        port.arrived.mockClear();
         server.offline = false;
         await sender.retry();
         expect(server.effects).toEqual(["m1 arrived", "m1 pickedUp", "m1 cash"]);
-        expect(sentAt(port.arrived).at(-1)).toBe(at(now));
+        // A pickup dated ahead of the server too is no time to take.
+        expect(sentAt(port.arrived)).toEqual(
+          pressed > now ? [at(700), at(60)] : [at(5), at(7), at(200)],
+        );
         expect(sentAt(port.pickedUp).at(-1)).toBe(at(now));
         expect(problems()).toEqual({});
         expect(items()).toEqual([]);
@@ -515,6 +519,43 @@ describe("LIV-10 arrival, pickup and failed pickup wait in the queue too", () =>
         expect(files.size).toBe(0);
       },
     );
+
+    it("R402 LIV-10 slow clock: a first proof dated before the acceptance does not take the valid one behind it", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.now = 200;
+      server.offline = true;
+      const sender = app();
+      send(sender, arrival("m1", 5));
+      send(sender, photo("m1", "p1", 8));
+      send(sender, photo("m1", "p2", 20));
+      await flush();
+      port.arrived.mockClear();
+      server.offline = false;
+      await sender.retry();
+      expect(sentAt(port.arrived)).toEqual([at(5), at(8), at(20)]);
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p2"]);
+      expect(Object.keys(problems())).toEqual(["m1:p1"]);
+    });
+
+    it("T27 LIV-10 fast clock put right before the proof: the arrival takes the proof's time, the cash passes", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.finishedAfter.set("m1", 1);
+      server.now = 200;
+      server.offline = true;
+      const sender = app();
+      send(sender, arrival("m1", 700));
+      send(sender, photo("m1", "p1", 100));
+      sender.queueCash(money("m1"));
+      await flush();
+      port.arrived.mockClear();
+      server.offline = false;
+      await sender.retry();
+      expect(sentAt(port.arrived)).toEqual([at(700), at(100)]);
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 cash"]);
+      expect(problems()).toEqual({});
+    });
 
     it("LIV-10 while the server's time is not known, everything waits; nothing is refused, and it passes once it is known", async () => {
       accepted("m1");

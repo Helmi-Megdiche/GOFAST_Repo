@@ -883,8 +883,8 @@ export class DeliverySender {
   /**
    * An event refused only for its time: the phone's clock was wrong at the press (before the acceptance, or over 5 minutes ahead). Final,
    * it would take the proofs, the photos and the cash behind it. The server wrote nothing, so the same event id leaves again at once with
-   * another time. PROVISIONAL (lead; the cahier is silent): an arrival takes the press of what follows it when that is later and past (a
-   * proof dated before its arrival is refused), everything else the server's time. Refused again with the server's time: that time was not
+   * another time. PROVISIONAL (lead; the cahier is silent): an arrival takes the earliest press behind it that can fit (a proof dated
+   * before its arrival is refused), everything else the server's time. Refused again with the server's time: that time was not
    * known yet, the event stays for the next try. Null: an arrival dated before the acceptance with nothing behind it is refused and the
    * driver presses again; dated now, it would have the next proofs of the slow clock refused.
    */
@@ -896,15 +896,19 @@ export class DeliverySender {
     if (this.redated.delete(id)) return "unavailable";
     // What the other tab added during the request counts too.
     this.sync();
-    const next = chainOf([...this.state.items, ...this.foreign], item.missionId).find(
+    const behind = chainOf([...this.state.items, ...this.foreign], item.missionId).filter(
       (i): i is Action => i.kind !== "cash" && itemId(i) !== id,
     );
     const [pressed, now] = [Date.parse(pressedAt(item)), Date.parse(serverNow)];
     let occurredAt = serverNow;
-    if (item.kind === "arrival" && next === undefined && pressed <= now) return null;
-    if (item.kind === "arrival" && next !== undefined) {
-      const follows = Date.parse(pressedAt(next));
-      if (follows > pressed && follows <= now) occurredAt = pressedAt(next);
+    if (item.kind === "arrival") {
+      if (behind.length === 0 && pressed <= now) return null;
+      // Each refusal moves on to the next press, so that a proof itself dated before the acceptance does not take the others with it.
+      const next = behind.map(pressedAt).find((at) => {
+        const time = Date.parse(at);
+        return time <= now && (time > pressed || pressed > now);
+      });
+      if (next !== undefined) occurredAt = next;
     }
     if (occurredAt === serverNow) this.redated.add(id);
     this.update((s) => ({
