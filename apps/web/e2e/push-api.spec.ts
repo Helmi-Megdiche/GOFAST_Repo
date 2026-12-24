@@ -248,43 +248,48 @@ test("IP02: the real worker shows the contract message, and a click opens the or
   await page.goto("/fr/compte");
   await expect.poll(() => registrations.length).toBeGreaterThan(0);
 
-  const deliver = () =>
-    cdp.send("ServiceWorker.deliverPushMessage", {
-      origin: new URL(baseURL!).origin,
-      registrationId: registrations.at(-1)!,
-      data: JSON.stringify(MESSAGE),
-    });
-  const shown = () =>
-    page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready;
-      return (await registration.getNotifications()).map((n) => ({
-        title: n.title,
-        body: n.body,
-        tag: n.tag,
-      }));
-    });
-  // Chromium now and then drops a CDP delivery: sent again until shown (one tag, one notification).
-  await expect(async () => {
-    await deliver();
-    await expect
-      .poll(shown, { timeout: 2000 })
-      .toEqual([{ title: MESSAGE.title, body: MESSAGE.body, tag: MESSAGE.tag }]);
-  }).toPass({ timeout: 15_000 });
-
-  // CDP has no click: the event is dispatched in the worker.
+  // The headless shell CI runs has no notification tray (getNotifications stays empty), so what the
+  // worker asks to show is recorded in the worker. The worker, the push event and the message are real.
   const [worker] = context.serviceWorkers();
-  await worker!.evaluate(async () => {
+  await worker!.evaluate(() => {
+    const scope = self as unknown as { registration: object; shown: unknown[] };
+    scope.shown = [];
+    Object.defineProperty(scope.registration, "showNotification", {
+      value: async (title: string, options: object) => void scope.shown.push({ title, ...options }),
+    });
+  });
+  await cdp.send("ServiceWorker.deliverPushMessage", {
+    origin: new URL(baseURL!).origin,
+    registrationId: registrations.at(-1)!,
+    data: JSON.stringify(MESSAGE),
+  });
+  const shown = () => worker!.evaluate(() => (self as unknown as { shown: unknown[] }).shown);
+  await expect.poll(shown).toEqual([
+    expect.objectContaining({
+      title: MESSAGE.title,
+      body: MESSAGE.body,
+      tag: MESSAGE.tag,
+      data: { url: MESSAGE.url },
+    }),
+  ]);
+
+  // CDP has no click either: the event is dispatched in the worker, with what was shown.
+  const closed = await worker!.evaluate(() => {
     const scope = self as unknown as {
-      registration: ServiceWorkerRegistration;
+      shown: { data: unknown }[];
       dispatchEvent(event: Event): boolean;
     };
-    const [notification] = await scope.registration.getNotifications();
-    const Click = (self as unknown as { NotificationEvent: new (t: string, i: object) => Event })
-      .NotificationEvent;
-    scope.dispatchEvent(new Click("notificationclick", { notification }));
+    let count = 0;
+    const notification = { data: scope.shown[0]!.data, close: () => void (count += 1) };
+    const click = Object.assign(new Event("notificationclick"), {
+      notification,
+      waitUntil: () => undefined,
+    });
+    scope.dispatchEvent(click);
+    return count;
   });
+  expect(closed).toBe(1);
   await expect(page).toHaveURL(new RegExp(`${MESSAGE.url}$`));
-  await expect.poll(shown).toEqual([]);
 });
 
 test("IP02: signing out unsubscribes this browser", async ({ context, page }) => {
