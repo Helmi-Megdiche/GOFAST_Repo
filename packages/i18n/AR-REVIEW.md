@@ -699,6 +699,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.accountingMonthClosed` | إقفال شهر محاسبي | Mois comptable clôturé | [ ] |
 | `backoffice.audit.actions.accountingMonthReopened` | إعادة فتح شهر محاسبي | Mois comptable rouvert | [ ] |
 | `backoffice.audit.actions.autoDispatchOffered` | مهمة معروضة آليًا | Mission proposée automatiquement | [ ] |
+| `backoffice.audit.actions.campaignApproved` | تمت المصادقة على حملة | Campagne validée | [ ] |
+| `backoffice.audit.actions.campaignPrepared` | تم إعداد حملة | Campagne préparée | [ ] |
+| `backoffice.audit.actions.campaignStopped` | تم إيقاف حملة | Campagne arrêtée | [ ] |
 | `backoffice.audit.actions.cashCeilingApproved` | الموافقة على تجاوز سقف النقود | Dépassement du plafond d'espèces approuvé | [ ] |
 | `backoffice.audit.actions.cashCollected` | تحصيل نقدي | Encaissement en espèces | [ ] |
 | `backoffice.audit.actions.cashConfirmed` | الرد على عدّ الصندوق | Réponse au comptage de caisse | [ ] |
@@ -839,6 +842,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
 | `backoffice.audit.entities.api_key` | مفتاح API | Clé API | [ ] |
+| `backoffice.audit.entities.campaign` | حملة | Campagne | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |
@@ -1074,6 +1078,129 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.status_draft` | مسودة | Brouillon | [ ] |
 | `backoffice.audit.words.status_stopped` | موقوف | Arrêté | [ ] |
 | `backoffice.audit.yes` | نعم | Oui | [ ] |
+| `backoffice.campaigns.approve` | مصادقة | Valider | [ ] |
+| `backoffice.campaigns.approveConfirm` | المصادقة على الحملة | Valider la campagne | [ ] |
+| `backoffice.campaigns.approveEmail` | {count, plural, =0 {لن يتلقى أي شخص رسالة إلكترونية.} one {سيتلقى شخص واحد (<n>#</n>) رسالة إلكترونية.} two {سيتلقى شخصان (<n>#</n>) رسالة إلكترونية.} few {سيتلقى <n>#</n> أشخاص رسالة إلكترونية.} many {سيتلقى <n>#</n> شخصًا رسالة إلكترونية.} other {سيتلقى <n>#</n> شخص رسالة إلكترونية.}} | {count, plural, =0 {Personne ne recevra d'e-mail.} one {<n>#</n> personne recevra un e-mail.} other {<n>#</n> personnes recevront un e-mail.}} | [ ] |
+| `backoffice.campaigns.approveNow` | هذه هي الأعداد الحالية: تُحدَّد قائمة الأشخاص عند بدء الإرسال. | Ce sont les chiffres du moment : les personnes sont fixées au début de l'envoi. | [ ] |
+| `backoffice.campaigns.approveOf` | المصادقة على الحملة {name} | Valider la campagne {name} | [ ] |
+| `backoffice.campaigns.approveSms` | {count, plural, =0 {لن يتلقى أي شخص رسالة قصيرة.} one {سيتلقى شخص واحد (<n>#</n>) رسالة قصيرة.} two {سيتلقى شخصان (<n>#</n>) رسالة قصيرة.} few {سيتلقى <n>#</n> أشخاص رسالة قصيرة.} many {سيتلقى <n>#</n> شخصًا رسالة قصيرة.} other {سيتلقى <n>#</n> شخص رسالة قصيرة.}} | {count, plural, =0 {Personne ne recevra de SMS.} one {<n>#</n> personne recevra un SMS.} other {<n>#</n> personnes recevront un SMS.}} | [ ] |
+| `backoffice.campaigns.approveText` | ستُرسل الحملة «<name></name>» خلال النهار في التواريخ المحددة. | La campagne « <name></name> » partira de jour, aux dates prévues. | [ ] |
+| `backoffice.campaigns.approveTitle` | المصادقة على الحملة وإرسالها | Valider et envoyer la campagne | [ ] |
+| `backoffice.campaigns.approved` | تمت المصادقة على الحملة. | Campagne validée. | [ ] |
+| `backoffice.campaigns.approvedBy` | صادق عليها <name></name> | Validée par <name></name> | [ ] |
+| `backoffice.campaigns.audience.all` | كل الحرفاء | Tous les clients | [ ] |
+| `backoffice.campaigns.audience.individuals` | الأفراد | Particuliers | [ ] |
+| `backoffice.campaigns.audience.merchants` | التجار | Commerçants | [ ] |
+| `backoffice.campaigns.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.campaigns.channel.email` | البريد الإلكتروني | E-mail | [ ] |
+| `backoffice.campaigns.channel.sms` | رسائل قصيرة | SMS | [ ] |
+| `backoffice.campaigns.columns.action` | الإجراءات | Actions | [ ] |
+| `backoffice.campaigns.columns.dates` | التواريخ | Dates | [ ] |
+| `backoffice.campaigns.columns.messages` | الرسائل المرسلة | Messages envoyés | [ ] |
+| `backoffice.campaigns.columns.name` | الحملة | Campagne | [ ] |
+| `backoffice.campaigns.columns.optOuts` | إلغاء الاشتراك | Désinscriptions | [ ] |
+| `backoffice.campaigns.counts.failed` | {count, plural, one {فشل الإرسال: <n>#</n>} two {فشل الإرسال: <n>#</n>} few {فشل الإرسال: <n>#</n>} many {فشل الإرسال: <n>#</n>} other {فشل الإرسال: <n>#</n>}} | {count, plural, one {<n>#</n> échec} other {<n>#</n> échecs}} | [ ] |
+| `backoffice.campaigns.counts.notStarted` | لم يُرسل شيء بعد | Rien d'envoyé | [ ] |
+| `backoffice.campaigns.counts.sent` | أُرسل <sent></sent> من <total></total> | <sent></sent> sur <total></total> envoyés | [ ] |
+| `backoffice.campaigns.counts.skipped` | {count, plural, one {لم تُرسل: <n>#</n>} two {لم تُرسل: <n>#</n>} few {لم تُرسل: <n>#</n>} many {لم تُرسل: <n>#</n>} other {لم تُرسل: <n>#</n>}} | {count, plural, one {<n>#</n> non envoyé} other {<n>#</n> non envoyés}} | [ ] |
+| `backoffice.campaigns.created` | تم إعداد الحملة. يجب أن تصادق عليها الإدارة العامة. | Campagne préparée. La direction doit la valider. | [ ] |
+| `backoffice.campaigns.dates` | من <from></from> إلى <to></to> | Du <from></from> au <to></to> | [ ] |
+| `backoffice.campaigns.detail.arabic` | العربية | Arabe | [ ] |
+| `backoffice.campaigns.detail.close` | إغلاق | Fermer | [ ] |
+| `backoffice.campaigns.detail.email` | الرسالة الإلكترونية | E-mail | [ ] |
+| `backoffice.campaigns.detail.english` | الإنجليزية | Anglais | [ ] |
+| `backoffice.campaigns.detail.french` | الفرنسية | Français | [ ] |
+| `backoffice.campaigns.detail.people` | المتابعة | Suivi | [ ] |
+| `backoffice.campaigns.detail.sms` | نص الرسالة القصيرة | Texte du SMS | [ ] |
+| `backoffice.campaigns.detail.subject` | الموضوع | Objet | [ ] |
+| `backoffice.campaigns.empty` | لا توجد أي حملة. | Aucune campagne. | [ ] |
+| `backoffice.campaigns.error` | تعذّر تحميل الحملات. | Impossible de charger les campagnes. | [ ] |
+| `backoffice.campaigns.errors.alreadyStopped` | هذه الحملة موقوفة من قبل. | Cette campagne est déjà arrêtée. | [ ] |
+| `backoffice.campaigns.errors.busy` | تغيّرت الحملة للتو. أعد المحاولة. | La campagne vient de changer. Réessayez. | [ ] |
+| `backoffice.campaigns.errors.endsInvalid` | آخر يوم غير مقبول: لا يمكن أن يسبق أول يوم. | Le dernier jour ne convient pas : il ne peut pas être avant le premier. | [ ] |
+| `backoffice.campaigns.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle ne permet pas cette action. | [ ] |
+| `backoffice.campaigns.errors.invalid` | رفض الخادم الطلب. تحقق من الحقول. | Le serveur a refusé la demande. Vérifiez les champs. | [ ] |
+| `backoffice.campaigns.errors.keyReused` | تغيّر الطلب بين محاولتين. أعد المحاولة. | La demande a changé entre deux envois. Réessayez. | [ ] |
+| `backoffice.campaigns.errors.notDraft` | لم تعد هذه الحملة مسودة: تمت المصادقة عليها أو إيقافها من قبل. | Cette campagne n'est plus un brouillon : quelqu'un l'a déjà validée ou arrêtée. | [ ] |
+| `backoffice.campaigns.errors.notFound` | لم تعد هذه الحملة موجودة. | Cette campagne n'existe plus. | [ ] |
+| `backoffice.campaigns.errors.pastDate` | انقضى آخر يوم في الحملة. | Le dernier jour de la campagne est passé. | [ ] |
+| `backoffice.campaigns.errors.preparedBySelf` | أنت من أعدّ هذه الحملة: يجب أن يصادق عليها شخص آخر. | Vous avez préparé cette campagne : une autre personne doit la valider. | [ ] |
+| `backoffice.campaigns.errors.unavailable` | لا رد من الخدمة. أعد المحاولة: لن يتكرر الإجراء. | Pas de réponse du service. Réessayez : l'action ne sera pas faite deux fois. | [ ] |
+| `backoffice.campaigns.form.audience` | المرسل إليهم | Destinataires | [ ] |
+| `backoffice.campaigns.form.back` | العودة إلى الحملات | Retour aux campagnes | [ ] |
+| `backoffice.campaigns.form.body.ar` | نص الرسالة بالعربية | Message en arabe | [ ] |
+| `backoffice.campaigns.form.body.en` | نص الرسالة بالإنجليزية | Message en anglais | [ ] |
+| `backoffice.campaigns.form.body.fr` | نص الرسالة بالفرنسية | Message en français | [ ] |
+| `backoffice.campaigns.form.channels` | قنوات الإرسال | Canaux | [ ] |
+| `backoffice.campaigns.form.counter` | <chars></chars> / <max></max> حرف | <chars></chars> / <max></max> caractères | [ ] |
+| `backoffice.campaigns.form.datesHint` | تُرسل الرسائل خلال النهار بين هذين التاريخين. | Les messages partent de jour, entre ces deux dates. | [ ] |
+| `backoffice.campaigns.form.endsOn` | آخر يوم (ضمن الفترة) | Dernier jour (inclus) | [ ] |
+| `backoffice.campaigns.form.intro` | تصادق عليها الإدارة العامة قبل أي إرسال. ولا يمكن تغيير النصوص بعد ذلك. | La direction la valide avant le premier envoi. Les textes ne changent plus ensuite. | [ ] |
+| `backoffice.campaigns.form.languages` | يتلقى كل شخص النص بلغة حسابه. | Chaque personne reçoit le texte dans la langue de son compte. | [ ] |
+| `backoffice.campaigns.form.linkNote` | يُضاف تلقائيًا إلى كل رسالة رابط لإيقاف العروض. | Un lien pour ne plus recevoir les offres est ajouté de lui-même à chaque message. | [ ] |
+| `backoffice.campaigns.form.name` | اسم الحملة | Nom de la campagne | [ ] |
+| `backoffice.campaigns.form.nameHint` | للفريق فقط، ولا يُرسل أبدًا. | Pour l'équipe seulement, jamais envoyé. | [ ] |
+| `backoffice.campaigns.form.parts` | {count, plural, =0 {لا رسالة قصيرة} other {عدد الرسائل القصيرة مع رابط الإيقاف: <n>#</n>}} | {count, plural, =0 {Aucun SMS} one {<n>#</n> SMS avec le lien d'arrêt} other {<n>#</n> SMS avec le lien d'arrêt}} | [ ] |
+| `backoffice.campaigns.form.sendEmail` | إرسال رسالة إلكترونية | Envoyer un e-mail | [ ] |
+| `backoffice.campaigns.form.sendSms` | إرسال رسالة قصيرة | Envoyer un SMS | [ ] |
+| `backoffice.campaigns.form.sms.ar` | الرسالة القصيرة بالعربية | SMS en arabe | [ ] |
+| `backoffice.campaigns.form.sms.en` | الرسالة القصيرة بالإنجليزية | SMS en anglais | [ ] |
+| `backoffice.campaigns.form.sms.fr` | الرسالة القصيرة بالفرنسية | SMS en français | [ ] |
+| `backoffice.campaigns.form.startsOn` | أول يوم | Premier jour | [ ] |
+| `backoffice.campaigns.form.subject.ar` | الموضوع بالعربية | Objet en arabe | [ ] |
+| `backoffice.campaigns.form.subject.en` | الموضوع بالإنجليزية | Objet en anglais | [ ] |
+| `backoffice.campaigns.form.subject.fr` | الموضوع بالفرنسية | Objet en français | [ ] |
+| `backoffice.campaigns.form.submit` | إعداد الحملة | Préparer la campagne | [ ] |
+| `backoffice.campaigns.form.title` | حملة جديدة | Nouvelle campagne | [ ] |
+| `backoffice.campaigns.leave.leave` | مغادرة | Quitter | [ ] |
+| `backoffice.campaigns.leave.stay` | مواصلة التحرير | Continuer la rédaction | [ ] |
+| `backoffice.campaigns.leave.text` | ستفقد الحملة التي تحررها. | La campagne que vous rédigez sera perdue. | [ ] |
+| `backoffice.campaigns.leave.title` | المغادرة دون حفظ؟ | Quitter sans enregistrer ? | [ ] |
+| `backoffice.campaigns.loading` | جارٍ تحميل الحملات… | Chargement des campagnes… | [ ] |
+| `backoffice.campaigns.nameMissing` | الاسم غير متوفر | Nom non disponible | [ ] |
+| `backoffice.campaigns.new` | حملة جديدة | Nouvelle campagne | [ ] |
+| `backoffice.campaigns.noRecall` | لا يمكن استرجاع رسالة بعد إرسالها. | Un message parti ne peut pas être rappelé. | [ ] |
+| `backoffice.campaigns.notApproved` | لم تتم المصادقة عليها بعد | Pas encore validée | [ ] |
+| `backoffice.campaigns.open` | عرض النصوص | Voir les textes | [ ] |
+| `backoffice.campaigns.openOf` | عرض النصوص للحملة {name} | Voir les textes de la campagne {name} | [ ] |
+| `backoffice.campaigns.optOutEstimate` | لإيقاف عروضنا: {link} | Ne plus recevoir nos offres : {link} | [ ] |
+| `backoffice.campaigns.own` | هذه حملتك: يصادق عليها شخص آخر. | Votre campagne : une autre personne la valide. | [ ] |
+| `backoffice.campaigns.preparedBy` | أعدّها <name></name> | Préparée par <name></name> | [ ] |
+| `backoffice.campaigns.problems.beforeStart` | آخر يوم يسبق أول يوم. | Le dernier jour est avant le premier. | [ ] |
+| `backoffice.campaigns.problems.channel` | اختر قناة واحدة على الأقل: الرسائل القصيرة أو البريد الإلكتروني. | Choisissez au moins un canal : SMS ou e-mail. | [ ] |
+| `backoffice.campaigns.problems.oneLine` | الموضوع سطر واحد. | L'objet tient sur une seule ligne. | [ ] |
+| `backoffice.campaigns.problems.past` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
+| `backoffice.campaigns.problems.required` | هذا الحقل إلزامي. | Ce champ est obligatoire. | [ ] |
+| `backoffice.campaigns.problems.tooLong` | النص طويل جدًا. | Texte trop long. | [ ] |
+| `backoffice.campaigns.reach.days` | {count, plural, one {مدة إرسال كل الرسائل الإلكترونية بالأيام: حوالي <n>#</n>} two {مدة إرسال كل الرسائل الإلكترونية بالأيام: حوالي <n>#</n>} few {مدة إرسال كل الرسائل الإلكترونية بالأيام: حوالي <n>#</n>} many {مدة إرسال كل الرسائل الإلكترونية بالأيام: حوالي <n>#</n>} other {مدة إرسال كل الرسائل الإلكترونية بالأيام: حوالي <n>#</n>}} | {count, plural, one {Les e-mails partiront tous en environ <n>#</n> jour.} other {Les e-mails partiront tous en environ <n>#</n> jours.}} | [ ] |
+| `backoffice.campaigns.reach.email` | عبر البريد الإلكتروني | Par e-mail | [ ] |
+| `backoffice.campaigns.reach.error` | تعذّر إحصاء الأشخاص. | Impossible de compter les personnes. | [ ] |
+| `backoffice.campaigns.reach.loading` | جارٍ إحصاء الأشخاص… | Comptage des personnes… | [ ] |
+| `backoffice.campaigns.reach.never` | لا يمكن حاليًا إرسال أي رسالة حملة إلكترونية. | Aucun e-mail de campagne ne peut partir pour le moment. | [ ] |
+| `backoffice.campaigns.reach.note` | لا يُحتسب سوى الحرفاء الذين وافقوا على العروض. | Seuls les clients qui ont accepté les offres sont comptés. | [ ] |
+| `backoffice.campaigns.reach.people` | الأشخاص المعنيون | Personnes jointes | [ ] |
+| `backoffice.campaigns.reach.perDay` | تُرسل <n></n> رسالة حملة إلكترونية على الأكثر خلال 24 ساعة. | Au plus <n></n> e-mails de campagne partent en 24 heures. | [ ] |
+| `backoffice.campaigns.reach.sms` | عبر الرسائل القصيرة | Par SMS | [ ] |
+| `backoffice.campaigns.reach.title` | من سيتلقاها | Qui la recevra | [ ] |
+| `backoffice.campaigns.reach.tooLong` | هذا أطول من الفترة المختارة (عدد الأيام: <n></n>): لن يُرسل جزء منها. أخّر آخر يوم. | C'est plus long que les dates choisies (jours : <n></n>) : une partie ne partira pas. Repoussez le dernier jour. | [ ] |
+| `backoffice.campaigns.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.campaigns.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.campaigns.state.done` | أُرسلت | Envoyée | [ ] |
+| `backoffice.campaigns.state.draft` | مسودة | Brouillon | [ ] |
+| `backoffice.campaigns.state.ended` | انتهت | Terminée | [ ] |
+| `backoffice.campaigns.state.scheduled` | مبرمجة | Programmée | [ ] |
+| `backoffice.campaigns.state.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
+| `backoffice.campaigns.state.stopped` | موقوفة | Arrêtée | [ ] |
+| `backoffice.campaigns.stop` | إيقاف | Arrêter | [ ] |
+| `backoffice.campaigns.stopConfirm` | إيقاف الحملة | Arrêter la campagne | [ ] |
+| `backoffice.campaigns.stopKeeps` | لا يمكن استرجاع الرسائل التي أُرسلت. | Les messages déjà partis ne peuvent pas être rappelés. | [ ] |
+| `backoffice.campaigns.stopOf` | إيقاف الحملة {name} | Arrêter la campagne {name} | [ ] |
+| `backoffice.campaigns.stopText` | تتوقف الحملة «<name></name>» نهائيًا: ما لم يُرسل لن يُرسل أبدًا. | La campagne « <name></name> » est arrêtée pour de bon : ce qui n'est pas parti ne partira jamais. | [ ] |
+| `backoffice.campaigns.stopTitle` | إيقاف الحملة | Arrêter la campagne | [ ] |
+| `backoffice.campaigns.stopped` | تم إيقاف الحملة. | Campagne arrêtée. | [ ] |
+| `backoffice.campaigns.stoppedBy` | أوقفها <name></name> | Arrêtée par <name></name> | [ ] |
+| `backoffice.campaigns.subtitle` | رسائل قصيرة ورسائل إلكترونية إلى الحرفاء الذين وافقوا على العروض. | SMS et e-mails aux clients qui ont accepté les offres. | [ ] |
+| `backoffice.campaigns.title` | الحملات | Campagnes | [ ] |
 | `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
 | `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
 | `backoffice.cash.columns.driver` | السائق | Livreur | [ ] |
@@ -3342,6 +3469,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.nav.groups.relation` | العلاقات | Relation | [ ] |
 | `backoffice.nav.items.aConfirmer` | بانتظار التأكيد | À confirmer | [ ] |
 | `backoffice.nav.items.caisses` | الصناديق | Caisses | [ ] |
+| `backoffice.nav.items.campagnes` | الحملات | Campagnes | [ ] |
 | `backoffice.nav.items.clients` | العملاء | Clients | [ ] |
 | `backoffice.nav.items.colis` | الطرود والمرتجعات | Colis et retours | [ ] |
 | `backoffice.nav.items.commandes` | الطلبات | Commandes | [ ] |
@@ -7076,6 +7204,22 @@ native-speaker review before release (CLAUDE.md).
 | `notFound.text` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
 | `notFound.title` | هذا الطرد ضاع، لا طردك. | Ce colis s'est perdu, pas le vôtre. | [ ] |
 | `notFound.track` | تتبع طرد | Suivre un colis | [ ] |
+| `offerOptOut.again` | يمكنك إعادة تفعيل العروض في أي وقت من ملفك الشخصي. | Vous pouvez réactiver les offres à tout moment dans votre profil. | [ ] |
+| `offerOptOut.button` | إيقاف العروض | Ne plus recevoir les offres | [ ] |
+| `offerOptOut.doneText` | لن تتلقى عروضنا بعد الآن. تستمر الرسائل المتعلقة بطلباتك. | Vous ne recevrez plus nos offres. Les messages sur vos commandes continuent. | [ ] |
+| `offerOptOut.doneTitle` | تم | C'est fait | [ ] |
+| `offerOptOut.metaTitle` | إيقاف العروض | Ne plus recevoir les offres | [ ] |
+| `offerOptOut.noscript` | يحتاج هذا الزر إلى جافا سكريبت. يمكنك أيضًا إيقاف العروض من ملفك الشخصي. | Ce bouton a besoin de JavaScript. Vous pouvez aussi désactiver les offres dans votre profil. | [ ] |
+| `offerOptOut.orders` | تستمر الرسائل المتعلقة بطلباتك. | Les messages sur vos commandes continuent. | [ ] |
+| `offerOptOut.profile` | فتح ملفي الشخصي | Ouvrir mon profil | [ ] |
+| `offerOptOut.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `offerOptOut.sending` | لحظة من فضلك… | Un instant… | [ ] |
+| `offerOptOut.text` | لن تتلقى عروض GOFAST بعد الآن، لا عبر الرسائل القصيرة ولا عبر البريد الإلكتروني. | Vous ne recevrez plus les offres de GOFAST, ni par SMS ni par e-mail. | [ ] |
+| `offerOptOut.title` | هل تريد إيقاف عروضنا؟ | Ne plus recevoir nos offres ? | [ ] |
+| `offerOptOut.unavailable` | الخدمة لا ترد. لم يتم تأكيد أي شيء: تحقق من اتصالك وأعد المحاولة. | Le service ne répond pas. Rien n'est confirmé : vérifiez votre connexion et réessayez. | [ ] |
+| `offerOptOut.unknownText` | هذا الرابط لا يطابق أي رسالة. افتحه من جديد من الرسالة القصيرة أو الإلكترونية، أو أوقف العروض من ملفك الشخصي. | Ce lien ne correspond à aucun message. Ouvrez-le de nouveau depuis le SMS ou l'e-mail, ou désactivez les offres dans votre profil. | [ ] |
+| `offerOptOut.unknownTitle` | رابط غير معروف | Lien inconnu | [ ] |
+| `offerOptOut.wait` | محاولات كثيرة. أعد المحاولة بعد بضع دقائق. | Trop d'essais. Réessayez dans quelques minutes. | [ ] |
 | `offers.express.delay` | أقل من ساعة | Moins de 1 h | [ ] |
 | `offers.express.delayCell` | أقل من ساعة | Moins de 1 h | [ ] |
 | `offers.express.name` | سريع | Express | [ ] |

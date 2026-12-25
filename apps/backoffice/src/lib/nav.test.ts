@@ -33,6 +33,7 @@ const SLUGS = [
   "clients",
   "livreurs",
   "reclamations",
+  "campagnes",
   "caisses",
   "factures",
   "reglements",
@@ -50,13 +51,13 @@ const SLUGS = [
 ];
 const ids = (role: BackofficeRole) => visibleItems(role).map((i) => i.id);
 
-describe("the sidebar of the mockup: 6 groups, 25 items, in order", () => {
-  it("has the 24 slugs of the mockup chrome and A26 (rh) after the zones, grouped 2, 6, 3, 5, 6, 3", () => {
+describe("the sidebar of the mockup: 6 groups, 26 items, in order", () => {
+  it("has the 24 slugs of the mockup chrome and A26 (rh) after the zones, and BO-18 campaigns (A34) after A15, grouped 2, 6, 4, 5, 6, 3", () => {
     expect(NAV_ITEMS.map((i) => i.slug)).toEqual(SLUGS);
     expect(NAV_GROUPS.map((g) => [g.key, g.items.length])).toEqual([
       ["pilotage", 2],
       ["exploitation", 6],
-      ["relation", 3],
+      ["relation", 4],
       ["finance", 5],
       ["gestion", 6],
       ["administration", 3],
@@ -65,8 +66,17 @@ describe("the sidebar of the mockup: 6 groups, 25 items, in order", () => {
   it("DR36 A26 (RH) is the item of HR, governed by DR36 alone", () => {
     expect(NAV_ITEMS.find((i) => i.id === "A26")).toMatchObject({ slug: "rh", rows: ["DR36"] });
   });
-  it("every item cites at least one DR row, and the rows exist", () => {
-    for (const item of NAV_ITEMS) {
+  it("BO-18 A34 (campaigns) has no row in the matrix: the direction, operations and admin see it", () => {
+    expect(NAV_ITEMS.find((i) => i.id === "A34")).toMatchObject({ slug: "campagnes", rows: [] });
+    expect(BACKOFFICE_ROLES.filter((r) => canOpen(r, "campagnes"))).toEqual([
+      "management",
+      "operations",
+      "admin",
+    ]);
+    expect(canOpen("hr", "campagnes")).toBe(false);
+  });
+  it("every item but A34 cites at least one DR row, and the rows exist", () => {
+    for (const item of NAV_ITEMS.filter((i) => i.id !== "A34")) {
       expect(item.rows.length, item.id).toBeGreaterThan(0);
       for (const row of item.rows) expect(Object.keys(RIGHTS), `${item.id} ${row}`).toContain(row);
     }
@@ -92,21 +102,21 @@ describe("the sidebar of the mockup: 6 groups, 25 items, in order", () => {
 
 describe("what each role sees: anything but a dash on one of the item's rows", () => {
   it.each([
-    ["management", 18],
-    ["operations", 20],
+    ["management", 19],
+    ["operations", 21],
     ["agent", 11],
     ["logistics", 13],
     ["customer_service", 9],
     ["accountant", 12],
     ["cashier", 1],
-    ["admin", 22],
+    ["admin", 23],
   ] as const)("%s sees %i items", (role, count) => {
     expect(visibleItems(role)).toHaveLength(count);
   });
 
   it("is exactly the matrix: an item is visible iff a listed row is not a dash, for every role and every item", () => {
     for (const role of BACKOFFICE_ROLES)
-      for (const item of NAV_ITEMS)
+      for (const item of NAV_ITEMS.filter((i) => i.id !== "A34"))
         expect(canOpen(role, item.slug), `${role} ${item.id}`).toBe(
           item.rows.some((r) => rightOf(role, r) !== "–") ||
             // GES-07 (DR31): the accountant reads the expenses of A27, without DR19.
@@ -125,6 +135,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
       "A06",
       "A07",
       "A12",
+      "A34",
       "A22",
       "A21",
       "A23",
@@ -146,6 +157,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
       "A09",
       "A07",
       "A12",
+      "A34",
       "A17",
       "A26",
       "A31",

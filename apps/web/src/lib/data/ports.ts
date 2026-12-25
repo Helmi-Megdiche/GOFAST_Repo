@@ -757,3 +757,10 @@ export interface InvoicesPort {
   /** By invoice number or credit note number; another account's answers like a missing one. */
   get(session: Session, number: string): Promise<InvoiceResult>;
 }
+
+export type OfferOptOutResult = "done" | "unknown" | "wait" | "unavailable";
+
+export interface OfferOptOutPort {
+  /** POST /v1/offer-opt-outs (BO-18): no more offers for the person of this link. Public: no session. Never throws. */
+  stop(token: string): Promise<OfferOptOutResult>;
+}

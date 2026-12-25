@@ -2269,7 +2269,8 @@
         "utilisateurs": "Utilisateurs et rôles",
         "journal": "Journal d'audit",
         "parametres": "Paramètres",
-        "rh": "RH"
+        "rh": "RH",
+        "campagnes": "Campagnes"
       }
     },
     "roles": {
@@ -5182,7 +5183,10 @@
         "staffHours_read": "Consultation des heures",
         "staffShift_added": "Pointage ajouté",
         "staffShift_ended": "Pointage terminé",
-        "staffShift_removed": "Pointage retiré"
+        "staffShift_removed": "Pointage retiré",
+        "campaignPrepared": "Campagne préparée",
+        "campaignApproved": "Campagne validée",
+        "campaignStopped": "Campagne arrêtée"
       },
       "entities": {
         "account": "Compte",
@@ -5217,7 +5221,8 @@
         "fleetExpense": "Dépense",
         "recurringRound": "Tournée récurrente",
         "webhook": "Webhook",
-        "staffFile": "Dossier RH"
+        "staffFile": "Dossier RH",
+        "campaign": "Campagne"
       },
       "fields": {
         "name": "Nom",
@@ -8053,6 +8058,159 @@
         "unavailable": "L'envoi n'a pas abouti. Réessayez.",
         "unsure": "Aucune réponse reçue : l'enregistrement a peut-être été fait. Relisez la liste avant de recommencer."
       }
+    },
+    "campaigns": {
+      "title": "Campagnes",
+      "subtitle": "SMS et e-mails aux clients qui ont accepté les offres.",
+      "new": "Nouvelle campagne",
+      "loading": "Chargement des campagnes…",
+      "error": "Impossible de charger les campagnes.",
+      "retry": "Réessayer",
+      "empty": "Aucune campagne.",
+      "columns": {
+        "name": "Campagne",
+        "dates": "Dates",
+        "messages": "Messages envoyés",
+        "optOuts": "Désinscriptions",
+        "action": "Actions"
+      },
+      "audience": {
+        "all": "Tous les clients",
+        "individuals": "Particuliers",
+        "merchants": "Commerçants"
+      },
+      "state": {
+        "draft": "Brouillon",
+        "scheduled": "Programmée",
+        "sending": "Envoi en cours",
+        "done": "Envoyée",
+        "ended": "Terminée",
+        "stopped": "Arrêtée"
+      },
+      "channel": {
+        "sms": "SMS",
+        "email": "E-mail"
+      },
+      "counts": {
+        "sent": "<sent></sent> sur <total></total> envoyés",
+        "notStarted": "Rien d'envoyé",
+        "failed": "{count, plural, one {<n>#</n> échec} other {<n>#</n> échecs}}",
+        "skipped": "{count, plural, one {<n>#</n> non envoyé} other {<n>#</n> non envoyés}}"
+      },
+      "dates": "Du <from></from> au <to></to>",
+      "open": "Voir les textes",
+      "openOf": "Voir les textes de la campagne {name}",
+      "approve": "Valider",
+      "approveOf": "Valider la campagne {name}",
+      "stop": "Arrêter",
+      "stopOf": "Arrêter la campagne {name}",
+      "own": "Votre campagne : une autre personne la valide.",
+      "preparedBy": "Préparée par <name></name>",
+      "approvedBy": "Validée par <name></name>",
+      "stoppedBy": "Arrêtée par <name></name>",
+      "notApproved": "Pas encore validée",
+      "nameMissing": "Nom non disponible",
+      "detail": {
+        "close": "Fermer",
+        "sms": "Texte du SMS",
+        "email": "E-mail",
+        "french": "Français",
+        "arabic": "Arabe",
+        "english": "Anglais",
+        "subject": "Objet",
+        "people": "Suivi"
+      },
+      "approveTitle": "Valider et envoyer la campagne",
+      "approveText": "La campagne « <name></name> » partira de jour, aux dates prévues.",
+      "approveSms": "{count, plural, =0 {Personne ne recevra de SMS.} one {<n>#</n> personne recevra un SMS.} other {<n>#</n> personnes recevront un SMS.}}",
+      "approveEmail": "{count, plural, =0 {Personne ne recevra d'e-mail.} one {<n>#</n> personne recevra un e-mail.} other {<n>#</n> personnes recevront un e-mail.}}",
+      "noRecall": "Un message parti ne peut pas être rappelé.",
+      "approveConfirm": "Valider la campagne",
+      "stopTitle": "Arrêter la campagne",
+      "stopText": "La campagne « <name></name> » est arrêtée pour de bon : ce qui n'est pas parti ne partira jamais.",
+      "stopKeeps": "Les messages déjà partis ne peuvent pas être rappelés.",
+      "stopConfirm": "Arrêter la campagne",
+      "cancel": "Annuler",
+      "sending": "Envoi…",
+      "approved": "Campagne validée.",
+      "stopped": "Campagne arrêtée.",
+      "created": "Campagne préparée. La direction doit la valider.",
+      "reach": {
+        "title": "Qui la recevra",
+        "loading": "Comptage des personnes…",
+        "error": "Impossible de compter les personnes.",
+        "people": "Personnes jointes",
+        "sms": "Par SMS",
+        "email": "Par e-mail",
+        "note": "Seuls les clients qui ont accepté les offres sont comptés.",
+        "perDay": "Au plus <n></n> e-mails de campagne partent en 24 heures.",
+        "days": "{count, plural, one {Les e-mails partiront tous en environ <n>#</n> jour.} other {Les e-mails partiront tous en environ <n>#</n> jours.}}",
+        "tooLong": "C'est plus long que les dates choisies (jours : <n></n>) : une partie ne partira pas. Repoussez le dernier jour.",
+        "never": "Aucun e-mail de campagne ne peut partir pour le moment."
+      },
+      "form": {
+        "title": "Nouvelle campagne",
+        "intro": "La direction la valide avant le premier envoi. Les textes ne changent plus ensuite.",
+        "back": "Retour aux campagnes",
+        "name": "Nom de la campagne",
+        "nameHint": "Pour l'équipe seulement, jamais envoyé.",
+        "audience": "Destinataires",
+        "channels": "Canaux",
+        "sendSms": "Envoyer un SMS",
+        "sendEmail": "Envoyer un e-mail",
+        "linkNote": "Un lien pour ne plus recevoir les offres est ajouté de lui-même à chaque message.",
+        "languages": "Chaque personne reçoit le texte dans la langue de son compte.",
+        "sms": {
+          "fr": "SMS en français",
+          "ar": "SMS en arabe",
+          "en": "SMS en anglais"
+        },
+        "subject": {
+          "fr": "Objet en français",
+          "ar": "Objet en arabe",
+          "en": "Objet en anglais"
+        },
+        "body": {
+          "fr": "Message en français",
+          "ar": "Message en arabe",
+          "en": "Message en anglais"
+        },
+        "counter": "<chars></chars> / <max></max> caractères",
+        "parts": "{count, plural, =0 {Aucun SMS} one {<n>#</n> SMS avec le lien d'arrêt} other {<n>#</n> SMS avec le lien d'arrêt}}",
+        "startsOn": "Premier jour",
+        "endsOn": "Dernier jour (inclus)",
+        "datesHint": "Les messages partent de jour, entre ces deux dates.",
+        "submit": "Préparer la campagne"
+      },
+      "problems": {
+        "required": "Ce champ est obligatoire.",
+        "tooLong": "Texte trop long.",
+        "oneLine": "L'objet tient sur une seule ligne.",
+        "channel": "Choisissez au moins un canal : SMS ou e-mail.",
+        "past": "Cette date est passée.",
+        "beforeStart": "Le dernier jour est avant le premier."
+      },
+      "errors": {
+        "pastDate": "Le dernier jour de la campagne est passé.",
+        "endsInvalid": "Le dernier jour ne convient pas : il ne peut pas être avant le premier.",
+        "notDraft": "Cette campagne n'est plus un brouillon : quelqu'un l'a déjà validée ou arrêtée.",
+        "alreadyStopped": "Cette campagne est déjà arrêtée.",
+        "preparedBySelf": "Vous avez préparé cette campagne : une autre personne doit la valider.",
+        "forbidden": "Votre rôle ne permet pas cette action.",
+        "notFound": "Cette campagne n'existe plus.",
+        "keyReused": "La demande a changé entre deux envois. Réessayez.",
+        "busy": "La campagne vient de changer. Réessayez.",
+        "invalid": "Le serveur a refusé la demande. Vérifiez les champs.",
+        "unavailable": "Pas de réponse du service. Réessayez : l'action ne sera pas faite deux fois."
+      },
+      "leave": {
+        "title": "Quitter sans enregistrer ?",
+        "text": "La campagne que vous rédigez sera perdue.",
+        "stay": "Continuer la rédaction",
+        "leave": "Quitter"
+      },
+      "optOutEstimate": "Ne plus recevoir nos offres : {link}",
+      "approveNow": "Ce sont les chiffres du moment : les personnes sont fixées au début de l'envoi."
     }
   },
   "driverApp": {
@@ -10067,5 +10225,23 @@
     "freight": "Livraison",
     "cod": "Contre remboursement (COD)",
     "failed": "Le reçu n'a pas pu être chargé."
+  },
+  "offerOptOut": {
+    "metaTitle": "Ne plus recevoir les offres",
+    "title": "Ne plus recevoir nos offres ?",
+    "text": "Vous ne recevrez plus les offres de GOFAST, ni par SMS ni par e-mail.",
+    "orders": "Les messages sur vos commandes continuent.",
+    "button": "Ne plus recevoir les offres",
+    "sending": "Un instant…",
+    "doneTitle": "C'est fait",
+    "doneText": "Vous ne recevrez plus nos offres. Les messages sur vos commandes continuent.",
+    "again": "Vous pouvez réactiver les offres à tout moment dans votre profil.",
+    "profile": "Ouvrir mon profil",
+    "unknownTitle": "Lien inconnu",
+    "unknownText": "Ce lien ne correspond à aucun message. Ouvrez-le de nouveau depuis le SMS ou l'e-mail, ou désactivez les offres dans votre profil.",
+    "wait": "Trop d'essais. Réessayez dans quelques minutes.",
+    "unavailable": "Le service ne répond pas. Rien n'est confirmé : vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "noscript": "Ce bouton a besoin de JavaScript. Vous pouvez aussi désactiver les offres dans votre profil."
   }
 }
