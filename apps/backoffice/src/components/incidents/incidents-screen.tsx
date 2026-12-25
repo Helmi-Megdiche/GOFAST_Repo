@@ -160,7 +160,7 @@ function PickupsTab({ tabs }: { tabs: ReactNode }) {
                             {t("rescheduleShort")}
                           </Button>
                         ) : null}
-                        {role && canCancel(role, order.cancel_option.option) ? (
+                        {role && canCancel(role, order.status, order.cancel_option.option) ? (
                           <Button
                             size="sm"
                             variant="secondary"

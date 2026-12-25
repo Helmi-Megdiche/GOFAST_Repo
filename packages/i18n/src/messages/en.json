@@ -2735,7 +2735,11 @@
           "rejected": "The request was refused. Reload the page.",
           "unavailable": "The service did not answer. Try again: the change is not applied twice."
         },
-        "landmarkHint": "Empty keeps the current landmark. If the address or the delegation changes, the whole address is replaced: type the landmark again."
+        "landmarkHint": "Empty keeps the current landmark. If the address or the delegation changes, the whole address is replaced: type the landmark again.",
+        "notYours": {
+          "title": "This order is waiting for an agent",
+          "text": "Logistics can change or cancel it once it is confirmed."
+        }
       },
       "discountCode": "Discount (<code></code>)"
     },

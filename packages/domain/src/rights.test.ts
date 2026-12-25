@@ -6,10 +6,12 @@ import {
   RIGHT_COLUMNS,
   ROLE_OF_COLUMN,
   hasAccess,
+  inOwnWork,
   isBackofficeRole,
   rightOf,
   type Right,
 } from "./rights";
+import { ORDER_NEXT, type OrderStatus } from "./states";
 
 // GH-25 T60 T29: the rights of the internal teams (cahier "Rôles et droits", p.49 to 54, matrix DR01 to DR36 p.51 and 52).
 
@@ -142,4 +144,14 @@ describe("hasAccess: anything but a dash on at least one of the rows", () => {
     const all = new Set<Right>(Object.values(RIGHTS).flatMap((c) => [...c]));
     expect([...all].sort()).toEqual(["A", "D", "G", "V", "–"].sort());
   });
+});
+
+describe("DR06 T29: logistics acts in its own work (PROVISIONAL)", () => {
+  it.each(Object.keys(ORDER_NEXT) as OrderStatus[])(
+    "%s: logistics is out only while the order waits for an agent",
+    (status) => {
+      expect(inOwnWork("logistics", status)).toBe(status !== "received");
+      expect(inOwnWork("agent", status)).toBe(true);
+    },
+  );
 });
