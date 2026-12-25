@@ -19,6 +19,13 @@ const ALLOWED: Record<string, string> = {
 // property or a parameter called so, nor the word in a text.
 const OUT = [
   /(?<![.\w"'`-])fetch\b(?!\s*[?:,)]|["'`-])/,
+  // Given as an argument (first, after `??`, `||` or a ternary's `:`, last, in the middle), but not
+  // the parameter of an arrow, `(fetch) =>`, nor a shorthand property, `{ a, fetch, b }`.
+  /(?<=(\(|\s:|\?\?|\|\|)\s*)fetch\b(?=\s*[,)])(?![^()]*\)\s*=>)/,
+  /(?<=,\s*)fetch\b(?=\s*(,\s*)?\))(?!\s*,?\s*\)\s*=>)/,
+  /(?<=\([^(){}]*,\s*)fetch\b(?=\s*,)(?![^()]*\)\s*=>)/,
+  // The first choice of a ternary.
+  /(?<=\?\s*)fetch\b(?=\s*:)/,
   /\b(window|globalThis|self)\s*(\.\s*fetch\b|\[)/,
   /["']openapi-fetch["']|\bcreateNativeFetch\b|\bCapacitorHttp\b/,
   /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew (WebSocket|EventSource)\b/,
@@ -38,6 +45,40 @@ const code = (file: string) =>
     .replace(/(^|\s)\/\/.*$/gm, "");
 
 describe("GH-143: one door to the API", () => {
+  const caught = (line: string) => OUT.some((way) => way.test(line));
+
+  it.each([
+    "fetch(url);",
+    "const f = fetch;",
+    "send(fetch)",
+    "run(a, fetch)",
+    "run(fetch, a)",
+    "run(fetch, () => 1)",
+    "run(a, fetch, b)",
+    "run({ a }, fetch)",
+    "run(\n  a,\n  fetch,\n)",
+    "const f = x ? fetch : y;",
+    "run(x ? y : fetch)",
+    "run(options.send ?? fetch)",
+  ])("sees %s", (line) => {
+    expect(caught(line)).toBe(true);
+  });
+
+  it.each([
+    "(fetch) => 1",
+    "(a, fetch) => 1",
+    "(fetch, a) => 1",
+    "const o = { fetch: x };",
+    "make({ locale, fetch, timeoutMs })",
+    "fetch?: (input: Request) => Promise<Response>;",
+    "const f = options.fetch;",
+    "send(options.fetch)",
+    'const kind = "fetch";',
+    'throw new Error("could not fetch");',
+  ])("lets %s be", (line) => {
+    expect(caught(line)).toBe(false);
+  });
+
   it("nothing in the website or the client app calls the network beside the client", () => {
     const beside = [...FOLDERS.flatMap(files)].filter((file) =>
       OUT.some((way) => way.test(code(file))),

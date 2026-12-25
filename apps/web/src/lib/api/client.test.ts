@@ -9,6 +9,7 @@ import {
   getSession,
   setSession,
   signOut,
+  whoAsked,
   type Session,
 } from "../data/session";
 import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
@@ -319,20 +320,139 @@ describe("GH-143: an answer after the person who asked has left", () => {
     await expect(client.GET("/v1/me")).rejects.toBeInstanceOf(PersonLeftError);
   });
 
-  it.each([
-    ["nothing happened", () => undefined],
-    [
-      "the session expired and came back to the same person",
-      () => (expireSession(), adoptSession(person("a"))),
-    ],
-  ])("%s: the answer is theirs", async (_, meanwhile) => {
+  it("nothing happened: the answer is theirs", async () => {
     freshStorage();
     setSession(person("a"));
-    expect(await held(() => void meanwhile())).toBe(200);
+    expect(await held(() => undefined)).toBe(200);
   });
 
-  it("a guest who signs in gets the answer", async () => {
+  it("the session expired and came back to the same person: the answer is theirs", async () => {
     freshStorage();
-    expect(await held(() => adoptSession(person("a")))).toBe(200);
+    setSession(person("a"));
+    const meanwhile = () => (expireSession(), adoptSession(person("a")));
+    expect(await order(meanwhile, 201)).toBe(201);
+  });
+
+  it("A asked, expired, B signed in and expired too: A has left", () => {
+    freshStorage();
+    setSession(person("a"));
+    const left = whoAsked();
+    expireSession();
+    adoptSession(person("b"));
+    expireSession();
+    expect(left()).toBe(true);
+  });
+});
+
+/** POST /v1/orders, its answer held while `meanwhile` happens: it says nothing about the session. */
+async function order(meanwhile: () => unknown, status: number) {
+  const client = createApiClient({
+    baseUrl: "http://web.test",
+    clearSessionOn401: true,
+    fetch: async () => {
+      meanwhile();
+      return json(status, { tracking_number: "FG-5A1C-0001" });
+    },
+  });
+  const { response } = await client.POST("/v1/orders", {
+    params: { header: { "Idempotency-Key": "k-1" } },
+    body: {} as never,
+  });
+  return response.status;
+}
+
+describe("GH-575: an answer older than a sign-in", () => {
+  const person = (id: string) =>
+    ({ accountId: id, userId: id, kind: "customer", role: null }) as Session;
+  /** A GET held while `meanwhile` happens. */
+  async function get(
+    meanwhile: () => unknown,
+    status: number,
+    path: "/v1/me" | "/v1/health" = "/v1/me",
+    clearSessionOn401 = true,
+  ) {
+    const client = createApiClient({
+      baseUrl: "http://web.test",
+      clearSessionOn401,
+      fetch: async () => {
+        await meanwhile();
+        return json(status, {});
+      },
+    });
+    return (await client.GET(path)).response.status;
+  }
+  async function lost(asked: Promise<unknown>) {
+    await expect(asked).rejects.toBeInstanceOf(NetworkError);
+    await expect(asked).rejects.not.toBeInstanceOf(PersonLeftError);
+  }
+
+  it.each([
+    ["in this tab", () => adoptSession(person("a"))],
+    ["in another tab", () => writeJson(SESSION_KEY, person("a"))],
+  ])("a guest's 401 after a sign-in %s keeps the new copy", async (_, signIn) => {
+    freshStorage();
+    await lost(get(signIn, 401));
+    expect(getSession()).toMatchObject({ userId: "a" });
+  });
+
+  it.each(["/v1/me", "/v1/health"] as const)(
+    "expired then the same person again: the late 401 of %s keeps the copy",
+    async (path) => {
+      freshStorage();
+      setSession(person("a"));
+      await lost(get(() => (expireSession(), adoptSession(person("a"))), 401, path));
+      expect(getSession()).toMatchObject({ userId: "a" });
+    },
+  );
+
+  it("the same person signs in again over their copy: the late 401 keeps it", async () => {
+    freshStorage();
+    setSession(person("a"));
+    await lost(get(() => adoptSession(person("a")), 401, "/v1/health"));
+    expect(getSession()).toMatchObject({ userId: "a" });
+  });
+
+  it.each([true, false])(
+    "a late 200 of /v1/me is lost, whatever clearSessionOn401 says (%s)",
+    async (clear) => {
+      freshStorage();
+      await lost(get(() => adoptSession(person("b")), 200, "/v1/me", clear));
+    },
+  );
+
+  it("a sign-in while the body is read", async () => {
+    freshStorage();
+    const body = new ReadableStream({
+      pull(controller) {
+        adoptSession(person("a"));
+        controller.enqueue(new TextEncoder().encode("{}"));
+        controller.close();
+      },
+    });
+    const client = createApiClient({
+      baseUrl: "http://web.test",
+      fetch: async () => new Response(body),
+    });
+    await lost(client.GET("/v1/me"));
+  });
+
+  it("a guest's order answer still reaches the guest who signed in", async () => {
+    freshStorage();
+    expect(await order(() => adoptSession(person("a")), 201)).toBe(201);
+  });
+
+  it("another answer still reaches the guest who signed in", async () => {
+    freshStorage();
+    expect(await get(() => adoptSession(person("a")), 200, "/v1/health")).toBe(200);
+  });
+
+  it.each([
+    ["nothing happened", () => undefined],
+    ["a plain re-read of the same person", () => adoptSession(person("a"), "read")],
+  ])("%s: a 401 still ends the session", async (_, meanwhile) => {
+    freshStorage();
+    setSession(person("a"));
+    expect(await get(meanwhile, 401)).toBe(401);
+    expect(getSession()).toBeNull();
   });
 });

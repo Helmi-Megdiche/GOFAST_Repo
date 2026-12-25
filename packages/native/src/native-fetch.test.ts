@@ -48,7 +48,7 @@ describe("LIV-01 A1b native fetch", () => {
       data: '{"a":1}',
       disableRedirects: true,
       connectTimeout: 10_000,
-      readTimeout: 60_000,
+      readTimeout: 90_000,
     });
   });
 
@@ -174,5 +174,70 @@ describe("APP-04 native fetch: files", () => {
     const response = await s.send(new Request(`${ORIGIN}/v1/x`));
     expect(s.sent().responseType).toBeUndefined();
     expect(await response.text()).toBe("test");
+  });
+});
+
+describe("#572 native fetch: the caller gives up while the request is out", () => {
+  /** A plugin that answers only when told, and a request its caller can abort. */
+  function out() {
+    let answer!: (response: HttpResponse) => void;
+    let fail!: (error: Error) => void;
+    const request = vi.fn(
+      (_options: HttpOptions) =>
+        new Promise<HttpResponse>((resolve, reject) => {
+          answer = resolve;
+          fail = reject;
+        }),
+    );
+    const send = createNativeFetch({ origin: ORIGIN, http: { request }, token: () => null });
+    const caller = new AbortController();
+    const input = new Request(`${ORIGIN}/v1/me`, { signal: caller.signal });
+    const added = vi.spyOn(input.signal, "addEventListener");
+    const removed = vi.spyOn(input.signal, "removeEventListener");
+    let failure: unknown = null;
+    let response: Response | null = null;
+    const sent = send(input).then(
+      (r) => void (response = r),
+      (e: unknown) => void (failure = e),
+    );
+    return {
+      sent,
+      caller,
+      added,
+      removed,
+      failure: () => failure,
+      response: () => response,
+      answer: (r: HttpResponse) => answer(r),
+      fail: (e: Error) => fail(e),
+      waiting: () => vi.waitFor(() => expect(request).toHaveBeenCalled()),
+    };
+  }
+  const ok: HttpResponse = { status: 200, data: "ok", headers: {}, url: "" };
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it.each(["answer", "rejection"])(
+    "#572 rejects at once on abort; the plugin's late %s changes nothing",
+    async (late) => {
+      const s = out();
+      await s.waiting();
+      s.caller.abort();
+      await tick();
+      expect(s.failure()).toEqual(new TypeError("aborted"));
+      if (late === "answer") s.answer(ok);
+      else s.fail(new Error("SocketTimeoutException"));
+      await tick();
+      expect(s.response()).toBeNull();
+      expect(s.failure()).toEqual(new TypeError("aborted"));
+    },
+  );
+
+  it("#572 a normal answer is unchanged and leaves no listener", async () => {
+    const s = out();
+    await s.waiting();
+    s.answer(ok);
+    await s.sent;
+    expect(await s.response()!.text()).toBe("ok");
+    expect(s.added).toHaveBeenCalledTimes(1);
+    expect(s.removed).toHaveBeenCalledWith("abort", s.added.mock.calls[0]![1]);
   });
 });
