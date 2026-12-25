@@ -126,14 +126,16 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       setDutyFailed(null);
     } catch (error) {
       if (mine <= applied.current) return;
-      setFailed(failureOf(error));
-      if (applied.current !== 0) return;
-      // #612: nothing read since the app opened: what was kept for this driver, until an answer comes.
-      const kept = await offlineMissions()?.read(driverId);
-      if (kept && applied.current === 0) {
-        setDuty(kept.duty);
-        setMissions(kept.missions);
+      if (applied.current === 0) {
+        // #612: nothing read since the app opened: what was kept for this driver, until an answer comes.
+        const kept = await offlineMissions()?.read(driverId);
+        if (applied.current !== 0) return;
+        if (kept) {
+          setDuty(kept.duty);
+          setMissions(kept.missions);
+        }
       }
+      setFailed(failureOf(error));
     }
   }, [driverId, clock]);
 

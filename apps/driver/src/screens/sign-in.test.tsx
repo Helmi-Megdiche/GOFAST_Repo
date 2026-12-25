@@ -129,4 +129,16 @@ describe("LIV-01 #612 AL01 tries again by itself after a lost lookup", () => {
     await fire(window, "online");
     expect(host.textContent).toBe("elsewhere");
   });
+
+  it("LIV-10 #612 the keypad waits until the retry knows there is no session", async () => {
+    await mount();
+    let answer = (_: null) => {};
+    auth.restore.mockReturnValue(new Promise<null>((resolve) => (answer = resolve)));
+    auth.deviceStatus.mockResolvedValue(KNOWN);
+    await fire(window, "online");
+    expect(host.textContent).toContain(t.signIn.offline);
+    expect(host.textContent).not.toContain("Sami");
+    await act(async () => answer(null));
+    expect(host.textContent).toContain("Sami");
+  });
 });

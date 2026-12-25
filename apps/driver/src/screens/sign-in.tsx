@@ -47,7 +47,9 @@ export function SignInScreen() {
     const restored = attempt === 0 ? null : restoreSession();
     const looked = driverAuthPort()
       .deviceStatus()
-      .then((status) => {
+      .then(async (status) => {
+        // The keypad is not for a driver whose session is about to be found.
+        await restored;
         if (!current) return;
         setDevice(status);
         setLookupFailed(null);

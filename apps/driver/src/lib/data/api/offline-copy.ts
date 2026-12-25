@@ -59,7 +59,7 @@ const isCopy = (value: unknown): value is Copy =>
 export function createOfflineCopy(options: {
   vault: TokenVault;
   deviceId: () => string;
-  /** The server's time in epoch ms. */
+  /** The phone's clock (epoch ms), at sign-in and at the reopen: the server's time is not known without network. */
   now: () => number;
 }) {
   const { vault, deviceId, now } = options;
@@ -104,11 +104,14 @@ export function createOfflineCopy(options: {
     }
   }
 
-  const open = () => {
+  /** The copy, if it may open the app. One past its time holds names and addresses for nothing: it goes. */
+  async function open() {
+    await load();
     if (kept === null) return null;
     const age = now() - kept.signedInAt;
-    return age >= -CLOCK_SLACK_MS && age < OFFLINE_OPEN_MS ? kept : null;
-  };
+    if (age >= OFFLINE_OPEN_MS) await wipe();
+    return age >= -CLOCK_SLACK_MS ? kept : null;
+  }
 
   return {
     /** At a successful sign-in only. */
@@ -129,8 +132,7 @@ export function createOfflineCopy(options: {
     },
     session(token: string): Promise<DriverSession | null> {
       return run(async () => {
-        await load();
-        const copy = open();
+        const copy = await open();
         if (copy === null || copy.tokenHash !== (await hash(token))) return null;
         return { driverId: copy.driverId, firstName: copy.firstName, deviceId: deviceId() };
       }, null);
@@ -148,8 +150,7 @@ export function createOfflineCopy(options: {
     },
     missions(driverId: string): Promise<OfflineMissions | null> {
       return run(async () => {
-        await load();
-        const copy = open();
+        const copy = await open();
         if (copy === null || copy.driverId !== driverId) return null;
         if (copy.duty === null || copy.missions === null) return null;
         return { duty: copy.duty, missions: copy.missions };

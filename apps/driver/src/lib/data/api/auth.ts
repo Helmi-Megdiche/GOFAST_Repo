@@ -98,8 +98,8 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   /** The token, the session and the offline copy go together. */
   async function forget() {
     setSession(null);
-    await tokens?.clear();
-    await copy?.clear();
+    // Asked together: a sign-in that comes meanwhile starts its own copy after this one is gone.
+    await Promise.all([tokens?.clear(), copy?.clear()]);
   }
 
   const client: ApiClient = createApiClient({

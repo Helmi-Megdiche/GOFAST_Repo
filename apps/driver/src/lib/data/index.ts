@@ -29,7 +29,7 @@ import { createNativeWiring } from "./api/native-wiring";
 import { createSessionToken } from "@fastgo/native/session-token";
 import { createOfflineCopy } from "./api/offline-copy";
 import { createDriverVault, createOfflineVault } from "./api/vault";
-import { serverClock } from "../server-clock";
+import { now } from "../clock";
 import { setLiveChannel } from "./live-channel";
 import { getDeviceId } from "./device-id";
 
@@ -53,7 +53,7 @@ const copy = tokens
   ? createOfflineCopy({
       vault: createOfflineVault(),
       deviceId: getDeviceId,
-      now: () => serverClock.nowMs(),
+      now,
     })
   : null;
 const wiring = native ? createNativeWiring({ origin: buildApiOrigin(), tokens }) : null;

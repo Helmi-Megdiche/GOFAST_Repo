@@ -274,7 +274,7 @@
   "LIV-10": {
    "state": "done",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). Left: the mission list after a restart without network, and the try on a real phone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). Left: the try on a real phone"
   },
   "FIN-01": {
    "state": "done",

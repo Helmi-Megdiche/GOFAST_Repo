@@ -72,17 +72,19 @@ describe("LIV-10 #612 the copy that opens the app without network", () => {
   });
 
   it("LIV-10 #612 12 h after the sign-in it opens nothing; a sign-in in the future is not believed", async () => {
-    const { copy } = await signedIn();
+    const { copy, kept } = await signedIn();
     await copy.saveMissions("d1", { duty, missions: [mission("m1", "accepted")] });
+    now = NOW - 5 * 60_000;
+    expect(await copy.session("tok-1")).toEqual(session);
+    now = NOW - 5 * 60_000 - 1;
+    expect(await copy.session("tok-1")).toBeNull();
     now = NOW + OFFLINE_OPEN_MS - 1;
     expect(await copy.session("tok-1")).toEqual(session);
     now = NOW + OFFLINE_OPEN_MS;
     expect(await copy.session("tok-1")).toBeNull();
     expect(await copy.missions("d1")).toBeNull();
-    now = NOW - 5 * 60_000;
-    expect(await copy.session("tok-1")).toEqual(session);
-    now = NOW - 5 * 60_000 - 1;
-    expect(await copy.session("tok-1")).toBeNull();
+    // The names and addresses do not stay on the phone.
+    expect(kept.state.stored).toBeNull();
   });
 
   it("LIV-10 #612 keeps the accepted and arrived missions, none off duty", async () => {
