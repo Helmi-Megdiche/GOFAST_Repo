@@ -2514,7 +2514,7 @@ export interface paths {
         };
         /**
          * The merchant's own company
-         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was opened. Every member reads it, `admin` and `user`. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the route is an addition.
+         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was opened. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the route is an addition.
          */
         get: operations["getMyCompany"];
         put?: never;
@@ -2766,7 +2766,7 @@ export interface paths {
         };
         /**
          * List the people of the merchant's company
-         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not listed. Any member reads it. The cahier names `company_members` and EX12 but no route: the route is an addition.
+         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
          */
         get: operations["listTeamMembers"];
         put?: never;

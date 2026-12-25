@@ -131,7 +131,7 @@ describe("BO-10 companies", () => {
     }
   });
 
-  it("PRO-01: an admin and a user read their own company, another company gets its own; an individual, staff and no session do not", async () => {
+  it("PRO-01 H5: an admin reads their own company, a user of it does not; another company gets its own; an individual, staff and no session do not", async () => {
     const other = await codMerchant(testDb, { name: "Autre Boutique" });
     const user = await account(testDb, "merchant");
     await q(
@@ -139,16 +139,16 @@ describe("BO-10 companies", () => {
       [merchant.company, user],
     );
     const mine = async (id: string) => get("/v1/me/company", await signIn(id, "merchant"));
-    for (const id of [merchant.member, user]) {
-      const r = await mine(id);
-      expect(r.statusCode, r.body).toBe(200);
-      expect(r.json()).toMatchObject({
-        id: merchant.company,
-        legal_name: "Zed Boutique",
-        tax_number: null,
-        status: "active",
-      });
-    }
+    const r = await mine(merchant.member);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({
+      id: merchant.company,
+      legal_name: "Zed Boutique",
+      tax_number: null,
+      status: "active",
+    });
+    const refused = await mine(user);
+    expect([refused.statusCode, refused.json().error.code]).toEqual([403, "ACCESS_DENIED"]);
     const theirs = await mine(other.member);
     expect(theirs.json()).toMatchObject({ id: other.company, legal_name: "Autre Boutique" });
     for (const role of ["individual", "agent", "admin"])

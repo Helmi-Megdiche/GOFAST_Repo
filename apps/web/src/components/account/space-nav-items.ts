@@ -52,10 +52,10 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
     },
     { key: "statements", href: "/pro/releves", ready: true, roles: ["admin"] },
     { key: "points", href: "/pro/points", ready: true },
-    { key: "team", href: "/pro/equipe", ready: true },
+    { key: "team", href: "/pro/equipe", ready: true, roles: ["admin"] },
     { key: "api", href: "/pro/api", ready: true },
     { key: "claims", href: "/pro/reclamations", ready: true, feature: "claims" },
-    { key: "company", href: "/pro/entreprise", ready: true },
+    { key: "company", href: "/pro/entreprise", ready: true, roles: ["admin"] },
   ],
 };
 

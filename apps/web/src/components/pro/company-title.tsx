@@ -11,11 +11,12 @@ const Title = ({ children }: { children: React.ReactNode }) => (
 
 /**
  * P01's heading: the company's name (PRO-01). The generic title stands in while it is read, when the
- * read fails, and for anybody who is not a merchant, for whom nothing is asked.
+ * read fails, and for anybody who is not an admin of a company (H5), for whom nothing is asked.
  */
 export function CompanyTitle() {
   const t = useTranslations("account.pro");
-  if (useSession()?.kind !== "merchant") return <Title>{t("title")}</Title>;
+  const session = useSession();
+  if (session?.kind !== "merchant" || session.role !== "admin") return <Title>{t("title")}</Title>;
   return <CompanyName fallback={t("title")} />;
 }
 

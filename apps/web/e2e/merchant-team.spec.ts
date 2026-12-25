@@ -90,7 +90,7 @@ test("PRO-03: an admin adds, edits and deletes a pickup point; it stays after a 
   await expect(main(page).getByRole("heading", { name: "Boutique Centre-ville" })).toBeVisible();
 });
 
-test("EX12: a user reads the pickup points and the team, with no write button", async ({
+test("EX12 H5: a user reads the pickup points with no write button, and not the team", async ({
   page,
 }) => {
   await signInAs(page, USER);
@@ -98,7 +98,8 @@ test("EX12: a user reads the pickup points and the team, with no write button", 
   await expect(main(page).getByRole("heading", { name: "Entrepôt Charguia" })).toBeVisible();
   await expect(content(page).getByRole("button")).toHaveCount(0);
   await page.goto("/fr/pro/equipe");
-  await expect(row(page, "Walid H.")).toBeVisible();
+  await expect(main(page)).toContainText("réservée à un administrateur de votre entreprise");
+  await expect(row(page, "Walid H.")).toHaveCount(0);
   await expect(content(page).getByRole("button")).toHaveCount(0);
 });
 

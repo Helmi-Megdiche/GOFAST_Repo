@@ -9837,7 +9837,7 @@
       "admin": "Administrator",
       "user": "User"
     },
-    "roleHint": "An administrator manages the team and the pickup points. A user views them and places orders.",
+    "roleHint": "An administrator manages the team, the pickup points and the company. A user sees the points and places orders.",
     "pending": "Invitation pending",
     "noName": "No name",
     "noEmail": "None",
@@ -9872,7 +9872,8 @@
       "text": "<name></name> will no longer act for the company. Orders already placed stay with the company.",
       "confirm": "Yes, remove",
       "keep": "No, keep"
-    }
+    },
+    "adminOnly": "Only an administrator of your company can see the team."
   },
   "parcelLabels": {
     "title": "Print labels",
@@ -10418,7 +10419,8 @@
       "count": "{count, plural, =0 {No pickup point} one {# pickup point} other {# pickup points}}",
       "link": "See the pickup points",
       "error": "The pickup points could not be loaded."
-    }
+    },
+    "adminOnly": "Only an administrator of your company can see the company's details."
   },
   "simulator": {
     "title": "Estimate a price",

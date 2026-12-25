@@ -379,17 +379,16 @@ test("EX12: role change and removal; the last admin is refused inline", async ({
   expect(api.calls("DELETE", `/v1/me/team/${OTHER_ID}`)).toHaveLength(1);
 });
 
-test("EX12: an admin who becomes a user loses the write buttons at once (RV-33)", async ({
-  page,
-}) => {
+test("EX12: an admin who becomes a user loses the team at once (H5) (RV-33)", async ({ page }) => {
   const api = await fakeApi(page);
   await openTeam(page);
   await main(page).getByRole("button", { name: "Gérer Nour Hamdi" }).click();
   await main(page).getByRole("combobox", { name: "Rôle" }).selectOption("user");
   api.state.role = "user";
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
-  await expect(row(page, "Nour Hamdi")).toContainText("Utilisateur");
+  await expect(main(page)).toContainText("réservée à un administrateur de votre entreprise");
   await expect(content(page).getByRole("button")).toHaveCount(0);
+  await expect(main(page).getByText("Nour Hamdi")).toHaveCount(0);
 });
 
 test("EX12: a 403 (demoted elsewhere) says so and removes the write buttons", async ({ page }) => {
@@ -401,6 +400,19 @@ test("EX12: a 403 (demoted elsewhere) says so and removes the write buttons", as
   await dialog(page).getByRole("button", { name: "Oui, supprimer" }).click();
   await expect(main(page).getByRole("alert")).toContainText("Vous n'avez pas le droit");
   await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+test("EX12 H5: a 403 on a team write (demoted elsewhere) takes the team off the screen", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openTeam(page);
+  api.plan(`DELETE /v1/me/team/${OTHER_ID}`, { status: 403, body: err(403) });
+  api.state.role = "user";
+  await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(main(page)).toContainText("réservée à un administrateur de votre entreprise");
+  await expect(main(page).getByText("Malek Romdhani")).toHaveCount(0);
 });
 
 test("PRO-03 S2: a 401 on a write leaves for sign-in once", async ({ page }) => {
@@ -415,10 +427,11 @@ test("PRO-03 S2: a 401 on a write leaves for sign-in once", async ({ page }) => 
   );
 });
 
-test("EX12: a user reads both screens without any button", async ({ page }) => {
+test("EX12 H5: a user reads the points without any button, and not the team", async ({ page }) => {
   await fakeApi(page, { role: "user" });
-  await openTeam(page);
-  await expect(content(page).getByRole("button")).toHaveCount(0);
+  await page.goto("/fr/pro/equipe");
+  await expect(main(page)).toContainText("réservée à un administrateur de votre entreprise");
+  await expect(main(page).getByRole("table")).toHaveCount(0);
   await openPoints(page);
   await expect(content(page).getByRole("button")).toHaveCount(0);
 });

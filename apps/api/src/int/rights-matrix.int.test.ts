@@ -5057,6 +5057,21 @@ describe("EX09 EX11 GH-600: a company's money is read by its admins only", () =>
     expect((await dashboard(colleague)).cod).toBeNull();
   });
 
+  it("EX12 H5: the company page and the team list are the admins'; a `user` keeps the pickup points; a lowered admin loses both at once", async () => {
+    const admin = await account("merchant");
+    const colleague = await account("merchant", admin.company);
+    const read = async (who: Actor) => {
+      const out: number[] = [];
+      for (const url of ["/v1/me/company", "/v1/me/team", "/v1/me/pickup-points"])
+        out.push((await call("GET", url, { cookie: who.cookie })).statusCode);
+      return out;
+    };
+    expect(await read(colleague)).toEqual([200, 200, 200]);
+    await q("update core.company_members set role = 'user' where account_id = $1", [colleague.id]);
+    expect(await read(colleague)).toEqual([403, 403, 200]);
+    expect(await read(admin)).toEqual([200, 200, 200]);
+  });
+
   it("EX09 EX12: a removed member is refused on the next call with the same cookie", async () => {
     const m = await companyMoney();
     const colleague = await account("merchant", m.admin.company);

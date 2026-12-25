@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { type CompanyMoneyPort, requireCompanyAdmin } from "./company-money.ts";
 
 // MER9 (BO-10, DR12, PRO-01): the merchant companies as the back-office reads them. What a caller may see is the RLS of `core.companies`
 // (0001); this class shapes the search and refuses what the input alone decides (RV-22).
@@ -32,7 +33,7 @@ const invalid = (name: string): ApiError =>
   new ApiError("VALIDATION_FAILED", [{ name, reason: "invalid" }]);
 
 export class CompaniesService {
-  constructor(private readonly d: { port: CompaniesPort }) {}
+  constructor(private readonly d: { port: CompaniesPort; admins: CompanyMoneyPort }) {}
 
   async list(actor: Actor, { q, ...rest }: CompanyListIn): Promise<CompanyListOut> {
     const text = q?.trim() ?? "";
@@ -51,5 +52,11 @@ export class CompaniesService {
     const company = await this.d.port.get(actor, id);
     if (!company) throw new ApiError("NOT_FOUND");
     return company;
+  }
+
+  /** PRO-01: a merchant's `accountId` is its company (`toActor`); its admins only (H5). */
+  async mine(actor: Actor): Promise<CompanyOut> {
+    await requireCompanyAdmin(this.d.admins, actor);
+    return this.get(actor, actor.accountId);
   }
 }

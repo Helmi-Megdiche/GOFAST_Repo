@@ -37,12 +37,11 @@ export class CompaniesController {
     });
   }
 
-  /** PRO-01: a merchant's `accountId` is its company (`toActor`); RLS `companies_select` gives that row only. */
   @Get("me/company")
   @HttpCode(200)
   @Operation("getMyCompany")
   getMyCompany(@Req() req: FastifyRequest): Promise<CompanyOut> {
-    return this.companies.get(req.actor!, req.actor!.accountId);
+    return this.companies.mine(req.actor!);
   }
 
   @Get("companies/:id")

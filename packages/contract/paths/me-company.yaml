@@ -3,7 +3,7 @@ get:
   summary: The merchant's own company
   description: >-
     PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was
-    opened. Every member reads it, `admin` and `user`. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are
+    opened. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are
     changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the
     route is an addition.
   tags: [merchants]
