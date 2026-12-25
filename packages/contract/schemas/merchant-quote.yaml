@@ -108,7 +108,11 @@ MerchantQuote:
       $ref: "price-list.yaml#/PriceListFees"
       description: A null follows the platform's setting on the day of each order, as in a price grid.
     created_by: { $ref: "common.yaml#/ResourceId" }
-    created_by_name: { type: [string, "null"], description: The name of that account today; null once erased (R105). }
+    created_by_name:
+      {
+        type: [string, "null"],
+        description: The name of that account today; null once erased (R105).,
+      }
     created_at: { type: string, format: date-time }
     approved_by: { type: [string, "null"], format: uuid }
     approved_by_name: { type: [string, "null"] }
