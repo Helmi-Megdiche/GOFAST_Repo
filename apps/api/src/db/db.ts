@@ -4,6 +4,7 @@ import pg from "pg";
 import type { Actor } from "../http/session.ts";
 import { type DeadlockRetryOp, pgCode } from "./retry.ts";
 import * as schema from "./schema/core.ts";
+import { type KeyedCall, keyedCall } from "./keyed-call.ts";
 
 /**
  * What a query function receives: a typed handle that lives for one transaction. Never call `tx.transaction()`: it is a
@@ -32,6 +33,28 @@ export type DbTimeouts = { lockTimeoutMs: number; statementTimeoutMs: number };
 const NO_TIMEOUTS: DbTimeouts = { lockTimeoutMs: 0, statementTimeoutMs: 0 };
 /** `set_config` takes text; a bare number is read in milliseconds. */
 const ms = (n: number) => `${Math.max(0, Math.trunc(n))}`;
+
+/**
+ * R202 (GH-438): run in the transaction of a keyed call, just before its COMMIT. A transaction that wrote marks the key, so both are kept or
+ * neither. No row with this token: the lock ran out and another call took the key over, so this one must write nothing: 55P03, "busy".
+ */
+async function markApplied(client: pg.PoolClient, call: KeyedCall): Promise<void> {
+  const r = await client.query<{ wrote: boolean }>(
+    "select pg_current_xact_id_if_assigned() is not null as wrote",
+  );
+  if (!r.rows[0]?.wrote) return;
+  const marked = await client.query(
+    "update core.idempotency_keys set applied = true where scope = $1 and token = $2",
+    [call.scope, call.token],
+  );
+  if (!marked.rowCount) {
+    throw Object.assign(new Error("the lease of the idempotency key was lost"), { code: "55P03" });
+  }
+}
+
+/** A failed COMMIT whose outcome is not known: no answer of the server, or a lost or stopped connection (classes 08 and 57P0x). */
+const outcomeUnknown = (error: unknown): boolean =>
+  !(error instanceof pg.DatabaseError) || /^(08|57P0)/.test(error.code ?? "");
 
 const logger = new Logger("db");
 const logEntry = (entry: DbLogEntry) => logger.error(JSON.stringify(entry));
@@ -205,7 +228,14 @@ export class Db {
         [...identity, ms(this.timeouts.lockTimeoutMs), ms(this.timeouts.statementTimeoutMs)],
       );
       const result = await fn(drizzle({ client, schema }));
-      await client.query("commit");
+      const call = keyedCall.getStore();
+      if (call?.open) await markApplied(client, call);
+      try {
+        await client.query("commit");
+      } catch (error) {
+        if (call && outcomeUnknown(error)) call.uncertain = true;
+        throw error;
+      }
       return result;
     } catch (error) {
       await client.query("rollback").catch(() => undefined);

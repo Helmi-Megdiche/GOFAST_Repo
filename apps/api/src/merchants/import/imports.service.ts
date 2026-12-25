@@ -248,6 +248,13 @@ export class OrderImportsService {
     const dryRun = fields.dry_run === "true";
     const id = importIdOf(scope, fields, upload.sha256);
     const scopeOfLine = (line: number) => `import:${id}:${line}`;
+    // R202, GH-438: a call whose report is recorded has ended: run again (its answer was lost), it gives that report and writes nothing,
+    // even where a refused line could pass now. Past the life of a key the same file is a new import.
+    if (!dryRun) {
+      const stored = await this.d.port.read(actor, id);
+      const life = PROVISIONAL.idempotencyHours * 3_600_000;
+      if (stored && at.getTime() - Date.parse(stored.created_at) < life) return stored;
+    }
     // R202: an earlier call with this key may have created orders and never answered. Then the answer is always the report,
     // never a refusal of the whole file, which would tell the merchant that nothing was created.
     const earlier = new Map<number, Parameters<typeof created>[1]>();
