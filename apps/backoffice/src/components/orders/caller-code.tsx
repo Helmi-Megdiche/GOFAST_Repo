@@ -96,7 +96,8 @@ export function CallerCode({
       case "limited":
         // An earlier SMS may still be valid (the phone was typed again): its code can be entered.
         setAsked(true);
-        return setNotice({ kind: "limited", until: Date.now() + answer.seconds * 1000 });
+        setNotice({ kind: "limited", until: Date.now() + answer.seconds * 1000 });
+        return setFocus((n) => n + 1);
       case "unavailable":
         // The answer is lost: the SMS may have left.
         setAsked(true);

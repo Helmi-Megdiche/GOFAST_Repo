@@ -13,8 +13,8 @@ begin
 end $$;
 
 -- R209: the code a caller read to an agent is the proof of the order taken in that call, and an order never confirms itself with its own proof.
--- The API reads this mark: the first order of such an account, taken by phone, waits for an agent. Never set back: once an order exists it has
--- no effect.
+-- The API reads this mark: the first order of such an account, taken by phone, waits for an agent. Never set back: once an order
+-- was made after the proof it has no effect.
 alter table core.accounts add column phone_proved_to_staff boolean not null default false;
 grant select (phone_proved_to_staff) on core.accounts to fastgo_app, fastgo_readonly;
 grant insert (phone_proved_to_staff), update (phone_proved_to_staff) on core.accounts to fastgo_account_writer;

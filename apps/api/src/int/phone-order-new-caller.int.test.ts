@@ -626,6 +626,30 @@ describe("R101 R105 DR04: who and what is refused", () => {
     expect(second.json().status).toBe("confirmed");
   });
 
+  it("R209: a colleague's earlier order does not confirm the first order of a merchant member just verified", async () => {
+    const agent = await staff("agent");
+    const [phoneA, phoneB] = [nextPhone(), nextPhone()];
+    const company = (
+      await q("insert into core.companies (legal_name) values ('Boutique Test') returning id")
+    ).rows[0].id as string;
+    for (const phone of [phoneA, phoneB])
+      await q(
+        `with a as (insert into core.accounts (kind, role, full_name, phone_e164) values ('merchant', 'merchant', 'Contact Test', $1) returning id)
+         insert into core.company_members (company_id, account_id, role) select $2, id, 'admin' from a`,
+        [phone, company],
+      );
+    const order = async (id: string, phone: string) => {
+      const res = await placeFor(agent, id, phone, "Contact Test");
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json().status as string;
+    };
+    const a = (await verify(agent, phoneA, await codeSent(agent, phoneA))).json().id as string;
+    expect(await order(a, phoneA)).toBe("received");
+    const b = (await verify(agent, phoneB, await codeSent(agent, phoneB))).json().id as string;
+    expect(await order(b, phoneB)).toBe("received");
+    expect(await order(b, phoneB)).toBe("confirmed");
+  });
+
   it("R805: the audit rows of this flow hold no phone and no name", async () => {
     const rows = (
       await q(

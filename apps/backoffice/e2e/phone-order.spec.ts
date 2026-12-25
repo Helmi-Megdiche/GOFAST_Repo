@@ -1270,6 +1270,7 @@ test("BO-04 R102 the phone typed again within the minute: the first SMS can stil
   await findCaller(page);
   await button(page, "Envoyer le code").click();
   await expect(card(page).getByText(/Trop d'essais ou d'envois/)).toBeVisible();
+  await expect(codeInput(page)).toBeFocused();
   await codeInput(page).fill("123456");
   await button(page, "Vérifier le code").click();
   await expect(senderName(page)).toBeFocused();
