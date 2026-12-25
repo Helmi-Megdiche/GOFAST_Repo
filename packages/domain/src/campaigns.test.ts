@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  CAMPAIGN_APPROVERS,
+  CAMPAIGN_READERS,
+  CAMPAIGN_WRITERS,
+  campaignSms,
+  smsParts,
+} from "./campaigns";
+
+// BO-18 (YB1): who may use the campaigns, and how many SMS a text makes.
+
+const gsm = (length: number) => "a".repeat(length);
+const ucs = (length: number) => "ê".repeat(length);
+
+describe("BO-18 roles", () => {
+  it("management reads and approves; operations and admin read and prepare", () => {
+    expect([...CAMPAIGN_READERS]).toEqual(["management", "operations", "admin"]);
+    expect([...CAMPAIGN_WRITERS]).toEqual(["operations", "admin"]);
+    expect([...CAMPAIGN_APPROVERS]).toEqual(["management"]);
+  });
+});
+
+describe("BO-18 smsParts (GSM 03.38)", () => {
+  it("counts an empty text as no SMS", () => {
+    expect(smsParts("")).toEqual({ encoding: "gsm7", units: 0, parts: 0 });
+  });
+  it.each([
+    [1, 1],
+    [160, 1],
+    [161, 2],
+    [306, 2],
+    [307, 3],
+  ])("7-bit: %i characters make %i SMS", (length, parts) => {
+    expect(smsParts(gsm(length))).toEqual({ encoding: "gsm7", units: length, parts });
+  });
+  it.each([
+    [70, 1],
+    [71, 2],
+    [134, 2],
+    [135, 3],
+  ])("UCS-2: %i characters make %i SMS", (length, parts) => {
+    expect(smsParts(ucs(length))).toEqual({ encoding: "ucs2", units: length, parts });
+  });
+  it("counts the extension characters twice", () => {
+    expect(smsParts("^{}\\[~]|€")).toEqual({ encoding: "gsm7", units: 18, parts: 1 });
+    expect(smsParts("€".repeat(81)).parts).toBe(2);
+  });
+  it("keeps the accented letters of the GSM alphabet and new lines in 7 bits", () => {
+    expect(smsParts("é è à ù ì ò Ç\n@£$¥ ÄÖÑÜ§¿äöñü").encoding).toBe("gsm7");
+  });
+  it.each(["ç", "ê", "’", "مرحبا", "😀", "\t"])("sends %s as UCS-2", (text) => {
+    expect(smsParts(text).encoding).toBe("ucs2");
+  });
+  it("counts UCS-2 in UTF-16 units", () => {
+    expect(smsParts("😀".repeat(36))).toEqual({ encoding: "ucs2", units: 72, parts: 2 });
+  });
+});
+
+describe("BO-18 campaignSms: the text as it leaves", () => {
+  it("puts the way out on a new line, with its link", () => {
+    expect(campaignSms("Bonjour", "Stop : {link}", "https://x.example/fr/stop/abc")).toBe(
+      "Bonjour\nStop : https://x.example/fr/stop/abc",
+    );
+  });
+});

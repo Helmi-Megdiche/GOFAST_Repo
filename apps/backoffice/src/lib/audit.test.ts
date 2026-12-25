@@ -53,6 +53,11 @@ describe("labels", () => {
         expect(audit.entities[key], `${locale} ${key}`).toBeTruthy();
     }
   });
+  it("BO-18: the steps of a campaign and the campaign have a name", () => {
+    expect(ENTITY_KEYS.campaign).toBe("campaign");
+    for (const action of ["campaignPrepared", "campaignApproved", "campaignStopped"])
+      expect(ACTION_KEYS[action]).toBe(action);
+  });
   it("BO-15 A07: the writes of a round have a name", () => {
     for (const action of ["roundCreated", "roundUpdated", "roundAssigned", "roundCanceled"]) {
       expect(ACTION_KEYS[action]).toBe(action);
