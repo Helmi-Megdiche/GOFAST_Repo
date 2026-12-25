@@ -1,0 +1,27 @@
+get:
+  operationId: listInvoiceRefunds
+  summary: List the refunds of one invoice, and what can still be refunded
+  description: >-
+    ZA1 (R606, R608, DR26, A20). The accountant's view of the money paid back on one invoice: every refund, newest first (by `entered_at`),
+    in one answer (each is entered by hand, so there are few), and for each issued credit note the amount `POST /v1/refunds` would still accept.
+    A refund is never changed nor canceled. 404 when the invoice is unknown.
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  responses:
+    "200":
+      description: The refunds of the invoice; both lists are empty when no credit note was issued.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/refund.yaml#/InvoiceRefunds" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

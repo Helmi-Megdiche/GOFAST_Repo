@@ -5,7 +5,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { entryKeyExpiry } from "../http/idempotency.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
-import type { RefundEntry, RefundOut, RefundsPort } from "./refunds.service.ts";
+import type { InvoiceRefundsOut, RefundEntry, RefundOut, RefundsPort } from "./refunds.service.ts";
 
 /**
  * What `gestion.create_refund` (0069) raises, as the API's own error (the service answers first, this is the net): the rule refusals are 22023 with
@@ -37,7 +37,10 @@ export const refundErrorOf = (error: unknown): ApiError | undefined => {
   return definerErrorOf(error);
 };
 
-/** INV4: the write is a definer of 0069 under the actor (RV-21); the app login writes nothing in the table. */
+/**
+ * INV4: the write is a definer of 0069 under the actor (RV-21); the app login writes nothing in the table. ZA1: the read of one invoice is the
+ * definer of 0182.
+ */
 export class RefundsRepo implements RefundsPort {
   constructor(private readonly db: Db) {}
 
@@ -54,6 +57,17 @@ export class RefundsRepo implements RefundsPort {
       });
     } catch (error) {
       throw refundErrorOf(error) ?? error;
+    }
+  }
+
+  async listForInvoice(actor: Actor, invoiceId: string): Promise<InvoiceRefundsOut | null> {
+    try {
+      return await this.db.withActor(actor, async (tx) => {
+        const r = await tx.execute(sql`select gestion.invoice_refunds(${invoiceId}::uuid) as r`);
+        return (r.rows[0] as { r: InvoiceRefundsOut | null }).r;
+      });
+    } catch (error) {
+      throw definerErrorOf(error) ?? error;
     }
   }
 }

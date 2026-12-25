@@ -52,6 +52,7 @@ import {
 } from "./shared";
 import { LINK } from "../merchants/shared";
 import { LinesCard } from "./lines-card";
+import { RefundsCard } from "./refunds-card";
 
 const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 
@@ -68,7 +69,10 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
   const { state } = useSession();
   const me = state.phase === "ready" ? state.me : null;
   const role = me && isBackofficeRole(me.role) ? me.role : null;
-  const { answer, reload } = useRead((client) => fetchInvoice(client, id), id);
+  // `refresh` after a credit note or a refund: the due amount and the status move, and the cards keep their notices.
+  const { answer, reload, refresh } = useRead((client) => fetchInvoice(client, id), id);
+  // A credit note issued makes money refundable: the refunds are read again.
+  const [issued, setIssued] = useState(0);
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const back = (
     <Link href="/factures" className="text-sm font-semibold text-orange-dark">
@@ -136,9 +140,22 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
           <ElFatooraCard invoice={invoice} />
           <RemindersCard invoice={invoice} />
           {role ? (
-            <CreditNotesCard invoice={invoice} role={role} personId={me?.user_id ?? ""} />
+            <CreditNotesCard
+              invoice={invoice}
+              role={role}
+              personId={me?.user_id ?? ""}
+              onIssued={() => {
+                setIssued((n) => n + 1);
+                refresh();
+              }}
+            />
           ) : null}
-          {role && canSeePayments(role) ? <PaymentsCard invoice={invoice} /> : null}
+          {role && canSeePayments(role) ? (
+            <>
+              <PaymentsCard invoice={invoice} />
+              <RefundsCard invoice={invoice} round={issued} onRefunded={refresh} />
+            </>
+          ) : null}
         </div>
       </div>
     </>
@@ -274,10 +291,12 @@ function CreditNotesCard({
   invoice,
   role,
   personId,
+  onIssued,
 }: {
   invoice: InvoiceDetail;
   role: BackofficeRole;
   personId: string;
+  onIssued: () => void;
 }) {
   const t = useTranslations("backoffice.invoices.creditNotes");
   const [notice, setNotice] = useState<"propose" | "approve" | "issue" | null>(null);
@@ -290,6 +309,7 @@ function CreditNotesCard({
     setNotice(kind);
     setCreating(false);
     reload();
+    if (kind === "issue") onIssued();
   };
   return (
     <Card className="flex flex-col gap-3">

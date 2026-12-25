@@ -17,6 +17,7 @@ import { campaignsOptions } from "../campaigns/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
+import { refundsOptions } from "../refunds/wiring.ts";
 import { apiKeyHash } from "../merchants/partner/partner-keys.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { customersOptions } from "../customers/wiring.ts";
@@ -226,6 +227,7 @@ export function startContractApi(): void {
       cashOptions(deps),
       invoicesOptions(deps),
       paymentsOptions(deps),
+      refundsOptions(deps),
       bankOptions(deps),
       // XA3, XA4: with `imports`, the partner routes; with a key, the webhooks can be created.
       merchantsOptions({

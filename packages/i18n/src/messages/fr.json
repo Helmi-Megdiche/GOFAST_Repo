@@ -1085,7 +1085,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis\u00a0?",
+      "title": "D'où part le colis ?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1118,7 +1118,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous\u00a0?",
+      "title": "Que livrons-nous ?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -4081,7 +4081,9 @@
         "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez.",
-        "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert."
+        "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert.",
+        "creditNoteNotFound": "Cet avoir est introuvable ou n'est pas émis. Actualisez la page.",
+        "exceedsRefundable": "Le montant dépasse ce qui peut être remboursé."
       },
       "pdf": {
         "label": "PDF",
@@ -4187,6 +4189,25 @@
         "queued": "En attente",
         "accepted": "Acceptée",
         "rejected": "Refusée"
+      },
+      "refunds": {
+        "title": "Remboursements",
+        "loading": "Chargement des remboursements…",
+        "error": "Les remboursements n'ont pas pu être chargés.",
+        "available": "Peut être remboursé : <amount></amount>",
+        "action": "Rembourser",
+        "actionOf": "Rembourser l'avoir {number}",
+        "empty": "Aucun remboursement.",
+        "nothingLeft": "Il n'y a rien à rembourser.",
+        "creditNote": "Avoir <number></number>",
+        "dialogTitle": "Enregistrer un remboursement",
+        "most": "Au plus <amount></amount>",
+        "date": "Date du remboursement",
+        "futureDate": "La date du remboursement ne peut pas être dans le futur.",
+        "final": "Une fois enregistré, un remboursement ne peut être ni modifié ni annulé.",
+        "confirm": "Enregistrer le remboursement",
+        "cancel": "Annuler",
+        "done": "Le remboursement est enregistré."
       }
     },
     "payments": {

@@ -23,6 +23,7 @@ import {
   detailOf,
   invoiceApi,
   note,
+  payment,
 } from "./invoices-fixtures";
 
 // INV5 FIN-04 FIN-05 FIN-07, T24 T26 CC1, DR25 DR26 (A19 Factures, A20 Fiche facture, A21 Règlements), against a faked /v1. The answers are typed
@@ -364,9 +365,15 @@ test("T24 CC1: customer service proposes, operations approves, the accountant is
     accFake.calls.filter((c) => c.method === "POST" && c.path.endsWith("/issue")),
   ).toHaveLength(1);
 
-  // The invoice is the same, on screen and in the store (R602).
-  expect(await totalsOf(acc)).toBe(totalsBefore);
-  expect(api.state.invoices).toEqual(before);
+  // The invoice itself is the same (R602); only what is still due moved with the issued note.
+  await expect
+    .poll(async () => totalsOf(acc))
+    .toBe(totalsBefore.replace(/1\s638,000(?!.*1\s638,000)/s, "1\u00a0618,000"));
+  expect(api.state.invoices).toEqual(
+    before.map((i) =>
+      i.id === INV_UNPAID ? { ...i, due_millimes: 1618000, status: "partial" } : i,
+    ),
+  );
 });
 
 test("R803 BO-12: a proposal made from a claim links back to it, another one does not", async ({
@@ -1321,3 +1328,299 @@ for (const [name, id, invoices, reminders, expected] of [
     await expect(reminderRows(page)).toHaveCount(expected === "rows" ? 3 : 0);
   });
 }
+
+// ---- ZA1 (R606, R608, DR26): refunds of an issued credit note on A20 ---------------------------------------------------------------
+
+/** INV_PAID paid in full by transfer, with a credit note of 3,000 TND at the step `status`. */
+const REFUND_NUMBER = "AV-2026-0000002";
+function refundApi(status: "approved" | "issued" = "issued") {
+  return invoiceApi({
+    notes: [
+      note({
+        id: NOTE_ISSUED,
+        status,
+        invoice_id: INV_PAID,
+        invoice_number: "FAC-2026-0000010",
+        total_millimes: 3000,
+        proposed_by: "acc-customer_service",
+        approved_by: "acc-operations",
+        approved_at: "2026-10-30T09:00:00Z",
+        ...(status === "issued"
+          ? { number: REFUND_NUMBER, issued_at: "2026-10-31T09:00:00Z" }
+          : {}),
+      }),
+    ],
+    payments: [
+      payment({
+        id: PAY_VALID,
+        method: "transfer",
+        invoice_id: INV_PAID,
+        invoice_number: "FAC-2026-0000010",
+        amount_millimes: 9520,
+      }),
+    ],
+  });
+}
+const PAID_URL = `/fr/factures/${INV_PAID}`;
+const refundsCard = (page: Page) => page.locator("main [data-refunds]");
+const refundDialog = (page: Page) => page.getByRole("dialog");
+const refundPosts = (fake: Awaited<ReturnType<typeof signIn>>) =>
+  fake.calls.filter((c) => c.method === "POST" && c.path === "/v1/refunds");
+const openRefund = async (page: Page) => {
+  await page.getByRole("button", { name: `Rembourser l'avoir ${REFUND_NUMBER}` }).click();
+  await expect(refundDialog(page)).toBeVisible();
+};
+const saveRefund = (page: Page) =>
+  refundDialog(page).getByRole("button", { name: "Enregistrer le remboursement" }).click();
+
+test("R606 R608 DR26 A20: the accountant issues a note on a paid invoice, then records the refund, without a reload", async ({
+  page,
+}) => {
+  const api = refundApi("approved");
+  const fake = await signIn(page, api, "accountant");
+  await page.goto(PAID_URL);
+  await expect(page.locator("[data-credit-note]")).toContainText("À émettre");
+  await expect(page.getByRole("heading", { name: "Règlements" })).toBeVisible();
+  await expect(refundsCard(page)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Émettre l'avoir/ }).click();
+  const card = refundsCard(page);
+  await expect(card).toContainText(/Peut être remboursé : 3,000\sTND/);
+  await expect(card).toContainText("Aucun remboursement.");
+
+  await openRefund(page);
+  const dialog = refundDialog(page);
+  await expect(dialog).toContainText("ne peut être ni modifié ni annulé");
+  await expect(dialog).toContainText(/Au plus 3,000\sTND/);
+  await expect(dialog.getByLabel("Montant (TND)")).toHaveValue("3,000");
+  await expect(dialog.getByLabel("Date du remboursement")).toHaveValue(today());
+  await dialog.getByLabel("Mode").selectOption("check");
+  await dialog.getByLabel("Référence").fill("  CH-556  ");
+  // Enter in a field neither closes the dialog nor loses the typing.
+  await dialog.getByLabel("Référence").press("Enter");
+  await expect(dialog.getByLabel("Référence")).toHaveValue("  CH-556  ");
+  await saveRefund(page);
+
+  await expect(dialog).toBeHidden();
+  await expect(card.getByText("Le remboursement est enregistré.")).toBeVisible();
+  const row = card.locator("[data-refund]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Chèque");
+  await expect(row).toContainText("CH-556");
+  await expect(row).toContainText(/3,000\sTND/);
+  await expect(row).toContainText(`Avoir ${REFUND_NUMBER}`);
+  await expect(row).toContainText("Sana B.");
+  await expect(row).toContainText(
+    new Intl.DateTimeFormat("fr-TN", { dateStyle: "long", timeZone: "UTC" }).format(
+      new Date(`${today()}T00:00:00Z`),
+    ),
+  );
+  await expect(card.getByRole("button", { name: /^Rembourser/ })).toHaveCount(0);
+  await expect(card).toContainText("Il n'y a rien à rembourser.");
+  // The invoice was read again: still paid, nothing due.
+  await expect(page.locator("main h1").locator("..")).toContainText("Réglée");
+  await expect(page.locator("dl").filter({ hasText: "Total TTC" })).toContainText(/0,000\sTND/);
+  const posts = refundPosts(fake);
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.headers["idempotency-key"]).toBeTruthy();
+  expect(posts[0]!.body).toEqual({
+    credit_note_id: NOTE_ISSUED,
+    amount_millimes: 3000,
+    method: "check",
+    reference: "CH-556",
+    refunded_on: today(),
+  });
+});
+
+test("R606 R202 A20: the answer of a saved refund is lost, the dialog stays and the retry sends the same key", async ({
+  page,
+}) => {
+  const api = refundApi();
+  const fake = await signIn(page, api, "accountant");
+  const keys: string[] = [];
+  await page.route("**/v1/refunds", async (route) => {
+    const request = route.request();
+    keys.push(request.headers()["idempotency-key"]!);
+    if (keys.length > 1) return route.fallback();
+    // The fake saves the refund, and the answer never arrives.
+    api.handler({
+      method: "POST",
+      path: "/v1/refunds",
+      search: "",
+      body: request.postDataJSON(),
+      headers: request.headers(),
+    });
+    return route.abort();
+  });
+  await page.goto(PAID_URL);
+  await openRefund(page);
+  const dialog = refundDialog(page);
+  await dialog.getByLabel("Référence").fill("VIR-700");
+  await saveRefund(page);
+  await expect(dialog.getByRole("alert")).toContainText("Le service ne répond pas");
+  // Read again behind the dialog: the refund shows and its row is gone, the dialog keeps its values.
+  await expect(refundsCard(page).locator("[data-refund]")).toHaveCount(1);
+  await expect(page.locator("[data-refundable]")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Montant (TND)")).toHaveValue("3,000");
+  await expect(dialog.getByLabel("Référence")).toHaveValue("VIR-700");
+  await saveRefund(page);
+  await expect(dialog).toBeHidden();
+  await expect(refundsCard(page).locator("[data-refund]")).toHaveCount(1);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(api.state.refunds).toHaveLength(1);
+  // Only the retry reached the recorded fake: the first one was answered here.
+  expect(refundPosts(fake)).toHaveLength(1);
+});
+
+test("R606 R608 A20: an empty reference, a future date and a zero amount stay in the dialog; exceedsRefundable is translated", async ({
+  page,
+}) => {
+  const api = refundApi();
+  const fake = await signIn(page, api, "accountant");
+  await page.goto(PAID_URL);
+  await openRefund(page);
+  const dialog = refundDialog(page);
+  const reference = dialog.getByLabel("Référence");
+  await expect(reference).toHaveAttribute("maxlength", "64");
+  await saveRefund(page);
+  await expect(dialog).toContainText("La référence est obligatoire.");
+  await reference.fill("VIR-701");
+  await dialog.getByLabel("Date du remboursement").fill("2999-01-01");
+  await saveRefund(page);
+  await expect(dialog).toContainText("Choisissez une date qui n'est pas dans le futur.");
+  await dialog.getByLabel("Date du remboursement").fill(today());
+  await dialog.getByLabel("Montant (TND)").fill("0");
+  await saveRefund(page);
+  await expect(dialog).toContainText("Saisissez un montant supérieur à zéro");
+  expect(refundPosts(fake)).toEqual([]);
+  // More than what is left: the API says so, nothing typed is lost.
+  await dialog.getByLabel("Montant (TND)").fill("3,001");
+  await saveRefund(page);
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Le montant dépasse ce qui peut être remboursé.",
+  );
+  await expect(dialog.getByLabel("Montant (TND)")).toHaveValue("3,001");
+  await expect(reference).toHaveValue("VIR-701");
+  expect(refundPosts(fake)).toHaveLength(1);
+  expect(api.state.refunds).toEqual([]);
+  // Closed and opened again: fresh values.
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await openRefund(page);
+  await expect(dialog.getByLabel("Montant (TND)")).toHaveValue("3,000");
+  await expect(reference).toHaveValue("");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
+test("R606 A20: an issued note on an unpaid invoice has nothing to refund", async ({ page }) => {
+  const api = invoiceApi({
+    notes: [
+      note({ id: NOTE_ISSUED, status: "issued", number: REFUND_NUMBER, total_millimes: 3000 }),
+    ],
+  });
+  await signIn(page, api, "accountant");
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  await expect(refundsCard(page)).toContainText("Il n'y a rien à rembourser.");
+  await expect(refundsCard(page).getByRole("button")).toHaveCount(0);
+});
+
+test("R606 A20: a failed read of the refunds says so and Réessayer reads again", async ({
+  page,
+}) => {
+  const api = refundApi();
+  await signIn(page, api, "accountant");
+  let fail = true;
+  await page.route("**/v1/invoices/*/refunds", (route) =>
+    fail ? route.abort() : route.fallback(),
+  );
+  await page.goto(PAID_URL);
+  await expect(refundsCard(page)).toContainText("Les remboursements n'ont pas pu être chargés.");
+  fail = false;
+  await refundsCard(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(refundsCard(page)).toContainText(REFUND_NUMBER);
+});
+
+for (const role of ["management", "operations", "customer_service", "admin"] as const) {
+  test(`DR26 R606 A20: the ${role} has no refunds card and never asks for them`, async ({
+    page,
+  }) => {
+    const api = refundApi();
+    const fake = await signIn(page, api, role);
+    await page.goto(PAID_URL);
+    await expect(page.locator("[data-credit-note]")).toContainText(REFUND_NUMBER);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(refundsCard(page)).toHaveCount(0);
+    expect(fake.calls.filter((c) => c.path.includes("refunds"))).toEqual([]);
+  });
+}
+
+const REFUND_UI = [
+  { locale: LOCALES[0], open: /^Rembourser l'avoir/, save: "Enregistrer le remboursement" },
+  { locale: LOCALES[1], open: /^استرجاع المبلغ للإشعار/, save: "تسجيل الاسترجاع" },
+] as const;
+const LONG_REFERENCE = "VIR-2026-000000000000000000000000000000000000000000000000000001";
+
+/** A refund of 1,000 TND already made, so the page has both the row to refund and the list. */
+function partlyRefunded(reference = LONG_REFERENCE) {
+  const api = refundApi();
+  api.state.refunds.push({
+    id: "ab1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0901",
+    credit_note_id: NOTE_ISSUED,
+    credit_note_number: REFUND_NUMBER,
+    invoice_id: INV_PAID,
+    invoice_number: "FAC-2026-0000010",
+    amount_millimes: 1000,
+    method: "transfer",
+    reference,
+    refunded_on: "2026-11-02",
+    entered_by: { id: "acc-accountant", name: "Sana B." },
+    entered_at: "2026-11-02T10:00:00Z",
+  });
+  return api;
+}
+
+for (const { locale, open, save } of REFUND_UI) {
+  for (const viewport of VIEWPORTS) {
+    test(`R606 DR26 A20 refunds in ${locale.code} at ${viewport.width}px: list and dialog, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await signIn(page, partlyRefunded(), "accountant");
+      await page.goto(`/${locale.code}/factures/${INV_PAID}`);
+      await expect(refundsCard(page).locator("[data-refund]")).toContainText(LONG_REFERENCE);
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await checkPage(page, locale);
+      await refundsCard(page).getByRole("button", { name: open }).click();
+      // An empty reference, so the error text is checked too.
+      await refundDialog(page).getByRole("button", { name: save }).click();
+      await expect(refundDialog(page).locator('[aria-invalid="true"]')).toHaveCount(1);
+      await checkPage(page, locale);
+    });
+  }
+}
+
+test("R606 A20 refunds screenshots", async ({ browser }) => {
+  const shots = process.env.SHOTS_DIR ?? "test-results/shots";
+  for (const { locale, open } of REFUND_UI) {
+    for (const scheme of ["light", "dark"] as const) {
+      for (const width of [1440, 360]) {
+        const context = await browser.newContext({
+          viewport: { width, height: width === 360 ? 800 : 900 },
+          deviceScaleFactor: 2,
+          colorScheme: scheme,
+        });
+        const page = await context.newPage();
+        await signIn(page, partlyRefunded("VIR-90412"), "accountant");
+        await page.goto(`/${locale.code}/factures/${INV_PAID}`);
+        await expect(refundsCard(page).locator("[data-refund]")).toBeVisible();
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+        const name = `A20-refunds-${locale.code}-${scheme}-${width}`;
+        await page.screenshot({ path: `${shots}/${name}-page.png`, fullPage: true });
+        await refundsCard(page).getByRole("button", { name: open }).click();
+        await expect(refundDialog(page)).toBeVisible();
+        await page.screenshot({ path: `${shots}/${name}-dialog.png` });
+        await context.close();
+      }
+    }
+  }
+});

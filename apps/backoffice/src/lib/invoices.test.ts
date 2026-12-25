@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ApiClient } from "./api";
 import {
   creditNotePdfHref,
   invoicePdfHref,
@@ -8,7 +9,9 @@ import {
   canSeeInvoices,
   canSeeInvoiceTotals,
   canSeePayments,
+  createRefund,
   creditStep,
+  fetchInvoiceRefunds,
   isPayableDate,
   needsProof,
   parseAmount,
@@ -108,6 +111,8 @@ describe("refusalOf", () => {
     expect(refusalOf(400, body("VALIDATION_FAILED", "tooLarge"))).toBe("tooLarge");
     expect(refusalOf(400, body("VALIDATION_FAILED", "invalidType"))).toBe("invalidType");
     expect(refusalOf(400, body("VALIDATION_FAILED", "required"))).toBe("required");
+    expect(refusalOf(422, body("RULE_REFUSED", "creditNoteNotFound"))).toBe("creditNoteNotFound");
+    expect(refusalOf(422, body("RULE_REFUSED", "exceedsRefundable"))).toBe("exceedsRefundable");
     expect(refusalOf(503, body("PROVIDER_UNAVAILABLE"))).toBe("scanDown");
     expect(refusalOf(400, body("VALIDATION_FAILED"))).toBe("invalid");
     expect(refusalOf(500, body("INTERNAL_ERROR"))).toBeNull();
@@ -172,5 +177,49 @@ describe("FIN-07 DR25 RA17 export", () => {
     expect(canExportInvoices("accountant")).toBe(true);
     for (const role of ["management", "operations", "customer_service", "admin"] as const)
       expect(canExportInvoices(role)).toBe(false);
+  });
+});
+
+describe("R606 R608 DR26 refunds", () => {
+  const body = {
+    credit_note_id: "cn",
+    amount_millimes: 3000,
+    method: "transfer",
+    reference: "VIR-1",
+    refunded_on: "2026-12-01",
+  } as const;
+  const client = (name: "GET" | "POST", result: unknown) => {
+    const call = vi.fn(async () => result);
+    return { call, client: { [name]: call } as unknown as ApiClient };
+  };
+
+  it("reads the refunds of an invoice, and names a forbidden or a cut read", async () => {
+    const item = { refundable: [], items: [] };
+    const ok = client("GET", { data: item, response: new Response(null, { status: 200 }) });
+    expect(await fetchInvoiceRefunds(ok.client, "i1")).toEqual({ status: "ok", item });
+    expect(ok.call).toHaveBeenCalledWith("/v1/invoices/{id}/refunds", {
+      params: { path: { id: "i1" } },
+    });
+    const no = client("GET", { response: new Response(null, { status: 403 }) });
+    expect((await fetchInvoiceRefunds(no.client, "i1")).status).toBe("forbidden");
+    const cut = { GET: vi.fn().mockRejectedValue(new TypeError("cut")) } as unknown as ApiClient;
+    expect((await fetchInvoiceRefunds(cut, "i1")).status).toBe("unavailable");
+  });
+
+  it("R202 sends the key with the refund, and names the refusal or the cut", async () => {
+    const no = client("POST", {
+      error: { error: { code: "RULE_REFUSED", fields: [{ reason: "exceedsRefundable" }] } },
+      response: new Response(null, { status: 422 }),
+    });
+    expect(await createRefund(no.client, body, "k1")).toEqual({
+      status: "refused",
+      refusal: "exceedsRefundable",
+    });
+    expect(no.call).toHaveBeenCalledWith("/v1/refunds", {
+      params: { header: { "Idempotency-Key": "k1" } },
+      body,
+    });
+    const cut = { POST: vi.fn().mockRejectedValue(new TypeError("cut")) } as unknown as ApiClient;
+    expect((await createRefund(cut, body, "k1")).status).toBe("unavailable");
   });
 });
