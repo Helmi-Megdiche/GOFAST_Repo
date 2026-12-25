@@ -1766,6 +1766,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "id",
         "label",
         "landmark",
+        "landmark_by_recipient", // SUI-03 (0175)
         "line",
         "location",
         "owner_account_id",
@@ -1775,13 +1776,14 @@ const ORDER_WRITER: Record<string, Rights> = {
       INSERT: [
         "archived_at",
         "landmark",
+        "landmark_by_recipient", // SUI-03 (0175)
         "line",
         "location",
         "owner_account_id",
         "owner_company_id",
         "zone_id",
       ],
-      UPDATE: ["landmark"],
+      UPDATE: ["landmark", "landmark_by_recipient"],
     },
   },
   // SUI-03 (0057): the sender's SMS row of a chosen window (template key and order only)

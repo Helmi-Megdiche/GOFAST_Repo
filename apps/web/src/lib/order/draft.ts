@@ -51,8 +51,8 @@ export type AddressDraft = {
   pinText?: string;
   /** CMD-02: the pin is a suggestion's, not yet moved by the customer: ask to move it to the door. */
   suggested?: boolean;
-  /** APP-02: the text the Android app filled in from the account. Another text: the customer typed it. */
-  prefilledText?: string;
+  /** APP-02: `addressMark` of what the Android app filled in from the account. Another mark now: the customer changed it. */
+  prefilledMark?: string;
 };
 
 /** What an API quote says that the domain Quote has no field for. */
@@ -162,6 +162,10 @@ export type OrderDraft = {
   promoNotice?: "invalid" | "limited" | null;
 };
 
+/** What the customer can change of an address, as one text. */
+export const addressMark = ({ text, landmark, pin, zoneId }: AddressDraft): string =>
+  JSON.stringify([text, landmark, pin?.x ?? null, pin?.y ?? null, zoneId || null]);
+
 const emptyAddress = (): AddressDraft => ({
   text: "",
   confirmed: false,
@@ -227,7 +231,7 @@ const addressShape = z.object({
   zoneId: z.string().optional(),
   pinText: z.string().optional(),
   suggested: z.boolean().optional(),
-  prefilledText: z.string().optional(),
+  prefilledMark: z.string().optional(),
 });
 const slotShape = z.object({ id: z.string(), startUtc: z.string(), endUtc: z.string() }).nullable();
 const millimes = z.number().int();

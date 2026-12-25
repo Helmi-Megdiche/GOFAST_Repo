@@ -5,6 +5,7 @@ import { sessionOwner, type Session } from "../data/session";
 import { checkZone } from "../data/zones";
 import type { Slot } from "@fastgo/domain";
 import {
+  addressMark,
   emptyDraft,
   isDraftLocked,
   loadDraft,
@@ -32,7 +33,8 @@ export function draftHasInput(draft: OrderDraft | null, inApp = false): boolean 
     address.pin != null ||
     Boolean(address.zoneId);
   return (
-    (located(sender.address) && !(inApp && sender.address.prefilledText === sender.address.text)) ||
+    (located(sender.address) &&
+      !(inApp && sender.address.prefilledMark === addressMark(sender.address))) ||
     (!inApp && (sender.name !== "" || sender.phone !== "")) ||
     located(recipient.address) ||
     recipient.name !== "" ||

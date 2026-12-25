@@ -3,7 +3,7 @@ import type { OrderCopyView } from "../data/ports";
 import { setSession, signOut, type Session } from "../data/session";
 import { readJson, useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
-import { emptyDraft, loadDraft, lockDraft, saveDraft, updateDraft } from "./draft";
+import { addressMark, emptyDraft, loadDraft, lockDraft, saveDraft, updateDraft } from "./draft";
 import { draftHasInput, seedFromOrder } from "./reorder";
 import { parcelSchema, parcelWeightsG } from "./schemas";
 
@@ -204,11 +204,21 @@ describe("CMD-11: a new order from a past one", () => {
     expect(draftHasInput({ ...draft, sender })).toBe(true);
     const recipient = { ...draft.recipient, name: "r" };
     expect(draftHasInput({ ...draft, sender, recipient }, true)).toBe(true);
-    const at = (text: string) => ({
+    const filled = { ...sender.address, text: "12 Rue Test", landmark: "Porte bleue", pin: PIN };
+    const at = (change: Partial<typeof filled> & { zoneId?: string }) => ({
       ...draft,
-      sender: { ...sender, address: { ...sender.address, text, prefilledText: "12 Rue Test" } },
+      sender: {
+        ...sender,
+        address: { ...filled, prefilledMark: addressMark(filled), ...change },
+      },
     });
-    expect(draftHasInput(at("12 Rue Test"), true)).toBe(false);
-    expect(draftHasInput(at("7 Rue Autre"), true)).toBe(true);
+    expect(draftHasInput(at({}), true)).toBe(false);
+    for (const change of [
+      { text: "7 Rue Autre" },
+      { landmark: "3e etage" },
+      { pin: { x: 10.2, y: 36.8 } },
+      { zoneId: "z2" },
+    ])
+      expect(draftHasInput(at(change), true), JSON.stringify(change)).toBe(true);
   });
 });

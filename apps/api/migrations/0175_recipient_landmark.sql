@@ -13,6 +13,7 @@ end $$;
 
 alter table core.addresses add column landmark_by_recipient boolean not null default false;
 grant select (landmark_by_recipient), insert (landmark_by_recipient), update (landmark_by_recipient) on core.addresses to fastgo_order_writer;
+grant select (landmark_by_recipient) on core.addresses to fastgo_readonly;
 
 grant create on schema core to fastgo_order_writer;
 select set_config('role', 'fastgo_order_writer', true);
