@@ -216,7 +216,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 282 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 290 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -395,6 +395,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getWeeklyControl",
       "getZonesMap",
       "handBackParcel",
+      "importBankStatement",
       "inviteTeamMember",
       "issueCreditNote",
       "issueInvoiceDraft",
@@ -403,6 +404,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listApiKeys",
       "listAuditEvents",
       "listAuditFilters",
+      "listBankLineCandidates",
+      "listBankLines",
+      "listBankStatements",
       "listCampaigns",
       "listCashSessions",
       "listCodPayouts",
@@ -464,6 +468,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listZoneLoads",
       "listZoneOutlines",
       "listZones",
+      "matchBankLine",
       "openDriverPhoneRegistration",
       "openStaffInvitation",
       "proposeCreditNote",
@@ -473,6 +478,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "receiveParcel",
       "refuseDriverApplication",
       "refuseMission",
+      "removeBankStatement",
       "removeDocument",
       "removeFleetExpense",
       "removeStaffShift",
@@ -480,6 +486,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "removeVehicleMaintenance",
       "removeVehicleMileage",
       "reopenAccountingMonth",
+      "reopenBankLine",
       "reopenCustomerRecord",
       "reopenTicket",
       "requestAgentValidation",
@@ -492,6 +499,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "sendCustomerPhoneCode",
       "sendMissionChatMessage",
       "sendOrderChatMessage",
+      "setAsideBankLine",
       "setDriverDuty",
       "setDriverUnavailableDays",
       "setDriverWeeklyHours",

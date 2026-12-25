@@ -82,7 +82,7 @@ tags:
   - name: invoices
     description: Invoices created when an order ends (FIN-01, R601-R603, ESP-05).
   - name: payments
-    description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608).
+    description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608), and the bank statements matched to them (FIN-11).
   - name: merchants
     description: Merchant contracts, team and pickup points and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
   - name: documents
@@ -500,6 +500,20 @@ paths:
     $ref: paths/payment-cancel.yaml
   /v1/payments/{id}/proof:
     $ref: paths/payment-proof.yaml
+  /v1/bank-statements:
+    $ref: paths/bank-statements.yaml
+  /v1/bank-statements/{id}:
+    $ref: paths/bank-statement.yaml
+  /v1/bank-lines:
+    $ref: paths/bank-lines.yaml
+  /v1/bank-lines/{id}/candidates:
+    $ref: paths/bank-line-candidates.yaml
+  /v1/bank-lines/{id}/match:
+    $ref: paths/bank-line-match.yaml
+  /v1/bank-lines/{id}/set-aside:
+    $ref: paths/bank-line-set-aside.yaml
+  /v1/bank-lines/{id}/reopen:
+    $ref: paths/bank-line-reopen.yaml
   /v1/refunds:
     $ref: paths/refunds.yaml
   /v1/accounting-export:

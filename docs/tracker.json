@@ -1254,6 +1254,13 @@
    "prs": [543]
   },
   {
+   "id": "YB2",
+   "group": "borest",
+   "title": "Import of a bank statement (CSV of any bank, columns chosen on screen), its lines matched to the payments",
+   "state": "done",
+   "prs": [607]
+  },
+  {
    "id": "XB4",
    "group": "borest",
    "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",
