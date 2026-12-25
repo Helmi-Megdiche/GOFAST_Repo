@@ -295,6 +295,31 @@ test("GES-10 an expense ticked while the list is read again stays ticked", async
   await expect(page.getByTestId("ticked")).toContainText("380,000 TND");
 });
 
+test("GES-10 a second refusal while the list is read again: no false error", async ({ page }) => {
+  const { state } = await open(page, "accountant");
+  await fill(page);
+  await box(page, "320,000").check();
+  const waiting: (() => void)[] = [];
+  await page.route("**/v1/fleet-expenses?*", async (route) => {
+    await new Promise<void>((done) => waiting.push(done));
+    await route.fallback();
+  });
+  const taken = errorReply(422, "RULE_REFUSED", [{ name: "expense_ids", reason: "expenseTaken" }]);
+  state.answers.push(taken, taken);
+  await inDialog(page, "Ajouter").click();
+  await expect.poll(() => waiting.length).toBe(1);
+  await inDialog(page, "Ajouter").click();
+  await expect.poll(() => waiting.length).toBe(2);
+  // The newer read answers first, the older one last.
+  waiting[1]!();
+  await expect(dialog(page)).not.toContainText("Chargement des dépenses");
+  const late = page.waitForResponse(/\/v1\/fleet-expenses\?/);
+  waiting[0]!();
+  await late;
+  await expect(box(page, "320,000")).toBeChecked();
+  await expect(dialog(page)).not.toContainText("Impossible de charger les dépenses.");
+});
+
 test("GES-10 a removal in a month closed meanwhile says so", async ({ page }) => {
   const { state } = await open(page, "accountant");
   await row(page, "Papeterie")

@@ -99,6 +99,7 @@ export function PurchaseDialog({
   const uncovered = useUncovered();
   /** The re-read after a refusal: null when none is owed. */
   const [checking, setChecking] = useState<"busy" | "failed" | null>(null);
+  const turns = useRef(0);
   const write = useFleetWrite();
   const said = useFieldError(write.errors);
   const listId = useId();
@@ -121,17 +122,21 @@ export function PurchaseDialog({
 
   /** An expense was taken or removed since the list was read: read again and untick what is no longer free. */
   async function readAgain() {
+    const turn = ++turns.current;
     setChecking("busy");
     const [fresh, offered] = await Promise.all([
       item ? fetchPurchase(write.client, item.id) : null,
       uncovered.reload(),
     ]);
+    // A second refusal has started another one.
+    if (turn !== turns.current) return;
     if (!offered || (item && !fresh)) return setChecking("failed");
     const now = fresh?.expenses ?? [];
     const own = new Set(now.map((e) => e.id));
     const free = new Set(offered.items.map((e) => e.id));
     const doubtful = [...ticked.keys()].filter((id) => !own.has(id) && !free.has(id));
     const answers = await Promise.all(doubtful.map((id) => expenseIsFree(write.client, id)));
+    if (turn !== turns.current) return;
     if (answers.includes(null)) return setChecking("failed");
     const was = new Set(covered.map((e) => e.id));
     // Only what is known to be gone, or let go by a colleague: a tick made during this read stays.

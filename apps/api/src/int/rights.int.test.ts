@@ -418,7 +418,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
   "core.equipment": { app: [], ro: "none", rls: true },
   "gestion.fleet_expenses": { app: [], ro: "none", rls: true },
-  // GES-10 (0181): the supplier purchases, through the definers only
+  // GES-10 (0180): the supplier purchases, through the definers only
   "gestion.supplier_purchases": { app: [], ro: "none", rls: true },
   "gestion.supplier_purchase_expenses": { app: [], ro: "none", rls: true },
   // GES-06 (0153): HR files, leave and clocking, through the definers only
@@ -1008,7 +1008,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  // GES-10 (0181): the accountant's alone, by the policies
+  // GES-10 (0180): the accountant's alone, by the policies
   "gestion.supplier_purchases": {
     t: ["INSERT", "SELECT"],
     c: {

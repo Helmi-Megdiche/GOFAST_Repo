@@ -1094,7 +1094,7 @@ export const fleetExpenses = pgSchema("gestion").table("fleet_expenses", {
   removedBy: uuid("removed_by").references(() => accounts.id),
 });
 
-/** GES-10 (0181): the supplier purchases, and the fleet expenses each covers. Written and read through definers only. */
+/** GES-10 (0180): the supplier purchases, and the fleet expenses each covers. Written and read through definers only. */
 export const supplierPurchases = pgSchema("gestion").table("supplier_purchases", {
   id: uuid("id").primaryKey().defaultRandom(),
   supplier: text("supplier").notNull(),

@@ -202,7 +202,7 @@ const FLEET = new Set([
   "getFleetExpense",
   "updateFleetExpense",
   "removeFleetExpense",
-  // GES-10: the definers of 0181 check the STORED role.
+  // GES-10: the definers of 0180 check the STORED role.
   "listSupplierPurchases",
   "createSupplierPurchase",
   "getSupplierPurchase",
