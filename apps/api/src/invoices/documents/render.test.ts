@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { charactersOf } from "../../pdf/measured.test-util.ts";
 import { render } from "./render.ts";
 import { invoiceModel } from "./model.ts";
 import type { InvoiceDetailOut } from "../invoices.service.ts";
+
+vi.mock("../../pdf/bidi.ts", async (original) =>
+  (await import("../../pdf/measured.test-util.ts")).countMeasured(original),
+);
 
 // INV7 (ESP-05, FIN-03): the model becomes a PDF. The layout itself is looked at on rendered samples.
 const detail: InvoiceDetailOut = {
@@ -70,11 +75,17 @@ describe("ESP-05: render", () => {
   });
 
   it("ESP-05: an address of any length does not hold the server", async () => {
-    // Before, 10 000 characters took 9 s.
-    const start = performance.now();
-    for (const text of ["a".repeat(10_000), "a ".repeat(5_000)])
-      await render(invoiceModel({ ...detail, buyer: { ...detail.buyer, address: text } }, "fr"));
-    expect(performance.now() - start).toBeLessThan(5_000);
+    // Before, 10 000 characters took 9 s. The characters measured are counted, not the time.
+    const cost = (address: string) =>
+      charactersOf(() =>
+        render(invoiceModel({ ...detail, buyer: { ...detail.buyer, address } }, "fr")),
+      );
+    for (const c of ["a", "a "]) {
+      const [short, long] = [await cost(c.repeat(1_000)), await cost(c.repeat(50_000))];
+      // Every line of the address is drawn: the same cost for each character, whatever the length (17 on 25 Dec 2026).
+      expect(short / (1_000 * c.length), c).toBeLessThan(25);
+      expect(long / short, c).toBeLessThan(55);
+    }
   }, 60_000);
 
   it("ESP-05: many lines go on to a second page instead of being cut", async () => {

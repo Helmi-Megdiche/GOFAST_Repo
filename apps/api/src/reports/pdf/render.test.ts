@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { charactersOf, measured } from "../../pdf/measured.test-util.ts";
 import type * as Canvas from "../../pdf/canvas.ts";
 import { renderReport, type ReportPdf } from "./render.ts";
+
+vi.mock("../../pdf/bidi.ts", async (original) =>
+  (await import("../../pdf/measured.test-util.ts")).countMeasured(original),
+);
 
 // XB4 (BO-17, T31): the tables of a report on screen as a PDF. What is drawn is recorded at the canvas; the look is checked on samples.
 type Drawn = { text: string; dir: string; left: number; right: boolean; y: number; page: number };
@@ -204,24 +209,24 @@ describe("BO-17 T31: the PDF of a report", () => {
     const rows = Array.from({ length: 36 }, (_, r) =>
       Array.from({ length: 14 }, (_, c) => word(r * 14 + c + 1)),
     );
+    // The characters measured are counted, not the time: in all, and between two turns of the other requests.
     let longest = 0;
-    let last = performance.now();
-    const timer = setInterval(() => {
-      longest = Math.max(longest, performance.now() - last);
-      last = performance.now();
-    }, 1);
-    const started = performance.now();
-    await renderReport(request({ tables: [{ title: "t", columns: columns(14), rows }] }));
-    clearInterval(timer);
-    if (process.env.MEASURE)
-      console.log({
-        total: performance.now() - started,
-        longest,
-        rss: process.memoryUsage().rss / 1e6,
-      });
-    // Wide limits for a busy machine; before the caps this took minutes.
-    expect(performance.now() - started).toBeLessThan(20_000);
-    expect(longest).toBeLessThan(3_000);
+    let last = measured.characters;
+    let done = false;
+    const tick = () => {
+      longest = Math.max(longest, measured.characters - last);
+      last = measured.characters;
+      if (!done) setImmediate(tick);
+    };
+    setImmediate(tick);
+    const all = await charactersOf(() =>
+      renderReport(request({ tables: [{ title: "t", columns: columns(14), rows }] })),
+    );
+    longest = Math.max(longest, measured.characters - last);
+    done = true;
+    // 406 077 and 18 874 on 25 Dec 2026; before the caps this took minutes.
+    expect(all).toBeLessThan(600_000);
+    expect(longest).toBeLessThan(30_000);
   }, 60_000);
 
   it("BO-17: other requests run while a long report is drawn", async () => {
