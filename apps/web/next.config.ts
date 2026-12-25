@@ -6,11 +6,14 @@ import { buildCsp } from "./src/csp";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 /**
- * Content-Security-Policy, REPORT-ONLY (GH-162). Nothing is blocked: the browser only logs what the
- * policy would block, so the policy can be proven right before it is enforced.
- * - script-src 'unsafe-inline': the App Router writes inline scripts (the flight data, `self.__next_f.push`)
- *   into every page. A nonce would need a per-request header and would make every page dynamic
- *   (no static rendering), so it is not used. Enforcing later means a nonce through proxy.ts.
+ * Content-Security-Policy, ENFORCED (GH-162, #438 item 8). The browser blocks scripts, connections and
+ * frames from other origins (but Google's, below), plugins, `eval`, forms posting elsewhere and being
+ * framed.
+ * - script-src 'unsafe-inline': PROVISIONAL (24 Dec 2026). It leaves one thing open: an inline
+ *   script injected into a page runs. The App Router writes inline scripts (the flight data,
+ *   `self.__next_f.push`) into every page, so closing it needs a nonce through proxy.ts. The back office
+ *   does that (#583, apps/backoffice/src/csp.ts); here a nonce would make every public page dynamic
+ *   (no static rendering).
  * - style-src 'unsafe-inline': React `style={}` attributes and the inline <style> of next/font.
  * - font-src 'self': next/font self-hosts the fonts under /_next/static/media.
  * - connect-src 'self': the browser only calls this origin; /v1 is rewritten to the API server-side.
@@ -46,7 +49,7 @@ const nextConfig: NextConfig = {
       {
         source: "/((?!v1/|_next/|.*\\..*).*)",
         headers: [
-          { key: "Content-Security-Policy-Report-Only", value: csp },
+          { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
