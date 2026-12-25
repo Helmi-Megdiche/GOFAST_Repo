@@ -46,8 +46,8 @@ const feeRequired = (name: string) => ({
 
 const DR05_ROLES = ["operations", "agent", "admin"] as const;
 const NOT_DR05 = ["management", "logistics", "customer_service", "accountant", "cashier"] as const;
-// The API's cancel roles; logistics is "A" in DR06: the button is shown because the API decides (Ala, 14 Dec, #26).
-const CANCEL_ROLES = ["operations", "agent", "logistics", "admin"] as const;
+// Who may cancel a `received` order: the API's roles without logistics, whose "A" (DR06) starts once an agent confirmed (PROVISIONAL).
+const CANCEL_ROLES = ["operations", "agent", "admin"] as const;
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
@@ -217,6 +217,15 @@ test("DR05 no Confirm on an order that is not received", async ({ page }) => {
   await page.goto(`/fr/commandes/${ID_B}`);
   await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP");
   await expect(page.getByRole("button", { name: "Confirmer", exact: true })).toHaveCount(0);
+});
+
+test("DR06 T29 logistics is offered Cancel once the order is confirmed", async ({ page }) => {
+  await fakeApi(page, { me: me("logistics"), order: { status: 200, body: ORDER_CONFIRMED } });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP");
+  await expect(page.getByRole("button", { name: "Annuler la commande", exact: true })).toHaveCount(
+    1,
+  );
 });
 
 for (const role of [...DR05_ROLES, "logistics", "customer_service"] as const) {

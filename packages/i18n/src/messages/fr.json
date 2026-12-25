@@ -2724,7 +2724,11 @@
           "rejected": "La demande est refusée. Rechargez la page.",
           "unavailable": "Le service ne répond pas. Réessayez : la modification n'est pas appliquée deux fois."
         },
-        "landmarkHint": "Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère."
+        "landmarkHint": "Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère.",
+        "notYours": {
+          "title": "Cette commande attend un agent",
+          "text": "La logistique peut la modifier ou l'annuler une fois qu'elle est confirmée."
+        }
       },
       "discountCode": "Remise (<code></code>)"
     },

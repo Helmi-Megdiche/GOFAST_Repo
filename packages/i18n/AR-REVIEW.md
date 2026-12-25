@@ -3496,6 +3496,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.edit.no` | لا | Non | [ ] |
 | `backoffice.orders.edit.notEditable.text` | لا يمكن تعديل الطلب إلا ما دام مستلَمًا أو مؤكَّدًا، قبل الاستلام من المرسل. | Une commande ne se modifie que tant qu'elle est reçue ou confirmée, avant l'enlèvement. | [ ] |
 | `backoffice.orders.edit.notEditable.title` | لم يعد بالإمكان تعديل هذا الطلب | Cette commande ne peut plus être modifiée | [ ] |
+| `backoffice.orders.edit.notYours.text` | يمكن لفريق اللوجستيك تعديله أو إلغاؤه بعد تأكيده. | La logistique peut la modifier ou l'annuler une fois qu'elle est confirmée. | [ ] |
+| `backoffice.orders.edit.notYours.title` | هذا الطلب في انتظار موافقة أحد الأعوان | Cette commande attend un agent | [ ] |
 | `backoffice.orders.edit.open` | تعديل | Modifier | [ ] |
 | `backoffice.orders.edit.phoneHint` | الرقم الجديد يُبطل روابط التتبع القديمة ويرسل رسالة نصية جديدة إلى المستلم. | Un nouveau numéro met fin aux anciens liens de suivi et envoie un nouveau SMS au destinataire. | [ ] |
 | `backoffice.orders.edit.price.changes` | ما سيتغيّر | Ce qui change | [ ] |

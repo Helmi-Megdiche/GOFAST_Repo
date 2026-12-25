@@ -108,6 +108,7 @@ const ORDERS = {
 };
 for (const role of ["agent", "operations", "logistics", "admin"]) {
   for (const status of ["received", "confirmed"] as const) {
+    if (role === "logistics" && status === "received") continue; // DR06 T29: tested below
     test(`BO-04 DR06 A03 shows Modifier to ${role} on a ${status} order, and it opens the edit screen`, async ({
       page,
     }) => {
@@ -119,6 +120,37 @@ for (const role of ["agent", "operations", "logistics", "admin"]) {
       expect(patches(api)).toEqual([]);
     });
   }
+}
+
+test("DR06 T29 A03 hides Modifier from logistics on an order that waits for an agent", async ({
+  page,
+}) => {
+  await setup(page, { role: "logistics", order: { status: 200, body: ORDER_RECEIVED } });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP");
+  await expect(page.getByRole("link", { name: "Modifier", exact: true })).toHaveCount(0);
+});
+
+const NOT_YOURS = {
+  fr: "Cette commande attend un agent",
+  ar: "هذا الطلب في انتظار موافقة أحد الأعوان",
+} as const;
+for (const locale of LOCALES) {
+  if (locale.code !== "fr" && locale.code !== "ar") continue;
+  const title = NOT_YOURS[locale.code];
+  test(`DR06 T29 logistics opening the edit screen of a received order in ${locale.code}: its own card, axe, no form, no PATCH`, async ({
+    page,
+  }) => {
+    const api = await setup(page, {
+      role: "logistics",
+      order: { status: 200, body: ORDER_RECEIVED },
+    });
+    await page.goto(`/${locale.code}/commandes/${ID_B}/modifier`);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.locator("#eo-form")).toHaveCount(0);
+    await checkPage(page, locale);
+    expect(patches(api)).toEqual([]);
+  });
 }
 
 test("BO-04 DR06 A03 hides Modifier from customer service and on an order that was picked up", async ({

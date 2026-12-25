@@ -17,7 +17,7 @@ import {
   Select,
   Textarea,
 } from "@fastgo/ui";
-import { hasAccess } from "@fastgo/domain";
+import { hasAccess, inOwnWork, type BackofficeRole, type OrderStatus } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import {
@@ -64,6 +64,10 @@ export function EditOrderScreen({ id }: { id: string }) {
   return hasAccess(role, ["DR06"]) ? <WithData id={id} /> : <ForbiddenPage />;
 }
 
+/** DR06: an order outside logistics' own work can still be changed, by an agent: it has its own words. */
+const blocked = (role: BackofficeRole, status: OrderStatus) =>
+  inOwnWork(role, status) ? "notEditable" : "notYours";
+
 type Catalog = Extract<Awaited<ReturnType<typeof fetchCatalog>>, { status: "ok" }>["catalog"];
 
 function WithData({ id }: { id: string }) {
@@ -104,8 +108,8 @@ function WithData({ id }: { id: string }) {
         <>
           <PageHeader title={t("title")} />
           <Card>
-            <h2 className="text-h4">{t("notEditable.title")}</h2>
-            <p className="mt-2 text-muted">{t("notEditable.text")}</p>
+            <h2 className="text-h4">{t(`${blocked(role, first.order.status)}.title`)}</h2>
+            <p className="mt-2 text-muted">{t(`${blocked(role, first.order.status)}.text`)}</p>
           </Card>
         </>
       ) : (
