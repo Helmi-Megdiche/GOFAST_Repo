@@ -3098,6 +3098,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a past order gives to a new one (customer)
+         * @description CMD-11 (level 3, "reprise d'une commande passée"). Addition to the cahier (its route table names no such read). Answers only what the customer typed for the order and may order again: the two addresses with their pins, the two people, the parcels and the offer. It writes nothing and makes no order: the client fills the order form with it, asks a new quote (`createQuote`) and sends a new order (`createOrder`), so the price is always the price of today (R205, R206). Never copied, because each belongs to one order: the price and its surcharges, the promo code, the pickup and delivery slots, the payment mode, the accepted terms and the measured weights (`parcels` are the declared ones). Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. Any status can be read. The zones are the ones of the order: the client checks them again (R201), a délégation may have left the served zone since.
+         */
+        get: operations["getOrderCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{id}/driver": {
         parameters: {
             query?: never;
@@ -9011,6 +9031,42 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             sent_at: components["schemas"]["UtcTimestamp"];
             text: string;
+        };
+        /** @description CMD-11, `getOrderCopy`: what the customer typed for a past order, to start a new one. No price, slot, promo code or payment. */
+        OrderCopy: {
+            parcel: {
+                /** @description The cash on delivery of each parcel, in the order of `parcels` (PRO-04); 0 when it had none, always 0 for an individual. */
+                cod_millimes: components["schemas"]["Money"][];
+                content: string;
+                declared_value_millimes: components["schemas"]["Money"] | null;
+                fragile: boolean;
+                packaging: boolean;
+                /** @description The declared weight of each parcel, never the measured one. */
+                parcels: components["schemas"]["QuoteParcels"];
+                type: components["schemas"]["ParcelTypeCode"];
+            };
+            recipient: {
+                address: components["schemas"]["OrderCopyAddress"];
+                instructions: string;
+                name: string;
+                phone: string;
+                sms_locale: components["schemas"]["Locale"];
+            };
+            sender: {
+                address: components["schemas"]["OrderCopyAddress"];
+                name: string;
+                phone: string;
+            };
+            service: components["schemas"]["ServiceCode"];
+        };
+        /** @description An address as it was typed for the order. A text, name or phone is empty when the order no longer has one. */
+        OrderCopyAddress: {
+            /** @description Empty when the recipient corrected it through their link (SUI-03). What they wrote for the driver is never given to the sender. */
+            landmark: string;
+            pin: components["schemas"]["Pin"] | null;
+            text: string;
+            /** @description The délégation of the order; null when none is known. */
+            zone_id: components["schemas"]["ResourceId"] | null;
         };
         /** @description What "Valider la commande" sends. The server recomputes everything from the quote and the settings (RV-05): `accepted_total_millimes` must equal the total the customer saw, or the answer is QUOTE_EXPIRED (410) or RULE_REFUSED `quoteChanged`. */
         OrderCreate: {
@@ -18130,6 +18186,33 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parts of the order a new order can start from. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCopy"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

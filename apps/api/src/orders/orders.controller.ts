@@ -1,3 +1,4 @@
+import type { components } from "@fastgo/contract";
 import {
   Body,
   Controller,
@@ -158,6 +159,17 @@ export class OrdersController {
   ): Promise<Buffer> {
     const order = await this.orders.get(req.actor!, id);
     return sendPdf(reply, await pdfFile(slipModel(order, query.lang ?? "fr")));
+  }
+
+  /** CMD-11: what a past order gives to a new one. */
+  @Get("orders/:id/copy")
+  @HttpCode(200)
+  @Operation("getOrderCopy")
+  getOrderCopy(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<components["schemas"]["OrderCopy"]> {
+    return this.orders.copy(req.actor!, id);
   }
 
   @Post("orders/:id/cancel")

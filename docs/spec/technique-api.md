@@ -52,6 +52,8 @@ Addition to the table (BO-04, QH1): `POST /v1/customer-phone-checks` and `POST /
 
 Addition to the table (APP-01): `POST /v1/app/sessions` signs a private customer in to the Android client app with a proved phone (`phone_check_id`, purpose `appSignIn`) and answers an opaque session token, sent as `Authorization: Bearer` (never a JWT) on the customer's own routes.
 
+Addition to the table (CMD-11): `GET /v1/orders/{id}/copy` (Particulier, Commerçant; read only) gives what was typed for a past order, to start a new one. No price, slot, promo code or payment; the new order takes a new quote (R205, R206). Same scope as `getOrder`.
+
 ## Idempotency
 - Route with key: client sends `Idempotency-Key` header with a UUID. **Key kept 24 h with a fingerprint of the request.**
 - Same key, same content: server returns the original response and does nothing again (R202).

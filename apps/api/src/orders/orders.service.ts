@@ -23,6 +23,7 @@ import {
 } from "@fastgo/domain";
 import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
 import { createHash } from "node:crypto";
+import { type CopySource, orderCopyOf } from "./order-copy.ts";
 import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
 import type { Keys } from "../auth/crypto.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
@@ -360,6 +361,8 @@ export interface OrdersPort {
   ): Promise<{ order: OrderOut; bodyHash: string | null } | null>;
   readQuote(actor: Actor | null, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
+  /** CMD-11: what a past order gives to a new one; NOT_FOUND for another account's. */
+  copySource(actor: Actor, id: string): Promise<CopySource>;
   /** BO-04: the customer of a phone order (one transaction, the definer checks the stored role of `actor`). Null: no such customer. */
   phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null>;
   /**
@@ -1098,6 +1101,11 @@ export class OrdersService {
     const order = await this.d.port.get(actor, id);
     if (!order) throw new ApiError("NOT_FOUND");
     return order;
+  }
+
+  /** CMD-11: what the customer typed, to start a new order from. Read only: the price is the one of the new quote (R205, R206). */
+  async copy(actor: Actor, id: string): Promise<components["schemas"]["OrderCopy"]> {
+    return orderCopyOf(await this.d.port.copySource(actor, id));
   }
 
   // ---- POST /v1/orders/{id}/cancel and /confirm (4b-2b) ------------------------------------------------------------------

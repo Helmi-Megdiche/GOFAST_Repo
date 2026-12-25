@@ -562,6 +562,8 @@ export const ROWS: Row[] = [
       read("listOrders"),
       read("getOrder"),
       read("getOrderSlip"),
+      // CMD-11: what a past order gives to a new one.
+      read("getOrderCopy"),
       // SUI-05: the proofs of delivery, the sender's own only.
       read("getOrderProofs"),
       read("getProofImage"),
