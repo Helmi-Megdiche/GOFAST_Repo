@@ -232,8 +232,14 @@ export function CompanyPicker({
   value,
   onPick,
   error,
+  optional = false,
+  onText,
 }: {
-  value: Company | null;
+  value: Pick<Company, "legal_name"> | null;
+  /** In a form where a company may be left out: Enter in the search does not send that form. */
+  optional?: boolean;
+  /** What is typed, so a form can refuse a company that is typed and not picked. */
+  onText?: (text: string) => void;
   onPick: (company: Company | null) => void;
   error?: string;
 }) {
@@ -270,12 +276,22 @@ export function CompanyPicker({
   const answer = search?.for === q ? search.answer : null;
   return (
     <div className="flex flex-col gap-2">
-      <Field label={t("company")} hint={t("companyHint")} error={error} required>
+      <Field label={t("company")} hint={t("companyHint")} error={error} required={!optional}>
         <Input
           autoComplete="off"
           maxLength={100}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onText?.(e.target.value);
+          }}
+          onKeyDown={
+            optional
+              ? (e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }
+              : undefined
+          }
         />
       </Field>
       <div aria-live="polite">

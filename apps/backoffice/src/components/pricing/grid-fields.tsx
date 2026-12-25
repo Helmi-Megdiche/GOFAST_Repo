@@ -19,7 +19,10 @@ export function LineFields({
   noLines,
   catalog,
   onChange,
+  narrow = false,
 }: {
+  /** The form shares the page with something beside it: two columns at most. */
+  narrow?: boolean;
   lines: LineForm[];
   errors: LineErrors[];
   noLines: boolean;
@@ -41,7 +44,7 @@ export function LineFields({
           <fieldset
             key={index}
             data-line={n}
-            className="m-0 grid min-w-0 items-start gap-3 rounded-lg border border-line p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1.6fr_1fr_1fr_auto]"
+            className={`m-0 grid min-w-0 items-start gap-3 rounded-lg border border-line p-4 sm:grid-cols-2 ${narrow ? "" : "xl:grid-cols-[1fr_1.6fr_1fr_1fr_auto]"}`}
           >
             <legend className="px-1 text-xs font-semibold text-muted">{t("line", { n })}</legend>
             <Field label={t("offer")} error={error.service ? t("duplicate") : undefined}>
@@ -87,7 +90,7 @@ export function LineFields({
             <Button
               size="sm"
               variant="ghost"
-              className="justify-self-end xl:mt-[26px]"
+              className={`justify-self-end ${narrow ? "sm:col-span-2" : "xl:mt-[26px]"}`}
               aria-label={t("removeOf", { n })}
               onClick={() => onChange(lines.filter((_, i) => i !== index))}
             >

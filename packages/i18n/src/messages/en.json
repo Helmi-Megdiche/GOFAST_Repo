@@ -5282,7 +5282,11 @@
         "campaignStopped": "Campaign stopped",
         "customer_phoneVerified": "Customer's phone verified with an agent",
         "customer_phoneCode": "Code requested for a caller",
-        "customer_member_account_closed": "Former member's account closed"
+        "customer_member_account_closed": "Former member's account closed",
+        "merchantQuoteApproved": "Quote approved",
+        "merchantQuoteClosed": "Quote closed",
+        "merchantQuoteContracted": "Contract prepared from a quote",
+        "merchantQuotePrepared": "Quote prepared"
       },
       "entities": {
         "account": "Account",
@@ -5320,7 +5324,8 @@
         "recurringRound": "Recurring round",
         "webhook": "Webhook",
         "staffFile": "HR file",
-        "campaign": "Campaign"
+        "campaign": "Campaign",
+        "merchantQuote": "Merchant quote"
       },
       "fields": {
         "name": "Name",
@@ -5887,7 +5892,8 @@
         "grids": "Price grids",
         "contracts": "Client contracts",
         "surcharges": "Fees and surcharges",
-        "promos": "Promo codes"
+        "promos": "Promo codes",
+        "quotes": "Quotes"
       },
       "newGrid": "New price grid",
       "scopeLabel": "Scope of the grids",
@@ -8551,6 +8557,186 @@
         "knownTitle": "These lines were in an earlier file and were not added. If one of them is a second, separate operation, check it with the bank.",
         "knownMore": "{count, plural, one {And <n>#</n> more line} other {And <n>#</n> more lines}}"
       }
+    },
+    "quotes": {
+      "new": "New quote",
+      "back": "Back to quotes",
+      "retry": "Try again",
+      "expired": "Expired",
+      "status": {
+        "draft": "Draft",
+        "approved": "Approved",
+        "accepted": "Accepted",
+        "refused": "Refused",
+        "withdrawn": "Withdrawn",
+        "contracted": "Contract prepared"
+      },
+      "views": {
+        "draft": "Drafts",
+        "approved": "Approved",
+        "accepted": "Accepted",
+        "refused": "Refused",
+        "withdrawn": "Withdrawn",
+        "contracted": "Contracts prepared"
+      },
+      "list": {
+        "title": "Merchant quotes",
+        "viewsLabel": "Filter quotes by state",
+        "all": "All",
+        "loading": "Loading quotes…",
+        "error": "Could not load the quotes.",
+        "empty": "No quote.",
+        "number": "Number",
+        "shop": "Shop",
+        "state": "State",
+        "validUntil": "Valid until",
+        "preparedBy": "Prepared by",
+        "nameMissing": "Name erased",
+        "open": "Open quote {number}"
+      },
+      "form": {
+        "subtitle": "A quote cannot be edited: to correct one, make a new one.",
+        "loading": "Loading the form…",
+        "error": "Could not prepare the form.",
+        "noModel": "The quote to start from was not found. The form starts from the general grid.",
+        "noRequest": "This request is not a quote request or cannot be read. The quote will not be linked to it.",
+        "request": "The merchant's request",
+        "requestLink": "Open request <ref></ref>",
+        "who": "Who it is for",
+        "shop": "Shop or company",
+        "shopRequired": "Enter the name of the shop.",
+        "shopTooLong": "120 characters at most.",
+        "phone": "Phone",
+        "phoneInvalid": "Enter an 8-digit Tunisian number.",
+        "email": "E-mail (optional)",
+        "emailInvalid": "Enter a valid e-mail address.",
+        "validUntil": "Valid until",
+        "validRequired": "Choose the last day of validity.",
+        "validPast": "This date is in the past.",
+        "companyOptional": "Optional: pick it if the merchant already has an account.",
+        "terms": "Contract terms",
+        "submit": "Prepare the quote",
+        "sending": "Sending…",
+        "companyNotPicked": "Pick a company from the list, or clear this field."
+      },
+      "detail": {
+        "title": "Quote {number}",
+        "loading": "Loading the quote…",
+        "error": "Could not load this quote.",
+        "notFound": "Quote not found",
+        "expired": "The validity date is over: this quote can only be withdrawn or, if approved, recorded as refused.",
+        "shop": "Shop",
+        "company": "Company",
+        "noCompany": "No account yet",
+        "phone": "Phone",
+        "email": "E-mail",
+        "noEmail": "Not given",
+        "validUntil": "Valid until",
+        "request": "Original request",
+        "limit": "Credit limit",
+        "taxes": "Taxes",
+        "vat": "VAT",
+        "stamp": "Fiscal stamp",
+        "prices": "Proposed prices"
+      },
+      "history": {
+        "title": "History",
+        "prepared": "Prepared",
+        "approved": "Approved",
+        "accepted": "Accepted by the merchant",
+        "refused": "Refused by the merchant",
+        "withdrawn": "Withdrawn",
+        "contracted": "Contract prepared",
+        "byOn": "<name></name>, <date></date>"
+      },
+      "actions": {
+        "title": "Actions",
+        "approve": "Approve the quote",
+        "own": "You prepared this quote: another person must approve it.",
+        "waitsApproval": "Waiting for Management's approval.",
+        "withdrawn": "This quote was withdrawn.",
+        "accept": "Record “accepted”",
+        "refuse": "Record “refused”",
+        "withdraw": "Withdraw the quote",
+        "contract": "Prepare the contract",
+        "contracted": "Operations approve the contract and Management its price grid.",
+        "toContracts": "See merchant contracts",
+        "toGrid": "See the price grid",
+        "again": "Make a new quote from this one",
+        "done": {
+          "approve": "Quote approved. You can give the PDF to the merchant.",
+          "accept": "Answer recorded: quote accepted.",
+          "refuse": "Answer recorded: quote refused.",
+          "withdraw": "Quote withdrawn.",
+          "contract": "Contract and price grid prepared. They wait for approval."
+        },
+        "expired": "The validity date is over: nothing to do here."
+      },
+      "pdf": {
+        "title": "Download the PDF",
+        "lang": {
+          "fr": "Français",
+          "ar": "العربية",
+          "en": "English"
+        }
+      },
+      "dialog": {
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "approve": {
+          "title": "Approve the quote",
+          "text": "Once approved, the quote can be given to <shop></shop>.",
+          "confirm": "Approve"
+        },
+        "accept": {
+          "title": "Record the answer: accepted",
+          "text": "<shop></shop> accepts the quote. This answer is final.",
+          "confirm": "Record “accepted”"
+        },
+        "refuse": {
+          "title": "Record the answer: refused",
+          "text": "<shop></shop> refuses the quote. This answer is final.",
+          "confirm": "Record “refused”"
+        },
+        "withdraw": {
+          "title": "Withdraw the quote",
+          "text": "The quote offered to <shop></shop> will be withdrawn. This is final.",
+          "confirm": "Withdraw"
+        },
+        "contract": {
+          "title": "Prepare the contract",
+          "text": "A contract and its price grid are created as drafts. Nothing changes until they are approved.",
+          "locked": "Company named on the quote.",
+          "confirm": "Prepare the contract"
+        }
+      },
+      "ticket": {
+        "title": "Quotes for this request",
+        "none": "No quote yet.",
+        "prepare": "Prepare a quote"
+      },
+      "errors": {
+        "notDraft": "This quote is no longer a draft.",
+        "expired": "The quote's validity date is over.",
+        "notApproved": "This quote is not approved.",
+        "alreadyClosed": "This quote already has an answer or was withdrawn.",
+        "notAccepted": "This quote is not recorded as accepted.",
+        "alreadyContracted": "The contract of this quote is already prepared.",
+        "otherCompany": "The quote names another company.",
+        "unknownZone": "A zone of the quote no longer exists. Choose another one.",
+        "duplicate": "Two lines have the same service and zone.",
+        "notQuoteRequest": "The linked request is not a quote request.",
+        "unknownCompany": "This company was not found or its account is closed.",
+        "pastValidity": "The validity date is in the past.",
+        "pastStart": "The grid's start date is in the past.",
+        "sameActor": "You prepared this quote: another person must approve it.",
+        "forbidden": "Your role may not do this.",
+        "notFound": "Quote or company not found, or the company's account is closed. Refresh the page.",
+        "keyReused": "This request was already sent with other content. Reload the page.",
+        "busy": "The request is still in progress. Try again in a moment.",
+        "invalid": "The information sent is not valid.",
+        "unavailable": "The service does not answer. Try again."
+      }
     }
   },
   "driverApp": {
@@ -9335,6 +9521,42 @@
     "manage": "Manage cookies"
   },
   "apiPdf": {
+    "merchantQuote": {
+      "title": "Merchant quote",
+      "number": "Quote no.",
+      "date": "Date",
+      "issuer": "Issued by",
+      "merchant": "Merchant",
+      "columns": {
+        "offer": "Service",
+        "zone": "Arrival zone",
+        "base": "Base price",
+        "packaging": "Packaging"
+      },
+      "everyOtherZone": "Every other zone",
+      "notOffered": "Not offered",
+      "settingOfTheDay": "at the rate in force on the day of the order",
+      "fees": {
+        "distance": "Distance fee, per order",
+        "weightIncluded": "Weight included per parcel",
+        "weightPerKg": "Per additional kilogram started",
+        "fragile": "Fragile option, per parcel"
+      },
+      "kilograms": "{kg} kg",
+      "terms": {
+        "creditLimit": "Credit limit",
+        "paymentTerms": "Payment terms (days)",
+        "codCycle": "COD paid back",
+        "codOffset": "Overdue invoices taken from COD"
+      },
+      "weekly": "Weekly",
+      "yes": "Yes",
+      "no": "No",
+      "validUntil": "Valid until",
+      "vat": "VAT",
+      "stamp": "Stamp duty",
+      "allZones": "All zones"
+    },
     "report": {
       "period": "From {from} to {to}",
       "readAt": "Figures read on {time}",

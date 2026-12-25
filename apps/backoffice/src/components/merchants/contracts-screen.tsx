@@ -10,13 +10,14 @@ import { canPrepareGrid } from "@/lib/price-grids";
 import { ForbiddenPage } from "../orders/read-states";
 import { GridsTab } from "../pricing/grids-tab";
 import { PromoCodesTab } from "../pricing/promo-codes-tab";
+import { QuotesTab } from "../quotes/quotes-tab";
 import { SurchargesTab } from "../pricing/surcharges-tab";
 import { ContractsTab } from "./contracts-tab";
 import { useRole } from "./shared";
 
-const TABS = ["grilles", "contrats", "majorations", "promos"] as const;
+const TABS = ["grilles", "contrats", "devis", "majorations", "promos"] as const;
 
-/** A25 "Contrats et tarifs" (DR14 to DR17): grids, contracts, surcharges and promo codes. The simulator (L2) is not built. */
+/** A25 "Contrats et tarifs" (DR14 to DR17): grids, contracts, merchant quotes (GES-10), surcharges and promo codes. The simulator (L2) is not built. */
 export function ContractsScreen() {
   const role = useRole();
   const [forbidden, setForbidden] = useState(false);
@@ -73,6 +74,11 @@ function Pricing({
                 onChanged={() => setContractsVersion((n) => n + 1)}
               />
             ),
+          },
+          {
+            value: "devis",
+            label: p("tabs.quotes"),
+            content: <QuotesTab onForbidden={onForbidden} />,
           },
           {
             value: "majorations",

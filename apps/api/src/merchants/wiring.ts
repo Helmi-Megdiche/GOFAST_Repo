@@ -53,6 +53,9 @@ import { PartnerOrdersService } from "./partner/partner-orders.service.ts";
 import { PartnerWebhooksController, WebhooksController } from "./webhooks/webhooks.controller.ts";
 import { WebhooksRepo } from "./webhooks/webhooks.repo.ts";
 import { WebhooksService } from "./webhooks/webhooks.service.ts";
+import { MerchantQuotesController } from "./quotes/quotes.controller.ts";
+import { MerchantQuotesRepo } from "./quotes/quotes.repo.ts";
+import { MerchantQuotesService } from "./quotes/quotes.service.ts";
 import { TeamController } from "./team.controller.ts";
 import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
@@ -62,7 +65,7 @@ import { CompanyMoneyRepo } from "./company-money.ts";
  * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
  * (MER4, FIN-08), the order import (MER5, PRO-02), the team and the pickup points (MER6, PRO-01, PRO-03), the
  * companies and the COD balance as staff read them (MER9, BO-10, FIN-08), the parcel labels (MER8, PRO-06),
- * the price grids (ADM2, GES-01), the promo codes (CMD-10),
+ * the price grids (ADM2, GES-01), the promo codes (CMD-10), the merchant quotes (GES-10),
  * the merchant home (MER7, P01).
  */
 export function merchantsOptions(deps: {
@@ -128,6 +131,7 @@ export function merchantsOptions(deps: {
       ContractsController,
       PriceListsController,
       PromoCodesController,
+      MerchantQuotesController,
       SettingsController,
       TeamController,
       CreditController,
@@ -167,6 +171,13 @@ export function merchantsOptions(deps: {
       {
         provide: PriceListsService,
         useValue: new PriceListsService({ port: new PriceListsRepo(deps.db), now: deps.now }),
+      },
+      {
+        provide: MerchantQuotesService,
+        useValue: new MerchantQuotesService({
+          port: new MerchantQuotesRepo(deps.db),
+          now: deps.now,
+        }),
       },
       {
         provide: PromoCodesService,

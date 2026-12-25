@@ -1261,6 +1261,13 @@
    "prs": [607]
   },
   {
+   "id": "YB3",
+   "group": "borest",
+   "title": "Merchant quotes: from the website's request to a draft contract and its price grid, approved by Direction, with a PDF",
+   "state": "done",
+   "prs": [620]
+  },
+  {
    "id": "XB4",
    "group": "borest",
    "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",

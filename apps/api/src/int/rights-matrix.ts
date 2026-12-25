@@ -264,6 +264,10 @@ export const ROWS: Row[] = [
       read("listSurcharges"),
       // CMD-10 (XA2): the promo codes follow the price grids.
       read("listPromoCodes"),
+      // GES-10 (YB3): the merchant quotes hold commercial prices.
+      read("listMerchantQuotes"),
+      read("getMerchantQuote"),
+      read("getMerchantQuotePdf"),
     ],
   },
   {
@@ -274,6 +278,9 @@ export const ROWS: Row[] = [
       write("createPriceList"),
       write("updateSurcharge"),
       write("createPromoCode"),
+      write("createMerchantQuote"),
+      write("closeMerchantQuote"),
+      write("contractMerchantQuote"),
     ],
   },
   {
@@ -284,7 +291,11 @@ export const ROWS: Row[] = [
   {
     id: "DR17",
     letters: { Dir: "D" },
-    operations: [write("approvePriceList", ["D"]), write("approvePromoCode", ["D"])],
+    operations: [
+      write("approvePriceList", ["D"]),
+      write("approvePromoCode", ["D"]),
+      write("approveMerchantQuote", ["D"]),
+    ],
   },
   {
     id: "DR18",
