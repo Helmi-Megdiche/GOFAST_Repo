@@ -220,7 +220,7 @@ jobs:
   # One HTML report from the three blobs, named as before.
   e2e-report:
     name: E2E report
-    needs: [e2e-shard, e2e-prior]
+    needs: [e2e-shard]
     if: ${{ !cancelled() && needs.e2e-shard.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -263,21 +263,6 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 14
-
-      # Read by `e2e-prior` on the push to main after the merge.
-      - name: Record the tree that passed e2e
-        if: ${{ github.event_name == 'pull_request' && needs.e2e-shard.result == 'success' }}
-        env:
-          TREE: ${{ needs.e2e-prior.outputs.tree }}
-        run: mkdir -p e2e-tree && echo "$TREE" > e2e-tree/tree
-
-      - name: Upload the tree that passed e2e
-        if: ${{ github.event_name == 'pull_request' && needs.e2e-shard.result == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-tree
-          path: e2e-tree
-          retention-days: 7
 
   # Api-mode e2e (#20): the same app built with NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account, every /v1 call faked
   # in the spec. Own config, port and build folder, in three shards (CI5): one job took 10 to 15 min for a 15 min limit.
@@ -521,6 +506,7 @@ jobs:
           persist-credentials: false
 
       - name: Summarise the e2e jobs
+        id: verdict
         env:
           CODE: ${{ needs.changes.outputs.code }}
           WEB: ${{ needs.changes.outputs.web }}
@@ -531,6 +517,22 @@ jobs:
           CLIENT: ${{ needs.e2e-client.result }}
           PRIOR: ${{ needs.e2e-prior.outputs.passed }}
         run: bash .github/scripts/e2e-verdict.sh
+
+      # Read by `e2e-prior` on the push to main after the merge. Only here, after all five e2e jobs passed: recorded by one of them, a
+      # red back-office or driver e2e would let main skip it and go green (#179).
+      - name: Record the tree that passed e2e
+        if: ${{ github.event_name == 'pull_request' && steps.verdict.outputs.record == 'true' }}
+        env:
+          TREE: ${{ needs.e2e-prior.outputs.tree }}
+        run: mkdir -p e2e-tree && echo "$TREE" > e2e-tree/tree
+
+      - name: Upload the tree that passed e2e
+        if: ${{ github.event_name == 'pull_request' && steps.verdict.outputs.record == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-tree
+          path: e2e-tree
+          retention-days: 7
 
   # Integration tests of the API: Docker is on the runner (Testcontainers, Schemathesis). #7, #21.
   # Three shards (CI6): one job took 12 to 19 min for a 20 min limit. Vitest shares the files out; the check below sums the shards up.
@@ -796,6 +798,7 @@ jobs:
           infra/servers/deploy.sh infra/servers/setup.sh infra/servers/test/deploy.test.sh infra/servers/test/setup-deploy.test.sh
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
+          .github/scripts/deploy-settings.sh .github/scripts/deploy-settings.test.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
           infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
           infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
@@ -805,11 +808,12 @@ jobs:
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
       # The Chromium install of the e2e jobs (.github/actions/chromium, CI4) is tested the same way.
-      - name: CI change filters, e2e verdict and Chromium install tests (with twins)
+      - name: CI change filters, e2e verdict, Chromium install and deploy settings tests (with twins)
         run: |
           bash .github/scripts/changes.test.sh
           bash .github/scripts/e2e-verdict.test.sh
           bash .github/scripts/install-chromium.test.sh
+          bash .github/scripts/deploy-settings.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
           bash infra/proof/test/staging-only.test.sh

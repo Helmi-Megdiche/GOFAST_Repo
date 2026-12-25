@@ -43,8 +43,10 @@ case "$1" in
   compose) if [[ " $* " == *" up "* ]]; then echo "up API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE" >> "$CALLS"; echo "$API_IMAGE $WEB_IMAGE $CADDY_IMAGE" > "$FAKE_LAST_UP"; fi ;;
   # The revision label of an image: the commit its digest was built from (FAKE_REVMAP: "<digest> <sha>" lines).
   # FAKE_MISLABEL="<digest>=<value>" overrides it; an empty value is an image with no label at all.
+  # FAKE_SITE: the address label of the web image ("none" = no label).
   image) ref="${!#}"; dg="${ref#*@}"
-    if [ -n "${FAKE_MISLABEL:-}" ] && [ "${FAKE_MISLABEL%%=*}" = "$dg" ]; then printf '%s\n' "${FAKE_MISLABEL#*=}"
+    if [[ "$*" == *tn.gofast.site-url* ]]; then [ "${FAKE_SITE:-}" = none ] && echo || printf '%s\n' "${FAKE_SITE:-https://www.example.invalid}"
+    elif [ -n "${FAKE_MISLABEL:-}" ] && [ "${FAKE_MISLABEL%%=*}" = "$dg" ]; then printf '%s\n' "${FAKE_MISLABEL#*=}"
     else awk -v d="$dg" '$1 == d { print $2 }' "$FAKE_REVMAP"; fi ;;
 esac
 exit 0
@@ -202,6 +204,15 @@ suite() { # script
   new_env; set_state current "$RB"; set_state previous "$RA"; EXTRA="FAKE_MISLABEL=$AD=$B" run_deploy "$s" rollback
   check "rollback checks the labels too: a previous record whose api image is another commit is refused" bash -c '[ "$1" = 1 ] && ! grep -q "^up " "$2" && [ "$(cat "$3/current")" = "$4" ]' _ "$RC" "$CALLS" "$ROOT/state" "$RB"
 
+  # 7c. The website image must carry the address deploy.yml labels it with when its settings are good (#438): no label = mock data or no address.
+  for c in none '<no-value>' http://www.example.invalid https://; do
+    new_env; set_state current "$RA"; EXTRA="FAKE_SITE=$c" run_deploy "$s" "deploy $B $BD $BW $BC"
+    check "a web image with the address '$c' is refused, no compose up, no checkout, state unchanged" bash -c '[ "$1" = 1 ] && ! grep -q "^up " "$2" && ! grep -q "checkout" "$2" && [ "$(cat "$3/current")" = "$4" ] && [[ "$5" == *"built without its settings"* ]]' _ "$RC" "$CALLS" "$ROOT/state" "$RA" "$OUT"
+    check "the refusal for '$c' prints no domain" no_secret_leak
+  done
+  new_env; set_state current "$RB"; set_state previous "$RA"; EXTRA="FAKE_SITE=none" run_deploy "$s" rollback
+  check "rollback checks the address label too: refused, state unchanged" bash -c '[ "$1" = 1 ] && ! grep -q "^up " "$2" && [ "$(cat "$3/current")" = "$4" ]' _ "$RC" "$CALLS" "$ROOT/state" "$RB"
+
   # 8. Not configured: refuse before docker.
   new_env; printf 'GHCR_USER=user-x\n' > "$ROOT/deploy.env"; run_deploy "$s" "deploy $A $AD $AW $AC"
   check "deploy.env without GHCR_OWNER: exit non-zero, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2"' _ "$RC" "$CALLS"
@@ -254,6 +265,7 @@ declare -a TWINS=(
   'labelapi|:'
   'labelweb|:'
   'labelcaddy|:'
+  'siteurl|:'
   'tokenargv|docker login ghcr.io -u "$GHCR_USER" -p "$(cat "$SEC/ghcr-token")" > /dev/null'
   'nolock|:'
   'owner|:'

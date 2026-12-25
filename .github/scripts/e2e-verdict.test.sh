@@ -21,8 +21,29 @@ verdict() {
   return 0
 }
 
+# recorded <script> <name> <true|false> SHARDS API BACKOFFICE DRIVER CLIENT: may ci.yml keep this tree as "passed e2e" (#179)?
+recorded() {
+  local s="$1" name="$2" want="$3" got; shift 3
+  : > "$TMP/output"
+  CODE=true WEB=true PRIOR=false SHARDS=$1 API=$2 BACKOFFICE=$3 DRIVER=$4 CLIENT=$5 GITHUB_OUTPUT="$TMP/output" bash "$s" > /dev/null 2>&1
+  got=$(sed -n 's/^record=//p' "$TMP/output")
+  if [ "$got" = "$want" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   $name"
+  else fail=$((fail + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  FAIL $name: want record=$want got '$got'"; fi
+  return 0
+}
+
 suite() {
   local s="$1"; pass=0; fail=0
+  # #179: the tree is kept only when every e2e job passed. One left out would let main go green without it.
+  recorded "$s" "record: all five passed" true success success success success success
+  local i j bad
+  for bad in failure cancelled skipped ""; do
+    for i in 1 2 3 4 5; do
+      local -a r=(success success success success success); r[i - 1]="$bad"
+      j=$(cut -d' ' -f"$i" <<< "shards api-mode back-office driver client")
+      recorded "$s" "record: no, the $j e2e is '${bad:-empty}'" false "${r[@]}"
+    done
+  done
   #       name                                                  want   CODE  WEB   SHARDS     API        PRIOR
   verdict "$s" "web change, all passed"                         green  true  true  success    success    false
   verdict "$s" "docs only: both skipped"                        green  false false skipped    skipped    false
@@ -128,6 +149,20 @@ twin clskip-never-ok         '/# MUT-clskip$/d'
 twin prior-no-cl-excuse      '/# MUT-priorcl$/d'
 twin client-not-in-verdict   's/ \&\& \[ "\$client_ok" = true \]; then/; then/'
 twin driver-not-in-verdict   's/ \&\& \[ "\$driver_ok" = true \] \&\&/ \&\&/'
+for v in SHARDS API BACKOFFICE DRIVER CLIENT; do
+  twin "record-without-$v" "/# MUT-recordlist\$/s/ \"\\\$$v\"//"
+done
+twin record-always           '/# MUT-recordall$/d'
+twin record-skipped-is-fine  '/# MUT-recordall$/s/ || record=false/ || [ "$result" = skipped ] || record=false/'
 
-if [ "$twins_bad" != 0 ]; then echo "FAIL: $twins_bad twin(s) did not fail"; exit 1; fi
+# ci.yml: the recording step hangs on that answer, in the job that waits for the five e2e jobs, and nowhere else (#179).
+flow="$HERE/../workflows/ci.yml"; job=$(sed -n '/^  e2e:$/,/^  api-int:$/p' "$flow")
+for part in 'needs: [changes, e2e-shard, e2e-api, e2e-backoffice, e2e-driver, e2e-client, e2e-prior]' 'id: verdict' \
+  "if: \${{ github.event_name == 'pull_request' && steps.verdict.outputs.record == 'true' }}" 'name: e2e-tree'; do
+  if grep -qF -- "$part" <<< "$job"; then echo "  ok   ci.yml, job e2e: $part"
+  else echo "  FAIL ci.yml, job e2e lacks: $part"; twins_bad=$((twins_bad + 1)); fi
+done
+[ "$(grep -c 'name: e2e-tree$' "$flow")" = 1 ] || { echo "  FAIL e2e-tree is uploaded in more than one place"; twins_bad=$((twins_bad + 1)); }
+
+if [ "$twins_bad" != 0 ]; then echo "FAIL: $twins_bad twin(s) did not fail, or ci.yml is not wired"; exit 1; fi
 echo "all good: $real_pass cases, $n twins failed as required"
