@@ -8829,7 +8829,8 @@
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
       "goOn": "Go on duty",
       "goOff": "Go off duty",
-      "activeMission": "You cannot go off duty during a mission in progress. Finish it first."
+      "activeMission": "You cannot go off duty during a mission in progress. Finish it first.",
+      "dutyOffline": "No network. Try again when it is back."
     },
     "profile": {
       "signOut": "Sign out"
@@ -9221,7 +9222,8 @@
         "pickupFailure": "The failed pickup was not recorded. Report it to operations.",
         "photoRefused": "The photo of the failed pickup was refused: the report was not recorded. Report it to operations.",
         "photoLost": "The photo of the failed pickup is no longer on the phone: the report was not recorded. Report it to operations."
-      }
+      },
+      "noData": "No network. Your missions will show as soon as it is back."
     },
     "cash": {
       "title": "My cash",
