@@ -16,6 +16,7 @@ import {
 type ListParams = {
   invoice_id?: string;
   customer_id?: string;
+  customer_record_id?: string;
   status?: PaymentStatusOut;
   method?: PaymentMethodOut;
   from?: string;
@@ -47,6 +48,7 @@ export class PaymentsController {
     return this.payments.list(req.actor!, {
       invoiceId: query.invoice_id,
       customerId: query.customer_id,
+      customerRecordId: query.customer_record_id,
       status: query.status,
       method: query.method,
       from: query.from,

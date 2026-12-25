@@ -98,7 +98,7 @@ export class PaymentsRepo implements PaymentsPort {
         const r = await tx.execute(
           sql`select gestion.list_payments(${q.invoiceId ?? null}::uuid, ${q.customerId ?? null}::uuid, ${q.status ?? null}, ${q.method ?? null},
                                            ${q.from ?? null}::date, ${q.to ?? null}::date, ${afterAt}::timestamptz, ${afterId}::uuid,
-                                           ${q.limit + 1}::integer) as r`,
+                                           ${q.limit + 1}::integer, ${q.customerRecordId ?? null}::uuid) as r`,
         );
         const found = (r.rows[0] as { r: Json[] }).r;
         const page = found.slice(0, q.limit);

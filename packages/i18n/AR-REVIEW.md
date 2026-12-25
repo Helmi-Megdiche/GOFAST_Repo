@@ -1808,6 +1808,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.addresses` | العناوين | Adresses | [ ] |
 | `backoffice.client.back` | العملاء | Clients | [ ] |
 | `backoffice.client.call` | اتصال | Appeler | [ ] |
+| `backoffice.client.claims.openedOn` | فُتحت في | Ouverte le | [ ] |
 | `backoffice.client.closed` | مغلق | Fermé | [ ] |
 | `backoffice.client.closedTile` | الحساب مغلق | Compte fermé | [ ] |
 | `backoffice.client.cod` | مبالغ الدفع عند الاستلام المستحقة | COD à reverser | [ ] |
@@ -1829,6 +1830,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.formerMembers.text` | تم حذفهم من الشركة ولم يعد بإمكانهم تسجيل الدخول. أغلق الحساب عندما يطلب الشخص ذلك. | Retirés de l'entreprise, ils ne peuvent plus se connecter. Fermez le compte quand la personne le demande. | [ ] |
 | `backoffice.client.formerMembers.title` | الأعضاء السابقون | Anciens membres | [ ] |
 | `backoffice.client.individual` | فرد | Particulier | [ ] |
+| `backoffice.client.invoices.empty` | لا توجد فواتير. | Aucune facture. | [ ] |
 | `backoffice.client.limit` | السقف <amount></amount> | Plafond <amount></amount> | [ ] |
 | `backoffice.client.limitReached` | الدفع على الحساب موقوف: تم بلوغ السقف | Paiement en compte suspendu : plafond atteint | [ ] |
 | `backoffice.client.loading` | جارٍ تحميل العميل… | Chargement du client… | [ ] |
@@ -1850,6 +1852,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.orders30` | طلبات 30 يوما | Commandes 30 j | [ ] |
 | `backoffice.client.outstanding` | المستحقات | Encours | [ ] |
 | `backoffice.client.overdue` | الدفع على الحساب موقوف: فاتورة متأخرة | Paiement en compte suspendu : facture en retard | [ ] |
+| `backoffice.client.payments.all` | كل التسويات | Tous les règlements | [ ] |
+| `backoffice.client.payments.caption` | مدفوعات العميل | Règlements du client | [ ] |
+| `backoffice.client.payments.empty` | لا توجد مدفوعات. | Aucun règlement. | [ ] |
+| `backoffice.client.payments.invoice` | الفاتورة | Facture | [ ] |
 | `backoffice.client.payouts` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
 | `backoffice.client.pickup` | نقطة استلام | Point d'enlèvement | [ ] |
 | `backoffice.client.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -1876,6 +1882,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.tabs.adressesUsers` | العناوين والمستخدمون | Adresses et utilisateurs | [ ] |
 | `backoffice.client.tabs.commandes` | الطلبات | Commandes | [ ] |
 | `backoffice.client.tabs.conditions` | الشروط | Conditions | [ ] |
+| `backoffice.client.tabs.factures` | الفواتير والتسويات | Factures et règlements | [ ] |
+| `backoffice.client.tabs.reclamations` | الشكاوى | Réclamations | [ ] |
+| `backoffice.client.tabs.reclamationsCounted` | الشكاوى (<n>{count}</n>) | Réclamations (<n>{count}</n>) | [ ] |
 | `backoffice.client.tabs.reversements` | التحويلات | Reversements | [ ] |
 | `backoffice.client.tabsLabel` | أقسام الملف | Rubriques de la fiche | [ ] |
 | `backoffice.client.taxNumber` | المعرّف الجبائي <n></n> | MF <n></n> | [ ] |

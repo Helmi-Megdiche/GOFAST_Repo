@@ -4613,7 +4613,10 @@
         "conditions": "Conditions",
         "reversements": "Reversements",
         "adresses": "Adresses",
-        "adressesUsers": "Adresses et utilisateurs"
+        "adressesUsers": "Adresses et utilisateurs",
+        "factures": "Factures et règlements",
+        "reclamations": "Réclamations",
+        "reclamationsCounted": "Réclamations (<n>{count}</n>)"
       },
       "orders": {
         "caption": "Commandes du client",
@@ -4663,6 +4666,18 @@
         "sending": "Envoi…",
         "done": "Compte fermé.",
         "alreadyClosed": "Ce compte est déjà fermé. La fiche a été actualisée."
+      },
+      "invoices": {
+        "empty": "Aucune facture."
+      },
+      "payments": {
+        "caption": "Règlements du client",
+        "invoice": "Facture",
+        "empty": "Aucun règlement.",
+        "all": "Tous les règlements"
+      },
+      "claims": {
+        "openedOn": "Ouverte le"
       }
     },
     "payouts": {

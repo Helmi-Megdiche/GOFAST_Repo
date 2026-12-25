@@ -6,6 +6,7 @@ import {
   contactNameOf,
   createBodyOf,
   customerBadge,
+  customerAddressToSearch,
   customerFiltersToSearch,
   customerQuery,
   customerRefusalOf,
@@ -13,6 +14,7 @@ import {
   customerType,
   editFormOf,
   fetchCustomerRecords,
+  parseCustomerAddress,
   parseCustomerFilters,
   parseCustomerTab,
   patchOfRecord,
@@ -121,27 +123,75 @@ describe("DR12 rows of A10", () => {
   });
 });
 
-describe("DR03 DR12 DR14 DR30 tabs of A11", () => {
-  it("gives each role the tabs it may read", () => {
+describe("BO-10 DR03 DR12 DR14 DR21 DR25 DR30 tabs of A11", () => {
+  it("gives each role the tabs it may read, in the order of the mockup", () => {
     expect(customerTabs("operations", "merchant")).toEqual([
       "commandes",
+      "factures",
+      "reclamations",
+      "adresses",
       "conditions",
       "reversements",
+    ]);
+    expect(customerTabs("admin", "individual")).toEqual([
+      "commandes",
+      "factures",
+      "reclamations",
       "adresses",
     ]);
-    expect(customerTabs("admin", "individual")).toEqual(["commandes", "adresses"]);
-    expect(customerTabs("agent", "merchant")).toEqual(["commandes", "adresses"]);
+    expect(customerTabs("customer_service", "individual")).toEqual([
+      "commandes",
+      "factures",
+      "reclamations",
+      "adresses",
+    ]);
+    // No DR25: an agent sees no invoice.
+    expect(customerTabs("agent", "merchant")).toEqual(["commandes", "reclamations", "adresses"]);
     expect(customerTabs("management", "merchant")).toEqual([
+      "factures",
+      "reclamations",
+      "adresses",
       "conditions",
       "reversements",
+    ]);
+    expect(customerTabs("accountant", "individual")).toEqual([
+      "factures",
+      "reclamations",
       "adresses",
     ]);
-    expect(customerTabs("accountant", "individual")).toEqual(["adresses"]);
   });
   it("opens the asked tab, else the first one", () => {
     expect(parseCustomerTab("conditions", "operations", "merchant")).toBe("conditions");
     expect(parseCustomerTab("conditions", "agent", "merchant")).toBe("commandes");
-    expect(parseCustomerTab(null, "accountant", "merchant")).toBe("conditions");
+    expect(parseCustomerTab("factures", "agent", "merchant")).toBe("commandes");
+    expect(parseCustomerTab(null, "accountant", "merchant")).toBe("factures");
+  });
+  const address = (search: string, role: "operations" | "agent" = "operations") =>
+    parseCustomerAddress(new URLSearchParams(search), role, "merchant");
+  it("reads the tab and the claims view from the address", () => {
+    expect(address("")).toEqual({ tab: "commandes", view: "open" });
+    expect(address("onglet=reclamations")).toEqual({ tab: "reclamations", view: "open" });
+    expect(address("onglet=reclamations&vue=archived")).toEqual({
+      tab: "reclamations",
+      view: "archived",
+    });
+    // Only the views of this tab, and only on it.
+    expect(address("onglet=reclamations&vue=mine").view).toBe("open");
+    expect(address("onglet=factures&vue=resolved")).toEqual({ tab: "factures", view: "open" });
+    expect(address("onglet=factures&vue=resolved", "agent")).toEqual({
+      tab: "commandes",
+      view: "open",
+    });
+  });
+  it("writes the tab, and the view only when it is not the default of the claims", () => {
+    expect(customerAddressToSearch({ tab: "factures", view: "open" })).toBe("onglet=factures");
+    expect(customerAddressToSearch({ tab: "reclamations", view: "open" })).toBe(
+      "onglet=reclamations",
+    );
+    expect(customerAddressToSearch({ tab: "reclamations", view: "resolved" })).toBe(
+      "onglet=reclamations&vue=resolved",
+    );
+    expect(customerAddressToSearch({ tab: "adresses", view: "resolved" })).toBe("onglet=adresses");
   });
   it("DR13: Agent, Opérations and Admin edit", () => {
     expect(
