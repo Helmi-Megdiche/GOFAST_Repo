@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiAuth } from "./auth";
+import { createApiClient } from "./client";
 import { DEVICE_ID_KEY } from "../device-id";
 import { createServerClock } from "../../server-clock";
 
@@ -492,5 +493,161 @@ describe("GH-143: an answer after the driver who asked has left", () => {
     ["401", () => json(401, errorBody("AUTH_REQUIRED"))],
   ])("LIV-01 iPhone (cookie): a late %s leaves the next driver signed in", async (_, answer) => {
     expect(await late("cookie", answer)).toMatchObject({ firstName: "Next" });
+  });
+});
+
+describe("#575 a sign-in makes the session reads asked before it void", () => {
+  const other = { ...me, driver_id: "33333333-3333-4333-8333-333333333333", first_name: "Next" };
+  const refused = () => json(401, errorBody("AUTH_REQUIRED"));
+
+  /** A server whose first session read waits for `release`; later reads answer `after`. */
+  function server(post: () => Promise<Response> = async () => json(201, signedIn)) {
+    let release!: (answer: Response) => void;
+    const first = new Promise<Response>((done) => (release = done));
+    let reads = 0;
+    const { auth, fetchImpl } = setup(async (request) => {
+      if (request.method === "POST") return post();
+      reads += 1;
+      return reads === 1 ? first : json(200, me);
+    });
+    const ask = async () => {
+      const asked = auth.restore();
+      await vi.waitFor(() => expect(reads).toBe(1));
+      return { asked };
+    };
+    return { auth, fetchImpl, ask, release };
+  }
+
+  it.each([
+    ["401 while nobody was signed in", refused],
+    ["200 for another driver", () => json(200, other)],
+  ])("#575 LIV-01 a late %s leaves the driver signed in since", async (_, answer) => {
+    const s = server();
+    const { asked } = await s.ask();
+    await s.auth.signIn(PIN);
+    s.release(answer());
+    await asked;
+    expect(s.auth.currentSession()?.firstName).toBe("Sami");
+  });
+
+  it("#575 LIV-01 the same driver signing in again: an older read's late 401 changes nothing", async () => {
+    const s = server();
+    await s.auth.signIn(PIN);
+    const { asked } = await s.ask();
+    await s.auth.signIn(PIN);
+    s.release(refused());
+    await asked;
+    expect(s.auth.currentSession()?.driverId).toBe(DRIVER);
+  });
+
+  it("#575 RV-35 after a lost sign-in answer whose read finds the session, an older read's late 401 does not end it", async () => {
+    const s = server(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const { asked } = await s.ask();
+    expect(await s.auth.signIn(PIN)).toMatchObject({ ok: true });
+    s.release(refused());
+    await asked;
+    expect(s.auth.currentSession()?.driverId).toBe(DRIVER);
+  });
+
+  it("#575 a read that finds the session does not void a sign-in in flight", async () => {
+    let answer!: (response: Response) => void;
+    const posted = new Promise<Response>((done) => (answer = done));
+    const { auth, fetchImpl } = setup(async (request) =>
+      request.method === "POST" ? posted : json(200, me),
+    );
+    const signing = auth.signIn(PIN);
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    await auth.restore();
+    answer(json(201, signedIn));
+    expect(await signing).toMatchObject({ ok: true });
+  });
+
+  it("#575 another adapter's 401 asked before the sign-in does not even ask the server", async () => {
+    const s = server();
+    let release!: (answer: Response) => void;
+    const answered = new Promise<Response>((done) => (release = done));
+    const send = vi.fn(async () => answered);
+    const onUnauthorized = vi.fn(() => void s.auth.restore());
+    const client = createApiClient({ fetch: send, baseUrl: "http://d.test", onUnauthorized });
+    const call = client.GET("/v1/driver/session").catch(() => {});
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    await s.auth.signIn(PIN);
+    release(refused());
+    await call;
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(s.auth.currentSession()?.driverId).toBe(DRIVER);
+  });
+});
+
+describe("#575 signOut when the session is over before its answer", () => {
+  /** A signed-in adapter whose DELETE waits for `release`; `restore` then answers `read`. */
+  async function held(read: () => Response = () => json(401, errorBody("AUTH_REQUIRED"))) {
+    let release!: (answer: Response) => void;
+    const answer = new Promise<Response>((done) => (release = done));
+    let deletes = 0;
+    const { auth } = setup(async (request) => {
+      if (request.method === "POST") return json(201, signedIn);
+      if (request.method === "DELETE") {
+        deletes += 1;
+        return answer;
+      }
+      return read();
+    });
+    await auth.signIn(PIN);
+    const out = auth.signOut();
+    await vi.waitFor(() => expect(deletes).toBe(1));
+    return { auth, out, release };
+  }
+  const gone = () => new Response(null, { status: 204 });
+
+  it("#575 another request's 401 ended it before the 204: ok", async () => {
+    const s = await held();
+    await s.auth.restore();
+    expect(s.auth.currentSession()).toBeNull();
+    s.release(gone());
+    expect(await s.out).toEqual({ ok: true });
+  });
+
+  it("#575 the same driver signed in again meanwhile: not ok, the session stays", async () => {
+    const s = await held();
+    await s.auth.signIn(PIN);
+    s.release(gone());
+    expect(await s.out).toEqual({ ok: false });
+    expect(s.auth.currentSession()?.driverId).toBe(DRIVER);
+  });
+
+  it("#575 ended and signed in again meanwhile: not ok, the session stays", async () => {
+    const s = await held();
+    await s.auth.restore();
+    await s.auth.signIn(PIN);
+    s.release(gone());
+    expect(await s.out).toEqual({ ok: false });
+    expect(s.auth.currentSession()?.driverId).toBe(DRIVER);
+  });
+
+  it("#575 confirmed with no session in memory: a read still in flight does not bring it back", async () => {
+    let release!: (answer: Response) => void;
+    const read = new Promise<Response>((done) => (release = done));
+    let reads = 0;
+    const { auth } = setup(async (request) => {
+      if (request.method === "DELETE") return new Response(null, { status: 204 });
+      reads += 1;
+      return read;
+    });
+    const asked = auth.restore();
+    await vi.waitFor(() => expect(reads).toBe(1));
+    expect(await auth.signOut()).toEqual({ ok: true });
+    release(json(200, me));
+    await asked;
+    expect(auth.currentSession()).toBeNull();
+  });
+
+  it("#575 RV-31 cut with no session in memory and nothing ended since: not ok, the cookie may still live", async () => {
+    const { auth } = setup(async () => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await auth.signOut()).toEqual({ ok: false });
   });
 });

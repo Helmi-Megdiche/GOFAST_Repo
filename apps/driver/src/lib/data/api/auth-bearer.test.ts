@@ -309,3 +309,22 @@ describe("LIV-01 A1b secrets", () => {
     expect(indexed?.mock.calls ?? []).toEqual([]);
   });
 });
+
+describe("#575 bearer signOut when the session is over before its answer", () => {
+  it("#575 a 401 read ended it before the 204: ok, and the token is gone", async () => {
+    const answer = deferred<Answer>();
+    let ended = false;
+    const p = phone((route) => {
+      if (route === "DELETE /v1/sessions") return answer.promise;
+      return ended ? { status: 401 } : { status: 200, data: me };
+    }, held());
+    await p.auth.restore();
+    const out = p.auth.signOut();
+    await vi.waitFor(() => expect(p.calls()).toHaveLength(2));
+    ended = true;
+    await p.auth.restore();
+    answer.resolve({ status: 204 });
+    expect(await out).toEqual({ ok: true });
+    expect(p.tokens.current()).toBeNull();
+  });
+});
