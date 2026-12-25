@@ -152,7 +152,7 @@ export type RecipientPosition = {
 /**
  * R402, contract `OfflineCheck`: what the phone gets to check the recipient's code without a network. Only on the parcels of an
  * `accepted` or `arrived` delivery mission of this driver, null when no attempt is left (R401). Never in the web storage and never
- * logged; the Android app's Keystore copy of the missions under way holds it (#612). Wiped at a verified proof, `deliveryFailed`, the end of the mission, sign-out and `validUntil`.
+ * logged; the Android app's Keystore copy of the missions under way holds it (#612). In memory it is wiped at a verified proof, `deliveryFailed`, the end of the mission, sign-out and `validUntil`.
  */
 export type OfflineCheck = {
   alg: "pbkdf2-sha256-t8";
