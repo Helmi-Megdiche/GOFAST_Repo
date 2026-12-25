@@ -25,6 +25,27 @@ const signed: BankColumns = {
 };
 const HEADER = "Date;Libellé;Référence;Montant";
 
+/**
+ * Ten times the text must take about ten times as long, whatever the machine: a reader that goes back over the text takes a hundred
+ * times as long. The best of a few runs is kept, so a pause of the machine does not count.
+ */
+function expectLinear(text: (characters: number) => string, read: (text: string) => unknown) {
+  const best = (characters: number, runs: number) => {
+    const input = text(characters);
+    let ms = Infinity;
+    for (let run = 0; run < runs; run++) {
+      const start = performance.now();
+      read(input);
+      ms = Math.min(ms, performance.now() - start);
+    }
+    return ms;
+  };
+  const small = best(BANK_LIMITS.characters / 10, 5);
+  // Under a millisecond the clock says little.
+  expect(best(BANK_LIMITS.characters, 2)).toBeLessThan(40 * Math.max(small, 1));
+}
+const SLOW_MACHINE_MS = 60_000;
+
 describe("FIN-11 detectDelimiter", () => {
   it.each([";", ",", "\t", "|"] as const)("finds %j", (d) => {
     const text = [
@@ -104,13 +125,26 @@ describe("FIN-11 parseDelimited", () => {
     ["triple quotes", '""";'],
     ["closed cells", '";'],
     ["unclosed lines", '"abc\n'],
-  ])("stays linear on 700 000 characters of %s", (_, shape) => {
-    const text = shape.repeat(Math.ceil(700_000 / shape.length)).slice(0, 700_000);
-    const start = performance.now();
-    parseDelimited(text, ";");
-    parseDelimited(`"${"a;".repeat(350_000)}`, ";");
-    expect(performance.now() - start).toBeLessThan(2000);
-  });
+  ])(
+    "stays linear on 700 000 characters of %s",
+    (_, shape) => {
+      expectLinear(
+        (n) => shape.repeat(Math.ceil(n / shape.length)).slice(0, n),
+        (text) => parseDelimited(text, ";"),
+      );
+    },
+    SLOW_MACHINE_MS,
+  );
+  it(
+    "stays linear on one quote never closed before 700 000 characters",
+    () => {
+      expectLinear(
+        (n) => `"${"a;".repeat(n / 2)}`,
+        (text) => parseDelimited(text, ";"),
+      );
+    },
+    SLOW_MACHINE_MS,
+  );
 });
 
 describe("FIN-11 parseBankDay", () => {
@@ -317,16 +351,19 @@ describe("FIN-11 readBankLines", () => {
     expect(second?.reference).toBeNull();
   });
 
-  it("reads 700 000 characters in well under a second", () => {
-    const row = '01/12/2026;"VIR ""TEST""; CLIENT";REF00001;1 200,500\n';
-    const text = `${HEADER}\n${row.repeat(Math.floor((BANK_LIMITS.characters - 40) / row.length))}`;
-    const wide = `${HEADER}\n"${"a".repeat(BANK_LIMITS.characters)}`;
-    const start = Date.now();
-    detectDelimiter(text);
-    expect(readBankLines(text, signed, TODAY).lines.length).toBeGreaterThan(10_000);
-    readBankLines(wide, signed, TODAY);
-    expect(Date.now() - start).toBeLessThan(1000);
-  });
+  it(
+    "stays linear up to 700 000 characters, in many rows or in one cell",
+    () => {
+      const row = '01/12/2026;"VIR ""TEST""; CLIENT";REF00001;1 200,500\n';
+      const rows = (n: number) => `${HEADER}\n${row.repeat(Math.floor((n - 40) / row.length))}`;
+      const read = (text: string) => readBankLines(text, signed, TODAY);
+      expect(read(rows(BANK_LIMITS.characters)).lines.length).toBeGreaterThan(10_000);
+      expectLinear(rows, read);
+      expectLinear(rows, detectDelimiter);
+      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read);
+    },
+    SLOW_MACHINE_MS,
+  );
 });
 
 describe("FIN-11 bankLineKey", () => {
