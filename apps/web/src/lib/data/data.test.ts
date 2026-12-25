@@ -122,11 +122,9 @@ describe("getServiceOffers", () => {
 });
 
 describe("getFaq", () => {
-  it("answers only the price question for now", async () => {
+  it("FE-05: every question has its answer", async () => {
     const faq = await getFaq();
-    expect(faq.questions.filter((question) => question.answered).map((q) => q.code)).toEqual([
-      "price",
-    ]);
+    expect(faq.questions.filter((question) => !question.answered)).toEqual([]);
   });
 });
 
