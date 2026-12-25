@@ -32,6 +32,8 @@ suite() { # script
   local d
   for d in auth orders pricing account; do settings "$1" "without $d" unfit "$(tr ',' '\n' <<< "$ALL" | grep -vx "$d" | paste -sd,)" "$URL"; done
   settings "$1" "a name that only contains account" unfit "auth,orders,pricing,accounts" "$URL"
+  settings "$1" "spaces in place of commas" unfit "auth orders pricing account" "$URL"
+  settings "$1" "one domain too many" unfit "$ALL,payments" "$URL"
   for d in "" http://staging.gofast-fake.tn "$URL/" "$URL/fr" "$URL:8443" https://localhost https://10.0.0.1 https://staging.invalid \
     https://fastgo.example https://a.test https://a.localhost "https://staging gofast.tn" "$URL
 x" staging.gofast-fake.tn https://; do
@@ -88,7 +90,8 @@ twin() { # name, sed expression
   if [ "$fail" -gt 0 ]; then echo "  ok   twin $1 fails ($fail cases)"; else echo "  FAIL twin $1 still passes"; bad_twins=$((bad_twins + 1)); fi
 }
 twin domains-unchecked '/# MUT-domains$/d'
-twin domain-substring  '/# MUT-domains$/s/\*" \$domain "\*/*"$domain"*/'
+twin domain-substring  '/# MUT-domains$/s/grep -x --/grep --/;/# MUT-unknown$/d'
+twin unknown-accepted  '/# MUT-unknown$/d'
 twin one-domain-less   's/^REQUIRED="auth orders pricing account"/REQUIRED="auth orders pricing"/'
 twin empty-accepted    's/^if \[ -z "\$url" \]; then .*# MUT-empty$/if [ -z "$url" ]; then :/'
 twin shape-unchecked   's/^elif ! .*# MUT-shape$/elif false; then/'

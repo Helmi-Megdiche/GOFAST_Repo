@@ -11,9 +11,14 @@ set -uo pipefail
 REQUIRED="auth orders pricing account" # the test compares it with domains.ts
 problems=()
 
-names=" $(printf '%s' "${API_DOMAINS-}" | tr ',' ' ') "
+# A comma list, spaces around a name allowed, as domains.ts reads it. An unknown name stops the website's build.
+names=()
+while read -r name; do [ -z "$name" ] || names+=("$name"); done <<< "$(printf '%s' "${API_DOMAINS-}" | tr ',' '\n')"
 for domain in $REQUIRED; do
-  [[ "$names" == *" $domain "* ]] || problems+=("API_DOMAINS does not list '$domain': the website would show made-up data.") # MUT-domains
+  printf '%s\n' "${names[@]}" | grep -x -- "$domain" > /dev/null || problems+=("API_DOMAINS does not list '$domain': the website would show made-up data.") # MUT-domains
+done
+for name in "${names[@]}"; do
+  [[ " $REQUIRED " == *" $name "* && "$name" != *" "* ]] || problems+=("API_DOMAINS lists '$name', which is no data domain of the website.") # MUT-unknown
 done
 
 url="${SITE_URL-}"
