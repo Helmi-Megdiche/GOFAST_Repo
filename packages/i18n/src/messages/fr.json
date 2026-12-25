@@ -683,7 +683,7 @@
       },
       "cancel": {
         "q": "Puis-je annuler ma commande ?",
-        "a": "Oui, tant que le livreur n'a pas pris le colis en charge. Avant son arrivée, l'annulation est gratuite. Après son arrivée, des frais d'annulation s'appliquent selon les CGV. Si une collecte a été impossible de votre fait, des frais de déplacement peuvent aussi s'appliquer selon les CGV. Une fois le colis pris en charge, l'annulation n'est plus possible : ouvrez une réclamation."
+        "a": "Oui, tant que le livreur n'a pas pris le colis en charge. Avant son arrivée, l'annulation est gratuite. Après son arrivée, des frais d'annulation s'appliquent selon les CGV. Si une collecte a été impossible de votre fait, des frais de déplacement peuvent s'appliquer selon les CGV. Une fois le colis pris en charge, l'annulation n'est plus possible : ouvrez une réclamation."
       },
       "absent": {
         "q": "Que se passe-t-il si le destinataire est absent ?",
@@ -700,7 +700,7 @@
       "invoice": {
         "q": "Comment obtenir ma facture ?",
         "a": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois.",
-        "inSpace": "Un particulier trouve ses factures en PDF dans son espace, rubrique Factures."
+        "aWithSpace": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures."
       }
     },
     "noResult": "Aucune question ne correspond à votre recherche.",

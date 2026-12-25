@@ -505,11 +505,12 @@ for (const [locale, messages] of Object.entries({ fr, ar, en })) {
   test(`FE-05 help: every question has its answer in ${locale}`, async ({ page }) => {
     const { questions, topics } = messages.help;
     await page.goto(`/${locale}/aide`);
+    await page.waitForLoadState("networkidle");
     const main = page.locator("main");
     const answers = {
       order: [questions.price.a, questions.cancel.a],
       tracking: [questions.absent.a, questions.deliveryCode.a],
-      payment: [`${questions.invoice.a} ${questions.invoice.inSpace}`],
+      payment: [questions.invoice.aWithSpace],
       claims: [questions.damaged.a.replace("{hours}", "48")],
     };
     for (const [topic, texts] of Object.entries(answers)) {

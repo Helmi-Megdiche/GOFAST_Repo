@@ -683,7 +683,7 @@
       },
       "cancel": {
         "q": "Can I cancel my order?",
-        "a": "Yes, as long as the driver has not picked up the parcel. Before the driver arrives, cancelling is free. After the driver arrives, a cancellation fee applies under the terms of sale. If a pickup was impossible because of you, a travel fee may also apply under the terms of sale. Once the parcel has been picked up, you can no longer cancel: open a claim."
+        "a": "Yes, as long as the driver has not picked up the parcel. Before the driver arrives, cancelling is free. After the driver arrives, a cancellation fee applies under the terms of sale. If a pickup was impossible because of you, a travel fee may apply under the terms of sale. Once the parcel has been picked up, you can no longer cancel: open a claim."
       },
       "absent": {
         "q": "What happens if the recipient is away?",
@@ -700,7 +700,7 @@
       "invoice": {
         "q": "How do I get my invoice?",
         "a": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month.",
-        "inSpace": "Private customers find their invoices as PDFs in their account, under Invoices."
+        "aWithSpace": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month. Private customers find their invoices as PDFs in their account, under Invoices."
       }
     },
     "noResult": "No question matches your search.",

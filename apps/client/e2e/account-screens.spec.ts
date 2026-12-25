@@ -258,9 +258,7 @@ test("APP-06 FE-05: signed out, help shows the questions and no claim", async ({
   ])
     await expect(main(page)).toContainText(a);
   await expect(main(page)).toContainText(t.help.questions.damaged.a.replace("{hours}", "48"));
-  await expect(main(page)).toContainText(
-    `${t.help.questions.invoice.a} ${t.help.questions.invoice.inSpace}`,
-  );
+  await expect(main(page)).toContainText(t.help.questions.invoice.aWithSpace);
   await expect(main(page)).not.toContainText(t.placeholders.answer);
   await expect(main(page)).not.toContainText(t.clientApp.help.requests);
   await expect(link(page, t.auth.signIn.submit)).toBeVisible();

@@ -38,10 +38,8 @@ export function useFaqText({ invoicesShown }: { invoicesShown: boolean }) {
     questionOf: (code: FaqQuestionCode) => t(`questions.${code}.q`),
     answerOf: (code: FaqQuestionCode, answered: boolean) => {
       if (!answered) return p("answer");
-      const answer = t(`questions.${code}.a`, { hours: CLAIM_REPORT_DELAY_HOURS });
-      return code === "invoice" && invoicesShown
-        ? `${answer} ${t("questions.invoice.inSpace")}`
-        : answer;
+      if (code === "invoice" && invoicesShown) return t("questions.invoice.aWithSpace");
+      return t(`questions.${code}.a`, { hours: CLAIM_REPORT_DELAY_HOURS });
     },
   };
 }

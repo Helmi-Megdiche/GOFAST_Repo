@@ -395,7 +395,8 @@ test("FE-02 FE-03 an offer page shows its cut-off time and the forbidden objects
 
 test("FE-05 help: no word of an invoices page while the website has none", async ({ page }) => {
   await page.goto("/fr/aide");
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: fr.help.topics.payment, exact: true }).click();
   await expect(main(page)).toContainText(fr.help.questions.invoice.a);
-  await expect(main(page)).not.toContainText(fr.help.questions.invoice.inSpace);
+  await expect(main(page)).not.toContainText("rubrique Factures");
 });
