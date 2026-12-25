@@ -9838,7 +9838,7 @@
       "admin": "Administrateur",
       "user": "Utilisateur"
     },
-    "roleHint": "Un administrateur gère l'équipe et les points d'enlèvement. Un utilisateur les consulte et passe des commandes.",
+    "roleHint": "Un administrateur gère l'équipe et les points d'enlèvement, et voit les informations de l'entreprise. Un utilisateur consulte les points et passe des commandes.",
     "pending": "Invitation en attente",
     "noName": "Sans nom",
     "noEmail": "Aucun",
@@ -9873,7 +9873,8 @@
       "text": "<name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise.",
       "confirm": "Oui, retirer",
       "keep": "Non, garder"
-    }
+    },
+    "adminOnly": "L'équipe est réservée à un administrateur de votre entreprise."
   },
   "parcelLabels": {
     "title": "Imprimer les étiquettes",
@@ -10419,7 +10420,8 @@
       "count": "{count, plural, =0 {Aucun point} one {# point} other {# points}}",
       "link": "Voir les points",
       "error": "Impossible de charger les points d'enlèvement."
-    }
+    },
+    "adminOnly": "Les informations de l'entreprise sont réservées à un administrateur de votre entreprise."
   },
   "simulator": {
     "title": "Estimer un prix",

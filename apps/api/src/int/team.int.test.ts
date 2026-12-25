@@ -163,16 +163,18 @@ const accountsCount = async () =>
   Number((await q("select count(*) as n from core.accounts")).rows[0].n);
 
 describe("PRO-01 EX12 the team", () => {
-  it("any member lists the current members, oldest first; no session is 401", async () => {
+  it("H5: an admin lists the current members, oldest first; a user is refused; no session is 401", async () => {
     const { admin, user } = await team();
-    for (const who of [admin, user]) {
-      const r = await call("GET", "/v1/me/team", who.cookie);
-      expect(r.statusCode).toBe(200);
-      expect(r.json().map((m: Json) => [m.account_id, m.role, m.password_set])).toEqual([
-        [admin.id, "admin", true],
-        [user.id, "user", true],
-      ]);
-    }
+    const r = await call("GET", "/v1/me/team", admin.cookie);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().map((m: Json) => [m.account_id, m.role, m.password_set])).toEqual([
+      [admin.id, "admin", true],
+      [user.id, "user", true],
+    ]);
+    const refused = await call("GET", "/v1/me/team", user.cookie);
+    expect(codes(refused).slice(0, 2), refused.body).toEqual([403, "ACCESS_DENIED"]);
+    // The points stay open to every member: they are needed to order.
+    expect((await call("GET", "/v1/me/pickup-points", user.cookie)).statusCode).toBe(200);
     expect((await call("GET", "/v1/me/team")).statusCode).toBe(401);
   });
 

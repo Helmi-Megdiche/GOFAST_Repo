@@ -150,7 +150,10 @@ export function merchantsOptions(deps: {
     providers: [
       {
         provide: CompaniesService,
-        useValue: new CompaniesService({ port: new CompaniesRepo(deps.db) }),
+        useValue: new CompaniesService({
+          port: new CompaniesRepo(deps.db),
+          admins: new CompanyMoneyRepo(deps.db),
+        }),
       },
       {
         provide: CodBalanceService,
@@ -191,6 +194,7 @@ export function merchantsOptions(deps: {
         provide: TeamService,
         useValue: new TeamService({
           port: new TeamRepo(deps.db),
+          admins: new CompanyMoneyRepo(deps.db),
           sessions: new SessionStore(deps.redis),
           // A company id is not personal data, so the key needs no hash (RV-18).
           inviteLimit: (actor, at) => {

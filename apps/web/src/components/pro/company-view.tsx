@@ -8,14 +8,19 @@ import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { merchantPort } from "@/lib/data";
 import type { CompanyContract, CompanyProfile } from "@/lib/data/company";
-import { useSession } from "@/lib/data/use-session";
+import { AdminOnly } from "./admin-only";
 import { LoadError, Loading } from "./load-state";
 
 /**
  * PRO-01: the company account, read only (staff change it, DR13). Four reads, each in its own card:
- * one failing leaves the others.
+ * one failing leaves the others. For the company's admins (H5).
  */
 export function CompanyView() {
+  const t = useTranslations("merchantCompany");
+  return <AdminOnly message={t("adminOnly")}>{() => <Company />}</AdminOnly>;
+}
+
+function Company() {
   const t = useTranslations("merchantCompany");
   const company = useLoader((session) => merchantPort().getCompany(session), "company-profile");
   const contract = useLoader((session) => merchantPort().getContract(session), "company-contract");
@@ -130,8 +135,6 @@ const BADGES = { approved: "success", pending: "warning", none: "neutral" } as c
 
 function Contract({ contract }: { contract: CompanyContract }) {
   const t = useTranslations("merchantCompany.contract");
-  // H5: the statements are the admins'.
-  const admin = useSession()?.role === "admin";
   return (
     <>
       <Badge tone={BADGES[contract.state]} className="self-start">
@@ -156,11 +159,9 @@ function Contract({ contract }: { contract: CompanyContract }) {
       ) : (
         <p className="text-sm text-muted">{t("closed")}</p>
       )}
-      {admin ? (
-        <div className="mt-auto">
-          <More href="/pro/releves">{t("link")}</More>
-        </div>
-      ) : null}
+      <div className="mt-auto">
+        <More href="/pro/releves">{t("link")}</More>
+      </div>
     </>
   );
 }

@@ -2514,7 +2514,7 @@ export interface paths {
         };
         /**
          * The merchant's own company
-         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was opened. Every member reads it, `admin` and `user`. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the route is an addition.
+         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was opened. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the route is an addition.
          */
         get: operations["getMyCompany"];
         put?: never;
@@ -2766,7 +2766,7 @@ export interface paths {
         };
         /**
          * List the people of the merchant's company
-         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not listed. Any member reads it. The cahier names `company_members` and EX12 but no route: the route is an addition.
+         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
          */
         get: operations["listTeamMembers"];
         put?: never;
@@ -12822,7 +12822,7 @@ export interface components {
             role: components["schemas"]["TeamRole"];
         };
         /**
-         * @description MER6 (PRO-01). The role of a person inside a merchant company. The cahier does not detail the roles (regles.md:193, `company_members` has only a `role` field); the two values follow the P07 mockup ("Administratrice", "Utilisateur") and `Me.role`. PROVISIONAL (team choice, MER6): an `admin` manages the team and the pickup points (EX12), a `user` reads them and orders. The person who signed the company up is `admin`.
+         * @description MER6 (PRO-01). The role of a person inside a merchant company. The cahier does not detail the roles (regles.md:193, `company_members` has only a `role` field); the two values follow the P07 mockup ("Administratrice", "Utilisateur") and `Me.role`. PROVISIONAL (team choice, MER6): an `admin` reads and manages the team, manages the pickup points (EX12) and reads the company page; a `user` reads the pickup points and orders (H5). The person who signed the company up is `admin`.
          * @enum {string}
          */
         TeamRole: "admin" | "user";

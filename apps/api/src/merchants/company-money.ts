@@ -20,6 +20,14 @@ export async function requireMoneyReader(port: CompanyMoneyPort, actor: Actor): 
   if (!(await readsMoney(port, actor))) throw new ApiError("ACCESS_DENIED");
 }
 
+/**
+ * Ruling H5 (EX12): the company page and the team list are for the company's admins too. The pickup points are not: every member needs
+ * them to order. Same check as the money, read from the database at each request.
+ */
+export async function requireCompanyAdmin(port: CompanyMoneyPort, actor: Actor): Promise<void> {
+  if (!(await port.isMoneyAdmin(actor))) throw new ApiError("ACCESS_DENIED");
+}
+
 export class CompanyMoneyRepo implements CompanyMoneyPort {
   constructor(private readonly db: Db) {}
 

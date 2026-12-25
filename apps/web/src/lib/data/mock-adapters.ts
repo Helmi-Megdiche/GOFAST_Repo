@@ -5,6 +5,7 @@ import { getInvoice, companyDue, listInvoices, pageInvoices } from "./invoices";
 import type { DriverApplicationPort } from "./ports";
 import { mockCompany, mockContract } from "./company";
 import { AuthRequiredError } from "../api/errors";
+import { requireMoneyReader } from "./company-money";
 import {
   archivePickupPoint,
   changeMemberRole,
@@ -400,11 +401,17 @@ function requireMember(session: Session): void {
   if (row.role !== session.role) setSession({ ...session, role: row.role });
 }
 
+/** H5: the company and its team are for its admins; the stored role decides (RV-19). */
+function requireAdmin(session: Session): void {
+  requireMember(session);
+  requireMoneyReader({ ...session, role: currentMember(session)?.role ?? null });
+}
+
 export function createMockMerchant(): MerchantPort {
   return {
     kind: "mock",
     async getCompany(session) {
-      requireMember(session);
+      requireAdmin(session);
       return mockCompany(session);
     },
     async getContract(session) {
@@ -412,7 +419,7 @@ export function createMockMerchant(): MerchantPort {
       return mockContract(session);
     },
     async listMembers(session) {
-      requireMember(session);
+      requireAdmin(session);
       return listTeam(session);
     },
     async inviteMember(session, input) {

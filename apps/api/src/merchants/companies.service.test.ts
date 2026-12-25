@@ -22,7 +22,7 @@ function setup(page: "ok" | "badCursor" = "ok") {
       return null;
     },
   };
-  return { svc: new CompaniesService({ port }), seen };
+  return { svc: new CompaniesService({ port, admins: { isMoneyAdmin: async () => true } }), seen };
 }
 
 describe("BO-10 listCompanies", () => {

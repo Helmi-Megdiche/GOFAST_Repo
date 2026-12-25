@@ -6,8 +6,8 @@ import type { Session } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
 
 /**
- * H5: a company's invoices, statements and COD are for its admins; a `user` only creates, tracks and
- * cancels orders. For anyone else the children never mount, so nothing is asked for. The API refuses a
+ * H5: a company's invoices, statements, COD, team and company page are for its admins; a `user` only
+ * creates, tracks and cancels orders. For anyone else the children never mount, so nothing is asked for. The API refuses a
  * `user` too (403 ACCESS_DENIED). Goes inside `RequireSession`.
  */
 export function AdminOnly({

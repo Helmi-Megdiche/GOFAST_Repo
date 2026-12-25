@@ -986,6 +986,17 @@ for (const locale of LOCALES) {
   });
 }
 
+test("PRO-01 H5: the home of a company user has the generic title and does not ask for the company", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { role: "user" });
+  await page.goto("/fr/pro");
+  await expect(main(page).locator("[data-chart]").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("h1")).toHaveText("Espace commerçant");
+  expect(api.calls("GET", "/v1/me/company")).toHaveLength(0);
+});
+
 test("EX09 H5: a company user with an approved contract imports on account by default, and no balance is asked for", async ({
   page,
 }) => {

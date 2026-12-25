@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthRequiredError } from "../api/errors";
+import { AuthRequiredError, ServerError } from "../api/errors";
 import { useMemoryStorage } from "../storage";
 import { findTeamMemberByPhone, sessionForMember } from "./accounts";
 import { signIn } from "./auth";
@@ -44,7 +44,7 @@ describe("mock team", () => {
   });
 
   it("PRO-01: lists the holder and the members, oldest first", () => {
-    expect(listTeam(sessionOf(USER)).map((m) => [m.name, m.role])).toEqual([
+    expect(listTeam(sessionOf(ADMIN)).map((m) => [m.name, m.role])).toEqual([
       ["Boutique Yasmine", "admin"],
       ["Yasmine K.", "admin"],
       ["Walid H.", "user"],
@@ -61,6 +61,18 @@ describe("mock team", () => {
     expect(archivePickupPoint(user, "pup-centre")).toEqual(forbidden);
     expect(listTeam(user)).toHaveLength(3);
     expect(listPickupPoints(user)).toHaveLength(2);
+  });
+
+  it("EX12 H5 RV-19: the mock port gives a user the points, not the team nor the company", async () => {
+    const port = createMockMerchant();
+    const user = sessionOf(USER);
+    const forged: Session = { ...user, role: "admin" };
+    for (const session of [user, forged]) {
+      await expect(port.listMembers(session)).rejects.toBeInstanceOf(ServerError);
+      await expect(port.getCompany(session)).rejects.toBeInstanceOf(ServerError);
+      expect(await port.listPoints(session)).toHaveLength(2);
+    }
+    expect(await port.listMembers(sessionOf(ADMIN))).toHaveLength(3);
   });
 
   it("EX12 RV-19: the stored role decides, not the session's", () => {

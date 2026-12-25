@@ -7323,6 +7323,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantCod.week` | المحصّل هذا الأسبوع | Collecté cette semaine | [ ] |
 | `merchantCod.weekRange` | <from></from> إلى <to></to> | <from></from> au <to></to> | [ ] |
 | `merchantCod.withDrivers` | لا تزال لدى السائقين | Encore chez les livreurs | [ ] |
+| `merchantCompany.adminOnly` | معلومات المؤسسة مخصصة لمسؤول في مؤسستكم. | Les informations de l'entreprise sont réservées à un administrateur de votre entreprise. | [ ] |
 | `merchantCompany.contract.approved` | معتمد | Validé | [ ] |
 | `merchantCompany.contract.approvedOn` | اعتُمد في | Validé le | [ ] |
 | `merchantCompany.contract.closed` | يُفتح الدفع على الحساب بعد أن تعتمد GOFAST العقد. | Le paiement sur compte s'ouvre une fois le contrat validé par GOFAST. | [ ] |
@@ -8617,6 +8618,7 @@ native-speaker review before release (CLAUDE.md).
 | `simulator.taxPending` | مبلغا الأداء على القيمة المضافة والطابع الجبائي قيد التأكيد. | Montants de la TVA et du timbre fiscal à confirmer. | [ ] |
 | `simulator.title` | احسب تقديرًا للسعر | Estimer un prix | [ ] |
 | `simulator.weighed` | هذا تقدير إلى أن يتم وزن الطرد. | Estimation tant que le colis n'est pas pesé. | [ ] |
+| `team.adminOnly` | الفريق مخصص لمسؤول في مؤسستكم. | L'équipe est réservée à un administrateur de votre entreprise. | [ ] |
 | `team.cancel` | إلغاء | Annuler | [ ] |
 | `team.columns.actions` | الإجراءات | Actions | [ ] |
 | `team.columns.email` | البريد الإلكتروني | E-mail | [ ] |
@@ -8654,7 +8656,7 @@ native-speaker review before release (CLAUDE.md).
 | `team.role.save` | حفظ | Enregistrer | [ ] |
 | `team.role.saved` | تم حفظ الدور. | Rôle enregistré. | [ ] |
 | `team.role.title` | دور <name></name> | Rôle de <name></name> | [ ] |
-| `team.roleHint` | يدير المسؤول الفريق ونقاط الاستلام. ويطّلع المستخدم عليها ويقدّم الطلبات. | Un administrateur gère l'équipe et les points d'enlèvement. Un utilisateur les consulte et passe des commandes. | [ ] |
+| `team.roleHint` | يدير المسؤول الفريق ونقاط الاستلام، ويطّلع على معلومات المؤسسة. ويطّلع المستخدم على النقاط ويقدّم الطلبات. | Un administrateur gère l'équipe et les points d'enlèvement, et voit les informations de l'entreprise. Un utilisateur consulte les points et passe des commandes. | [ ] |
 | `team.roles.admin` | مسؤول | Administrateur | [ ] |
 | `team.roles.user` | مستخدم | Utilisateur | [ ] |
 | `team.tableLabel` | أعضاء الفريق | Membres de l'équipe | [ ] |

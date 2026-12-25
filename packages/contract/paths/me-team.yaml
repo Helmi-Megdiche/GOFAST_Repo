@@ -3,7 +3,7 @@ get:
   summary: List the people of the merchant's company
   description: >-
     MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not
-    listed. Any member reads it. The cahier names `company_members` and EX12 but no route: the route is an addition.
+    listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: none

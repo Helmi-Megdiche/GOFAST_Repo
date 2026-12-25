@@ -206,17 +206,21 @@ test("PRO-01: one failing read stays in its card, and retry brings it back", asy
   await expect(card(page, "legal")).toContainText("Boutique Test SARL");
 });
 
-test("PRO-01 EX12: a user of the company reads the same page, without the link to the statements (H5)", async ({
+test("PRO-01 EX12 H5: a user of the company is told the page is the admins', nothing is asked for", async ({
   page,
 }) => {
-  await fakeApi(page, { role: "user" });
+  const api = await fakeApi(page, { role: "user" });
   await page.goto("/fr/pro/entreprise");
-  await expect(card(page, "legal")).toContainText("Boutique Test SARL");
-  await expect(card(page, "contract")).toContainText("30 jours");
-  await expect(card(page, "contract").getByRole("link")).toHaveCount(0);
+  await expect(main(page)).toContainText("réservées à un administrateur de votre entreprise");
+  await expect(main(page).locator("[data-company]")).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation").getByRole("link", { name: "Points d'enlèvement" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("navigation").getByRole("link", { name: "Mon entreprise" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
+  const asked = api.state.calls.map((c) => c.path);
+  for (const path of ["/v1/me/company", "/v1/me/team"]) expect(asked).not.toContain(path);
 });
 
 for (const locale of [...LOCALES, { code: "en", dir: "ltr" }]) {

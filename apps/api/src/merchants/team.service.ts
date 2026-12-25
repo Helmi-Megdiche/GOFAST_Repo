@@ -1,10 +1,11 @@
 import type { components } from "@fastgo/contract";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { type CompanyMoneyPort, requireCompanyAdmin } from "./company-money.ts";
 import { bad, check, type SessionsPort } from "../me/me.service.ts";
 
-// MER6 (PRO-01, PRO-03, EX12): the team and the pickup points of a merchant company. Any member reads; only an admin writes, and the database
-// decides it at request time (0076), as it does the last admin rule.
+// MER6 (PRO-01, PRO-03, EX12): the team and the pickup points of a merchant company. Any member reads the points; only an
+// admin reads the team (H5) and writes. The database decides it at request time (0076, 0173), as it does the last admin rule.
 
 export type TeamMember = components["schemas"]["TeamMember"];
 export type TeamRole = components["schemas"]["TeamRole"];
@@ -47,6 +48,7 @@ export class TeamService {
   constructor(
     private readonly d: {
       port: TeamPort;
+      admins: CompanyMoneyPort;
       sessions: SessionsPort;
       /** The hourly cap of invites of the actor's company (absent in unit tests that do not test it). */
       inviteLimit?: (actor: Actor, at: Date) => Promise<{ allowed: boolean; retryAfterMs: number }>;
@@ -56,7 +58,8 @@ export class TeamService {
     this.now = d.now ?? (() => new Date());
   }
 
-  list(actor: Actor): Promise<TeamMember[]> {
+  async list(actor: Actor): Promise<TeamMember[]> {
+    await requireCompanyAdmin(this.d.admins, actor);
     return this.d.port.list(actor);
   }
 

@@ -22,15 +22,20 @@ import { merchantPort, sharedAuthPort } from "@/lib/data";
 import type { Session } from "@/lib/data/session";
 import type { TeamMember, TeamRole } from "@/lib/data/team";
 import { useSession } from "@/lib/data/use-session";
+import { AdminOnly } from "./admin-only";
 import { attempt } from "./attempt";
 import { LoadError, Loading } from "./load-state";
 import { InviteForm, RoleForm, type FormOutcome, type InviteValues } from "./team-forms";
 
 /**
- * P07 (MER6, PRO-01, EX12): the people of the company. Every member reads the list; only an admin
- * sees the write buttons. The list is never copied into component state: every change reloads it.
+ * P07 (MER6, PRO-01, EX12): the people of the company, for its admins (H5). The list is never copied into component state: every change reloads it.
  */
 export function TeamView() {
+  const t = useTranslations("team");
+  return <AdminOnly message={t("adminOnly")}>{() => <TeamLoader />}</AdminOnly>;
+}
+
+function TeamLoader() {
   const t = useTranslations("team");
   const { state, reload } = useLoader(
     (session) =>
@@ -39,7 +44,10 @@ export function TeamView() {
         .then((members) => ({ session, members })),
     "team",
   );
+  // One's own role can change on this screen: `AdminOnly` is not drawn again for it, the reload after the change draws this.
+  const admin = useSession()?.role === "admin";
 
+  if (!admin) return <Alert tone="info">{t("adminOnly")}</Alert>;
   if (state.status === "loading") return <Loading>{t("loading")}</Loading>;
   if (state.status === "error") {
     return <LoadError title={t("error.title")} retry={t("error.retry")} onRetry={reload} />;
@@ -62,7 +70,6 @@ function Team({
   const tErrors = useTranslations("apiErrors");
   const locale = useLocale();
   const router = useRouter();
-  const isAdmin = useSession()?.role === "admin";
   const [editing, setEditing] = useState<Editing>(null);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -88,7 +95,7 @@ function Team({
     focusTitle();
   }
 
-  /** 403: the role changed elsewhere. Ask who we are again, so the write buttons go (RV-33). */
+  /** 403: the role changed elsewhere. Ask who we are again, so the screen goes (H5, RV-33). */
   function refused() {
     setEditing(null);
     setNotice(null);
@@ -142,20 +149,16 @@ function Team({
 
   return (
     <div className="flex flex-col gap-4">
-      {isAdmin ? (
-        <Button className="self-start" onClick={() => open("invite")}>
-          <Icon name="plus" />
-          {t("invite.open")}
-        </Button>
-      ) : null}
+      <Button className="self-start" onClick={() => open("invite")}>
+        <Icon name="plus" />
+        {t("invite.open")}
+      </Button>
       <p role="status" className="text-sm font-medium text-success">
         {notice}
       </p>
       {problem ? <Alert tone="error">{problem}</Alert> : null}
-      {isAdmin && editing === "invite" ? (
-        <InviteForm onSave={invite} onCancel={() => open(null)} />
-      ) : null}
-      {isAdmin && managed ? (
+      {editing === "invite" ? <InviteForm onSave={invite} onCancel={() => open(null)} /> : null}
+      {managed ? (
         <RoleForm
           key={managed.accountId}
           name={nameOf(managed)}
@@ -172,7 +175,7 @@ function Team({
             <Th>{t("columns.phone")}</Th>
             <Th>{t("columns.email")}</Th>
             <Th>{t("columns.role")}</Th>
-            {isAdmin ? <Th>{t("columns.actions")}</Th> : null}
+            <Th>{t("columns.actions")}</Th>
           </Tr>
         </THead>
         <TBody>
@@ -199,28 +202,26 @@ function Team({
                   {t(`roles.${member.role}`)}
                 </Badge>
               </Td>
-              {isAdmin ? (
-                <Td label={t("columns.actions")}>
-                  <span className="flex flex-wrap justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={t("manageLabel", { name: nameOf(member) })}
-                      onClick={() => open({ id: member.accountId })}
-                    >
-                      {t("manage")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={t("removeLabel", { name: nameOf(member) })}
-                      onClick={() => setRemoving(member)}
-                    >
-                      {t("remove")}
-                    </Button>
-                  </span>
-                </Td>
-              ) : null}
+              <Td label={t("columns.actions")}>
+                <span className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t("manageLabel", { name: nameOf(member) })}
+                    onClick={() => open({ id: member.accountId })}
+                  >
+                    {t("manage")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t("removeLabel", { name: nameOf(member) })}
+                    onClick={() => setRemoving(member)}
+                  >
+                    {t("remove")}
+                  </Button>
+                </span>
+              </Td>
             </Tr>
           ))}
         </TBody>
