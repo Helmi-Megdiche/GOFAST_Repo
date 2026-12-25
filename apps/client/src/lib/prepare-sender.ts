@@ -64,7 +64,12 @@ export async function prepareSender(session: Session): Promise<void> {
         address = withPinCheck(address, zone);
     }
     write((latest) =>
-      noAddress(latest) ? { ...latest, sender: { ...latest.sender, address } } : latest,
+      noAddress(latest)
+        ? {
+            ...latest,
+            sender: { ...latest.sender, address: { ...address, prefilledText: address.text } },
+          }
+        : latest,
     );
   }
 

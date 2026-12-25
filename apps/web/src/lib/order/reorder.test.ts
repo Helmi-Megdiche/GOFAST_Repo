@@ -204,5 +204,11 @@ describe("CMD-11: a new order from a past one", () => {
     expect(draftHasInput({ ...draft, sender })).toBe(true);
     const recipient = { ...draft.recipient, name: "r" };
     expect(draftHasInput({ ...draft, sender, recipient }, true)).toBe(true);
+    const at = (text: string) => ({
+      ...draft,
+      sender: { ...sender, address: { ...sender.address, text, prefilledText: "12 Rue Test" } },
+    });
+    expect(draftHasInput(at("12 Rue Test"), true)).toBe(false);
+    expect(draftHasInput(at("7 Rue Autre"), true)).toBe(true);
   });
 });

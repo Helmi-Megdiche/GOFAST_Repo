@@ -21,7 +21,7 @@ export const draftUntouchable = () => isDraftLocked() || loadDraft()?.pendingSub
 
 /**
  * Something the customer would lose. The dates, the key and a pickup slot alone do not count.
- * `inApp`: nor does the sender, which the Android app fills in from the account (APP-02).
+ * `inApp`: nor does what the Android app fills in from the account (APP-02): the sender's name and phone, and an address left as it was.
  */
 export function draftHasInput(draft: OrderDraft | null, inApp = false): boolean {
   if (!draft) return false;
@@ -32,7 +32,8 @@ export function draftHasInput(draft: OrderDraft | null, inApp = false): boolean 
     address.pin != null ||
     Boolean(address.zoneId);
   return (
-    (!inApp && (located(sender.address) || sender.name !== "" || sender.phone !== "")) ||
+    (located(sender.address) && !(inApp && sender.address.prefilledText === sender.address.text)) ||
+    (!inApp && (sender.name !== "" || sender.phone !== "")) ||
     located(recipient.address) ||
     recipient.name !== "" ||
     recipient.phone !== "" ||

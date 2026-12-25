@@ -51,6 +51,8 @@ export type AddressDraft = {
   pinText?: string;
   /** CMD-02: the pin is a suggestion's, not yet moved by the customer: ask to move it to the door. */
   suggested?: boolean;
+  /** APP-02: the text the Android app filled in from the account. Another text: the customer typed it. */
+  prefilledText?: string;
 };
 
 /** What an API quote says that the domain Quote has no field for. */
@@ -225,6 +227,7 @@ const addressShape = z.object({
   zoneId: z.string().optional(),
   pinText: z.string().optional(),
   suggested: z.boolean().optional(),
+  prefilledText: z.string().optional(),
 });
 const slotShape = z.object({ id: z.string(), startUtc: z.string(), endUtc: z.string() }).nullable();
 const millimes = z.number().int();

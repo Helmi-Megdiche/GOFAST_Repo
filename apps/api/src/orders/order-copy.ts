@@ -29,7 +29,7 @@ const address = (a: CopySource["pickup"]): Address => ({
   zone_id: a.zoneId ?? null,
 });
 
-/** The stored order as `OrderCopy`: what the customer typed. No price, slot, promo code, payment or measured weight. */
+/** The stored order as `OrderCopy`, staff corrections included. No price, slot, promo code, payment or measured weight. */
 export function orderCopyOf(s: CopySource): Copy {
   return {
     sender: { name: s.senderName, phone: s.senderPhone, address: address(s.pickup) },
