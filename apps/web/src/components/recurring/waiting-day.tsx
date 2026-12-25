@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button } from "@fastgo/ui";
+import { Alert, Button, Checkbox } from "@fastgo/ui";
 import { isQuoteValid } from "@fastgo/domain";
 import { useSignInRedirect } from "@/components/account/use-sign-in-redirect";
 import { Money } from "@/components/money";
+import { FeeText } from "@/components/order/fee-list";
 import { NetworkError, ServerError } from "@/lib/api/errors";
 import { recurringPort } from "@/lib/data";
 import type { OrderCopyView, RecurringView } from "@/lib/data/ports";
@@ -13,7 +14,7 @@ import { getSession, sessionOwner } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
 import { answerable, reasonKey, refusalKey } from "@/lib/order/recurring-orders";
 import { ChangedPrice, DayAt, DayPrice } from "./parts";
-import { useDayQuote } from "./use-day-quote";
+import { MOCK_FEES, useDayQuote } from "./use-day-quote";
 
 export type DayOutcome =
   { kind: "ordered"; code: string } | { kind: "skipped" } | { kind: "conflict" };
@@ -38,6 +39,11 @@ export function WaitingDay({
   onDone: (outcome: DayOutcome) => void;
 }) {
   const t = useTranslations("recurring");
+  const review = useTranslations("order.review");
+  const errorsT = useTranslations("forms.errors");
+  /** R607: the freight amount that was accepted; a new price needs a new tick. */
+  const [freightFor, setFreightFor] = useState<number | null>(null);
+  const [freightMissing, setFreightMissing] = useState(false);
   const signInAgain = useSignInRedirect();
   const [copy, setCopy] = useState<OrderCopyView | null>(null);
   const [opening, setOpening] = useState(false);
@@ -50,6 +56,10 @@ export function WaitingDay({
   const busyRef = useRef(false);
   const quote = useDayQuote(copy, copy ? waiting.startAt : null);
   const price = quote.quote;
+  const onDelivery = item.paymentMode === "cashDelivery";
+  const freight = price !== null && freightFor === price.totalMillimes;
+  const returnFee = (price?.api?.announcedFees ?? MOCK_FEES).returnFeeMillimes ?? 0;
+  const freightId = `recurring-freight-${item.id}-${waiting.day}`;
   const reason = reasonKey(waiting.reason);
   const size = inApp ? "lg" : undefined;
 
@@ -115,6 +125,11 @@ export function WaitingDay({
     run(async () => {
       if (lost) return send(lost);
       if (!price || quote.changedFrom !== null) return;
+      if (onDelivery && !freight) {
+        setFreightMissing(true);
+        document.getElementById(freightId)?.focus();
+        return;
+      }
       // R205: a price past its 15 minutes is asked again, and seen, before a yes.
       if (!isQuoteValid(price, now())) {
         quote.requote();
@@ -157,6 +172,22 @@ export function WaitingDay({
           <DayPrice quote={quote} />
           <ChangedPrice quote={quote} />
           <p className="text-sm">{t("waiting.next")}</p>
+          {onDelivery && price ? (
+            <Checkbox
+              id={freightId}
+              checked={freight}
+              disabled={busy || lost !== null}
+              error={freightMissing ? errorsT("freightPayerRequired") : undefined}
+              onChange={(event) => {
+                setFreightFor(event.target.checked ? price.totalMillimes : null);
+                setFreightMissing(false);
+              }}
+              label={review.rich("freight.accept", {
+                freight: () => <Money millimes={price.totalMillimes} />,
+                fee: () => <FeeText millimes={returnFee} freeWhenZero />,
+              })}
+            />
+          ) : null}
         </div>
       ) : null}
 

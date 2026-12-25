@@ -10374,7 +10374,7 @@
       "dropoff": "Delivery",
       "parcels": "Parcels",
       "offer": "Offer",
-      "cod": "Cash on delivery",
+      "cod": "Cash to collect for the goods",
       "codLine": "Parcel {n}: <amount></amount>",
       "codSame": "The same amount is collected on every order.",
       "days": "Which days?",

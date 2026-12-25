@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./contract";
-import { apiError, uuid } from "./contract-fixtures";
+import { apiError } from "./contract-fixtures";
 import { ORDER_ID, ORDER_NUMBER, ZONES } from "./funnel-api";
 import { axe, MORNING, noOverflow } from "./helpers";
 import { COD, copyOf, recurringApi, RECURRING_ID, recurringOf, waitingOne } from "./recurring-fake";
@@ -269,6 +269,26 @@ test("CMD-11 R205: a waiting day shows old and new price, and a yes orders at th
   expect(api.state.unexpected).toEqual([]);
 });
 
+test("CMD-11 R607: a yes to cash on delivery accepts the new freight amount first", async ({
+  page,
+}) => {
+  const api = await recurringApi(page, {
+    list: [{ ...waitingOne(), payment_mode: "cashDelivery" }],
+  });
+  await page.goto(`/fr${LIST}`);
+  await button(page, "Voir le prix du jour").click();
+  const box = waiting(page).getByRole("checkbox", { name: /si le destinataire refuse/ });
+  await expect(waiting(page)).toContainText("le port (12,750 TND)");
+  await button(page, "Commander à ce prix").click();
+  await expect(waiting(page).getByText("Acceptez ces conditions pour payer")).toBeVisible();
+  await expect(box).toBeFocused();
+  expect(api.calls(YES)).toHaveLength(0);
+  await box.check();
+  await button(page, "Commander à ce prix").click();
+  await expect(main(page).getByText("Commande passée.")).toBeVisible();
+  expect(api.calls(YES)).toHaveLength(1);
+});
+
 test("CMD-11 R205 R202: a changed price is shown again, and a lost yes keeps its key", async ({
   page,
 }) => {
@@ -334,7 +354,7 @@ test("CMD-11: skip the next pickup, then stop after a question", async ({ page }
 });
 
 test("CMD-11: the home of the client space tells of a waiting day", async ({ page }) => {
-  const api = await recurringApi(page, { list: [waitingOne()] });
+  await recurringApi(page, { list: [waitingOne()] });
   await page.goto("/fr/compte");
   await expect(main(page).getByText("Une commande récurrente attend votre réponse.")).toBeVisible();
   await main(page).getByRole("link", { name: "Répondre" }).click();

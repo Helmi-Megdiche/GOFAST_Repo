@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Card, Checkbox, cn, Icon, Ltr, RadioCard } from "@fastgo/ui";
 import { isQuoteValid, type PaymentCode } from "@fastgo/domain";
 import { useLoader } from "@/components/account/use-loader";
@@ -423,6 +423,7 @@ function Summary({ copy, code }: { copy: OrderCopyView; code: string }) {
   const review = useTranslations("order.review");
   const address = useTranslations("order.address");
   const offers = useTranslations("offers");
+  const decimal = useLocale() === "fr" ? "," : ".";
   const { parcel, sender, recipient } = copy;
   const cod = parcel.codMillimes
     .map((millimes, index) => ({ millimes, n: index + 1 }))
@@ -461,7 +462,7 @@ function Summary({ copy, code }: { copy: OrderCopyView; code: string }) {
             w: (chunks) => <span dir="ltr">{chunks}</span>,
             count: parcel.weightsG.length,
             type: parcel.type,
-            weight: parcel.weightsG.map((g) => String(g / 1000).replace(".", ",")).join(" + "),
+            weight: parcel.weightsG.map((g) => String(g / 1000).replace(".", decimal)).join(" + "),
             packaging: parcel.packaging ? "yes" : "no",
             fragile: parcel.fragile ? "yes" : "no",
           }),
