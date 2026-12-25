@@ -61,7 +61,7 @@ async function create(session: Session, input: RecurringCreateInput, key: string
   return done;
 }
 
-export function createMockRecurring(): RecurringPort {
+export function mockRecurringPort(): RecurringPort {
   return {
     async list(session) {
       await mockDelay();

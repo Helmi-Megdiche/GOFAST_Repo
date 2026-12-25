@@ -106,3 +106,25 @@ export const reasonKey = (reason: string): ReasonKey =>
 /** False when a yes cannot change anything: the content of the order itself cannot be sent. */
 export const answerable = (reason: string): boolean =>
   !["unavailable", "outOfZone", "tooHeavy"].includes(reason);
+
+/** What a send that was refused can be told (the 422 reasons of the recurring order writes). */
+export const RECURRING_REFUSALS = [
+  "returnFeeDue",
+  "accountSuspended",
+  "invoiceOverdue",
+  "creditLimitExceeded",
+  "contractRequired",
+  "freightPayerRequired",
+  "outOfZone",
+  "tooHeavy",
+  "priceUnavailable",
+  "phoneRequired",
+  "slotInvalid",
+  "tooMany",
+  "notFinished",
+  "notRepeatable",
+  "unavailable",
+] as const;
+
+export const refusalKey = (reason: string): (typeof RECURRING_REFUSALS)[number] | "unknown" =>
+  RECURRING_REFUSALS.find((known) => known === reason) ?? "unknown";

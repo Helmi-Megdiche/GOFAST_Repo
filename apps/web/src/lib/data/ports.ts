@@ -198,11 +198,7 @@ export interface RecurringPort {
     session: Session,
     code: string,
   ): Promise<{ status: "found"; source: RepeatSource } | { status: "notFound" }>;
-  create(
-    session: Session,
-    input: RecurringCreateInput,
-    key: string,
-  ): Promise<RecurringWrite<null>>;
+  create(session: Session, input: RecurringCreateInput, key: string): Promise<RecurringWrite<null>>;
   stop(session: Session, id: string): Promise<RecurringWrite<null>>;
   skip(session: Session, id: string, day: string): Promise<RecurringWrite<null>>;
   /** The yes to a waiting day; `value` is the tracking number of its order. */

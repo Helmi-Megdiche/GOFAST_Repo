@@ -4,7 +4,7 @@ import { useMemoryStorage } from "../storage";
 import { findById, sessionFor } from "./accounts";
 import { listOrders } from "./account-orders";
 import { seedOrderFixtures } from "./fixtures/orders";
-import { createMockRecurring } from "./recurring";
+import { mockRecurringPort } from "./recurring";
 
 // Wednesday 4 Nov 2026, 09:30 in Tunis.
 const T0 = Date.parse("2026-11-04T08:30:00Z");
@@ -14,11 +14,11 @@ beforeEach(() => {
   setClock(() => T0);
   seedOrderFixtures();
 });
-afterEach(() => setClock(null));
+afterEach(() => setClock());
 
 describe("CMD-11 recurring orders on the mock", () => {
   it("CMD-11: what is activated is listed, a day is skipped, then it is stopped", async () => {
-    const port = createMockRecurring();
+    const port = mockRecurringPort();
     const sami = sessionFor(findById("acc-customer")!);
     const page = await listOrders(sami, { filter: "delivered", month: null, q: "", page: 1 });
     const source = await port.getSource(sami, page.rows[0]!.code);

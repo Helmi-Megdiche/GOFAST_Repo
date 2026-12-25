@@ -32,6 +32,7 @@ import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { OrderStatusBadge } from "./order-status";
 import { OrderAgain } from "@/components/order/order-again";
 import { PromoCodeText } from "@/components/order/promo-code";
+import { RepeatOrder } from "@/components/recurring/repeat-order";
 import { WeightPriceCard } from "./weight-price";
 import { useLoader, type Loaded } from "./use-loader";
 import { featureAvailable } from "./feature-available";
@@ -201,6 +202,7 @@ function Found({
             onChanged={onChanged}
           />
           <OrderAgain order={order} />
+          <RepeatOrder order={order} space={space} />
         </div>
       </div>
 

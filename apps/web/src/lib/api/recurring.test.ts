@@ -8,7 +8,11 @@ const session = {} as Session;
 const ID = "00000000-0000-4000-8000-000000000001";
 const price = { quoteId: ID, acceptedTotalMillimes: 12_750 };
 const refusal = (code: string, reason?: string) => ({
-  error: { code, fields: reason ? [{ name: reason === "answerLost" ? "request" : "x", reason }] : [], trace_id: "t" },
+  error: {
+    code,
+    fields: reason ? [{ name: reason === "answerLost" ? "request" : "x", reason }] : [],
+    trace_id: "t",
+  },
 });
 const port = (status: number, body: unknown, seen: Request[] = []) =>
   createApiRecurring(

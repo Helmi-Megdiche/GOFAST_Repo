@@ -1,0 +1,124 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { Alert, Button } from "@fastgo/ui";
+import { tunisTimeToUtc } from "@fastgo/domain";
+import { DateTime, Money } from "@/components/money";
+import { FeeList } from "@/components/order/fee-list";
+import { PriceLines } from "@/components/order/price-aside";
+import { SurchargeNotice } from "@/components/order/surcharge-notice";
+import { usesApi } from "@/lib/api/domains";
+import { totalLabel } from "@/lib/order/funnel";
+import { MOCK_FEES, type DayQuote } from "./use-day-quote";
+
+/** "De 09 h 00 à 11 h 00", from the "HH:MM" of the schedule. */
+export function WindowText({ start, end }: { start: string; end: string }) {
+  const t = useTranslations("recurring");
+  const time = (value: string) =>
+    function Time() {
+      // Only the time of the instant is shown: any day does.
+      return <DateTime value={tunisTimeToUtc(0, 0, value)} style="time" />;
+    };
+  return <span>{t.rich("window", { start: time(start), end: time(end) })}</span>;
+}
+
+/** "mercredi 11 novembre, 09 h 00". */
+export function DayAt({ startAt }: { startAt: string }) {
+  const separator = useLocale() === "ar" ? "، " : ", ";
+  return (
+    <span>
+      <DateTime value={startAt} style="weekdayDate" />
+      {separator}
+      <DateTime value={startAt} style="time" />
+    </span>
+  );
+}
+
+export function useWeekdayList() {
+  const t = useTranslations("recurring.weekdays");
+  const separator = useLocale() === "ar" ? "، " : ", ";
+  return (weekdays: readonly number[]) =>
+    weekdays.map((day) => t(String(day) as "1")).join(separator);
+}
+
+/** Why no price can be had for this day. No amount is shown. */
+function QuoteFailure({ quote }: { quote: DayQuote }) {
+  const t = useTranslations("order.service");
+  const r = useTranslations("recurring.refusals");
+  const api = useTranslations("apiErrors");
+  const words = {
+    zoneRefused: r("outOfZone"),
+    priceUnavailable: r("priceUnavailable"),
+    parcelsRefused: r("tooHeavy"),
+    limited: api("TOO_MANY_ATTEMPTS"),
+    promoLimited: api("TOO_MANY_ATTEMPTS"),
+    promoRefused: t("quoteFailed"),
+    unavailable: t("quoteFailed"),
+  };
+  if (!quote.problem) return null;
+  return (
+    <Alert tone="error">
+      <span className="flex flex-col items-start gap-2">
+        {words[quote.problem]}
+        <Button type="button" variant="secondary" size="sm" onClick={quote.requote}>
+          {t("retry")}
+        </Button>
+      </span>
+    </Alert>
+  );
+}
+
+/** A price that changed by itself (R205): old, new, and a yes before anything is sent. */
+export function ChangedPrice({ quote }: { quote: DayQuote }) {
+  const t = useTranslations("order.price");
+  if (quote.changedFrom === null || !quote.quote) return null;
+  const next = quote.quote.totalMillimes;
+  const previous = quote.changedFrom;
+  return (
+    <Alert tone="warning">
+      <div className="flex flex-col items-start gap-2">
+        <span>
+          {t.rich("changed", {
+            previous: () => <Money millimes={previous} />,
+            next: () => <Money millimes={next} />,
+          })}
+        </span>
+        <Button type="button" variant="secondary" size="sm" onClick={quote.accept}>
+          {t("expired.accept")}
+        </Button>
+      </div>
+    </Alert>
+  );
+}
+
+/** The order form's price of one day: its lines, surcharges, total and the announced fees. */
+export function DayPrice({ quote }: { quote: DayQuote }) {
+  const t = useTranslations("order.price");
+  const s = useTranslations("order.service");
+  const attempts = useTranslations("order.review.attempts");
+  const offers = useTranslations("offers");
+  const shown = quote.quote;
+  if (quote.problem) return <QuoteFailure quote={quote} />;
+  if (!shown)
+    return (
+      <p role="status" className="text-sm text-muted">
+        {s("pricing")}
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      <SurchargeNotice surcharges={shown.surcharges} />
+      <PriceLines quote={shown} serviceName={offers(`${shown.input.service}.name`)} />
+      <hr className="border-line" />
+      <div className="flex flex-wrap items-center justify-between gap-3" data-testid="day-total">
+        <span className="font-semibold">{t(totalLabel(shown))}</span>
+        <span className="font-display text-[30px] leading-tight font-bold">
+          <Money millimes={shown.totalMillimes} />
+        </span>
+      </div>
+      <p className="text-2xs text-muted">{t(shown.api ? "guaranteePlain" : "guarantee")}</p>
+      <h3 className="pt-1 text-sm font-semibold">{attempts("title")}</h3>
+      <FeeList fees={shown.api?.announcedFees ?? MOCK_FEES} freeReturn={usesApi("pricing")} />
+    </div>
+  );
+}
