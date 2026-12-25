@@ -32,12 +32,12 @@ const PARCEL_TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
 // another. The adapter inside remembers a good read and forgets a failed one.
 const kept = new Map<Locale, { until: number; read: Promise<Catalog | null> }>();
 
-function load(locale: Locale, fetch: ApiClientOptions["fetch"]): Promise<Catalog | null> {
+function load(locale: Locale, send: ApiClientOptions["fetch"]): Promise<Catalog | null> {
   const found = kept.get(locale);
   if (found && Date.now() < found.until) return found.read;
   const client = createApiClient({
     locale,
-    fetch,
+    fetch: send,
     timeoutMs: TIMEOUT_MS,
     clearSessionOn401: false,
   });
@@ -81,7 +81,7 @@ function shown(catalog: Catalog | null): PublicCatalog["catalog"] {
 export async function readPublicCatalog({
   locale,
   flag = process.env.NEXT_PUBLIC_API_DOMAINS,
-  fetch,
+  fetch: send,
 }: {
   locale: Locale;
   flag?: string;
@@ -94,6 +94,6 @@ export async function readPublicCatalog({
       unavailable: false,
     };
   }
-  const catalog = await load(locale, fetch);
+  const catalog = await load(locale, send);
   return { catalog: shown(catalog), unavailable: !catalog };
 }
