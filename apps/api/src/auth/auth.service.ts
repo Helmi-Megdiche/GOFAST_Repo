@@ -12,7 +12,8 @@ import { GoogleTokenInvalid, GoogleUnavailable, type GoogleVerifier } from "./go
 import { EMAIL_CODE_TOPIC } from "./email-code.ts";
 import { SMS_TOPIC } from "./outbox-worker.ts";
 import type { Passwords } from "./password.ts";
-import type { PhoneChecks, Purpose, VerifyResult } from "./phone-check.ts";
+import { codeRefused } from "./code-refused.ts";
+import type { PhoneChecks, Purpose } from "./phone-check.ts";
 import type { RateLimiter } from "./rate-limit.ts";
 import { STAFF_ROLES, type SessionStore, toActor } from "./sessions.ts";
 import { decryptSecret, verifyTotp, totpStep } from "./totp.ts";
@@ -155,16 +156,7 @@ export class AuthService {
     if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
     const r = await this.d.checks.verify(this.phoneOf(body.phone), body.purpose, body.code);
     if (r.ok) return { phone_check_id: r.checkId, valid_until: iso(r.validUntil) };
-    throw this.codeRefused(r, "code");
-  }
-
-  /** A wrong, expired or missing code is a refusal on `field`; too many wrong codes are 429. */
-  private codeRefused(r: Extract<VerifyResult, { ok: false }>, field: string): ApiError {
-    if (r.reason === "locked") return this.tooMany(r.retryAfterMs);
-    // The contract puts the number on the field (FieldError.details), never at the top of the error.
-    return new ApiError("RULE_REFUSED", [
-      { name: field, reason: r.reason, details: { attempts_left: r.attemptsLeft } },
-    ]);
+    throw codeRefused(r, "code");
   }
 
   private phoneOf(raw: string): string {
@@ -232,7 +224,7 @@ export class AuthService {
     if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
     const email = normalizeEmail(body.email);
     const r = await this.d.checks.verify(email, "emailConfirm", body.code, actor.userId);
-    if (!r.ok) throw this.codeRefused(r, "code");
+    if (!r.ok) throw codeRefused(r, "code");
     // The verify left a one-time proof in Redis; it is not needed (the change happens now), so it is burnt.
     await this.d.checks.consume(r.checkId, email, "emailConfirm", actor.userId);
     try {
@@ -536,7 +528,7 @@ export class AuthService {
       linkCode,
       this.linkScope(who.sub),
     );
-    if (!r.ok) throw this.codeRefused(r, "link_code");
+    if (!r.ok) throw codeRefused(r, "link_code");
     // The verify left a one-time proof in Redis; it is not needed (the join happens now), so it is burnt.
     await this.d.checks.consume(r.checkId, row.phone_e164, "googleLink", this.linkScope(who.sub));
     try {

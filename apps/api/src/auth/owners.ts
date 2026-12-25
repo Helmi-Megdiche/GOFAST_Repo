@@ -476,9 +476,10 @@ const PHOTOS = new Set(["createMissionPhoto", "getPhoto"]);
 
 /**
  * GH-221 (P2a, BO-04, DR12): the phone order's lookup of a customer. The check is the definer `core.find_customer`: it reads the STORED role
- * (Agent, Operations, Admin), answers only an active customer or merchant account, and writes the lookup to the audit log.
+ * (Agent, Operations, Admin), answers only an active customer or merchant account, and writes the lookup to the audit log. The code of a new
+ * caller (R102) is the same: the definers of 0173 read the stored role.
  */
-const STAFF_LOOKUP = new Set(["findCustomer"]);
+const STAFF_LOOKUP = new Set(["findCustomer", "sendCustomerPhoneCode", "verifyCustomerPhoneCode"]);
 
 /**
  * MER6 (PRO-01, PRO-03, EX12): the team and the pickup points. The check is the database: the definers of 0076 and the RLS answer "not found"

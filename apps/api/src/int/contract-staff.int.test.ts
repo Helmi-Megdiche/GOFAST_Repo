@@ -90,6 +90,16 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
       [`Cookie: session=${c.adminCookie}`, `Origin: ${ORIGIN}`],
     );
   });
+  // BO-04: the code of a phone order's new caller. A schema-valid phone that is not Tunisian is 400 and a made-up code 422 or 429, all
+  // documented, so `positive_data_acceptance` is off, and `negative_data_rejection` too (the Cookie header is fixed). The flows are in
+  // phone-order-new-caller.int.test.ts.
+  it("finds no difference on the phone order's caller codes, signed in as an admin", async () => {
+    await schemathesis(
+      ["sendCustomerPhoneCode", "verifyCustomerPhoneCode"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.adminCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
   // RA7: the alerts of staff. A made-up id is 404 and a schema-valid cursor that is no alert 400, both documented, so
   // `positive_data_acceptance` is off, and `negative_data_rejection` too (the Cookie header is fixed). The rest is in alerts.int.test.ts.
   it("finds no difference on the alerts of staff, signed in as an admin", async () => {
