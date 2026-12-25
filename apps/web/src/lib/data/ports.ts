@@ -158,6 +158,8 @@ export type RecurringView = {
   service: ServiceCode;
   paymentMode: PaymentCode;
   agreedTotalMillimes: number;
+  /** R205: the announced fees said yes to with that total. */
+  agreedFees: { retryFeeMillimes: number; returnFeeMillimes: number; travelFeeMillimes: number };
   nextDay: RecurringDay | null;
   waiting: (RecurringDay & { reason: string })[];
   recentDays: RecurringPastDay[];
@@ -206,7 +208,7 @@ export interface RecurringPort {
     session: Session,
     id: string,
     day: string,
-    price: { quoteId: string; acceptedTotalMillimes: number },
+    price: { quoteId: string; acceptedTotalMillimes: number; freightPayerAccepted: boolean },
     key: string,
   ): Promise<RecurringWrite<string>>;
 }

@@ -121,6 +121,8 @@ export const RECURRING_REFUSALS = [
   "phoneRequired",
   "slotInvalid",
   "tooMany",
+  "alreadyActive",
+  "promoNotRepeatable",
   "notFinished",
   "notRepeatable",
   "unavailable",

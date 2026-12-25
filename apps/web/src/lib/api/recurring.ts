@@ -24,6 +24,11 @@ const viewOf = (row: ApiRecurring): RecurringView => ({
   service: row.service,
   paymentMode: row.payment_mode,
   agreedTotalMillimes: row.agreed_total_millimes,
+  agreedFees: {
+    retryFeeMillimes: row.agreed_fees.retry_fee_millimes,
+    returnFeeMillimes: row.agreed_fees.return_fee_millimes,
+    travelFeeMillimes: row.agreed_fees.travel_fee_millimes,
+  },
   nextDay: row.next_day ? windowOf(row.next_day) : null,
   waiting: row.waiting.map((w) => ({ ...windowOf(w), reason: w.reason })),
   recentDays: row.recent_days.map((d) => ({
@@ -49,7 +54,13 @@ function refused(status: number, error: unknown, gone: "requote" | "conflict") {
   if (status === 404) return { status: gone } as const;
   if (status === 409) return { status: "conflict" } as const;
   if (status === 422) {
-    const reasons = asErrorBody(error)?.error.fields.map((field) => field.reason) ?? [];
+    // `notRepeatable` alone is the service's; on the promo code it is said in its own words
+    const reasons =
+      asErrorBody(error)?.error.fields.map((field) =>
+        field.name === "promo_code" && field.reason === "notRepeatable"
+          ? "promoNotRepeatable"
+          : field.reason,
+      ) ?? [];
     if (reasons.some((reason) => REQUOTE.has(reason))) return { status: "requote" } as const;
     return { status: "refused", reason: reasons[0] ?? "unknown" } as const;
   }
@@ -138,6 +149,7 @@ export function createApiRecurring(client: ReturnType<typeof createApiClient>): 
           body: {
             quote_id: price.quoteId,
             accepted_total_millimes: price.acceptedTotalMillimes,
+            freight_payer_accepted: price.freightPayerAccepted,
           },
         },
       );

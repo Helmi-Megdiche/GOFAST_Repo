@@ -6,7 +6,7 @@ import { createApiRecurring } from "./recurring";
 
 const session = {} as Session;
 const ID = "00000000-0000-4000-8000-000000000001";
-const price = { quoteId: ID, acceptedTotalMillimes: 12_750 };
+const price = { quoteId: ID, acceptedTotalMillimes: 12_750, freightPayerAccepted: true };
 const refusal = (code: string, reason?: string) => ({
   error: {
     code,
@@ -39,7 +39,11 @@ describe("CMD-11 the recurring orders on the API", () => {
     expect(answer).toEqual({ status: "ok", value: "FG-5A1C-0158" });
     expect(seen[0]!.url).toBe(`http://api.test/v1/recurring-orders/${ID}/days/2026-11-05/order`);
     expect(seen[0]!.headers.get("Idempotency-Key")).toBe("key-1");
-    expect(await seen[0]!.json()).toEqual({ quote_id: ID, accepted_total_millimes: 12_750 });
+    expect(await seen[0]!.json()).toEqual({
+      quote_id: ID,
+      accepted_total_millimes: 12_750,
+      freight_payer_accepted: true,
+    });
   });
 
   it.each([
@@ -49,6 +53,13 @@ describe("CMD-11 the recurring orders on the API", () => {
     [422, refusal("RULE_REFUSED", "addressMismatch"), { status: "requote" }],
     [422, refusal("RULE_REFUSED", "returnFeeDue"), { status: "refused", reason: "returnFeeDue" }],
     [409, refusal("STATE_CONFLICT", "notWaiting"), { status: "conflict" }],
+    [
+      422,
+      {
+        error: { code: "RULE_REFUSED", fields: [{ name: "promo_code", reason: "notRepeatable" }] },
+      },
+      { status: "refused", reason: "promoNotRepeatable" },
+    ],
   ])("CMD-11 R205: a %i is read as written nothing", async (status, body, expected) => {
     expect(await port(status, body).orderDay(session, ID, "2026-11-05", price, "k")).toEqual(
       expected,

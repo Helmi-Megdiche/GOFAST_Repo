@@ -6,14 +6,15 @@ import { Alert, Button, Checkbox } from "@fastgo/ui";
 import { isQuoteValid } from "@fastgo/domain";
 import { useSignInRedirect } from "@/components/account/use-sign-in-redirect";
 import { Money } from "@/components/money";
-import { FeeText } from "@/components/order/fee-list";
+import { FeeText, type AnnouncedFees } from "@/components/order/fee-list";
+import { usesApi } from "@/lib/api/domains";
 import { NetworkError, ServerError } from "@/lib/api/errors";
 import { recurringPort } from "@/lib/data";
 import type { OrderCopyView, RecurringView } from "@/lib/data/ports";
 import { getSession, sessionOwner } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
 import { answerable, reasonKey, refusalKey } from "@/lib/order/recurring-orders";
-import { ChangedPrice, DayAt, DayPrice } from "./parts";
+import { ChangedPrice, DayAt, DayPrice, DriverCalls } from "./parts";
 import { MOCK_FEES, useDayQuote } from "./use-day-quote";
 
 export type DayOutcome =
@@ -50,7 +51,7 @@ export function WaitingDay({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [lost, setLost] = useState<{
-    price: { quoteId: string; acceptedTotalMillimes: number };
+    price: { quoteId: string; acceptedTotalMillimes: number; freightPayerAccepted: boolean };
     key: string;
   } | null>(null);
   const busyRef = useRef(false);
@@ -137,7 +138,11 @@ export function WaitingDay({
         return;
       }
       return send({
-        price: { quoteId: price.id, acceptedTotalMillimes: price.totalMillimes },
+        price: {
+          quoteId: price.id,
+          acceptedTotalMillimes: price.totalMillimes,
+          freightPayerAccepted: onDelivery && freight,
+        },
         key: crypto.randomUUID(),
       });
     });
@@ -168,6 +173,10 @@ export function WaitingDay({
               </dd>
             </div>
           </dl>
+          {price ? (
+            <ChangedFees before={item.agreedFees} after={price.api?.announcedFees ?? MOCK_FEES} />
+          ) : null}
+          <DriverCalls />
           <hr className="border-line" />
           <DayPrice quote={quote} />
           <ChangedPrice quote={quote} />
@@ -232,5 +241,43 @@ export function WaitingDay({
         </Button>
       </div>
     </section>
+  );
+}
+
+const FEES = [
+  ["retryFeeMillimes", "newAttempt"],
+  ["returnFeeMillimes", "return"],
+  ["travelFeeMillimes", "failedPickup"],
+] as const;
+
+/** R205: an announced fee that moved is shown with its old and new amount: the total alone may not move. */
+function ChangedFees({ before, after }: { before: AnnouncedFees; after: AnnouncedFees }) {
+  const t = useTranslations("recurring.waiting");
+  const names = useTranslations("order.review.attempts");
+  const changed = FEES.filter(([key]) => before[key] !== after[key]);
+  if (changed.length === 0) return null;
+  // As `FeeList`: a return or travel fee of 0 is "free" on the API only.
+  const amount = (key: (typeof FEES)[number][0], fees: AnnouncedFees) =>
+    function Amount() {
+      return (
+        <FeeText
+          millimes={fees[key]}
+          freeWhenZero={key === "retryFeeMillimes" || usesApi("pricing")}
+        />
+      );
+    };
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-testid="changed-fees">
+      <h4 className="font-semibold">{t("feesChanged")}</h4>
+      {changed.map(([key, name]) => (
+        <p key={key}>
+          {t.rich("feeChange", {
+            fee: names(name),
+            before: amount(key, before),
+            after: amount(key, after),
+          })}
+        </p>
+      ))}
+    </div>
   );
 }

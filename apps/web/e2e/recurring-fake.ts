@@ -66,6 +66,7 @@ export const recurringOf = (over: Partial<Recurring> = {}): Recurring => ({
   service: "standard",
   payment_mode: "cashPickup",
   agreed_total_millimes: 11_500,
+  agreed_fees: { retry_fee_millimes: 0, return_fee_millimes: 4_800, travel_fee_millimes: 5_200 },
   next_day: {
     day: "2026-11-09",
     start_at: "2026-11-09T13:00:00Z",
@@ -78,21 +79,21 @@ export const recurringOf = (over: Partial<Recurring> = {}): Recurring => ({
   ...over,
 });
 
-/** Thursday 5 Nov waits for a yes; Monday 2 was ordered. */
+/** Wednesday 4 Nov waits for a yes; Monday 2 was ordered. */
 export const waitingOne = (reason = "priceChanged"): Recurring =>
   recurringOf({
     waiting: [
       {
-        day: "2026-11-05",
-        start_at: "2026-11-05T13:00:00Z",
-        end_at: "2026-11-05T15:00:00Z",
+        day: "2026-11-04",
+        start_at: "2026-11-04T13:00:00Z",
+        end_at: "2026-11-04T15:00:00Z",
         reason,
       },
     ],
     recent_days: [
       {
-        day: "2026-11-05",
-        start_at: "2026-11-05T13:00:00Z",
+        day: "2026-11-04",
+        start_at: "2026-11-04T13:00:00Z",
         state: "waiting",
         reason,
         order_id: null,
@@ -278,7 +279,7 @@ const orderCreate = ({ accepted_total_millimes }: { accepted_total_millimes: num
       name: "Yasmine K.",
       phone: "+21620000000",
       address: { text: "Avenue Habib Bourguiba", landmark: "", zone_id: ZONES.tunis },
-      slot: { start_at: "2026-11-05T13:00:00Z", end_at: "2026-11-05T15:00:00Z" },
+      slot: { start_at: "2026-11-04T13:00:00Z", end_at: "2026-11-04T15:00:00Z" },
     },
     recipient: {
       name: "Amel B.",

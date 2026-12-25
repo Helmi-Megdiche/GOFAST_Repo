@@ -10637,7 +10637,8 @@
       "requoted": "The price has just been recalculated. Check it, then confirm.",
       "lostTitle": "We did not get the answer.",
       "lostText": "The recurring order may already be active. Try again: it will not be created twice.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "seeList": "See my recurring orders"
     },
     "refusals": {
       "returnFeeDue": "Outstanding return fees must be paid before a new order.",
@@ -10649,13 +10650,15 @@
       "outOfZone": "One of the addresses is no longer served.",
       "tooHeavy": "A parcel is over the maximum weight.",
       "priceUnavailable": "No price is available for this order at the moment.",
-      "phoneRequired": "This order would be sent with a phone number that is not your verified number. Repeat one of your own orders.",
+      "phoneRequired": "Your account has no verified phone number, so no recurring order can be sent. Contact GOFAST.",
       "slotInvalid": "This pickup time is not accepted. Choose another one.",
       "tooMany": "You already have 20 live recurring orders. Stop one first.",
       "notFinished": "This order is not finished yet.",
       "notRepeatable": "The Scheduled offer cannot be repeated.",
       "unavailable": "The original order no longer has all its details. Repeat another order.",
-      "unknown": "The request was not accepted. Check your choices."
+      "unknown": "The request was not accepted. Check your choices.",
+      "alreadyActive": "This order is already repeated on these days at this time.",
+      "promoNotRepeatable": "A price with a promo code cannot be repeated."
     },
     "reasons": {
       "priceChanged": "The price or the fees have changed since you agreed.",
@@ -10667,7 +10670,7 @@
       "outOfZone": "One of the addresses is no longer served. Stop this recurring order.",
       "tooHeavy": "A parcel is over the maximum weight.",
       "priceUnavailable": "No price is available for this order at the moment.",
-      "phoneRequired": "Only the person whose phone number is on the order can accept it. You can skip this day, stop, or repeat an order of your own.",
+      "phoneRequired": "Your account has no verified phone number, so no order can be sent. Contact GOFAST.",
       "holderGone": "The person who had agreed to the price no longer has access. Accept the price to continue.",
       "unavailable": "The original order no longer has all its details. Stop this one and repeat another order.",
       "late": "The order could not be placed in time.",
@@ -10722,11 +10725,14 @@
       "next": "If you accept, this price is used for the next orders.",
       "done": "Order placed. This price is used for the next ones.",
       "lost": "The order may already be placed. Try again: it will not be placed twice.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "feesChanged": "Announced fees that change",
+      "feeChange": "{fee}: <before></before> before, <after></after> now."
     },
     "home": {
       "waiting": "{count, plural, one {A recurring order is waiting for your answer.} other {# recurring orders are waiting for your answer.}}",
       "answer": "Answer"
-    }
+    },
+    "driverCalls": "The driver will call <phone></phone> for the pickup."
   }
 }

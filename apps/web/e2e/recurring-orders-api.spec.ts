@@ -12,7 +12,7 @@ import { COD, copyOf, recurringApi, RECURRING_ID, recurringOf, waitingOne } from
 
 const CREATE = "POST /v1/recurring-orders";
 const ONE = `/v1/recurring-orders/${RECURRING_ID}`;
-const YES = `POST ${ONE}/days/2026-11-05/order`;
+const YES = `POST ${ONE}/days/2026-11-04/order`;
 const NEW = `/compte/commandes/recurrentes/nouvelle?commande=${ORDER_NUMBER}`;
 const LIST = "/compte/commandes/recurrentes";
 
@@ -246,24 +246,30 @@ test("CMD-11 R205: a waiting day shows old and new price, and a yes orders at th
 }) => {
   const api = await recurringApi(page, { list: [waitingOne()] });
   await page.goto(`/fr${LIST}`);
-  await expect(waiting(page)).toContainText("jeudi 5 novembre");
+  await expect(waiting(page)).toContainText("mercredi 4 novembre");
   await expect(waiting(page)).toContainText("Le prix ou les frais ont changé");
   expect(api.calls("POST /v1/quotes")).toHaveLength(0);
   await button(page, "Voir le prix du jour").click();
   await expect(main(page).getByTestId("price-before")).toContainText("11,500 TND");
   await expect(main(page).getByTestId("price-now")).toContainText("12,750 TND");
   await expect(total(page)).toContainText("12,750 TND");
-  await expect(waiting(page)).toContainText("Frais de retour");
+  // only the return fee moved: 4,800 agreed, 5,300 today
+  await expect(main(page).getByTestId("changed-fees")).toContainText(
+    "Frais de retour : 4,800 TND avant, 5,300 TND maintenant.",
+  );
+  await expect(main(page).getByTestId("changed-fees").locator("p")).toHaveCount(1);
+  await expect(waiting(page).getByTestId("driver-calls")).toContainText("+21620000000");
   await button(page, "Commander à ce prix").dblclick();
   await expect(main(page).getByText("Commande passée. Ce prix sera utilisé")).toBeVisible();
   await expect(waiting(page)).toHaveCount(0);
   expect(api.calls("POST /v1/quotes")[0]!.body).toMatchObject({
-    pickup_start_at: "2026-11-05T13:00:00Z",
+    pickup_start_at: "2026-11-04T13:00:00Z",
   });
   expect(api.calls(YES)).toHaveLength(1);
   expect(api.calls(YES)[0]!.body).toEqual({
     quote_id: expect.any(String),
     accepted_total_millimes: 12_750,
+    freight_payer_accepted: false,
   });
   expect(api.calls(YES)[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   expect(api.state.unexpected).toEqual([]);
@@ -287,7 +293,30 @@ test("CMD-11 R607: a yes to cash on delivery accepts the new freight amount firs
   await button(page, "Commander à ce prix").click();
   await expect(main(page).getByText("Commande passée.")).toBeVisible();
   expect(api.calls(YES)).toHaveLength(1);
+  expect(api.calls(YES)[0]!.body).toMatchObject({ freight_payer_accepted: true });
 });
+
+for (const [name, field, words] of [
+  ["alreadyActive", "recurring_orders", "Cette commande est déjà répétée avec ces jours"],
+  ["notRepeatable", "promo_code", "Un prix avec un code promo ne peut pas être répété."],
+] as const) {
+  test(`CMD-11 R205: the refusal ${field} ${name} is said in words`, async ({ page }) => {
+    const api = await recurringApi(page);
+    await openNew(page);
+    await fill(page);
+    await expect(total(page)).toContainText("12,750 TND");
+    await expect(main(page).getByTestId("driver-calls")).toContainText("+21620000000");
+    api.state.next.set(CREATE, [
+      { status: 422, body: apiError(422, [{ name: field, reason: name }]) },
+    ]);
+    await button(page, "Activer").click();
+    await expect(main(page).getByText(words)).toBeVisible();
+    if (name === "alreadyActive") {
+      await main(page).getByRole("link", { name: "Voir mes commandes récurrentes" }).click();
+      await expect(page).toHaveURL(new RegExp(LIST));
+    }
+  });
+}
 
 test("CMD-11 R205 R202: a changed price is shown again, and a lost yes keeps its key", async ({
   page,
@@ -308,7 +337,7 @@ test("CMD-11 R205 R202: a changed price is shown again, and a lost yes keeps its
   await button(page, "Accepter le nouveau prix").click();
   api.state.next.set(YES, ["cut"]);
   await button(page, "Commander à ce prix").click();
-  await expect(main(page).getByText("La commande est peut-être déjà passée.")).toBeVisible();
+  await expect(main(page).getByText("La commande est peut-être déjà enregistrée.")).toBeVisible();
   await button(page, "Réessayer").click();
   await expect(main(page).getByText("Commande passée.")).toBeVisible();
   const [, lost, retried] = api.calls(YES);
@@ -321,10 +350,10 @@ test("CMD-11: a waiting day is skipped", async ({ page }) => {
   const api = await recurringApi(page, { list: [waitingOne("accountSuspended")] });
   await page.goto(`/fr${LIST}`);
   await expect(waiting(page)).toContainText("Votre compte est suspendu.");
-  await button(page, "Passer ce jour").click();
-  await expect(main(page).getByText("Enlèvement passé.")).toBeVisible();
+  await button(page, "Ne pas commander ce jour").click();
+  await expect(main(page).getByText("Enlèvement sauté.")).toBeVisible();
   await expect(waiting(page)).toHaveCount(0);
-  expect(api.calls(`POST ${ONE}/days/2026-11-05/skip`)).toHaveLength(1);
+  expect(api.calls(`POST ${ONE}/days/2026-11-04/skip`)).toHaveLength(1);
 });
 
 test("CMD-11: a day whose content cannot be sent offers no price", async ({ page }) => {
@@ -332,14 +361,14 @@ test("CMD-11: a day whose content cannot be sent offers no price", async ({ page
   await page.goto(`/fr${LIST}`);
   await expect(waiting(page)).toContainText("n'a plus toutes ses informations");
   await expect(button(page, "Voir le prix du jour")).toHaveCount(0);
-  await expect(button(page, "Passer ce jour")).toBeVisible();
+  await expect(button(page, "Ne pas commander ce jour")).toBeVisible();
 });
 
 test("CMD-11: skip the next pickup, then stop after a question", async ({ page }) => {
   const api = await recurringApi(page, { list: [recurringOf()] });
   await page.goto(`/fr${LIST}`);
-  await button(page, "Passer le prochain enlèvement").click();
-  await expect(main(page).getByText("Enlèvement passé.")).toBeVisible();
+  await button(page, "Sauter le prochain enlèvement").click();
+  await expect(main(page).getByText("Enlèvement sauté.")).toBeVisible();
   expect(api.calls(`POST ${ONE}/days/2026-11-09/skip`)).toHaveLength(1);
   await button(page, "Arrêter").click();
   const dialog = page.getByRole("dialog");

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  nextRecurringDay,
-  samePrice,
-  type AgreedPrice,
-} from "./recurring";
+import { nextRecurringDay, samePrice, type AgreedPrice } from "./recurring";
 import { RECURRING_LEAD_MS, RECURRING_MAX } from "./constants";
 
 const at = (iso: string) => Date.parse(iso);

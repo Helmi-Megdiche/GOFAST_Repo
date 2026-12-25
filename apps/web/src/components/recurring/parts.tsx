@@ -1,15 +1,30 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button } from "@fastgo/ui";
+import { Alert, Button, Ltr } from "@fastgo/ui";
 import { tunisTimeToUtc } from "@fastgo/domain";
+import { useLoader } from "@/components/account/use-loader";
 import { DateTime, Money } from "@/components/money";
 import { FeeList } from "@/components/order/fee-list";
 import { PriceLines } from "@/components/order/price-aside";
 import { SurchargeNotice } from "@/components/order/surcharge-notice";
 import { usesApi } from "@/lib/api/domains";
+import { profilePort } from "@/lib/data";
 import { totalLabel } from "@/lib/order/funnel";
 import { MOCK_FEES, type DayQuote } from "./use-day-quote";
+
+/** R102: the number each pickup is sent with is the signed-in account's verified one. */
+export function DriverCalls() {
+  const t = useTranslations("recurring");
+  const { state } = useLoader((session) => profilePort().get(session), "recurring-phone");
+  const phone = state.status === "ready" && state.data.phoneVerified ? state.data.phone : null;
+  if (!phone) return null;
+  return (
+    <p className="text-sm" data-testid="driver-calls">
+      {t.rich("driverCalls", { phone: () => <Ltr>{phone}</Ltr> })}
+    </p>
+  );
+}
 
 /** "De 09 h 00 à 11 h 00", from the "HH:MM" of the schedule. */
 export function WindowText({ start, end }: { start: string; end: string }) {

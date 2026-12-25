@@ -26,7 +26,7 @@ import {
   refusalKey,
   type PickupWindow,
 } from "@/lib/order/recurring-orders";
-import { ChangedPrice, DayAt, DayPrice, WindowText } from "./parts";
+import { ChangedPrice, DayAt, DayPrice, DriverCalls, WindowText } from "./parts";
 import { MOCK_FEES, useDayQuote } from "./use-day-quote";
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -394,6 +394,14 @@ function Form({
         {refusal ? (
           <Alert tone={refusal === "requote" ? "warning" : "error"}>
             {refusal === "requote" ? t("new.requoted") : t(`refusals.${refusalKey(refusal)}`)}
+            {refusal === "alreadyActive" ? (
+              <>
+                {" "}
+                <Link href={`${base}/recurrentes`} className="font-semibold underline">
+                  {t("new.seeList")}
+                </Link>
+              </>
+            ) : null}
           </Alert>
         ) : null}
         {lost ? (
@@ -484,6 +492,7 @@ function Summary({ copy, code }: { copy: OrderCopyView; code: string }) {
             )
           : null}
       </dl>
+      <DriverCalls />
     </Card>
   );
 }

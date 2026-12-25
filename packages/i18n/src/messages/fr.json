@@ -10637,7 +10637,8 @@
       "requoted": "Le prix vient d'être recalculé. Vérifiez-le, puis confirmez.",
       "lostTitle": "La réponse ne nous est pas parvenue.",
       "lostText": "La commande récurrente est peut-être déjà activée. Réessayez : elle ne sera pas créée deux fois.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "seeList": "Voir mes commandes récurrentes"
     },
     "refusals": {
       "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande.",
@@ -10649,13 +10650,15 @@
       "outOfZone": "Une des adresses n'est plus desservie.",
       "tooHeavy": "Un colis dépasse le poids maximal.",
       "priceUnavailable": "Aucun prix n'est disponible pour cette commande pour le moment.",
-      "phoneRequired": "Cette commande partirait avec un numéro de téléphone qui n'est pas votre numéro vérifié. Répétez une de vos propres commandes.",
+      "phoneRequired": "Votre compte n'a pas de numéro de téléphone vérifié : aucune commande récurrente ne peut partir. Contactez GOFAST.",
       "slotInvalid": "Cet horaire n'est pas accepté. Choisissez-en un autre.",
       "tooMany": "Vous avez déjà 20 commandes récurrentes actives. Arrêtez-en une d'abord.",
       "notFinished": "Cette commande n'est pas encore terminée.",
       "notRepeatable": "L'offre Programmée ne peut pas être répétée.",
       "unavailable": "La commande d'origine n'a plus toutes ses informations. Répétez une autre commande.",
-      "unknown": "La demande n'a pas été acceptée. Vérifiez vos choix."
+      "unknown": "La demande n'a pas été acceptée. Vérifiez vos choix.",
+      "alreadyActive": "Cette commande est déjà répétée avec ces jours et cet horaire.",
+      "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété."
     },
     "reasons": {
       "priceChanged": "Le prix ou les frais ont changé depuis votre accord.",
@@ -10667,7 +10670,7 @@
       "outOfZone": "Une des adresses n'est plus desservie. Arrêtez cette commande récurrente.",
       "tooHeavy": "Un colis dépasse le poids maximal.",
       "priceUnavailable": "Aucun prix n'est disponible pour cette commande pour le moment.",
-      "phoneRequired": "Seule la personne dont le numéro figure sur la commande peut l'accepter. Vous pouvez passer ce jour, arrêter, ou répéter une de vos commandes.",
+      "phoneRequired": "Votre compte n'a pas de numéro de téléphone vérifié : aucune commande ne peut partir. Contactez GOFAST.",
       "holderGone": "La personne qui avait accepté le prix n'a plus accès au compte. Acceptez le prix pour continuer.",
       "unavailable": "La commande d'origine n'a plus toutes ses informations. Arrêtez et répétez une autre commande.",
       "late": "La commande n'a pas pu être passée à temps.",
@@ -10695,18 +10698,18 @@
       "recent": "Derniers jours",
       "states": {
         "ordered": "Commandée",
-        "skipped": "Passé",
+        "skipped": "Sauté",
         "missed": "Manqué",
         "waiting": "En attente"
       },
       "seeOrder": "Voir la commande <code></code>",
-      "skipNext": "Passer le prochain enlèvement",
+      "skipNext": "Sauter le prochain enlèvement",
       "stop": "Arrêter",
       "stopTitle": "Arrêter cette commande récurrente ?",
       "stopText": "Plus aucune commande ne sera créée. Les commandes déjà passées restent.",
       "stopConfirm": "Arrêter",
       "cancel": "Annuler",
-      "skippedDone": "Enlèvement passé. Rien ne sera commandé ce jour-là.",
+      "skippedDone": "Enlèvement sauté. Rien ne sera commandé ce jour-là.",
       "stoppedDone": "Commande récurrente arrêtée.",
       "actionFailed": "L'action n'a pas abouti. Réessayez.",
       "conflict": "La situation a changé entre-temps. La liste a été mise à jour."
@@ -10714,19 +10717,22 @@
     "waiting": {
       "title": "Enlèvement du <day></day> : nous attendons votre réponse.",
       "see": "Voir le prix du jour",
-      "skip": "Passer ce jour",
+      "skip": "Ne pas commander ce jour",
       "before": "Prix convenu",
       "now": "Nouveau prix",
       "order": "Commander à ce prix",
       "ordering": "Commande en cours…",
       "next": "Si vous acceptez, ce prix sera utilisé pour les prochaines commandes.",
       "done": "Commande passée. Ce prix sera utilisé pour les prochaines.",
-      "lost": "La commande est peut-être déjà passée. Réessayez : elle ne sera pas passée deux fois.",
-      "retry": "Réessayer"
+      "lost": "La commande est peut-être déjà enregistrée. Réessayez : elle ne sera pas créée deux fois.",
+      "retry": "Réessayer",
+      "feesChanged": "Frais annoncés qui changent",
+      "feeChange": "{fee} : <before></before> avant, <after></after> maintenant."
     },
     "home": {
       "waiting": "{count, plural, one {Une commande récurrente attend votre réponse.} other {# commandes récurrentes attendent votre réponse.}}",
       "answer": "Répondre"
-    }
+    },
+    "driverCalls": "Le chauffeur appellera le <phone></phone> pour l'enlèvement."
   }
 }

@@ -55,5 +55,5 @@ test("CMD-11 R205 from the orders list: a waiting day is ordered at today's pric
   await expect(main(page).getByTestId("price-now")).toContainText(money(12_750, "fr"));
   await main(page).getByRole("button", { name: fr.waiting.order, exact: true }).click();
   await expect(main(page)).toContainText(fr.waiting.done);
-  expect(api.calls.filter((call) => call.path.endsWith("/days/2026-11-05/order"))).toHaveLength(1);
+  expect(api.calls.filter((call) => call.path.endsWith("/days/2026-11-04/order"))).toHaveLength(1);
 });

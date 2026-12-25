@@ -1,4 +1,9 @@
-import { nextRecurringDay } from "@fastgo/domain";
+import {
+  FAILED_PICKUP_FEE_MILLIMES,
+  NEW_ATTEMPT_FEE_MILLIMES,
+  nextRecurringDay,
+  RETURN_FEE_MILLIMES,
+} from "@fastgo/domain";
 import { now } from "../order/clock";
 import { getAccountOrder, getOrderCopy } from "./account-orders";
 import { mockDelay } from "./delay";
@@ -47,6 +52,11 @@ async function create(session: Session, input: RecurringCreateInput, key: string
     service: order.service,
     paymentMode: input.paymentMode,
     agreedTotalMillimes: input.acceptedTotalMillimes,
+    agreedFees: {
+      retryFeeMillimes: NEW_ATTEMPT_FEE_MILLIMES,
+      returnFeeMillimes: RETURN_FEE_MILLIMES,
+      travelFeeMillimes: FAILED_PICKUP_FEE_MILLIMES,
+    },
     nextDay: nextOf(input, now()),
     waiting: [],
     recentDays: [],
