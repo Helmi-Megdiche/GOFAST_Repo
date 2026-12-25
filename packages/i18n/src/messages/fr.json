@@ -8337,7 +8337,7 @@
       "offline": "Hors ligne",
       "parcel": "Colis : <ltr>{barcode}</ltr>",
       "ask": "Demandez le code à 4 chiffres reçu par le destinataire.",
-      "askNamed": "Demandez le code à 4 chiffres reçu par {name}",
+      "askNamed": "Demandez à {name} le code à 4 chiffres reçu.",
       "inputLabel": "Code de remise à 4 chiffres",
       "keypad": "Clavier numérique",
       "erase": "Effacer un chiffre",

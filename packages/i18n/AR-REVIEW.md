@@ -5833,7 +5833,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.chat.you` | أنت | Vous | [ ] |
 | `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
 | `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
-| `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name} | Demandez le code à 4 chiffres reçu par {name} | [ ] |
+| `driverApp.code.askNamed` | اطلب من {name} الرمز المكوّن من 4 أرقام الذي استلمه. | Demandez à {name} le code à 4 chiffres reçu. | [ ] |
 | `driverApp.code.cannotCheck` | لا يمكن التحقق من هذا الرمز دون شبكة. انتظر عودة الشبكة ثم حاول مرة أخرى. | Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez. | [ ] |
 | `driverApp.code.erase` | حذف رقم | Effacer un chiffre | [ ] |
 | `driverApp.code.inputLabel` | رمز التسليم المكوّن من 4 أرقام | Code de remise à 4 chiffres | [ ] |

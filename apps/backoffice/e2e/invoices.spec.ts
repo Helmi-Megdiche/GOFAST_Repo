@@ -1258,6 +1258,15 @@ const REMINDER_TEXTS = [
       ["بعد 30 يومًا من الاستحقاق", "تعذّر إرسال 3 رسائل."],
     ],
   },
+  {
+    locale: LOCALES[2],
+    title: "Reminders",
+    rows: [
+      ["Due date", "Sent: 2 emails and 1 SMS"],
+      ["15 days after the due date", "Sent: 1 email", "2 messages could not be sent."],
+      ["30 days after the due date", "3 messages could not be sent."],
+    ],
+  },
 ] as const;
 
 for (const { locale, title, rows } of REMINDER_TEXTS) {
@@ -1275,7 +1284,7 @@ for (const { locale, title, rows } of REMINDER_TEXTS) {
         for (const text of texts) await expect(reminderRows(page).nth(index)).toContainText(text);
       // A step that sent nothing shows no SMS or e-mail count, one that sent only e-mails no SMS.
       await expect(reminderRows(page).nth(1)).not.toContainText(/SMS|قصيرة/);
-      await expect(reminderRows(page).nth(2)).not.toContainText(/Envoi :|المُرسَل/);
+      await expect(reminderRows(page).nth(2)).not.toContainText(/Envoi :|المُرسَل|Sent:/);
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       await checkPage(page, locale);
       if (viewport.width === 1440 || locale.code === "fr")

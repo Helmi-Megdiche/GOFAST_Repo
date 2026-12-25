@@ -104,5 +104,6 @@ describe("formatDayRange", () => {
   it("names both months, and both years", () => {
     expect(range("2026-11-30", "2026-12-06", "fr")).toBe("30 nov.–6 déc. 2026");
     expect(range("2026-12-28", "2027-01-03", "en")).toBe("28 Dec 2026–3 Jan 2027");
+    expect(range("2026-11-30", "2026-12-06", "ar")).toMatch(/^30 نوفمبر–6 ديسمبر/);
   });
 });
