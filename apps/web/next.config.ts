@@ -72,6 +72,15 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      // BO-18: the link that stops the offers holds a token of the person: the same care.
+      {
+        source: "/:locale(fr|ar|en)/stop/:token",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   turbopack: { root: path.resolve(process.cwd(), "../..") },

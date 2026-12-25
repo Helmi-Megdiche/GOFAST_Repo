@@ -303,7 +303,7 @@ export function createMockProfile(): ProfilePort {
       return { status: "noCode" };
     },
     updateName,
-    setNotifications: (session, prefs) => setNotifications(session, prefs),
+    setNotifications: (session, changes) => setNotifications(session, changes),
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
     closeBlocker,

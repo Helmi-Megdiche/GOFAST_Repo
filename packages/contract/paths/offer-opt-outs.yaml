@@ -1,0 +1,25 @@
+post:
+  operationId: createOfferOptOut
+  summary: Stop receiving offers, from the link of a message
+  description: >-
+    BO-18 (YB1). The way out of every campaign message, without signing in. The person of the message gets no offer any more, by SMS nor by
+    e-mail (`notifications.offers` of `Me` becomes false); the notices about orders are not touched. The same link used again answers 204 again
+    and withdraws an agreement given since. The person can agree again in the profile. 404 for a token that was never sent. Limited per IP: 429.
+  tags: [account]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/campaign.yaml#/OfferOptOut" }
+  responses:
+    "204":
+      description: No more offers.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

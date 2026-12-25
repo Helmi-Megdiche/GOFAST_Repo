@@ -20,6 +20,8 @@ import { ServerError } from "../api/errors";
 import { createMockMoney } from "./merchant-money";
 import { createMockImport } from "./order-import";
 import { createApiClaims } from "../api/claims";
+import { createApiOfferOptOut } from "../api/offer-opt-outs";
+import { createMockOfferOptOut } from "./offer-opt-outs";
 import { createApiOrderAccount } from "../api/order-account";
 import { contactClient, createApiContact } from "../api/contact";
 import { createApiDriverApplication, driverClient } from "../api/driver-application";
@@ -54,6 +56,7 @@ import type {
   LabelsPort,
   MerchantMoneyPort,
   MerchantPort,
+  OfferOptOutPort,
   OrderAccountPort,
   OrderImportPort,
   OrdersPort,
@@ -287,6 +290,15 @@ export function contactPort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
 ): ContactPort {
   return usesApi("orders", flag) ? createApiContact(contactClient()) : createMockContact();
+}
+
+/** The way out of a campaign message (BO-18). No session: it follows `orders`, like the contact form. */
+export function offerOptOutPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+): OfferOptOutPort {
+  return usesApi("orders", flag)
+    ? createApiOfferOptOut(createApiClient())
+    : createMockOfferOptOut();
 }
 
 /** The public driver application (W08, FE-05, BO-11). No session: it follows `orders`, like the contact form. */

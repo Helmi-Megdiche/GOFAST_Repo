@@ -122,4 +122,23 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
       ["unsupported_method", "positive_data_acceptance"],
     );
   });
+  // BO-18: the campaigns. A made-up id is 404 and a day already past 422 or a text of blanks 400, all documented, so
+  // `positive_data_acceptance` is off; `negative_data_rejection` too (the Cookie header is fixed).
+  it("finds no difference on the campaign routes, signed in as an admin", async () => {
+    await schemathesis(
+      ["listCampaigns", "createCampaign", "getCampaignReach", "stopCampaign"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.adminCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the campaign approval, signed in as management", async () => {
+    await schemathesis(
+      ["listCampaigns", "approveCampaign"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.managementCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the way out of a campaign message (public)", async () => {
+    await schemathesis(["createOfferOptOut"], ["unsupported_method", "positive_data_acceptance"]);
+  });
 });

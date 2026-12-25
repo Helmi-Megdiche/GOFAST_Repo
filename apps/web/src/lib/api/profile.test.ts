@@ -173,11 +173,14 @@ describe("api profile adapter, write (PATCH /v1/me)", () => {
     await expect(profile.updateName(SESSION, "Lina")).rejects.toBeInstanceOf(NetworkError);
   });
 
-  it("notifications: sends the three booleans together and nothing else", async () => {
-    const { profile, calls } = setup(() => json(200, me()));
-    const wanted = { sms: false, email: true, offers: false };
-    expect(await profile.setNotifications(SESSION, wanted)).toEqual({ status: "ok" });
-    expect(JSON.parse(calls[0]!.body)).toEqual({ notifications: wanted });
+  it("BO-18: notifications: sends only the flags given and gives back what the server holds", async () => {
+    const held = { sms: false, email: true, offers: false };
+    const { profile, calls } = setup(() => json(200, me({ notifications: held })));
+    expect(await profile.setNotifications(SESSION, { sms: false })).toEqual({
+      status: "ok",
+      notifications: held,
+    });
+    expect(JSON.parse(calls[0]!.body)).toEqual({ notifications: { sms: false } });
   });
 
   it("notifications: 401, 403, 500 and a lost answer map like the name", async () => {

@@ -2216,6 +2216,7 @@
     "alreadyStopped": "This promo code is already stopped."
   },
   "apiSms": {
+    "campaignOptOut": "Stop receiving our offers: {link}",
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
     "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
     "slotChosen": "GOFAST: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}.",
@@ -2230,6 +2231,7 @@
     "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone."
   },
   "apiEmail": {
+    "campaignOptOut": "Stop receiving our offers: {link}",
     "invoiceReminder": {
       "dueToday": {
         "subject": "GOFAST: invoice {number} is due today",
@@ -2304,7 +2306,8 @@
         "utilisateurs": "Users and roles",
         "journal": "Audit log",
         "parametres": "Settings",
-        "rh": "HR"
+        "rh": "HR",
+        "campagnes": "Campaigns"
       }
     },
     "roles": {
@@ -5236,6 +5239,9 @@
         "staffShift_added": "Clocking added",
         "staffShift_ended": "Clocking ended",
         "staffShift_removed": "Clocking removed",
+        "campaignPrepared": "Campaign prepared",
+        "campaignApproved": "Campaign approved",
+        "campaignStopped": "Campaign stopped",
         "customer_phoneVerified": "Customer's phone verified with an agent",
         "customer_phoneCode": "Code requested for a caller"
       },
@@ -5272,7 +5278,8 @@
         "fleetExpense": "Expense",
         "recurringRound": "Recurring round",
         "webhook": "Webhook",
-        "staffFile": "HR file"
+        "staffFile": "HR file",
+        "campaign": "Campaign"
       },
       "fields": {
         "name": "Name",
@@ -8108,6 +8115,160 @@
         "unavailable": "It could not be sent. Try again.",
         "unsure": "No answer was received: it may have been saved. Read the list again before you retry."
       }
+    },
+    "campaigns": {
+      "title": "Campaigns",
+      "subtitle": "SMS and e-mails to customers who agreed to offers.",
+      "new": "New campaign",
+      "loading": "Loading campaigns…",
+      "error": "Could not load the campaigns.",
+      "retry": "Try again",
+      "empty": "No campaign yet.",
+      "columns": {
+        "name": "Campaign",
+        "dates": "Dates",
+        "messages": "Messages sent",
+        "optOuts": "Opt-outs",
+        "action": "Actions"
+      },
+      "audience": {
+        "all": "All customers",
+        "individuals": "Private customers",
+        "merchants": "Merchants"
+      },
+      "state": {
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "sending": "Sending",
+        "done": "Sent",
+        "ended": "Ended",
+        "stopped": "Stopped"
+      },
+      "channel": {
+        "sms": "SMS",
+        "email": "E-mail"
+      },
+      "counts": {
+        "sent": "<sent></sent> of <total></total> sent",
+        "notStarted": "Nothing sent yet",
+        "failed": "{count, plural, one {<n>#</n> failed} other {<n>#</n> failed}}",
+        "skipped": "{count, plural, one {<n>#</n> skipped} other {<n>#</n> skipped}}"
+      },
+      "dates": "From <from></from> to <to></to>",
+      "open": "View texts",
+      "openOf": "View texts of campaign {name}",
+      "approve": "Approve",
+      "approveOf": "Approve campaign {name}",
+      "stop": "Stop",
+      "stopOf": "Stop campaign {name}",
+      "own": "Your campaign: someone else approves it.",
+      "preparedBy": "Prepared by <name></name>",
+      "approvedBy": "Approved by <name></name>",
+      "stoppedBy": "Stopped by <name></name>",
+      "notApproved": "Not approved yet",
+      "nameMissing": "Name not available",
+      "detail": {
+        "close": "Close",
+        "sms": "SMS text",
+        "email": "E-mail",
+        "french": "French",
+        "arabic": "Arabic",
+        "english": "English",
+        "subject": "Subject",
+        "people": "History"
+      },
+      "approveTitle": "Approve and send the campaign",
+      "approveText": "The campaign “<name></name>” will leave by day, on the planned dates.",
+      "approveSms": "{count, plural, =0 {Nobody will get an SMS.} one {<n>#</n> person will get an SMS.} other {<n>#</n> people will get an SMS.}}",
+      "approveEmail": "{count, plural, =0 {Nobody will get an e-mail.} one {<n>#</n> person will get an e-mail.} other {<n>#</n> people will get an e-mail.}}",
+      "noRecall": "A message that has left cannot be called back.",
+      "approveConfirm": "Approve campaign",
+      "stopTitle": "Stop the campaign",
+      "stopText": "The campaign “<name></name>” stops for good: what has not left will never leave.",
+      "stopKeeps": "Messages already sent cannot be called back.",
+      "stopConfirm": "Stop campaign",
+      "cancel": "Cancel",
+      "sending": "Sending…",
+      "approved": "Campaign approved.",
+      "stopped": "Campaign stopped.",
+      "created": "Campaign prepared. Management has to approve it.",
+      "reach": {
+        "title": "Who will get it",
+        "loading": "Counting people…",
+        "error": "Could not count the people.",
+        "people": "People reached",
+        "sms": "By SMS",
+        "email": "By e-mail",
+        "note": "Only customers who agreed to offers are counted.",
+        "perDay": "At most <n></n> campaign e-mails leave in 24 hours.",
+        "days": "{count, plural, one {All the e-mails will leave in about <n>#</n> day.} other {All the e-mails will leave in about <n>#</n> days.}}",
+        "tooLong": "That is longer than the chosen dates (days: <n></n>): some will not leave. Move the last day later.",
+        "never": "No campaign e-mail can leave at the moment."
+      },
+      "form": {
+        "title": "New campaign",
+        "intro": "Management approves it before anything leaves. The texts cannot change afterwards.",
+        "back": "Back to campaigns",
+        "name": "Campaign name",
+        "nameHint": "For the team only, never sent.",
+        "audience": "Audience",
+        "channels": "Channels",
+        "sendSms": "Send an SMS",
+        "sendEmail": "Send an e-mail",
+        "linkNote": "A link to stop the offers is added to every message by itself.",
+        "languages": "Each person gets the text in the language of their account.",
+        "sms": {
+          "fr": "SMS in French",
+          "ar": "SMS in Arabic",
+          "en": "SMS in English"
+        },
+        "subject": {
+          "fr": "Subject in French",
+          "ar": "Subject in Arabic",
+          "en": "Subject in English"
+        },
+        "body": {
+          "fr": "Message in French",
+          "ar": "Message in Arabic",
+          "en": "Message in English"
+        },
+        "counter": "<chars></chars> / <max></max> characters",
+        "parts": "{count, plural, =0 {No SMS} other {<n>#</n> SMS with the stop link}}",
+        "partsAbout": "{count, plural, =0 {No SMS} other {About <n>#</n> SMS with the stop link}}",
+        "startsOn": "First day",
+        "endsOn": "Last day (included)",
+        "datesHint": "Messages leave by day, between these two dates.",
+        "submit": "Prepare campaign"
+      },
+      "problems": {
+        "required": "This field is required.",
+        "tooLong": "The text is too long.",
+        "oneLine": "The subject is one line.",
+        "channel": "Choose at least one channel: SMS or e-mail.",
+        "past": "This date is past.",
+        "beforeStart": "The last day is before the first."
+      },
+      "errors": {
+        "pastDate": "The campaign's last day is over.",
+        "endsInvalid": "The last day is not accepted: it cannot be before the first.",
+        "notDraft": "This campaign is no longer a draft: it was already approved or stopped.",
+        "alreadyStopped": "This campaign is already stopped.",
+        "alreadyOver": "This campaign is over: there is nothing left to stop.",
+        "preparedBySelf": "You prepared this campaign: someone else has to approve it.",
+        "forbidden": "Your role does not allow this.",
+        "notFound": "This campaign no longer exists.",
+        "keyReused": "The request changed between two attempts. Try again.",
+        "busy": "The campaign has just changed. Try again.",
+        "invalid": "The server refused the request. Check the fields.",
+        "unavailable": "No answer from the service. Try again: it will not be done twice."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "text": "The campaign you are writing will be lost.",
+        "stay": "Keep writing",
+        "leave": "Leave"
+      },
+      "approveNow": "These are the numbers now: the people are taken when the sending begins."
     }
   },
   "driverApp": {
@@ -10124,5 +10285,23 @@
     "freight": "Delivery",
     "cod": "Cash on delivery (COD)",
     "failed": "We could not load the receipt."
+  },
+  "offerOptOut": {
+    "metaTitle": "Stop offers",
+    "title": "Stop receiving our offers?",
+    "text": "You will get no more GOFAST offers, by SMS or e-mail.",
+    "orders": "Messages about your orders continue.",
+    "button": "Stop the offers",
+    "sending": "One moment…",
+    "doneTitle": "Done",
+    "doneText": "You will get no more offers. Messages about your orders continue.",
+    "again": "You can turn offers on again at any time in your profile.",
+    "profile": "Open my profile",
+    "unknownTitle": "Unknown link",
+    "unknownText": "This link matches no message. Open it again from the SMS or e-mail, or turn offers off in your profile.",
+    "wait": "Too many tries. Try again in a few minutes.",
+    "unavailable": "The service is not answering. Nothing is confirmed: check your connection and try again.",
+    "retry": "Try again",
+    "noscript": "This button needs JavaScript. You can also turn offers off in your profile."
   }
 }

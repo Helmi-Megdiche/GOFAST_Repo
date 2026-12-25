@@ -1,0 +1,53 @@
+get:
+  operationId: listCampaigns
+  summary: List the campaigns
+  description: >-
+    BO-18 (YB1). Every campaign, drafts and stopped ones included, newest first (`created_at`), cursor pagination, with its counts.
+  tags: [admin]
+  x-roles: [management, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/campaign.yaml#/CampaignPage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createCampaign
+  summary: Prepare a campaign (draft)
+  description: >-
+    BO-18 (YB1). Operations or Admin prepares a campaign; it is `draft` and nothing leaves until management approves it (`approveCampaign`).
+    Written in the audit log (`campaignPrepared`). Idempotent by key (R202). Refusals, with nothing written: 422 `pastDate` on `ends_on` before
+    today in Africa/Tunis; `invalid` on `ends_on` before `starts_on`; 409 KEY_REUSED when the key was used with other content
+    (provisional, YB1).
+  tags: [admin]
+  x-roles: [operations, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/campaign.yaml#/CampaignCreate" }
+  responses:
+    "201":
+      description: The campaign is `draft`. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/campaign.yaml#/Campaign" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

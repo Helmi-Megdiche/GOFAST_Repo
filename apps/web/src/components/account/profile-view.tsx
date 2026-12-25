@@ -238,13 +238,15 @@ function NotificationsCard({ port, session, profile, onChange, onSaved, onFailed
   const keys = ["sms", "email", "offers"] as const;
   const toSignIn = useSignInRedirect();
   const [prefs, setPrefs] = useState(profile.notifications);
-  // One request at a time, each built from the latest wanted state (20-d): two quick clicks keep both.
+  // One request at a time, with what changed since the last save (20-d, BO-18): two quick clicks keep both.
   const [queue] = useState(() =>
     createPrefsQueue({
       initial: profile.notifications,
-      send: async (wanted) => {
+      send: async (changes) => {
         try {
-          return (await port.setNotifications(session, wanted)).status === "ok";
+          const answer = await port.setNotifications(session, changes);
+          if (answer.status !== "ok") return false;
+          return ("notifications" in answer && answer.notifications) || true;
         } catch (e) {
           toSignIn(e);
           if (e instanceof PersonLeftError) return "left";

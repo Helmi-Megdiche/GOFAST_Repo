@@ -11,6 +11,7 @@ export function ConfirmDialog({
   cancel,
   sending,
   busy,
+  disabled = false,
   error,
   onConfirm,
   onClose,
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   cancel: string;
   sending: string;
   busy: boolean;
+  /** True while what the person must read before confirming is not on screen yet. */
+  disabled?: boolean;
   error: string | null;
   onConfirm: () => void;
   onClose: () => void;
@@ -40,7 +43,7 @@ export function ConfirmDialog({
           <Button type="submit" variant="ghost" autoFocus disabled={busy}>
             {cancel}
           </Button>
-          <Button onClick={onConfirm} disabled={busy} aria-busy={busy}>
+          <Button onClick={onConfirm} disabled={busy || disabled} aria-busy={busy}>
             {busy ? sending : confirm}
           </Button>
         </>

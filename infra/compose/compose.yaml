@@ -232,6 +232,8 @@ services:
       FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
       # CLX4: `fake` (empty, the default) or `brevo`. The worker sends: it alone gets the key and the sender's address.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      # BO-18: the worker's value; the api says how many campaign e-mails leave in a day. Empty: 300.
+      EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-}
       # CMD-02: http://search:2322 with the `search` profile. Empty: no address suggestions. No depends_on on purpose.
       ADDRESS_SEARCH_URL: ${ADDRESS_SEARCH_URL:-}
       # The link in the tracking SMS: an origin, no trailing slash. Same value as the web image's site URL.

@@ -18,12 +18,12 @@
 	# The Android driver app sends its session token in this header on /v1/live (live.md). Caddy hides Authorization and cookies in its
 	# own logs, not this one: remove it, whatever is logged. Both spellings: the names are case-sensitive here, and reverse_proxy
 	# rewrites the header of an upgrade to the second one. Tested in waf.test.sh.
-	# A secret in a path is masked (#185): the driver phone's device id and the recipient link's token. This covers Caddy's own lines (a
+	# A secret in a path is masked (#185): the driver phone's device id, the recipient link's token and the token of a campaign's way out (BO-18). This covers Caddy's own lines (a
 	# 502; `uri` is only in debug lines); Next repeats the page's address in its two headers. The WAF's lines are covered by the `route` of the site.
 	log {
 		format filter {
-			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|^/+(?:(?:fr|ar|en)/+)?d/+)[^/?#]+" "${1}***"
-			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|^/+(?:(?:fr|ar|en)/+)?d/+)[^/?#]+" "${1}***"
+			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
+			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
 			request>headers>Next-Url delete
 			request>headers>Next-Router-State-Tree delete
 			request>headers>Sec-Websocket-Protocol delete
@@ -52,8 +52,9 @@
 #   Audit log: JSON on stdout, only blocked (403, 413) or flagged transactions (a rule matched), never an app 4xx/5xx.
 #   Parts A (header, holds the URI WITH its query string), H (rule matches, holds the matched value), Z (end). No request
 #   headers (B) and no bodies (C, I): no token or cookie header and no body (password, phone) reaches the logs (#185).
-#   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs. Two paths hold one: the WAF
-#   reads them with the secret replaced (the `route` of the site, #185).
+#   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs. Three paths hold one (the
+#   device id, the recipient link's token, the BO-18 way out `/stop/`): the WAF reads them with the secret replaced (the `route` of the
+#   site, #185).
 #   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
 #   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
 (waf) {
@@ -133,8 +134,8 @@ Disallow: /
 	route {
 		# #185: Coraza writes the whole address in its lines, and many of its rules log on their own, so the secret never reaches it: it
 		# reads `hidden` in its place, and the next step puts the secret back for the app. Only a segment of plain letters, digits, `-` and
-		# `_` is taken out, as a device id and a link token are; anything else there is an attack or a mistake, and the WAF reads it whole.
-		@secret path_regexp secret (?i)^(/v1/driver/devices/|/v1/recipient-links/|/(?:(?:fr|ar|en)/)?d/)([a-z0-9_-]+)(/[a-z0-9_/-]*)?$
+		# `_` is taken out, as a device id, a link token and a way-out token are; anything else there is an attack or a mistake, and the WAF reads it whole.
+		@secret path_regexp secret (?i)^(/v1/driver/devices/|/v1/recipient-links/|/(?:(?:fr|ar|en)/)?(?:d|stop)/)([a-z0-9_-]+)(/[a-z0-9_/-]*)?$
 		vars @secret secret_segment {re.secret.2}
 		rewrite @secret {re.secret.1}hidden{re.secret.3}
 
@@ -144,7 +145,7 @@ Disallow: /
 		import waf @not_order_import 5767168
 
 		@hidden vars_regexp {vars.secret_segment} .+
-		uri @hidden path_regexp (?i)^(/v1/driver/devices|/v1/recipient-links|(?:/(?:fr|ar|en))?/d)/hidden $1/{vars.secret_segment}
+		uri @hidden path_regexp (?i)^(/v1/driver/devices|/v1/recipient-links|(?:/(?:fr|ar|en))?/(?:d|stop))/hidden $1/{vars.secret_segment}
 	}
 
 	handle /v1/live {
