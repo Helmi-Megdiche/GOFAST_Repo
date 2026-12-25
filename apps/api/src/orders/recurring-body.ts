@@ -13,9 +13,7 @@ export function usableCopy(source: CopySource): Copy {
   const copy = orderCopyOf(source);
   const { sender, recipient } = copy;
   if (
-    [sender.name, sender.address.text, recipient.name, recipient.phone].some(
-      (v) => !v,
-    ) ||
+    [sender.name, sender.address.text, recipient.name, recipient.phone].some((v) => !v) ||
     !recipient.address.text
   )
     throw new ApiError("RULE_REFUSED", [{ name: "source_order_id", reason: "unavailable" }]);

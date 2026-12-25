@@ -674,7 +674,9 @@ describe("CMD-11: recurring orders", () => {
     const notRepeatable = [{ name: "promo_code", reason: "notRepeatable" }];
     const body = await createBody(who, order.id);
     expect(
-      await refusal(call(who, "POST", "/v1/recurring-orders", { ...body, ...(await promoQuote()) })),
+      await refusal(
+        call(who, "POST", "/v1/recurring-orders", { ...body, ...(await promoQuote()) }),
+      ),
     ).toEqual(notRepeatable);
     const r = await ok(call(who, "POST", "/v1/recurring-orders", body), 201);
     clock = due(D1);
@@ -694,9 +696,7 @@ describe("CMD-11: recurring orders", () => {
     const fees = (await quoteFor(who, (await read(who, r.id)).copy, D1.start_at)).announced_fees;
     expect(r.agreed_fees).toEqual(fees);
     clock = due(D1);
-    await world.q(
-      "update core.pricing_settings set retry_fee_millimes = retry_fee_millimes + 500",
-    );
+    await world.q("update core.pricing_settings set retry_fee_millimes = retry_fee_millimes + 500");
     await job();
     expect((await read(who, r.id)).agreed_fees).toEqual(fees);
     await ok(sayYes(who, r.id, D1), 201);

@@ -10,7 +10,12 @@ import type { Actor } from "../http/session.ts";
 import type { OrderOut, OrdersPort, OrdersService } from "./orders.service.ts";
 import { orderCopyOf } from "./order-copy.ts";
 import { orderBodyOf, usableCopy, verifiedPhone } from "./recurring-body.ts";
-import { agreedOf, RecurringGone, type RecurringOut, type RecurringRepo } from "./recurring.repo.ts";
+import {
+  agreedOf,
+  RecurringGone,
+  type RecurringOut,
+  type RecurringRepo,
+} from "./recurring.repo.ts";
 
 export type RecurringCreateIn = components["schemas"]["RecurringOrderCreate"];
 export type RecurringDetailOut = components["schemas"]["RecurringOrderDetail"];
