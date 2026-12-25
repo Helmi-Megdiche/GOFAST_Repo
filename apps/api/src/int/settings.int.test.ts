@@ -7,8 +7,11 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { claimsOptions } from "../claims/wiring.ts";
 import { dashboardOptions } from "../dashboard/wiring.ts";
 import { Db } from "../db/index.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -52,6 +55,10 @@ beforeAll(async () => {
     ordersOptions(deps),
     merchantsOptions(deps),
     dashboardOptions(deps),
+    claimsOptions({
+      ...deps,
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -416,7 +423,7 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(42);
+    expect(rules).toHaveLength(43);
     // FE-03: `forbidden_objects` takes a text, not a value; its bounds are those of each text (FE-03 below).
     for (const rule of rules.filter((r) => r.unit !== "texts")) {
       const name = rule.setting as string;
@@ -1027,5 +1034,36 @@ describe("FE-02 FE-03: cut-off times, parcel limits and forbidden objects", () =
         q("update core.pricing_settings set forbidden_objects = $1::jsonb", [wrong]),
         /pricing_settings_forbidden_objects/,
       );
+  });
+});
+
+describe("R803 GH-239: the claims a customer may open in a rolling hour", () => {
+  it("is 20 at first, and an approved lower value refuses the next claim with 429", async () => {
+    expect(await setting("claims_per_hour")).toMatchObject({
+      value: 20,
+      unit: "count",
+      nullable: false,
+      minimum: 1,
+      maximum: 1000,
+    });
+    const owner = await individual(testDb);
+    const { v } = await one(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [owner.owner],
+    );
+    const cookie = await new SessionStore(redis).create(owner.owner, false, v as string);
+    const customer = { id: owner.owner, cookie, role: "individual" };
+    const { tracking } = await seedOrder(testDb, merchants, owner, { segment: "b2c" });
+    const claim = () =>
+      call("POST", "/v1/tickets", {
+        who: customer,
+        body: { order_code: tracking, category: "other", message: "Question sur ma commande." },
+      });
+    await approved("claims_per_hour", 1);
+    expect((await claim()).status).toBe(201);
+    expect(refusal(await claim()).slice(0, 2)).toEqual([429, "TOO_MANY_ATTEMPTS"]);
+    // the value in force is read at each claim: no restart
+    await approved("claims_per_hour", 2);
+    expect((await claim()).status).toBe(201);
   });
 });

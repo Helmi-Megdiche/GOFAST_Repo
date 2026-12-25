@@ -74,6 +74,7 @@ export const SETTING_NAMES = [
   "parcel_medium_max_side_cm",
   "parcel_large_max_side_cm",
   "forbidden_objects",
+  "claims_per_hour",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {

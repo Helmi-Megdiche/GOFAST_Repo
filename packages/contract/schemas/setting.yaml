@@ -43,6 +43,7 @@ SettingName:
     - parcel_medium_max_side_cm
     - parcel_large_max_side_cm
     - forbidden_objects
+    - claims_per_hour
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -75,6 +76,8 @@ SettingName:
     `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does
     not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no
     limit.
+    Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling
+    hour (createTicket); staff are not limited.
 SurchargeSettingName:
   type: string
   enum:

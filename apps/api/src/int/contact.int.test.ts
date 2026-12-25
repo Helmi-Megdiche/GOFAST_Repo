@@ -532,7 +532,7 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
         },
       }) as unknown as Promise<Res>;
     const list = await as("GET", "/v1/tickets");
-    expect([list.statusCode, list.json()]).toEqual([200, []]);
+    expect([list.statusCode, list.json()]).toEqual([200, { items: [], next_cursor: null }]);
     expect((await as("GET", `/v1/tickets/${ref}`)).statusCode).toBe(404);
     expect(
       (await as("POST", `/v1/tickets/${ref}/messages`, { message: "C'est moi." })).statusCode,

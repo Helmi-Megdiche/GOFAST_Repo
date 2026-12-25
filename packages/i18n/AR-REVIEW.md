@@ -985,6 +985,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
 | `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
+| `backoffice.audit.settings.claims_per_hour` | الشكاوى لكل عميل في الساعة | Réclamations par client et par heure | [ ] |
 | `backoffice.audit.settings.confirm_alert_express_minutes` | تنبيه عن طلب سريع بانتظار التأكيد بعد | Alerte commande Express à confirmer après | [ ] |
 | `backoffice.audit.settings.confirm_alert_standard_minutes` | تنبيه عن طلب عادي بانتظار التأكيد بعد | Alerte commande Standard à confirmer après | [ ] |
 | `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
@@ -4766,6 +4767,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.feesNote` | تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة. | Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations. | [ ] |
 | `backoffice.settings.groups.alerts` | تنبيهات الاستغلال | Alertes d'exploitation | [ ] |
 | `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.settings.groups.claims` | الشكاوى | Réclamations | [ ] |
 | `backoffice.settings.groups.cutoffs` | الساعات القصوى للعروض | Heures limites des offres | [ ] |
 | `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
 | `backoffice.settings.groups.documents` | مدة حفظ الوثائق | Conservation des documents | [ ] |
@@ -5346,6 +5348,8 @@ native-speaker review before release (CLAUDE.md).
 | `claims.list.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.list.error.title` | تعذّر تحميل الشكاوى. | Les réclamations n'ont pas pu être chargées. | [ ] |
 | `claims.list.loading` | جارٍ تحميل الشكاوى… | Chargement des réclamations… | [ ] |
+| `claims.list.more` | عرض المزيد | Voir plus | [ ] |
+| `claims.list.moreError` | تعذّر تحميل البقية. | La suite n'a pas pu être chargée. | [ ] |
 | `claims.list.new` | طلب جديد | Nouvelle demande | [ ] |
 | `claims.list.open` | فتح | Ouvrir | [ ] |
 | `claims.list.openOf` | فتح {ref} | Ouvrir {ref} | [ ] |

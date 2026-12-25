@@ -1866,7 +1866,9 @@
         "action": "إجراء"
       },
       "open": "فتح",
-      "openOf": "فتح {ref}"
+      "openOf": "فتح {ref}",
+      "more": "عرض المزيد",
+      "moreError": "تعذّر تحميل البقية."
     },
     "new": {
       "title": "شكوى جديدة",
@@ -5320,7 +5322,8 @@
         "parcel_small_max_side_cm": "أطول ضلع، طرد صغير",
         "parcel_medium_max_side_cm": "أطول ضلع، طرد متوسط",
         "parcel_large_max_side_cm": "أطول ضلع، طرد كبير",
-        "forbidden_objects": "الأشياء الممنوعة"
+        "forbidden_objects": "الأشياء الممنوعة",
+        "claims_per_hour": "الشكاوى لكل عميل في الساعة"
       },
       "words": {
         "state_open": "مفتوحة",
@@ -6114,7 +6117,8 @@
         "dispatch": "التوزيع",
         "documents": "مدة حفظ الوثائق",
         "cutoffs": "الساعات القصوى للعروض",
-        "parcels": "حدود الطرود والأشياء الممنوعة"
+        "parcels": "حدود الطرود والأشياء الممنوعة",
+        "claims": "الشكاوى"
       },
       "lastChange": "عُدّل في <date></date>",
       "initial": "القيمة الأولية",

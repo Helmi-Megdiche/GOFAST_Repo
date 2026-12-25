@@ -321,6 +321,73 @@ describe("ESP-06 GH-239: the hourly cap of claims per account", () => {
   });
 });
 
+describe("R803 R804 GH-239: GET /v1/tickets is paged, newest change first", () => {
+  type Page = { items: { ref: string }[]; next_cursor: string | null };
+  const page = async (who: Who, query: string): Promise<Page> => {
+    const r = await call("GET", `/v1/tickets${query}`, { cookie: who.cookie });
+    expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
+    return r.json() as Page;
+  };
+  /** Every page to the end, `limit` at a time. */
+  const walk = async (who: Who, limit: number): Promise<string[][]> => {
+    const pages: string[][] = [];
+    let query = `?limit=${limit}`;
+    for (let i = 0; i < 20; i += 1) {
+      const p = await page(who, query);
+      pages.push(p.items.map((t) => t.ref));
+      if (p.next_cursor === null) return pages;
+      query = `?limit=${limit}&cursor=${encodeURIComponent(p.next_cursor)}`;
+    }
+    throw new Error("the list never ends");
+  };
+  const changedAt = (ref: string, at: string) =>
+    q("update core.tickets set created_at = $2, updated_at = $2 where ref = $1", [ref, at]);
+
+  it("rows that share one updated_at, or differ by a microsecond, are neither lost nor doubled; the last page says null", async () => {
+    ip = "10.24.5.1";
+    const me = await customer();
+    const code = await order(me);
+    const refs: string[] = [];
+    for (let i = 0; i < 5; i += 1) refs.push(await opened(me, code));
+    const [older, a, b, c, newer] = refs as [string, string, string, string, string];
+    await changedAt(older, "2026-12-01T10:00:00.123455Z");
+    for (const ref of [a, b, c]) await changedAt(ref, "2026-12-01T10:00:00.123456Z");
+    await changedAt(newer, "2026-12-01T10:00:00.123457Z");
+    expect(await walk(me, 2)).toEqual([[newer, c], [b, a], [older]]);
+    // a page that ends on the last row has no next one
+    expect((await page(me, "?limit=5")).next_cursor).toBeNull();
+    // the default page size holds them all
+    expect(await page(me, "")).toMatchObject({ next_cursor: null });
+  });
+
+  it("a merchant member sees the company's claims over the pages, whoever opened them", async () => {
+    ip = "10.24.5.2";
+    const a = await customer("merchant");
+    const b = await joins(a);
+    const code = await order(a);
+    const first = await opened(a, code);
+    const second = await opened(b, code);
+    const third = await opened(a, code);
+    expect((await walk(b, 1)).flat()).toEqual([third, second, first]);
+  });
+
+  it("a cursor that is not one of its own is the 400 of the order list", async () => {
+    ip = "10.24.5.3";
+    const me = await customer();
+    const orders = errorOf(await call("GET", "/v1/orders?cursor=abc", { cookie: me.cookie }));
+    expect(orders).toEqual([400, "VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]]);
+    for (const text of [
+      "abc",
+      "2026-13-45T00:00:00.000000Z|T-2041",
+      "2026-12-01T10:00:00.000000Z|x",
+    ]) {
+      const cursor = text === "abc" ? text : Buffer.from(text).toString("base64url");
+      const r = await call("GET", `/v1/tickets?cursor=${cursor}`, { cookie: me.cookie });
+      expect(errorOf(r), text).toEqual(orders);
+    }
+  });
+});
+
 describe("GH-24 S4: reads, roles and other companies", () => {
   it("EX10 T30: two members of a company both list and read the company's claim; a third company: empty list and 404; staff 403 on the customer's reads and reopen; no session 401", async () => {
     ip = "10.24.2.1";
@@ -344,7 +411,7 @@ describe("GH-24 S4: reads, roles and other companies", () => {
       expect(
         (await call("GET", "/v1/tickets", { cookie: who.cookie }))
           .json()
-          .map((x: { ref: string }) => x.ref),
+          .items.map((x: { ref: string }) => x.ref),
       ).toEqual([ref]);
       const d = await call("GET", `/v1/tickets/${ref}`, { cookie: who.cookie });
       expect(d.statusCode).toBe(200);
@@ -356,7 +423,10 @@ describe("GH-24 S4: reads, roles and other companies", () => {
       ]);
       expect(JSON.stringify(d.json())).not.toMatch(/Note interne|Agent Test|author_id|is_internal/);
     }
-    expect((await call("GET", "/v1/tickets", { cookie: third.cookie })).json()).toEqual([]);
+    expect((await call("GET", "/v1/tickets", { cookie: third.cookie })).json()).toEqual({
+      items: [],
+      next_cursor: null,
+    });
     const foreign = await call("GET", `/v1/tickets/${ref}`, { cookie: third.cookie });
     const unknown = await call("GET", "/v1/tickets/T-999999", { cookie: third.cookie });
     expect(errorOf(foreign)).toEqual([404, "NOT_FOUND", []]);
@@ -397,7 +467,7 @@ describe("GH-24 S4: reads, roles and other companies", () => {
     );
     await resolve(r2, 1);
     await resolve(r3, 31);
-    const list = (await call("GET", "/v1/tickets", { cookie: me.cookie })).json();
+    const list = (await call("GET", "/v1/tickets", { cookie: me.cookie })).json().items;
     expect(list.map((x: { ref: string; state: string }) => [x.ref, x.state])).toEqual([
       [r1, "to_complete"],
       [r2, "resolved"],

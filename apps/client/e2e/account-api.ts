@@ -155,7 +155,10 @@ export async function accountApi(page: Page, locale: Locale = "fr") {
         next_cursor: null,
       },
     }),
-    "GET /v1/tickets": () => ({ status: 200, body: tickets.map(summary) }),
+    "GET /v1/tickets": () => ({
+      status: 200,
+      body: { items: tickets.map(summary), next_cursor: null },
+    }),
     "POST /v1/ticket-attachments": (call) => {
       const n = ++uploads;
       const name = /filename="([^"]+)"/.exec(String(call.body))?.[1] ?? `file-${n}`;

@@ -15,6 +15,7 @@ import { findingFields, type Report, reportOf } from "./finding.ts";
 export type TicketInput = components["schemas"]["TicketInput"];
 export type TicketMessageInput = components["schemas"]["TicketMessageInput"];
 export type TicketSummary = components["schemas"]["TicketSummary"];
+export type TicketList = components["schemas"]["TicketList"];
 export type TicketDetail = components["schemas"]["TicketDetail"];
 export type TicketMessage = components["schemas"]["TicketMessage"];
 
@@ -33,6 +34,7 @@ export type ClaimRow = {
   foundOn: string | null;
   foundTime: string | null;
 };
+export type ClaimPage = { rows: ClaimRow[]; nextCursor: string | null };
 export type ClaimMessageRow = {
   id: string;
   author: "client" | "staff";
@@ -55,8 +57,8 @@ export interface ClaimsPort {
     /** A damage or a loss: what it states, judged on the order's dates in the transaction of the insert (R801). */
     report?: Report,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }>;
-  /** Newest change first. */
-  list(actor: Actor): Promise<ClaimRow[]>;
+  /** Newest change first, one page. */
+  list(actor: Actor, q: { limit: number; cursor?: string }): Promise<ClaimPage | "badCursor">;
   /** The claim and its messages for the client (never an internal note, T30); null when unknown or not the caller's. */
   get(actor: Actor, ref: string): Promise<{ row: ClaimRow; messages: ClaimMessageRow[] } | null>;
   reply(
@@ -183,9 +185,12 @@ export class ClaimsService {
     return { ref: r.ref };
   }
 
-  async list(actor: Actor): Promise<TicketSummary[]> {
+  async list(actor: Actor, q: { limit: number; cursor?: string }): Promise<TicketList> {
     const at = this.now();
-    return (await this.d.port.list(actor)).map((r) => this.summary(r, at));
+    const page = await this.d.port.list(actor, q);
+    if (page === "badCursor")
+      throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+    return { items: page.rows.map((r) => this.summary(r, at)), next_cursor: page.nextCursor };
   }
 
   async get(actor: Actor, ref: string): Promise<TicketDetail> {

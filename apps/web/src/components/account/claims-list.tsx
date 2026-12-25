@@ -1,11 +1,16 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Card, Icon, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
+import { signInAgain } from "@/components/pro/parts";
 import { Link } from "@/i18n/navigation";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
+import { AuthRequiredError } from "@/lib/api/errors";
 import { claimsPort, profilePort } from "@/lib/data";
+import type { ClaimsPage } from "@/lib/data/claims";
+import { useSession } from "@/lib/data/use-session";
 import { ClaimStateBadge } from "./claim-parts";
 import { featureAvailable } from "./feature-available";
 import { TableCard } from "./orders-list";
@@ -23,19 +28,15 @@ export function NewClaimButton({ space }: { space: OrderSpace }) {
   );
 }
 
-/** C06 (ESP-06): the account's claims, most recently updated first. */
-export function ClaimsList({
-  space,
-  look = "table",
-}: {
+type Props = {
   space: OrderSpace;
   /** "rows": the app's list (AC18). */
   look?: "table" | "rows";
-}) {
-  const { claims, merchant } = ORDER_SPACES[space];
+};
+
+/** C06 (ESP-06): the account's claims, most recently updated first. */
+export function ClaimsList({ space, look = "table" }: Props) {
   const t = useTranslations("claims.list");
-  const c = useTranslations("claims.category");
-  const app = useTranslations("clientApp.help");
   const rowsLook = look === "rows";
   const { state, reload } = useLoader((session) => claimsPort().list(session), "claims");
 
@@ -58,7 +59,60 @@ export function ClaimsList({
       </Alert>
     );
   }
-  const rows = state.data;
+  return <ClaimRows first={state.data} space={space} look={look} />;
+}
+
+/**
+ * The first page and the ones asked with "show more" (GH-239), as the merchant's COD payouts do. A new account or a reload
+ * unmounts this, so a late answer of the old list is dropped.
+ */
+function ClaimRows({ first, space, look }: Required<Props> & { first: ClaimsPage }) {
+  const t = useTranslations("claims.list");
+  const locale = useLocale();
+  const session = useSession();
+  const [more, setMore] = useState<ClaimsPage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const rows = [...first.items, ...(more?.items ?? [])];
+  const cursor = more ? more.nextCursor : first.nextCursor;
+
+  async function loadMore() {
+    if (!session || !cursor || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const page = await claimsPort().list(session, cursor);
+      setMore((before) => ({
+        items: [...(before?.items ?? []), ...page.items],
+        nextCursor: page.nextCursor,
+      }));
+    } catch (error) {
+      if (error instanceof AuthRequiredError) signInAgain(locale);
+      else setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ClaimTable rows={rows} space={space} look={look} />
+      {failed ? <Alert tone="error">{t("moreError")}</Alert> : null}
+      {cursor ? (
+        <Button className="self-start" variant="secondary" onClick={loadMore} disabled={busy}>
+          {t("more")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function ClaimTable({ rows, space, look }: Required<Props> & { rows: ClaimsPage["items"] }) {
+  const { claims, merchant } = ORDER_SPACES[space];
+  const t = useTranslations("claims.list");
+  const c = useTranslations("claims.category");
+  const app = useTranslations("clientApp.help");
+  const rowsLook = look === "rows";
   if (rows.length === 0 && rowsLook) {
     return (
       <div className="flex flex-col gap-1 bg-surface p-4 text-sm">

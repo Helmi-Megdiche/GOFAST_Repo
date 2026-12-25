@@ -34,7 +34,7 @@ import type { SavedAddress, SavedRecipient } from "./address-book";
 import type {
   ClaimContext,
   ClaimResult,
-  ClaimRow,
+  ClaimsPage,
   CreateClaimResult,
   NewClaim,
   PostMessageResult,
@@ -531,8 +531,8 @@ export interface ClaimsPort {
   readonly kind: "mock" | "api";
   /** What is wrong with a message before it is sent (api: over the cap). The blank case is the form's own. */
   messageProblem(message: string): "tooLong" | null;
-  /** GET /v1/tickets. */
-  list(session: Session): Promise<ClaimRow[]>;
+  /** GET /v1/tickets, one page; `cursor` is the `nextCursor` of the page before. */
+  list(session: Session, cursor?: string): Promise<ClaimsPage>;
   /** GET /v1/tickets/{ref}. A claim that is not hers is `notFound`. */
   get(session: Session, ref: string): Promise<ClaimResult>;
   /** What C07 needs to open (`commande`, `facture`). */

@@ -72,10 +72,10 @@ export const PROVISIONAL = {
   webhooksInFlight: 200,
   webhookDaysKept: 30,
   /**
-   * ESP-06, technical cap, provisional (#239), not in the cahier: claims opened per account in a rolling hour, customers only (staff on the
-   * phone are not limited). The value is in the contract of `createTicket`.
+   * ESP-06 (#239): the window of the claims cap, customers only (staff on the phone are not limited). The number of claims is the setting
+   * `claims_per_hour`.
    */
-  claimsPerAccount: { limit: 20, windowMs: 60 * 60_000 },
+  claimsWindowMs: 60 * 60_000,
   /**
    * ADM5 (DR33), provisional, a team choice (not in the cahier): how long the link of a staff invitation works, and the invitations one admin
    * may send in a rolling hour. Both values are in the contract of `createStaffUser`.

@@ -276,7 +276,7 @@ describe("closeAccount: closing", () => {
     expect(fresh.accountId).not.toBe(SAMI.id);
     expect(listAccountOrders(fresh)).toEqual([]);
     expect((await listInvoices(fresh)).rows).toEqual([]);
-    expect(await listClaims(fresh)).toEqual([]);
+    expect((await listClaims(fresh)).items).toEqual([]);
     expect(listAddresses(fresh)).toEqual([]);
     expect(savedRecipients(fresh)).toEqual([]);
     const oldCode = listAccountOrders(session)[0]!.code;
