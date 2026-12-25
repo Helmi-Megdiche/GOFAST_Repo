@@ -11,6 +11,7 @@ import { signInUrl } from "@/lib/api/unauthorized";
 import { orderAccountPort } from "@/lib/data";
 import { getQuote } from "@/lib/data/pricing";
 import { canPayOnAccount, getSession, whoAsked } from "@/lib/data/session";
+import { useSession } from "@/lib/data/use-session";
 import { now } from "@/lib/order/clock";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import {
@@ -133,6 +134,8 @@ function Review({
   }, [focusTarget, app]);
   const recalculating = useRef(false);
 
+  // Drawn again when the copy changes (its contract is read on the way in, see `suspended()`).
+  useSession();
   const session = getSession();
   const allowAccount = canPayOnAccount(session);
   // R605: what the account owes for returned parcels, shown before it blocks the order. Asked again

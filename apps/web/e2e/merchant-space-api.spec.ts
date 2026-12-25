@@ -308,7 +308,7 @@ async function fakeApi(
         user_id: COMPANY,
         kind: "merchant",
         role,
-        // What the API answers for every merchant today (auth.service.ts); /v1/contracts holds the real state.
+        // An older copy than /v1/contracts, which the import page asks.
         contract: "pending",
         phone_verified: true,
         email_verified: false,

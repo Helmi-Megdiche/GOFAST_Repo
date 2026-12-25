@@ -362,6 +362,32 @@ describe("R104 T36: reading contracts (listContracts)", () => {
     ]);
   });
 
+  it("T36 R104: /v1/me tells a merchant the company's real contract state: pending until one is approved, another company's never counts", async () => {
+    const [mine, other] = [await company(), await company("Autre Boutique")];
+    const [admin, stranger] = [await person("merchant", mine), await person("merchant", other)];
+    const user = await person("merchant", mine);
+    await q("update core.company_members set role = 'user' where account_id = $1", [user.id]);
+    const state = async (who: Who) => (await get("/v1/me", who.cookie)).json().contract;
+    expect([await state(admin), await state(user)]).toEqual(["pending", "pending"]);
+    const id = (await create(mine)).json().id as string;
+    expect(await state(admin)).toBe("pending");
+    expect((await approve(id)).statusCode).toBe(200);
+    expect([await state(admin), await state(user), await state(stranger)]).toEqual([
+      "validated",
+      "validated",
+      "pending",
+    ]);
+    // A second approval ends the first: the company still has one approved contract.
+    expect((await approve((await create(mine)).json().id as string)).statusCode).toBe(200);
+    expect(await state(admin)).toBe("validated");
+    await q(
+      "update core.contracts set status = 'ended', ended_at = now() where company_id = $1 and status = 'approved'",
+      [mine],
+    );
+    expect(await state(admin)).toBe("pending");
+    expect((await get("/v1/me", ops.cookie)).json().contract).toBeNull();
+  });
+
   it("a signed-out call is 401", async () => {
     const res = await app.inject({
       method: "GET",

@@ -48,20 +48,20 @@ const ELSEWHERE: Point = {
   pin: null,
 };
 
-const session = (accountId: string, kind: "merchant" | "customer") =>
+const session = (accountId: string, kind: "merchant" | "customer", contract = "validated") =>
   JSON.stringify({
     accountId,
     userId: accountId,
     role: kind === "merchant" ? "admin" : null,
     kind,
-    contract: kind === "merchant" ? "validated" : null,
+    contract: kind === "merchant" ? contract : null,
     phoneVerified: true,
     maskedPhone: "+216 20 ••• 011",
   });
 
 async function fakeApi(
   page: Page,
-  opts: { points?: Point[]; kind?: "merchant" | "customer" | "guest" } = {},
+  opts: { points?: Point[]; kind?: "merchant" | "customer" | "guest"; copy?: "pending" } = {},
 ) {
   const kind = opts.kind ?? "merchant";
   const state = {
@@ -82,7 +82,7 @@ async function fakeApi(
         sessionStorage.setItem("seeded", "1");
         localStorage.setItem("fg.mock.session", value);
       },
-      session(COMPANY, kind),
+      session(COMPANY, kind, opts.copy),
     );
   }
   await page.route("**/v1/**", async (route: Route) => {
@@ -153,7 +153,7 @@ const picker = (page: Page, code = "fr") =>
   page.getByRole("group", { name: messages(code).order.pickupPoints.legend });
 
 /** From a filled W11 to the order sent. */
-async function finishOrder(page: Page, code = "fr") {
+async function finishOrder(page: Page, code = "fr", payment = "cashPickup") {
   const m = messages(code);
   await page.locator('main input[name="name"]').fill("Yasmine K.");
   await page.locator('main input[name="phone"]').fill("+216 20 000 011");
@@ -176,7 +176,7 @@ async function finishOrder(page: Page, code = "fr") {
   await page.locator('main input[name="service"][value="standard"]').check();
   await page.getByRole("button", { name: m.order.service.submit }).click();
   await expect(page).toHaveURL(/\/commander\/verification$/);
-  await page.locator('main input[name="payment"]').first().check();
+  await page.locator(`main input[name="payment"][value="${payment}"]`).check();
   await page.locator('main input[type="checkbox"]').check();
   await page.getByRole("button", { name: m.order.review.submit }).click();
   await expect(page).toHaveURL(/\/commander\/(code|confirmation)/);
@@ -236,6 +236,18 @@ for (const { code } of ALL_LOCALES) {
     await expect(delegation(page, code)).toHaveValue(ZONES.tunis);
   });
 }
+
+test("T36 R104: a contract validated since the sign-in lets a merchant order on account", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { copy: "pending" });
+  await start(page);
+  await card(page, SHOP.label).check();
+  await delegation(page).selectOption(ZONES.tunis);
+  await finishOrder(page, "fr", "account");
+  await expect.poll(() => api.state.orders.length).toBe(1);
+  expect(api.state.orders[0]!.payment_mode).toBe("account");
+});
 
 test("PRO-03: editing by hand shows 'Autre adresse'; choosing it clears a point's address", async ({
   page,
