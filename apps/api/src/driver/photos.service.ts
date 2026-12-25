@@ -117,7 +117,7 @@ export class MissionPhotosService {
     } catch (error) {
       // The error may come from the COMMIT after the server kept the transaction (a cut connection): log the key first.
       this.log.error(
-        `photo insert failed, removing the object (a commit may have succeeded): ${key}`,
+        `photo insert failed, the object goes unless the commit may have succeeded: ${key}`,
       );
       await this.forget(key);
       throw error;

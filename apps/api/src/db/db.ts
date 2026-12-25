@@ -4,7 +4,7 @@ import pg from "pg";
 import type { Actor } from "../http/session.ts";
 import { type DeadlockRetryOp, pgCode } from "./retry.ts";
 import * as schema from "./schema/core.ts";
-import { type KeyedCall, keyedCall } from "./keyed-call.ts";
+import { commitLost, type KeyedCall, keyedCall } from "./keyed-call.ts";
 
 /**
  * What a query function receives: a typed handle that lives for one transaction. Never call `tx.transaction()`: it is a
@@ -233,7 +233,7 @@ export class Db {
       try {
         await client.query("commit");
       } catch (error) {
-        if (call && outcomeUnknown(error)) call.uncertain = true;
+        if (outcomeUnknown(error)) commitLost(error);
         throw error;
       }
       return result;

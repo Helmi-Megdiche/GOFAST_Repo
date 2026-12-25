@@ -9,8 +9,20 @@ export type KeyedCall = { scope: string; token: string; uncertain: boolean; open
 
 export const keyedCall = new AsyncLocalStorage<KeyedCall>();
 
+/** Errors of a COMMIT whose answer was lost: most routes have a key, a public one (the files of a driver application) has none. */
+const lostCommits = new WeakSet<object>();
+
+/** `Db.run` only: the COMMIT that failed with this error may have reached the server. */
+export function commitLost(error: unknown): void {
+  const call = keyedCall.getStore();
+  if (call) call.uncertain = true;
+  if (typeof error === "object" && error) lostCommits.add(error);
+}
+
 /**
- * The call running now lost the answer of a COMMIT: its rows may be there. What they point at (an uploaded file) must stay, since the
- * retry is told that the first call wrote.
+ * The COMMIT behind this error, or an earlier one of the keyed call, lost its answer: its rows may be there. What they point at (an
+ * uploaded file) must stay.
  */
-export const commitUnknown = (): boolean => keyedCall.getStore()?.uncertain ?? false;
+export const commitUnknown = (error?: unknown): boolean =>
+  (keyedCall.getStore()?.uncertain ?? false) ||
+  (typeof error === "object" && error !== null && lostCommits.has(error));

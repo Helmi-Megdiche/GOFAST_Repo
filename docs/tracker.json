@@ -1288,6 +1288,13 @@
    "prs": [586]
   },
   {
+   "id": "QA6",
+   "group": "borest",
+   "title": "Small API leftovers: no write runs twice after a lost answer, claims list by pages, claims an hour as a setting, quick cash check of a round",
+   "state": "done",
+   "prs": [596]
+  },
+  {
    "id": "QA4",
    "group": "borest",
    "title": "Logistics edits or cancels an order only once it is confirmed",

@@ -464,7 +464,9 @@ for (const width of [1280, 360]) {
     const form = page.getByRole("dialog", { name: "Ajouter une dépense" });
     const notice = page.getByRole("dialog", { name: "Demande déjà reçue" });
     await inDialog(page, "Ajouter").click();
-    await expect(notice.getByRole("alert")).toContainText("Votre premier envoi est bien arrivé");
+    await expect(notice.getByRole("alert")).toContainText(
+      "Votre première demande nous est bien parvenue",
+    );
     await expect(notice.getByRole("button", { name: "Recharger la page" })).toBeVisible();
     expect(await axe(page), "axe violations").toEqual([]);
     expect(await overflow(page)).toBeLessThanOrEqual(0);

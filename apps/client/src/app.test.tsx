@@ -282,7 +282,7 @@ describe("R202 GH-438: the app says a lost answer", () => {
       expect(() => throwIfAnswerLost(409, new TextEncoder().encode(body).buffer)).toThrow();
     });
     expect(document.querySelector("dialog[open]")?.textContent).toContain(
-      "Votre premier envoi est bien arrivé",
+      "Votre première demande nous est bien parvenue",
     );
   });
 });

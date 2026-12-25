@@ -248,7 +248,7 @@
     "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier.",
     "answerLost": {
       "title": "Demande déjà reçue",
-      "body": "Votre premier envoi est bien arrivé, mais sa réponse s'est perdue. Rechargez la page et vérifiez s'il est enregistré avant de recommencer.",
+      "body": "Votre première demande nous est bien parvenue, mais la réponse s'est perdue. Rechargez la page et vérifiez qu'elle est enregistrée avant de recommencer.",
       "reload": "Recharger la page",
       "close": "Fermer"
     }

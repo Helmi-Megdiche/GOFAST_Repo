@@ -121,7 +121,7 @@ export class PaymentProofsService {
     } catch (error) {
       // The error may come from the COMMIT after the server kept the transaction (a cut connection): log the key first.
       this.log.error(
-        `payment proof insert failed, removing the object (a commit may have succeeded): ${key}`,
+        `payment proof insert failed, the object goes unless the commit may have succeeded: ${key}`,
       );
       await this.forget(key);
       throw error;

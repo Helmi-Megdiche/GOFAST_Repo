@@ -222,9 +222,9 @@ export class ContactService {
           // Review M5: the error may come from the COMMIT after the server kept the transaction (a cut connection): the key is logged
           // before the object goes, so a ticket whose file row points at a deleted object can be found. No personal data in it.
           this.log.error(
-            `ticket insert failed, removing the object (a commit may have succeeded): ${key}`,
+            `ticket insert failed, the object goes unless the commit may have succeeded: ${key}`,
           );
-          await forgetObject(this.d.files, key, this.log, "insert");
+          await forgetObject(this.d.files, key, this.log, "insert", error);
         }
         throw error;
       }

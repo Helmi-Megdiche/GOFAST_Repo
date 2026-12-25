@@ -188,9 +188,9 @@ export class DriverApplicationsService {
       // A refusal of the definer wrote nothing. Any other error may come from a COMMIT the server kept: log the key first.
       if (!(error instanceof ApiError))
         this.log.error(
-          `application upload insert failed, removing the object (a commit may have succeeded): ${key}`,
+          `application upload insert failed, the object goes unless the commit may have succeeded: ${key}`,
         );
-      await forgetObject(this.d.files, key, this.log, "application upload");
+      await forgetObject(this.d.files, key, this.log, "application upload", error);
       throw error;
     }
     return { kind: input.kind, content_type: type, size_bytes: upload.size };

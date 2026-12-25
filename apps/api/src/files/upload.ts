@@ -40,8 +40,9 @@ export async function forgetObject(
   key: string,
   log: Logger,
   what: string,
+  cause?: unknown,
 ): Promise<void> {
-  if (commitUnknown()) {
+  if (commitUnknown(cause)) {
     log.warn(`object kept, the outcome of the ${what} is unknown: ${key}`);
     return;
   }
