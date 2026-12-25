@@ -54,6 +54,9 @@ vals smoke.env | grep -qx 'SITE_URL=https://localhost:18443' && vals smoke.env |
 vals smoke.env | grep -qx 'WAF_ENGINE=On' && vals ../.env.example | grep -qx 'WAF_ENGINE=DetectionOnly' && ok "smoke.env: WAF_ENGINE=On, .env.example: DetectionOnly" || bad "smoke.env or .env.example: WAF_ENGINE not On / DetectionOnly"
 ! grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' smoke.env && ok "smoke.env: not production" || bad "smoke.env says APP_ENV=production"
 
+# ZC1: until the VPN the staging back office has no public address, whatever the server's env file says: a fixed value, not a variable.
+grep -Eq '^ +BACKOFFICE_ADDRESS: localhost:8443$' ../compose.staging.yaml && ok "staging: the back office's address is fixed" || bad "compose.staging.yaml does not fix BACKOFFICE_ADDRESS to localhost:8443"
+
 if command -v node > /dev/null 2>&1; then
   node --test seed.test.mjs > "$tmp/seed.log" 2>&1 && ok "seed.mjs tests (stub api)" || { bad "seed.mjs tests"; tail -n 40 "$tmp/seed.log"; }
 else

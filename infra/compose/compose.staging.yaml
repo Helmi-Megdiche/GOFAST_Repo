@@ -8,6 +8,10 @@ services:
       CADDY_MODE: staging
       CADDY_TLS: ${CADDY_TLS:-acme}
       DRIVER_ADDRESS: ${DRIVER_DOMAIN:?set DRIVER_DOMAIN (the driver app's host, no scheme) in the env file}
+      # The back office stays on the port published on the server's 127.0.0.1 (SSH tunnel) until the VPN (ZC3). Fixed here, not
+      # read from the env file: a public host name there would open it on 443 without a password.
+      BACKOFFICE_ADDRESS: localhost:8443
+      BACKOFFICE_TLS: internal
       STAGING_USER: ${STAGING_USER:-gofast}
       STAGING_PASSWORD_HASH: ${STAGING_PASSWORD_HASH:?bcrypt hash from caddy hash-password, in the env file}
   api:

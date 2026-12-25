@@ -2,7 +2,7 @@
 # app and the back office. The WAF and the /v1 routes are snippets: the same text for all three.
 #   SITE_ADDRESS  site name. Laptop: localhost (Caddy's own internal certificate). Staging: STAGING_DOMAIN.
 #   DRIVER_ADDRESS  the driver app's name. Laptop: driver.localhost. Staging: DRIVER_DOMAIN. TLS and mode as the site.
-#   BACKOFFICE_ADDRESS  localhost:8443, published on the server's 127.0.0.1 only (SSH tunnel) until the VPN (ZC3).
+#   BACKOFFICE_ADDRESS  localhost:8443, published on the server's 127.0.0.1 only (SSH tunnel) until the VPN (ZC3). compose.staging.yaml fixes it.
 #   BACKOFFICE_TLS  internal (default: Caddy's own certificate, the browser warns once) or acme.
 #   CADDY_MODE    open (laptop) or staging (compose.staging.yaml): basic_auth, noindex, robots.txt, HSTS.
 #   WAF_ENGINE    Off, DetectionOnly or On (Coraza + OWASP CRS, snippet `waf`). The image entrypoint refuses any other value.

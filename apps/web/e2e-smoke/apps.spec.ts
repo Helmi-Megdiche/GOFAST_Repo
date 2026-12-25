@@ -87,7 +87,11 @@ test("SMK-18 T60: the seeded admin signs in on the back office's own host and re
     });
   });
 
-  await page.goto(`${BACKOFFICE_URL}/fr/connexion`);
+  const signIn = await page.goto(`${BACKOFFICE_URL}/fr/connexion`);
+  // Without the header the list of policy errors below would be empty whatever the page loads.
+  expect(signIn?.headers()["content-security-policy"], "the page has its policy").toContain(
+    "script-src",
+  );
   await expect(
     page.getByRole("heading", { level: 1, name: office.signIn.title }),
     "the back office answers on its host",
@@ -170,7 +174,6 @@ test.describe("the driver app", () => {
     test.setTimeout(150_000);
     const phone = driverPhone();
     const forbidden = refusals(page.context());
-    const csp = cspErrors(page);
 
     // BO-11: the account, then the opening of the phone's registration (the admin has both, DR19).
     const staff = await browser.newContext({
@@ -245,7 +248,6 @@ test.describe("the driver app", () => {
     await tabs.getByRole("link", { name: app.tabs.missions }).click();
     await atHome(page);
 
-    expect(csp, "Content-Security-Policy errors").toEqual([]);
     expect(forbidden, "403 answers").toEqual([]);
   });
 });

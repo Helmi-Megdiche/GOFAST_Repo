@@ -49,10 +49,10 @@ done < "$ROOT/deploy.env"
 [[ "$GHCR_USER" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || die "GHCR_USER in deploy.env is missing or not a plain login"
 [[ "$REPO_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "REPO_URL in deploy.env must be a plain https URL"
 
-DOMAIN=""; DRIVER=""; BASIC_USER=""; PORT=443; BO_PORT=18444
+DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 while IFS='=' read -r k v; do
-  case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;; *) ;; esac
+  case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;; *) ;; esac
 done < "$SEC/staging.env"
 [[ "$DOMAIN" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "STAGING_DOMAIN in staging.env is missing or invalid"
 [[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain
@@ -60,6 +60,8 @@ done < "$SEC/staging.env"
 [[ "$BASIC_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || die "STAGING_USER in staging.env is missing or invalid"
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || die "HTTPS_PORT in staging.env is invalid"
 [[ "$BO_PORT" =~ ^[0-9]{2,5}$ ]] || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
+# Without it the API refuses every staff sign-in (origin) and no invitation leaves. Until the VPN (ZC3) the SSH tunnel is the only way in.
+[ "$BO_DOMAIN" = "localhost:$BO_PORT" ] || die "BACKOFFICE_DOMAIN in staging.env must be localhost:$BO_PORT until the VPN" # MUT-bodomain
 [ -r "$SEC/ghcr-token" ] || die "missing the GHCR pull token file"
 [ -r "$SEC/staging-basic-password" ] || die "missing the staging basic-auth password file"
 

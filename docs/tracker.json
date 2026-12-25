@@ -46,7 +46,7 @@
   "FE-13": {
    "state": "partial",
    "name": "Installable web app (PWA)",
-   "note": "Invoices in the installed app not done; notifications built (#177), still to try on a real iPhone over HTTPS"
+   "note": "Invoices in the installed app done (RC4); notifications built (#177), still to try on a real iPhone over HTTPS"
   },
   "CMD-01": {
    "state": "done",
@@ -234,7 +234,7 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b). Left: a real phone on a real server"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b). The web app ships with the deploy, on its own host (ZC1). Left: a real phone on a real server, and installing the web app on an iPhone"
   },
   "LIV-02": {
    "state": "partial",
@@ -272,9 +272,9 @@
    "name": "Cash of the day, ceiling, handover"
   },
   "LIV-10": {
-   "state": "done",
+   "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). Left: the try on a real phone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). Left: the web app on an iPhone cannot be opened without network yet, and the try on a real phone"
   },
   "FIN-01": {
    "state": "done",
@@ -497,6 +497,14 @@
     305,
     306
    ]
+  },
+  {
+   "id": "ZC1",
+   "group": "jan15",
+   "title": "The back office and the driver web app in the deploy: images, hosts, a staff and a driver sign-in checked on the real stack",
+   "state": "done",
+   "prs": [635],
+   "note": "Until the VPN the back office answers on the server's own address only (SSH tunnel). No real server yet"
   },
   {
    "id": "S13",

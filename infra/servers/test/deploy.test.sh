@@ -31,8 +31,8 @@ check() { # name, then a command that must succeed
   return 0
 }
 
-staging_env() { # extra lines of staging.env, replacing the file (no argument: neither driver host nor back-office port)
-  printf '%s\n' "STAGING_DOMAIN=$DOMAIN" STAGING_USER=gofast HTTPS_PORT=18443 "$@" > "$ROOT/secrets/staging.env"
+staging_env() { # extra lines of staging.env, replacing the file (no argument: no driver host; a later line wins)
+  printf '%s\n' "STAGING_DOMAIN=$DOMAIN" STAGING_USER=gofast HTTPS_PORT=18443 BACKOFFICE_DOMAIN=localhost:18444 "$@" > "$ROOT/secrets/staging.env"
 }
 
 new_env() { # fresh server root, fake bin, empty call log
@@ -280,7 +280,11 @@ suite() { # script
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "BACKOFFICE_PORT=$v"; run_deploy "$s" "deploy $A $DA"
     check "BACKOFFICE_PORT '$v': refused, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *BACKOFFICE_PORT* ]]' _ "$RC" "$CALLS" "$OUT"
   done
-  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" BACKOFFICE_PORT=19999; run_deploy "$s" "deploy $A $DA"
+  for v in "" localhost localhost:19999 bo.staging.example; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "BACKOFFICE_DOMAIN=$v"; run_deploy "$s" "deploy $A $DA"
+    check "BACKOFFICE_DOMAIN '$v': refused, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *BACKOFFICE_DOMAIN* ]]' _ "$RC" "$CALLS" "$OUT"
+  done
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" BACKOFFICE_PORT=19999 BACKOFFICE_DOMAIN=localhost:19999; run_deploy "$s" "deploy $A $DA"
   check "BACKOFFICE_PORT is the port probed" bash -c '[ "$1" = 0 ] && grep -q "https://localhost:19999/fr$" "$2"' _ "$RC" "$CALLS"
   new_env; set_state current "$A"; run_deploy "$s" "deploy $B $DB"
   check "a state record without digests is refused, zero docker calls, state unchanged" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [ "$(cat "$3/current")" = "$4" ]' _ "$RC" "$CALLS" "$ROOT/state" "$A"
@@ -332,6 +336,7 @@ declare -a TWINS=(
   'driverdomain|:'
   'samedomain|:'
   'boport|:'
+  'bodomain|:'
   'driverprobe|[ 1 = 1 ] &&'
   'boprobe|probe_bo() { echo 200; }'
   'boprobe|probe_bo() { printf "user = x:%s" "$(cat "$SEC/staging-basic-password")" | curl -K - -k -s -o /dev/null -w "%{http_code}" "https://localhost:$BO_PORT/fr"; }'
