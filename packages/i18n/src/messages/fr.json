@@ -8462,7 +8462,9 @@
       "reasonMissing": "Choisissez une raison.",
       "noteMissing": "Ajoutez un commentaire.",
       "newTotal": "Votre caisse passera à <amount></amount>.",
-      "amountZero": "Le montant doit être d'au moins 0,001 TND."
+      "amountZero": "Le montant doit être d'au moins 0,001 TND.",
+      "recipientSees": "Le destinataire verra ce montant comme reçu sur son lien de suivi.",
+      "senderSees": "L'expéditeur verra ce montant comme reçu dans sa commande, s'il a un compte."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}}",
@@ -8811,7 +8813,8 @@
       "notOffered": "Ce créneau n'est plus proposé. La liste a été mise à jour.",
       "ended": "Cette livraison est terminée : le créneau ne peut plus être choisi.",
       "error": "Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant."
-    }
+    },
+    "keepCopy": "Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison."
   },
   "cookies": {
     "label": "Mesure d'audience",
@@ -10013,5 +10016,14 @@
       "requests": "Vos demandes",
       "claimLine": "<ref></ref>, <date></date>"
     }
+  },
+  "cashReceipt": {
+    "title": "Reçu",
+    "youPaid": "Vous avez payé en espèces",
+    "atPickup": "Payé à l'enlèvement",
+    "atDelivery": "Payé à la livraison par le destinataire",
+    "freight": "Livraison",
+    "cod": "Contre remboursement (COD)",
+    "failed": "Le reçu n'a pas pu être chargé."
   }
 }

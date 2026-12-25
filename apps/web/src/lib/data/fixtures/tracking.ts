@@ -16,3 +16,5 @@ export const FIXTURE_RECIPIENT_TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";
 export const FIXTURE_FAILED_TOKEN = "Fx7kM2qPzR9tLw3NvB8cF1";
 export const FIXTURE_CHOSEN_TOKEN = "Fx7kM2qPzR9tLw3NvB8cC2";
 export const FIXTURE_ENDED_TOKEN = "Fx7kM2qPzR9tLw3NvB8cE3";
+/** LIV-08: a delivered order whose recipient paid the COD in cash (FG-5C3A-0001). */
+export const FIXTURE_PAID_TOKEN = "Fx7kM2qPzR9tLw3NvB8cP4";

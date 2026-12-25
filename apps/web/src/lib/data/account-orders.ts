@@ -22,6 +22,7 @@ import {
   type RateOrderResult,
   type RatingInput,
 } from "./rating";
+import { mockCashReceipts, type CashReceipt } from "./cash-receipts";
 import { consumeFailNext, readTable, writeRow } from "./mock-db";
 import {
   ACCOUNT_ORDERS,
@@ -301,6 +302,8 @@ export type OrderDetail = {
   timeline: TimelineEntry[];
   /** ESP-07: asked only once the order is delivered; null otherwise, or when the read failed. */
   rating: OrderRatingView | null;
+  /** LIV-08: the cash the driver entered for this order, oldest first. Null: the read failed. */
+  cashReceipts: CashReceipt[] | null;
   /** CMD-06: the slip in the page's language. Null hides the button, never an empty link. */
   slipHref: ((locale: Locale) => string) | null;
 };
@@ -371,6 +374,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
         order.status === "delivered" || order.status === "partially_delivered"
           ? orderRatingView(order, Date.now())
           : null,
+      cashReceipts: mockCashReceipts(order, parcels),
       slipHref: () => ORDER_SLIP_EXAMPLE_PATH,
     },
   };

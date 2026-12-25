@@ -489,6 +489,7 @@ describe("definer functions", () => {
       "order_chat", // ESP-07 (0157): the customer's side
       "order_driver", // SUI-06 (0151)
       "order_event_actors",
+      "order_freight_recorded", // LIV-08 (0166): owned by fastgo_cash_writer, for core.recipient_link_view
       "order_phone_account",
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
@@ -1053,8 +1054,8 @@ describe("definer functions", () => {
         "save_fleet_expense",
         "remove_fleet_expense",
       ];
-      // 0097: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
-      if (f.proname === "mission_cash_recorded_elsewhere") {
+      // The definers of the cash writer in `core`, for other definers: driver_missions (0097) and recipient_link_view (0166).
+      if (["mission_cash_recorded_elsewhere", "order_freight_recorded"].includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_cash_writer",
           app: false,

@@ -18,6 +18,7 @@ import type { Locale } from "@fastgo/i18n";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { DateTime, Money } from "@/components/money";
+import { SenderCashReceipt } from "@/components/cash-receipt";
 import { ApiFileButton, ApiImage, inAppFile } from "@/components/api-file";
 import { PictureDialog } from "@/components/picture-dialog";
 import { Link } from "@/i18n/navigation";
@@ -230,6 +231,7 @@ function Found({
         <div className="flex flex-col gap-4">
           <RouteCard order={order} />
           <PriceCard order={order} merchant={merchant} />
+          <SenderCashReceipt order={order} onRetry={onChanged} />
           <OrderChatCard
             key={order.code}
             code={order.code}

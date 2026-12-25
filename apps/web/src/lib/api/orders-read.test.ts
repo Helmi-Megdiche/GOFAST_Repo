@@ -276,6 +276,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
       "/v1/orders",
       `/v1/orders/${ID}`,
       `/v1/tracking/${CODE}`,
+      `/v1/orders/${ID}/cash-receipts`,
     ]);
     if (result.status !== "found") throw new Error("not found");
     expect(result.order).toMatchObject({
@@ -1389,4 +1390,74 @@ describe("ESP-07 api orders adapter: the rating of a delivery", () => {
       });
     },
   );
+});
+
+describe("LIV-08 api orders adapter: the cash receipts", () => {
+  const PATH = `/v1/orders/${ID}/cash-receipts`;
+  const item = {
+    paid_by: "sender",
+    amount_millimes: 12_500,
+    freight_millimes: 12_500,
+    cod_millimes: 0,
+    paid_at: "2026-11-10T09:00:00Z",
+  };
+  const mapped = {
+    paidBy: "sender",
+    amountMillimes: 12_500,
+    freightMillimes: 12_500,
+    codMillimes: 0,
+    paidAtUtc: "2026-11-10T09:00:00Z",
+  };
+  const detail = async (answer: () => Response | Promise<Response>) => {
+    const { orders } = setup((call) => (call.path === PATH ? answer() : happy()(call)));
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    if (result.status !== "found") throw new Error("not found");
+    return result.order.cashReceipts;
+  };
+
+  it("maps the receipts of the order", async () => {
+    expect(await detail(() => json(200, { items: [item] }))).toEqual([mapped]);
+  });
+
+  it.each([
+    ["a 500", () => json(500, err("INTERNAL_ERROR"))],
+    ["a 404", () => json(404, err("NOT_FOUND"))],
+    ["a cut", () => Promise.reject(new TypeError("cut"))],
+  ] as const)("%s keeps the page and reads as null", async (_name, answer) => {
+    expect(await detail(answer)).toBeNull();
+  });
+
+  it("a 401 throws the sign-in signal", async () => {
+    await expect(detail(() => json(401, err("AUTH_REQUIRED")))).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
+  });
+
+  it.each([
+    ["absent", {}, []],
+    [
+      "given",
+      { cash_receipts: [{ ...item, paid_by: "recipient" }] },
+      [{ ...mapped, paidBy: "recipient" }],
+    ],
+  ])("on the recipient link, %s", async (_name, extra, expected) => {
+    const { orders } = setup(() =>
+      json(200, {
+        tracking_number: CODE,
+        status: "delivered",
+        eta_at: null,
+        history: [],
+        locale: "fr",
+        sender_name: null,
+        amount_due_millimes: 0,
+        address: "2 rue B",
+        landmark: null,
+        instructions: "",
+        parcels: [],
+        ...extra,
+      }),
+    );
+    const read = await orders.lookupRecipientLink("Fx7kM2qPzR9tLw3NvB8cYa");
+    expect(read.status === "found" && read.link.cashReceipts).toEqual(expected);
+  });
 });

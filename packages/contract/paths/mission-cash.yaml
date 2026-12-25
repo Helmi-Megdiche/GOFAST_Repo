@@ -15,8 +15,8 @@ post:
     and raises a `cashCollectionGap` alert for the accountant (R703); the R701 and R304 alerts follow the new total held, when it crosses
     a level upward. A number equal to the expected total is the same as null. A `reason` or `reason_note` sent with null or with the
     expected total is ignored, and so is a `reason_note` with a reason other than `other`. A mission finished by someone other than its
-    driver recorded no cash (0052): its entry answers 422 `noCash`, and the cash shows as a gap at the count. This route records the
-    driver's amount only: the receipt to the client (LIV-08) is not part of it.
+    driver recorded no cash (0052): its entry answers 422 `noCash`, and the cash shows as a gap at the count. From this entry on, the
+    payer can read their receipt (LIV-08): `getOrderCashReceipts` for the sender, `cash_receipts` of `getRecipientLink` for the recipient.
 
     The order of the answers, the first that applies, with nothing written on a refusal: the Idempotency-Key replay (same key and content:
     the first answer; other content: 409 KEY_REUSED); 400 VALIDATION_FAILED on the body's shape; 404 (another driver's mission or an

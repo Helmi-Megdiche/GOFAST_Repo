@@ -15,6 +15,7 @@ import {
 } from "@/components/account/order-detail";
 import { OrderStatusBadge } from "@/components/account/order-status";
 import { ApiFileButton } from "@/components/api-file";
+import { SenderCashReceipt } from "@/components/cash-receipt";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { DriverBlock } from "@/components/map/driver-block";
 import { DateTime } from "@/components/money";
@@ -153,6 +154,7 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
       <Number order={order} />
       <RouteCard order={order} />
       <PriceCard order={order} merchant={false} />
+      <SenderCashReceipt order={order} onRetry={onChanged} />
       <Parcels order={order} onChanged={onChanged} />
       <Slip order={order} />
       <CancelPlacedOrder
@@ -193,6 +195,7 @@ function Finished({ order, onChanged }: Props) {
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       <Parcels order={order} onChanged={onChanged} proofFirst />
       <PriceCard order={order} merchant={false} />
+      <SenderCashReceipt order={order} onRetry={onChanged} />
       <Button as={Link} href={INVOICES_PATH} variant="secondary" size="lg" fullWidth>
         {app("invoice")}
       </Button>

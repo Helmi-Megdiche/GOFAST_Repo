@@ -5,7 +5,7 @@ import {
   type DeliveryDriverView,
 } from "./delivery-driver";
 
-type WatchedDocument = {
+export type WatchedDocument = {
   visibilityState: string;
   addEventListener(type: "visibilitychange", listener: () => void): void;
   removeEventListener(type: "visibilitychange", listener: () => void): void;

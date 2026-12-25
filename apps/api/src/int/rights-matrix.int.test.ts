@@ -1360,6 +1360,14 @@ const DEFS: Record<string, Def> = {
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/driver`,
     }),
   },
+  // LIV-08: the order of the caller, as getOrderRating.
+  getOrderCashReceipts: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/cash-receipts`,
+    }),
+  },
   // ESP-07: the chat of a delivery under way, the customer's side on an order of their own and the driver's on a mission of theirs.
   getOrderChat: {
     success: 200,
