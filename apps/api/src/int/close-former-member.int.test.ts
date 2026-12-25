@@ -415,7 +415,7 @@ describe("QH2 R105 closeFormerMember", () => {
           client.query("select core.close_former_member($1::uuid, $2::uuid)", [c.id, m.id]),
           who,
         ).rejects.toMatchObject({ code: "42501" });
-        // committed, not rolled back: whatever the refused call had written would show
+        // the refusal aborted the transaction: this ends it, and the state below is the stored one
         await client.query("commit");
       } finally {
         await client.end();
