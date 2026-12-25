@@ -1271,8 +1271,8 @@
    "id": "ZA2",
    "group": "borest",
    "title": "A lost order whose delivery price was collected gets its invoice, so it can be credited and refunded",
-   "state": "review",
-   "prs": []
+   "state": "done",
+   "prs": [640]
   },
   {
    "id": "ZB1",
