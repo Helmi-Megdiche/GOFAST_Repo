@@ -32,6 +32,7 @@ import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
 import { DateTime, Money } from "../format";
 import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
 import { DiscountTerm } from "./discount-term";
+import { OrderNotes } from "./order-notes";
 import { OrderStatusBadge } from "./order-status";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
@@ -50,8 +51,8 @@ const PROOF_TEXT = {
 /**
  * A03 (BO-03, DR03): one order. Both parties, the parcels with their states, the price lines, the driver of the active mission
  * (`staff`) and the history from `events`, with who made each step (`actor`). Not drawn, because the order does not carry them: the
- * driver's vehicle and cash, and an internal note. Lateness and assign are not on this page either. 26c-2 adds Confirm (DR05) and
- * Cancel (DR06), each with a dialog and one request.
+ * driver's vehicle and cash. ZB7: the internal notes are their own read (order-notes.tsx). Lateness and assign are not on this page
+ * either. 26c-2 adds Confirm (DR05) and Cancel (DR06), each with a dialog and one request.
  */
 export function OrderDetailScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.orders.detail");
@@ -65,6 +66,8 @@ export function OrderDetailScreen({ id }: { id: string }) {
   );
   // What the last action answered. It lives here, not in the order: the order is read again after each action and the notice stays.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // ZB7: the note being typed, which stays for the same reason.
+  const [note, setNote] = useState("");
   const acted = (next: Outcome) => {
     setOutcome(next);
     reload();
@@ -89,7 +92,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
       ) : answer.status !== "ok" ? (
         <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
       ) : (
-        <Found order={answer.order} onOutcome={acted} />
+        <Found order={answer.order} onOutcome={acted} note={note} setNote={setNote} />
       )}
     </>
   );
@@ -98,9 +101,13 @@ export function OrderDetailScreen({ id }: { id: string }) {
 function Found({
   order,
   onOutcome,
+  note,
+  setNote,
 }: {
   order: OrderDetail;
   onOutcome: (outcome: Outcome) => void;
+  note: string;
+  setNote: (text: string) => void;
 }) {
   const t = useTranslations("backoffice.orders.detail");
   const actions = useTranslations("backoffice.orders.actions");
@@ -308,6 +315,7 @@ function Found({
             ) : null}
           </Card>
           {staff && (staff.driver || !final) ? <DriverCard staff={staff} /> : null}
+          <OrderNotes orderId={order.id} text={note} setText={setNote} />
         </div>
       </div>
     </>
@@ -404,6 +412,10 @@ function PartyBlock({
   );
 }
 
+/**
+ * The parcels, whole beside the side column from 1280 px: the two weights share a cell, the attempts stand under the status, and the cells
+ * of this table are tighter than the shared ones, with headers that may wrap. Below 600 px of its own width each parcel is a card.
+ */
 function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
   const t = useTranslations("backoffice.orders.detail");
   const types = useTranslations("order.parcel.types");
@@ -411,41 +423,61 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
   const review = useTranslations("order.review.proofs");
   const orders = useTranslations("orders");
   const locale = useLocale() as Locale;
-  const kg = (g: number) => <Ltr>{orders("detail.weightKg", { kg: formatKg(g, locale) })}</Ltr>;
+  const kg = (g: number | null) =>
+    g === null ? (
+      "–"
+    ) : (
+      <span className="whitespace-nowrap">
+        <Ltr>{orders("detail.weightKg", { kg: formatKg(g, locale) })}</Ltr>
+      </span>
+    );
+  // From 600 px only: a card keeps the shared padding. The variant also makes it win over that padding, in the headers too.
+  const cell = "@[600px]:px-1.5 @[600px]:first:ps-3 @[600px]:last:pe-3";
+  const head = `${cell} align-bottom whitespace-normal`;
   return (
     <Table label={t("parcelsCaption")} caption={t("parcelsCaption")} stacked>
       <THead>
         <Tr>
-          <Th>{t("parcelColumns.code")}</Th>
-          <Th>{t("parcelColumns.type")}</Th>
-          <Th>{t("parcelColumns.weight")}</Th>
-          <Th>{t("parcelColumns.measured")}</Th>
-          <Th>{t("parcelColumns.status")}</Th>
-          <Th>{t("parcelColumns.attempts")}</Th>
-          <Th>{t("parcelColumns.proof")}</Th>
-          <Th alignEnd>{t("parcelColumns.cod")}</Th>
+          <Th className={head}>{t("parcelColumns.code")}</Th>
+          <Th className={head}>{t("parcelColumns.type")}</Th>
+          <Th className={head}>{t("parcelColumns.weights")}</Th>
+          <Th className={head}>{t("parcelColumns.status")}</Th>
+          <Th className={head}>{t("parcelColumns.proof")}</Th>
+          <Th alignEnd className={head}>
+            {t("parcelColumns.cod")}
+          </Th>
         </Tr>
       </THead>
       <TBody>
         {parcels.map((p) => (
           <Tr key={p.id}>
-            <Td label={t("parcelColumns.code")}>
-              <Ltr mono>{p.barcode}</Ltr>
+            <Td className={cell} label={t("parcelColumns.code")}>
+              <span className="text-xs whitespace-nowrap">
+                <Ltr mono>{p.barcode}</Ltr>
+              </span>
             </Td>
-            <Td label={t("parcelColumns.type")}>{types(`${p.type}.name`)}</Td>
-            <Td label={t("parcelColumns.weight")}>{kg(p.weight_declared_g)}</Td>
-            <Td label={t("parcelColumns.measured")}>
-              {p.weight_measured_g === null ? "–" : kg(p.weight_measured_g)}
+            <Td className={cell} label={t("parcelColumns.type")}>
+              {types(`${p.type}.name`)}
             </Td>
-            <Td label={t("parcelColumns.status")}>
-              <Badge tone={p.status === "handed_over" ? "success" : "neutral"}>
-                {statuses(p.status)}
-              </Badge>
+            <Td className={cell} label={t("parcelColumns.weights")}>
+              <span className="flex flex-col gap-0.5 text-xs">
+                <span>{t.rich("weightDeclared", { weight: () => kg(p.weight_declared_g) })}</span>
+                <span className="text-muted">
+                  {t.rich("weightMeasured", { weight: () => kg(p.weight_measured_g) })}
+                </span>
+              </span>
             </Td>
-            <Td label={t("parcelColumns.attempts")}>
-              <Ltr>{p.attempts}</Ltr>
+            <Td className={cell} label={t("parcelColumns.status")}>
+              <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                <Badge tone={p.status === "handed_over" ? "success" : "neutral"}>
+                  {statuses(p.status)}
+                </Badge>
+                <span className="text-xs whitespace-nowrap text-muted">
+                  {t.rich("attemptsCount", { n: () => <Ltr>{p.attempts}</Ltr> })}
+                </span>
+              </span>
             </Td>
-            <Td label={t("parcelColumns.proof")}>
+            <Td className={cell} label={t("parcelColumns.proof")}>
               <span className="flex flex-col gap-0.5 text-start">
                 <span className="text-xs text-muted">{review(PROOF_TEXT[p.proof_level])}</span>
                 <span>
@@ -455,7 +487,7 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
                 </span>
               </span>
             </Td>
-            <Td alignEnd label={t("parcelColumns.cod")}>
+            <Td alignEnd className={`${cell} whitespace-nowrap`} label={t("parcelColumns.cod")}>
               {p.cod_millimes > 0 ? <Money millimes={p.cod_millimes} /> : "–"}
             </Td>
           </Tr>

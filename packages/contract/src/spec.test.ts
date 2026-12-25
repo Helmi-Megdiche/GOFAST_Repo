@@ -3003,6 +3003,64 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(props("RecipientRating"))).toEqual(["state", "stars"]);
   });
 
+  it("ZB7: the notes of an order are read and written by the five of DR03 with their session; no read of anyone else carries one", () => {
+    for (const [id, method, replay] of [
+      ["listOrderNotes", "GET", "none"],
+      ["createOrderNote", "POST", "key"],
+    ]) {
+      const o = find(id!);
+      expect([o.method, o.path, o.op["x-replay"], o.op["x-cahier"]]).toEqual([
+        method,
+        "/v1/orders/{id}/notes",
+        replay,
+        "addition",
+      ]);
+      expect([...(rolesOf(id!) as string[])].sort(), id).toEqual(
+        ["admin", "agent", "customer_service", "logistics", "operations"].sort(),
+      );
+      // no security of its own: the session cookie, never a bearer (driver, app, partner)
+      expect(o.op.security, id).toBeUndefined();
+    }
+
+    // Every schema that the other reads of an order, and the webhooks, can answer with.
+    const reached = new Set<string>();
+    const properties = new Set<string>();
+    const walk = (node: unknown, owner: string): void => {
+      if (!node || typeof node !== "object") return;
+      const n = node as Json;
+      if (typeof n.$ref === "string") {
+        const name = refName(n.$ref);
+        if (reached.has(name)) return;
+        reached.add(name);
+        walk(schemas[name], name);
+        return;
+      }
+      for (const key of Object.keys((n.properties ?? {}) as Json))
+        if (/note/i.test(key)) properties.add(`${owner}.${key}`);
+      for (const value of Object.values(n)) walk(value, owner);
+    };
+    for (const id of [
+      "getOrder",
+      "listOrders",
+      "getTracking",
+      "getRecipientLink",
+      "getRecipientLinkDriver",
+      "getPartnerOrder",
+      "listPartnerOrders",
+      "listMissions",
+    ])
+      walk((find(id).op.responses as Json)["200"], id);
+    for (const name of ["OrderStaff", "WebhookEvent"]) {
+      expect(schemas[name], name).toBeDefined();
+      walk({ $ref: `#/components/schemas/${name}` }, name);
+    }
+    for (const name of ["OrderDetail", "OrderStaff", "PublicTracking", "PartnerOrder"])
+      expect(reached).toContain(name);
+    expect([...reached].filter((n) => n.startsWith("OrderNote"))).toEqual([]);
+    // the one note that exists there is of an address (the driver reads it at the door), not of the team
+    expect([...properties].sort()).toEqual(["MissionStop.note"]);
+  });
+
   it("ESP-07 XC4: the chat is between the customer who ordered and the driver of the mission; no staff, no link, no phone, no name of the customer", () => {
     for (const [side, who] of [
       ["Order", ["individual", "merchant"]],

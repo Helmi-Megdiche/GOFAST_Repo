@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import {
   LOCALES,
@@ -9,6 +10,8 @@ import {
   fakeApi,
   me,
   stallBody,
+  overflow,
+  type Call,
 } from "./helpers";
 import {
   DRIVER_ID,
@@ -22,6 +25,7 @@ import {
   ITEMS,
   LAST_ITEM,
   listItem,
+  NOTES,
   ORDER_A,
   ORDER_CONFIRMED,
   ORDER_NO_COD,
@@ -33,6 +37,17 @@ import {
 
 const DR03_ROLES = ["operations", "agent", "logistics", "customer_service", "admin"] as const;
 const OTHER_ROLES = ["management", "accountant", "cashier"] as const;
+
+type LocaleCode = (typeof LOCALES)[number]["code"];
+const selectName = (locale: LocaleCode, number: string) =>
+  messages[locale].backoffice.orders.list.labels.selectOrder.replace("{number}", number);
+const notesPath = `/v1/orders/${ID_A}/notes`;
+const notesHandler =
+  (items: () => typeof NOTES) =>
+  ({ method, path }: Call) =>
+    method === "GET" && path.endsWith("/notes")
+      ? { status: 200, body: { items: items() } }
+      : undefined;
 
 const firstPage = { status: 200, body: { items: ITEMS, next_cursor: "cur-1" } };
 const pages = (query: URLSearchParams) =>
@@ -62,6 +77,8 @@ for (const locale of LOCALES) {
         "true",
       );
       await expect(page.getByText("FG-R9XT-4MLA").first()).toBeVisible();
+      // ZB7: with a ticked order, so the count and its button are on the page too.
+      await page.getByRole("checkbox", { name: selectName(locale.code, "FG-R9XT-4MLA") }).check();
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
     });
@@ -70,7 +87,11 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await page.setViewportSize(viewport);
-      const api = await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_A } });
+      const api = await fakeApi(page, {
+        me: me("agent"),
+        order: { status: 200, body: ORDER_A },
+        handlers: [notesHandler(() => NOTES)],
+      });
       await page.goto(`/${locale.code}/commandes/${ID_A}`);
       await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
       await expect(page.locator("main")).toContainText("FG-R9XT-4MLA-2");
@@ -82,6 +103,9 @@ for (const locale of LOCALES) {
       for (const name of ["Yasmine B.", "Mehdi K.", "Sami T."])
         await expect(history).toContainText(name);
       await expect(history).not.toContainText(messages[locale.code].account.closedName);
+      await expect(page.getByRole("region", { name: t.notes.title, exact: true })).toContainText(
+        "Mehdi K.",
+      );
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
     });
@@ -361,7 +385,7 @@ test("CMD-10 the detail names the promo code on its discount line, in fr and ar"
   }
 });
 
-test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm, assign or note button", async ({
+test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm or assign button", async ({
   page,
 }) => {
   await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_A } });
@@ -386,8 +410,9 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(history).toHaveCount(5);
   await expect(history.first()).toContainText("En route");
   await expect(history.last()).toContainText("Reçue");
-  // 26c-2: Cancel is the one action (the fixture's cancel_option is withFee, the order is not `received`); no confirm, assign or note.
-  await expect(main.getByRole("button")).toHaveText(["Annuler la commande"]);
+  // 26c-2: Cancel is the one action on the order (the fixture's cancel_option is withFee, the order is not `received`); no confirm or
+  // assign. ZB7: "Ajouter" adds a note.
+  await expect(main.getByRole("button")).toHaveText(["Annuler la commande", "Ajouter"]);
 });
 
 const printLink = (page: Page) => page.locator('main a[href^="/v1/parcel-labels"]');
@@ -807,3 +832,592 @@ test("BO-03 A03 the history says who made each step, and only the kind when ther
   await expect(steps).toHaveCount(3);
   await expect(steps.filter({ hasText: /\(|système/ })).toHaveCount(0);
 });
+
+// ZB7 BO-08 (A03 "Note interne"): the staff's notes, for everyone who opens the order (DR03).
+
+const NOTES_TEXT = messages.fr.backoffice.orders.detail.notes;
+const noteCard = (page: Page) => page.getByRole("region", { name: NOTES_TEXT.title, exact: true });
+const noteField = (page: Page) => noteCard(page).getByRole("textbox", { name: NOTES_TEXT.label });
+const addButton = (page: Page) => noteCard(page).getByRole("button", { name: NOTES_TEXT.add });
+const posts = (api: { calls: Call[] }) =>
+  api.calls.filter((c) => c.method === "POST" && c.path === notesPath);
+const noteReads = (api: { calls: Call[] }) =>
+  api.calls.filter((c) => c.method === "GET" && c.path === notesPath).length;
+const added = {
+  status: 201,
+  body: { id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d03", created_at: "2026-12-10T12:00:00Z" },
+};
+const refused = (status: number, code: string, name = "request", reason = "") => ({
+  status,
+  body: { error: { code, message: "SERVER TEXT", fields: [{ name, reason }], trace_id: "t" } },
+});
+
+/** A03 with a notes API: `post` answers each send, the notes are `state.notes`. */
+async function openNotes(
+  page: Page,
+  options: {
+    role?: string;
+    notes?: typeof NOTES;
+    post?: (call: Call, n: number) => ReturnType<typeof refused> | typeof added | "abort";
+    read?: () => { status: number; body?: unknown } | undefined;
+  } = {},
+) {
+  const state = { notes: options.notes ?? NOTES };
+  let sent = 0;
+  const api = await fakeApi(page, {
+    me: me(options.role ?? "agent"),
+    order: { status: 200, body: ORDER_A },
+    handlers: [
+      (call) => {
+        if (call.path !== notesPath) return undefined;
+        if (call.method === "GET")
+          return options.read?.() ?? { status: 200, body: { items: state.notes } };
+        return options.post?.(call, sent++) ?? added;
+      },
+    ],
+  });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
+  return { api, state };
+}
+
+for (const role of DR03_ROLES) {
+  test(`ZB7 A03 the ${role} reads the notes and can add one`, async ({ page }) => {
+    await openNotes(page, { role });
+    await expect(noteCard(page).getByRole("listitem")).toHaveCount(2);
+    await expect(noteField(page)).toBeEditable();
+    await expect(addButton(page)).toBeVisible();
+  });
+}
+
+test("ZB7 A03 the notes are shown newest first, with line breaks, author and date, and no edit", async ({
+  page,
+}) => {
+  await openNotes(page);
+  const notes = noteCard(page).getByRole("listitem");
+  await expect(notes.first()).toContainText("Sonner deux fois.");
+  await expect(notes.first().locator("bdi:not([dir])")).toHaveText("Mehdi K.");
+  await expect(notes.first()).toContainText("12 h 05"); // Tunis time
+  await expect(notes.first().locator("p").first()).toHaveCSS("white-space", "pre-wrap");
+  await expect(notes.first().locator("p").first()).toHaveAttribute("dir", "auto");
+  await expect(notes.last().locator("bdi:not([dir])")).toHaveCount(0);
+  await expect(notes.last()).toContainText("09 h 15");
+  await expect(noteField(page)).toHaveAttribute("dir", "auto");
+  await expect(noteField(page)).toHaveAttribute("placeholder", NOTES_TEXT.placeholder);
+  await expect(noteCard(page).getByRole("button")).toHaveText([NOTES_TEXT.add]);
+});
+
+test("ZB7 A03 an order with no note says so", async ({ page }) => {
+  await openNotes(page, { notes: [] });
+  await expect(noteCard(page)).toContainText(NOTES_TEXT.empty);
+});
+
+test("ZB7 A03 adding a note sends it once, clears the field and reads the notes again", async ({
+  page,
+}) => {
+  const { api, state } = await openNotes(page, {
+    notes: [],
+    post: () => {
+      state.notes = [NOTES[0]!];
+      return added;
+    },
+  });
+  await noteField(page).fill("Appeler avant de livrer.");
+  // Two clicks in one tick: one note.
+  await addButton(page).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(noteCard(page).getByRole("listitem")).toHaveCount(1);
+  await expect(noteField(page)).toHaveValue("");
+  await expect(
+    noteCard(page).getByRole("status").filter({ hasText: NOTES_TEXT.added }),
+  ).toHaveCount(1);
+  expect(posts(api)).toHaveLength(1);
+  expect(posts(api)[0]!.body).toEqual({ text: "Appeler avant de livrer." });
+  expect(posts(api)[0]!.headers["idempotency-key"]).toBeTruthy();
+  expect(noteReads(api)).toBe(2);
+});
+
+for (const [name, text, message] of [
+  ["a blank note", "  \n ", NOTES_TEXT.errors.blank],
+  ["1001 characters", "a".repeat(1001), NOTES_TEXT.errors.tooLong.replace("{max}", "1000")],
+  ["a NUL character", "a\u0000b", NOTES_TEXT.errors.invalid],
+] as const) {
+  test(`ZB7 A03 ${name} is refused by the form, with no request`, async ({ page }) => {
+    const { api } = await openNotes(page);
+    await noteField(page).fill(text);
+    await addButton(page).click();
+    await expect(noteCard(page).getByText(message)).toBeVisible();
+    await expect(noteField(page)).toHaveAttribute("aria-invalid", "true");
+    expect(posts(api)).toEqual([]);
+  });
+}
+
+test("ZB7 A03 1000 characters counted as code points after the trim are sent", async ({ page }) => {
+  const { api } = await openNotes(page);
+  await noteField(page).fill(`  ${"😀".repeat(1000)}  `);
+  await addButton(page).click();
+  await expect(noteField(page)).toHaveValue("");
+  expect(posts(api)).toHaveLength(1);
+  // Trimmed before it goes: the route's maxLength counts the raw string.
+  expect(posts(api)[0]!.body).toEqual({ text: "😀".repeat(1000) });
+});
+
+for (const [name, reply, message] of [
+  ["blank", refused(400, "VALIDATION_FAILED", "text", "required"), NOTES_TEXT.errors.blank],
+  [
+    "too long",
+    refused(400, "VALIDATION_FAILED", "text", "tooLong"),
+    NOTES_TEXT.errors.tooLong.replace("{max}", "1000"),
+  ],
+  ["NUL", refused(400, "VALIDATION_FAILED", "text", "invalid"), NOTES_TEXT.errors.invalid],
+  [
+    "the 101st note",
+    refused(409, "STATE_CONFLICT", "note", "tooManyNotes"),
+    NOTES_TEXT.errors.tooManyNotes.replace("{max}", "100"),
+  ],
+  ["busy", refused(409, "STATE_CONFLICT", "request", "busy"), NOTES_TEXT.errors.busy],
+  ["forbidden", refused(403, "ACCESS_DENIED"), NOTES_TEXT.errors.forbidden],
+  ["not found", refused(404, "NOT_FOUND"), NOTES_TEXT.errors.notFound],
+  ["unavailable", refused(503, "PROVIDER_UNAVAILABLE"), NOTES_TEXT.errors.unavailable],
+] as const) {
+  test(`ZB7 A03 ${name} from the API is said in words and keeps the text`, async ({ page }) => {
+    await openNotes(page, { post: () => reply });
+    await noteField(page).fill("Texte gardé.");
+    await addButton(page).click();
+    await expect(noteCard(page).getByRole("alert")).toContainText(message);
+    await expect(noteField(page)).toHaveValue("Texte gardé.");
+    await expect(page.locator("main")).not.toContainText("SERVER TEXT");
+  });
+}
+
+test("ZB7 A03 a cut keeps the text, and the retry sends the same key", async ({ page }) => {
+  const { api } = await openNotes(page, { post: (_call, n) => (n === 0 ? "abort" : added) });
+  await noteField(page).fill("Appeler avant.");
+  await addButton(page).click();
+  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.errors.unavailable);
+  await expect(noteField(page)).toHaveValue("Appeler avant.");
+  await addButton(page).click();
+  await expect(noteField(page)).toHaveValue("");
+  const [first, second] = posts(api).map((c) => c.headers["idempotency-key"]);
+  expect(second).toBe(first);
+});
+
+test("ZB7 A03 a lost answer shows the shared notice and keeps the text", async ({ page }) => {
+  await openNotes(page, {
+    post: () => refused(409, "STATE_CONFLICT", "request", "answerLost"),
+  });
+  await noteField(page).fill("Appeler avant.");
+  await addButton(page).click();
+  await expect(page.getByText(messages.fr.common.answerLost.title)).toBeVisible();
+  await expect(noteField(page)).toHaveValue("Appeler avant.");
+});
+
+test("ZB7 A03 notes that cannot be read show a retry in the card, and the order stays", async ({
+  page,
+}) => {
+  let down = true;
+  await openNotes(page, { read: () => (down ? (apiError(500, "INTERNAL") as never) : undefined) });
+  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.error);
+  await expect(page.locator("main")).toContainText("FG-R9XT-4MLA-2");
+  down = false;
+  await noteCard(page).getByRole("button", { name: NOTES_TEXT.retry }).click();
+  await expect(noteCard(page).getByRole("listitem")).toHaveCount(2);
+});
+
+/** Every socket the page opens, so the test can talk to the latest one. */
+async function fakeLive(page: Page) {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  return sockets;
+}
+const at = "2026-12-18T10:00:00Z";
+const sendEvent = (socket: WebSocketRoute, name: string, data: Record<string, unknown>) => {
+  socket.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  socket.send(
+    JSON.stringify({
+      type: "event",
+      id: "00000000-0000-4000-8000-000000000901",
+      name,
+      at,
+      data,
+    }),
+  );
+};
+
+test("ZB7 A03 a live re-read of the order keeps the typed note and the focus", async ({ page }) => {
+  const sockets = await fakeLive(page);
+  const { api } = await openNotes(page);
+  const orderReads = () => api.calls.filter((c) => c.path === `/v1/orders/${ID_A}`).length;
+  await expect.poll(() => sockets.length).toBe(1);
+  await noteField(page).fill("En cours de frappe");
+  const before = orderReads();
+  sendEvent(sockets[0]!, "order.status", {
+    order_id: ID_A,
+    tracking_number: "FG-R9XT-4MLA",
+    status: "in_transit",
+    from_status: "picked_up",
+  });
+  await expect.poll(orderReads).toBeGreaterThan(before);
+  await expect(noteField(page)).toHaveValue("En cours de frappe");
+  await expect(noteField(page)).toBeFocused();
+});
+
+test("ZB7 A03 a typed note is still there after the order is confirmed", async ({ page }) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    order: { status: 200, body: ORDER_RECEIVED },
+    handlers: [
+      (call) =>
+        call.method === "POST" && call.path.endsWith("/confirm")
+          ? { status: 200, body: { ...ORDER_RECEIVED, status: "confirmed" } }
+          : undefined,
+    ],
+  });
+  await page.goto(`/fr/commandes/${ORDER_RECEIVED.id}`);
+  await noteField(page).fill("Rappeler à midi");
+  const reads = () =>
+    api.calls.filter((c) => c.method === "GET" && c.path === `/v1/orders/${ORDER_RECEIVED.id}`)
+      .length;
+  const before = reads();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmer la commande" }).click();
+  await expect.poll(reads).toBeGreaterThan(before);
+  await expect(noteField(page)).toHaveValue("Rappeler à midi");
+});
+
+// ZB7 BO-08 (A02): tick orders, print their labels in one PDF. DR10 only.
+
+const LABELS = messages.fr.backoffice.orders.list.labels;
+const printButton = (page: Page) =>
+  page.locator("main").getByRole("button", { name: LABELS.button });
+const tick = (page: Page, number: string) =>
+  page.getByRole("checkbox", { name: selectName("fr", number), exact: true });
+const tickPage = (page: Page) =>
+  page.getByRole("checkbox", { name: LABELS.selectPage, exact: true });
+const selectedText = (page: Page) =>
+  page
+    .locator("main")
+    .getByRole("status")
+    .filter({ hasText: /sélectionnée/ });
+/** A row whose parcels are all over: nothing to print. */
+const DONE_ITEM = listItem({
+  id: ID_C,
+  tracking_number: "FG-D7WS-3KCN",
+  status: "delivered",
+  parcels: ORDER_A.parcels.map((p) => ({ ...p, status: "handed_over" as const })),
+});
+
+/** A02 with the labels route answering `labels` (a PDF by default); `asked` holds the query of each call. */
+async function openLabels(
+  page: Page,
+  options: {
+    role?: string;
+    orders?: (query: URLSearchParams) => { status: number; body?: unknown };
+    labels?: () => { status: number; body?: unknown };
+    url?: string;
+  } = {},
+) {
+  const asked: URLSearchParams[] = [];
+  const api = await fakeApi(page, {
+    me: me(options.role ?? "agent"),
+    orders: options.orders ?? pages,
+    handlers: [catalogHandler],
+  });
+  await page.route("**/v1/parcel-labels**", async (route) => {
+    asked.push(new URL(route.request().url()).searchParams);
+    const reply = options.labels?.();
+    if (!reply)
+      return route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4" });
+    return route.fulfill({
+      status: reply.status,
+      contentType: "application/json",
+      body: JSON.stringify(reply.body),
+    });
+  });
+  await page.goto(options.url ?? "/fr/commandes");
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+  return { api, asked };
+}
+const next = (page: Page) => page.getByRole("button", { name: "Suivant" });
+const previous = (page: Page) => page.getByRole("button", { name: "Précédent" });
+const SECOND = listItem({ id: ID_C, tracking_number: "FG-D7WS-3KCN" });
+const twoPrintable = (query: URLSearchParams) =>
+  query.get("cursor") === "cur-1"
+    ? { status: 200, body: { items: [SECOND], next_cursor: null } }
+    : firstPage;
+
+for (const role of ["operations", "agent", "logistics", "admin"] as const) {
+  test(`ZB7 BO-08 DR10 the ${role} ticks orders and prints their labels`, async ({ page }) => {
+    await openLabels(page, { role });
+    await expect(printButton(page)).toBeVisible();
+    await expect(tick(page, "FG-R9XT-4MLA")).toBeEnabled();
+  });
+}
+
+test("ZB7 BO-08 DR10 customer service gets no checkbox and no print button", async ({ page }) => {
+  await openLabels(page, { role: "customer_service" });
+  await expect(page.locator("main").getByRole("checkbox")).toHaveCount(0);
+  await expect(printButton(page)).toHaveCount(0);
+});
+
+test("ZB7 BO-08 the PDF holds exactly the ticked orders, across two pages", async ({ page }) => {
+  const { asked } = await openLabels(page, { orders: twoPrintable });
+  await tick(page, "FG-7K4M-2QXP").check();
+  await next(page).click();
+  await tick(page, "FG-D7WS-3KCN").check();
+  await expect(selectedText(page)).toContainText("2 commandes sélectionnées");
+  await previous(page).click();
+  await expect(tick(page, "FG-7K4M-2QXP")).toBeChecked();
+  await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
+  const download = page.waitForEvent("download");
+  await printButton(page).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^etiquettes-\d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(await readFile((await file.path())!, "utf8")).toBe("%PDF-1.4");
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.getAll("order_id")).toEqual([ID_B, ID_C]);
+  expect(asked[0]!.get("lang")).toBe("fr");
+});
+
+test("ZB7 BO-08 a row with no parcel to label cannot be ticked", async ({ page }) => {
+  await openLabels(page, {
+    orders: () => ({ status: 200, body: { items: [ITEMS[0], DONE_ITEM], next_cursor: null } }),
+  });
+  await expect(tick(page, "FG-D7WS-3KCN")).toBeDisabled();
+  await tickPage(page).check();
+  await expect(tickPage(page)).toBeChecked();
+  await expect(selectedText(page)).toContainText("1 commande sélectionnée");
+});
+
+test("ZB7 BO-08 the header checkbox is mixed, then ticks and unticks the page", async ({
+  page,
+}) => {
+  await openLabels(page);
+  await tick(page, "FG-R9XT-4MLA").check();
+  await expect(tickPage(page)).toBeChecked({ indeterminate: true });
+  await tickPage(page).click();
+  await expect(tickPage(page)).toBeChecked();
+  await expect(tick(page, "FG-7K4M-2QXP")).toBeChecked();
+  await tickPage(page).click();
+  await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
+  await expect(selectedText(page)).toHaveCount(0);
+});
+
+test("ZB7 BO-08 'Tout désélectionner' empties the selection", async ({ page }) => {
+  await openLabels(page);
+  await tickPage(page).check();
+  await page.getByRole("button", { name: LABELS.clear }).click();
+  await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
+  await expect(page.getByRole("button", { name: LABELS.clear })).toHaveCount(0);
+});
+
+test("ZB7 BO-08 changing a filter drops the selection, even once back", async ({ page }) => {
+  await openLabels(page);
+  await tick(page, "FG-R9XT-4MLA").check();
+  const received = page.getByRole("button", { name: "Reçue", exact: true });
+  await received.click();
+  await expect(page).toHaveURL(/status=received/);
+  await expect(selectedText(page)).toHaveCount(0);
+  await received.click();
+  await expect(page).toHaveURL(/\/fr\/commandes$/);
+  await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
+});
+
+test("ZB7 BO-08 no more than 50 orders, and the list says so", async ({ page }) => {
+  const many = Array.from({ length: 51 }, (_, i) =>
+    listItem({
+      id: `6f1d7c1e-0a52-4c0e-9b6a-${String(i).padStart(12, "0")}`,
+      tracking_number: `FG-AAAA-${String(i).padStart(4, "0")}`,
+    }),
+  );
+  const { asked } = await openLabels(page, {
+    orders: () => ({ status: 200, body: { items: [ITEMS[0], ...many], next_cursor: null } }),
+  });
+  await tickPage(page).click();
+  await expect(selectedText(page)).toContainText("50 commandes sélectionnées");
+  await expect(page.getByText(LABELS.limit.replace("{max}", "50"))).toBeVisible();
+  await expect(tick(page, "FG-AAAA-0050")).toBeDisabled();
+  await expect(tick(page, "FG-AAAA-0000")).toBeEnabled();
+  const download = page.waitForEvent("download");
+  await printButton(page).click();
+  await download;
+  expect(asked[0]!.getAll("order_id")).toHaveLength(50);
+});
+
+test("ZB7 BO-08 printing with nothing ticked says to tick first", async ({ page }) => {
+  const { asked } = await openLabels(page);
+  await printButton(page).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(LABELS.none);
+  await tick(page, "FG-R9XT-4MLA").check();
+  await expect(page.getByText(LABELS.none)).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
+
+for (const [name, reply, message, reread] of [
+  [
+    "409 nothing to print",
+    refused(409, "STATE_CONFLICT", "order_id", "noParcelToLabel"),
+    LABELS.errors.nothingToPrint,
+    true,
+  ],
+  ["404", refused(404, "NOT_FOUND"), LABELS.errors.notFound, true],
+  ["403", refused(403, "ACCESS_DENIED"), LABELS.errors.forbidden, false],
+  ["500", refused(500, "INTERNAL"), LABELS.errors.unavailable, false],
+] as const) {
+  test(`ZB7 BO-08 ${name} is said in words, and keeps the selection`, async ({ page }) => {
+    const { api } = await openLabels(page, { labels: () => reply });
+    const lists = () => api.calls.filter((c) => c.path === "/v1/orders").length;
+    await tick(page, "FG-R9XT-4MLA").check();
+    const before = lists();
+    await printButton(page).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText(message);
+    await expect(tick(page, "FG-R9XT-4MLA")).toBeChecked();
+    if (reread) await expect.poll(lists).toBeGreaterThan(before);
+    else expect(lists()).toBe(before);
+  });
+}
+
+test("ZB7 BO-08 the 409 stays said when the re-read unticks the order", async ({ page }) => {
+  let done = false;
+  await openLabels(page, {
+    orders: () => ({
+      status: 200,
+      body: {
+        items: [done ? { ...ITEMS[0]!, parcels: DONE_ITEM.parcels } : ITEMS[0], ITEMS[1]],
+        next_cursor: null,
+      },
+    }),
+    labels: () => {
+      done = true;
+      return refused(409, "STATE_CONFLICT", "order_id", "noParcelToLabel");
+    },
+  });
+  await tick(page, "FG-R9XT-4MLA").check();
+  await printButton(page).click();
+  await expect(tick(page, "FG-R9XT-4MLA")).toBeDisabled();
+  await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
+  await expect(page.getByText(LABELS.errors.nothingToPrint)).toBeVisible();
+  // the person's own next tick clears it
+  await tick(page, "FG-7K4M-2QXP").check();
+  await expect(page.getByText(LABELS.errors.nothingToPrint)).toHaveCount(0);
+});
+
+test("ZB7 BO-08 a 401 on the labels reads the session again", async ({ page }) => {
+  const opened = await openLabels(page, {
+    labels: () => {
+      opened.api.me = null;
+      return refused(401, "AUTH_REQUIRED");
+    },
+  });
+  await tick(page, "FG-R9XT-4MLA").check();
+  await printButton(page).click();
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcommandes/);
+});
+
+test("ZB7 BO-08 a live re-read keeps the selection, minus what can no longer be printed", async ({
+  page,
+}) => {
+  const sockets = await fakeLive(page);
+  let done = false;
+  await openLabels(page, {
+    orders: () => ({
+      status: 200,
+      body: {
+        items: [ITEMS[0], done ? { ...ITEMS[1]!, parcels: DONE_ITEM.parcels } : ITEMS[1]],
+        next_cursor: null,
+      },
+    }),
+  });
+  await tickPage(page).check();
+  await expect.poll(() => sockets.length).toBe(1);
+  done = true;
+  sendEvent(sockets[0]!, "order.status", {
+    order_id: ID_B,
+    tracking_number: "FG-7K4M-2QXP",
+    status: "delivered",
+    from_status: "in_transit",
+  });
+  await expect(tick(page, "FG-7K4M-2QXP")).toBeDisabled();
+  await expect(tick(page, "FG-7K4M-2QXP")).not.toBeChecked();
+  await expect(tick(page, "FG-R9XT-4MLA")).toBeChecked();
+  await expect(selectedText(page)).toContainText("1 commande sélectionnée");
+});
+
+test("ZB7 BO-08 on a phone the hidden header checkbox is out of reach", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openLabels(page);
+  await expect(tick(page, "FG-R9XT-4MLA")).toBeVisible();
+  await expect(tickPage(page)).toHaveCount(0);
+});
+
+for (const locale of LOCALES) {
+  test(`ZB7 BO-08 A02 at 1440px in ${locale.code}: the table does not scroll sideways`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+    await page.goto(`/${locale.code}/commandes`);
+    const region = page.getByRole("region", {
+      name: messages[locale.code].backoffice.orders.list.caption,
+    });
+    await expect(region).toContainText("FG-R9XT-4MLA");
+    expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const padding = (at: string) =>
+      region
+        .locator(at)
+        .evaluateAll((cells) => cells.map((c) => getComputedStyle(c).paddingInlineStart));
+    expect(await padding("thead th")).toEqual(await padding("tbody tr:first-child > td"));
+  });
+}
+
+// ZB7 A03: the parcels table is whole inside its card (the COD column was cut at 1440).
+
+const FULL_ORDER = {
+  ...ORDER_A,
+  parcels: ORDER_A.parcels.map((p, i) => ({
+    ...p,
+    weight_measured_g: 12_500,
+    proof_at: "2026-12-10T11:00:00Z",
+    status: i === 0 ? ("delivery_failed" as const) : ("handed_over" as const),
+    attempts: 2,
+    cod_millimes: 1_248_500,
+  })),
+};
+
+for (const locale of LOCALES) {
+  for (const width of [1440, 1366, 1280]) {
+    test(`ZB7 A03 parcels table in ${locale.code} at ${width}px: nothing is cut`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await fakeApi(page, { me: me("agent"), order: { status: 200, body: FULL_ORDER } });
+      await page.goto(`/${locale.code}/commandes/${ID_A}`);
+      const region = page.getByRole("region", {
+        name: messages[locale.code].backoffice.orders.detail.parcelsCaption,
+      });
+      await expect(region).toContainText("FG-R9XT-4MLA-2");
+      expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      // Each header starts where its cells start (none is drawn when the parcels are cards).
+      const padding = (at: string) =>
+        region
+          .locator(at)
+          .evaluateAll((cells) => cells.map((c) => getComputedStyle(c).paddingInlineStart));
+      if ((await region.boundingBox())!.width >= 600)
+        expect(await padding("thead th")).toEqual(await padding("tbody tr:first-child > td"));
+      const card = (await region.locator("xpath=..").boundingBox())!;
+      for (const cell of await region.locator("tbody tr > td:last-child").all()) {
+        const box = (await cell.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(card.x - 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+      }
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+}

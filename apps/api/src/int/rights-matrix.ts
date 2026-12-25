@@ -139,7 +139,13 @@ export const ROWS: Row[] = [
   {
     id: "DR03",
     letters: { Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
-    operations: [read("listOrders"), read("getOrder"), read("getOrderSlip")],
+    // ZB7: the internal notes of an order are read by who opens it. `createOrderNote` is in NO_ROW: V gives a write no role.
+    operations: [
+      read("listOrders"),
+      read("getOrder"),
+      read("getOrderSlip"),
+      read("listOrderNotes"),
+    ],
   },
   {
     id: "DR04",
@@ -866,6 +872,8 @@ export const NO_ROW: Record<string, string> = {
     "first launch of the driver app, no session yet, public by design (LIV-01, #189); driver-registration.int.test.ts",
   registerDriverPhone:
     "first launch of the driver app, the SMS code is the proof (LIV-01, #189); driver-registration.int.test.ts",
+  createOrderNote:
+    'ZB7: who opens an order (DR03) adds a note, PROVISIONAL (the cahier names no note); DR03 is V only, which gives a write no role; `order-notes.int.test.ts` "DR03" calls it as every role',
   createPriceSimulation:
     'BO-14 (XB5): management, operations and admin, the roles that prepare or approve a grid (DR15, DR17), a set no cahier row gives; `price-simulation.int.test.ts` "DR02 DR03" calls it as every role',
   listCampaigns:

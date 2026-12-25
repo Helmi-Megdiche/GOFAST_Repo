@@ -20,6 +20,7 @@ export const DEADLOCK_RETRY = [
   "answerWeightPrice",
   "editOrder",
   "rateOrder",
+  "createOrderNote",
   "sendOrderChatMessage",
   "sendMissionChatMessage",
   "closeMe",

@@ -1085,7 +1085,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis\u00a0?",
+      "title": "D'où part le colis ?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1118,7 +1118,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous\u00a0?",
+      "title": "Que livrons-nous ?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -2519,7 +2519,24 @@
         "zoneAll": "Toutes les zones",
         "zoneLoading": "Chargement…",
         "zoneUnlisted": "Zone choisie, absente de la liste",
-        "zonesError": "Impossible de charger les zones."
+        "zonesError": "Impossible de charger les zones.",
+        "labels": {
+          "button": "Imprimer les étiquettes",
+          "busy": "Préparation…",
+          "column": "Sélection",
+          "selectOrder": "Sélectionner la commande {number}",
+          "selectPage": "Sélectionner les commandes de cette page",
+          "selected": "{count, plural, one {# commande sélectionnée} other {# commandes sélectionnées}}",
+          "clear": "Tout désélectionner",
+          "limit": "Maximum atteint : {max} commandes par impression.",
+          "none": "Cochez d'abord les commandes à imprimer.",
+          "errors": {
+            "nothingToPrint": "Aucun colis des commandes cochées n'est encore à étiqueter.",
+            "notFound": "Une commande cochée n'existe plus. Désélectionnez tout et recommencez.",
+            "forbidden": "Vous n'avez pas le droit d'imprimer ces étiquettes.",
+            "unavailable": "Impossible d'imprimer les étiquettes. Réessayez."
+          }
+        }
       },
       "detail": {
         "back": "Commandes",
@@ -2556,12 +2573,10 @@
         "parcelColumns": {
           "code": "Code",
           "type": "Type",
-          "weight": "Poids déclaré",
-          "measured": "Poids mesuré",
           "status": "Statut",
-          "attempts": "Tentatives",
           "proof": "Preuve",
-          "cod": "Contre-remboursement"
+          "cod": "Contre-remboursement",
+          "weights": "Poids"
         },
         "proofCaptured": "Reçue le <date></date>",
         "proofNone": "Pas encore",
@@ -2613,7 +2628,34 @@
           "customer": "<date></date>, client",
           "staff": "<date></date>, équipe",
           "driver": "<date></date>, livreur"
-        }
+        },
+        "notes": {
+          "title": "Note interne",
+          "label": "Note interne",
+          "placeholder": "Visible par l'équipe seulement",
+          "add": "Ajouter",
+          "added": "Note ajoutée.",
+          "by": "<name></name>, <date></date>",
+          "listLabel": "Notes de la commande",
+          "loading": "Chargement des notes…",
+          "empty": "Aucune note.",
+          "error": "Impossible de charger les notes.",
+          "retry": "Réessayer",
+          "errors": {
+            "blank": "Écrivez la note.",
+            "tooLong": "{max} caractères au maximum.",
+            "invalid": "Ce texte contient un caractère non accepté.",
+            "tooManyNotes": "Cette commande a déjà {max} notes : aucune autre ne peut être ajoutée.",
+            "busy": "La demande est encore en cours. Réessayez dans un instant.",
+            "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+            "forbidden": "Vous n'avez pas le droit d'ajouter une note à cette commande.",
+            "notFound": "Commande introuvable. Actualisez la page.",
+            "unavailable": "Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer."
+          }
+        },
+        "weightDeclared": "Déclaré : <weight></weight>",
+        "weightMeasured": "Mesuré : <weight></weight>",
+        "attemptsCount": "Tentatives : <n></n>"
       },
       "actions": {
         "confirm": "Confirmer",
