@@ -13,6 +13,9 @@ begin
   if not pg_has_role(current_user, 'fastgo_cash_writer', 'SET') then
     raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_cash_writer: run the server setup (infra/servers) first';
   end if;
+  if not pg_has_role(current_user, 'fastgo_public_reader', 'SET') then
+    raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_public_reader: run the server setup (infra/servers) first';
+  end if;
 end $$;
 
 grant select (owner_account_id, ended_at) on core.orders to fastgo_cash_writer;
