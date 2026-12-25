@@ -8,6 +8,7 @@ import {
   getAccountOrder,
   getDashboard,
   getOrderDetail,
+  getOrderCopy,
   listAccountOrders,
   listOrders,
   listPricesToAnswer,
@@ -416,5 +417,29 @@ describe("R208 RA9: the mock answers a new price only when a fixture sets one", 
     });
     expect(listAccountOrders(amel)[0]!.totalMillimes).toBe(11_500);
     expect(await listPricesToAnswer(amel)).toEqual([]);
+  });
+});
+
+describe("CMD-11: the mock copy of an order", () => {
+  it("gives what the mock keeps and leaves the rest empty; another account finds nothing", async () => {
+    seedOrderFixtures();
+    const order = Object.values(readTable<AccountOrder>(ACCOUNT_ORDERS)).find(
+      (o) => o.ownerAccountId,
+    )!;
+    const owner = { accountId: order.ownerAccountId, userId: "u" } as Session;
+    const result = await getOrderCopy(owner, order.code);
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.copy.sender.address).toEqual({
+      text: order.sender.address,
+      landmark: "",
+      pin: null,
+      zoneId: null,
+    });
+    expect(result.copy.parcel.weightsG).toEqual(
+      parcelsOf(order.code).map((p) => p.weightDeclaredG),
+    );
+    expect(result.copy.parcel.content).toBe("");
+    const stranger = { accountId: "nobody", userId: "n" } as Session;
+    expect(await getOrderCopy(stranger, order.code)).toEqual({ status: "notFound" });
   });
 });

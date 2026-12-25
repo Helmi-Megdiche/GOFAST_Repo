@@ -210,6 +210,67 @@ OrderProofImage:
       description: The id to read the bytes with `getProofImage`.
       $ref: "common.yaml#/ResourceId"
     kind: { type: string, enum: [photo, signature] }
+OrderCopy:
+  type: object
+  description: >-
+    CMD-11, `getOrderCopy`: what a past order gives to a new one. No price, slot, promo code or payment.
+  x-cahier: addition
+  required: [sender, recipient, parcel, service]
+  additionalProperties: false
+  properties:
+    sender:
+      type: object
+      required: [name, phone, address]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        address: { $ref: "#/OrderCopyAddress" }
+    recipient:
+      type: object
+      required: [name, phone, address, instructions, sms_locale]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        address: { $ref: "#/OrderCopyAddress" }
+        instructions: { type: string }
+        sms_locale: { $ref: "common.yaml#/Locale" }
+    parcel:
+      type: object
+      required: [type, parcels, content, declared_value_millimes, fragile, packaging, cod_millimes]
+      additionalProperties: false
+      properties:
+        type: { $ref: "common.yaml#/ParcelTypeCode" }
+        parcels:
+          description: The declared weight of each parcel, never the measured one.
+          $ref: "quote.yaml#/QuoteParcels"
+        content: { type: string }
+        declared_value_millimes:
+          oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+        fragile: { type: boolean }
+        packaging: { type: boolean }
+        cod_millimes:
+          description: The cash on delivery of each parcel, in the order of `parcels` (PRO-04); 0 when it had none, always 0 for an individual.
+          type: array
+          items: { $ref: "common.yaml#/Money" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+OrderCopyAddress:
+  type: object
+  description: An address of the order. A text, name or phone is empty when the order no longer has one.
+  x-cahier: addition
+  required: [text, landmark, pin, zone_id]
+  additionalProperties: false
+  properties:
+    text: { type: string }
+    landmark:
+      description: Empty when the recipient corrected it through their link (SUI-03), also after a staff edit. What they wrote for the driver is never given to the sender.
+      type: string
+    pin:
+      oneOf: [{ $ref: "common.yaml#/Pin" }, { type: "null" }]
+    zone_id:
+      description: The délégation of the order; null when none is known.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
 OrderEdit:
   type: object
   description: >-

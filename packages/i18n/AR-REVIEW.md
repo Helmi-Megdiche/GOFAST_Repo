@@ -7550,6 +7550,14 @@ native-speaker review before release (CLAUDE.md).
 | `order.suspended.orders` | عرض طلباتي | Voir mes commandes | [ ] |
 | `order.suspended.text` | لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ GOFAST. | Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST. | [ ] |
 | `order.suspended.title` | حسابك موقوف | Votre compte est suspendu | [ ] |
+| `orders.again.busy` | جارٍ التحضير… | Préparation… | [ ] |
+| `orders.again.button` | اطلب من جديد | Commander à nouveau | [ ] |
+| `orders.again.cancel` | إلغاء | Annuler | [ ] |
+| `orders.again.cod` | لن يُنقل مبلغ الدفع عند الاستلام: هذا النموذج لا يوفّره. | Le contre-remboursement n'est pas repris : ce formulaire ne le propose pas. | [ ] |
+| `orders.again.continue` | متابعة | Continuer | [ ] |
+| `orders.again.failed` | تعذّرت إعادة هذا الطلب. حاول من جديد. | Impossible de reprendre cette commande. Réessayez. | [ ] |
+| `orders.again.replace` | سيتم تعويض الطلب الذي بدأته. | La commande que vous avez commencée sera remplacée. | [ ] |
+| `orders.again.title` | اطلب من جديد | Commander à nouveau | [ ] |
 | `orders.cancel.button` | إلغاء الطلب | Annuler la commande | [ ] |
 | `orders.cancel.canceled.applies` | رسوم الإلغاء: <fee></fee>. | Frais d'annulation : <fee></fee>. | [ ] |
 | `orders.cancel.canceled.backOfficeDecides` | قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك. | Des frais peuvent s'appliquer : GOFAST vous le confirmera. | [ ] |

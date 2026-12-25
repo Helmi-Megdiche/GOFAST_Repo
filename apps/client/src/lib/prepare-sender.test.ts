@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setSession, type Session } from "@/lib/data/session";
 import { loadDraft, updateDraft } from "@/lib/order/draft";
+import { draftHasInput } from "@/lib/order/reorder";
 import { PREPARE_BUDGET_MS, prepareSender } from "./prepare-sender";
 
 const port = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn(), checkZone: vi.fn() }));
@@ -35,6 +36,16 @@ describe("APP-02 the sender filled from the account", () => {
       confirmed: true,
     });
     expect(sender.slot).not.toBeNull();
+  });
+
+  it("CMD-11 what it fills in is nothing to lose; a landmark typed after it is", async () => {
+    await prepareSender(session);
+    expect(draftHasInput(loadDraft(), true)).toBe(false);
+    updateDraft((draft) => ({
+      ...draft,
+      sender: { ...draft.sender, address: { ...draft.sender.address, landmark: "3e étage" } },
+    }));
+    expect(draftHasInput(loadDraft(), true)).toBe(true);
   });
 
   it("APP-02 never writes over what is typed", async () => {

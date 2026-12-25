@@ -3,6 +3,7 @@ import { addressBookPort, pricingPort, profilePort } from "@/lib/data";
 import { sessionOwner, type Session } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
 import {
+  addressMark,
   isDraftLocked,
   loadDraft,
   updateDraft,
@@ -64,7 +65,15 @@ export async function prepareSender(session: Session): Promise<void> {
         address = withPinCheck(address, zone);
     }
     write((latest) =>
-      noAddress(latest) ? { ...latest, sender: { ...latest.sender, address } } : latest,
+      noAddress(latest)
+        ? {
+            ...latest,
+            sender: {
+              ...latest.sender,
+              address: { ...address, prefilledMark: addressMark(address) },
+            },
+          }
+        : latest,
     );
   }
 

@@ -35,6 +35,7 @@ import {
   rateOrder,
   getDashboard,
   getOrderDetail,
+  getOrderCopy,
   listOrders,
   listPricesToAnswer,
   listAccountOrders,
@@ -133,6 +134,7 @@ export function createMockOrders(): OrdersPort {
       };
     },
     getOrderDetail,
+    getOrderCopy,
     getOrderDriver: (session, code) => mockOrderDriver(session, code),
     getOrderChat: (session, code) => mockOrderChat(session, code),
     sendOrderChatMessage: (session, code, text, key) =>

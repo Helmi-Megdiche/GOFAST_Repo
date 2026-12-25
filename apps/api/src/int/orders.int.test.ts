@@ -459,6 +459,7 @@ describe("definer functions", () => {
       "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
       "judge_drivers", // BO-15 (0132): internal
+      "keep_landmark_mark", // SUI-03 (0175): the trigger function
       "keep_nobody", // BO-15 (0132): internal
       "light_account_for_order",
       "link_google",
@@ -1348,6 +1349,7 @@ describe("definer functions", () => {
         "auto_dispatch_state", // BO-15 (0132): internal
         "offer_next_driver", // BO-15: internal
         "judge_drivers", // BO-15: internal
+        "keep_landmark_mark", // SUI-03 (0175): the trigger function
         "keep_nobody", // BO-15: internal
         "offer_due", // BO-15: internal
         "dispatch_offers_due", // BO-15: the worker's job, as the two below
@@ -1442,6 +1444,7 @@ describe("definer functions", () => {
           "auto_dispatch_state", // BO-15 (0132): internal
           "offer_next_driver",
           "judge_drivers",
+          "keep_landmark_mark", // SUI-03 (0175): the trigger function
           "keep_nobody",
           "offer_due",
           "dispatch_offers_due", // the worker only, as the two below

@@ -162,6 +162,8 @@ paths:
     $ref: paths/order-cancel.yaml
   /v1/orders/{id}/weight-price:
     $ref: paths/order-weight-price.yaml
+  /v1/orders/{id}/copy:
+    $ref: paths/order-copy.yaml
   /v1/orders/{id}/slip:
     $ref: paths/order-slip.yaml
   /v1/orders/{id}/rating:

@@ -96,6 +96,40 @@ export interface HomePort {
   getDashboard(session: Session): Promise<HomeDashboard>;
 }
 
+export type OrderCopyAddressView = {
+  text: string;
+  landmark: string;
+  pin: { x: number; y: number } | null;
+  /** The délégation of the order; null when none is known (always on the mock). */
+  zoneId: string | null;
+};
+
+/** CMD-11: no price, slot, promo code or payment. A text the order no longer has is empty. */
+export type OrderCopyView = {
+  sender: { name: string; phone: string; address: OrderCopyAddressView };
+  recipient: {
+    name: string;
+    phone: string;
+    address: OrderCopyAddressView;
+    instructions: string;
+    smsLanguage: "fr" | "ar" | "en";
+  };
+  parcel: {
+    type: ParcelTypeCode;
+    /** The declared weight of each parcel, never the measured one. */
+    weightsG: number[];
+    content: string;
+    declaredValueMillimes: number | null;
+    fragile: boolean;
+    packaging: boolean;
+    /** Cash on delivery of each parcel, 0 when none. */
+    codMillimes: number[];
+  };
+  service: ServiceCode;
+};
+
+export type OrderCopyResult = { status: "found"; copy: OrderCopyView } | { status: "notFound" };
+
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */
 export interface OrdersPort {
   readonly kind: "mock" | "api";
@@ -129,6 +163,8 @@ export interface OrdersPort {
   getConfirmation(session: Session | null, code: string): Promise<OrderConfirmation | null>;
   /** C03, by tracking number. Another account's order answers like an unknown one. */
   getOrderDetail(session: Session, code: string): Promise<OrderDetailResult>;
+  /** CMD-11: what was typed for a past order, to order it again. Throws like getOrderDetail. */
+  getOrderCopy(session: Session, code: string): Promise<OrderCopyResult>;
   /**
    * CMD-08. Replay by state: no Idempotency-Key. `input` is what the dialog showed: the fee, and
    * the amount it named when the fee applies (RV-05, #152).

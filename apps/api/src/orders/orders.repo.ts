@@ -26,6 +26,7 @@ import type {
   Settings,
 } from "../pricing/pricing.service.ts";
 import { eventActorOf, isStaffRole } from "./staff-search.ts";
+import type { CopySource } from "./order-copy.ts";
 import {
   type CustomerOwner,
   type AccountRow,
@@ -1028,18 +1029,26 @@ export class OrdersRepo implements OrdersPort {
     );
   }
 
-  /** BO-04: the order whole, as `editOrder` merges the body into it. Read after `core.lock_order` took the lock. */
-  private async readEditable(tx: Tx, id: string): Promise<EditStored> {
+  /** CMD-11: the stored order for `orderCopyOf`, under the RLS of the actor, like `get`. NOT_FOUND when it shows no order. */
+  async copySource(actor: Actor, id: string): Promise<CopySource> {
+    return this.run(actor, (tx) => this.readEditable(tx, id));
+  }
+
+  /**
+   * BO-04: the order whole, as `editOrder` merges the body into it (read after `core.lock_order` took the lock). CMD-11 reads it too,
+   * without a lock; a worker may call it on a transaction of its own.
+   */
+  async readEditable(tx: Tx, id: string): Promise<EditStored & CopySource> {
     const r = (
       await tx.execute(sql`
         select o.status, o.created_at, o.payment_mode, o.owner_company_id is not null as company, o.service, o.total_millimes, o.lines,
                o.surcharges,
-               o.address_unconfirmed, o.sender_name, o.pickup_slot_start, o.pickup_slot_end, o.delivery_slot_start, o.delivery_slot_end,
+               o.address_unconfirmed, o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.delivery_slot_start, o.delivery_slot_end,
                o.delivery_instructions, o.content, o.fragile, o.packaging, o.declared_value_millimes, o.recipient_locale,
                coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
                pa.line as pa_line, pa.landmark as pa_landmark, public.ST_X(pa.location::public.geometry) as pa_x, public.ST_Y(pa.location::public.geometry) as pa_y,
                r.name as r_name, r.phone_e164 as r_phone,
-               ra.line as ra_line, ra.landmark as ra_landmark, public.ST_X(ra.location::public.geometry) as ra_x, public.ST_Y(ra.location::public.geometry) as ra_y,
+               ra.line as ra_line, ra.landmark as ra_landmark, ra.landmark_by_recipient, public.ST_X(ra.location::public.geometry) as ra_x, public.ST_Y(ra.location::public.geometry) as ra_y,
                exists (select 1 from core.missions m where m.order_id = o.id and m.kind = 'pickup' and ${ACTIVE_MISSION} and m.end_reason is null) as mission_open
           from core.orders o
           left join core.addresses pa on pa.id = o.pickup_address_id
@@ -1068,6 +1077,8 @@ export class OrdersRepo implements OrdersPort {
       lines: (r.lines as EditStored["lines"] | null) ?? [],
       addressUnconfirmed: Boolean(r.address_unconfirmed),
       senderName: (r.sender_name as string | null) ?? "",
+      landmarkByRecipient: Boolean(r.landmark_by_recipient),
+      senderPhone: (r.sender_phone as string | null) ?? "",
       pickupSlot: slot(r.pickup_slot_start, r.pickup_slot_end)!,
       deliverySlot: slot(r.delivery_slot_start, r.delivery_slot_end),
       pickup: {

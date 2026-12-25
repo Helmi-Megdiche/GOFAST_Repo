@@ -105,7 +105,15 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
   });
 
-  it.each(["createOrder", "listOrders", "getOrder", "getOrderSlip", "cancelOrder", "confirmOrder"])(
+  it.each([
+    "createOrder",
+    "listOrders",
+    "getOrder",
+    "getOrderSlip",
+    "getOrderCopy",
+    "cancelOrder",
+    "confirmOrder",
+  ])(
     "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
     async (id) => {
       expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
@@ -359,6 +367,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getOrder",
       "getOrderCashReceipts",
       "getOrderChat",
+      "getOrderCopy",
       "getOrderDriver",
       "getOrderImport",
       "getOrderProofs",

@@ -1461,3 +1461,47 @@ describe("LIV-08 api orders adapter: the cash receipts", () => {
     expect(read.status === "found" && read.link.cashReceipts).toEqual(expected);
   });
 });
+
+describe("CMD-11: api orders adapter, the copy (GET /v1/orders/{id}/copy)", () => {
+  const address = { text: "1 rue A", landmark: "", pin: null, zone_id: null };
+  const party = { name: "Amel Test", phone: "+21698000001", address };
+  const body: components["schemas"]["OrderCopy"] = {
+    sender: party,
+    recipient: { ...party, instructions: "", sms_locale: "ar" },
+    parcel: {
+      type: "medium",
+      parcels: [{ weight_g: 2500 }],
+      content: "Livres",
+      declared_value_millimes: null,
+      fragile: false,
+      packaging: false,
+      cod_millimes: [0],
+    },
+    service: "express",
+  };
+  const answering = (copy: () => Response) =>
+    setup((call) => (call.path.endsWith("/copy") ? copy() : happy()(call)));
+
+  it("reads the order's id by its tracking number, then the copy", async () => {
+    const { calls, orders } = answering(() => json(200, body));
+    const result = await orders.getOrderCopy(SESSION, CODE);
+    expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}/copy`]);
+    expect(result).toMatchObject({
+      status: "found",
+      copy: {
+        sender: { address: { zoneId: null, text: "1 rue A" } },
+        recipient: { smsLanguage: "ar" },
+        parcel: { weightsG: [2500], codMillimes: [0], declaredValueMillimes: null },
+        service: "express",
+      },
+    });
+  });
+
+  it("404 is notFound; 401 and 500 throw", async () => {
+    const at = (status: number) =>
+      answering(() => json(status, err("X"))).orders.getOrderCopy(SESSION, CODE);
+    expect(await at(404)).toEqual({ status: "notFound" });
+    await expect(at(401)).rejects.toBeInstanceOf(AuthRequiredError);
+    await expect(at(500)).rejects.toBeInstanceOf(ServerError);
+  });
+});

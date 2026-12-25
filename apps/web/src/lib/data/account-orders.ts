@@ -44,7 +44,7 @@ import {
   type OrdersPage,
   type OrdersQuery,
 } from "./orders-page";
-import type { HomeDashboard } from "./ports";
+import type { HomeDashboard, OrderCopyResult } from "./ports";
 import type { Session } from "./session";
 import {
   activePickupMission,
@@ -376,6 +376,45 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
           : null,
       cashReceipts: mockCashReceipts(order, parcels),
       slipHref: () => ORDER_SLIP_EXAMPLE_PATH,
+    },
+  };
+}
+
+/** Mock of GET /v1/orders/{id}/copy: from what the mock keeps of an order, the rest empty. */
+export async function getOrderCopy(session: Session, code: string): Promise<OrderCopyResult> {
+  await mockDelay();
+  if (consumeFailNext("getOrder")) throw new NetworkError();
+  const order = getAccountOrder(session, code);
+  if ("notFound" in order) return { status: "notFound" };
+  const parcels = parcelsOf(order.code);
+  const address = (text: string) => ({ text, landmark: "", pin: null, zoneId: null });
+  const declared = parcels.flatMap((p) => p.declaredValueMillimes ?? []);
+  return {
+    status: "found",
+    copy: {
+      sender: {
+        name: order.sender.name,
+        phone: order.sender.phone ?? "",
+        address: address(order.sender.address),
+      },
+      recipient: {
+        name: order.recipient.name,
+        phone: order.recipient.phone,
+        address: address(order.recipient.address),
+        instructions: "",
+        smsLanguage: order.recipientLocale,
+      },
+      parcel: {
+        type: parcels[0]?.size ?? "small",
+        weightsG: parcels.map((p) => p.weightDeclaredG),
+        content: "",
+        // The mock splits the order's value between its parcels.
+        declaredValueMillimes: declared.length ? declared.reduce((a, b) => a + b, 0) : null,
+        fragile: parcels.some((p) => p.fragile),
+        packaging: order.priceLines.some((l) => l.kind === "packaging" && l.millimes > 0),
+        codMillimes: parcels.map((p) => p.codMillimes ?? 0),
+      },
+      service: order.service,
     },
   };
 }
