@@ -146,7 +146,7 @@ describe("hasAccess: anything but a dash on at least one of the rows", () => {
   });
 });
 
-describe("DR06 T29: logistics acts in its own work (PROVISIONAL)", () => {
+describe("DR06 T29: logistics acts in its own work", () => {
   it.each(Object.keys(ORDER_NEXT) as OrderStatus[])(
     "%s: logistics is out only while the order waits for an agent",
     (status) => {

@@ -15,8 +15,8 @@ import type { ApiClient } from "./api";
 
 // BO-04 DR04 (A04): the order taken by phone. One page: find the customer account, fill the pickup, the delivery, the parcels and the
 // service, ask the price (POST /v1/quotes), read it to the customer, then create the order for that account (POST /v1/orders with
-// `customer_id`). Existing accounts only (Helmi): staff-created customers are phase 2. No price is computed here, and the amount sent is
-// the total the quote returned.
+// `customer_id`). A caller with no verified account first reads an SMS code to the agent (QH1, R102). No price is computed here, and the
+// amount sent is the total the quote returned.
 
 type QuoteRequest = components["schemas"]["QuoteRequest"];
 export type Quote = components["schemas"]["Quote"];
@@ -395,15 +395,30 @@ type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
 const failure = (code: number): Failure["status"] =>
   code === 401 ? "unauthorized" : code === 403 ? "forbidden" : "unavailable";
 
-const fieldsOf = (error: unknown): { name: string; reason: string }[] => {
+type ErrorField = components["schemas"]["FieldError"];
+const fieldsOf = (error: unknown): ErrorField[] => {
   const fields = (error as { error?: { fields?: unknown } } | undefined)?.error?.fields;
-  return Array.isArray(fields) ? (fields as { name: string; reason: string }[]) : [];
+  return Array.isArray(fields) ? (fields as ErrorField[]) : [];
 };
 
 export type CustomerAnswer =
   | { status: "found"; customer: Customer & { phoneVerified: boolean } }
   | { status: "invalidPhone" | "notFound" | "limited" }
   | Failure;
+
+const foundCustomer = (
+  data: components["schemas"]["CustomerLookup"],
+  phone: string,
+): Extract<CustomerAnswer, { status: "found" }> => ({
+  status: "found",
+  customer: {
+    id: data.id,
+    kind: data.kind,
+    name: data.name,
+    phoneVerified: data.phone_verified,
+    phone,
+  },
+});
 
 /**
  * GET /v1/customers?phone= (findCustomer, DR04). The phone is the query of this call only: it is never in the address of the page.
@@ -416,19 +431,74 @@ export async function findCustomer(client: ApiClient, input: string): Promise<Cu
     const { data, response } = await client.GET("/v1/customers", {
       params: { query: { phone: phone as `+216${string}` } },
     });
-    if (response.ok && data)
-      return {
-        status: "found",
-        customer: {
-          id: data.id,
-          kind: data.kind,
-          name: data.name,
-          phoneVerified: data.phone_verified,
-          phone,
-        },
-      };
+    if (response.ok && data) return foundCustomer(data, phone);
     if (response.status === 404) return { status: "notFound" };
     if (response.status === 429) return { status: "limited" };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+const retryAfter = (response: Response): number => {
+  const seconds = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+  // As sign-in does: a minute when the header is missing or unreadable.
+  return Number.isFinite(seconds) ? Math.max(1, seconds) : 60;
+};
+
+export type CodeSendAnswer =
+  | { status: "sent"; resendAt: string }
+  | { status: "phoneVerified" | "phoneTaken" }
+  | { status: "limited"; seconds: number }
+  | Failure;
+
+/** POST /v1/customer-phone-checks: an SMS code to the caller, who reads it to the agent (R102). `phone` is E.164. */
+export async function sendCallerCode(
+  client: ApiClient,
+  phone: string,
+  locale: SmsLocale,
+): Promise<CodeSendAnswer> {
+  try {
+    const { data, error, response } = await client.POST("/v1/customer-phone-checks", {
+      body: { phone: phone as `+216${string}`, locale },
+    });
+    if (response.ok && data) return { status: "sent", resendAt: data.resend_at };
+    if (response.status === 429) return { status: "limited", seconds: retryAfter(response) };
+    const reason = response.status === 422 ? fieldsOf(error)[0]?.reason : undefined;
+    if (reason === "phoneVerified" || reason === "phoneTaken") return { status: reason };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type CodeVerifyAnswer =
+  | Extract<CustomerAnswer, { status: "found" }>
+  | { status: "wrong"; attemptsLeft: number }
+  | { status: "expired" | "phoneTaken" }
+  | { status: "limited"; seconds: number }
+  | Failure;
+
+/** POST /v1/customer-phone-checks/verify: the account of this phone, found or made. `expired` is also "no code waiting". */
+export async function verifyCallerCode(
+  client: ApiClient,
+  phone: string,
+  locale: SmsLocale,
+  code: string,
+): Promise<CodeVerifyAnswer> {
+  try {
+    const { data, error, response } = await client.POST("/v1/customer-phone-checks/verify", {
+      body: { phone: phone as `+216${string}`, locale, code },
+    });
+    if (response.ok && data) return foundCustomer(data, phone);
+    if (response.status === 429) return { status: "limited", seconds: retryAfter(response) };
+    if (response.status === 422) {
+      const field = fieldsOf(error)[0];
+      if (field?.reason === "wrong")
+        return { status: "wrong", attemptsLeft: field.details?.attempts_left ?? 0 };
+      if (field?.reason === "expired" || field?.reason === "noCode") return { status: "expired" };
+      if (field?.reason === "phoneTaken") return { status: "phoneTaken" };
+    }
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };

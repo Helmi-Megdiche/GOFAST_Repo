@@ -46,7 +46,7 @@ const feeRequired = (name: string) => ({
 
 const DR05_ROLES = ["operations", "agent", "admin"] as const;
 const NOT_DR05 = ["management", "logistics", "customer_service", "accountant", "cashier"] as const;
-// Who may cancel a `received` order: the API's roles without logistics, whose "A" (DR06) starts once an agent confirmed (PROVISIONAL).
+// Who may cancel a `received` order: the API's roles without logistics, whose "A" (DR06) starts once an agent confirmed.
 const CANCEL_ROLES = ["operations", "agent", "admin"] as const;
 
 const dialog = (page: Page) => page.getByRole("dialog");

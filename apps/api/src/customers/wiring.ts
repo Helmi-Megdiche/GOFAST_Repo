@@ -1,5 +1,6 @@
 import type { AppOptions } from "../app.module.ts";
 import { Keys } from "../auth/crypto.ts";
+import { PhoneChecks } from "../auth/phone-check.ts";
 import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
@@ -10,16 +11,18 @@ import { RecordsController } from "./records.controller.ts";
 import { RecordsRepo } from "./records.repo.ts";
 import { RecordsService } from "./records.service.ts";
 
-/** The customers of the HTTP app: the lookup of the phone order (GH-221, P2a) and the records of the back-office (BOR7, BO-10). */
+/** The customers of the HTTP app: the lookup and the new caller of the phone order (GH-221, BO-04) and the records of the back-office (BOR7, BO-10). */
 export function customersOptions(deps: {
   db: Db;
   redis: Redis;
   authSecret: string;
 }): Pick<AppOptions, "controllers" | "providers"> {
+  const keys = new Keys(deps.authSecret);
   const service = new CustomersService({
     port: new CustomersRepo(deps.db),
-    keys: new Keys(deps.authSecret),
+    keys,
     limiter: new RateLimiter(deps.redis),
+    checks: new PhoneChecks(deps.redis, keys),
   });
   return {
     controllers: [CustomersController, RecordsController],

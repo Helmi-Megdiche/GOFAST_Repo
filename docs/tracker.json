@@ -184,7 +184,7 @@
   },
   "BO-04": {
    "state": "done",
-   "name": "Phone order and edit before pickup"
+   "name": "Phone order (also for a caller with no account) and edit before pickup"
   },
   "BO-05": {
    "state": "partial",

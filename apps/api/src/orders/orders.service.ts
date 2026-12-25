@@ -1114,7 +1114,7 @@ export class OrdersService {
       (f) => {
         // Already canceled: the stored fee, whatever `accepted_fee` says, no new event.
         if (f.status === "canceled" && f.cancelFee) return { kind: "replay", fee: f.cancelFee };
-        if (!inOwnWork(actor.role, f.status)) throw new ApiError("ACCESS_DENIED"); // DR06, PROVISIONAL
+        if (!inOwnWork(actor.role, f.status)) throw new ApiError("ACCESS_DENIED"); // DR06
         const option = cancelOption(
           { status: f.status },
           f.pickupArrivedAt ? { arrivedAt: f.pickupArrivedAt } : null,
@@ -1201,7 +1201,7 @@ export class OrdersService {
     credit: EditCredit,
   ): Promise<EditPlan> {
     const at = this.now();
-    // 0. DR06 (PROVISIONAL): whose work the order is, on the status read under the lock, before any state check.
+    // 0. DR06: whose work the order is, on the status read under the lock, before any state check.
     if (!inOwnWork(role, s.status)) throw new ApiError("ACCESS_DENIED");
     // 1. The state (RV-01: read under the lock, whatever the body is).
     if (!EDITABLE_ORDER_STATUSES.includes(s.status))

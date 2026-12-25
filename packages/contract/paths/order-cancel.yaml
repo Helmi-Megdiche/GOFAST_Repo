@@ -8,7 +8,7 @@ post:
     the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`,
     sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly`
     (after the pickup) or `notCancellable` (a final state).
-    PROVISIONAL (DR06): 403 ACCESS_DENIED when `logistics` cancels a `received` order, which still waits for an agent.
+    DR06: 403 ACCESS_DENIED when `logistics` cancels a `received` order, which still waits for an agent.
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, logistics, admin]
   x-replay: state

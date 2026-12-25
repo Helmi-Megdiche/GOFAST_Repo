@@ -27,7 +27,7 @@ import {
 
 // BO-04 DR04 (A04): an order taken by phone, against a faked /v1. The fake answers are typed on the contract (phone-order-fixtures.ts).
 
-type Reply = { status: number; body?: unknown } | "abort";
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
 type Options = {
   role?: string;
   customer?: Reply;
@@ -303,7 +303,7 @@ test("BO-04 DR04 a phone with no account says so and keeps the form locked", asy
   await findCaller(page);
   await expect(
     page.getByText(
-      "Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard.",
+      "Aucun compte client avec ce téléphone. Envoyez un code à l'appelant pour prendre sa commande.",
     ),
   ).toBeVisible();
   await expect(label(region(page, "Collecte"), "Nom de l'expéditeur")).toBeDisabled();
@@ -318,7 +318,7 @@ test("BO-04 DR04 R102 a customer whose phone is not verified must verify it firs
   const api = await setup(page, { customer: { status: 200, body: UNVERIFIED } });
   await page.goto("/fr/commandes/nouvelle");
   await findCaller(page);
-  await expect(page.getByText(/Le téléphone de ce client n'est pas vérifié/)).toBeVisible();
+  await expect(page.getByText(/Le téléphone de ce client n'est pas encore vérifié/)).toBeVisible();
   await expect(label(region(page, "Collecte"), "Nom de l'expéditeur")).toBeDisabled();
   await expect(create(page)).toBeDisabled();
   expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
@@ -480,7 +480,7 @@ test("BO-04 DR04 422 phoneNotVerified on customer_id is shown with the customer"
   await readyToCreate(page);
   await create(page).click();
   await expect(
-    region(page, "Client").getByText(/Le téléphone de ce client n'est pas vérifié/),
+    region(page, "Client").getByText(/Le téléphone de ce client n'est pas encore vérifié/),
   ).toBeVisible();
 });
 
@@ -1082,3 +1082,346 @@ test("FE-03 BO-04 a parcel above the weight limit of its type is refused at its 
   await expect(aside(page)).toContainText(message);
   await expect(parcels).not.toContainText("Trop de colis");
 });
+
+// QH1 (BO-04, R102): the caller has no verified account and reads an SMS code to the agent.
+
+const NEW_ID = "5e1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e03";
+const ACCOUNT = { id: NEW_ID, kind: "customer", name: "", phone_verified: true } as const;
+const SENDS = "/v1/customer-phone-checks";
+const VERIFIES = "/v1/customer-phone-checks/verify";
+
+const codeRefusal = (name: string, reason: string, details?: Record<string, number>): Reply => ({
+  status: 422,
+  body: {
+    error: {
+      code: "RULE_REFUSED",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name, reason, ...(details ? { details } : {}) }],
+      trace_id: "t",
+    },
+  },
+});
+const sent = (waitMs = 60_000): Reply => ({
+  status: 202,
+  body: {
+    expires_at: new Date(Date.now() + 600_000).toISOString(),
+    resend_at: new Date(Date.now() + waitMs).toISOString(),
+  },
+});
+
+type CodeOptions = Options & {
+  send?: () => Reply;
+  verify?: (n: number) => Reply;
+  /** GET /v1/customers, by call: 0 is the search. */
+  lookups?: (n: number) => Reply;
+};
+
+async function codeSetup(page: Page, options: CodeOptions = {}) {
+  let verified = 0;
+  let looked = 0;
+  const api = await setup(page, options);
+  api.handlers.unshift((call: Call) => {
+    if (call.method === "POST" && call.path === SENDS) return (options.send ?? sent)();
+    if (call.method === "POST" && call.path === VERIFIES)
+      return options.verify?.(verified++) ?? { status: 200, body: ACCOUNT };
+    if (call.method === "GET" && call.path === "/v1/customers")
+      return options.lookups?.(looked++) ?? apiError(404, "NOT_FOUND");
+    return undefined;
+  });
+  return api;
+}
+
+const card = (page: Page) => region(page, "Client");
+const codeInput = (page: Page) =>
+  card(page).getByRole("textbox", { name: "Code lu par l'appelant" });
+const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
+const senderName = (page: Page) => label(region(page, "Collecte"), "Nom de l'expéditeur");
+
+async function sendCode(page: Page) {
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await button(page, "Envoyer le code").click();
+  await expect(codeInput(page)).toBeFocused();
+}
+
+test("BO-04 R102 an unknown phone: code, form open, price, order sent with the new account", async ({
+  page,
+}) => {
+  const api = await codeSetup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await card(page).getByLabel("Langue du SMS").selectOption("ar");
+  await button(page, "Envoyer le code").click();
+  await expect(card(page).getByText(/Code envoyé au \+216 20 123 456\./)).toBeVisible();
+  await expect(codeInput(page)).toBeFocused();
+  await expect(codeInput(page)).toHaveAttribute("inputmode", "numeric");
+  await expect(codeInput(page)).toHaveAttribute("autocomplete", "off");
+  await expect(button(page, "Renvoyer un code")).toBeDisabled();
+  await expect(card(page).getByText(/Nouvel envoi possible à/)).toBeVisible();
+  await codeInput(page).fill("12a 34 5678");
+  await expect(codeInput(page)).toHaveValue("123456");
+  await button(page, "Vérifier le code").click();
+
+  await expect(card(page).getByText(/Le nom de l'expéditeur, dans la collecte/)).toBeVisible();
+  await expect(card(page).getByText(/Client connu/)).toHaveCount(0);
+  await expect(codeInput(page)).toHaveCount(0);
+  await expect(senderName(page)).toBeFocused();
+  await expect(senderName(page)).toHaveValue("");
+  expect(calls(api, "POST", SENDS).map((c) => c.body)).toEqual([
+    { phone: CALLER_E164, locale: "ar" },
+  ]);
+  expect(calls(api, "POST", VERIFIES).map((c) => c.body)).toEqual([
+    { phone: CALLER_E164, locale: "ar", code: "123456" },
+  ]);
+  expect(page.url()).not.toContain("123456");
+
+  const pickup = region(page, "Collecte");
+  await senderName(page).fill("Amel B.");
+  await label(pickup, "Adresse de collecte").fill("Avenue Habib Bourguiba");
+  await label(pickup, "Délégation").selectOption(ZONE_LAC);
+  await label(pickup, "Créneau de collecte").selectOption({ index: 1 });
+  const delivery = region(page, "Livraison");
+  await label(delivery, "Nom du destinataire").fill("Rim A.");
+  await label(delivery, "Téléphone").fill("50 123 112");
+  await label(delivery, "Adresse de livraison").fill("Rue du Bardo 12");
+  await label(delivery, "Délégation").selectOption(ZONE_BARDO);
+  const parcels = region(page, "Colis et service");
+  await label(parcels, "Type d'envoi").selectOption("small");
+  await label(parcels, "Poids estimé (kg)").fill("2");
+  await label(parcels, "Contenu").fill("Documents");
+  await parcels.getByRole("radio", { name: /Standard/ }).check();
+  await region(page, "Règlement")
+    .getByRole("radio", { name: /Espèces à l'enlèvement/ })
+    .check();
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await terms(page).check();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  expect(calls(api, "POST", "/v1/orders")[0]!.body).toMatchObject({
+    customer_id: NEW_ID,
+    sender: { name: "Amel B.", phone: CALLER_E164 },
+  });
+  expect(api.unexpected).toEqual([]);
+});
+
+test("BO-04 R102 wrong codes count down, then an expired one; a short code is not sent", async ({
+  page,
+}) => {
+  const api = await codeSetup(page, {
+    verify: (n) =>
+      n < 2
+        ? codeRefusal("code", "wrong", { attempts_left: 2 - n })
+        : codeRefusal("code", n === 2 ? "expired" : "noCode"),
+  });
+  await sendCode(page);
+  await codeInput(page).fill("12");
+  await button(page, "Vérifier le code").click();
+  await expect(codeInput(page)).toHaveAccessibleDescription("Saisissez le code à 6 chiffres.");
+  expect(calls(api, "POST", VERIFIES)).toHaveLength(0);
+  await codeInput(page).fill("111111");
+  await button(page, "Vérifier le code").click();
+  await expect(codeInput(page)).toHaveAccessibleDescription("Code incorrect. Il reste 2 essais.");
+  await button(page, "Vérifier le code").click();
+  await expect(codeInput(page)).toHaveAccessibleDescription("Code incorrect. Il reste 1 essai.");
+  for (let i = 0; i < 2; i++) {
+    await button(page, "Vérifier le code").click();
+    await expect(codeInput(page)).toHaveAccessibleDescription(/n'est plus valable/);
+  }
+  await expect(senderName(page)).toBeDisabled();
+});
+
+test("BO-04 R102 too many sends or tries say when to come back; a resend once it is allowed", async ({
+  page,
+}) => {
+  const limited: Reply = {
+    status: 429,
+    body: { error: { code: "TOO_MANY_ATTEMPTS", message: "x", fields: [], trace_id: "t" } },
+    headers: { "Retry-After": "90" },
+  };
+  let sends = 0;
+  const api = await codeSetup(page, {
+    send: () => (sends++ < 2 ? sent(0) : limited),
+    verify: () => limited,
+  });
+  await sendCode(page);
+  await codeInput(page).fill("111111");
+  await button(page, "Vérifier le code").click();
+  await expect(card(page).getByText(/Trop d'essais ou d'envois\. Réessayez à/)).toBeVisible();
+  await button(page, "Renvoyer un code").click();
+  // A new code empties the field.
+  await expect(codeInput(page)).toHaveValue("");
+  await button(page, "Renvoyer un code").click();
+  await expect(card(page).getByText(/Trop d'essais ou d'envois/)).toBeVisible();
+  expect(calls(api, "POST", SENDS)).toHaveLength(3);
+});
+
+test("BO-04 R102 the phone typed again within the minute: the first SMS can still be entered", async ({
+  page,
+}) => {
+  await codeSetup(page, {
+    send: () => ({
+      status: 429,
+      body: { error: { code: "TOO_MANY_ATTEMPTS", message: "x", fields: [], trace_id: "t" } },
+      headers: { "Retry-After": "40" },
+    }),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await button(page, "Envoyer le code").click();
+  await expect(card(page).getByText(/Trop d'essais ou d'envois/)).toBeVisible();
+  await expect(codeInput(page)).toBeFocused();
+  await codeInput(page).fill("123456");
+  await button(page, "Vérifier le code").click();
+  await expect(senderName(page)).toBeFocused();
+});
+
+test("BO-04 R102 a customer whose phone was never verified: code, then the known customer", async ({
+  page,
+}) => {
+  await codeSetup(page, {
+    lookups: () => ({ status: 200, body: { ...MERCHANT, phone_verified: false } }),
+    verify: () => ({ status: 200, body: MERCHANT }),
+  });
+  await sendCode(page);
+  await codeInput(page).fill("123456");
+  await button(page, "Vérifier le code").click();
+  await expect(card(page).getByText(/Client connu : Boutique Yasmine, commerçant/)).toBeVisible();
+  await expect(senderName(page)).toHaveValue("Boutique Yasmine");
+  await expect(senderName(page)).toBeFocused();
+  await expect(label(region(page, "Colis et service"), "Contre-remboursement (TND)")).toBeVisible();
+});
+
+test("BO-04 R102 a phone already verified on send is looked up again; a staff phone is refused", async ({
+  page,
+}) => {
+  let reason = "phoneTaken";
+  const api = await codeSetup(page, {
+    send: () => codeRefusal("phone", reason),
+    lookups: (n) => (n === 0 ? apiError(404, "NOT_FOUND") : { status: 200, body: CUSTOMER }),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await button(page, "Envoyer le code").click();
+  await expect(card(page).getByText(/membre du personnel ou d'un livreur/)).toBeVisible();
+  await expect(codeInput(page)).toHaveCount(0);
+  reason = "phoneVerified";
+  await button(page, "Envoyer le code").click();
+  await expect(card(page).getByText(/Client connu/)).toBeVisible();
+  await expect(senderName(page)).toBeFocused();
+  expect(calls(api, "GET", "/v1/customers")).toHaveLength(2);
+});
+
+test("BO-04 R102 a lost answer of the check: the account is looked up once", async ({ page }) => {
+  let there = false;
+  const api = await codeSetup(page, {
+    verify: () => "abort",
+    lookups: () => (there ? { status: 200, body: CUSTOMER } : apiError(404, "NOT_FOUND")),
+  });
+  await sendCode(page);
+  await codeInput(page).fill("123456");
+  await button(page, "Vérifier le code").click();
+  await expect(card(page).getByText("Le service ne répond pas. Réessayez.")).toBeVisible();
+  await expect(codeInput(page)).toHaveValue("123456");
+  expect(calls(api, "GET", "/v1/customers")).toHaveLength(2);
+  there = true;
+  await button(page, "Vérifier le code").click();
+  await expect(card(page).getByText(/Client connu : Amel B\./)).toBeVisible();
+  await expect(senderName(page)).toBeFocused();
+  expect(calls(api, "GET", "/v1/customers")).toHaveLength(3);
+});
+
+test("BO-04 R102 a lost answer of the send shows the code field and lets another code go", async ({
+  page,
+}) => {
+  await codeSetup(page, { send: () => ({ status: 500 }) });
+  await sendCode(page);
+  await expect(card(page).getByText("Le service ne répond pas. Réessayez.")).toBeVisible();
+  await expect(card(page).getByText(/Code envoyé au/)).toHaveCount(0);
+  await expect(button(page, "Renvoyer un code")).toBeEnabled();
+});
+
+test("BO-04 R102 the phone changes while the answer is late: the old account is dropped", async ({
+  page,
+}) => {
+  await codeSetup(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**${VERIFIES}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await sendCode(page);
+  await codeInput(page).fill("123456");
+  await button(page, "Vérifier le code").click();
+  await expect(button(page, "Vérification…")).toBeDisabled();
+  await expect(button(page, "Renvoyer un code")).toBeDisabled();
+  await label(page, "Téléphone de l'appelant").fill("50 000 111");
+  await expect(codeInput(page)).toHaveCount(0);
+  const late = page.waitForResponse(`**${VERIFIES}`);
+  answer();
+  await late;
+  await findCaller(page);
+  await expect(button(page, "Envoyer le code")).toBeVisible();
+  await expect(codeInput(page)).toHaveCount(0);
+  await expect(senderName(page)).toBeDisabled();
+});
+
+test("BO-04 R102 the phone changes while the merchant offers of the new account are late", async ({
+  page,
+}) => {
+  await codeSetup(page, { verify: () => ({ status: 200, body: MERCHANT }) });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/v1/services?customer_id=*", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await sendCode(page);
+  await codeInput(page).fill("123456");
+  const asked = page.waitForRequest("**/v1/services?customer_id=*");
+  await button(page, "Vérifier le code").click();
+  await asked;
+  await label(page, "Téléphone de l'appelant").fill("50 000 111");
+  const late = page.waitForResponse("**/v1/services?customer_id=*");
+  answer();
+  await late;
+  await expect(card(page).getByText(/Client connu/)).toHaveCount(0);
+  await expect(senderName(page)).toBeDisabled();
+});
+
+test("BO-04 R102 Enter in the code field checks the code, not the search nor the order", async ({
+  page,
+}) => {
+  const api = await codeSetup(page);
+  await sendCode(page);
+  await codeInput(page).fill("123456");
+  await codeInput(page).press("Enter");
+  await expect(senderName(page)).toBeFocused();
+  expect(calls(api, "POST", VERIFIES)).toHaveLength(1);
+  expect(calls(api, "GET", "/v1/customers")).toHaveLength(1);
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-04 R102 the code panel in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await codeSetup(page, {
+        verify: () => codeRefusal("code", "wrong", { attempts_left: 2 }),
+      });
+      await page.goto(`/${locale.code}/commandes/nouvelle`);
+      await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
+      await page.locator("form").first().getByRole("button").click();
+      const panel = page.locator("#po-customer").locator("xpath=..").locator("form").nth(1);
+      await panel.getByRole("button").click();
+      await panel.locator("input[inputmode=numeric]").fill("111111");
+      await panel.locator("button[type=submit]").click();
+      await expect(panel.locator("input[aria-invalid=true]")).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}

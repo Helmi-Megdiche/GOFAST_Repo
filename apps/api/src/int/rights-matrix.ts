@@ -142,7 +142,12 @@ export const ROWS: Row[] = [
     id: "DR04",
     letters: { Ops: "G", Agt: "G", Adm: "G" },
     // GH-221 P2c: staff create the order of an existing customer (`customer_id`); the other staff roles get 403.
-    operations: [write("createOrder")],
+    // BO-04: for a caller with no account yet, the SMS code they read to the agent (R102) comes first.
+    operations: [
+      write("createOrder"),
+      write("sendCustomerPhoneCode"),
+      write("verifyCustomerPhoneCode"),
+    ],
   },
   {
     id: "DR05",

@@ -182,6 +182,10 @@ paths:
     $ref: paths/proof-image.yaml
   /v1/customers:
     $ref: paths/customers.yaml
+  /v1/customer-phone-checks:
+    $ref: paths/customer-phone-checks.yaml
+  /v1/customer-phone-checks/verify:
+    $ref: paths/customer-phone-checks-verify.yaml
   /v1/customer-records:
     $ref: paths/customer-records.yaml
   /v1/customer-records/{id}:

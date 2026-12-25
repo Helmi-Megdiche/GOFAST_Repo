@@ -15,7 +15,9 @@ import {
   quoteKey,
   quoteRequest,
   requestQuote,
+  sendCallerCode,
   setCount,
+  verifyCallerCode,
   slotOptions,
   zoneOptions,
   type PhoneOrderForm,
@@ -804,5 +806,120 @@ describe("FE-03 a parcel above the weight limit of its type", () => {
   it("says which parcels of a quote are too heavy, not that there are too many", async () => {
     const client = answering([{ name: "parcels.1.weight_g", reason: "tooHeavy" }]);
     expect(await requestQuote(client, {} as never)).toEqual({ status: "tooHeavy", parcels: [1] });
+  });
+});
+
+describe("BO-04 R102 sendCallerCode: POST /v1/customer-phone-checks", () => {
+  const send = (status: number, body?: unknown) =>
+    sendCallerCode(answering(status, body).client, "+21620123456", "ar");
+  const on = (reason: string) => refusal("RULE_REFUSED", [{ name: "phone", reason }]);
+
+  it("sends the phone and the language of the SMS, and says when another code may go", async () => {
+    const { client, seen } = answering(202, {
+      expires_at: "2026-12-10T08:10:00Z",
+      resend_at: "2026-12-10T08:01:00Z",
+    });
+    expect(await sendCallerCode(client, "+21620123456", "ar")).toEqual({
+      status: "sent",
+      resendAt: "2026-12-10T08:01:00Z",
+    });
+    expect(seen).toEqual([
+      {
+        line: "POST /v1/customer-phone-checks",
+        search: "",
+        body: { phone: "+21620123456", locale: "ar" },
+        key: null,
+      },
+    ]);
+  });
+
+  it("reads each refusal", async () => {
+    expect(await send(422, on("phoneVerified"))).toEqual({ status: "phoneVerified" });
+    expect(await send(422, on("phoneTaken"))).toEqual({ status: "phoneTaken" });
+    expect(await send(401)).toEqual({ status: "unauthorized" });
+    expect(await send(403)).toEqual({ status: "forbidden" });
+    expect(await send(500)).toEqual({ status: "unavailable" });
+  });
+
+  it("a 429 carries the wait of Retry-After, a minute when it has none", async () => {
+    const wait = async (headers?: Record<string, string>) =>
+      sendCallerCode(
+        createApiClient({
+          baseUrl: "http://localhost",
+          fetch: async () =>
+            new Response(JSON.stringify(refusal("TOO_MANY_ATTEMPTS")), {
+              status: 429,
+              headers: { "content-type": "application/json", ...headers },
+            }),
+        }),
+        "+21620123456",
+        "fr",
+      );
+    expect(await wait({ "Retry-After": "120" })).toEqual({ status: "limited", seconds: 120 });
+    expect(await wait()).toEqual({ status: "limited", seconds: 60 });
+  });
+
+  it("a cut is unavailable", async () => {
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async () => {
+        throw new TypeError("cut");
+      },
+    });
+    expect(await sendCallerCode(client, "+21620123456", "fr")).toEqual({ status: "unavailable" });
+    expect(await verifyCallerCode(client, "+21620123456", "fr", "123456")).toEqual({
+      status: "unavailable",
+    });
+  });
+});
+
+describe("BO-04 R102 verifyCallerCode: POST /v1/customer-phone-checks/verify", () => {
+  const verify = (status: number, body?: unknown) =>
+    verifyCallerCode(answering(status, body).client, "+21620123456", "en", "123456");
+  const on = (name: string, reason: string, details?: Record<string, number>) =>
+    refusal("RULE_REFUSED", [{ name, reason, ...(details ? { details } : {}) }]);
+
+  it("sends the code and returns the account with the verified phone", async () => {
+    const { client, seen } = answering(200, {
+      id: CUSTOMER_ID,
+      kind: "customer",
+      name: "",
+      phone_verified: true,
+    });
+    expect(await verifyCallerCode(client, "+21620123456", "en", "123456")).toEqual({
+      status: "found",
+      customer: {
+        id: CUSTOMER_ID,
+        kind: "customer",
+        name: "",
+        phoneVerified: true,
+        phone: "+21620123456",
+      },
+    });
+    expect(seen).toEqual([
+      {
+        line: "POST /v1/customer-phone-checks/verify",
+        search: "",
+        body: { phone: "+21620123456", locale: "en", code: "123456" },
+        key: null,
+      },
+    ]);
+  });
+
+  it("reads each refusal", async () => {
+    expect(await verify(422, on("code", "wrong", { attempts_left: 2 }))).toEqual({
+      status: "wrong",
+      attemptsLeft: 2,
+    });
+    expect(await verify(422, on("code", "expired"))).toEqual({ status: "expired" });
+    expect(await verify(422, on("code", "noCode"))).toEqual({ status: "expired" });
+    expect(await verify(422, on("phone", "phoneTaken"))).toEqual({ status: "phoneTaken" });
+    expect(await verify(429, refusal("TOO_MANY_ATTEMPTS"))).toEqual({
+      status: "limited",
+      seconds: 60,
+    });
+    expect(await verify(401)).toEqual({ status: "unauthorized" });
+    expect(await verify(403)).toEqual({ status: "forbidden" });
+    expect(await verify(502)).toEqual({ status: "unavailable" });
   });
 });

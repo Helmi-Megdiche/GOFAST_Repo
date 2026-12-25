@@ -78,7 +78,7 @@ describe("canCancel (DR06, the API's roles)", () => {
   });
 });
 
-describe("DR06 T29: canCancel and logistics on an order that waits for an agent (PROVISIONAL)", () => {
+describe("DR06 T29: canCancel and logistics on an order that waits for an agent", () => {
   it.each([
     ["logistics", "received", false],
     ["logistics", "confirmed", true],

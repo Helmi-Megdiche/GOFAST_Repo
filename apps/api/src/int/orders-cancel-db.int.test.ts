@@ -431,7 +431,7 @@ describe("GH-22 R212 RV-05 RV-19: core.cancel_order", () => {
   });
 });
 
-describe("DR06 T29: core.cancel_order and logistics, by the stored role (PROVISIONAL)", () => {
+describe("DR06 T29: core.cancel_order and logistics, by the stored role", () => {
   it("raises 42501 on a received order and writes nothing; a confirmed one is canceled", async () => {
     const logisticsId = randomUUID();
     await q(

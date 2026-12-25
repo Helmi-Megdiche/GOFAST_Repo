@@ -2226,7 +2226,8 @@
     "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
     "delivered": "GOFAST : votre colis {tracking_number} a été livré.",
     "invoiceReminderDueToday": "GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}.",
-    "invoiceReminderOverdue": "GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}."
+    "invoiceReminderOverdue": "GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}.",
+    "phoneOrderCode": "GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone."
   },
   "apiEmail": {
     "invoiceReminder": {
@@ -2635,13 +2636,31 @@
           "search": "Rechercher",
           "searching": "Recherche…",
           "found": "Client connu : <name></name>, {kind}.",
-          "notFound": "Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard.",
-          "notVerified": "Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place.",
+          "notFound": "Aucun compte client avec ce téléphone. Envoyez un code à l'appelant pour prendre sa commande.",
+          "notVerified": "Le téléphone de ce client n'est pas encore vérifié. Envoyez-lui un code pour prendre sa commande.",
           "limited": "Trop de recherches. Réessayez dans un moment.",
           "unavailable": "Le service ne répond pas. Réessayez.",
           "kinds": {
             "customer": "particulier",
             "merchant": "commerçant"
+          },
+          "foundNoName": "Téléphone vérifié. Le nom de l'expéditeur, dans la collecte, sera celui du compte.",
+          "code": {
+            "language": "Langue du SMS",
+            "send": "Envoyer le code",
+            "sending": "Envoi…",
+            "sent": "Code envoyé au <phone></phone>. Demandez à l'appelant de vous le lire.",
+            "label": "Code lu par l'appelant",
+            "check": "Vérifier le code",
+            "checking": "Vérification…",
+            "resend": "Renvoyer un code",
+            "resendAt": "Nouvel envoi possible à <time></time>.",
+            "required": "Saisissez le code à 6 chiffres.",
+            "wrong": "Code incorrect. {left, plural, one {Il reste # essai.} other {Il reste # essais.}}",
+            "expired": "Ce code n'est plus valable. Envoyez-en un autre.",
+            "limited": "Trop d'essais ou d'envois. Réessayez à <time></time>.",
+            "phoneTaken": "Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande.",
+            "unavailable": "Le service ne répond pas. Réessayez."
           }
         },
         "pickup": {
@@ -5216,7 +5235,9 @@
         "staffHours_read": "Consultation des heures",
         "staffShift_added": "Pointage ajouté",
         "staffShift_ended": "Pointage terminé",
-        "staffShift_removed": "Pointage retiré"
+        "staffShift_removed": "Pointage retiré",
+        "customer_phoneVerified": "Téléphone d'un client vérifié avec un agent",
+        "customer_phoneCode": "Code demandé pour un appelant"
       },
       "entities": {
         "account": "Compte",
