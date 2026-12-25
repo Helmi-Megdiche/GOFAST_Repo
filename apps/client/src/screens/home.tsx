@@ -5,6 +5,7 @@ import { Button, Card, cn, Icon, Logo, Ltr } from "@fastgo/ui";
 import { OrderStatusBadge } from "@/components/account/order-status";
 import { ArrivalTime } from "@/components/arrival-time";
 import { AddressCombobox } from "@/components/order/address-combobox";
+import { WaitingNotice } from "@/components/recurring/waiting-notice";
 import { Link } from "@/i18n/navigation";
 import { addressBookPort, homePort, ordersPort } from "@/lib/data";
 import type { SavedAddress, SavedRecipient } from "@/lib/data/address-book";
@@ -63,6 +64,7 @@ export function HomeScreen() {
         <SendCard session={session} saved={book?.addresses[0] ?? null} book={book?.addresses} />
         {session ? (
           <>
+            <WaitingNotice space="customer" />
             <InProgress key={session.accountId} session={session} />
             <Frequent session={session} book={book} />
           </>

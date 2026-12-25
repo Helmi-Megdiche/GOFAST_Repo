@@ -11,7 +11,7 @@ import type { StoredProblem } from "@/lib/offline-queue";
 export function useRouteMission(): { id: string; mission: Mission | null | undefined } {
   const { id = "" } = useParams();
   const { duty, missions, failed } = useMissions();
-  if (duty === null) return { id, mission: failed ? null : undefined };
+  if (duty === null) return { id, mission: failed === null ? undefined : null };
   return { id, mission: missions.find((m) => m.id === id) ?? null };
 }
 

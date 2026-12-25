@@ -4323,6 +4323,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recurring-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my recurring orders
+         * @description CMD-11. An individual lists the account's, a merchant the company's. The live ones first, then the stopped ones; at most 50, no cursor.
+         */
+        get: operations["listRecurringOrders"];
+        put?: never;
+        /**
+         * Repeat a finished order on chosen weekdays
+         * @description CMD-11, R205, R206. Makes no order: the worker makes each one 24 h before its pickup, the first included, at the price agreed here as long as the price and the announced fees of the day stay the same. Every refusal of `createOrder` applies (checked for the first day). Also 422 RULE_REFUSED: `source_order_id` `notFinished` or `unavailable`, `service` `notRepeatable` (the scheduled offer), `pickup_end` `slotInvalid`, `recurring_orders` `tooMany` (20 live ones).
+         */
+        post: operations["createRecurringOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a recurring order
+         * @description CMD-11. With `copy`, what the source order gives to each new one. Another account's answers 404 like an unknown one.
+         */
+        get: operations["getRecurringOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}/days/{day}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say yes to a waiting day
+         * @description CMD-11, R205. Makes the order of a waiting day from a fresh quote; its total and fees become the agreed ones for the next days, and the caller becomes the person who agreed. A day already ordered answers that order, whatever the quote sent. Refusals are those of `createOrder`; 409 STATE_CONFLICT `recurring_order` `stopped`, or `day` `notWaiting` (not waiting, or past its pickup start).
+         */
+        post: operations["orderRecurringDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}/days/{day}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip a day
+         * @description CMD-11. The next day, or a waiting day not past its pickup start. One already skipped answers as it is. 404 for another day; 409 STATE_CONFLICT `recurring_order` `stopped`, or `day` `notWaiting`.
+         */
+        post: operations["skipRecurringDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a recurring order
+         * @description CMD-11. For good: no order is made any more. The orders already made are not touched. One already stopped answers as it is.
+         */
+        post: operations["stopRecurringOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recurring-rounds": {
         parameters: {
             query?: never;
@@ -5086,6 +5190,58 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the supplier purchases
+         * @description Addition to the cahier (GES-10, "achats fournisseurs", one line and no screen). Figures of the company, so DR02: Direction, Opérations, Comptable and Admin read; every other role gets 403. Newest `bought_on` first, then `id`, cursor pagination. `total_millimes` and `count` are over ALL the matches, not only the page. Removed purchases are in neither. The fleet expenses a purchase covers are part of its amount: never add the two totals.
+         */
+        get: operations["listSupplierPurchases"];
+        put?: never;
+        /**
+         * Record a supplier purchase
+         * @description Addition to the cahier (GES-10). Comptable only, as for the other pieces of the accounts (DR25, DR26). A `bought_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written: 422 RULE_REFUSED on `bought_on` with `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10); on `reference` with `referenceTaken` (the same supplier already has a purchase with this number, both compared without case and spaces; none is checked without a number); on `expense_ids` with `expenseNotFound` (unknown or removed) or `expenseTaken` (another purchase covers it). An expense of a closed month can be covered: it is not changed itself. No approval, no payment and no accounting entry is made. Written in the audit log. PROVISIONAL: all of these rules.
+         */
+        post: operations["createSupplierPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a supplier purchase
+         * @description Addition to the cahier (GES-10). DR02: Direction, Opérations, Comptable and Admin read; every other role gets 403. 404: unknown or removed.
+         */
+        get: operations["getSupplierPurchase"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a supplier purchase
+         * @description Addition to the cahier (GES-10). Comptable only. Kept as removed: it leaves the lists and the totals, and the fleet expenses it covered are free again, otherwise unchanged. 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404: unknown. Sent again, 204 and nothing is written. Written in the audit log.
+         */
+        delete: operations["removeSupplierPurchase"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct a supplier purchase
+         * @description Addition to the cahier (GES-10). Comptable only. The rules of `createSupplierPurchase` hold for the record as it would be. A purchase dated in a closed accounting month cannot be changed, its expenses included, nor moved into one: 422 on `bought_on`, `monthClosed`, whether the old or the new day is closed. The refusals on the expenses are on `add_expense_ids`; one it already covers is not checked again. 404: unknown or removed. Replay by state: a call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day and the expenses before and after; of the supplier, the reference and the note, only that they changed.
+         */
+        patch: operations["updateSupplierPurchase"];
         trace?: never;
     };
     "/v1/surcharges": {
@@ -8282,6 +8438,8 @@ export interface components {
             mileage_km: components["schemas"]["OdometerKm"] | null;
             note: string | null;
             payment_method: components["schemas"]["PaymentMethod"];
+            /** @description The supplier purchase (GES-10) that covers this expense, set by the accountant. Null for none. Every reader of the expense sees it, Logistique too, without the amount of the purchase (PROVISIONAL). */
+            purchase: components["schemas"]["SupplierPurchaseRef"] | null;
             /** @description Those not removed, oldest first. Empty when none was added yet. */
             receipts: components["schemas"]["FleetExpenseReceipt"][];
             /**
@@ -10946,6 +11104,12 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
         };
+        /** @description Fleet expenses (GES-07). The limit is of one call, not of the purchase. */
+        PurchaseExpenseIds: components["schemas"]["ResourceId"][];
+        /** @description The number written on the supplier's invoice, trimmed. The audit log says only that it changed. */
+        PurchaseReference: string;
+        /** @description Trimmed. The audit log says only that it changed. */
+        PurchaseSupplier: string;
         PushDeviceRef: {
             /** @description The app's Firebase installation ID. A secret, never logged. */
             token: string;
@@ -11154,6 +11318,106 @@ export interface components {
             answer_by: components["schemas"]["UtcTimestamp"];
             windows: components["schemas"]["TimeWindow"][];
         };
+        RecurringDayOrder: {
+            accepted_total_millimes: components["schemas"]["Money"];
+            /**
+             * @description R607, as `createOrder`. Accepted again with the new price of a `cashDelivery` day.
+             * @default false
+             */
+            freight_payer_accepted: boolean;
+            /** @description A fresh quote with `pickup_start_at` of that day. */
+            quote_id: components["schemas"]["ResourceId"];
+        };
+        /** @description A finished order repeated on chosen weekdays at one pickup window. Its content is never stored again: it is read from the source order. */
+        RecurringOrder: {
+            /** @description R205. The announced fees said yes to with that total, as a quote's `announced_fees`. */
+            agreed_fees: components["schemas"]["AnnouncedFees"];
+            /** @description R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes. */
+            agreed_total_millimes: components["schemas"]["Money"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description The next day not yet decided; null once stopped. */
+            next_day: components["schemas"]["RecurringWindow"] | null;
+            payment_mode: components["schemas"]["PaymentMode"];
+            pickup_end: components["schemas"]["StartTime"];
+            pickup_start: components["schemas"]["StartTime"];
+            /** @description The last 10 decided or waiting days, newest first. */
+            recent_days: components["schemas"]["RecurringPastDay"][];
+            /** @description Of the source order; empty when it no longer has one. */
+            recipient_name: string;
+            service: components["schemas"]["ServiceCode"];
+            source_order_id: components["schemas"]["ResourceId"];
+            stopped_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The number of the source order. */
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description The days that wait for a yes or a skip and are not past their pickup start, oldest first. */
+            waiting: components["schemas"]["RecurringWaitingDay"][];
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringOrderCreate: {
+            accepted_total_millimes: components["schemas"]["Money"];
+            /**
+             * @description R607, as `createOrder`.
+             * @default false
+             */
+            freight_payer_accepted: boolean;
+            payment_mode: components["schemas"]["PaymentMode"];
+            /** @description After `pickup_start`, the same day. */
+            pickup_end: components["schemas"]["StartTime"];
+            pickup_start: components["schemas"]["StartTime"];
+            /** @description A quote for the source order's parcels and addresses, with `pickup_start_at` of the first day. */
+            quote_id: components["schemas"]["ResourceId"];
+            source_order_id: components["schemas"]["ResourceId"];
+            /** @constant */
+            terms_accepted: true;
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        /** @description A recurring order with what its source order gives to each new one. */
+        RecurringOrderDetail: {
+            /** @description R205. The announced fees said yes to with that total, as a quote's `announced_fees`. */
+            agreed_fees: components["schemas"]["AnnouncedFees"];
+            /** @description R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes. */
+            agreed_total_millimes: components["schemas"]["Money"];
+            copy: components["schemas"]["OrderCopy"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description The next day not yet decided; null once stopped. */
+            next_day: components["schemas"]["RecurringWindow"] | null;
+            payment_mode: components["schemas"]["PaymentMode"];
+            pickup_end: components["schemas"]["StartTime"];
+            pickup_start: components["schemas"]["StartTime"];
+            /** @description The last 10 decided or waiting days, newest first. */
+            recent_days: components["schemas"]["RecurringPastDay"][];
+            /** @description Of the source order; empty when it no longer has one. */
+            recipient_name: string;
+            service: components["schemas"]["ServiceCode"];
+            source_order_id: components["schemas"]["ResourceId"];
+            stopped_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The number of the source order. */
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description The days that wait for a yes or a skip and are not past their pickup start, oldest first. */
+            waiting: components["schemas"]["RecurringWaitingDay"][];
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringOrderList: {
+            /** @description The live ones first, then the stopped ones, newest first in each. At most 50. */
+            items: components["schemas"]["RecurringOrder"][];
+        };
+        RecurringPastDay: {
+            /** Format: date */
+            day: string;
+            order_id: components["schemas"]["ResourceId"] | null;
+            reason: components["schemas"]["RecurringReason"] | null;
+            start_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description A waiting day whose pickup start has passed reads `missed`; one still to come when the recurring order was stopped reads `skipped`, with no reason.
+             * @enum {string}
+             */
+            state: "ordered" | "waiting" | "skipped" | "missed";
+            tracking_number: components["schemas"]["TrackingNumber"] | null;
+        };
+        /** @description Why no order was made: `priceChanged`, `holderGone` (the person who agreed is gone), `late` (the pickup start was past), or the reason of the refusal `createOrder` or `createQuote` would give (`accountSuspended`, `returnFeeDue`, `invoiceOverdue`, `creditLimitExceeded`, `contractRequired`, `outOfZone`, `tooHeavy`, `priceUnavailable`, `phoneRequired`, `unavailable`, ...). */
+        RecurringReason: string;
         RecurringRound: {
             average_parcels: components["schemas"]["AverageParcels"];
             id: components["schemas"]["ResourceId"];
@@ -11187,6 +11451,19 @@ export interface components {
             name: components["schemas"]["RoundName"];
             start_time: components["schemas"]["StartTime"];
             weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringWaitingDay: {
+            /** Format: date */
+            day: string;
+            end_at: components["schemas"]["UtcTimestamp"];
+            reason: components["schemas"]["RecurringReason"];
+            start_at: components["schemas"]["UtcTimestamp"];
+        };
+        RecurringWindow: {
+            /** Format: date */
+            day: string;
+            end_at: components["schemas"]["UtcTimestamp"];
+            start_at: components["schemas"]["UtcTimestamp"];
         };
         Refund: {
             amount_millimes: components["schemas"]["Money"];
@@ -12415,6 +12692,79 @@ export interface components {
         };
         /** @description Of `missions`, those that succeeded, counted as `DriverPerformance.succeeded`. */
         SucceededCount: number;
+        SupplierPurchase: {
+            /** @description The whole purchase, tax included. */
+            amount_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description In Africa/Tunis.
+             */
+            bought_on: string;
+            /** @description False when the month of `bought_on` is closed (XA10), whoever reads. It says nothing of the role. */
+            editable: boolean;
+            entered_at: components["schemas"]["UtcTimestamp"];
+            entered_by: components["schemas"]["PaymentActor"];
+            /** @description Oldest `spent_on` first, then `id`. An expense removed since is not in it. */
+            expenses: components["schemas"]["SupplierPurchaseExpense"][];
+            /** @description The sum of `expenses`. It can be above `amount_millimes` (an expense corrected since, or a mistyped amount): the screen says so and nothing is refused (PROVISIONAL). */
+            expenses_total_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            note: string | null;
+            reference: string | null;
+            supplier: string;
+        };
+        /** @description Only the fields sent change. At least one is required. The expenses are added and removed one by one, never replaced as a list, so two people correcting the same purchase keep each other's. Replay by state: values it already has, an expense to add that it covers and one to remove that it does not, change nothing and answer 200. */
+        SupplierPurchaseChange: {
+            /** @description Expenses to cover too. One also in `remove_expense_ids` ends up covered. */
+            add_expense_ids?: components["schemas"]["PurchaseExpenseIds"];
+            /** @description The whole purchase, tax included. */
+            amount_millimes?: components["schemas"]["Money"];
+            /** Format: date */
+            bought_on?: string;
+            note?: components["schemas"]["FleetNote"] | null;
+            reference?: components["schemas"]["PurchaseReference"] | null;
+            /** @description Expenses this purchase no longer covers. They stay in the fleet, unchanged. */
+            remove_expense_ids?: components["schemas"]["PurchaseExpenseIds"];
+            supplier?: components["schemas"]["PurchaseSupplier"];
+        };
+        SupplierPurchaseCreate: {
+            /** @description The whole purchase, tax included. */
+            amount_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description In Africa/Tunis, not in the future.
+             */
+            bought_on: string;
+            /** @description The fleet expenses this purchase covers. None when absent or empty. */
+            expense_ids?: components["schemas"]["PurchaseExpenseIds"];
+            note?: components["schemas"]["FleetNote"] | null;
+            reference?: components["schemas"]["PurchaseReference"] | null;
+            supplier: components["schemas"]["PurchaseSupplier"];
+        };
+        /** @description A fleet expense the purchase covers. Its money is part of the purchase, never added to it. */
+        SupplierPurchaseExpense: {
+            amount_millimes: components["schemas"]["Money"];
+            category: components["schemas"]["FleetExpenseCategory"];
+            id: components["schemas"]["ResourceId"];
+            /** Format: date */
+            spent_on: string;
+            supplier: string | null;
+            vehicle: components["schemas"]["VehicleRef"] | null;
+        };
+        SupplierPurchaseList: {
+            /** @description How many purchases match the filters, over all pages. */
+            count: number;
+            items: components["schemas"]["SupplierPurchase"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description The sum of `amount_millimes` over ALL the purchases that match the filters, not only this page. */
+            total_millimes: components["schemas"]["Money"];
+        };
+        SupplierPurchaseRef: {
+            id: components["schemas"]["ResourceId"];
+            reference: string | null;
+            supplier: string;
+        };
         /** @description One surcharge as staff read it. The amount, the ceiling and the night hours are null until GOFAST gives them ([PRIX], [PLAFOND], [HEURE]); they change by request and approval (`createSettingChange`, `SurchargeSettingName`). */
         Surcharge: {
             /** @description Switched on. Never true while a value of the surcharge is missing. `rain` and `demand` are then in every new price; `night` is in the price of an order whose pickup slot starts in the night hours. */
@@ -13362,6 +13712,10 @@ export interface components {
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
+        /** @description The pickup day, Africa/Tunis. */
+        RecurringDay: string;
+        /** @description The recurring order. */
+        RecurringOrderId: string;
         /** @description The recurring round. */
         RecurringRoundId: string;
         RoleChangeId: string;
@@ -13379,6 +13733,8 @@ export interface components {
         /** @description The id of a shift. */
         StaffShiftId: string;
         StaffUserId: string;
+        /** @description The id of a supplier purchase. */
+        SupplierPurchaseId: string;
         /** @description A surcharge. */
         SurchargeCode: components["schemas"]["SurchargeCode"];
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
@@ -16913,6 +17269,8 @@ export interface operations {
                 from?: string;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description `missing` keeps the expenses that no supplier purchase covers (GES-10). */
+                purchase?: "missing";
                 /** @description `missing` keeps the expenses with no receipt. */
                 receipt?: "missing";
                 /** @description The last `spent_on` kept. */
@@ -21003,6 +21361,193 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listRecurringOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrderList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRecurringOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description The recurring order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            410: components["responses"]["QuoteExpired"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRecurringOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrderDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    orderRecurringDay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The pickup day, Africa/Tunis. */
+                day: components["parameters"]["RecurringDay"];
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringDayOrder"];
+            };
+        };
+        responses: {
+            /** @description The order of that day. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            410: components["responses"]["QuoteExpired"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    skipRecurringDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The pickup day, Africa/Tunis. */
+                day: components["parameters"]["RecurringDay"];
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    stopRecurringOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listRecurringRounds: {
         parameters: {
             query?: never;
@@ -22423,6 +22968,163 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSupplierPurchases: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description The first `bought_on` kept. */
+                from?: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Kept when the supplier or the reference contains it, without case. */
+                q?: string;
+                /** @description The last `bought_on` kept. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchaseList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPurchaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchase"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a supplier purchase. */
+                id: components["parameters"]["SupplierPurchaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchase. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchase"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a supplier purchase. */
+                id: components["parameters"]["SupplierPurchaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a supplier purchase. */
+                id: components["parameters"]["SupplierPurchaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPurchaseChange"];
+            };
+        };
+        responses: {
+            /** @description As it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchase"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

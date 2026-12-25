@@ -155,6 +155,10 @@ The worker counts the e-mails over a rolling 24 hours and stops before the limit
 
 `WEBHOOK_SECRET_KEY` (32 bytes, base64) goes in the server env file; compose gives it to the api and the worker. It seals the signing secrets of the merchants' webhooks. Generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files (production refuses it). Without it no webhook is created (503) or sent. When it changes, the stored secrets cannot be opened and every send fails: the merchants must delete their webhooks and add them again. The worker needs outbound HTTPS (port 443) to the merchants' addresses; it refuses every address that is not public. GOFAST's own public addresses are not refused: a merchant can make the worker send a POST to them, so never open a service to a source address just because it is one of our servers.
 
+## Recurring orders (CMD-11)
+
+The worker makes the recurring orders as the customers, so compose also gives it the app login (`APP_DATABASE_URL`, `fastgo_app` through PgBouncer, built from `FASTGO_APP_PASSWORD`) and the api's `AUTH_SECRET`. Nothing new goes in the server env file. A worker without them (or without `REDIS_URL`) makes no recurring order and logs one warning at start.
+
 ## Google sign-in (GH-212)
 
 `GOOGLE_CLIENT_ID` (the OAuth client id of the website, one or several separated by commas) is set in the server env file next to `AUTH_SECRET`. Without it the Google sign-in answers 503. Never reuse the fake value of the example files (`fake-client-id...`): the api refuses it in production, because every Google sign-in would answer 401.

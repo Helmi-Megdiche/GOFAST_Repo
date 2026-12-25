@@ -75,7 +75,8 @@ export interface DriverAuthPort {
   signIn(pin: string): Promise<SignInResult>;
   /**
    * The valid session of this device, or null. Mock: read again from the stored device and driver every time (RV-19). API: the answer
-   * of the server kept in memory only (never stored), set by `restore` or `signIn` and cleared by any 401 or by `signOut`.
+   * of the server kept in memory, set by `restore` or `signIn` and cleared by any 401 or by `signOut`. #612: in the Android app a copy
+   * in the Keystore gives it back when the app is reopened without network (`api/offline-copy.ts`).
    */
   currentSession(): DriverSession | null;
   /**
@@ -150,8 +151,8 @@ export type RecipientPosition = {
 
 /**
  * R402, contract `OfflineCheck`: what the phone gets to check the recipient's code without a network. Only on the parcels of an
- * `accepted` or `arrived` delivery mission of this driver, null when no attempt is left (R401). Kept in memory only: never stored,
- * never logged, wiped at a verified proof, `deliveryFailed`, the end of the mission, sign-out and `validUntil`.
+ * `accepted` or `arrived` delivery mission of this driver, null when no attempt is left (R401). Never in the web storage and never
+ * logged; the Android app's Keystore copy of the missions under way holds it (#612). In memory it is wiped at a verified proof, `deliveryFailed`, the end of the mission, sign-out and `validUntil`.
  */
 export type OfflineCheck = {
   alg: "pbkdf2-sha256-t8";

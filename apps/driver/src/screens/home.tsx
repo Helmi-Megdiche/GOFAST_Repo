@@ -5,10 +5,12 @@ import { CashDueBanner } from "@/components/cash-due-banner";
 import { EnableSound } from "@/components/enable-sound";
 import { PendingBanner } from "@/components/pending-banner";
 import { MissionsList } from "@/components/missions-list";
+import { OfflineBand } from "@/components/offline-band";
 import { useMissions } from "@/components/missions-provider";
 import { usePosition } from "@/components/position-tracker";
 import { useSession } from "@/components/require-session";
 import { needsPermissionsScreen } from "@/lib/permissions-seen";
+import { useOnline } from "@/lib/use-online";
 
 /**
  * The Missions tab. Off duty: AL03 (greeting, "hors service", the switch). On duty: AL04 (LIV-04), the missions list under the
@@ -19,11 +21,22 @@ export function HomeScreen() {
   const t = useTranslations("driverApp");
   const locale = useLocale();
   const { firstName } = useSession();
-  const { duty, failed, activeMission, busy, missions, setOnDuty } = useMissions();
+  const { duty, failed, dutyFailed, activeMission, busy, missions, setOnDuty, delivery } =
+    useMissions();
+  const online = useOnline();
   const { status, lostMinutes, iphone, resume } = usePosition();
   const onDuty = duty?.onDuty === true;
   // The pickup screens come back here with a line saying what was recorded (navigation state: gone on reload).
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
+
+  // #622: no network is calm, red is for a real failure.
+  const offline = !online || failed === "offline";
+  const problem =
+    dutyFailed === "offline"
+      ? t("home.dutyOffline")
+      : dutyFailed === "error" || (failed === "error" && !offline)
+        ? t("genericError")
+        : null;
 
   if (needsPermissionsScreen()) return <Navigate replace to={`/${locale}/autorisations`} />;
 
@@ -32,12 +45,23 @@ export function HomeScreen() {
       <h1 className="bg-surface px-4 py-4 text-xl font-semibold">
         {onDuty ? t("missions.header") : t("home.greeting", { name: firstName })}
       </h1>
-      <section aria-busy={duty === null && !failed} className="flex flex-1 flex-col justify-start">
+      <section
+        aria-busy={duty === null && failed === null}
+        className="flex flex-1 flex-col justify-start"
+      >
+        {/* On duty with actions waiting, the pending banner says it. */}
+        {duty !== null && offline && (!onDuty || delivery.items.length === 0) ? (
+          <OfflineBand role="status" title={t("offline.offlineTitle")} />
+        ) : null}
         {duty === null ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
-            {failed ? (
+            {offline ? (
+              <Alert tone="warning" className="w-full text-start">
+                {t("offline.noData")}
+              </Alert>
+            ) : problem !== null ? (
               <Alert tone="error" className="w-full text-start">
-                {t("genericError")}
+                {problem}
               </Alert>
             ) : (
               <p role="status" className="text-muted">
@@ -74,9 +98,9 @@ export function HomeScreen() {
                 {t("pickup.keepNotice")}
               </Alert>
             ) : null}
-            {failed ? (
+            {problem !== null ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">
-                {t("genericError")}
+                {problem}
               </Alert>
             ) : null}
             {lostMinutes !== null ? (
@@ -125,9 +149,9 @@ export function HomeScreen() {
             </span>
             <h2 className="font-display text-xl font-semibold">{t("home.offTitle")}</h2>
             <p className="text-muted">{t("home.offBody")}</p>
-            {failed ? (
+            {problem !== null ? (
               <Alert tone="error" className="w-full text-start">
-                {t("genericError")}
+                {problem}
               </Alert>
             ) : null}
           </div>

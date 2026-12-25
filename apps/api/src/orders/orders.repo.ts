@@ -55,6 +55,7 @@ import {
   type RecipientLinkWrite,
   type TrackingOut,
 } from "./orders.service.ts";
+import { claimRecurringDay, settleRecurringDay } from "./recurring.repo.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 import { ORDER_EMAIL_TOPIC } from "./order-email.ts";
 
@@ -409,6 +410,8 @@ export class OrdersRepo implements OrdersPort {
   /** The insert of `insert`, inside a transaction that already acts as `plan.actor`. */
   private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
+    // CMD-11: first of all, so a stop or a skip that committed before this insert wins.
+    const recurring = plan.recurring ? await claimRecurringDay(tx, plan) : null;
     let owner: CustomerOwner;
     if (plan.customer) {
       // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
@@ -465,14 +468,18 @@ export class OrdersRepo implements OrdersPort {
     }
     // R209: the code a caller read to the agent is the proof of the order of that call, and an order never confirms itself with its own proof.
     // The first order of a customer whose phone was proved that way waits for an agent, as a guest's first order does.
-    // Only orders made since that proof count: a colleague's earlier order says nothing about this person's phone.
+    // Only their own orders made since that proof count, never a colleague's: the ones they placed, or the ones staff took for them by phone,
+    // which always carry their phone as the sender's (R102, checked by the service).
     const ownProof =
       plan.customer !== null &&
       (
         await tx.execute(
           sql`select a.phone_proved_to_staff and not exists (select 1 from core.orders o
                 where (o.owner_account_id = ${owner.account}::uuid or o.owner_company_id = ${owner.company}::uuid)
-                  and o.created_at >= a.phone_verified_at) as own_proof
+                  and o.created_at >= a.phone_verified_at
+                  and (o.created_by = a.id
+                    or (o.sender_phone = a.phone_e164
+                      and exists (select 1 from core.accounts s where s.id = o.created_by and s.kind = 'staff')))) as own_proof
                 from core.accounts a where a.id = ${plan.customer.id}::uuid`,
         )
       ).rows[0]?.own_proof === true;
@@ -533,6 +540,7 @@ export class OrdersRepo implements OrdersPort {
       sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
     );
     await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
+    if (recurring) await settleRecurringDay(tx, plan, recurring, orderId);
     if (plan.customer)
       await tx.execute(
         sql`select core.journal_phone_order(${orderId}::uuid, ${plan.customer.id}::uuid)`,
@@ -1030,7 +1038,7 @@ export class OrdersRepo implements OrdersPort {
   }
 
   /** CMD-11: the stored order for `orderCopyOf`, under the RLS of the actor, like `get`. NOT_FOUND when it shows no order. */
-  async copySource(actor: Actor, id: string): Promise<CopySource> {
+  async copySource(actor: Actor, id: string): Promise<CopySource & Pick<EditStored, "status">> {
     return this.run(actor, (tx) => this.readEditable(tx, id));
   }
 

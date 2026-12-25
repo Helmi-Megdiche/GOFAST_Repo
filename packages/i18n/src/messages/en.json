@@ -238,6 +238,14 @@
       "proReturns": {
         "title": "Returns | GOFAST",
         "description": "Your company's returns by reason, city and product."
+      },
+      "recurringOrders": {
+        "title": "Recurring orders | GOFAST",
+        "description": "Your GOFAST recurring orders: days, pickup time and agreed price."
+      },
+      "recurringNew": {
+        "title": "Repeat an order | GOFAST",
+        "description": "Choose the days and the pickup time of an order to repeat."
       }
     },
     "cityPage": {
@@ -2245,7 +2253,11 @@
     "delivered": "GOFAST: your parcel {tracking_number} has been delivered.",
     "invoiceReminderDueToday": "GOFAST: invoice {number} is due today. Amount left to pay: {amount}.",
     "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}.",
-    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone."
+    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone.",
+    "recurring": {
+      "priceChanged": "GOFAST: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
+      "notPlaced": "GOFAST: your recurring order of {date} could not be placed. See: {url}"
+    }
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",
@@ -2324,7 +2336,8 @@
         "journal": "Audit log",
         "parametres": "Settings",
         "rh": "HR",
-        "campagnes": "Campaigns"
+        "campagnes": "Campaigns",
+        "achats": "Purchases"
       }
     },
     "roles": {
@@ -5286,7 +5299,10 @@
         "merchantQuoteApproved": "Quote approved",
         "merchantQuoteClosed": "Quote closed",
         "merchantQuoteContracted": "Contract prepared from a quote",
-        "merchantQuotePrepared": "Quote prepared"
+        "merchantQuotePrepared": "Quote prepared",
+        "supplierPurchase_created": "Purchase added",
+        "supplierPurchase_changed": "Purchase changed",
+        "supplierPurchase_removed": "Purchase removed"
       },
       "entities": {
         "account": "Account",
@@ -5325,7 +5341,8 @@
         "webhook": "Webhook",
         "staffFile": "HR file",
         "campaign": "Campaign",
-        "merchantQuote": "Merchant quote"
+        "merchantQuote": "Merchant quote",
+        "supplierPurchase": "Purchase"
       },
       "fields": {
         "name": "Name",
@@ -5387,7 +5404,12 @@
         "from": "From",
         "to": "To",
         "leave_id": "Leave",
-        "shift_id": "Clocking"
+        "shift_id": "Clocking",
+        "bought_on": "Date of the purchase",
+        "expense_ids": "Covered expenses",
+        "supplier": "Supplier",
+        "reference": "Invoice number",
+        "note": "Note"
       },
       "roles": {
         "driver": "Driver",
@@ -7712,7 +7734,11 @@
         "notFound": "This item no longer exists. Close this window to refresh the list.",
         "busy": "The server is busy: nothing was saved. Try again.",
         "unavailable": "The service is not answering. Try again in a moment.",
-        "unsure": "The connection was cut: the save is not confirmed. Sending again unchanged is safe; before changing what you typed, check the list."
+        "unsure": "The connection was cut: the save is not confirmed. Sending again unchanged is safe; before changing what you typed, check the list.",
+        "supplierRequired": "Enter the supplier.",
+        "expenseNotFound": "A ticked expense no longer exists. The list is refreshed: check your selection.",
+        "expenseTaken": "A ticked expense is already covered by another purchase. The list is refreshed: check your selection.",
+        "tooManyExpenses": "Tick at most 100 expenses."
       },
       "maintenance": {
         "add": "Add maintenance",
@@ -7885,7 +7911,8 @@
         "receiptAdded": "Receipt added.",
         "correctKm": "Correct the mileage",
         "correctKmOf": "Correct the mileage: {category}, {day}",
-        "kmOnly": "The month is closed: only the mileage can still be corrected. Clear the field to remove it."
+        "kmOnly": "The month is closed: only the mileage can still be corrected. Clear the field to remove it.",
+        "purchase": "Purchase: <what></what>"
       },
       "mileage": {
         "title": "Mileage",
@@ -8737,6 +8764,65 @@
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again."
       }
+    },
+    "purchases": {
+      "title": "Purchases",
+      "subtitle": "Purchases from suppliers",
+      "add": "Add a purchase",
+      "editTitle": "Correct the purchase",
+      "viewTitle": "Purchase details",
+      "filtersLabel": "Filter the purchases",
+      "search": "Supplier or number",
+      "from": "From",
+      "to": "To",
+      "badPeriod": "The end date is before the start date.",
+      "clear": "Clear the filters",
+      "total": "Total",
+      "count": "{count, plural, one {<n>#</n> purchase} other {<n>#</n> purchases}}",
+      "caption": "Purchase list",
+      "loading": "Loading the purchases…",
+      "error": "Could not load the purchases.",
+      "retry": "Try again",
+      "empty": "No purchase recorded.",
+      "emptyFiltered": "No purchase matches these filters.",
+      "columns": {
+        "day": "Date",
+        "supplier": "Supplier",
+        "note": "Note",
+        "fleet": "Of which fleet",
+        "amount": "Amount",
+        "actions": "Actions"
+      },
+      "covered": "{count, plural, one {<n>#</n> expense} other {<n>#</n> expenses}}",
+      "overBadge": "Above the purchase",
+      "closed": "Month closed",
+      "view": "View",
+      "viewOf": "View the purchase: {supplier}",
+      "editOf": "Edit the purchase: {supplier}",
+      "removeOf": "Remove the purchase: {supplier}",
+      "supplier": "Supplier",
+      "reference": "Invoice number (optional)",
+      "referenceTaken": "This supplier already has a purchase with this number.",
+      "day": "Date of the purchase",
+      "amount": "Amount, tax included (TND)",
+      "note": "What was bought (optional)",
+      "expenses": "Fleet expenses covered",
+      "noExpenses": "No fleet expense without a purchase.",
+      "loadingExpenses": "Loading the expenses…",
+      "expensesError": "Could not load the expenses.",
+      "moreExpenses": "Show more expenses",
+      "ticked": "{count, plural, =0 {No expense ticked} one {<n>#</n> expense ticked} other {<n>#</n> expenses ticked}}",
+      "over": "The expenses are above the amount of the purchase. Check the amount; you can still save.",
+      "overRead": "The covered expenses are above the amount of the purchase.",
+      "noneCovered": "No fleet expense.",
+      "enteredBy": "Entered by",
+      "closedText": "The accounting month is closed: this purchase can no longer be changed.",
+      "close": "Close",
+      "removeTitle": "Remove this purchase?",
+      "removeText": "It leaves the list and the total. The fleet expenses it covered stay, without a purchase.",
+      "added": "Purchase added.",
+      "saved": "Purchase saved.",
+      "removed": "Purchase removed."
     }
   },
   "driverApp": {
@@ -8779,7 +8865,8 @@
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
       "footer": "Device recognised. Forgot your code? Call your manager.",
       "greetingNoName": "Hello, enter your code",
-      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration."
+      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration.",
+      "offline": "No network. GOFAST tries again by itself when it is back."
     },
     "unknownDevice": {
       "title": "This device is not recognised.",
@@ -8829,7 +8916,8 @@
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
       "goOn": "Go on duty",
       "goOff": "Go off duty",
-      "activeMission": "You cannot go off duty during a mission in progress. Finish it first."
+      "activeMission": "You cannot go off duty during a mission in progress. Finish it first.",
+      "dutyOffline": "No network. Try again when it is back."
     },
     "profile": {
       "signOut": "Sign out"
@@ -8880,7 +8968,9 @@
       "emptyTitle": "No missions right now",
       "emptyBody": "New missions appear here as soon as they are offered to you.",
       "noCash": "No cash to collect",
-      "roundStop": "Stop {position} of {total}, <name></name>"
+      "roundStop": "Stop {position} of {total}, <name></name>",
+      "beforeTomorrow": "Tomorrow, before <time></time>",
+      "beforeDay": "{day}, before <time></time>"
     },
     "alert": {
       "title": "New mission",
@@ -9219,7 +9309,8 @@
         "pickupFailure": "The failed pickup was not recorded. Report it to operations.",
         "photoRefused": "The photo of the failed pickup was refused: the report was not recorded. Report it to operations.",
         "photoLost": "The photo of the failed pickup is no longer on the phone: the report was not recorded. Report it to operations."
-      }
+      },
+      "noData": "No network. Your missions will show as soon as it is back."
     },
     "cash": {
       "title": "My cash",
@@ -9302,7 +9393,9 @@
       "answerOverdue": "The time to answer is over (<when></when>). GOFAST may decide without you: answer now.",
       "settledWithout": "GOFAST handled this gap without your answer. You can still answer: your answer is kept with the decision.",
       "lateTitle": "Answer saved",
-      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it."
+      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it.",
+      "gapAgreedTitle": "Amount confirmed",
+      "gapAgreedBody": "You confirmed the counted amount. The accountant will look into the gap."
     },
     "position": {
       "iphoneSharing": "Position shared, app open",
@@ -10849,5 +10942,156 @@
   "arrivalTime": {
     "today": "By the end of the day",
     "day": "By the end of <date></date>"
+  },
+  "recurring": {
+    "button": "Repeat this order",
+    "listLink": "Recurring orders",
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "window": "<start></start> to <end></end>",
+    "new": {
+      "title": "Repeat an order",
+      "back": "Back to the order",
+      "loading": "Loading the order…",
+      "loadError": "This order could not be loaded.",
+      "cannot": "This order cannot be repeated.",
+      "summary": "What is repeated",
+      "recipient": "Recipient",
+      "pickup": "Pickup",
+      "dropoff": "Delivery",
+      "parcels": "Parcels",
+      "offer": "Offer",
+      "cod": "Cash to collect for the goods",
+      "codLine": "Parcel {n}: <amount></amount>",
+      "codSame": "The same amount is collected on every order.",
+      "days": "Which days?",
+      "time": "When should the parcel be picked up?",
+      "daysRequired": "Choose at least one day.",
+      "timeRequired": "Choose a pickup time.",
+      "choose": "Choose the days and the time to see the price.",
+      "firstPickup": "First pickup: <day></day>.",
+      "howTitle": "How it works",
+      "how1": "Each order is placed 24 h before the pickup, or right away if the pickup is less than 24 h from now.",
+      "how2": "It is placed only if the price and the fees are exactly the ones shown here.",
+      "how3": "If they change, nothing is ordered until you agree, and we send you an SMS.",
+      "how4": "You can stop at any time.",
+      "activate": "Activate",
+      "activating": "Activating…",
+      "requoted": "The price has just been recalculated. Check it, then confirm.",
+      "lostTitle": "We did not get the answer.",
+      "lostText": "The recurring order may already be active. Try again: it will not be created twice.",
+      "retry": "Try again",
+      "seeList": "See my recurring orders"
+    },
+    "refusals": {
+      "returnFeeDue": "Outstanding return fees must be paid before a new order.",
+      "accountSuspended": "Your account is suspended. Contact GOFAST.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended. Choose another way to pay.",
+      "creditLimitExceeded": "This order would exceed your company's credit limit. Choose another way to pay.",
+      "contractRequired": "Payment on account needs an approved contract.",
+      "freightPayerRequired": "Accept the terms of payment on delivery to activate.",
+      "outOfZone": "One of the addresses is no longer served.",
+      "tooHeavy": "A parcel is over the maximum weight.",
+      "priceUnavailable": "No price is available for this order at the moment.",
+      "phoneRequired": "Your account has no verified phone number, so no recurring order can be sent. Contact GOFAST.",
+      "slotInvalid": "This pickup time is not accepted. Choose another one.",
+      "tooMany": "You already have 20 live recurring orders. Stop one first.",
+      "notFinished": "This order is not finished yet.",
+      "notRepeatable": "The Scheduled offer cannot be repeated.",
+      "unavailable": "The original order no longer has all its details. Repeat another order.",
+      "unknown": "The request was not accepted. Check your choices.",
+      "alreadyActive": "This order is already repeated on these days at this time.",
+      "promoNotRepeatable": "A price with a promo code cannot be repeated."
+    },
+    "reasons": {
+      "priceChanged": "The price or the fees have changed since you agreed.",
+      "accountSuspended": "Your account is suspended. Contact GOFAST.",
+      "returnFeeDue": "Outstanding return fees must be paid before a new order.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended.",
+      "creditLimitExceeded": "This order would exceed your company's credit limit.",
+      "contractRequired": "Payment on account needs an approved contract.",
+      "outOfZone": "One of the addresses is no longer served. Stop this recurring order.",
+      "tooHeavy": "A parcel is over the maximum weight.",
+      "priceUnavailable": "No price is available for this order at the moment.",
+      "phoneRequired": "Your account has no verified phone number, so no order can be sent. Contact GOFAST.",
+      "holderGone": "The person who had agreed to the price no longer has access. Accept the price to continue.",
+      "unavailable": "The original order no longer has all its details. Stop this one and repeat another order.",
+      "late": "The order could not be placed in time.",
+      "unknown": "The order could not be placed."
+    },
+    "list": {
+      "title": "Recurring orders",
+      "back": "My orders",
+      "created": "Recurring order activated.",
+      "loading": "Loading…",
+      "error": "Your recurring orders could not be loaded.",
+      "retry": "Try again",
+      "emptyTitle": "No recurring order.",
+      "emptyText": "Open a finished order and choose “Repeat this order”.",
+      "viewOrders": "See my orders",
+      "active": "Active",
+      "stopped": "Stopped",
+      "days": "Days",
+      "time": "Pickup time",
+      "offer": "Offer",
+      "payment": "Payment",
+      "agreed": "Agreed price",
+      "next": "Next pickup",
+      "source": "Original order <code></code>",
+      "recent": "Recent days",
+      "states": {
+        "ordered": "Ordered",
+        "skipped": "Skipped",
+        "missed": "Missed",
+        "waiting": "Waiting"
+      },
+      "seeOrder": "See order <code></code>",
+      "skipNext": "Skip the next pickup",
+      "stop": "Stop",
+      "stopTitle": "Stop this recurring order?",
+      "stopText": "No more orders will be created. Orders already placed stay.",
+      "stopConfirm": "Stop",
+      "cancel": "Cancel",
+      "skippedDone": "Pickup skipped. Nothing is ordered that day.",
+      "stoppedDone": "Recurring order stopped.",
+      "actionFailed": "That did not work. Try again.",
+      "conflict": "Something changed in the meantime. The list was updated."
+    },
+    "waiting": {
+      "title": "Pickup of <day></day>: we are waiting for your answer.",
+      "see": "See today's price for it",
+      "skip": "Skip this day",
+      "before": "Agreed price",
+      "now": "New price",
+      "order": "Order at this price",
+      "ordering": "Ordering…",
+      "next": "If you accept, this price is used for the next orders.",
+      "done": "Order placed. This price is used for the next ones.",
+      "lost": "The order may already be placed. Try again: it will not be placed twice.",
+      "retry": "Try again",
+      "feesChanged": "Announced fees that change",
+      "feeChange": "{fee}: <before></before> before, <after></after> now.",
+      "refusals": {
+        "returnFeeDue": "Outstanding return fees must be paid before a new order. Pay them, skip this day, or stop and repeat the order with another payment method.",
+        "invoiceOverdue": "An invoice is overdue: payment on account is suspended. Skip this day, or stop and repeat the order with another payment method.",
+        "creditLimitExceeded": "This order would exceed your company's credit limit. Skip this day, or stop and repeat the order with another payment method.",
+        "contractRequired": "Payment on account needs an approved contract. Skip this day, or stop and repeat the order with another payment method.",
+        "freightPayerRequired": "Accept the terms of payment on delivery to order this day.",
+        "slotInvalid": "The time of this pickup is no longer accepted. Skip this day, or stop and repeat the order with another time.",
+        "unknown": "The order was not accepted. Try again later or skip this day."
+      }
+    },
+    "home": {
+      "waiting": "{count, plural, one {A recurring order is waiting for your answer.} other {# recurring orders are waiting for your answer.}}",
+      "answer": "Answer"
+    },
+    "driverCalls": "The driver will call <phone></phone> for the pickup."
   }
 }

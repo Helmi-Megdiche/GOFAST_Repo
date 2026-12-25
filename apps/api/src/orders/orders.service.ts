@@ -299,6 +299,11 @@ export type OrderPlan = {
   newTrackingNumber: () => string;
   /** `bodyHashOf` of the request: stored with the scope. */
   bodyHash: string;
+  /**
+   * CMD-11: the order of one day of a recurring order. The insert locks it, refuses a stopped one or a day decided meanwhile, and writes
+   * the day in the same transaction. `agree`: the customer's yes, whose price becomes the agreed one (R205).
+   */
+  recurring?: { id: string; day: string; agree: boolean };
 };
 
 /** BO-03 (GH-221): the staff filters of the list, resolved: `q` is parsed, `at` is the clock (a rule takes the time as an argument). */
@@ -362,7 +367,7 @@ export interface OrdersPort {
   readQuote(actor: Actor | null, id: string): Promise<ReadQuote | null>;
   readAccount(actor: Actor): Promise<AccountRow | null>;
   /** CMD-11: what a past order gives to a new one; NOT_FOUND for another account's. */
-  copySource(actor: Actor, id: string): Promise<CopySource>;
+  copySource(actor: Actor, id: string): Promise<CopySource & Pick<EditStored, "status">>;
   /** BO-04: the customer of a phone order (one transaction, the definer checks the stored role of `actor`). Null: no such customer. */
   phoneCustomer(actor: Actor, customerId: string): Promise<PhoneCustomer | null>;
   /**
@@ -527,6 +532,7 @@ export class OrdersService {
       guestScope?: string | null;
       confirmationEmail?: boolean;
       shopReference?: string;
+      recurring?: OrderPlan["recurring"];
     },
   ): Promise<OrderOut> {
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
@@ -568,6 +574,7 @@ export class OrdersService {
       customer,
       confirmationEmail: ctx.confirmationEmail ?? true,
       shopReference: ctx.shopReference ?? null,
+      recurring: ctx.recurring,
     });
   }
 
@@ -706,6 +713,7 @@ export class OrdersService {
       customer: PhoneCustomer | null;
       confirmationEmail: boolean;
       shopReference: string | null;
+      recurring?: OrderPlan["recurring"];
     },
   ): Promise<OrderOut> {
     const { port } = this.d;
@@ -718,6 +726,7 @@ export class OrdersService {
       returnFeeApplies: phone.returnFeeApplies,
       confirmationEmail: phone.confirmationEmail,
       shopReference: phone.shopReference,
+      recurring: phone.recurring,
       autoConfirm: this.autoConfirmWith(phone.verifiedBefore),
     };
     try {

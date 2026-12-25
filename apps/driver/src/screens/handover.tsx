@@ -343,20 +343,20 @@ function Done({ session }: { session: CashSession }) {
   const escalated = session.status === "escalated";
   // GH-466: the answer came after the gap was settled without the driver; it is kept and changes nothing.
   const late = session.settledWithoutDriver && session.driverConfirmedAt !== null;
-  const title = late
-    ? t("lateTitle")
+  // #618: gapPending waits for the accountant whichever side the driver took; unknown names neither.
+  const [titleKey, bodyKey] = late
+    ? (["lateTitle", "lateBody"] as const)
     : closed
-      ? t("closedTitle")
+      ? (["closedTitle", null] as const)
       : escalated
-        ? t("escalatedTitle")
-        : t("gapPendingTitle");
-  const body = late
-    ? t("lateBody")
-    : closed
-      ? null
-      : escalated
-        ? t("escalatedBody")
-        : t("gapPendingBody");
+        ? (["escalatedTitle", "escalatedBody"] as const)
+        : session.driverAgreed === true
+          ? (["gapAgreedTitle", "gapAgreedBody"] as const)
+          : session.driverAgreed === false
+            ? (["gapPendingTitle", "gapPendingBody"] as const)
+            : (["lateTitle", "gapPendingBody"] as const);
+  const title = t(titleKey);
+  const body = bodyKey === null ? null : t(bodyKey);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">

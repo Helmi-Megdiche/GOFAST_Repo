@@ -26,6 +26,7 @@ const missions = {
 vi.mock("@/lib/data", () => ({
   DutyRefused: Refused,
   dutyPort: () => duty,
+  offlineMissions: () => null,
   missionPort: () => missions,
 }));
 vi.mock("@/components/require-session", () => ({
@@ -35,9 +36,12 @@ let iphone = false;
 vi.mock("@/lib/positions/platform", () => ({ isIphoneApp: () => iphone }));
 vi.mock("@/components/enable-sound", () => ({ EnableSound: () => null }));
 vi.mock("@/components/missions-list", () => ({ MissionsList: () => null }));
+const memory = { items: [] as unknown[], moved: {}, refusedCash: [], problems: [], cashDue: [] };
+vi.mock("@/components/delivery-memory", () => ({ useDeliveryMemory: () => memory }));
 
 const { MissionsProvider } = await import("@/components/missions-provider");
 const { HomeScreen } = await import("./home");
+const { NetworkError } = await import("@/lib/data/api/errors");
 
 const ON = { onDuty: true, since: "2026-12-09T09:00:00.000Z" };
 let root: Root;
@@ -66,6 +70,7 @@ const goOff = async () =>
 beforeEach(() => {
   vi.clearAllMocks();
   iphone = false;
+  memory.items = [];
   localStorage.clear();
   duty.get.mockResolvedValue(ON);
   host = document.createElement("div");
@@ -135,5 +140,104 @@ describe("LIV-02 first time on an iPhone or the Android app", () => {
     localStorage.setItem("fg.driver.permissionsSeen", "1");
     await mount();
     expect(host.querySelector("h1")).not.toBeNull();
+  });
+});
+
+describe("LIV-10 #622 home screen without network", () => {
+  const readAgain = () => act(async () => void window.dispatchEvent(new Event("focus")));
+  const phoneOnline = (online: boolean) =>
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  const redBoxes = () => [...host.querySelectorAll('[role="alert"]')].map((e) => e.textContent);
+  const band = () =>
+    [...host.querySelectorAll('[role="status"]')].find((e) =>
+      e.textContent?.includes(t.offline.offlineTitle),
+    );
+  const goOn = () =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((b) => b.textContent === t.home.goOn)?.click(),
+    );
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([true, false])(
+    "LIV-10 #622 a lost read shows the calm band and no red box (on duty %s)",
+    async (onDuty) => {
+      duty.get.mockResolvedValue({ onDuty, since: null });
+      await mount();
+      duty.get.mockRejectedValue(new NetworkError());
+      await readAgain();
+      expect(band()?.textContent).toContain(t.offline.canContinue);
+      expect(host.textContent).not.toContain(t.genericError);
+      duty.get.mockResolvedValue({ onDuty, since: null });
+      await readAgain();
+      expect(band()).toBeUndefined();
+    },
+  );
+
+  it("LIV-10 #622 the phone's offline and online events show and hide the band", async () => {
+    await mount();
+    const online = phoneOnline(false);
+    await act(async () => void window.dispatchEvent(new Event("offline")));
+    expect(band()).toBeDefined();
+    online.mockReturnValue(true);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    expect(band()).toBeUndefined();
+  });
+
+  it("LIV-10 #622 with actions waiting, the pending banner is enough", async () => {
+    memory.items = [{ kind: "arrival", missionId: "m1" }];
+    await mount();
+    duty.get.mockRejectedValue(new NetworkError());
+    await readAgain();
+    expect(band()).toBeUndefined();
+    expect(host.querySelector('a[href="/fr/en-attente"]')).not.toBeNull();
+    expect(host.textContent).not.toContain(t.genericError);
+  });
+
+  it("LIV-10 #622 a server error while online stays red; while offline it does not", async () => {
+    await mount();
+    duty.get.mockRejectedValue(new Error("503"));
+    await readAgain();
+    expect(redBoxes()).toEqual([t.genericError]);
+    expect(band()).toBeUndefined();
+    phoneOnline(false);
+    await act(async () => void window.dispatchEvent(new Event("offline")));
+    expect(redBoxes()).toEqual([]);
+    expect(band()).toBeDefined();
+  });
+
+  it("LIV-10 #622 nothing read yet: offline says the missions come back with the network", async () => {
+    duty.get.mockRejectedValue(new NetworkError());
+    await mount();
+    expect(host.textContent).toContain(t.offline.noData);
+    expect(host.textContent).not.toContain(t.genericError);
+    duty.get.mockRejectedValue(new Error("boom"));
+    await readAgain();
+    expect(redBoxes()).toEqual([t.genericError]);
+  });
+
+  it("LIV-02 #622 a duty press lost on the network stays red until a read succeeds", async () => {
+    duty.get.mockResolvedValue({ onDuty: false, since: null });
+    await mount();
+    duty.set.mockRejectedValue(new NetworkError());
+    duty.get.mockRejectedValue(new NetworkError());
+    await goOn();
+    expect(redBoxes()).toEqual([t.home.dutyOffline]);
+    await readAgain();
+    expect(redBoxes()).toEqual([t.home.dutyOffline]);
+    duty.get.mockResolvedValue({ onDuty: false, since: null });
+    await readAgain();
+    expect(redBoxes()).toEqual([]);
+  });
+
+  it("LIV-02 #622 the next press clears the failed one", async () => {
+    duty.get.mockResolvedValue({ onDuty: false, since: null });
+    await mount();
+    duty.set.mockRejectedValue(new Error("boom"));
+    await goOn();
+    expect(redBoxes()).toEqual([t.genericError]);
+    duty.set.mockReturnValue(new Promise(() => {}));
+    await goOn();
+    expect(redBoxes()).toEqual([]);
   });
 });

@@ -137,6 +137,7 @@ async function fakeApi(page: Page, role: "admin" | "user" = "admin") {
     if (url.pathname === "/v1/me/merchant-dashboard") return reply(200, DASHBOARD);
     // R208: P01 also asks for the orders whose price waits.
     if (url.pathname === "/v1/orders") return reply(200, { items: [], next_cursor: null });
+    if (url.pathname === "/v1/recurring-orders") return reply(200, { items: [] });
     if (url.pathname === "/v1/me/returns-analysis") {
       const from = url.searchParams.get("from")!;
       const to = url.searchParams.get("to")!;

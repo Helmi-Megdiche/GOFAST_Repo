@@ -13,6 +13,7 @@ import { InstallBanner } from "./install-banner";
 import { PushInvite } from "./push-invite";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
+import { WaitingNotice } from "@/components/recurring/waiting-notice";
 
 /**
  * C01 (ESP-03): the greeting, the orders in progress, the last deliveries and the amount to settle.
@@ -44,7 +45,10 @@ export function AccountHomeView() {
           </span>
         </Alert>
       ) : (
-        <Home dashboard={state.data} />
+        <>
+          <WaitingNotice space="customer" />
+          <Home dashboard={state.data} />
+        </>
       )}
     </div>
   );

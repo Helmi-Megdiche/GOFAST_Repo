@@ -44,10 +44,13 @@ export function workerShutdownSteps(p: {
   health?: { close(): Promise<void> };
   redis?: { quit(): Promise<unknown> };
   db: { close(): Promise<void> };
+  /** CMD-11: the worker's second pool, on the app login. */
+  appDb?: { close(): Promise<void> };
 }): ShutdownStep[] {
   const steps: ShutdownStep[] = [{ name: "jobs", run: () => p.loops.stop() }];
   if (p.health) steps.push({ name: "health", run: () => p.health!.close() });
   if (p.redis) steps.push({ name: "redis", run: async () => void (await p.redis!.quit()) });
   steps.push({ name: "db", run: () => p.db.close() });
+  if (p.appDb) steps.push({ name: "appDb", run: () => p.appDb!.close() });
   return steps;
 }

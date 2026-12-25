@@ -22,6 +22,7 @@ import { OrderIndex, OrderLayout, OrderScreen } from "~/screens/order";
 import { OrderDetailScreen } from "~/screens/order-detail";
 import { OrderRatingScreen } from "~/screens/order-rating";
 import { OrdersScreen } from "~/screens/orders";
+import { RecurringNewScreen, RecurringScreen } from "~/screens/recurring";
 import { SignInScreen } from "~/screens/sign-in";
 import { WelcomeScreen } from "~/screens/welcome";
 
@@ -91,6 +92,11 @@ export function App({ ready }: { ready: boolean }) {
             <Route element={<PerAccount />}>
               <Route path="compte/factures/:number" element={<InvoiceScreen />} />
               <Route path="compte/adresses" element={<AddressBookScreen />} />
+              <Route path="compte/commandes/recurrentes" element={<RecurringScreen />} />
+              <Route
+                path="compte/commandes/recurrentes/nouvelle"
+                element={<RecurringNewScreen />}
+              />
               <Route path="compte/reclamations/nouvelle" element={<ClaimNewScreen />} />
               <Route path="compte/reclamations/:ref" element={<ClaimScreen />} />
             </Route>

@@ -339,6 +339,8 @@ async function fakeApi(
     if (path === "/v1/credit-balance") return ok(state.balance);
     // P01 (R208): no price waits for an answer.
     if (method === "GET" && path === "/v1/orders") return ok({ items: [], next_cursor: null });
+    // CMD-11: P01 also asks whether a recurring order waits.
+    if (method === "GET" && path === "/v1/recurring-orders") return ok({ items: [] });
     if (path === "/v1/me/pickup-points") return ok(state.points);
     if (path === "/v1/zone-checks") return funnelReply("POST /v1/zone-checks", JSON.parse(body!))!;
     if (path === "/v1/cod-payouts") {

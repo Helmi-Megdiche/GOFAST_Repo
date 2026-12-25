@@ -37,6 +37,7 @@ const SLUGS = [
   "caisses",
   "factures",
   "reglements",
+  "achats",
   "reversements",
   "comptabilite",
   "contrats",
@@ -51,14 +52,14 @@ const SLUGS = [
 ];
 const ids = (role: BackofficeRole) => visibleItems(role).map((i) => i.id);
 
-describe("the sidebar of the mockup: 6 groups, 26 items, in order", () => {
-  it("has the 24 slugs of the mockup chrome and A26 (rh) after the zones, and BO-18 campaigns (A34) after A15, grouped 2, 6, 4, 5, 6, 3", () => {
+describe("the sidebar of the mockup: 6 groups, 27 items, in order", () => {
+  it("has the 24 slugs of the mockup chrome and A26 (rh) after the zones, BO-18 campaigns (A34) after A15 and GES-10 purchases (A35) after A21, grouped 2, 6, 4, 6, 6, 3", () => {
     expect(NAV_ITEMS.map((i) => i.slug)).toEqual(SLUGS);
     expect(NAV_GROUPS.map((g) => [g.key, g.items.length])).toEqual([
       ["pilotage", 2],
       ["exploitation", 6],
       ["relation", 4],
-      ["finance", 5],
+      ["finance", 6],
       ["gestion", 6],
       ["administration", 3],
     ]);
@@ -102,14 +103,14 @@ describe("the sidebar of the mockup: 6 groups, 26 items, in order", () => {
 
 describe("what each role sees: anything but a dash on one of the item's rows", () => {
   it.each([
-    ["management", 19],
-    ["operations", 21],
+    ["management", 20],
+    ["operations", 22],
     ["agent", 11],
     ["logistics", 13],
     ["customer_service", 9],
-    ["accountant", 12],
+    ["accountant", 13],
     ["cashier", 1],
-    ["admin", 23],
+    ["admin", 24],
   ] as const)("%s sees %i items", (role, count) => {
     expect(visibleItems(role)).toHaveLength(count);
   });
@@ -138,6 +139,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
       "A34",
       "A22",
       "A21",
+      "A35",
       "A23",
       "A24",
       "A25",

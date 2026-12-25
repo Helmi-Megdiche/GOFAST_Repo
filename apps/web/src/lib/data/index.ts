@@ -3,6 +3,7 @@ import { createApiClient, UPLOAD_TIMEOUT_MS } from "../api/client";
 import { usesApi } from "../api/domains";
 import { createApiAuth } from "../api/auth";
 import { createApiOrders } from "../api/orders";
+import { createApiRecurring } from "../api/recurring";
 import { createApiLabels, LABELS_TIMEOUT_MS } from "../api/labels";
 import { createApiPricing } from "../api/pricing";
 import { SEARCH_TIMEOUT_MS } from "../order/address-search";
@@ -42,6 +43,7 @@ import {
   createMockPricing,
   createMockProfile,
   createMockPush,
+  createMockRecurring,
 } from "./mock-adapters";
 import type {
   AddressBookPort,
@@ -63,6 +65,7 @@ import type {
   PricingPort,
   ProfilePort,
   PushPort,
+  RecurringPort,
 } from "./ports";
 
 /** The page language: <html lang> in the browser, undefined on the server (the client then sends no Accept-Language of its own). */
@@ -88,6 +91,16 @@ export function ordersPort(
     apiOrders.set(key, port);
   }
   return port;
+}
+
+/** CMD-11: the recurring orders. Under `orders`; the api adapter holds nothing. */
+export function recurringPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): RecurringPort {
+  return usesApi("orders", flag)
+    ? createApiRecurring(createApiClient({ locale }))
+    : createMockRecurring();
 }
 
 /** MER8 (P09): the parcel labels. Under `orders`; the api adapter holds nothing. */

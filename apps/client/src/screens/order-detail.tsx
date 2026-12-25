@@ -23,6 +23,7 @@ import { DateTime } from "@/components/money";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { OrderAgain } from "@/components/order/order-again";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
+import { RepeatOrder } from "@/components/recurring/repeat-order";
 import { Link } from "@/i18n/navigation";
 import { profilePort } from "@/lib/data";
 import type { OrderDetail } from "@/lib/data/account-orders";
@@ -201,6 +202,7 @@ function Finished({ order, onChanged }: Props) {
       <Parcels order={order} onChanged={onChanged} proofFirst />
       <PriceCard order={order} merchant={false} />
       <OrderAgain order={order} inApp />
+      <RepeatOrder order={order} inApp />
       <SenderCashReceipt order={order} onRetry={onChanged} />
       <Button as={Link} href={INVOICES_PATH} variant="secondary" size="lg" fullWidth>
         {app("invoice")}

@@ -305,6 +305,9 @@ services:
       # LIVE1: the worker publishes the live events of the outbox to Redis.
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       DATABASE_URL: postgres://fastgo_worker:${FASTGO_WORKER_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
+      # CMD-11: the worker makes the recurring orders as the customers, with the app login and the api's AUTH_SECRET.
+      APP_DATABASE_URL: postgres://fastgo_app:${FASTGO_APP_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
+      AUTH_SECRET: ${AUTH_SECRET:?set it in the env file}
       # FE-13: web push. The three or none (a part of them stops the worker); the private key reaches this service only.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}

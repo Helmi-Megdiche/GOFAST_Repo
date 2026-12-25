@@ -25,6 +25,7 @@ export type OrderWorld = {
   app: NestFastifyApplication;
   workerDb: Db;
   appDb: Db;
+  redis: Redis;
   q: (text: string, values?: unknown[]) => Promise<{ rows: any[] }>; // eslint-disable-line @typescript-eslint/no-explicit-any
   account: (role: string) => Promise<Who>;
   /** Places an order over HTTP and answers it; `key` replays it. */
@@ -33,7 +34,8 @@ export type OrderWorld = {
   stop: () => Promise<void>;
 };
 
-export async function startOrderWorld(): Promise<OrderWorld> {
+/** `now`: the clock of the app (CMD-11 moves it); default: the real one. */
+export async function startOrderWorld(opts: { now?: () => Date } = {}): Promise<OrderWorld> {
   const testDb = await startTestDb();
   const r = await startRedis();
   const redis: Redis = createRedis(r.url);
@@ -46,7 +48,13 @@ export async function startOrderWorld(): Promise<OrderWorld> {
        ($2, 'Bravo', 'برافو', 'Bravo town', 'Ariana', ${square(10.1)}, true)`,
     [randomUUID(), randomUUID()],
   );
-  const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
+  const deps = {
+    db: appDb,
+    redis,
+    authSecret: "s".repeat(40),
+    totpKey: Buffer.alloc(32, 6),
+    now: opts.now,
+  };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
     auth,
@@ -153,6 +161,7 @@ export async function startOrderWorld(): Promise<OrderWorld> {
     app,
     appDb,
     workerDb,
+    redis,
     q,
     account,
     place,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { formatDate } from "@fastgo/i18n";
@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { CashDueBanner } from "@/components/cash-due-banner";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
+import { OfflineBand } from "@/components/offline-band";
 import { MoveProblem, StepHeading } from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
 import {
@@ -16,22 +17,7 @@ import {
   type StoredProblem,
 } from "@/lib/offline-queue";
 import { phonePlatform } from "@/lib/platform";
-
-/** Whether the phone says it is online (the `online` and `offline` events). */
-function useOnline(): boolean {
-  const [online, setOnline] = useState(() => navigator.onLine);
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
-  return online;
-}
+import { useOnline } from "@/lib/use-online";
 
 /**
  * AL15 (LIV-10): what waits to be sent, oldest first: an arrival, a pickup or failed pickup, a delivery proof or failed delivery
@@ -60,11 +46,7 @@ export function PendingScreen() {
   return (
     <div className="flex flex-1 flex-col">
       {items.length === 0 && online ? null : (
-        <div className="flex items-center gap-2 bg-warning-light px-4 py-3 text-warning">
-          <Icon name="nowifi" />
-          <span className="font-semibold">{online ? t("waitingTitle") : t("offlineTitle")}</span>
-          <span className="ms-auto text-xs">{t("canContinue")}</span>
-        </div>
+        <OfflineBand title={online ? t("waitingTitle") : t("offlineTitle")} />
       )}
       <CashDueBanner />
       <div className="flex flex-col gap-4 px-4 py-4">

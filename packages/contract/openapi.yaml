@@ -222,6 +222,16 @@ paths:
     $ref: paths/round-drivers.yaml
   /v1/rounds/{id}/driver:
     $ref: paths/round-driver.yaml
+  /v1/recurring-orders:
+    $ref: paths/recurring-orders.yaml
+  /v1/recurring-orders/{id}:
+    $ref: paths/recurring-order.yaml
+  /v1/recurring-orders/{id}/stop:
+    $ref: paths/recurring-order-stop.yaml
+  /v1/recurring-orders/{id}/days/{day}/order:
+    $ref: paths/recurring-order-day-order.yaml
+  /v1/recurring-orders/{id}/days/{day}/skip:
+    $ref: paths/recurring-order-day-skip.yaml
   /v1/recurring-rounds:
     $ref: paths/recurring-rounds.yaml
   /v1/recurring-rounds/due:
@@ -278,6 +288,10 @@ paths:
     $ref: paths/fleet-expenses.yaml
   /v1/fleet-expenses/{id}:
     $ref: paths/fleet-expense.yaml
+  /v1/supplier-purchases:
+    $ref: paths/supplier-purchases.yaml
+  /v1/supplier-purchases/{id}:
+    $ref: paths/supplier-purchase.yaml
   /v1/staff-files:
     $ref: paths/staff-files.yaml
   /v1/staff-files/{id}:

@@ -1094,6 +1094,31 @@ export const fleetExpenses = pgSchema("gestion").table("fleet_expenses", {
   removedBy: uuid("removed_by").references(() => accounts.id),
 });
 
+/** GES-10 (0180): the supplier purchases, and the fleet expenses each covers. Written and read through definers only. */
+export const supplierPurchases = pgSchema("gestion").table("supplier_purchases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplier: text("supplier").notNull(),
+  reference: text("reference"),
+  boughtOn: date("bought_on").notNull(),
+  amountMillimes: millimes("amount_millimes").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
+});
+
+export const supplierPurchaseExpenses = pgSchema("gestion").table("supplier_purchase_expenses", {
+  expenseId: uuid("expense_id")
+    .primaryKey()
+    .references(() => fleetExpenses.id),
+  purchaseId: uuid("purchase_id")
+    .notNull()
+    .references(() => supplierPurchases.id),
+});
+
 /** ESP-07 (0145): the one rating of a delivery. Written and read through definers only, never with this view. */
 export const deliveryRatings = core.table("delivery_ratings", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1210,3 +1235,49 @@ export const emailSends = core.table("email_sends", {
   kind: text("kind", { enum: ["code", "invitation", "notice", "receipt"] }).notNull(),
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
+
+/** CMD-11 (0181): a finished order repeated on chosen weekdays; no personal data, the content is read from the source order. */
+export const recurringOrders = core.table("recurring_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerAccountId: uuid("owner_account_id").references(() => accounts.id),
+  ownerCompanyId: uuid("owner_company_id").references(() => companies.id),
+  sourceOrderId: uuid("source_order_id")
+    .notNull()
+    .references(() => orders.id),
+  weekdays: smallint("weekdays").array().notNull(),
+  pickupStart: time("pickup_start").notNull(),
+  pickupEnd: time("pickup_end").notNull(),
+  paymentMode: text("payment_mode", { enum: ["cashPickup", "cashDelivery", "account"] }).notNull(),
+  freightPayerAccepted: boolean("freight_payer_accepted").notNull(),
+  agreedTotalMillimes: bigint("agreed_total_millimes", { mode: "number" }).notNull(),
+  agreedRetryFeeMillimes: bigint("agreed_retry_fee_millimes", { mode: "number" }),
+  agreedReturnFeeMillimes: bigint("agreed_return_fee_millimes", { mode: "number" }),
+  agreedTravelFeeMillimes: bigint("agreed_travel_fee_millimes", { mode: "number" }),
+  agreedBy: uuid("agreed_by")
+    .notNull()
+    .references(() => accounts.id),
+  agreedAt: timestamp("agreed_at", { withTimezone: true }).notNull(),
+  nextDay: date("next_day").notNull(),
+  nextStartAt: timestamp("next_start_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+});
+
+/** CMD-11 (0181): what became of one day of a recurring order, one row at most. */
+export const recurringOrderDays = core.table(
+  "recurring_order_days",
+  {
+    recurringOrderId: uuid("recurring_order_id")
+      .notNull()
+      .references(() => recurringOrders.id),
+    day: date("day").notNull(),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+    state: text("state", { enum: ["ordered", "waiting", "skipped", "missed"] }).notNull(),
+    reason: text("reason"),
+    orderId: uuid("order_id").references(() => orders.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.recurringOrderId, t.day] })],
+);

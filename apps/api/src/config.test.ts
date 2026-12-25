@@ -94,6 +94,11 @@ describe("loadConfig", () => {
       }),
     ).toThrow(/WHATSAPP_PROVIDER/);
   });
+  it("CMD-11: APP_DATABASE_URL is the worker's second login, unset by default", () => {
+    expect(loadConfig({}).appDatabaseUrl).toBeUndefined();
+    expect(loadConfig({ APP_DATABASE_URL: "" }).appDatabaseUrl).toBeUndefined();
+    expect(loadConfig({ APP_DATABASE_URL: "postgres://x" }).appDatabaseUrl).toBe("postgres://x");
+  });
   it("INV8 FIN-03: TTN_MODE is off by default, fake needs the send date and the tax id, and production refuses fake", () => {
     expect(loadConfig({}).ttn).toEqual({
       mode: "off",

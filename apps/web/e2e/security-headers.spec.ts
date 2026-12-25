@@ -148,6 +148,8 @@ test("GH-162: the order flow and the account pages log no CSP violation", async 
   for (const url of [
     "/fr/compte",
     "/fr/compte/commandes",
+    "/fr/compte/commandes/recurrentes",
+    "/fr/compte/commandes/recurrentes/nouvelle?commande=FG-5A1D-0008",
     "/fr/compte/adresses",
     "/fr/compte/profil",
   ]) {

@@ -237,6 +237,8 @@ async function fakeApi(
         created_at: "2026-01-05T08:00:00Z",
       });
     if (path === "/v1/me/merchant-dashboard") return ok(DASHBOARD);
+    // CMD-11: the home also asks whether a recurring order waits.
+    if (method === "GET" && path === "/v1/recurring-orders") return ok({ items: [] });
     if (path === "/v1/credit-balance") return ok(BALANCE);
     const found = state.orders.find((o) => path.startsWith(`/v1/orders/${o.id}`));
     if (found && path === `/v1/orders/${found.id}`) return ok({ ...found, events: [] });
