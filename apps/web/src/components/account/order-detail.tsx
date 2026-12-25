@@ -87,7 +87,7 @@ export function useOrderDetail(code: string) {
     if (!watched) return;
     return watchOrder({
       refresh: () => latest.current(),
-      // A pop-up asks about the order as it is shown: it is not pulled away.
+      // A pop-up asks about the order as it is shown: no read starts under it.
       blocked: () => document.querySelector("dialog[open]") !== null,
       doc: document,
     });

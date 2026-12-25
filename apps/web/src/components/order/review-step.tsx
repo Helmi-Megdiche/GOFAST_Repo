@@ -663,11 +663,11 @@ function Review({
       <hr className="border-line" />
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
-        {/* Smaller in the app: at its largest text size a 30 px total is wider than the phone. */}
+        {/* Smaller in the app: at the largest text size the total must fit the phone in any font. */}
         <span
           className={cn(
-            "ms-auto font-display leading-tight font-bold",
-            app ? "text-2xl" : "text-[30px]",
+            "ms-auto min-w-0 text-end font-display leading-tight font-bold",
+            app ? "text-xl wrap-anywhere" : "text-[30px]",
           )}
         >
           <Money millimes={shownQuote.totalMillimes} />

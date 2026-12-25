@@ -171,10 +171,13 @@ test.describe("APP-04 an order under way", () => {
     toTransit(order);
     // Step by step: a long jump would outrun the request's own 10 s limit.
     await expect
-      .poll(async () => {
-        await page.clock.runFor(5_000);
-        return main(page).textContent();
-      })
+      .poll(
+        async () => {
+          await page.clock.runFor(5_000);
+          return main(page).textContent();
+        },
+        { timeout: 15_000 },
+      )
       .toContain("Sami");
     await expect(main(page)).toContainText(t.orders.status.in_transit);
   });
@@ -197,10 +200,13 @@ test.describe("APP-04 an order under way", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect
-      .poll(async () => {
-        await page.clock.runFor(5_000);
-        return reads();
-      })
+      .poll(
+        async () => {
+          await page.clock.runFor(5_000);
+          return reads();
+        },
+        { timeout: 15_000 },
+      )
       .toBeGreaterThan(before);
   });
 

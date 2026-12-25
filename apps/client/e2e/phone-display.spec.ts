@@ -143,7 +143,16 @@ async function checkClock(page: Page, name: string) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
+/** Every phone maker has its own font: the check runs with a wide one, the same on every machine. */
+const WIDE_FONT =
+  ":root{" +
+  ["inter", "poppins", "arabic"]
+    .map((name) => `--font-${name}:"DejaVu Sans",Verdana,system-ui!important;`)
+    .join("") +
+  "}";
+
 async function checkTextSizes(page: Page, name: string) {
+  await page.addStyleTag({ content: WIDE_FONT });
   await page.setViewportSize({ width: WIDTH, height: 740 });
   for (const factor of FACTORS) {
     await textSize(page, factor);

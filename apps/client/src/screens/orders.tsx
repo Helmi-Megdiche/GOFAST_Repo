@@ -69,8 +69,10 @@ export function OrdersScreen() {
           UNDER_CLOCK,
         )}
       >
-        <div className="flex min-h-12 items-center justify-between gap-3">
-          <Heading className="text-xl font-semibold">{words("account.nav.orders")}</Heading>
+        <div className="flex min-h-12 items-center justify-between gap-1">
+          <Heading className="min-w-0 text-xl font-semibold wrap-anywhere">
+            {words("account.nav.orders")}
+          </Heading>
           <button
             type="button"
             aria-label={open ? words("claims.detail.close") : t("searchSubmit")}
