@@ -713,6 +713,8 @@ for (const locale of LOCALES) {
     for (const [name, path] of [
       ["c02", "compte/commandes"],
       ["c02-filtered", "compte/commandes?statut=livrees"],
+      ["c02-recurring", "compte/commandes/recurrentes"],
+      ["c02-recurring-new", "compte/commandes/recurrentes/nouvelle?commande=FG-5A1D-0008"],
       ["c03-weights", "compte/commandes/FG-5A1W-0013"],
       ["c03-failures", "compte/commandes/FG-5A1Z-0012"],
       ["c03-free-cancel", "compte/commandes/FG-5A1C-0002"],

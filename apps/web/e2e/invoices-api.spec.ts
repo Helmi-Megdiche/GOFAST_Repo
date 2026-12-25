@@ -151,6 +151,8 @@ async function fakeApi(
           },
         },
       };
+    // CMD-11: the home also asks whether a recurring order waits.
+    if (path === "/v1/recurring-orders") return ok({ items: [] });
     if (path === "/v1/me/balance") {
       const due = invoices.reduce((sum, i) => sum + i.due_millimes, 0);
       return ok({ amount_due_millimes: due, return_balance_millimes: 0 });

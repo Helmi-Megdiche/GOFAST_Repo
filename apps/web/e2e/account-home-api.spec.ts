@@ -131,6 +131,8 @@ async function fakeApi(
       reply = replies.open?.() ?? list([order()]);
     else if (key === "GET /v1/orders" && asked.includes("delivered"))
       reply = replies.done?.() ?? list([DONE]);
+    // CMD-11: the home also asks whether a recurring order waits.
+    else if (key === "GET /v1/recurring-orders") reply = { status: 200, body: { items: [] } };
     if (!reply) {
       state.unexpected.push(`${key}${url.search}`);
       return route.fulfill({ status: 501 });
@@ -198,7 +200,7 @@ test("ESP-03 C01: a failed balance read shows the error, never an empty amount, 
   await expect(toSettle(page)).toContainText("24,000 TND");
 });
 
-test("ESP-03 C01: with no open order a cold load sends me twice (guard, screen), the balance and two lists", async ({
+test("ESP-03 C01: with no open order a cold load sends me twice (guard, screen), the balance and two lists (and the recurring orders, CMD-11)", async ({
   page,
 }) => {
   const api = await fakeApi(page, {
@@ -212,6 +214,7 @@ test("ESP-03 C01: with no open order a cold load sends me twice (guard, screen),
     "GET /v1/me/balance",
     "GET /v1/orders",
     "GET /v1/orders",
+    "GET /v1/recurring-orders",
   ]);
 });
 

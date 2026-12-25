@@ -36,6 +36,7 @@ import {
   toService,
   ZONES,
 } from "./order-api";
+import { finishedOrder, recurringOf } from "./recurring-fakes";
 import { accountApi, INVOICE, openSignedIn, ticket } from "./account-api";
 
 const t = (code: Locale) => text(code);
@@ -104,11 +105,41 @@ const ORDER_SCREENS = (
   },
 }));
 
+/** CMD-11: the recurring orders, the form of one and a day that waits with its price. */
+const RECURRING_SCREENS = [
+  {
+    name: "recurring-list",
+    async open(page: Page, { code }: LocaleCase) {
+      await finishedOrder(page, code, [recurringOf()]);
+      await openAt(page, "/compte/commandes/recurrentes", code);
+      await main(page)
+        .getByRole("button", { name: text(code).recurring.waiting.see, exact: true })
+        .click();
+      await expect(main(page).getByTestId("day-total")).toBeVisible();
+    },
+  },
+  {
+    name: "recurring-new",
+    async open(page: Page, { code }: LocaleCase) {
+      const { order } = await finishedOrder(page, code);
+      await openAt(
+        page,
+        `/compte/commandes/recurrentes/nouvelle?commande=${order.tracking_number}`,
+        code,
+      );
+      await main(page).locator("#recurring-day-1").check();
+      await main(page).locator('input[name="recurring-window"]').nth(2).check();
+      await expect(main(page).getByTestId("day-total")).toBeVisible();
+    },
+  },
+];
+
 /** Every screen of the app on the faked API, each opened from nothing: screens.spec.ts checks them, shots.spec.ts pictures them. */
 export const SCREENS: {
   name: string;
   open: (page: Page, locale: LocaleCase) => Promise<void>;
 }[] = [
+  ...RECURRING_SCREENS,
   {
     name: "splash",
     async open(page, { code }) {
