@@ -381,6 +381,29 @@ describe("LIV-10 #612 closed and reopened without network", () => {
     expect(p.offline.state.stored).toBeNull();
   });
 
+  it("LIV-10 #612 a slow wipe after a 401 does not take the copy of the next sign-in", async () => {
+    let ended = false;
+    const p = await reopened((route) =>
+      route.startsWith("POST") ? created("tok-2") : ended ? { status: 401 } : lost(),
+    );
+    ended = true;
+    const gate = deferred<void>();
+    const clear = p.kept.vault.clear;
+    const clearing = vi.fn(async () => {
+      await gate.promise;
+      return clear();
+    });
+    p.kept.vault.clear = clearing;
+    const restoring = p.auth.restore();
+    await vi.waitFor(() => expect(clearing).toHaveBeenCalled());
+    const signing = p.auth.signIn(PIN);
+    await vi.waitFor(() => expect(p.tokens.current()).toBe("tok-2"));
+    gate.resolve();
+    await Promise.all([restoring, signing]);
+    const next = phone(() => lost(), p.kept, p.offline);
+    expect(await next.auth.restore()).toEqual(session);
+  });
+
   it("LIV-10 #612 a sign-out empties the copy", async () => {
     const p = await reopened((route) =>
       route.startsWith("DELETE") ? { status: 204 } : { status: 200, data: me },
