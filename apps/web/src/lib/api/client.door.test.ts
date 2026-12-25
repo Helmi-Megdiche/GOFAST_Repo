@@ -22,7 +22,7 @@ const OUT = [
   /(?<![.\w"'`-])fetch\b(?!\s*\??\s*:|["'`-])/,
   // The first choice of a ternary.
   /(?<=\?\s*)fetch\b(?=\s*:)/,
-  /\b(window|globalThis|self)\s*(\.\s*fetch\b|\[)/,
+  /\b(window|globalThis|self)(\s+as\s+\w+\s*\))?\s*[?!]?\s*(\.\s*fetch\b|\[)/,
   /["']openapi-fetch["']|\bcreateNativeFetch\b|\bCapacitorHttp\b/,
   /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew\s+(\w+\.)?(WebSocket|EventSource)\b/,
   /=\s*(window|globalThis|self)\b(?!\s*\.)/,
@@ -35,10 +35,10 @@ function files(folder: string): string[] {
     .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
 }
-/** Without the comments. */
+/** Without the comments (`image/*` opens none). */
 const code = (file: string) =>
   readFileSync(path.join(ROOT, file), "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(?<!\w)\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|\s)\/\/.*$/gm, "");
 
 describe("GH-143: one door to the API", () => {
@@ -65,6 +65,9 @@ describe("GH-143: one door to the API", () => {
     "(fetch) => 1",
     "const { fetch: f } = window;",
     "new window.WebSocket(url)",
+    "window?.fetch(url)",
+    "window!.fetch(url)",
+    "(window as any).fetch(url)",
   ])("sees %s", (line) => {
     expect(caught(line)).toBe(true);
   });

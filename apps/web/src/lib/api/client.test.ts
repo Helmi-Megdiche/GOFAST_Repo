@@ -306,13 +306,16 @@ describe("GH-143: an answer after the person who asked has left", () => {
   it("the sign-out leaves while the body is read", async () => {
     freshStorage();
     setSession(person("a"));
-    const body = new ReadableStream({
-      pull(controller) {
-        clearSessionCopy();
-        controller.enqueue(new TextEncoder().encode("{}"));
-        controller.close();
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          clearSessionCopy();
+          controller.enqueue(new TextEncoder().encode("{}"));
+          controller.close();
+        },
       },
-    });
+      { highWaterMark: 0 },
+    ); // No `pull` before the body is read.
     const client = createApiClient({
       baseUrl: "http://web.test",
       fetch: async () => new Response(body),
@@ -422,13 +425,16 @@ describe("GH-575: an answer older than a sign-in", () => {
 
   it("a sign-in while the body is read", async () => {
     freshStorage();
-    const body = new ReadableStream({
-      pull(controller) {
-        adoptSession(person("a"));
-        controller.enqueue(new TextEncoder().encode("{}"));
-        controller.close();
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          adoptSession(person("a"));
+          controller.enqueue(new TextEncoder().encode("{}"));
+          controller.close();
+        },
       },
-    });
+      { highWaterMark: 0 },
+    ); // No `pull` before the body is read.
     const client = createApiClient({
       baseUrl: "http://web.test",
       fetch: async () => new Response(body),
