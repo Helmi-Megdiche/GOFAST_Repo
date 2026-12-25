@@ -45,7 +45,7 @@ import {
   submitOrder,
 } from "@/lib/order/submit";
 import { StepBusy } from "./busy";
-import { PriceLines } from "./price-aside";
+import { PriceLines, TotalAmount } from "./price-aside";
 import { PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
 import { StepActions, useAppChrome } from "./step-chrome";
@@ -663,15 +663,7 @@ function Review({
       <hr className="border-line" />
       <div className={cn("flex items-center justify-between gap-3", app && "flex-wrap")}>
         <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
-        {/* Smaller in the app: at the largest text size the total must fit the phone in any font. */}
-        <span
-          className={cn(
-            "font-display leading-tight font-bold",
-            app ? "ms-auto min-w-0 text-end text-xl wrap-anywhere" : "text-[30px]",
-          )}
-        >
-          <Money millimes={shownQuote.totalMillimes} breakable={app !== null} />
-        </span>
+        <TotalAmount millimes={shownQuote.totalMillimes} app={app !== null} />
       </div>
     </>
   ) : null;

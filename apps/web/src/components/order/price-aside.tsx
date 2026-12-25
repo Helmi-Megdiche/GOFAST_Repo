@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Card, KeyValue } from "@fastgo/ui";
+import { Card, cn, KeyValue } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { EXAMPLE_PRICE_ROWS } from "@/lib/data/fixtures/pricing";
 import { type LineAmount, type PriceLine } from "@fastgo/domain";
@@ -89,6 +89,20 @@ export function PriceProvisional({ zone }: { zone: string }) {
       ) : null}
       <p className="text-2xs text-muted">{t(api ? "provisionalNoteApi" : "provisionalNote")}</p>
     </Card>
+  );
+}
+
+/** The total at the end of the price lines. Smaller in the app: at the phone's largest text size it must fit in any font. */
+export function TotalAmount({ millimes, app }: { millimes: number; app: boolean }) {
+  return (
+    <span
+      className={cn(
+        "font-display leading-tight font-bold",
+        app ? "ms-auto min-w-0 text-end text-xl wrap-anywhere" : "text-[30px]",
+      )}
+    >
+      <Money millimes={millimes} breakable={app} />
+    </span>
   );
 }
 

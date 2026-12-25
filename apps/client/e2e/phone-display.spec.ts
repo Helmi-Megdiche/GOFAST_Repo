@@ -24,6 +24,7 @@ const STEPS = [
   "order-review",
   "order-review-errors",
 ];
+const RECURRING = ["recurring-list", "recurring-new"];
 const MUST_SCROLL = ["home", "home-orders", ...STEPS];
 
 test.skip(({ viewport }) => viewport?.width !== 360, "360 px only");
@@ -169,7 +170,9 @@ for (const screen of SCREENS) {
 }
 
 for (const locale of LOCALES.filter(({ code }) => code !== "fr"))
-  for (const screen of SCREENS.filter(({ name }) => [...TABS, ...STEPS].includes(name)))
+  for (const screen of SCREENS.filter(({ name }) =>
+    [...TABS, ...STEPS, ...RECURRING].includes(name),
+  ))
     test(`APP-01 ${screen.name} with large text in ${locale.code}`, async ({ page }) => {
       await open(page, screen, locale);
       await checkTextSizes(page, screen.name);
