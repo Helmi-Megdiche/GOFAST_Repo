@@ -2549,7 +2549,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.access.closedText` | عند إعادة فتح الدخول، يجب تسجيل الهاتف من جديد وإسناد مركبة من جديد. | Si vous rouvrez l'accès, il faudra enregistrer le téléphone à nouveau et redonner un véhicule. | [ ] |
 | `backoffice.drivers.detail.access.closing` | جارٍ الإغلاق… | Fermeture… | [ ] |
 | `backoffice.drivers.detail.access.confirm` | نعم، أغلق الدخول | Oui, fermer l'accès | [ ] |
-| `backoffice.drivers.detail.access.confirmText` | يُزال هاتف السائق ويُسجَّل خروجه فورًا. لن تصله عروض جديدة وتصبح المركبة متاحة. يبقى السجل. يمكنك إعادة فتح الدخول لاحقًا. | Son téléphone est retiré et il est déconnecté tout de suite. Il ne reçoit plus de proposition et son véhicule redevient libre. L'historique reste. Vous pourrez rouvrir l'accès plus tard. | [ ] |
+| `backoffice.drivers.detail.access.confirmText` | يُزال هاتف السائق ويُسجَّل خروجه فورًا. لن تصله عروض جديدة وتصبح المركبة متاحة. تبقى المعدات باسمه ويبقى السجل. يمكنك إعادة فتح الدخول لاحقًا. | Son téléphone est retiré et il est déconnecté tout de suite. Il ne reçoit plus de proposition et son véhicule redevient libre. L'équipement reste à son nom, l'historique aussi. Vous pourrez rouvrir l'accès plus tard. | [ ] |
 | `backoffice.drivers.detail.access.confirmTitle` | إغلاق دخول هذا السائق؟ | Fermer l'accès de ce livreur ? | [ ] |
 | `backoffice.drivers.detail.access.done` | أُغلق الدخول. | Accès fermé. | [ ] |
 | `backoffice.drivers.detail.access.errors.busy` | الخادم مشغول: لم يتغير شيء. أعد المحاولة. | Le serveur est occupé : rien n'a changé. Réessayez. | [ ] |
@@ -2563,8 +2563,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.access.links.parcels` | فتح الطرود | Ouvrir les colis | [ ] |
 | `backoffice.drivers.detail.access.openText` | عندما يتوقف سائق عن العمل معنا، أغلق دخوله. | Quand un livreur ne travaille plus avec nous, fermez son accès. | [ ] |
 | `backoffice.drivers.detail.access.refused.openCashSession` | الصندوق لم تتم تسويته. | La caisse n'est pas soldée. | [ ] |
-| `backoffice.drivers.detail.access.refused.openMission` | ما زالت هناك مهمة أو عرض مفتوح: أنهِه أو استرجعه. | Une mission ou une proposition est encore ouverte : terminez-la ou reprenez-la. | [ ] |
-| `backoffice.drivers.detail.access.refused.parcelsHeld` | ما زالت هناك طرود لدى السائق: سجّلها في المستودع. | Des colis sont encore chez le livreur : enregistrez-les au dépôt. | [ ] |
+| `backoffice.drivers.detail.access.refused.openMission` | ما زالت هناك مهمة أو عرض مفتوح: يجب أن تنتهي أولًا. يمكن سحب العرض. | Une mission ou une proposition est encore ouverte : elle doit d'abord se terminer. Une proposition peut être retirée. | [ ] |
+| `backoffice.drivers.detail.access.refused.parcelsHeld` | ما زالت هناك طرود لدى السائق: سجّلها في المستودع أو سجّل إرجاعها إلى المرسل. | Des colis sont encore chez le livreur : enregistrez-les au dépôt, ou leur remise à l'expéditeur. | [ ] |
 | `backoffice.drivers.detail.access.reopen` | إعادة فتح الدخول | Rouvrir l'accès | [ ] |
 | `backoffice.drivers.detail.access.reopened` | أُعيد فتح الدخول. | Accès rouvert. | [ ] |
 | `backoffice.drivers.detail.access.reopening` | جارٍ إعادة الفتح… | Réouverture… | [ ] |

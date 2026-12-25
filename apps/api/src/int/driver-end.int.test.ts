@@ -204,28 +204,81 @@ describe("ZB3 BO-11 DR19: closing a driver's access", () => {
     ok(await close(d.id));
   });
 
-  it("BO-11: refused while the driver holds parcels: picked up or not delivered, until the depot or another driver has them", async () => {
-    for (const parcelStatus of ["taken", "in_transit", "delivery_failed"]) {
+  /** An order whose pickup `picker` finished; `carrier` finished a delivery of it later. */
+  const carried = async (picker: string, carrier: string | null, parcelStatus: string) => {
+    const m = await h.delivery(picker, { missionStatus: "accepted", parcelStatus });
+    const finish = "status = 'finished', finished_at = now()";
+    await h.q(
+      `update core.missions set kind = 'pickup', ${finish}, accepted_at = now() - interval '2 hours' where id = $1`,
+      [m.mission],
+    );
+    if (carrier) await deliveredBy(m.order, carrier, "1 hour");
+    return m;
+  };
+  const deliveredBy = async (order: string, driver: string, ago: string) =>
+    (
+      await h.one(
+        `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at, finished_at)
+         values ($1, $2, 'delivery', 'finished', now() - $3::interval, now() - $3::interval, now()) returning id`,
+        [order, driver, ago],
+      )
+    ).id as string;
+  const failed = async (order: string, parcel: string, mission: string, driver: string) =>
+    h.q(
+      `insert into core.mission_failures (order_id, mission_id, parcel_id, driver_id, client_event_id, reason_code, photo_id, occurred_at, received_at)
+       values ($1, $2, $3, $4, gen_random_uuid(), 'recipientAbsent', $5, now(), now())`,
+      [order, mission, parcel, driver, await h.photo(driver, mission)],
+    );
+  const HELD = [409, "STATE_CONFLICT", "driver:parcelsHeld"];
+
+  it("BO-11: parcels picked up hold back who picked them up, until the depot or the road of another driver", async () => {
+    for (const next of ["at_depot", "in_transit"]) {
+      const [a, b] = [await h.driver(), await h.driver()];
+      const m = await carried(a.id, b.id, "taken");
+      expect(reasons(await close(a.id)), next).toEqual(HELD);
+      await h.q("update core.parcels set status = $2 where order_id = $1", [m.order, next]);
+      ok(await close(a.id));
+      if (next === "in_transit") expect(reasons(await close(b.id))).toEqual(HELD);
+      else ok(await close(b.id));
+    }
+  });
+
+  it("BO-11: a failed parcel holds back the driver who failed it, not the next driver of the order", async () => {
+    const [a, b] = [await h.driver(), await h.driver()];
+    const m = await carried(a.id, null, "delivery_failed");
+    const [p1, p2] = m.parcels;
+    const first = await deliveredBy(m.order, a.id, "1 hour");
+    for (const p of [p1!, p2!]) await failed(m.order, p, first, a.id);
+    // the first parcel went back to the depot and the second driver handed it over; the other one never left the first driver
+    await h.q("update core.parcels set status = 'handed_over' where id = $1", [p1]);
+    await deliveredBy(m.order, b.id, "10 minutes");
+    expect(reasons(await close(a.id))).toEqual(HELD);
+    ok(await close(b.id));
+    await h.q("update core.parcels set status = 'at_depot' where id = $1", [p2]);
+    ok(await close(a.id));
+  });
+
+  it("BO-11 BO-06: a return decided while the driver still has the parcel holds them back; one from the depot does not", async () => {
+    for (const depot of [false, true]) {
       const d = await h.driver();
-      const m = await h.delivery(d.id, { missionStatus: "accepted", parcelStatus });
-      await h.q("update core.missions set status = 'finished', finished_at = now() where id = $1", [
-        m.mission,
-      ]);
-      expect(reasons(await close(d.id)), parcelStatus).toEqual([
-        409,
-        "STATE_CONFLICT",
-        "driver:parcelsHeld",
-      ]);
-      if (parcelStatus === "taken") {
-        // another driver accepted the delivery: the parcels are theirs
-        const next = await h.driver();
-        await h.q(
-          `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at) values ($1, $2, 'delivery', 'accepted', now() + interval '1 second', now() + interval '1 second')`,
-          [m.order, next.id],
+      const m = await carried(d.id, null, "delivery_failed");
+      await h.q("update core.missions set kind = 'delivery' where id = $1", [m.mission]);
+      for (const p of m.parcels) await failed(m.order, p, m.mission, d.id);
+      const ops = await h.staff("operations");
+      for (const p of m.parcels) {
+        if (depot)
+          ok(await call("POST", `/v1/parcels/${p}/retry`, { from: "delivery_failed" }, ops));
+        ok(
+          await call(
+            "POST",
+            `/v1/parcels/${p}/return`,
+            { from: depot ? "at_depot" : "delivery_failed", reason: "Retour test" },
+            ops,
+          ),
         );
-      } else
-        await h.q("update core.parcels set status = 'at_depot' where order_id = $1", [m.order]);
-      ok(await close(d.id));
+      }
+      if (depot) ok(await close(d.id));
+      else expect(reasons(await close(d.id))).toEqual(HELD);
     }
   });
 
@@ -263,10 +316,7 @@ describe("ZB3 BO-11 DR19: closing a driver's access", () => {
   it("BO-11: every reason is said at once", async () => {
     const d = await h.driver();
     await h.delivery(d.id, { missionStatus: "accepted", parcelStatus: "at_depot" });
-    const held = await h.delivery(d.id, { missionStatus: "accepted" });
-    await h.q("update core.missions set status = 'finished', finished_at = now() where id = $1", [
-      held.mission,
-    ]);
+    await carried(d.id, null, "taken");
     await session(d.id, "open");
     expect(reasons(await close(d.id))).toEqual([
       409,
@@ -322,8 +372,8 @@ describe("ZB3 BO-11 DR19: closing a driver's access", () => {
     expect(reasons(await call("PATCH", `/v1/drivers/${id}`, { name: "Autre Nom" }))).toEqual(
       closed,
     );
-    expect((await call("POST", `/v1/drivers/${id}/phone-registration`, { phone })).statusCode).toBe(
-      404,
+    expect(reasons(await call("POST", `/v1/drivers/${id}/phone-registration`, { phone }))).toEqual(
+      closed,
     );
     for (const unknown of [randomUUID(), log.id]) {
       expect((await close(unknown)).statusCode).toBe(404);

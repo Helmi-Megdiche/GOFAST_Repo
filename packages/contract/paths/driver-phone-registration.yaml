@@ -7,7 +7,7 @@ post:
     with the code sent to `phone` (`sendDriverRegistrationCode`, `registerDriverPhone`). No SMS leaves now. `phone` becomes the number of
     the driver when it differs (a new SIM card, a typing mistake). Calling again starts the 72 hours again and replaces the previous registration. Written in the audit log. Refusals, with nothing written: 404 for an
     unknown driver; 409 STATE_CONFLICT with the field `phone` and the reason `activePhone` while the driver has an enrolled phone: remove it
-    first (`DELETE /v1/devices/{id}`, DR20); 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone
+    first (`DELETE /v1/devices/{id}`, DR20), or the field `driver` and the reason `accessClosed` when the driver's access is closed; 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone
     (R101); 429, see `createDriver`.
   tags: [driver]
   x-roles: [logistics, admin]

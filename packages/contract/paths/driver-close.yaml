@@ -5,10 +5,10 @@ post:
     Addition to the cahier (BO-11; it says nothing of the end of a driver). DR19: Logistique and Admin only. In one step: the phone is removed and its
     sessions end (as `deleteDevice`), an open phone registration is cancelled, the driver goes off duty and gets no offer any more, and their vehicle is free
     for another driver. The name, the number, the deliveries, the cash and the ratings are kept and still read; `listDrivers` shows the driver with
-    `closed=true` only. This is not the closing of an account (R105): nothing is erased (PROVISIONAL). `reopenDriverAccess` undoes it. Replay by state: an access already closed answers 200.
+    `closed=true` only. This is not the closing of an account (R105): nothing is erased (PROVISIONAL). `reopenDriverAccess` undoes it. Equipment given to the driver stays on their record. Replay by state: an access already closed answers 200.
     Written in the audit log. Refused, with nothing written, by 409 STATE_CONFLICT on the field `driver`, one entry for each reason that applies:
-    `openMission` (an offer or a mission not finished), `parcelsHeld` (parcels the driver picked up that are neither handed over nor back at the depot,
-    PROVISIONAL) and `openCashSession` (cash not handed over, a count the driver has not confirmed, R702, or a gap not decided, R704). A right count
+    `openMission` (an offer or a mission not finished), `parcelsHeld` (parcels the driver still carries: picked up, on the road, not delivered, or
+    going back to the sender without the depot; PROVISIONAL) and `openCashSession` (cash not handed over, a count the driver has not confirmed, R702, or a gap not decided, R704). A right count
     that the driver leaves without an answer holds it back for the delay of the setting `cash_answer_hours` only (PROVISIONAL). Unknown driver: 404.
   tags: [driver]
   x-roles: [logistics, admin]

@@ -43,20 +43,32 @@ revoke create on schema gestion from fastgo_cash_writer;
 -- ---- the work, and the reads that hid a closed driver's name (fastgo_order_writer) -----------------------------------------------------------
 grant create on schema core to fastgo_order_writer, fastgo_driver_writer;
 select set_config('role', 'fastgo_order_writer', true);
--- What holds a driver back: `openMission`, an offer or a mission not finished; `parcelsHeld`, parcels out of the depot that they were the last to
--- carry (a mission taken back does not count). Internal: core.close_driver calls it.
+-- What holds a driver back: `openMission`, an offer or a mission not finished; `parcelsHeld`, parcels they still carry. The carrier is found for each
+-- parcel, not for the order (two drivers can hold parcels of one order): `taken`, who picked it up; `in_transit`, who delivers it; `delivery_failed`,
+-- who failed it last; `returning`, the same when it left for the sender without the depot. Internal: core.close_driver calls it.
 create function core.driver_work_open(p_driver uuid) returns text[]
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select array_remove(array[
     case when exists (select 1 from core.missions m
                        where m.driver_id = p_driver and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null)
          then 'openMission' end,
-    case when exists (select 1 from core.missions mine
-                        join core.parcels p on p.order_id = mine.order_id and p.status in ('taken', 'in_transit', 'delivery_failed')
-                       where mine.driver_id = p_driver and mine.status = 'finished' and mine.end_reason is null
-                         and mine.id = (select m.id from core.missions m
-                                         where m.order_id = mine.order_id and m.status in ('accepted', 'arrived', 'finished') and m.end_reason is null
-                                         order by coalesce(m.accepted_at, m.offered_at) desc, m.id desc limit 1))
+    case when exists (
+           select 1 from core.parcels p
+            where p.order_id in (select m.order_id from core.missions m where m.driver_id = p_driver)
+              and p_driver = case
+                    when p.status in ('taken', 'in_transit') then
+                      (select m.driver_id from core.missions m
+                        where m.order_id = p.order_id and m.kind = case p.status when 'taken' then 'pickup' else 'delivery' end
+                          and m.status in ('accepted', 'arrived', 'finished') and m.end_reason is null
+                        order by m.accepted_at desc nulls last, m.id desc limit 1)
+                    when p.status = 'delivery_failed'
+                      or (p.status = 'returning'
+                          and (select e.from_status from core.status_events e
+                                where e.subject_type = 'parcel' and e.subject_id = p.id and e.to_status = 'returning'
+                                order by e.seq desc limit 1) = 'delivery_failed') then
+                      (select m.driver_id from core.mission_failures f join core.missions m on m.id = f.mission_id
+                        where f.parcel_id = p.id order by f.occurred_at desc, f.id desc limit 1)
+                  end)
          then 'parcelsHeld' end], null)
 $$;
 revoke execute on function core.driver_work_open(uuid) from public;
@@ -319,6 +331,40 @@ begin
     values (core.app_user_id(), v_role, 'driver.name.changed', 'account', p_driver::text, '{}'::jsonb);
 end $$;
 
+-- The body of 0106: a closed access says so (`accessClosed`) instead of an unknown driver.
+create or replace function core.open_driver_registration(p_driver uuid, p_phone text, p_at timestamptz, p_until timestamptz) returns void
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_role text := core.driver_staff_actor(array['logistics', 'admin']);
+  v_phone text;
+begin
+  if p_driver is null or p_phone is null or p_at is null or p_until is null then
+    raise exception 'driver, phone and times are required' using errcode = 'null_value_not_allowed';
+  end if;
+  perform 1 from core.driver_phone_registrations r where r.driver_id = p_driver for update;
+  select a.phone_e164 into v_phone from core.accounts a
+   where a.id = p_driver and a.role = 'driver' and (a.status = 'active' or a.phone_e164 is not null) for update;
+  if not found then raise exception 'driver not found' using errcode = 'no_data_found'; end if;
+  perform core.driver_access_check(p_driver);
+  if exists (select 1 from core.driver_devices d where d.driver_id = p_driver and d.removed_at is null) then
+    raise exception 'the driver has an enrolled phone' using errcode = '55000', hint = 'activePhone';
+  end if;
+  -- RV-23: an account with no phone yet takes the new one.
+  if v_phone is distinct from p_phone then
+    if exists (select 1 from core.accounts a where a.phone_e164 = p_phone) then
+      raise exception 'phone taken' using errcode = 'unique_violation';
+    end if;
+    update core.accounts set phone_e164 = p_phone, updated_at = p_at where id = p_driver;
+  end if;
+  insert into core.driver_phone_registrations (driver_id, opened_by, opened_at, expires_at)
+    values (p_driver, core.app_user_id(), p_at, p_until)
+    on conflict (driver_id) do update
+      set opened_by = excluded.opened_by, opened_at = excluded.opened_at, expires_at = excluded.expires_at, failed_attempts = 0;
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (core.app_user_id(), v_role, 'driver.phone.registrationOpened', 'account', p_driver::text,
+            jsonb_build_object('driver_id', p_driver, 'phone_changed', v_phone is distinct from p_phone));
+end $$;
+
 -- DR19, LIV-01: ends an open registration. One already past its end goes too, without a line in the log.
 create function core.cancel_driver_registration(p_driver uuid, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -344,6 +390,38 @@ grant execute on function core.driver_list_rows(uuid, text, uuid, integer, times
   core.cancel_driver_registration(uuid, timestamptz) to fastgo_app;
 
 select set_config('role', 'fastgo_order_writer', true);
+-- The body of 0154: an access closed while this waited for the lock writes no day.
+create or replace function core.set_unavailable_days(p_days date[], p_at timestamptz, p_window integer) returns void
+  language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+declare
+  v_driver uuid := core.own_driver();
+  v_today date := (p_at at time zone 'Africa/Tunis')::date;
+  v_added date[];
+  v_removed integer;
+  x record;
+begin
+  if p_days is null or p_at is null or p_window is null then
+    raise exception 'every argument is required' using errcode = 'null_value_not_allowed';
+  end if;
+  for x in select t.day, (t.i - 1)::integer as n from unnest(p_days) with ordinality as t (day, i) order by t.i loop
+    if x.day is null or x.day < v_today or x.day >= v_today + p_window then
+      raise exception 'day out of the planning' using errcode = 'DR422', hint = 'days.' || x.n || ':outOfRange';
+    end if;
+  end loop;
+  -- two writes of one driver run one after the other
+  perform 1 from core.accounts a where a.id = v_driver for no key update;
+  v_driver := core.own_driver();
+  delete from core.driver_unavailable_days u where u.driver_id = v_driver and u.day >= v_today and u.day <> all (p_days);
+  get diagnostics v_removed = row_count;
+  with added as (
+    insert into core.driver_unavailable_days (driver_id, day, created_at)
+    select v_driver, d, p_at from unnest(p_days) d on conflict do nothing returning day)
+  select coalesce(array_agg(a.day order by a.day), '{}') into v_added from added a;
+  if v_removed > 0 or cardinality(v_added) > 0 then
+    perform gestion.driver_unavailable_alert(v_driver, v_added, p_days, p_at);
+  end if;
+end $$;
+
 -- The body of 0154, with the check of the access.
 create or replace function core.set_driver_shifts(p_driver uuid, p_shifts jsonb, p_at timestamptz)
  returns void

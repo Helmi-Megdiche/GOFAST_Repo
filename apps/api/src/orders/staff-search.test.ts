@@ -135,5 +135,13 @@ describe("BO-03 R105 GH-221: eventActorOf (who made a change, as staff see it)",
     expect(
       eventActorOf({ hasActor: true, role: "individual", name: "Sami Test", status: "closed" }),
     ).toEqual({ kind: "customer", name: null });
+    expect(
+      eventActorOf({ hasActor: true, role: "agent", name: "Mehdi Test", status: "closed" }),
+    ).toEqual({ kind: "staff", name: null });
+  });
+  it("ZB3 BO-11: a driver whose access is closed keeps their name on the work they did", () => {
+    expect(
+      eventActorOf({ hasActor: true, role: "driver", name: "Driver Test", status: "closed" }),
+    ).toEqual({ kind: "driver", name: "Driver Test" });
   });
 });

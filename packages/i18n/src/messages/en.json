@@ -3597,7 +3597,7 @@
           "openText": "When a driver no longer works with us, close their access.",
           "close": "Close access",
           "confirmTitle": "Close this driver's access?",
-          "confirmText": "The phone is removed and the driver is signed out at once. No more offers, and the vehicle becomes free. The history stays. You can reopen the access later.",
+          "confirmText": "The phone is removed and the driver is signed out at once. No more offers, and the vehicle becomes free. The equipment stays in their name, and the history stays. You can reopen the access later.",
           "cancel": "Cancel",
           "confirm": "Yes, close access",
           "closing": "Closing…",
@@ -3607,8 +3607,8 @@
           "reopening": "Reopening…",
           "reopened": "Access reopened.",
           "refused": {
-            "openMission": "A mission or an offer is still open: finish it or take it back.",
-            "parcelsHeld": "The driver still has parcels: record them at the depot.",
+            "openMission": "A mission or an offer is still open: it has to end first. An offer can be withdrawn.",
+            "parcelsHeld": "The driver still has parcels: record them at the depot, or handed back to the sender.",
             "openCashSession": "The cash is not settled."
           },
           "links": {

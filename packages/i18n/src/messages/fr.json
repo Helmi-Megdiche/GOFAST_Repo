@@ -3597,7 +3597,7 @@
           "openText": "Quand un livreur ne travaille plus avec nous, fermez son accès.",
           "close": "Fermer l'accès",
           "confirmTitle": "Fermer l'accès de ce livreur ?",
-          "confirmText": "Son téléphone est retiré et il est déconnecté tout de suite. Il ne reçoit plus de proposition et son véhicule redevient libre. L'historique reste. Vous pourrez rouvrir l'accès plus tard.",
+          "confirmText": "Son téléphone est retiré et il est déconnecté tout de suite. Il ne reçoit plus de proposition et son véhicule redevient libre. L'équipement reste à son nom, l'historique aussi. Vous pourrez rouvrir l'accès plus tard.",
           "cancel": "Annuler",
           "confirm": "Oui, fermer l'accès",
           "closing": "Fermeture…",
@@ -3607,8 +3607,8 @@
           "reopening": "Réouverture…",
           "reopened": "Accès rouvert.",
           "refused": {
-            "openMission": "Une mission ou une proposition est encore ouverte : terminez-la ou reprenez-la.",
-            "parcelsHeld": "Des colis sont encore chez le livreur : enregistrez-les au dépôt.",
+            "openMission": "Une mission ou une proposition est encore ouverte : elle doit d'abord se terminer. Une proposition peut être retirée.",
+            "parcelsHeld": "Des colis sont encore chez le livreur : enregistrez-les au dépôt, ou leur remise à l'expéditeur.",
             "openCashSession": "La caisse n'est pas soldée."
           },
           "links": {
