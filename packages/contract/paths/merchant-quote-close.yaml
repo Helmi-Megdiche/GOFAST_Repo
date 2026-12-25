@@ -1,0 +1,32 @@
+post:
+  operationId: closeMerchantQuote
+  summary: Record the answer to a quote, or withdraw it
+  description: >-
+    GES-10 (YB3). Operations or Admin records what the merchant answered to an `approved` quote (`accepted`, `refused`), or withdraws a
+    `draft` or an `approved` quote. Final. Written in the audit log (`merchantQuoteClosed`). Idempotent by key (R202). Refusals, with
+    nothing written: 409 STATE_CONFLICT on `status`, reason `notApproved` (an answer to a quote that is not `approved`), `alreadyClosed`, or
+    `expired` (accepted after `valid_until`); 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+  tags: [merchants]
+  x-roles: [operations, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MerchantQuoteId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuoteClose" }
+  responses:
+    "200":
+      description: The quote with its new state. A replay with the same key and content answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

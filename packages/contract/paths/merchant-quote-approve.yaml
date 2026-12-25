@@ -1,0 +1,27 @@
+post:
+  operationId: approveMerchantQuote
+  summary: Approve a merchant quote
+  description: >-
+    GES-10 (YB3). Management approves a `draft`, never the person who prepared it (as DR17 and CC4 for a price grid); the quote can then be
+    given to the merchant. Written in the audit log (`merchantQuoteApproved`). Idempotent by key (R202). Refusals, with nothing written: 403
+    SAME_ACTOR, reason `preparedBySelf`; 409 STATE_CONFLICT on `status`, reason `notDraft` or `expired`; 409 KEY_REUSED when the key was
+    used with other content (provisional, YB3).
+  tags: [merchants]
+  x-roles: [management]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MerchantQuoteId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The quote is `approved`. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

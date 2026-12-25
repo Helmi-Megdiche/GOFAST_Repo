@@ -1,0 +1,163 @@
+# GES-10 (YB3): the merchant quotes, from the quote request of the website (FE-11) to a contract. The cahier gives one line, "Devis
+# commerçants": every choice here is PROVISIONAL (YB3). Names are unique across all schema files.
+MerchantQuoteStatus:
+  type: string
+  enum: [draft, approved, accepted, refused, withdrawn, contracted]
+  description: >-
+    A `draft` is prepared by operations or admin. Management approves it, never its author (as DR17 and CC4 for a price grid): it can then be
+    given to the merchant. The merchant's answer makes it `accepted` or `refused`. `withdrawn`: GOFAST takes back a draft or an approved
+    quote. `contracted`: a draft contract and its draft price grid were made from an accepted quote.
+MerchantQuoteTerms:
+  type: object
+  description: The terms of the contract the quote offers, with the meaning they have in `ContractCreate`.
+  required: [credit_limit_millimes, payment_terms_days, cod_cycle, cod_offsets_overdue]
+  additionalProperties: false
+  properties:
+    credit_limit_millimes: { $ref: "common.yaml#/Money" }
+    payment_terms_days: { type: integer, minimum: 0, maximum: 365 }
+    cod_cycle: { $ref: "contract.yaml#/CodCycle" }
+    cod_offsets_overdue: { type: boolean }
+MerchantQuoteShop:
+  type: string
+  minLength: 1
+  maxLength: 120
+  description: The name of the shop or company the quote is for. Not blank.
+MerchantQuoteCreate:
+  type: object
+  required: [shop, phone, email, valid_until, terms, prices, fees]
+  additionalProperties: false
+  properties:
+    ticket_ref:
+      description: The quote request it answers (a contact request of type `quote`). Absent or null when the merchant asked another way.
+      oneOf: [{ $ref: "claim.yaml#/TicketRef" }, { type: "null" }]
+    company_id:
+      type: [string, "null"]
+      format: uuid
+      description: The merchant's company when it has an account already. The contract can then be made for that company only.
+    shop: { $ref: "#/MerchantQuoteShop" }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email:
+      type: [string, "null"]
+      format: email
+      maxLength: 254
+    valid_until:
+      type: string
+      format: date
+      description: The last day the merchant can accept, in Africa/Tunis. Today or later.
+    terms: { $ref: "#/MerchantQuoteTerms" }
+    prices: { $ref: "price-list.yaml#/PriceListLines" }
+    fees: { $ref: "price-list.yaml#/PriceListFees" }
+MerchantQuote:
+  type: object
+  required:
+    [
+      id,
+      number,
+      status,
+      expired,
+      ticket_ref,
+      company_id,
+      company_name,
+      shop,
+      phone,
+      email,
+      valid_until,
+      terms,
+      prices,
+      fees,
+      created_by,
+      created_by_name,
+      created_at,
+      approved_by,
+      approved_by_name,
+      approved_at,
+      closed_by_name,
+      closed_at,
+      contract_id,
+      price_list_id,
+      contracted_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    number:
+      type: string
+      pattern: "^DV-[0-9]{4,}$"
+      description: Counts the quotes in the order they were prepared. Not an invoice number; it may have gaps.
+      examples: ["DV-0001"]
+    status: { $ref: "#/MerchantQuoteStatus" }
+    expired:
+      type: boolean
+      description: True for a `draft` or `approved` quote whose `valid_until` is over in Africa/Tunis. It can only be withdrawn or refused.
+    ticket_ref:
+      oneOf: [{ $ref: "claim.yaml#/TicketRef" }, { type: "null" }]
+    company_id:
+      type: [string, "null"]
+      format: uuid
+      description: The company named when it was prepared, or the one the contract was made for.
+    company_name:
+      type: [string, "null"]
+      description: The company's legal name at the time of the read.
+    shop: { $ref: "#/MerchantQuoteShop" }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email: { type: [string, "null"] }
+    valid_until: { type: string, format: date }
+    terms: { $ref: "#/MerchantQuoteTerms" }
+    prices: { $ref: "price-list.yaml#/PriceListLines" }
+    fees:
+      $ref: "price-list.yaml#/PriceListFees"
+      description: A null follows the platform's setting on the day of each order, as in a price grid.
+    created_by: { $ref: "common.yaml#/ResourceId" }
+    created_by_name: { type: [string, "null"], description: The name of that account today; null once erased (R105). }
+    created_at: { type: string, format: date-time }
+    approved_by: { type: [string, "null"], format: uuid }
+    approved_by_name: { type: [string, "null"] }
+    approved_at: { type: [string, "null"], format: date-time }
+    closed_by_name:
+      type: [string, "null"]
+      description: Who recorded the merchant's answer, or withdrew the quote.
+    closed_at:
+      type: [string, "null"]
+      format: date-time
+      description: When the answer was recorded, or the quote withdrawn. Null for a `draft` or `approved` quote.
+    contract_id:
+      type: [string, "null"]
+      format: uuid
+      description: The draft contract made from it (`contracted` only). Operations approves it with `approveContract` (DR16).
+    price_list_id:
+      type: [string, "null"]
+      format: uuid
+      description: The draft price grid of that contract. Management approves it with `approvePriceList` (DR17).
+    contracted_at: { type: [string, "null"], format: date-time }
+MerchantQuotePage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/MerchantQuote" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+MerchantQuoteClose:
+  type: object
+  required: [outcome]
+  additionalProperties: false
+  properties:
+    outcome:
+      type: string
+      enum: [accepted, refused, withdrawn]
+      description: "`accepted` and `refused` are the merchant's answer to an approved quote. `withdrawn` is GOFAST's, for a draft or an approved quote."
+MerchantQuoteContract:
+  type: object
+  required: [company_id, effective_on]
+  additionalProperties: false
+  properties:
+    company_id:
+      $ref: "common.yaml#/ResourceId"
+      description: The merchant's company. The one of the quote when it names one.
+    effective_on:
+      type: string
+      format: date
+      description: The day the price grid starts, from 00:00 in Africa/Tunis. Today or later.
