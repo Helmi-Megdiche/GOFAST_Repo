@@ -1,0 +1,68 @@
+get:
+  operationId: listMerchantQuotes
+  summary: List the merchant quotes
+  description: >-
+    GES-10 (YB3). Every quote, closed ones included, newest first (`created_at`), cursor pagination. Read by the roles that read contracts
+    and price grids (DR14): a quote holds commercial prices. The cahier names the feature and no route.
+  tags: [merchants]
+  x-roles: [management, operations, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: status
+      in: query
+      description: Repeatable. Keeps the quotes in any of these states.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuoteStatus" }
+    - name: ticket_ref
+      in: query
+      description: Keeps the quotes that answer one request.
+      schema: { $ref: "../schemas/claim.yaml#/TicketRef" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuotePage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createMerchantQuote
+  summary: Prepare a merchant quote (draft)
+  description: >-
+    GES-10 (YB3, DR15). Operations or Admin prepares the prices and the contract terms offered to a merchant, from its request or not. A
+    quote never changes after this call: a correction is a new quote. Several quotes may answer one request. Written in the audit log
+    (`merchantQuotePrepared`). VAT and stamp are not in it: they wait for GOFAST's accountant. Idempotent by key (R202). Refusals, with
+    nothing written: 400 when two lines have the same service and zone (reason `duplicate`); 422 `pastDate` on `valid_until`, `unknownZone`
+    on a line, `notQuoteRequest` on `ticket_ref` (unknown, or not a quote request), `unknownCompany` on `company_id` (unknown or closed);
+    409 KEY_REUSED when the key was used with other content (provisional, YB3).
+  tags: [merchants]
+  x-roles: [operations, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuoteCreate" }
+  responses:
+    "201":
+      description: The quote is `draft`. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

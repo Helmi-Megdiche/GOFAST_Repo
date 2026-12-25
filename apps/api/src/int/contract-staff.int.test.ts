@@ -139,6 +139,29 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
       [`Cookie: session=${c.managementCookie}`, `Origin: ${ORIGIN}`],
     );
   });
+  // GES-10: the merchant quotes. A made-up id is 404 and a past day 422, all documented, so `positive_data_acceptance` is off;
+  // `negative_data_rejection` too (the Cookie header is fixed). The rest is in merchant-quotes.int.test.ts.
+  it("finds no difference on the merchant quote routes, signed in as an admin", async () => {
+    await schemathesis(
+      [
+        "listMerchantQuotes",
+        "getMerchantQuote",
+        "getMerchantQuotePdf",
+        "createMerchantQuote",
+        "closeMerchantQuote",
+        "contractMerchantQuote",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.adminCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the merchant quote approval, signed in as management", async () => {
+    await schemathesis(
+      ["listMerchantQuotes", "approveMerchantQuote"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.managementCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
   it("finds no difference on the way out of a campaign message (public)", async () => {
     await schemathesis(["createOfferOptOut"], ["unsupported_method", "positive_data_acceptance"]);
   });

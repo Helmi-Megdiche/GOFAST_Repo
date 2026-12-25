@@ -299,6 +299,9 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
     }
+    // GES-10: A25 reads the quotes behind its "Devis" tab: none unless a handler of the spec says otherwise.
+    if (request.method() === "GET" && path === "/v1/merchant-quotes")
+      return json({ status: 200, body: { items: [], next_cursor: null } });
     // GES-09: A07 reads what is due and the load of the zones: nothing unless a handler of the spec says otherwise.
     if (
       request.method() === "GET" &&

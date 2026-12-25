@@ -1,0 +1,36 @@
+post:
+  operationId: contractMerchantQuote
+  summary: Make the contract of an accepted quote
+  description: >-
+    GES-10 (YB3, DR15, R206). In one transaction, makes a `draft` contract with the terms of the quote and a `draft` price grid of that
+    contract with its prices. Both change nothing until they are approved as any other: the contract by operations (`approveContract`,
+    DR16), the grid by management, never the person who made this call (`approvePriceList`, DR17, CC4). A quote gives one contract. Written
+    in the audit log (`merchantQuoteContracted`). Idempotent by key (R202). Refusals, with nothing written: 404 when the quote or the
+    company is unknown, or the company is closed; 409 STATE_CONFLICT on `status`, reason `notAccepted` or `alreadyContracted`; 422
+    `otherCompany` on `company_id` (the quote names another one), `pastDate` on `effective_on`; 409 KEY_REUSED when the key was used with
+    other content (provisional, YB3).
+  tags: [merchants]
+  x-roles: [operations, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MerchantQuoteId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuoteContract" }
+  responses:
+    "200":
+      description: The quote is `contracted`, with the ids of its contract and price grid. A replay with the same key and content answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/merchant-quote.yaml#/MerchantQuote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

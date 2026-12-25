@@ -119,6 +119,9 @@ const EXPECTED: Record<string, Expect> = {
   // the definers of fastgo_invoice_writer; pricing reads them through core.price_grid_at only.
   "core.prices": { app: ["SELECT"], ro: "none", rls: true },
   "core.price_lists": { app: ["SELECT"], ro: "none", rls: true },
+  // GES-10 (0179): the merchant quotes, read under RLS (management, operations, accountant, admin), written by the definers of
+  // fastgo_invoice_writer. Nothing for the read-only login (commercial prices, a phone).
+  "core.merchant_quotes": { app: ["SELECT"], ro: "none", rls: true },
   // CMD-10 (0131): the promo codes, read under RLS (management, operations, accountant, admin), written by the definers of fastgo_invoice_writer.
   "core.promo_codes": { app: ["SELECT"], ro: "none", rls: true },
   // BO-18 (0172): the campaigns, read under RLS (management, operations, admin), written by the definers of fastgo_invoice_writer. Their
@@ -2135,6 +2138,25 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "core.prices": { t: ["INSERT", "SELECT"] },
   "core.services": { c: { SELECT: ["active", "code"] } },
+  // GES-10 (0179): the quote definers insert and move a quote along by column, and read which contact ticket is a quote request.
+  "core.merchant_quotes": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "approved_at",
+        "approved_by",
+        "closed_at",
+        "closed_by",
+        "company_id",
+        "contract_id",
+        "contracted_at",
+        "contracted_by",
+        "price_list_id",
+        "status",
+      ],
+    },
+  },
+  "core.ticket_contacts": { c: { SELECT: ["request_type", "ticket_id"] } },
   // CMD-10 (0131): the promo code definers insert, move a code along by column, and the order trigger reads the code of the quote.
   "core.promo_codes": {
     t: ["INSERT", "SELECT"],

@@ -304,6 +304,7 @@ describe("definer functions", () => {
       "app_money_company_id", // GH-600 (0173): the company whose money the caller reads, owned by fastgo_account_writer
       "approve_campaign", // BO-18 (0172)
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
+      "approve_merchant_quote", // GES-10 (0179)
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_promo_code", // CMD-10 (0131)
       "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
@@ -341,11 +342,13 @@ describe("definer functions", () => {
       "close_account",
       "close_empty_delivery", // #436 (0097): internal, ends a delivery mission with nothing left
       "close_former_member", // QH2 (0174): owned by fastgo_account_writer, called by the app
+      "close_merchant_quote", // GES-10 (0179)
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
       "contact_file_verdict", // GH-413 (0110)
       "contact_order_id",
       "contract_actor", // MER1 (0068): internal, the stored role of the caller
+      "contract_merchant_quote", // GES-10 (0179)
       "create_account",
       "create_api_key", // XA3 (0152)
       "create_campaign", // BO-18 (0172)
@@ -358,6 +361,7 @@ describe("definer functions", () => {
       "create_document", // GES-02 (0133)
       "create_driver", // RA1 (0106): the driver definers below are owned by fastgo_driver_writer
       "create_google_account",
+      "create_merchant_quote", // GES-10 (0179)
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
       "create_promo_code", // CMD-10 (0131)
@@ -481,6 +485,7 @@ describe("definer functions", () => {
       "map_stop", // BOR1 (0081): internal, one end of a ride
       "mark_phone_verified",
       "mark_signed_up", // R105 GH-214 (0123)
+      "merchant_quote_audit", // GES-10 (0179)
       "mileage_list", // GES-07 (0149)
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
@@ -904,6 +909,12 @@ describe("definer functions", () => {
           "approve_contract",
           "approve_price_list", // ADM2 (0083): the same owner, the app calls the three
           "create_price_list",
+          // GES-10 (0179): the merchant quote definers, the same owner; the audit helper is internal.
+          "approve_merchant_quote",
+          "close_merchant_quote",
+          "contract_merchant_quote",
+          "create_merchant_quote",
+          "merchant_quote_audit",
           "switch_surcharge", // ADM4 (0092): the same owner, called by the app
           "price_grid_at",
           "price_grid_of_order",
@@ -927,7 +938,7 @@ describe("definer functions", () => {
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_invoice_writer",
-          app: !["contract_actor", "orders_promo"].includes(f.proname),
+          app: !["contract_actor", "merchant_quote_audit", "orders_promo"].includes(f.proname),
           ro: false,
           worker: false,
         });

@@ -1304,6 +1304,57 @@ const pointState = async (id: string) =>
     (await q("select label, archived_at from core.addresses where id = $1", [id])).rows,
   );
 
+// GES-10: a quote in the wanted state, prepared and approved by two accounts that are no actor of the matrix.
+let quoteSeq = 0;
+const newMerchantQuote = async (state: "draft" | "approved" | "accepted") => {
+  const staff = async (role: string) =>
+    (
+      await q(
+        "insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Devis Matrice') returning id",
+        [role],
+      )
+    ).rows[0].id as string;
+  const author = await staff("operations");
+  quoteSeq += 1;
+  const id = (
+    await q(
+      `insert into core.merchant_quotes (number, shop, phone_e164, valid_until, credit_limit_millimes, payment_terms_days, cod_cycle,
+                                         cod_offsets_overdue, prices, fees, created_by)
+         values ($1, 'Boutique Matrice', '+21620999001', '2099-01-01', 1, 30, 'weekly', false,
+                 '[{"service":"standard","zone_id":null,"base_millimes":1,"packaging_millimes":null}]',
+                 '{"distance_millimes":null,"weight_included_g":null,"weight_per_kg_millimes":null,"fragile_millimes":null}', $2)
+         returning id`,
+      [`DV-9${String(quoteSeq).padStart(4, "0")}`, author],
+    )
+  ).rows[0].id as string;
+  if (state === "draft") return id;
+  await q(
+    "update core.merchant_quotes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+    [id, await staff("management")],
+  );
+  if (state === "accepted")
+    await q(
+      "update core.merchant_quotes set status = 'accepted', closed_by = $2, closed_at = now() where id = $1",
+      [id, author],
+    );
+  return id;
+};
+const merchantQuoteStep = async (
+  state: "draft" | "approved" | "accepted",
+  step: "approve" | "close" | "contract",
+  body?: Record<string, unknown>,
+) => {
+  const id = await newMerchantQuote(state);
+  return {
+    method: "POST" as const,
+    url: `/v1/merchant-quotes/${id}/${step}`,
+    key: randomUUID(),
+    ...(body ? { body } : {}),
+    snapshot: async () =>
+      (await q("select status from core.merchant_quotes where id = $1", [id])).rows[0].status,
+  };
+};
+
 const DEFS: Record<string, Def> = {
   listApiKeys: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/me/api-keys" }) },
   createApiKey: {
@@ -3295,6 +3346,75 @@ const DEFS: Record<string, Def> = {
         snapshot: async () =>
           (await q("select status from core.price_lists where id = $1", [id])).rows[0].status,
       };
+    },
+  },
+  listMerchantQuotes: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/merchant-quotes" }),
+  },
+  getMerchantQuote: {
+    success: 200,
+    prepare: async () => {
+      const id = await newMerchantQuote("draft");
+      return { method: "GET", url: `/v1/merchant-quotes/${id}` };
+    },
+  },
+  getMerchantQuotePdf: {
+    success: 200,
+    prepare: async () => {
+      const id = await newMerchantQuote("approved");
+      return { method: "GET", url: `/v1/merchant-quotes/${id}/pdf` };
+    },
+  },
+  createMerchantQuote: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/merchant-quotes",
+      key: randomUUID(),
+      body: {
+        shop: "Boutique Matrice",
+        phone: "+21620999001",
+        email: null,
+        valid_until: "2099-01-01",
+        terms: {
+          credit_limit_millimes: 1,
+          payment_terms_days: 30,
+          cod_cycle: "weekly",
+          cod_offsets_overdue: false,
+        },
+        prices: [
+          { service: "standard", zone_id: null, base_millimes: 1, packaging_millimes: null },
+        ],
+        fees: {
+          distance_millimes: null,
+          weight_included_g: null,
+          weight_per_kg_millimes: null,
+          fragile_millimes: null,
+        },
+      },
+      snapshot: async () =>
+        String((await q("select count(*) as n from core.merchant_quotes")).rows[0].n),
+    }),
+  },
+  approveMerchantQuote: {
+    success: 200,
+    prepare: async () => merchantQuoteStep("draft", "approve"),
+  },
+  closeMerchantQuote: {
+    success: 200,
+    prepare: async () => merchantQuoteStep("approved", "close", { outcome: "accepted" }),
+  },
+  contractMerchantQuote: {
+    success: 200,
+    prepare: async () => {
+      const company = (
+        await q("insert into core.companies (legal_name) values ('Devis Matrice') returning id")
+      ).rows[0].id as string;
+      return merchantQuoteStep("accepted", "contract", {
+        company_id: company,
+        effective_on: "2099-01-01",
+      });
     },
   },
   listPromoCodes: {

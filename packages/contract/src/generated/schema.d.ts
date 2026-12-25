@@ -2869,6 +2869,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/merchant-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the merchant quotes
+         * @description GES-10 (YB3). Every quote, closed ones included, newest first (`created_at`), cursor pagination. Read by the roles that read contracts and price grids (DR14): a quote holds commercial prices. The cahier names the feature and no route.
+         */
+        get: operations["listMerchantQuotes"];
+        put?: never;
+        /**
+         * Prepare a merchant quote (draft)
+         * @description GES-10 (YB3, DR15). Operations or Admin prepares the prices and the contract terms offered to a merchant, from its request or not. A quote never changes after this call: a correction is a new quote. Several quotes may answer one request. Written in the audit log (`merchantQuotePrepared`). VAT and stamp are not in it: they wait for GOFAST's accountant. Idempotent by key (R202). Refusals, with nothing written: 400 when two lines have the same service and zone (reason `duplicate`); 422 `pastDate` on `valid_until`, `unknownZone` on a line, `notQuoteRequest` on `ticket_ref` (unknown, or not a quote request), `unknownCompany` on `company_id` (unknown or closed); 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+         */
+        post: operations["createMerchantQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchant-quotes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one merchant quote
+         * @description GES-10 (YB3). Same roles as `listMerchantQuotes`.
+         */
+        get: operations["getMerchantQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchant-quotes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a merchant quote
+         * @description GES-10 (YB3). Management approves a `draft`, never the person who prepared it (Helmi, 25 Dec 2026; as DR17 and CC4 for a price grid); the quote can then be given to the merchant. Written in the audit log (`merchantQuoteApproved`). Idempotent by key (R202). Refusals, with nothing written: 403 SAME_ACTOR, reason `preparedBySelf`; 409 STATE_CONFLICT on `status`, reason `notDraft` or `expired`; 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+         */
+        post: operations["approveMerchantQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchant-quotes/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the answer to a quote, or withdraw it
+         * @description GES-10 (YB3). Operations or Admin records what the merchant answered to an `approved` quote (`accepted`, `refused`), or withdraws a `draft`, `approved` or `accepted` quote. Final. Written in the audit log (`merchantQuoteClosed`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notApproved` (an answer to a quote that is not `approved`), `alreadyClosed`, or `expired` (accepted after `valid_until`); 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+         */
+        post: operations["closeMerchantQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchant-quotes/{id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the contract of an accepted quote
+         * @description GES-10 (YB3, DR15, R206). In one transaction, makes a `draft` contract with the terms of the quote and a `draft` price grid of that contract with its prices. Both change nothing until they are approved as any other: the contract by operations (`approveContract`, DR16), the grid by management, never the person who made this call (`approvePriceList`, DR17, CC4). A quote gives one contract. Written in the audit log (`merchantQuoteContracted`). Idempotent by key (R202). Refusals, with nothing written: 404 when the quote or the company is unknown, or the company is closed; 409 STATE_CONFLICT on `status`, reason `notAccepted` or `alreadyContracted`; 422 `otherCompany` on `company_id` (the quote names another one), `pastDate` on `effective_on`; 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+         */
+        post: operations["contractMerchantQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchant-quotes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one merchant quote as a PDF
+         * @description GES-10 (YB3). The file staff give to the merchant. Same roles as `getMerchantQuote`. Made on each call from the stored quote, never stored. 409 STATE_CONFLICT on `status`, reason `notApproved`, for a `draft` or `withdrawn` quote. VAT and stamp print as the visible placeholders `[TVA]` and `[TIMBRE]`, and no line says whether the prices include tax, until GOFAST's accountant answers (reponses-gofast.md). The seller's legal mentions are placeholders too. `lang` picks the language of the labels (R901, French by default). PROVISIONAL (YB3, the cahier gives no layout): the layout of the invoice PDF; file name `<number>.pdf`.
+         */
+        get: operations["getMerchantQuotePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/missions": {
         parameters: {
             query?: never;
@@ -9105,6 +9229,119 @@ export interface components {
             /** @description Of these, the parcels still `to_collect` whose pickup window starts today. A window missed on an earlier day is not counted. */
             to_collect_today: number;
         };
+        MerchantQuote: {
+            /** Format: date-time */
+            approved_at: string | null;
+            /** Format: uuid */
+            approved_by: string | null;
+            approved_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When the answer was recorded, or the quote withdrawn. Null for a `draft` or `approved` quote.
+             */
+            closed_at: string | null;
+            /** @description Who recorded the merchant's answer, or withdrew the quote. */
+            closed_by_name: string | null;
+            /**
+             * Format: uuid
+             * @description The company named when it was prepared, or the one the contract was made for.
+             */
+            company_id: string | null;
+            /** @description The company's legal name at the time of the read. */
+            company_name: string | null;
+            /**
+             * Format: uuid
+             * @description The draft contract made from it (`contracted` only). Operations approves it with `approveContract` (DR16).
+             */
+            contract_id: string | null;
+            /** Format: date-time */
+            contracted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by: components["schemas"]["ResourceId"];
+            /** @description The name of that account today; null once erased (R105). */
+            created_by_name: string | null;
+            email: string | null;
+            /** @description True for a `draft` or `approved` quote whose `valid_until` is over in Africa/Tunis. It can only be withdrawn or refused. */
+            expired: boolean;
+            /** @description A null follows the platform's setting on the day of each order, as in a price grid. */
+            fees: components["schemas"]["PriceListFees"];
+            id: components["schemas"]["ResourceId"];
+            /**
+             * @description Counts the quotes in the order they were prepared. Not an invoice number; it may have gaps.
+             * @example DV-0001
+             */
+            number: string;
+            phone: components["schemas"]["PhoneE164"];
+            /**
+             * Format: uuid
+             * @description The draft price grid of that contract. Management approves it with `approvePriceList` (DR17).
+             */
+            price_list_id: string | null;
+            prices: components["schemas"]["PriceListLines"];
+            shop: components["schemas"]["MerchantQuoteShop"];
+            status: components["schemas"]["MerchantQuoteStatus"];
+            terms: components["schemas"]["MerchantQuoteTerms"];
+            ticket_ref: components["schemas"]["TicketRef"] | null;
+            /** Format: date */
+            valid_until: string;
+        };
+        MerchantQuoteClose: {
+            /**
+             * @description `accepted` and `refused` are the merchant's answer to an approved quote. `withdrawn` is GOFAST's, for a draft, approved or accepted quote.
+             * @enum {string}
+             */
+            outcome: "accepted" | "refused" | "withdrawn";
+        };
+        MerchantQuoteContract: {
+            /** @description The merchant's company. The one of the quote when it names one. */
+            company_id: components["schemas"]["ResourceId"];
+            /**
+             * Format: date
+             * @description The day the price grid starts, from 00:00 in Africa/Tunis. Today or later.
+             */
+            effective_on: string;
+        };
+        MerchantQuoteCreate: {
+            /**
+             * Format: uuid
+             * @description The merchant's company when it has an account already. The contract can then be made for that company only.
+             */
+            company_id?: string | null;
+            /** Format: email */
+            email: string | null;
+            fees: components["schemas"]["PriceListFees"];
+            phone: components["schemas"]["PhoneE164"];
+            prices: components["schemas"]["PriceListLines"];
+            shop: components["schemas"]["MerchantQuoteShop"];
+            terms: components["schemas"]["MerchantQuoteTerms"];
+            /** @description The quote request it answers (a contact request of type `quote`). Absent or null when the merchant asked another way. */
+            ticket_ref?: components["schemas"]["TicketRef"] | null;
+            /**
+             * Format: date
+             * @description The last day the merchant can accept, in Africa/Tunis. Today or later.
+             */
+            valid_until: string;
+        };
+        MerchantQuotePage: {
+            items: components["schemas"]["MerchantQuote"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description The name of the shop or company the quote is for. Not blank. */
+        MerchantQuoteShop: string;
+        /**
+         * @description A `draft` is prepared by operations or admin. Management approves it, never its author (as DR17 and CC4 for a price grid): it can then be given to the merchant. The merchant's answer makes it `accepted` or `refused`. `withdrawn`: GOFAST takes back a quote that has no contract yet. `contracted`: a draft contract and its draft price grid were made from an accepted quote.
+         * @enum {string}
+         */
+        MerchantQuoteStatus: "draft" | "approved" | "accepted" | "refused" | "withdrawn" | "contracted";
+        /** @description The terms of the contract the quote offers, with the meaning they have in `ContractCreate`. */
+        MerchantQuoteTerms: {
+            cod_cycle: components["schemas"]["CodCycle"];
+            cod_offsets_overdue: boolean;
+            credit_limit_millimes: components["schemas"]["Money"];
+            payment_terms_days: number;
+        };
         /** @description The last 30 days. The delivery rate of P01 is `delivered / (delivered + returned)`; with both at 0 there is no rate to show. */
         MerchantResults: {
             /** @description Parcels handed over in the span. */
@@ -13328,6 +13565,7 @@ export interface components {
         MaintenanceId: string;
         /** @description The account of the team member. */
         MemberAccountId: string;
+        MerchantQuoteId: string;
         /** @description The id of a typed mileage reading. */
         MileageReadingId: string;
         MissionId: string;
@@ -18406,6 +18644,236 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMerchantQuotes: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the quotes in any of these states. */
+                status?: components["schemas"]["MerchantQuoteStatus"][];
+                /** @description Keeps the quotes that answer one request. */
+                ticket_ref?: components["schemas"]["TicketRef"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantQuotePage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createMerchantQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantQuoteCreate"];
+            };
+        };
+        responses: {
+            /** @description The quote is `draft`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantQuote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMerchantQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MerchantQuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantQuote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveMerchantQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MerchantQuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quote is `approved`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantQuote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    closeMerchantQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MerchantQuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantQuoteClose"];
+            };
+        };
+        responses: {
+            /** @description The quote with its new state. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantQuote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    contractMerchantQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MerchantQuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantQuoteContract"];
+            };
+        };
+        responses: {
+            /** @description The quote is `contracted`, with the ids of its contract and price grid. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantQuote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMerchantQuotePdf: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["MerchantQuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="<number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `<number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

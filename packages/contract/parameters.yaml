@@ -263,6 +263,13 @@ RoleChangeId:
   schema:
     type: string
     format: uuid
+MerchantQuoteId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
 PriceListId:
   name: id
   in: path
