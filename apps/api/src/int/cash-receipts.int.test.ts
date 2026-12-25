@@ -5,7 +5,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
 
-// LIV-08 "reçu au client" (0165): the receipts of the cash the driver entered, for the sender (getOrderCashReceipts) and for the recipient on
+// LIV-08 "reçu au client" (0166): the receipts of the cash the driver entered, for the sender (getOrderCashReceipts) and for the recipient on
 // their link (RecipientLink.cash_receipts), through the real routes. Fake names, fake phones.
 
 const GOOD = "4821";

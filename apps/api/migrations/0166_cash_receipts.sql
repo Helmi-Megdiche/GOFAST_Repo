@@ -101,7 +101,7 @@ create or replace function core.recipient_link_view(p_token_hash text, p_at time
            'sender_name', c.legal_name,
            -- what is STILL to pay at the door: the COD of the parcels not over (not handed over, returning, returned, lost or canceled),
            -- plus the freight when the recipient pays it, the order has not ended (ended_at, set by core.orders_touch) and no mission has
-           -- recorded it yet (0165: a partly delivered order)
+           -- recorded it yet (0166: a partly delivered order)
            'amount_due_millimes',
              coalesce((select sum(p.cod_millimes) from core.parcels p
                         where p.order_id = o.id and p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled')), 0)

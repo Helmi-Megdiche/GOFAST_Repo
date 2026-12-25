@@ -6,7 +6,7 @@ import { definerErrorOf } from "./orders.repo.ts";
 
 type Schemas = components["schemas"];
 
-/** LIV-08: the cash receipts of an order, for the customer who ordered. The definer of 0165 checks the owner (any other order is "not found"). */
+/** LIV-08: the cash receipts of an order, for the customer who ordered. The definer of 0166 checks the owner (any other order is "not found"). */
 export class OrderCashReceiptsService {
   constructor(private readonly db: Db) {}
 

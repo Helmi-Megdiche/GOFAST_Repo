@@ -2243,9 +2243,9 @@ const CASH_WRITER: Record<string, Rights> = {
   "core.orders": {
     c: {
       SELECT: [
-        "ended_at", // LIV-08 (0165): the live rule of a recipient link
+        "ended_at", // LIV-08 (0166): the live rule of a recipient link
         "id",
-        "owner_account_id", // LIV-08 (0165): the owner of the order reads its receipts
+        "owner_account_id", // LIV-08 (0166): the owner of the order reads its receipts
         "owner_company_id",
         "payment_mode",
         "total_millimes",
@@ -2254,7 +2254,7 @@ const CASH_WRITER: Record<string, Rights> = {
       UPDATE: ["updated_at"],
     },
   },
-  // LIV-08 (0165): the receipts of a live link, by its hash
+  // LIV-08 (0166): the receipts of a live link, by its hash
   "core.recipient_links": { c: { SELECT: ["expires_at", "order_id", "token_hash"] } },
   "core.missions": {
     c: {
