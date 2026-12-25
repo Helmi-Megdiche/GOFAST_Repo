@@ -504,7 +504,6 @@ test("PRO-03 CMD-02 R209: a searched address places the pin; another street unch
   expect((created!.body!.pin as { x: number }).x).toBeGreaterThan(CENTRE.x);
 
   await main(page).getByRole("button", { name: "Modifier Boutique" }).click();
-  // The map opening moves the buttons under it.
   await expect(map(page)).toHaveAttribute("data-ready", "");
   await addressBox(page, "Adresse").fill("1 Rue Autre");
   await expect(main(page).getByTestId("pin-placed")).toContainText("vérifiez");
@@ -526,6 +525,39 @@ test("PRO-03 CMD-02: with no tile file the point is saved without a pin", async 
   await expect(card(page, "Boutique")).toContainText(NOT_PINNED);
   expect(api.calls("POST", "/v1/me/pickup-points")[0]!.body).toMatchObject({ pin: null });
 });
+
+for (const present of [true, false]) {
+  test(`PRO-03 CMD-02: the map ${present ? "opening" : "missing"} during a click on Enregistrer does not lose it`, async ({
+    page,
+  }) => {
+    await routeTiles(page, present);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const api = await fakeApi(page);
+    await openPoints(page);
+    // From here the map's own code and its tiles wait.
+    for (const late of ["**/tiles/tunisia.pmtiles", "**/_next/static/**/*.js"])
+      await page.route(late, async (route) => {
+        await held;
+        await route.fallback();
+      });
+    await main(page).getByRole("button", { name: "Ajouter un point" }).click();
+    await main(page).getByLabel("Nom du point").fill("Boutique");
+    await addressBox(page, "Adresse").fill("1 Rue Autre");
+    await expect(main(page).getByTestId("pin-map-frame")).toBeVisible();
+    const button = main(page).getByRole("button", { name: "Enregistrer" });
+    await button.hover();
+    const before = (await button.boundingBox())!;
+    await page.mouse.down();
+    answer();
+    if (present) await expect(map(page)).toHaveAttribute("data-ready", "");
+    else await expect(main(page).getByText(/^La carte n.est pas disponible/)).toBeVisible();
+    expect((await button.boundingBox())!.y).toBeCloseTo(before.y, 0);
+    await page.mouse.up();
+    await expect(card(page, "Boutique")).toBeVisible();
+    expect(api.calls("POST", "/v1/me/pickup-points")).toHaveLength(1);
+  });
+}
 
 test("PRO-03 CMD-02 EX12: a user reads which points have a pin, without any button", async ({
   page,
