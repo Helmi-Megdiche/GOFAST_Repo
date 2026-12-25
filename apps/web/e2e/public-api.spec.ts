@@ -1,4 +1,5 @@
 import { type Page, type Route } from "@playwright/test";
+import fr from "@fastgo/i18n/messages/fr.json";
 import { expect, test } from "./contract";
 import { apiError } from "./contract-fixtures";
 import { axe, LOCALES, noOverflow, shot, VIEWPORTS } from "./helpers";
@@ -390,4 +391,11 @@ test("FE-02 FE-03 an offer page shows its cut-off time and the forbidden objects
   await expect(main(page)).toContainText("14 h 00");
   await expect(main(page)).toContainText("Armes et munitions.");
   await expect(main(page)).not.toContainText("[LISTE");
+});
+
+test("FE-05 help: no word of an invoices page while the website has none", async ({ page }) => {
+  await page.goto("/fr/aide");
+  await page.getByRole("button", { name: fr.help.topics.payment, exact: true }).click();
+  await expect(main(page)).toContainText(fr.help.questions.invoice.a);
+  await expect(main(page)).not.toContainText(fr.help.questions.invoice.inSpace);
 });

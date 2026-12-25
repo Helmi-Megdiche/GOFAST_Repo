@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
+import { CLAIM_REPORT_DELAY_HOURS } from "@fastgo/domain";
 import {
   Accordion,
   Button,
@@ -13,8 +14,10 @@ import {
   Input,
   Section,
 } from "@fastgo/ui";
+import { featureAvailable } from "@/components/account/feature-available";
 import { PageHero } from "@/components/page-hero";
 import { Link } from "@/i18n/navigation";
+import { profilePort } from "@/lib/data";
 import type { Faq, FaqQuestionCode, FaqTopic } from "@/lib/data/faq";
 
 function normalize(text: string): string {
@@ -24,17 +27,21 @@ function normalize(text: string): string {
     .toLowerCase();
 }
 
-/** A question's words; an answer not written yet shows [RÉPONSE]. Also read by the Android app's help screen. */
-export function useFaqText() {
+/**
+ * A question's words; an answer not written yet shows [RÉPONSE]. Also read by the Android app's help screen.
+ * `invoicesShown`: the reader has an invoices screen, so the answer may send them there.
+ */
+export function useFaqText({ invoicesShown }: { invoicesShown: boolean }) {
   const t = useTranslations("help");
   const p = useTranslations("placeholders");
   return {
     questionOf: (code: FaqQuestionCode) => t(`questions.${code}.q`),
     answerOf: (code: FaqQuestionCode, answered: boolean) => {
-      const key = `questions.${code}.a`;
-      return answered && t.has(key as "questions.price.a")
-        ? t(key as "questions.price.a")
-        : p("answer");
+      if (!answered) return p("answer");
+      const answer = t(`questions.${code}.a`, { hours: CLAIM_REPORT_DELAY_HOURS });
+      return code === "invoice" && invoicesShown
+        ? `${answer} ${t("questions.invoice.inSpace")}`
+        : answer;
     },
   };
 }
@@ -46,7 +53,9 @@ export function HelpCenter({ faq }: { faq: Faq }) {
   const [topic, setTopic] = useState<FaqTopic>(faq.topics[0]!);
   const [query, setQuery] = useState("");
 
-  const { questionOf, answerOf } = useFaqText();
+  const { questionOf, answerOf } = useFaqText({
+    invoicesShown: featureAvailable(profilePort(), "invoices"),
+  });
 
   const search = normalize(query.trim());
   const visible = faq.questions.filter((question) =>

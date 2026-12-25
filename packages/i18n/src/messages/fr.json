@@ -682,19 +682,25 @@
         "a": "Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti 15 minutes."
       },
       "cancel": {
-        "q": "Puis-je annuler ma commande ?"
+        "q": "Puis-je annuler ma commande ?",
+        "a": "Oui, tant que le livreur n'a pas pris le colis en charge. Avant son arrivée, l'annulation est gratuite. Après son arrivée, des frais d'annulation s'appliquent selon les CGV. Si une collecte a été impossible de votre fait, des frais de déplacement peuvent aussi s'appliquer selon les CGV. Une fois le colis pris en charge, l'annulation n'est plus possible : ouvrez une réclamation."
       },
       "absent": {
-        "q": "Que se passe-t-il si le destinataire est absent ?"
+        "q": "Que se passe-t-il si le destinataire est absent ?",
+        "a": "Le livreur indique le motif de l'échec et prend une photo. Tant qu'il reste un essai, le destinataire peut choisir un autre créneau depuis son lien personnel. S'il ne répond pas dans le délai indiqué sur ce lien, ou après le dernier essai prévu, le colis repart chez l'expéditeur. Les frais d'un nouvel essai et du retour sont annoncés à l'expéditeur dès la commande."
       },
       "deliveryCode": {
-        "q": "À quoi sert le code de remise ?"
+        "q": "À quoi sert le code de remise ?",
+        "a": "Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour un colis payé à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais."
       },
       "damaged": {
-        "q": "Quand dois-je signaler un colis endommagé ?"
+        "q": "Quand dois-je signaler un colis endommagé ?",
+        "a": "Dans les {hours} h qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique."
       },
       "invoice": {
-        "q": "Comment obtenir ma facture ?"
+        "q": "Comment obtenir ma facture ?",
+        "a": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois.",
+        "inSpace": "Un particulier trouve ses factures en PDF dans son espace, rubrique Factures."
       }
     },
     "noResult": "Aucune question ne correspond à votre recherche.",
