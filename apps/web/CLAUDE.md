@@ -281,7 +281,7 @@ Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/d
 ### The invoices (RC4, ESP-05, EX09)
 
 - `/compte/factures(/[number])` and `/pro/factures(/[number])`. The detail is one screen, `InvoiceDetailView`, and the rows one table, `InvoicesTable`, both with `space` (default `customer`, which `apps/client` uses).
-- H5: a company `admin` sees invoices, a `user` does not: `AdminOnly` (`components/pro/invoices-view.tsx`) shows a notice and mounts nothing, so no invoice call is made.
+- H5: a company `admin` sees invoices, a `user` does not: `AdminOnly` (`components/pro/invoices-view.tsx`) shows a notice and mounts nothing, so no invoice call is made. The API does not check it: any member can read the company's invoices there, and `/pro/releves` and `/pro/cod` are open to every member.
 - A company has no `/v1/me/balance`: "Factures à régler" adds `due_millimes` over every page of the unpaid and partial invoices (an error, never a partial sum; no return fees). The list reads pages of 25 with "Afficher plus"; `?mois=YYYY-MM` sends Africa/Tunis dates to `from` and `to` (not `periodOf`, which is in UTC days).
 
 ### The contact form under `orders` (FE-06, GH-33)

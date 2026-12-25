@@ -1861,15 +1861,15 @@
       "dueNone": "No invoice to pay",
       "dueLoading": "Adding up the amount due…",
       "dueError": "The amount due could not be added up.",
-      "month": "Month",
+      "month": "Issued in",
       "allMonths": "All invoices",
       "shown": "{count, plural, one {# invoice shown} other {# invoices shown}}",
       "more": "Show more",
       "loadingMore": "Loading…",
       "moreError": "The next invoices could not be loaded.",
       "emptyText": "Your company's invoices appear here.",
-      "emptyMonthTitle": "No invoice for this month",
-      "emptyMonthText": "Choose another month or all invoices."
+      "emptyMonthTitle": "No invoice issued in this month",
+      "emptyMonthText": "The invoice of a month is issued once that month is over. Choose another month or all invoices."
     }
   },
   "claims": {
@@ -9389,7 +9389,7 @@
     "available": "Available",
     "openOrders": "Open orders",
     "unbilled": "Not yet invoiced",
-    "invoicedDue": "Invoices to pay",
+    "invoicedDue": "Monthly invoices to pay",
     "progress": "Share of the limit used",
     "percent": "{percent}% of the limit used",
     "blocked": {

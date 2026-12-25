@@ -22,7 +22,8 @@ import { LoadError, Loading } from "./load-state";
 
 /**
  * H5: a company `admin` sees the invoices, a `user` does not. For anyone else the children never
- * mount, so no invoice is asked for. The API checks again. Goes inside `RequireSession`.
+ * mount, so no invoice is asked for. Only the screen knows this rule: the API lets every member of the
+ * company read its invoices (EX09). Goes inside `RequireSession`.
  */
 function AdminOnly({ children }: { children: (session: Session) => ReactNode }) {
   const t = useTranslations("invoices.company");

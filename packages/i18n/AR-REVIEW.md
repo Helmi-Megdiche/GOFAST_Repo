@@ -6539,11 +6539,11 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.company.dueLoading` | جارٍ حساب المبلغ المستحق… | Calcul de la somme à régler… | [ ] |
 | `invoices.company.dueNone` | لا توجد فاتورة واجبة الدفع | Aucune facture à régler | [ ] |
 | `invoices.company.dueSome` | المبلغ المتبقي على فواتيركم | Somme restant due sur vos factures | [ ] |
-| `invoices.company.emptyMonthText` | اختاروا شهرًا آخر أو كل الفواتير. | Choisissez un autre mois ou toutes les factures. | [ ] |
-| `invoices.company.emptyMonthTitle` | لا توجد فاتورة في هذا الشهر | Aucune facture sur ce mois | [ ] |
+| `invoices.company.emptyMonthText` | تصدر فاتورة الشهر بعد نهايته. اختاروا شهرًا آخر أو كل الفواتير. | La facture d'un mois est émise après la fin de ce mois. Choisissez un autre mois ou toutes les factures. | [ ] |
+| `invoices.company.emptyMonthTitle` | لم تصدر أي فاتورة في هذا الشهر | Aucune facture émise ce mois-là | [ ] |
 | `invoices.company.emptyText` | تظهر هنا فواتير مؤسستكم. | Les factures de votre entreprise apparaissent ici. | [ ] |
 | `invoices.company.loadingMore` | جارٍ التحميل… | Chargement… | [ ] |
-| `invoices.company.month` | الشهر | Mois | [ ] |
+| `invoices.company.month` | شهر الإصدار | Émises en | [ ] |
 | `invoices.company.more` | عرض المزيد | Afficher plus | [ ] |
 | `invoices.company.moreError` | تعذّر تحميل بقية الفواتير. | La suite n'a pas pu être chargée. | [ ] |
 | `invoices.company.shown` | {count, plural, one {فاتورة واحدة معروضة} two {فاتورتان معروضتان} few {# فواتير معروضة} many {# فاتورة معروضة} other {# فاتورة معروضة}} | {count, plural, one {# facture affichée} other {# factures affichées}} | [ ] |
@@ -6919,7 +6919,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantStatements.empty` | لا توجد كشوفات شهرية بعد. | Aucun relevé mensuel pour le moment. | [ ] |
 | `merchantStatements.errorBalance` | تعذّر تحميل الرصيد المستحق. | Impossible de charger l'encours. | [ ] |
 | `merchantStatements.errorList` | تعذّر تحميل الكشوفات. | Impossible de charger les relevés. | [ ] |
-| `merchantStatements.invoicedDue` | فواتير للسداد | Factures à régler | [ ] |
+| `merchantStatements.invoicedDue` | الفواتير الشهرية الواجبة الدفع | Factures mensuelles à régler | [ ] |
 | `merchantStatements.limit` | السقف | Plafond | [ ] |
 | `merchantStatements.listTitle` | الكشوفات الشهرية | Relevés mensuels | [ ] |
 | `merchantStatements.loading` | جارٍ التحميل… | Chargement… | [ ] |

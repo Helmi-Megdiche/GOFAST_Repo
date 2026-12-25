@@ -1861,15 +1861,15 @@
       "dueNone": "Aucune facture à régler",
       "dueLoading": "Calcul de la somme à régler…",
       "dueError": "La somme à régler n'a pas pu être calculée.",
-      "month": "Mois",
+      "month": "Émises en",
       "allMonths": "Toutes les factures",
       "shown": "{count, plural, one {# facture affichée} other {# factures affichées}}",
       "more": "Afficher plus",
       "loadingMore": "Chargement…",
       "moreError": "La suite n'a pas pu être chargée.",
       "emptyText": "Les factures de votre entreprise apparaissent ici.",
-      "emptyMonthTitle": "Aucune facture sur ce mois",
-      "emptyMonthText": "Choisissez un autre mois ou toutes les factures."
+      "emptyMonthTitle": "Aucune facture émise ce mois-là",
+      "emptyMonthText": "La facture d'un mois est émise après la fin de ce mois. Choisissez un autre mois ou toutes les factures."
     }
   },
   "claims": {
@@ -9389,7 +9389,7 @@
     "available": "Disponible",
     "openOrders": "Commandes en cours",
     "unbilled": "Pas encore facturé",
-    "invoicedDue": "Factures à régler",
+    "invoicedDue": "Factures mensuelles à régler",
     "progress": "Part utilisée du plafond",
     "percent": "{percent} % du plafond utilisé",
     "blocked": {

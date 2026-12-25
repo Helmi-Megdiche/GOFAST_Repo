@@ -346,7 +346,7 @@ test("EX09: an amount due that cannot be read whole is an error, not a part of i
 }) => {
   const many = Array.from({ length: 130 }, (_, i) => invoice(i + 1, { total_millimes: 1_000 }));
   const api = await fakeApi(page, { kind: "merchant", invoices: many });
-  // The first two answers of the list route: the tile's second page or the list itself fails.
+  // The tile's second page fails; the list and the tile's first page answer.
   await page.route("**/v1/invoices?*cursor=100*", (route) =>
     route.fulfill({
       status: 500,
@@ -379,7 +379,7 @@ test("EX09: the month is in the URL, and a late answer of another month changes 
   api.state.next.set("GET /v1/invoices", [{ status: 200, gate }]);
   await main(page).getByRole("button", { name: "Afficher plus" }).click();
   await expect.poll(() => api.lists().length).toBe(2);
-  const month = main(page).getByRole("combobox", { name: "Mois" });
+  const month = main(page).getByRole("combobox", { name: "Émises en" });
   await month.selectOption("2026-10");
   await expect(page).toHaveURL("/fr/pro/factures?mois=2026-10");
   await expect(rows(page)).toHaveCount(1);
@@ -387,7 +387,11 @@ test("EX09: the month is in the URL, and a late answer of another month changes 
   expect([asked.get("from"), asked.get("to")]).toEqual(["2026-10-01", "2026-10-31"]);
   const late = page.waitForResponse((r) => r.url().includes("cursor=25"));
   release();
-  await late;
+  await (await late).finished();
+  // Two frames, so that React has handled the answer before the rows are counted.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   await expect(rows(page)).toHaveCount(1);
   await expect(view(page, october.number)).toBeVisible();
 
@@ -397,7 +401,7 @@ test("EX09: the month is in the URL, and a late answer of another month changes 
   await expect(rows(page)).toHaveCount(19 + 1);
   await month.selectOption("2026-09");
   await expect(
-    main(page).getByRole("heading", { name: "Aucune facture sur ce mois" }),
+    main(page).getByRole("heading", { name: "Aucune facture émise ce mois-là" }),
   ).toBeVisible();
   await month.selectOption("");
   await expect(page).toHaveURL("/fr/pro/factures");
@@ -422,6 +426,11 @@ test("EX09: a monthly invoice is late, shows its month and counts its orders", a
   await expect(rows(page).nth(1)).toContainText(NOTE);
   await expect(rows(page).nth(2)).toContainText("Facture mensuelle, novembre 2026");
   await expect(rows(page).nth(2)).toContainText("En retard");
+  // The filter is the month of issue: November's invoice leaves in December, and the empty month says so.
+  await page.goto("/fr/pro/factures?mois=2026-11");
+  await expect(main(page)).toContainText("La facture d'un mois est émise après la fin de ce mois.");
+  await page.goto("/fr/pro/factures?mois=2026-12");
+  await expect(rows(page).nth(2)).toContainText("Facture mensuelle, novembre 2026");
   await view(page, bill.number).click();
   await expect(main(page)).toContainText("Mois facturé");
   await expect(main(page)).toContainText("novembre 2026");
