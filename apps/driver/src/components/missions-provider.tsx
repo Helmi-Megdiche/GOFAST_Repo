@@ -17,9 +17,11 @@ import {
   driverAuthPort,
   dutyPort,
   missionPort,
+  offlineMissions,
   type DutyState,
   type Mission,
 } from "@/lib/data";
+import { NetworkError } from "@/lib/data/api/errors";
 import { liveChannel } from "@/lib/data/live-channel";
 import { usesApi } from "@/lib/data/api-domains";
 import { useLiveMissions, type LiveSignal } from "@/lib/live-missions";
@@ -35,7 +37,10 @@ type MissionsState = {
   missions: Mission[];
   /** Missions offered to the driver and not yet answered or expired, oldest first. Empty while off duty. */
   offers: Mission[];
-  failed: boolean;
+  /** #622: why the last read failed: no answer came ("offline"), or a bad one. */
+  failed: ReadFailure;
+  /** The same for a press on the duty switch. Cleared by the next press and the next read that succeeds. */
+  dutyFailed: ReadFailure;
   /** The server refused going off duty because a mission is accepted or arrived (LIV-02). Cleared by the next change or read. */
   activeMission: boolean;
   busy: boolean;
@@ -53,6 +58,10 @@ type MissionsState = {
   /** XC4: hears the channel's `ready`, `resync` and other events through the one socket. Returns the way to stop. */
   subscribeLive(listener: (signal: LiveSignal) => void): () => void;
 };
+
+export type ReadFailure = null | "offline" | "error";
+
+const failureOf = (error: unknown) => (error instanceof NetworkError ? "offline" : "error");
 
 const MissionsContext = createContext<MissionsState | null>(null);
 
@@ -73,17 +82,20 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   const [duty, setDuty] = useState<DutyState | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [offers, setOffers] = useState<Mission[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ReadFailure>(null);
+  const [dutyFailed, setDutyFailed] = useState<ReadFailure>(null);
   const [activeMission, setActiveMission] = useState(false);
   const [busy, setBusy] = useState(false);
-  // A read that was asked earlier must not overwrite a newer one.
-  const latest = useRef(0);
+  // Reads are numbered: one asked earlier than the last applied success says nothing. A newer read merely being asked voids
+  // nothing, or reads slower than the poll would all be dropped (#622).
+  const asked = useRef(0);
+  const applied = useRef(0);
   const [clock] = useState(() => createServerClock());
   const serverNowMs = useCallback(() => clock.nowMs(), [clock]);
   const noteServerTime = useCallback((iso: string) => clock.observe(iso), [clock]);
 
   const refresh = useCallback(async () => {
-    const mine = ++latest.current;
+    const mine = ++asked.current;
     // A read says what is true now: the refusal of an earlier change must not outlive the mission it was about.
     setActiveMission(false);
     try {
@@ -105,13 +117,25 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         list = all.missions;
         offered = open.missions;
       }
-      if (mine !== latest.current) return;
+      if (mine <= applied.current) return;
+      applied.current = mine;
       setDuty(state);
       setMissions(list);
       setOffers(offered);
-      setFailed(false);
-    } catch {
-      if (mine === latest.current) setFailed(true);
+      setFailed(null);
+      setDutyFailed(null);
+    } catch (error) {
+      if (mine <= applied.current) return;
+      if (applied.current === 0) {
+        // #612: nothing read since the app opened: what was kept for this driver, until an answer comes.
+        const kept = await offlineMissions()?.read(driverId);
+        if (applied.current !== 0) return;
+        if (kept) {
+          setDuty(kept.duty);
+          setMissions(kept.missions);
+        }
+      }
+      setFailed(failureOf(error));
     }
   }, [driverId, clock]);
 
@@ -158,11 +182,11 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   const setOnDuty = useCallback(
     async (onDuty: boolean) => {
       setBusy(true);
-      setFailed(false);
+      setDutyFailed(null);
       setActiveMission(false);
       try {
         const state = await dutyPort().set(driverId, onDuty);
-        latest.current += 1;
+        applied.current = asked.current;
         setDuty(state);
         // The read below fills in the missions and the offers; going off duty empties both at once.
         if (!state.onDuty) {
@@ -173,7 +197,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         // The refusal is not a failure: the duty stays as it was and the screen says why.
         if (error instanceof DutyRefused) setActiveMission(true);
-        else setFailed(true);
+        else setDutyFailed(failureOf(error));
       } finally {
         setBusy(false);
       }
@@ -182,6 +206,28 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   );
 
   const delivery = useDeliveryMemory({ driverId, noteServerTime, refresh });
+
+  // #612: kept for a reopen without network. What the server answered since the last read is memory only: it is saved with it, or a
+  // mission it ended, or a parcel it saw handed over, would come back as work to do.
+  useEffect(() => {
+    if (duty === null) return;
+    void offlineMissions()?.save(driverId, {
+      duty,
+      missions: missionView(missions, [], delivery.moved).map((m) => ({
+        ...m,
+        items: m.items.map((item) => {
+          const known = delivery.parcelState(m.id, item.parcelId);
+          return known === "handedOver" || known === "failed"
+            ? {
+                ...item,
+                outcome: known === "failed" ? ("failed" as const) : ("delivered" as const),
+                offlineCheck: null,
+              }
+            : item;
+        }),
+      })),
+    });
+  }, [driverId, duty, missions, delivery]);
 
   const shown = useMemo(
     () => missionView(missions, delivery.items, delivery.moved),
@@ -194,6 +240,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       missions: shown,
       offers,
       failed,
+      dutyFailed,
       activeMission,
       busy,
       setOnDuty,
@@ -209,6 +256,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       shown,
       offers,
       failed,
+      dutyFailed,
       activeMission,
       busy,
       setOnDuty,

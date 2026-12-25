@@ -16,7 +16,7 @@ import { readItem, writeItem } from "./storage";
  * IndexedDB (`lib/photo-store.ts`), an item only names them.
  *
  * RULING (LIV-10, R402): a queued proof keeps the recipient code on the device until it is sent; the server rechecks it. It is removed
- * when the item is dropped, never logged, and it is the one allowed exception to "no code in storage". Salt and offline check are never stored.
+ * when the item is dropped, never logged, and it is the one allowed exception to "no code in storage". Salt and offline check are never stored here (#612: the Keystore copy of the missions holds them).
  * Anything damaged reads as missing and never throws.
  */
 export const QUEUE_KEY_PREFIX = "fg.driver.queue.";

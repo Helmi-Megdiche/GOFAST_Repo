@@ -129,6 +129,25 @@ for (const locale of LOCALES) {
       );
     });
 
+    test("LIV-10 #622 without network: a calm band over the missions, no red box, gone when it is back", async ({
+      page,
+    }) => {
+      await signIn(page, locale.code);
+      await noChat(page);
+      await goOnDuty(page, locale.code);
+      await expect(page.getByRole("article")).toHaveCount(1);
+      const band = page.getByRole("status").filter({ hasText: t.offline.offlineTitle });
+
+      await page.context().setOffline(true);
+      await expect(band).toContainText(t.offline.canContinue);
+      await expect(page.getByRole("article")).toHaveCount(1);
+      await expect(page.getByText(t.genericError)).toHaveCount(0);
+      await checkScreen(page, locale, "al04-offline");
+
+      await page.context().setOffline(false);
+      await expect(band).toHaveCount(0);
+    });
+
     test("off duty it is the AL03 screen: no mission is shown", async ({ page }) => {
       await signIn(page, locale.code);
       await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.home.offTitle);

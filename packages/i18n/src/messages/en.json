@@ -8853,7 +8853,8 @@
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
       "footer": "Device recognised. Forgot your code? Call your manager.",
       "greetingNoName": "Hello, enter your code",
-      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration."
+      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration.",
+      "offline": "No network. GOFAST tries again by itself when it is back."
     },
     "unknownDevice": {
       "title": "This device is not recognised.",
@@ -8903,7 +8904,8 @@
       "offBody": "Go on duty to receive missions. Your position will then be shared.",
       "goOn": "Go on duty",
       "goOff": "Go off duty",
-      "activeMission": "You cannot go off duty during a mission in progress. Finish it first."
+      "activeMission": "You cannot go off duty during a mission in progress. Finish it first.",
+      "dutyOffline": "No network. Try again when it is back."
     },
     "profile": {
       "signOut": "Sign out"
@@ -8954,7 +8956,9 @@
       "emptyTitle": "No missions right now",
       "emptyBody": "New missions appear here as soon as they are offered to you.",
       "noCash": "No cash to collect",
-      "roundStop": "Stop {position} of {total}, <name></name>"
+      "roundStop": "Stop {position} of {total}, <name></name>",
+      "beforeTomorrow": "Tomorrow, before <time></time>",
+      "beforeDay": "{day}, before <time></time>"
     },
     "alert": {
       "title": "New mission",
@@ -9293,7 +9297,8 @@
         "pickupFailure": "The failed pickup was not recorded. Report it to operations.",
         "photoRefused": "The photo of the failed pickup was refused: the report was not recorded. Report it to operations.",
         "photoLost": "The photo of the failed pickup is no longer on the phone: the report was not recorded. Report it to operations."
-      }
+      },
+      "noData": "No network. Your missions will show as soon as it is back."
     },
     "cash": {
       "title": "My cash",
@@ -9376,7 +9381,9 @@
       "answerOverdue": "The time to answer is over (<when></when>). GOFAST may decide without you: answer now.",
       "settledWithout": "GOFAST handled this gap without your answer. You can still answer: your answer is kept with the decision.",
       "lateTitle": "Answer saved",
-      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it."
+      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it.",
+      "gapAgreedTitle": "Amount confirmed",
+      "gapAgreedBody": "You confirmed the counted amount. The accountant will look into the gap."
     },
     "position": {
       "iphoneSharing": "Position shared, app open",

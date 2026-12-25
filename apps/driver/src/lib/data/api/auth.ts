@@ -14,6 +14,7 @@ import type {
 } from "../ports";
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
+import type { OfflineCopy } from "./offline-copy";
 import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
 import { endTurn, whoAsked } from "./session-turn";
 import { createDriverVault } from "./vault";
@@ -28,6 +29,8 @@ export type ApiAuthOptions = Omit<ApiClientOptions, "onUnauthorized"> & {
   deviceId?: () => string;
   /** The token of the `bearer` transport, shared with `fetch`. Default: kept in the Android Keystore. */
   tokens?: SessionToken;
+  /** #612: with a token only, what opens the app without network. */
+  copy?: OfflineCopy;
 };
 
 /** Retry-After in seconds, or null when missing or unreadable. */
@@ -69,8 +72,9 @@ function registerRefusal(status: number, error: unknown): RegisterResult {
 
 /**
  * The API adapter of the driver sign-in (LIV-01). The session is the httpOnly cookie (`cookie`), or a token in the Android
- * Keystore (`bearer`, sent by `fetch`). This adapter keeps the server's answer in memory (never in storage, RV-19) and never holds a
- * PIN. A 401 from a driver route clears it, unless it answers an older token; a lost answer or a 5xx never does (RV-31).
+ * Keystore (`bearer`, sent by `fetch`). This adapter keeps the server's answer in memory, never in the web storage (RV-19), and never
+ * holds a PIN. A 401 from a driver route clears it, unless it answers an older token; a lost answer or a 5xx never does (RV-31).
+ * #612: with a token, `copy` (in the Keystore) gives the session back to an app reopened without network.
  */
 export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const serverNow = options.serverNow ?? (() => serverClock.nowMs());
@@ -89,11 +93,13 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const tokens = bearer
     ? (options.tokens ?? createSessionToken({ vault: createDriverVault(), deviceId }))
     : null;
+  const copy = tokens ? options.copy : undefined;
   const usedToken = () => tokens?.current() ?? null;
-  /** The token and the session go together. */
+  /** The token, the session and the offline copy go together. */
   async function forget() {
     setSession(null);
-    await tokens?.clear();
+    // Asked together: a sign-in that comes meanwhile starts its own copy after this one is gone.
+    await Promise.all([tokens?.clear(), copy?.clear()]);
   }
 
   const client: ApiClient = createApiClient({
@@ -115,6 +121,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
       await tokens.load();
       if (tokens.current() === null) {
         setSession(null);
+        await copy?.clear();
         return null;
       }
     }
@@ -123,10 +130,23 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
       const { data, response } = await client.GET("/v1/driver/session");
       // Signed in or out while this was in flight: the answer is about an older token.
       if (usedToken() !== used) return session;
-      if (response.status === 200 && isMe(data)) setSession(toSession(data));
-      else if (response.status === 401) await forget();
+      if (response.status === 200 && isMe(data)) {
+        setSession(toSession(data));
+        return session;
+      }
+      if (response.status === 401) {
+        await forget();
+        return session;
+      }
+      // Any other answer under 500 is not an outage.
+      if (response.status < 500) return session;
     } catch (error) {
       if (!(error instanceof NetworkError)) throw error;
+    }
+    // #612: the server did not say. An app just opened takes who signed in from the copy of this token.
+    if (copy && used !== null && session === null) {
+      const kept = await copy.session(used);
+      if (kept && usedToken() === used && session === null) setSession(kept);
     }
     return session;
   }
@@ -236,7 +256,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
             const token: unknown = data.session_token;
             if (typeof token !== "string" || token === "") return unavailable;
             const older = tokens.current();
-            await tokens.set(token);
+            await Promise.all([tokens.set(token), copy?.start(toSession(data), token)]);
             // Best effort and not awaited. Its own Authorization: the new session is not touched.
             if (older !== null && older !== token) {
               void client
@@ -289,6 +309,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         // No token: this phone holds no session to end.
         if (tokens.current() === null) {
           setSession(null);
+          await copy?.clear();
           return { ok: true };
         }
       }

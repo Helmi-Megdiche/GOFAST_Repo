@@ -2,8 +2,10 @@ import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Badge, Icon, Ltr } from "@fastgo/ui";
 import { Money, Time } from "@/components/format";
+import { useMissions } from "@/components/missions-provider";
 import type { Mission } from "@/lib/data";
 import { groupMissions, stepStop } from "@/lib/missions";
+import { addDays, formatDay, tunisDay } from "@/lib/calendar";
 import { googleMapsUrl, wazeUrl } from "@/lib/navigation";
 
 /** The two navigation actions of a mission. Only coordinates go in the URLs. No coordinates, no button, and a line says so. */
@@ -77,6 +79,19 @@ function RoundPlace({ mission }: { mission: Mission }) {
   );
 }
 
+/** #623: the end of a slot. A day that is not today's in Tunis is said, by the server's clock. */
+function Before({ end }: { end: string }) {
+  const t = useTranslations("driverApp.missions");
+  const locale = useLocale();
+  const { serverNowMs } = useMissions();
+  const today = tunisDay(serverNowMs());
+  const day = tunisDay(Date.parse(end));
+  const time = () => <Time value={end} />;
+  if (day === today) return t.rich("before", { time });
+  if (day === addDays(today, 1)) return t.rich("beforeTomorrow", { time });
+  return t.rich("beforeDay", { day: formatDay(day, locale), time });
+}
+
 function CurrentCard({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
   const locale = useLocale();
@@ -116,7 +131,7 @@ function CurrentCard({ mission }: { mission: Mission }) {
         {stop.window === null ? null : (
           <span className="inline-flex items-center gap-2">
             <Icon name="clock" size="sm" />
-            {t.rich("before", { time: () => <Time value={stop.window ?? ""} /> })}
+            <Before end={stop.window} />
           </span>
         )}
       </div>

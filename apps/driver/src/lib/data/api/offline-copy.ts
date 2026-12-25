@@ -1,0 +1,163 @@
+import type { StoredToken, TokenVault } from "@fastgo/native/session-token";
+import type { DriverSession, DutyState, Mission } from "../ports";
+
+/** PROVISIONAL: the server's fixed session length (#189). The copy opens nothing after it. */
+export const OFFLINE_OPEN_MS = 12 * 3600_000;
+/** How far in the future a sign-in may look before the phone's clock is not believed. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
+export type OfflineMissions = { duty: DutyState; missions: Mission[] };
+
+type Copy = {
+  v: 1;
+  /** SHA-256 of the session token the copy belongs to: another session never reads it. */
+  tokenHash: string;
+  driverId: string;
+  firstName: string;
+  signedInAt: number;
+  duty: DutyState | null;
+  missions: Mission[] | null;
+};
+
+async function hash(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const isDuty = (value: unknown) =>
+  isObject(value) &&
+  typeof value.onDuty === "boolean" &&
+  (value.since === null || typeof value.since === "string");
+
+const isMission = (value: unknown) =>
+  isObject(value) &&
+  typeof value.id === "string" &&
+  (value.status === "accepted" || value.status === "arrived") &&
+  isObject(value.pickup) &&
+  isObject(value.delivery) &&
+  isObject(value.parcels) &&
+  Array.isArray(value.items);
+
+const isCopy = (value: unknown): value is Copy =>
+  isObject(value) &&
+  value.v === 1 &&
+  typeof value.tokenHash === "string" &&
+  typeof value.driverId === "string" &&
+  typeof value.firstName === "string" &&
+  Number.isFinite(value.signedInAt) &&
+  (value.duty === null || isDuty(value.duty)) &&
+  (value.missions === null || (Array.isArray(value.missions) && value.missions.every(isMission)));
+
+/**
+ * LIV-10, #612: what opens the app when it was closed and there is no network: who signed in and the missions under way, in a vault
+ * of its own (the Android Keystore, never the web storage). Vault operations run in call order and none rejects: a Keystore failure
+ * means no copy.
+ */
+export function createOfflineCopy(options: {
+  vault: TokenVault;
+  deviceId: () => string;
+  /** The phone's clock (epoch ms), at sign-in and at the reopen: the server's time is not known without network. */
+  now: () => number;
+}) {
+  const { vault, deviceId, now } = options;
+  let kept: Copy | null = null;
+  let loaded = false;
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function run<T>(operation: () => Promise<T>, fallback: T): Promise<T> {
+    const result = queue.then(operation).catch(() => fallback);
+    queue = result;
+    return result;
+  }
+
+  async function wipe() {
+    kept = null;
+    loaded = true;
+    await vault.clear().catch(() => {});
+  }
+
+  async function load() {
+    if (loaded) return;
+    loaded = true;
+    try {
+      const stored: StoredToken | null = await vault.read();
+      if (stored === null) return;
+      // The vault keeps {token, deviceId}: the copy travels as JSON in `token`.
+      const value: unknown = JSON.parse(stored.token);
+      if (!isCopy(value)) await wipe();
+      else if (stored.deviceId === deviceId()) kept = value;
+    } catch {
+      await wipe();
+    }
+  }
+
+  async function write(copy: Copy) {
+    try {
+      await vault.write({ token: JSON.stringify(copy), deviceId: deviceId() });
+      kept = copy;
+    } catch {
+      // An older copy must not come back.
+      await wipe();
+    }
+  }
+
+  /** The copy, if it may open the app. One past its time holds names and addresses for nothing: it goes. */
+  async function open() {
+    await load();
+    if (kept === null) return null;
+    const age = now() - kept.signedInAt;
+    if (age >= OFFLINE_OPEN_MS) await wipe();
+    return age >= -CLOCK_SLACK_MS ? kept : null;
+  }
+
+  return {
+    /** At a successful sign-in only. */
+    start(session: DriverSession, token: string): Promise<void> {
+      const signedInAt = now();
+      return run(async () => {
+        loaded = true;
+        await write({
+          v: 1,
+          tokenHash: await hash(token),
+          driverId: session.driverId,
+          firstName: session.firstName,
+          signedInAt,
+          duty: null,
+          missions: null,
+        });
+      }, undefined);
+    },
+    session(token: string): Promise<DriverSession | null> {
+      return run(async () => {
+        const copy = await open();
+        if (copy === null || copy.tokenHash !== (await hash(token))) return null;
+        return { driverId: copy.driverId, firstName: copy.firstName, deviceId: deviceId() };
+      }, null);
+    },
+    saveMissions(driverId: string, { duty, missions }: OfflineMissions): Promise<void> {
+      return run(async () => {
+        await load();
+        if (kept === null || kept.driverId !== driverId) return;
+        const under = duty.onDuty
+          ? missions.filter((m) => m.status === "accepted" || m.status === "arrived")
+          : [];
+        const next: Copy = { ...kept, duty, missions: under };
+        if (JSON.stringify(next) !== JSON.stringify(kept)) await write(next);
+      }, undefined);
+    },
+    missions(driverId: string): Promise<OfflineMissions | null> {
+      return run(async () => {
+        const copy = await open();
+        if (copy === null || copy.driverId !== driverId) return null;
+        if (copy.duty === null || copy.missions === null) return null;
+        return { duty: copy.duty, missions: copy.missions };
+      }, null);
+    },
+    clear: (): Promise<void> => run(wipe, undefined),
+  };
+}
+
+export type OfflineCopy = ReturnType<typeof createOfflineCopy>;

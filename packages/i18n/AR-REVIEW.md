@@ -6685,6 +6685,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.expected` | المبلغ المتوقع: <amount></amount> | Montant attendu : <amount></amount> | [ ] |
 | `driverApp.handover.expectedLabel` | المبلغ المتوقع | Montant attendu | [ ] |
 | `driverApp.handover.gap` | الفرق | Écart | [ ] |
+| `driverApp.handover.gapAgreedBody` | لقد أكدت المبلغ المحسوب. سيراجع المحاسب الفرق. | Vous avez confirmé le montant compté. Le comptable va examiner l'écart. | [ ] |
+| `driverApp.handover.gapAgreedTitle` | تم تأكيد المبلغ | Montant confirmé | [ ] |
 | `driverApp.handover.gapNone` | لا فرق | Aucun écart | [ ] |
 | `driverApp.handover.gapOver` | زيادة <amount></amount> | <amount></amount> en trop | [ ] |
 | `driverApp.handover.gapPendingBody` | سيراجع المحاسب الفرق. | Le comptable va examiner l'écart. | [ ] |
@@ -6735,6 +6737,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.history.week` | هذا الأسبوع | Cette semaine | [ ] |
 | `driverApp.history.yesterday` | أمس | Hier | [ ] |
 | `driverApp.home.activeMission` | لا يمكن الخروج من الخدمة أثناء وجود مهمة جارية. يرجى إنهاؤها أولاً. | Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord. | [ ] |
+| `driverApp.home.dutyOffline` | لا توجد شبكة. أعد المحاولة عند عودتها. | Pas de réseau. Réessayez quand il est de retour. | [ ] |
 | `driverApp.home.goOff` | الانتقال إلى خارج الخدمة | Passer hors service | [ ] |
 | `driverApp.home.goOn` | الانتقال إلى الخدمة | Passer en service | [ ] |
 | `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
@@ -6752,6 +6755,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
 | `driverApp.missions.address` | {street}، {delegation} | {street}, {delegation} | [ ] |
 | `driverApp.missions.before` | قبل <time></time> | Avant <time></time> | [ ] |
+| `driverApp.missions.beforeDay` | {day}، قبل <time></time> | {day}, avant <time></time> | [ ] |
+| `driverApp.missions.beforeTomorrow` | غدًا، قبل <time></time> | Demain, avant <time></time> | [ ] |
 | `driverApp.missions.cash` | المبلغ المطلوب تحصيله <amount></amount> | À encaisser <amount></amount> | [ ] |
 | `driverApp.missions.current` | قيد التنفيذ | En cours | [ ] |
 | `driverApp.missions.emptyBody` | تظهر المهام الجديدة هنا بمجرد عرضها عليك. | Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées. | [ ] |
@@ -6796,6 +6801,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.failureTitle` | تعذّر التسليم <ltr>{code}</ltr> | Livraison impossible <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون GOFAST مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand GOFAST est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
 | `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
+| `driverApp.offline.noData` | لا توجد شبكة. ستظهر مهامك فور عودتها. | Pas de réseau. Vos missions s'affichent dès son retour. | [ ] |
 | `driverApp.offline.noRoom` | لم يبقَ في الهاتف مكان لحفظ الصورة. أفرغ بعض المساحة، أو أعد المحاولة عند عودة الشبكة. | Le téléphone n'a plus de place pour garder la photo. Libérez de l'espace, ou réessayez quand le réseau revient. | [ ] |
 | `driverApp.offline.noticeBanner` | توجد تعليمات حول استلام يجب قراءتها | Une consigne sur une collecte est à lire | [ ] |
 | `driverApp.offline.noticeHeading` | للقراءة | À lire | [ ] |
@@ -6959,6 +6965,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.signIn.greetingNoName` | مرحبًا، أدخل رمزك | Bonjour, saisissez votre code | [ ] |
 | `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
 | `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
+| `driverApp.signIn.offline` | لا توجد شبكة. يعيد GOFAST المحاولة تلقائيًا عند عودتها. | Pas de réseau. GOFAST réessaie tout seul dès son retour. | [ ] |
 | `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
 | `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
 | `driverApp.signIn.submit` | تأكيد | Valider | [ ] |

@@ -80,7 +80,7 @@ export function toMission(m: ContractMission): Mission {
       barcode: i.barcode,
       // Absent from an API before the field: as if nothing was done.
       outcome: i.outcome ?? null,
-      // R402: kept in memory by the screens, never stored or logged. Null for a pickup, an offer, or when no attempt is left (R401).
+      // R402: never logged, never in the web storage (the Android Keystore copy of #612 holds it). Null for a pickup, an offer, or when no attempt is left (R401).
       offlineCheck:
         i.offline_check === null || i.offline_check === undefined
           ? null

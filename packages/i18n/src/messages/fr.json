@@ -8853,7 +8853,8 @@
       "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
       "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable.",
       "greetingNoName": "Bonjour, saisissez votre code",
-      "alreadyRegistered": "Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement."
+      "alreadyRegistered": "Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement.",
+      "offline": "Pas de réseau. GOFAST réessaie tout seul dès son retour."
     },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",
@@ -8903,7 +8904,8 @@
       "offBody": "Passez en service pour recevoir des missions. Votre position sera alors partagée.",
       "goOn": "Passer en service",
       "goOff": "Passer hors service",
-      "activeMission": "Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord."
+      "activeMission": "Vous ne pouvez pas passer hors service pendant une mission en cours. Terminez-la d'abord.",
+      "dutyOffline": "Pas de réseau. Réessayez quand il est de retour."
     },
     "profile": {
       "signOut": "Se déconnecter"
@@ -8954,7 +8956,9 @@
       "emptyTitle": "Aucune mission pour le moment",
       "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées.",
       "noCash": "Sans encaissement",
-      "roundStop": "Arrêt {position} sur {total}, <name></name>"
+      "roundStop": "Arrêt {position} sur {total}, <name></name>",
+      "beforeTomorrow": "Demain, avant <time></time>",
+      "beforeDay": "{day}, avant <time></time>"
     },
     "alert": {
       "title": "Nouvelle mission",
@@ -9293,7 +9297,8 @@
         "pickupFailure": "La collecte impossible n'a pas été enregistrée. Signalez-le à l'exploitation.",
         "photoRefused": "La photo de la collecte impossible a été refusée : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation.",
         "photoLost": "La photo de la collecte impossible n'est plus sur le téléphone : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation."
-      }
+      },
+      "noData": "Pas de réseau. Vos missions s'affichent dès son retour."
     },
     "cash": {
       "title": "Ma caisse",
@@ -9376,7 +9381,9 @@
       "answerOverdue": "Le délai de réponse est passé (<when></when>). GOFAST peut décider sans vous : répondez maintenant.",
       "settledWithout": "GOFAST a traité cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision.",
       "lateTitle": "Réponse enregistrée",
-      "lateBody": "GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision."
+      "lateBody": "GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision.",
+      "gapAgreedTitle": "Montant confirmé",
+      "gapAgreedBody": "Vous avez confirmé le montant compté. Le comptable va examiner l'écart."
     },
     "position": {
       "iphoneSharing": "Position partagée, application ouverte",
