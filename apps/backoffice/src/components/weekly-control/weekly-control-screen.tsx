@@ -17,7 +17,7 @@ import {
 import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import { weekDates } from "./week-dates";
+import { weekDates, weekRange } from "./week-dates";
 import { WeeklyControlView } from "./weekly-control-view";
 
 /** R706, T46: management only. No row of the matrix is this narrow, so the role is named; any other role asks the API nothing. */
@@ -99,7 +99,9 @@ function WeeklyControl() {
                 ) : null}
                 {choices.map((choice) => (
                   <option key={choice.week} value={choice.week}>
-                    {t(`options.${choice.state}`, weekDates(choice.week, locale))}
+                    {t(`options.${choice.state}`, {
+                      week: weekRange(choice.week, locale),
+                    })}
                   </option>
                 ))}
               </Select>

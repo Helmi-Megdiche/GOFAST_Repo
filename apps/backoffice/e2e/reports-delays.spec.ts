@@ -166,7 +166,7 @@ test("BO-17: the period is kept when changing report", async ({ page }) => {
   await expect(page).toHaveURL(/\/fr\/rapports\/livreurs\?from=2026-12-01&to=2026-12-15$/);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-17 A29 delays in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

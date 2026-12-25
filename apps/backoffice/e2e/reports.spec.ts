@@ -328,7 +328,7 @@ test("BO-17: a 401 sends the person to sign in", async ({ page }) => {
   await expect(page).toHaveURL(/\/fr\/connexion/);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-17 A29 in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

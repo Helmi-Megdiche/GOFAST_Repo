@@ -41,7 +41,7 @@
   "FE-07": {
    "state": "done",
    "name": "French, Arabic (RTL) and English",
-   "note": "Arabic native review still to do"
+   "note": "Every back-office and driver screen is tested in English too (QB3, #585); reading by native speakers of Arabic and English still to do"
   },
   "FE-13": {
    "state": "partial",
@@ -1286,6 +1286,13 @@
    "title": "E-mail receipt of a contact request with its reference, in the language of the page",
    "state": "done",
    "prs": [586]
+  },
+  {
+   "id": "QA4",
+   "group": "borest",
+   "title": "Logistics edits or cancels an order only once it is confirmed",
+   "state": "done",
+   "prs": [592]
   },
   {
    "id": "XB3",

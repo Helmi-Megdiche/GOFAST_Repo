@@ -299,11 +299,18 @@ test("S3 DR30 an Arabic calendar date reads in Arabic order, not forced left to 
   await expect(page.locator('main [dir="ltr"]').filter({ hasText: "ديسمبر" })).toHaveCount(0);
 });
 
-test("DR30 the prepare dialog at 360 px in ar: no horizontal scroll, axe", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await signIn(page, merchantApi(), "accountant");
-  await page.goto("/ar/reversements");
-  await page.getByRole("button", { name: /^إعداد التحويلات/ }).click();
-  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(3);
-  await checkPage(page, LOCALES[1]);
-});
+for (const [locale, prepare] of [
+  [LOCALES[1], /^إعداد التحويلات/],
+  [LOCALES[2], /^Prepare transfers/],
+] as const) {
+  test(`DR30 the prepare dialog at 360 px in ${locale.code}: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, merchantApi(), "accountant");
+    await page.goto(`/${locale.code}/reversements`);
+    await page.getByRole("button", { name: prepare }).click();
+    await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(3);
+    await checkPage(page, locale);
+  });
+}

@@ -322,9 +322,10 @@ jobs:
           retention-days: 14
 
   # GH-25: the back-office e2e. Its own config (playwright.config.ts of apps/backoffice builds and serves the app on
-  # port 3300), every /v1 call answered by the spec (page.route), in three shards. The "E2E" check below includes its result.
+  # port 3300), every /v1 call answered by the spec (page.route), in four shards (QB3: with every screen
+  # in English too, three took up to 12 min for a 15 min limit). The "E2E" check below includes its result.
   e2e-backoffice:
-    name: E2E back-office shard ${{ matrix.shard }}/3
+    name: E2E back-office shard ${{ matrix.shard }}/4
     needs: [checks, changes, e2e-prior]
     if: >-
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
@@ -334,7 +335,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -364,7 +365,7 @@ jobs:
           app: apps/backoffice
 
       - name: Run this shard of the back-office e2e
-        run: pnpm --filter @fastgo/backoffice exec playwright test --shard=${{ matrix.shard }}/3
+        run: pnpm --filter @fastgo/backoffice exec playwright test --shard=${{ matrix.shard }}/4
 
       - name: Upload traces and screenshots of failed tests
         if: ${{ failure() }}

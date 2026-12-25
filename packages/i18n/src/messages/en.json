@@ -2219,6 +2219,11 @@
     }
   },
   "backoffice": {
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page does not exist or has been moved.",
+      "home": "Back to the home screen"
+    },
     "meta": {
       "title": "GOFAST staff area"
     },
@@ -2732,7 +2737,11 @@
           "rejected": "The request was refused. Reload the page.",
           "unavailable": "The service did not answer. Try again: the change is not applied twice."
         },
-        "landmarkHint": "Empty keeps the current landmark. If the address or the delegation changes, the whole address is replaced: type the landmark again."
+        "landmarkHint": "Empty keeps the current landmark. If the address or the delegation changes, the whole address is replaced: type the landmark again.",
+        "notYours": {
+          "title": "This order is waiting for an agent",
+          "text": "Logistics can change or cancel it once it is confirmed."
+        }
       },
       "discountCode": "Discount (<code></code>)"
     },
@@ -2789,7 +2798,7 @@
         "openLabel": "View the order of parcel {code}",
         "retryDialog": {
           "title": "Try parcel <code></code> again?",
-          "text": "The parcel goes back to « At the depot » and waits for a new delivery.",
+          "text": "The parcel goes back to \"At the depot\" and waits for a new delivery.",
           "submit": "Start another try",
           "busy": "Sending…",
           "keep": "Close"
@@ -3022,10 +3031,10 @@
         "approve": "Approve"
       },
       "result": {
-        "offered": "Offer sent to {name}. It waits for the answer.",
+        "offered": "Offer sent to {name}, waiting for the answer.",
         "assigned": "Order assigned to {name} by phone.",
         "assignedDelivery": "Delivery given to {name} by phone.",
-        "approvedOffered": "Mission approved over the ceiling and offered to {name}.",
+        "approvedOffered": "Mission approved over the ceiling and offered to {name}",
         "approvedAssigned": "Mission approved over the ceiling and assigned to {name} by phone.",
         "approvedAssignedDelivery": "Mission approved over the ceiling and delivery given to {name} by phone."
       },
@@ -3094,7 +3103,7 @@
           "noRide": "No ride in progress.",
           "rides": "Rides in progress",
           "order": "View the order",
-          "orderAria": "View order {code}",
+          "orderAria": "View the order {code}",
           "vehicleState": "{vehicle} · {state}",
           "pickupLine": "<code></code> · Pickup",
           "deliveryLine": "<code></code> · Delivery"
@@ -4438,7 +4447,7 @@
       }
     },
     "client": {
-      "back": "Clients",
+      "back": "Customers",
       "loading": "Loading the customer…",
       "error": "The customer could not be loaded.",
       "retry": "Try again",
@@ -6631,7 +6640,7 @@
         "claim": "View claim <code></code>",
         "offer": "Delivery offered to <name></name>, no answer yet.",
         "offerNoName": "Delivery offered, no answer yet.",
-        "assigned": "Delivery under way with <name></name>.",
+        "assigned": "Delivery under way with <name></name>",
         "receive": "Received at the depot",
         "retry": "New attempt",
         "return": "Return to sender",
@@ -6848,10 +6857,10 @@
       "week": "Week",
       "chooseWeek": "Choose a week",
       "options": {
-        "plain": "{from} to {to}",
-        "running": "{from} to {to} (running)",
-        "toCheck": "{from} to {to} (to check)",
-        "checked": "{from} to {to} (checked)"
+        "plain": "{week}",
+        "running": "{week} (running)",
+        "toCheck": "{week} (to check)",
+        "checked": "{week} (checked)"
       },
       "errors": {
         "invalid": "Choose a week from the list.",
@@ -7264,9 +7273,9 @@
         "created": "Round created.",
         "saved": "Round saved.",
         "removed": "Round deleted.",
-        "given": "Round given to {name}.",
-        "givenStillWaiting": "Round given to {name}. {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again.",
-        "givenUnread": "Round given to {name}. Its stops could not be read again: check that none is still waiting."
+        "given": "Round given to {name}",
+        "givenStillWaiting": "Round given to {name}, but {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again.",
+        "givenUnread": "Round given to {name}, but its stops could not be read again: check that none is still waiting."
       },
       "stopRefusal": "Stop {position}, <code></code>: <reason></reason>",
       "approveAlone": "The logistics manager can approve this order alone in Dispatch.",

@@ -148,7 +148,7 @@ function Found({
                 {t("printLabels")}
               </Button>
             ) : null}
-            {role && canCancel(role, order.cancel_option.option) ? (
+            {role && canCancel(role, order.status, order.cancel_option.option) ? (
               <Button size="sm" variant="danger" onClick={() => setDialog("cancel")}>
                 {actions("cancel")}
               </Button>

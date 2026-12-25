@@ -223,10 +223,10 @@ test("R706: the list of weeks says which to check, and the address follows it", 
   await loaded(page);
   const options = select(page).locator("option");
   await expect(options).toHaveCount(27);
-  await expect(options.nth(0)).toHaveText("Du 21 décembre 2026 au 27 décembre 2026 (en cours)");
-  await expect(options.nth(1)).toHaveText("Du 14 décembre 2026 au 20 décembre 2026 (à contrôler)");
-  await expect(options.nth(2)).toHaveText("Du 7 décembre 2026 au 13 décembre 2026 (contrôlée)");
-  await expect(options.nth(4)).toHaveText("Du 23 novembre 2026 au 29 novembre 2026");
+  await expect(options.nth(0)).toHaveText("21–27 déc. 2026 (en cours)");
+  await expect(options.nth(1)).toHaveText("14–20 déc. 2026 (à contrôler)");
+  await expect(options.nth(2)).toHaveText("7–13 déc. 2026 (contrôlée)");
+  await expect(options.nth(4)).toHaveText("23–29 nov. 2026");
   await select(page).selectOption("2026-11-30");
   await expect(page).toHaveURL(/\?week=2026-11-30$/);
   await expect(main(page)).toContainText("Semaine du lundi 30 novembre 2026");

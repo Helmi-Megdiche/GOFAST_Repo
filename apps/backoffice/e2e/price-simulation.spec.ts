@@ -209,7 +209,7 @@ const SHOTS = process.env.SHOTS_DIR;
 test.describe("BO-14 pages", () => {
   test.use({ deviceScaleFactor: SHOTS ? 2 : 1 });
   for (const place of PLACES) {
-    for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+    for (const locale of LOCALES) {
       for (const viewport of VIEWPORTS) {
         test(`BO-14 ${place.name} in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
           page,

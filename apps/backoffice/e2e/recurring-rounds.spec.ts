@@ -75,7 +75,7 @@ const box = (page: Page, name: string) => page.getByRole("checkbox", { name, exa
 const dueList = (page: Page) => page.getByRole("list", { name: rec.due.label });
 const loadPanel = (page: Page) => page.getByRole("region", { name: fr.load.title });
 
-for (const locale of ["fr", "ar"] as const) {
+for (const locale of ["fr", "ar", "en"] as const) {
   for (const viewport of VIEWPORTS) {
     test(`GES-09 A07 due cards, load, list and form in ${locale} at ${viewport.width}px: no horizontal scroll, axe`, async ({
       page,

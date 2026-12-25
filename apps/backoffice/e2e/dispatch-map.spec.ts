@@ -32,7 +32,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 };
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-02 DR07 the map in ${locale.code} at ${viewport.width}px: drivers, rides, axe, no horizontal scroll`, async ({
       page,

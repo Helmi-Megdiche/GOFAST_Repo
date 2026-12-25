@@ -1,4 +1,4 @@
-import { hasAccess, type BackofficeRole } from "@fastgo/domain";
+import { hasAccess, inOwnWork, type BackofficeRole } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { ApiClient } from "./api";
 import type { Order, OrderDetail } from "./orders";
@@ -17,11 +17,16 @@ export const canConfirm = (role: BackofficeRole, status: Order["status"]): boole
   status === "received" && hasAccess(role, ["DR05"]);
 
 /**
- * DR06: the API lets agent, operations, logistics and admin cancel. DR06 Log A: own-work scope not enforced anywhere yet (Ala, 14 Dec, #26); the API decides. The option comes from the order, never from the status:
- * only a cancel the server would accept is offered.
+ * DR06: agent, operations, logistics and admin cancel; logistics only in its own work (`inOwnWork`, the API's rule). The option comes
+ * from the order, never from the status: only a cancel the server would accept is offered.
  */
-export const canCancel = (role: BackofficeRole, option: CancelOption["option"]): boolean =>
+export const canCancel = (
+  role: BackofficeRole,
+  status: Order["status"],
+  option: CancelOption["option"],
+): boolean =>
   hasAccess(role, ["DR06"]) &&
+  inOwnWork(role, status) &&
   (option === "free" || option === "withFee" || option === "mayHaveFee");
 
 /** The fee a staff member records. The amount of `applies` is the order's own `cancel_option.fee_millimes`, never typed or computed. */

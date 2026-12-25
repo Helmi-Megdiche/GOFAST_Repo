@@ -422,7 +422,7 @@ test("BO-11 DR19 A14 the API's 403 is the no-access page on the list and on one 
   await expect(h1(page)).toHaveText("Accès refusé");
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-11 DR19 A14 list in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

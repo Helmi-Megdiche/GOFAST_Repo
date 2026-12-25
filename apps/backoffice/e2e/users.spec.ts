@@ -299,19 +299,24 @@ for (const locale of LOCALES)
       await checkPage(page, locale);
     });
 
-test("DR33 DR34: the dialogs pass checkPage in fr at 360", async ({ page }) => {
-  await page.setViewportSize(VIEWPORTS[1]);
-  await open(page, "admin");
-  await page.getByRole("button", { name: "Inviter", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await checkPage(page, LOCALES[0]);
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Gérer Sana G." }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await checkPage(page, LOCALES[0]);
-  const other = await page.context().newPage();
-  await open(other, "management");
-  await other.getByRole("button", { name: "Valider le rôle de Hana T." }).click();
-  await expect(other.getByRole("dialog")).toBeVisible();
-  await checkPage(other, LOCALES[0]);
-});
+for (const [locale, invite, manage, approve] of [
+  [LOCALES[0], "Inviter", "Gérer Sana G.", "Valider le rôle de Hana T."],
+  [LOCALES[2], "Invite", "Manage Sana G.", "Approve the role of Hana T."],
+] as const) {
+  test(`DR33 DR34: the dialogs pass checkPage in ${locale.code} at 360`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[1]);
+    await open(page, "admin", `/${locale.code}/utilisateurs`);
+    await page.getByRole("button", { name: invite, exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await checkPage(page, locale);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: manage }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await checkPage(page, locale);
+    const other = await page.context().newPage();
+    await open(other, "management", `/${locale.code}/utilisateurs`);
+    await other.getByRole("button", { name: approve }).click();
+    await expect(other.getByRole("dialog")).toBeVisible();
+    await checkPage(other, locale);
+  });
+}

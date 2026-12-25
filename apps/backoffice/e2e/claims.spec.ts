@@ -3,6 +3,7 @@ import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi, contactFile } from "./claims
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import frCatalog from "@fastgo/i18n/messages/fr.json";
 import arCatalog from "@fastgo/i18n/messages/ar.json";
+import enCatalog from "@fastgo/i18n/messages/en.json";
 
 // BO-12 R801-R804 T30 DR21 DR22 DR25 (A15 Réclamations, A16 Ticket), against a stateful fake /v1 (claims-fixtures.ts).
 
@@ -280,6 +281,7 @@ test("T48 R801: the order card says whether it was reported within 48 h", async 
 for (const [{ code: locale, dir }, t] of [
   [LOCALES[0], frCatalog],
   [LOCALES[1], arCatalog],
+  [LOCALES[2], enCatalog],
 ] as const) {
   const texts = t.backoffice.claims;
   const fields = t.claims.new;

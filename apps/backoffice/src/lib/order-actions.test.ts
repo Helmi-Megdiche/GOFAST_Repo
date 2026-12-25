@@ -68,13 +68,24 @@ describe("canCancel (DR06, the API's roles)", () => {
     ["accountant", false],
     ["cashier", false],
   ] as const)("%s on a free cancel: %s", (role, expected) => {
-    expect(canCancel(role, "free")).toBe(expected);
+    expect(canCancel(role, "confirmed", "free")).toBe(expected);
   });
   it.each(["claimOnly", "none"] as const)("no cancel for %s", (option) => {
-    expect(canCancel("admin", option)).toBe(false);
+    expect(canCancel("admin", "confirmed", option)).toBe(false);
   });
   it.each(["free", "withFee", "mayHaveFee"] as const)("%s can be canceled", (option) => {
-    expect(canCancel("admin", option)).toBe(true);
+    expect(canCancel("admin", "confirmed", option)).toBe(true);
+  });
+});
+
+describe("DR06 T29: canCancel and logistics on an order that waits for an agent (PROVISIONAL)", () => {
+  it.each([
+    ["logistics", "received", false],
+    ["logistics", "confirmed", true],
+    ["agent", "received", true],
+    ["admin", "received", true],
+  ] as const)("%s on %s: %s", (role, status, expected) => {
+    expect(canCancel(role, status, "free")).toBe(expected);
   });
 });
 
