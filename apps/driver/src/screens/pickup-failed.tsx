@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { FAILURE_REASONS, type FailureReason } from "@fastgo/domain";
 import { Alert, Button, Field, Icon, RadioCard, Textarea } from "@fastgo/ui";
 import { useMissions } from "@/components/missions-provider";
+import { useLeft } from "@/components/use-left";
 import {
   BackLink,
   MissionGate,
@@ -11,29 +12,35 @@ import {
   StepHeading,
   useRouteMission,
 } from "@/components/pickup-parts";
-import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
+import type { Mission, MissionRefusal } from "@/lib/data";
+import type { Outcome } from "@/lib/delivery-sender";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 
-type Pending = {
-  eventId: string;
-  occurredAt: string;
-  reasonCode: FailureReason;
-  reasonNote?: string;
-  photoId: string;
-};
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
-  | { kind: "reason" | "note" | "photoMissing" }
+  | { kind: "reason" | "note" | "photoMissing" | "noRoom" }
   | null;
 
-/** AL08 (R502, LIV-05): the pickup cannot be done. A reason of the contract, a comment for `other`, and a photo, then `pickupFailed`. */
-export function FailForm({ mission }: { mission: Mission }) {
+/**
+ * AL08 (R502, LIV-05): the pickup cannot be done. A reason of the contract, a comment for `other`, and a photo, then `pickupFailed`.
+ * LIV-10: the sender keeps the photo and the declaration at the press; without an answer they are sent later.
+ * `onSending`: the mission may already show as finished, the screen stays.
+ */
+export function FailForm({
+  mission,
+  onSending = () => {},
+}: {
+  mission: Mission;
+  onSending?: (sending: boolean) => void;
+}) {
   const t = useTranslations("driverApp.pickupFail");
   const tp = useTranslations("driverApp.pickup");
+  const to = useTranslations("driverApp.offline");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { refresh, noteServerTime } = useMissions();
+  const { delivery } = useMissions();
+  const left = useLeft();
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -41,12 +48,14 @@ export function FailForm({ mission }: { mission: Mission }) {
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  // One key per chosen photo; the photo id is kept once stored, so a retry of the event does not upload again.
+  // One key per chosen photo; the photo id is kept once stored, so the next event does not upload it again.
   const photoKey = useRef<string>("");
   const photoId = useRef<string | null>(null);
-  // Set at the first send: the reason, the note and the photo are part of the event, so a retry sends exactly these and the inputs are locked.
-  const pending = useRef<Pending | null>(null);
-  const [locked, setLocked] = useState(false);
+  // The phone could not keep the photo: the declaration waits in the queue, and the button waits for it again.
+  const [kept, setKept] = useState<string | null>(null);
+  const locked = kept !== null;
+  // Two changes can arrive before the screen draws again: `preparing` would still read false.
+  const choosing = useRef(false);
   const problemRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,12 +74,14 @@ export function FailForm({ mission }: { mission: Mission }) {
     const file = event.target.files?.[0];
     event.target.value = "";
     // The input stays enabled while a photo is prepared, so focus is not lost; a second choice then is ignored.
-    if (file === undefined || preparing) return;
+    if (file === undefined || choosing.current) return;
+    choosing.current = true;
     setPreparing(true);
     let ready: Blob | null;
     try {
       ready = await preparePhoto(file);
     } finally {
+      choosing.current = false;
       setPreparing(false);
     }
     if (ready === null) {
@@ -85,81 +96,94 @@ export function FailForm({ mission }: { mission: Mission }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (preparing) return;
-    if (pending.current !== null) return void sendEvent(pending.current);
+    if (busy || preparing) return;
+    const signal = left();
+    if (kept !== null) {
+      setBusy(true);
+      setProblem(null);
+      return answer(await delivery.wait(kept, { left: signal }));
+    }
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
+    onSending(true);
     setBusy(true);
     setProblem(null);
-    try {
-      if (photoId.current === null) {
-        const up = await missionPort().uploadPhoto(mission.id, photo, photoKey.current);
-        if (!up.ok) {
-          setProblem(
-            up.reason === "invalidPhoto"
-              ? { kind: "photo", key: "photoInvalid" }
-              : up.reason === "photoRefused"
-                ? { kind: "photo", key: "photoRefused" }
-                : up.reason === "missionEnded"
-                  ? { kind: "photo", key: "photoMissionEnded" }
-                  : {
-                      kind: "refusal",
-                      reason:
-                        up.reason === "illegalMove"
-                          ? "illegalMove"
-                          : up.reason === "notFound"
-                            ? "notFound"
-                            : "unavailable",
-                    },
-          );
-          setBusy(false);
-          return;
-        }
-        photoId.current = up.photoId;
-      }
-      pending.current = {
-        eventId: crypto.randomUUID(),
-        occurredAt: new Date().toISOString(),
-        reasonCode: reason,
-        ...(reason === "other" ? { reasonNote: text.trim() } : {}),
-        photoId: photoId.current,
-      };
-    } catch {
-      setProblem({ kind: "refusal", reason: "unavailable" });
-      setBusy(false);
-      return;
-    }
-    await sendEvent(pending.current);
+    const file = crypto.randomUUID();
+    const key = photoKey.current;
+    answer(
+      await delivery.submit(
+        {
+          kind: "pickupFailure",
+          missionId: mission.id,
+          trackingCode: mission.trackingCode,
+          failure: {
+            eventId: crypto.randomUUID(),
+            occurredAt: new Date().toISOString(),
+            reasonCode: reason,
+            ...(reason === "other" ? { reasonNote: text.trim() } : {}),
+            photoId: key,
+          },
+          photos: [{ key, file, bytes: photo.size, photoId: photoId.current }],
+        },
+        {
+          files: photoId.current === null ? [{ id: file, blob: photo }] : [],
+          left: signal,
+        },
+      ),
+    );
   }
 
-  async function sendEvent(event: Pending) {
-    setLocked(true);
-    setBusy(true);
-    setProblem(null);
-    try {
-      const result = await missionPort().pickupFailed(mission.id, event);
-      noteServerTime(result.serverNow);
-      if (result.ok) {
-        void navigate(`/${locale}/missions`, { state: { notice: "pickupFailed" } });
-        void refresh();
+  function answer(out: Outcome) {
+    const signal = left();
+    setBusy(false);
+    switch (out.kind) {
+      case "done":
+        if (!signal.aborted)
+          void navigate(`/${locale}/missions`, { state: { notice: "pickupFailed" } });
         return;
-      }
-      if (result.reason !== "unavailable") {
-        pending.current = null;
-        setLocked(false);
-      }
-      // The photo is single use: after a refusal about it, a new upload (new key) is needed.
-      if (result.reason === "photoUsed") {
-        photoId.current = null;
-        photoKey.current = crypto.randomUUID();
-      }
-      setProblem({ kind: "refusal", reason: result.reason });
-    } catch {
-      setProblem({ kind: "refusal", reason: "unavailable" });
-    } finally {
-      setBusy(false);
+      case "kept":
+        if (!out.durable) {
+          setKept(out.id);
+          setProblem({ kind: "noRoom" });
+          void out.later?.then(answer);
+          return;
+        }
+        if (!signal.aborted)
+          void navigate(`/${locale}/missions`, { state: { notice: "pickupFailedKept" } });
+        return;
+      case "waiting":
+      case "gone":
+        // Another tab has it: the mission screen says what waits.
+        if (!signal.aborted) void navigate(`/${locale}/missions/${mission.id}`, { replace: true });
+        return;
+      case "refused":
+        break;
+      default:
+        return;
     }
+    onSending(false);
+    setKept(null);
+    const uploaded = out.photos[0]?.photoId;
+    if (uploaded) photoId.current = uploaded;
+    if (out.stage === "upload") {
+      setProblem(
+        out.reason === "invalidPhoto"
+          ? { kind: "photo", key: "photoInvalid" }
+          : out.reason === "photoRefused" || out.reason === "lost"
+            ? { kind: "photo", key: "photoRefused" }
+            : out.reason === "missionEnded"
+              ? { kind: "photo", key: "photoMissionEnded" }
+              : { kind: "refusal", reason: out.reason },
+      );
+      return;
+    }
+    // The photo is single use: after a refusal about it, a new upload (new key) is needed.
+    if (out.reason === "photoUsed") {
+      photoId.current = null;
+      photoKey.current = crypto.randomUUID();
+    }
+    setProblem({ kind: "refusal", reason: out.reason as MissionRefusal });
   }
 
   const noteError = problem?.kind === "note";
@@ -236,25 +260,21 @@ export function FailForm({ mission }: { mission: Mission }) {
         )}
       </div>
 
-      {locked ? (
-        <Alert tone="warning" className="text-start">
-          {tp("pendingLocked")}
-        </Alert>
-      ) : null}
-
       {problem === null ? null : (
         <div ref={problemRef} tabIndex={-1} className="outline-none">
           {problem.kind === "refusal" ? (
             <RefusalAlert reason={problem.reason} />
           ) : (
             <Alert tone="error" className="text-start">
-              {problem.kind === "photo"
-                ? t(problem.key)
-                : problem.kind === "reason"
-                  ? t("reasonMissing")
-                  : problem.kind === "photoMissing"
-                    ? t("photoMissing")
-                    : tp("refusal.reasonNoteRequired")}
+              {problem.kind === "noRoom"
+                ? to("noRoom")
+                : problem.kind === "photo"
+                  ? t(problem.key)
+                  : problem.kind === "reason"
+                    ? t("reasonMissing")
+                    : problem.kind === "photoMissing"
+                      ? t("photoMissing")
+                      : tp("refusal.reasonNoteRequired")}
             </Alert>
           )}
         </div>
@@ -272,7 +292,9 @@ export function PickupFailedScreen() {
   const { id, mission } = useRouteMission();
   const locale = useLocale();
   const navigate = useNavigate();
+  const [sending, setSending] = useState(false);
   const notReady =
+    !sending &&
     mission !== undefined &&
     mission !== null &&
     (mission.kind !== "pickup" || mission.status !== "arrived");
@@ -281,7 +303,7 @@ export function PickupFailedScreen() {
   }, [notReady, navigate, locale, id]);
   return (
     <MissionGate mission={notReady ? undefined : mission}>
-      {(m) => <FailForm mission={m} />}
+      {(m) => <FailForm mission={m} onSending={setSending} />}
     </MissionGate>
   );
 }

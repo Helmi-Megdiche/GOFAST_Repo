@@ -8,7 +8,7 @@ import { messages } from "@fastgo/i18n";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const t = messages.fr.driverApp;
-const port = { arrived: vi.fn() };
+const port = {};
 const delivery = {
   problemProof: vi.fn(() => "code"),
   finished: vi.fn(() => null),
@@ -17,6 +17,10 @@ const delivery = {
   parcelState: vi.fn(() => "inTransit"),
   problem: vi.fn(() => null as unknown),
   problemAction: vi.fn(() => "proof"),
+  items: [] as unknown[],
+  problems: [] as unknown[],
+  cashDue: [] as { missionId: string; trackingCode: string }[],
+  submit: vi.fn(),
   sending: false,
   retry: vi.fn(),
 };
@@ -32,6 +36,7 @@ vi.mock("@/components/missions-provider", () => ({
 }));
 
 const { DeliveryDetail } = await import("./delivery-detail");
+const { PickupDetail } = await import("./mission-detail");
 const { DeliveryGate } = await import("@/components/delivery-gate");
 
 const stop = {
@@ -74,6 +79,9 @@ beforeEach(() => {
   delivery.pendingFailureCount.mockReturnValue(0);
   delivery.parcelState.mockReturnValue("inTransit");
   delivery.problem.mockReturnValue(null);
+  delivery.items = [];
+  delivery.cashDue = [];
+  delivery.problems = [];
   host = document.createElement("div");
   root = createRoot(host);
 });
@@ -82,10 +90,45 @@ afterEach(() => act(() => root.unmount()));
 describe("mission details (LIV-10)", () => {
   it("R402 LIV-10 'arrived' is not held by an action that waits to be sent", async () => {
     delivery.pendingFailureCount.mockReturnValue(1);
-    port.arrived.mockResolvedValue({ ok: true, serverNow: "2026-12-09T10:00:00.000Z" });
+    delivery.submit.mockResolvedValue({ kind: "kept", id: "a:1", durable: true });
     await mount(<DeliveryDetail mission={mission("accepted")} />);
     await act(async () => button(t.pickup.arrive).click());
-    expect(port.arrived).toHaveBeenCalledTimes(1);
+    expect(delivery.submit.mock.calls[0]![0]).toMatchObject({
+      kind: "arrival",
+      missionId: "m1",
+      trackingCode: "FG-X",
+    });
+  });
+
+  it.each([
+    ["pickup", PickupDetail],
+    ["delivery", DeliveryDetail],
+  ])(
+    "LIV-10 'arrived' already waits in another tab: the %s screen says it is kept",
+    async (_n, Detail) => {
+      delivery.submit.mockResolvedValue({ kind: "waiting", parcelIds: [] });
+      await mount(<Detail mission={mission("accepted")} />);
+      expect(host.textContent).not.toContain(t.offline.arrivalKept);
+      await act(async () => button(t.pickup.arrive).click());
+      expect(host.textContent).toContain(t.offline.arrivalKept);
+    },
+  );
+
+  it("R304 LIV-10 what to read about a pickup is a warning, a refused one an error", async () => {
+    const entry = (problem: object) => ({
+      missionId: "m1",
+      parcelId: "#pickup",
+      trackingCode: "FG-X",
+      action: "pickup",
+      problem,
+    });
+    delivery.problems = [entry({ kind: "notice", reason: "deliveryNotOffered" })];
+    await mount(<PickupDetail mission={mission("arrived")} />);
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    expect(host.textContent).toContain(t.pickup.keepNotice);
+    delivery.problems = [entry({ kind: "refusal", reason: "illegalMove" })];
+    await mount(<PickupDetail mission={mission("arrived")} />);
+    expect(host.querySelector("[role=alert]")).not.toBeNull();
   });
 
   it("T18 LIV-10 a failed delivery that waits is badged, counted in the waiting box, and not handed over", async () => {
@@ -161,4 +204,74 @@ describe("mission details (LIV-10)", () => {
     expect(path).toBe("/fr/missions/m1");
     delivery.finished.mockReturnValue(null);
   });
+});
+
+describe("LIV-10 'Je suis arrivé', and what waits for the mission", () => {
+  const screens = [
+    ["AL06", PickupDetail],
+    ["AL09", DeliveryDetail],
+  ] as const;
+  const waits = (kind: string) => [{ kind, missionId: "m1" }];
+
+  it.each(screens)(
+    "LIV-10 %s: the button waits for the outcome, and a refusal is said",
+    async (_n, Screen) => {
+      let answer: (v: unknown) => void = () => {};
+      delivery.submit.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      await mount(<Screen mission={mission("accepted")} />);
+      await act(async () => button(t.pickup.arrive).click());
+      expect(button(t.pickup.arrive).disabled).toBe(true);
+      await act(async () => answer({ kind: "refused", stage: "refusal", reason: "invalidTime" }));
+      expect(host.textContent).toContain(t.pickup.refusal.invalidTime);
+      expect(button(t.pickup.arrive).disabled).toBe(false);
+    },
+  );
+
+  it.each(screens)(
+    "LIV-10 %s: a kept arrival is said, with the retry button",
+    async (_n, Screen) => {
+      delivery.items = waits("arrival");
+      await mount(<Screen mission={mission("arrived")} />);
+      expect(host.textContent).toContain(t.offline.arrivalKept);
+      await act(async () => button(t.delivery.pendingRetry).click());
+      expect(delivery.retry).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ["pickup", t.offline.pickupKept],
+    ["pickupFailure", t.offline.pickupFailureKept],
+  ])(
+    "LIV-10 AL06 with a kept %s: it is said, the cash is linked, no step is offered",
+    async (kind, words) => {
+      delivery.items = waits(kind);
+      delivery.cashDue = [{ missionId: "m1", trackingCode: "FG-X" }];
+      await mount(<PickupDetail mission={mission("finished")} />);
+      expect(host.textContent).toContain(words);
+      expect(button(t.pickup.arrive)).toBeUndefined();
+      const links = [...host.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+      expect(links).toContain("/fr/missions/m1/especes");
+      expect(links.filter((l) => l === "/fr/missions")).not.toHaveLength(0);
+      expect(links.some((l) => l?.includes("scan") || l?.includes("collecte-impossible"))).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(screens)(
+    "LIV-10 %s says a refused arrival and tells to call dispatch",
+    async (_n, Screen) => {
+      delivery.problems = [
+        {
+          missionId: "m1",
+          parcelId: "#arrival",
+          trackingCode: "FG-X",
+          action: "arrival",
+          problem: { kind: "refusal", reason: "invalidTime" },
+        },
+      ];
+      await mount(<Screen mission={mission("accepted")} />);
+      expect(host.textContent).toContain(t.offline.actionProblem.arrival);
+    },
+  );
 });

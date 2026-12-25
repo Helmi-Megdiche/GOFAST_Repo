@@ -35,6 +35,7 @@ jobs:
       packages: write
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      fit: ${{ steps.settings.outputs.fit }}
       api_digest: ${{ steps.push.outputs.api_digest }}
       web_digest: ${{ steps.push.outputs.web_digest }}
       caddy_digest: ${{ steps.push.outputs.caddy_digest }}
@@ -52,6 +53,22 @@ jobs:
           ref: ${{ steps.sha.outputs.sha }}
           persist-credentials: false
 
+      # The website image holds two repository variables. Missing or wrong: the image is still built and pushed, which proves that it
+      # builds, but it gets no `tn.gofast.site-url` label, the job below refuses it once a server exists, and so does deploy.sh.
+      - name: Check the settings of the website image
+        id: settings
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          API_DOMAINS: ${{ vars.API_DOMAINS }}
+        run: |
+          fit=true
+          problems=$(bash .github/scripts/deploy-settings.sh) || fit=false
+          echo "fit=$fit" >> "$GITHUB_OUTPUT"
+          if [ "$fit" = false ]; then
+            while read -r line; do echo "::warning title=This image cannot be deployed::$line"; done <<< "$problems"
+            { echo "### This website image cannot be deployed"; echo "$problems"; echo "Set them in Settings, Secrets and variables, Actions, Variables."; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Log in to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,6 +78,7 @@ jobs:
         id: push
         env:
           SHA: ${{ steps.sha.outputs.sha }}
+          FIT: ${{ steps.settings.outputs.fit }}
           SITE_URL: ${{ vars.SITE_URL }}
           API_DOMAINS: ${{ vars.API_DOMAINS }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
@@ -86,12 +104,15 @@ jobs:
               --label "org.opencontainers.image.source=$src" --label "org.opencontainers.image.revision=$SHA" \
               "$@" "$context"
           }
+          # staging.invalid: only for an image that is never deployed (FIT=false).
           web_args=(
             --build-arg "NEXT_PUBLIC_SITE_URL=${SITE_URL:-https://staging.invalid}"
             --build-arg "NEXT_PUBLIC_API_DOMAINS=$API_DOMAINS"
             --build-arg "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}"
             --build-arg "NEXT_PUBLIC_ANALYTICS=${ANALYTICS:-}"
           )
+          # deploy.sh refuses a website image without this label.
+          if [ "$FIT" = true ]; then web_args+=(--label "tn.gofast.site-url=$SITE_URL"); fi
           # Build all three before anything is sent: a broken build pushes nothing.
           build "$api" infra/docker/api.Dockerfile . --output type=cacheonly
           build "$web" infra/docker/web.Dockerfile . "${web_args[@]}" --output type=cacheonly
@@ -173,6 +194,16 @@ jobs:
               echo "### Deploy skipped"
               echo "The \`staging\` environment has no STAGING_HOST, STAGING_SSH_KEY and STAGING_KNOWN_HOSTS yet, so nothing was deployed. The images were built and pushed."
             } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Refuse an image without its settings
+        if: steps.gate.outputs.have == 'true'
+        env:
+          FIT: ${{ needs.build.outputs.fit }}
+        run: |
+          if [ "$FIT" != true ]; then
+            echo "::error::Nothing was deployed: the repository variables SITE_URL and API_DOMAINS are missing or wrong. The build job says which."
+            exit 1
           fi
 
       - name: Deploy over SSH (forced command)

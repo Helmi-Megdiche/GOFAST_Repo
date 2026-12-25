@@ -8238,8 +8238,9 @@
         "parcelState": "A parcel is no longer to be delivered. Go back to the mission."
       },
       "retry": "Try again",
-      "pendingLocked": "The send is waiting for an answer. What you entered is kept and can no longer change: try again.",
-      "photoPreparing": "Preparing the photo…"
+      "photoPreparing": "Preparing the photo…",
+      "keptNotice": "Pickup saved on the phone. It will be sent as soon as the network is back.",
+      "failedKeptNotice": "Failed pickup saved on the phone. The manager will be told as soon as the network is back."
     },
     "scan": {
       "title": "Scan",
@@ -8484,13 +8485,28 @@
       "failureTitle": "Delivery not possible <ltr>{code}</ltr>",
       "keepOpen": "On iPhone, sending happens only while GOFAST is open. Stay on this screen until it ends.",
       "bannerKeepOpen": "Keep GOFAST open so it can send.",
-      "refusedActionsHeading": "Hand-overs and failures not recorded",
-      "refusedActionsBanner": "A hand-over or a failed delivery was not recorded",
+      "refusedActionsHeading": "Actions not recorded",
+      "refusedActionsBanner": "An action was not recorded",
       "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
       "stuck": "The server does not answer for this item. It will be tried again after the others.",
       "cashDueLine": "Cash to enter: <ltr>{code}</ltr>",
       "cashDueOpen": "Enter",
-      "unsaved": "The phone is out of space: this send is not saved. Keep GOFAST open until it has gone."
+      "unsaved": "The phone is out of space: this send is not saved. Keep GOFAST open until it has gone.",
+      "arrivalTitle": "Arrival <ltr>{code}</ltr>",
+      "pickupTitle": "Parcels collected <ltr>{code}</ltr>",
+      "pickupFailureTitle": "Pickup not possible <ltr>{code}</ltr>",
+      "arrivalKept": "Arrival saved on the phone, sent as soon as the network is back.",
+      "pickupKept": "Pickup saved on the phone, sent as soon as the network is back.",
+      "pickupFailureKept": "Failed pickup saved on the phone, sent as soon as the network is back.",
+      "noticeHeading": "To read",
+      "noticeBanner": "There is a pickup instruction to read",
+      "actionProblem": {
+        "arrival": "Your arrival was not recorded. Report it to operations.",
+        "pickup": "The pickup was not recorded. Report it to operations.",
+        "pickupFailure": "The failed pickup was not recorded. Report it to operations.",
+        "photoRefused": "The photo of the failed pickup was refused: the report was not recorded. Report it to operations.",
+        "photoLost": "The photo of the failed pickup is no longer on the phone: the report was not recorded. Report it to operations."
+      }
     },
     "cash": {
       "title": "My cash",
