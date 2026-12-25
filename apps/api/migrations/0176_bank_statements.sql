@@ -4,7 +4,7 @@
 -- * R-A: a match is a link (`gestion.bank_line_payments`). Nothing here creates, changes, settles or cancels a payment or an invoice, and no
 --   accounting entry is made, in any month.
 -- * A line never changes content: only its decision (matched, set aside) does. A removed statement keeps its row; its lines are deleted.
--- * The texts are read and reduced to their keys by the API with @fastgo/domain (`bankLineKey`, `bankNormalize`): SQL only compares them.
+-- * The texts are read and reduced by the API with @fastgo/domain (`bankLineKey`, `bankRuns`): SQL only compares them.
 -- * RV-21: the app reads under RLS and writes nothing. The writers are definers of fastgo_invoice_writer that check the STORED role (RV-19).
 -- * Lock order: the account (advisory, imports and removals), then the lines, then the payments by id. A cancel holds its payment and then
 --   takes the line it is linked to; a match never holds a linked payment while it waits for a line.
@@ -84,6 +84,8 @@ create table gestion.bank_lines (
 -- R-D: what makes a line known. The text key is hashed to stay small in the index.
 create unique index bank_lines_known on gestion.bank_lines (account_key, day, amount_millimes, md5(line_key), occurrence);
 create index bank_lines_listed on gestion.bank_lines (day desc, seq desc);
+-- R-E: the same line under another account name
+create index bank_lines_alike on gestion.bank_lines (day, amount_millimes, md5(line_key));
 create index bank_lines_statement on gestion.bank_lines (statement_id, day desc, seq desc);
 
 create table gestion.bank_line_payments (
@@ -200,8 +202,9 @@ create function gestion.bank_statement_json(p_statement uuid) returns jsonb
 $$;
 
 -- ---- the import ---------------------------------------------------------------------------------------------------------------------------
--- p_lines: [{row, day, label, reference, amount_millimes, key}], `key` = bankLineKey. p_refs: {payment id: bankNormalize(its reference)},
--- the references the API read; whether each payment can still be matched is judged here, the chosen ones again under lock.
+-- p_lines: [{row, day, label, reference, amount_millimes, key, label_runs, reference_runs}], `key` = bankLineKey, `*_runs` = bankRuns joined
+-- by one space. p_refs: {payment id: bankReferenceRuns(its reference)}, the references the API read; whether each payment can still be
+-- matched is judged here, the chosen ones again under lock. `known_rows` in the answer: the file's rows taken as already known.
 create function gestion.import_bank_statement(p_account text, p_account_key text, p_file_name text, p_sha256 text, p_columns jsonb,
                                               p_lines jsonb, p_skipped jsonb, p_refs jsonb, p_at timestamptz) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
@@ -213,6 +216,8 @@ declare
   v_total integer;
   v_added integer;
   v_alike integer;
+  v_known integer[];
+  v_new jsonb;
   v_lines uuid[];
   v_pays uuid[];
   v_matched uuid[];
@@ -236,14 +241,24 @@ begin
     raise exception 'the file was imported already' using errcode = 'serialization_failure', hint = 'alreadyImported';
   end if;
   -- R-D: the n-th of identical lines in the file; a line an earlier statement has is not added again
-  insert into gestion.bank_lines (statement_id, account_key, day, amount_millimes, label, reference, line_key, occurrence)
-    select v_id, p_account_key, x.day, x.amount_millimes, x.label, x.reference, x.key,
-           row_number() over (partition by x.day, x.amount_millimes, x.key order by x."row")
-      from jsonb_to_recordset(p_lines) x ("row" integer, day date, label text, reference text, amount_millimes bigint, key text)
-     order by x."row"
-    on conflict (account_key, day, amount_millimes, md5(line_key), occurrence) do nothing;
-  get diagnostics v_added = row_count;
-  -- R-E: another text exists on that day and amount when the smallest or the largest of the other statements' texts differs; never pair by
+  with x as materialized (
+    select gen_random_uuid() as id, y.*, row_number() over (partition by y.day, y.amount_millimes, y.key order by y."row") as occurrence
+      from jsonb_to_recordset(p_lines) y ("row" integer, day date, label text, reference text, amount_millimes bigint, key text,
+                                          label_runs text, reference_runs text)
+  ), added as (
+    insert into gestion.bank_lines (id, statement_id, account_key, day, amount_millimes, label, reference, line_key, occurrence)
+      select x.id, v_id, p_account_key, x.day, x.amount_millimes, x.label, x.reference, x.key, x.occurrence from x order by x."row"
+      on conflict (account_key, day, amount_millimes, md5(line_key), occurrence) do nothing
+      returning id
+  )
+  select count(a.id)::integer,
+         coalesce(array_agg(x."row" order by x."row") filter (where a.id is null), '{}'),
+         coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'day', x.day, 'amount_millimes', x.amount_millimes, 'label_runs', x.label_runs,
+                                               'reference_runs', x.reference_runs))
+                    filter (where a.id is not null and x.amount_millimes > 0), '[]'::jsonb)
+    into v_added, v_known, v_new
+    from x left join added a on a.id = x.id;
+  -- R-E: the same line (day, amount, text) under another account name; or, on this account, another text exists on that day and amount when the smallest or the largest of the other statements' texts differs; never pair by
   -- pair, many lines share a day and an amount
   with others as materialized (
     select o.day, o.amount_millimes, min(o.line_key) as first_key, max(o.line_key) as last_key
@@ -254,27 +269,39 @@ begin
      group by o.day, o.amount_millimes
   )
   select count(*)::integer into v_alike from gestion.bank_lines n
-    join others o on o.day = n.day and o.amount_millimes = n.amount_millimes
-   where n.statement_id = v_id and (o.first_key <> n.line_key or o.last_key <> n.line_key);
-  -- R-I: one payment only for the line, and no other new line claims it. Delivery prices repeat, so lines and payments of one amount are
-  -- never compared pair by pair: the references of an amount are grouped (same reference, same day), and each line is cut into its pieces of
-  -- their lengths, which are then looked up by equality. `key` separates label and reference with a character no reference holds.
+    left join others o on o.day = n.day and o.amount_millimes = n.amount_millimes
+   where n.statement_id = v_id
+     and (o.first_key <> n.line_key or o.last_key <> n.line_key
+          or exists (select 1 from gestion.bank_lines a
+                      where a.day = n.day and a.amount_millimes = n.amount_millimes and md5(a.line_key) = md5(n.line_key)
+                        and a.account_key <> p_account_key));
+  -- R-I: one payment only for the line, and no other new line claims it. A reference is found as a sequence of whole runs of the line's
+  -- label or of its reference, never across the two. Delivery prices repeat, so lines and payments of one amount are never compared pair by
+  -- pair: the references of an amount are grouped (same reference, same day), and a line is cut into the windows of n runs that start like
+  -- one of them, then looked up by equality. `BANK_LIMITS.referenceRuns` (10) bounds n and the frame that holds a window.
   with refs as materialized (
     select p.amount_millimes as amount, r.ref, p.paid_on, count(*) as payments, (array_agg(p.id))[1] as payment_id
       from (select key::uuid as id, value as ref from jsonb_each_text(p_refs)) r
       join gestion.payments p on p.id = r.id and p.source = 'manual' and p.method in ('transfer', 'check') and p.canceled_at is null
-     where length(r.ref) >= 5 and r.ref ~ '[0-9]' and not exists (select 1 from gestion.bank_line_payments b where b.payment_id = p.id)
+     where not exists (select 1 from gestion.bank_line_payments b where b.payment_id = p.id)
      group by p.amount_millimes, r.ref, p.paid_on
-  ), lengths as (
-    select distinct r.amount, length(r.ref) as n from refs r
+  ), lengths as materialized (
+    select distinct r.amount, split_part(r.ref, ' ', 1) as first_run, cardinality(string_to_array(r.ref, ' ')) as n from refs r
+  ), starts as (
+    -- at each run of a text, that run and the 9 that follow
+    select l.id as line_id, l.day, l.amount_millimes as amount,
+           array_agg(u.run) over (partition by l.id, t.of order by u.g rows between current row and 9 following) as runs
+      from jsonb_to_recordset(v_new) l (id uuid, day date, amount_millimes bigint, label_runs text, reference_runs text)
+     cross join lateral (values (1, l.label_runs), (2, l.reference_runs)) t (of, text)
+     cross join lateral unnest(string_to_array(t.text, ' ')) with ordinality u (run, g)
   ), pieces as (
-    select distinct l.id as line_id, l.day, l.amount_millimes as amount, substr(l.line_key, g.at, n.n) as piece
-      from gestion.bank_lines l
-      join lengths n on n.amount = l.amount_millimes
-     cross join lateral generate_series(1, length(l.line_key) - n.n + 1) g (at)
-     where l.statement_id = v_id and l.amount_millimes > 0
+    -- a window cut short by the end of its text is shorter than n runs and equals no reference of n
+    select x.line_id, x.day, x.amount, array_to_string(x.runs[1 : k.n], ' ') as piece
+      from starts x
+      join lengths k on k.amount = x.amount and k.first_run = x.runs[1]
   ), fits as materialized (
-    select x.line_id, r.amount, r.ref, r.paid_on, r.payments, r.payment_id
+    -- a text can hold one reference twice: once per line here
+    select distinct x.line_id, r.amount, r.ref, r.paid_on, r.payments, r.payment_id
       from pieces x
       join refs r on r.amount = x.amount and r.ref = x.piece and r.paid_on between x.day - 45 and x.day + 7
   ), counted as (
@@ -308,7 +335,8 @@ begin
     select v_actor, v_role, 'bankLineMatched', 'bankLine', b.line_id::text,
            jsonb_build_object('payment_ids', jsonb_build_array(b.payment_id), 'automatic', true)
       from gestion.bank_line_payments b where b.line_id = any (v_matched);
-  return gestion.bank_statement_json(v_id) || jsonb_build_object('matched_count', coalesce(cardinality(v_matched), 0));
+  return gestion.bank_statement_json(v_id)
+         || jsonb_build_object('matched_count', coalesce(cardinality(v_matched), 0), 'known_rows', to_jsonb(v_known));
 end $$;
 
 -- ---- the removal (R-F) ----------------------------------------------------------------------------------------------------------------------

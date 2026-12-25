@@ -144,8 +144,9 @@ BankStatementFields:
       type: integer
       minimum: 0
       description: >-
-        The added lines with the account, day and amount of a line of another statement but another text: other columns were probably
-        chosen. The screen warns.
+        The added lines that look like a line of another statement: the same account, day and amount with another text (other columns
+        were probably chosen), or the same day, amount and text under another account name (the wrong account was probably chosen).
+        The screen warns.
     skipped:
       type: array
       items: { $ref: "#/BankSkippedRow" }
@@ -160,8 +161,14 @@ BankStatementImported:
   allOf:
     - { $ref: "#/BankStatementFields" }
     - type: object
-      required: [matched_count]
+      required: [matched_count, known_rows]
       properties:
+        known_rows:
+          type: array
+          items: { type: integer, minimum: 1 }
+          description: >-
+            The 1-based rows of the file taken as already known (`known_count` of them), ascending: they were not added. The screen
+            lists them, since one may be a second, separate operation.
         matched_count:
           type: integer
           minimum: 0

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   BANK_LIMITS,
   bankLineKey,
+  bankReferenceRuns,
+  bankRuns,
   detectDelimiter,
   parseBankAmount,
   parseBankDay,
@@ -68,8 +70,46 @@ describe("FIN-11 parseDelimited", () => {
 
   it("keeps a quote inside a cell and an unclosed quote", () => {
     expect(parseDelimited('a 5" b;c', ";")).toEqual([['a 5" b', "c"]]);
-    expect(parseDelimited('a;"b;c', ";")).toEqual([["a", "b;c"]]);
+    expect(parseDelimited('a;"b;c', ";")).toEqual([["a", '"b', "c"]]);
     expect(parseDelimited("", ";")).toEqual([]);
+  });
+
+  it("opens a quoted cell only when its closing quote ends the cell, within 2 000 characters", () => {
+    expect(parseDelimited('"ab" c;d', ";")).toEqual([['"ab" c', "d"]]);
+    expect(parseDelimited('"a;b";"c"\n"d"', ";")).toEqual([["a;b", "c"], ["d"]]);
+    const long = "x;".repeat(1000);
+    expect(parseDelimited(`"${long}";z`, ";")).toEqual([[long, "z"]]);
+    expect(parseDelimited(`"${long}y";z`, ";")[0]!.length).toBeGreaterThan(1000);
+  });
+
+  it("an unclosed quote on two rows of sixty loses no row", () => {
+    const text = Array.from({ length: 60 }, (_, i) => {
+      const n = i + 1;
+      const label = n === 40 || n === 46 ? `"VIR ${n}` : `VIR ${n}`;
+      return `${String((i % 28) + 1).padStart(2, "0")}/11/2026;${label};;${n},000`;
+    }).join("\n");
+    const read = readBankLines(text, { ...signed, first_row: 1 }, TODAY);
+    expect(read.lines).toHaveLength(60);
+    expect(read.skipped).toEqual([]);
+    read.lines.forEach((line, i) => {
+      expect(line.day).toBe(`2026-11-${String((i % 28) + 1).padStart(2, "0")}`);
+      expect(line.amount_millimes).toBe((i + 1) * 1000);
+    });
+  });
+
+  it.each([
+    ["quotes only", '"'],
+    ["unclosed cells", '"a;'],
+    ["doubled quotes", '"a;""'],
+    ["triple quotes", '""";'],
+    ["closed cells", '";'],
+    ["unclosed lines", '"abc\n'],
+  ])("stays linear on 700 000 characters of %s", (_, shape) => {
+    const text = shape.repeat(Math.ceil(700_000 / shape.length)).slice(0, 700_000);
+    const start = performance.now();
+    parseDelimited(text, ";");
+    parseDelimited(`"${"a;".repeat(350_000)}`, ";");
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });
 
@@ -297,5 +337,24 @@ describe("FIN-11 bankLineKey", () => {
     );
     expect(bankLineKey("تحويل ١٢", null)).toBe("تحويل12|");
     expect(bankLineKey("AB", "C")).not.toBe(bankLineKey("A", "BC"));
+  });
+});
+
+describe("FIN-11 bankRuns", () => {
+  it("cuts into runs of letters and runs of digits, upper case, Latin digits", () => {
+    expect(bankRuns("vir-88102 31/12")).toEqual(["VIR", "88102", "31", "12"]);
+    expect(bankRuns("VIR88102")).toEqual(["VIR", "88102"]);
+    expect(bankRuns("تحويل ٨٨١٠٢ مَرْجع")).toEqual(["تحويل", "88102", "مرجع"]);
+    expect(bankRuns(" -/ ")).toEqual([]);
+  });
+});
+
+describe("FIN-11 bankReferenceRuns", () => {
+  it("joins the runs of a reference that can match, and refuses a short, digitless or many-run one", () => {
+    expect(bankReferenceRuns("vir 2026-0042")).toBe("VIR 2026 0042");
+    expect(bankReferenceRuns("AB-1")).toBeNull();
+    expect(bankReferenceRuns("ABCDEFG")).toBeNull();
+    expect(bankReferenceRuns("A1".repeat(5))).toBe("A 1 ".repeat(5).trim());
+    expect(bankReferenceRuns("A1".repeat(5) + "B")).toBeNull();
   });
 });

@@ -14,6 +14,10 @@ export const BANK_LIMITS = {
   fileName: 200,
   label: 300,
   reference: 100,
+  /** The content of a quoted cell: a longer one is not quoted. */
+  quotedCell: 2_000,
+  /** Runs of letters and digits of a payment reference that can still match by itself: bounds the work of an import. */
+  referenceRuns: 10,
 } as const;
 
 export type BankDelimiter = ";" | "," | "\t" | "|";
@@ -52,37 +56,45 @@ export type BankRead = {
   blank: number;
 };
 
-/** The rows of cells of a delimited text. A quote opens only at the start of a cell; an unclosed one takes the rest of the text. */
+/**
+ * The quote that closes a quoted cell whose content starts at `from`, or -1: the first quote that is not doubled, when a delimiter,
+ * a line end or the end of the text follows it and the content holds at most `BANK_LIMITS.quotedCell` characters.
+ */
+function closingQuote(text: string, from: number, delimiter: string): number {
+  for (
+    let i = from, length = 0;
+    length <= BANK_LIMITS.quotedCell && i < text.length;
+    i++, length++
+  ) {
+    if (text[i] !== '"') continue;
+    const next = text[i + 1];
+    if (next === '"') i++;
+    else return next === undefined || next === delimiter || next === "\n" || next === "\r" ? i : -1;
+  }
+  return -1;
+}
+
+/**
+ * The rows of cells of a delimited text. A quote opens a quoted cell only at the start of a cell and with a closing quote
+ * (`closingQuote`); any other quote is a character of the cell, so a stray one never swallows the rows after it. Linear.
+ */
 export function parseDelimited(text: string, delimiter: BankDelimiter): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
-  let cell = "";
   const end = text.length;
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   while (i < end) {
-    let from = i;
-    if (cell === "" && text[i] === '"') {
-      from = ++i;
-      for (;;) {
-        const quote = text.indexOf('"', i);
-        if (quote === -1) {
-          cell += text.slice(from);
-          i = from = end;
-          break;
-        }
-        if (text[quote + 1] !== '"') {
-          cell += text.slice(from, quote);
-          i = from = quote + 1;
-          break;
-        }
-        cell += text.slice(from, quote + 1);
-        i = from = quote + 2;
-      }
+    let cell: string;
+    const close = text[i] === '"' ? closingQuote(text, i + 1, delimiter) : -1;
+    if (close !== -1) {
+      cell = text.slice(i + 1, close).replaceAll('""', '"');
+      i = close + 1;
+    } else {
+      const from = i;
+      while (i < end && text[i] !== delimiter && text[i] !== "\n" && text[i] !== "\r") i++;
+      cell = text.slice(from, i);
     }
-    while (i < end && text[i] !== delimiter && text[i] !== "\n" && text[i] !== "\r") i++;
-    cell += text.slice(from, i);
     row.push(cell);
-    cell = "";
     if (i >= end) break;
     if (text[i] === delimiter) {
       i++;
@@ -279,4 +291,25 @@ export function bankNormalize(text: string): string {
 /** The text part of what makes a line known again (R-D), with account, day, amount and the occurrence in its file. */
 export function bankLineKey(label: string, reference: string | null): string {
   return `${bankNormalize(label)}|${bankNormalize(reference ?? "")}`;
+}
+
+/**
+ * The runs of letters and the runs of digits of a text, upper case, Latin digits: everything else, and each change between a letter
+ * and a digit, is a limit. A payment reference is found in a bank text as a sequence of whole runs (R-I).
+ */
+export function bankRuns(text: string): string[] {
+  const plain = toLatinDigits(text).normalize("NFC").replace(/\p{M}/gu, "").toUpperCase();
+  return plain.match(/\p{L}+|\p{N}+/gu) ?? [];
+}
+
+/**
+ * A payment reference as R-I looks it up: its `bankRuns` joined by one space, or null when it can never match by itself (fewer than
+ * 5 letters or digits, no digit, or more runs than `BANK_LIMITS.referenceRuns`).
+ */
+export function bankReferenceRuns(reference: string): string | null {
+  const runs = bankRuns(reference);
+  const joined = runs.join("");
+  const usable =
+    joined.length >= 5 && /\p{N}/u.test(joined) && runs.length <= BANK_LIMITS.referenceRuns;
+  return usable ? runs.join(" ") : null;
 }

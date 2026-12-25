@@ -3,6 +3,7 @@ import type { components, paths } from "@fastgo/contract";
 import {
   BANK_LIMITS,
   bankLineKey,
+  bankRuns,
   isStorableTimestamp,
   parseDelimited,
   readBankLines,
@@ -35,7 +36,11 @@ export type BankEntry = {
   fileName: string;
   sha256: string;
   columns: BankColumns;
-  lines: (BankRead["lines"][number] & { key: string })[];
+  lines: (BankRead["lines"][number] & {
+    key: string;
+    label_runs: string;
+    reference_runs: string;
+  })[];
   skipped: BankRead["skipped"];
   at: Date;
 };
@@ -122,7 +127,12 @@ export class BankService {
       fileName,
       sha256: createHash("sha256").update(body.content, "utf8").digest("hex"),
       columns,
-      lines: read.lines.map((l) => ({ ...l, key: bankLineKey(l.label, l.reference) })),
+      lines: read.lines.map((l) => ({
+        ...l,
+        key: bankLineKey(l.label, l.reference),
+        label_runs: bankRuns(l.label).join(" "),
+        reference_runs: bankRuns(l.reference ?? "").join(" "),
+      })),
       skipped: read.skipped,
       at,
     });

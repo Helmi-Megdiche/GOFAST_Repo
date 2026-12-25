@@ -419,7 +419,7 @@ export interface paths {
         put?: never;
         /**
          * Import a bank statement
-         * @description FIN-11 (YB2). The accountant sends the text of a CSV or TXT export and the columns to read it with; the server reads it with `readBankLines` of @fastgo/domain, with today in Africa/Tunis. A line is known by (account, day, signed amount, label and reference reduced to upper-case letters and digits, n-th occurrence of these in its file): a known line is not added again and is counted in `known_count`; two identical lines of one file are both kept. A new incoming line is matched by itself only when exactly one payment (entered by the accountant, transfer or cheque, not canceled, not matched) has the same amount, a `paid_on` from 45 days before to 7 days after the bank day and a reference (at least 5 letters or digits, at least one digit) found in the line's reference and label, and no other new line of the file claims it. Nothing about payments or invoices changes. Refusals, with nothing written: 400 VALIDATION_FAILED on a field of the body with `invalid` (dotted path, such as `columns.date` or `columns.amount.debit`, also for a column beyond the widest row of the file), on `file` with `empty` (no line can be read) or `tooManyLines` (more than 5 000 rows read or skipped); 409 STATE_CONFLICT on `file` with `alreadyImported` (the same text was imported, whatever the account or the columns); 409 KEY_REUSED. Written in the audit log (ids, counts, account and file name only). Idempotent by key (R202).
+         * @description FIN-11 (YB2). The accountant sends the text of a CSV or TXT export and the columns to read it with; the server reads it with `readBankLines` of @fastgo/domain, with today in Africa/Tunis. A line is known by (account, day, signed amount, label and reference reduced to upper-case letters and digits, n-th occurrence of these in its file): a known line is not added again and is counted in `known_count` (their rows in `known_rows`); two identical lines of one file are both kept. A new incoming line is matched by itself only when exactly one payment (entered by the accountant, transfer or cheque, not canceled, not matched) has the same amount, a `paid_on` from 45 days before to 7 days after the bank day and a reference found in the line, and no other new line of the file claims it. A reference is cut into runs of letters and runs of digits (`bankRuns`; everything else, and each change between the two, is a limit; upper case, Latin digits) and is found when its runs are a contiguous sequence of whole runs of the line's label, or of the line's reference, never across the two; it needs at least 5 letters or digits, at least one digit and at most 10 runs. So `VIR-88102` is found in `VIR88102` and `10001` is not found in `9100017`. Nothing about payments or invoices changes. Refusals, with nothing written: 400 VALIDATION_FAILED on a field of the body with `invalid` (dotted path, such as `columns.date` or `columns.amount.debit`, also for a column beyond the widest row of the file), on `file` with `empty` (no line can be read) or `tooManyLines` (more than 5 000 rows read or skipped); 409 STATE_CONFLICT on `file` with `alreadyImported` (the same text was imported, whatever the account or the columns); 409 KEY_REUSED. Written in the audit log (ids, counts, account and file name only). Idempotent by key (R202).
          */
         post: operations["importBankStatement"];
         delete?: never;
@@ -6202,13 +6202,15 @@ export interface components {
             last_day: string;
             /** @description The lines this import added. */
             line_count: number;
-            /** @description The added lines with the account, day and amount of a line of another statement but another text: other columns were probably chosen. The screen warns. */
+            /** @description The added lines that look like a line of another statement: the same account, day and amount with another text (other columns were probably chosen), or the same day, amount and text under another account name (the wrong account was probably chosen). The screen warns. */
             look_alike_count: number;
             /** @description True on the last imported statement of its account while no line of it was matched or set aside by a person. */
             removable: boolean;
             skipped: components["schemas"]["BankSkippedRow"][];
         };
         BankStatementImported: components["schemas"]["BankStatementFields"] & {
+            /** @description The 1-based rows of the file taken as already known (`known_count` of them), ascending: they were not added. The screen lists them, since one may be a second, separate operation. */
+            known_rows: number[];
             /** @description The added lines matched by themselves. */
             matched_count: number;
         };

@@ -282,6 +282,8 @@ describe("FIN-11: the import", () => {
       account: first.account,
       line_count: 1,
       known_count: 1,
+      // the file's row 2 (row 1 is the title) was taken as already known
+      known_rows: [2],
       look_alike_count: 0,
       first_day: "2026-12-04",
       last_day: "2026-12-05",
@@ -302,6 +304,7 @@ describe("FIN-11: the import", () => {
     expect(await imported([twin, twin, twin], acc)).toMatchObject({
       line_count: 1,
       known_count: 2,
+      known_rows: [2, 3],
     });
   });
 
@@ -316,6 +319,21 @@ describe("FIN-11: the import", () => {
       columns: { ...COLUMNS, label: 4 },
     });
     expect(second.json()).toMatchObject({ line_count: 1, known_count: 0, look_alike_count: 1 });
+  });
+
+  it("FIN-11 R-E the same line under another account name is added and counted as look-alike", async () => {
+    const a: Row = ["2026-12-06", "VIR COMPTE AUTRE", "R-77", newAmount()];
+    const b: Row = ["2026-12-06", "AUTRE TEXTE", "", a[3]];
+    const first = await imported([a]);
+    expect(first.look_alike_count).toBe(0);
+    // another account: the same day, amount and text are suspect; another text there is that account's own line
+    expect(await imported([a, b])).toMatchObject({ line_count: 2, look_alike_count: 1 });
+    // a removed statement is not compared
+    const acc = newAccount();
+    const c: Row = ["2026-12-07", "VIR RETIRE", "", newAmount()];
+    const removed = await imported([c], acc);
+    expect((await del(removed.id)).statusCode).toBe(204);
+    expect((await imported([c])).look_alike_count).toBe(0);
   });
 
   it("FIN-11 refusals: bad columns, a column beyond the file, no readable line, too many lines; nothing is written", async () => {
@@ -388,7 +406,7 @@ describe("FIN-11: the matches", () => {
     await paid(noDigit, { reference: "ABCDEFG" });
     const day = "2026-11-30";
     const made = await imported([
-      [day, "VIREMENT VIR20260042 STE TEST", "", plain],
+      [day, "VIREMENT VIR2026/0042 STE TEST", "", plain],
       [day, "VIREMENT", "early1", early],
       [day, "LATE 1 VIREMENT", "", late],
       [day, "EARLY-2", "", tooEarly],
@@ -414,6 +432,29 @@ describe("FIN-11: the matches", () => {
       expect((await auditOf(line.id)).map((a) => a.action)).toEqual(["bankLineMatched"]);
     }
     expect(lines.filter((x) => x.state === "toMatch")).toHaveLength(4);
+  });
+
+  it("FIN-11 R-I a reference is found as whole runs of letters and digits, never inside a longer number or a date", async () => {
+    const cases = [
+      // reference of the payment, label, reference of the line, matched
+      ["10001", "VIREMENT 9100017", "", false],
+      ["61208", "VIREMENT DU 2026/12/08", "", false],
+      ["88102-31", "VIREMENT 88102", "31", false],
+      ["VIR-88102", "VIREMENT VIR88102", "", true],
+      ["VIR-88103", "VIR 88103 31/12", "", true],
+      ["VIR88104", "VIREMENT", "vir.88104/A", true],
+    ] as const;
+    const rows: Row[] = [];
+    for (const [reference, label, lineReference] of cases) {
+      const amount = newAmount();
+      await paid(amount, { reference });
+      rows.push(["2026-12-09", label, lineReference, amount]);
+    }
+    const made = await imported(rows);
+    const lines = await linesOf(made.id);
+    expect(rows.map((r) => lines.find((l) => l.amount_millimes === r[3])!.state)).toEqual(
+      cases.map((c) => (c[3] ? "matched" : "toMatch")),
+    );
   });
 
   it("FIN-11 R-I R-J no automatic match when two payments fit or two lines claim one payment", async () => {
@@ -913,4 +954,31 @@ describe("FIN-11: size", () => {
       if (name !== "import" && name !== "onePrice") expect([name, ms < 300]).toEqual([name, true]);
     expect(times.onePrice).toBeLessThan(5000);
   }, 120_000);
+
+  it("FIN-11 2 000 long lines of many runs against 2 000 free payments of one amount and 90 reference lengths: under 5 s", async () => {
+    const invoice = await invoiceDue(1000);
+    // references of 90 lengths, 5 to 94 runs, whose first and last runs are in every line; none is found whole (run 4 is "2")
+    await q(
+      `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+       select $1, 8000000, 'transfer', overlay(left(repeat('A1', 50), 5 + g % 90) placing '2' from 4 for 1), date '2026-12-05', 'manual',
+              $2, now()
+         from generate_series(1, 2000) g`,
+      [invoice, accountant.id],
+    );
+    await q("analyze gestion.payments");
+    const rows = Array.from({ length: 2000 }, (_, i): Row => [
+      "2026-12-05",
+      `${"A1".repeat(140)} ${String(i).padStart(4, "0")}`,
+      "",
+      8000000,
+    ]);
+    const content = csv(rows, "long lines");
+    const start = performance.now();
+    const res = await importFile(content, "Perf 3");
+    const ms = performance.now() - start;
+    console.log(`FIN-11 long lines (ms): ${Math.round(ms)}`);
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json()).toMatchObject({ line_count: 2000, matched_count: 0 });
+    expect(ms).toBeLessThan(5000);
+  }, 180_000);
 });

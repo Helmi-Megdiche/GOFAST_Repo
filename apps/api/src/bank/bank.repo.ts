@@ -1,4 +1,4 @@
-import { bankNormalize, isStorableTimestamp } from "@fastgo/domain";
+import { bankReferenceRuns, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
@@ -45,7 +45,7 @@ const decode = (cursor: string): string => Buffer.from(cursor, "base64url").toSt
 const DAY_CURSOR = /^(\d{4}-\d{2}-\d{2})\|(\d{1,18})$/;
 
 /**
- * R-I: the references the import may match with, reduced by `bankNormalize`, read under RLS in the import's transaction. Only payments of
+ * R-I: the references the import may match with, cut by `bankReferenceRuns`, read under RLS in the import's transaction. Only payments of
  * an amount and a day the file can reach; the definer judges again that each one can be matched.
  */
 async function referencesFor(tx: Tx, e: BankEntry): Promise<Record<string, string>> {
@@ -60,8 +60,8 @@ async function referencesFor(tx: Tx, e: BankEntry): Promise<Record<string, strin
   );
   const refs: Record<string, string> = {};
   for (const row of r.rows as { id: string; reference: string }[]) {
-    const key = bankNormalize(row.reference);
-    if (key.length >= 5 && /\d/.test(key)) refs[row.id] = key;
+    const runs = bankReferenceRuns(row.reference);
+    if (runs !== null) refs[row.id] = runs;
   }
   return refs;
 }
