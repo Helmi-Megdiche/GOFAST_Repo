@@ -211,6 +211,21 @@ function parts(body: string): Record<string, string | null> {
   return out;
 }
 
+const CONTRACT: S["Contract"] = {
+  id: uuid(601),
+  company_id: COMPANY,
+  company_name: "Boutique Test",
+  status: "approved",
+  credit_limit_millimes: 1_500_000,
+  payment_terms_days: 30,
+  cod_cycle: "weekly",
+  created_by: uuid(602),
+  created_at: "2025-04-01T10:00:00Z",
+  approved_by: uuid(603),
+  approved_at: "2025-04-02T10:00:00Z",
+  ended_at: null,
+};
+
 /** `lowered`: still an `admin` to the screen, a `user` to the API (role changed while signed in). */
 async function fakeApi(
   page: Page,
@@ -246,7 +261,7 @@ async function fakeApi(
           userId: accountId,
           role,
           kind: "merchant",
-          contract: "validated",
+          contract: "pending",
           phoneVerified: true,
           maskedPhone: "+216 20 ••• 011",
         }),
@@ -283,13 +298,18 @@ async function fakeApi(
   function answer(method: string, url: URL, body: string | null): Reply {
     const path = url.pathname;
     const ok = (value: unknown, status = 200) => ({ status, body: value });
+    if (path === "/v1/contracts") {
+      const items = url.searchParams.getAll("status").includes("approved") ? [CONTRACT] : [];
+      return ok({ items, next_cursor: null });
+    }
     if (path === "/v1/me") {
       return ok({
         account_id: COMPANY,
         user_id: COMPANY,
         kind: "merchant",
         role,
-        contract: "validated",
+        // What the API answers for every merchant today (auth.service.ts); /v1/contracts holds the real state.
+        contract: "pending",
         phone_verified: true,
         email_verified: false,
         name: "Boutique Test",
@@ -964,7 +984,7 @@ for (const locale of LOCALES) {
   });
 }
 
-test("EX09 H5: a company user with a validated contract imports on account by default, and no balance is asked for", async ({
+test("EX09 H5: a company user with an approved contract imports on account by default, and no balance is asked for", async ({
   page,
 }) => {
   const api = await fakeApi(page, { role: "user" });
@@ -973,6 +993,17 @@ test("EX09 H5: a company user with a validated contract imports on account by de
   await verify(page);
   await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeVisible();
   expect(api.imports()[0]).toMatchObject({ payment_mode: "account" });
+  expect(moneyCalls(api)).toEqual([]);
+});
+
+test("EX09 H5: a company user with no approved contract imports in cash by default", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { role: "user" });
+  const none = { status: 200, body: { items: [], next_cursor: null } };
+  api.plan("GET /v1/contracts", none, none);
+  await fillImport(page);
+  await expect(main(page).locator('select:has(option[value="account"])')).toHaveValue("cashPickup");
   expect(moneyCalls(api)).toEqual([]);
 });
 
