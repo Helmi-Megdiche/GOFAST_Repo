@@ -18,6 +18,7 @@ import { ApiFileButton } from "@/components/api-file";
 import { SenderCashReceipt } from "@/components/cash-receipt";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { DriverBlock } from "@/components/map/driver-block";
+import { ArrivalTime } from "@/components/arrival-time";
 import { DateTime } from "@/components/money";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
 import { OrderAgain } from "@/components/order/order-again";
@@ -29,14 +30,17 @@ import type { DeliveryDriverView } from "@/lib/data/delivery-driver";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { parcelSummary } from "@/lib/data/order-summary";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
-import { ScreenHeader } from "~/components/screen-header";
+import { ScreenHeader, UNDER_CLOCK } from "~/components/screen-header";
 import { backStepWhenDirect } from "~/lib/back";
 
 export const ORDERS_PATH = "/compte/commandes";
 const CLAIM_PATH = "/compte/reclamations/nouvelle";
 const INVOICES_PATH = "/compte/factures";
 
-export const APP_SCREEN = "mx-auto flex min-h-dvh w-full max-w-xl flex-col pt-[var(--inset-top)]";
+export const APP_SCREEN = cn(
+  "mx-auto flex min-h-dvh w-full max-w-xl flex-col pt-[var(--inset-top)]",
+  UNDER_CLOCK,
+);
 
 /** AC13 while the order runs, AC14 once it is over: the website's pieces (C03) in the app's order. */
 export function OrderDetailScreen() {
@@ -108,12 +112,12 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
   const words = useTranslations();
   return (
     <>
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         {eta ? (
           <div>
             <p className="text-sm text-muted">{t("eta")}</p>
             <p className="font-display text-[34px] leading-tight font-bold">
-              <DateTime value={eta} style="time" />
+              <ArrivalTime value={eta} />
             </p>
           </div>
         ) : (

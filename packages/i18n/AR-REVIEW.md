@@ -448,6 +448,8 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
 | `apiSms.weightPrice` | GOFAST: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم. | GOFAST : le colis {parcel_number} pèse {measured} kg au lieu de {declared} kg. Nouveau prix : {total}. Acceptez-le dans votre espace commerçant : la livraison attend votre réponse. | [ ] |
+| `arrivalTime.day` | قبل نهاية يوم <date></date> | Avant la fin du <date></date> | [ ] |
+| `arrivalTime.today` | قبل نهاية اليوم | Avant la fin de la journée | [ ] |
 | `auth.code.label` | رمز من {length} أرقام | Code à {length} chiffres | [ ] |
 | `auth.code.missing.back` | العودة إلى النموذج | Retour au formulaire | [ ] |
 | `auth.code.missing.text` | ابدأ من جديد من النموذج. | Recommencez depuis le formulaire. | [ ] |
@@ -6041,6 +6043,8 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.order.stepOf` | {n} من {total} | {n} sur {total} | [ ] |
 | `clientApp.order.when` | متى؟ | Quand ? | [ ] |
 | `clientApp.orders.arrives` | يصل حوالي <time></time> | Arrive vers <time></time> | [ ] |
+| `clientApp.orders.arrivesDay` | يصل قبل نهاية يوم <date></date> | Arrive avant la fin du <date></date> | [ ] |
+| `clientApp.orders.arrivesToday` | يصل قبل نهاية اليوم | Arrive avant la fin de la journée | [ ] |
 | `clientApp.orders.invoice` | عرض الفاتورة | Voir la facture | [ ] |
 | `clientApp.orders.new` | توصيلة جديدة | Nouvelle livraison | [ ] |
 | `clientApp.orders.notRateable` | لا يمكن تقييم هذا التوصيل. | Cette livraison ne peut pas être notée. | [ ] |
@@ -7797,7 +7801,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.parcel.fragile` | طرد هش | Colis fragile | [ ] |
 | `order.parcel.option` | خيارات | Options | [ ] |
 | `order.parcel.packaging` | تغليف GOFAST (لكل طرد) | Emballage GOFAST (par colis) | [ ] |
-| `order.parcel.title` | ماذا سنوصل؟ | Que livrons-nous ? | [ ] |
+| `order.parcel.title` | ماذا سنوصل؟ | Que livrons-nous ? | [ ] |
 | `order.parcel.tooHeavy` | الحد الأقصى لهذا النوع من الشحنات هو {kg} كغ لكل طرد. | Ce type d'envoi est limité à {kg} kg par colis. | [ ] |
 | `order.parcel.typeLegend` | نوع الشحنة | Type d'envoi | [ ] |
 | `order.parcel.types.document.hint` | وثائق | Documents | [ ] |
@@ -7946,7 +7950,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.sender.slot` | موعد الاستلام | Créneau de collecte | [ ] |
 | `order.sender.slotExample` | مواعيد على سبيل المثال. | Créneaux d'exemple. | [ ] |
 | `order.sender.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
-| `order.sender.title` | من أين ينطلق الطرد؟ | D'où part le colis ? | [ ] |
+| `order.sender.title` | من أين ينطلق الطرد؟ | D'où part le colis ? | [ ] |
 | `order.service.changeParcels` | تعديل الطرود | Modifier les colis | [ ] |
 | `order.service.delays.express` | يُسلَّم في أقل من ساعة | Livré en moins de 1 h | [ ] |
 | `order.service.delays.scheduled` | اختر موعدك | Choisissez votre créneau | [ ] |
@@ -8322,6 +8326,7 @@ native-speaker review before release (CLAUDE.md).
 | `rating.thanks` | شكرًا على تقييمك. | Merci pour votre note. | [ ] |
 | `recipientLink.address` | عنوان التسليم | Adresse de livraison | [ ] |
 | `recipientLink.arrival` | يصل طردك حوالي | Votre colis arrive vers | [ ] |
+| `recipientLink.arrivalEndOfDay` | يصل طردك | Votre colis arrive | [ ] |
 | `recipientLink.code` | الرمز المطلوب تسليمه | Code à donner | [ ] |
 | `recipientLink.codeNote` | لا تسلّم هذا الرمز إلا عند استلام الطرد. | Ne donnez ce code qu'à la remise du colis. | [ ] |
 | `recipientLink.codeParcel` | رمز الطرد <n></n> | Code du colis <n></n> | [ ] |

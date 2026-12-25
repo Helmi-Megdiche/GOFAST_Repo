@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Button, Card, cn, Icon, Logo, Ltr } from "@fastgo/ui";
 import { OrderStatusBadge } from "@/components/account/order-status";
-import { DateTime } from "@/components/money";
+import { ArrivalTime } from "@/components/arrival-time";
 import { AddressCombobox } from "@/components/order/address-combobox";
 import { Link } from "@/i18n/navigation";
 import { addressBookPort, homePort, ordersPort } from "@/lib/data";
@@ -15,6 +15,7 @@ import { useSession } from "@/lib/data/use-session";
 import { emptyDraft, loadDraft, updateDraft } from "@/lib/order/draft";
 import { seedFromSavedRecipient } from "@/lib/order/saved";
 import { Heading } from "~/components/heading";
+import { UNDER_CLOCK } from "~/components/screen-header";
 import { forgetDestination, writeDestination } from "~/lib/destination";
 import { frequentRecipients } from "~/lib/frequent";
 import { mayWriteDraft, prepareSender } from "~/lib/prepare-sender";
@@ -34,7 +35,10 @@ export function HomeScreen() {
     <>
       <header
         key={locale}
-        className="flex flex-col gap-4 bg-inverse px-4 pt-[calc(1rem+var(--inset-top))] pb-14 text-on-inverse"
+        className={cn(
+          "flex flex-col gap-4 bg-inverse px-4 pt-[calc(1rem+var(--inset-top))] pb-14 text-on-inverse",
+          UNDER_CLOCK,
+        )}
       >
         <div className="flex items-center justify-between">
           <Logo variant="on-dark" alt={words("driverApp.logoAlt")} className="h-9" />
@@ -256,15 +260,15 @@ function InProgress({ session }: { session: Session }) {
         </p>
         <OrderStatusBadge status={row.status} />
       </div>
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         {row.etaUtc ? (
           <p className="font-display text-[32px] leading-tight font-bold">
-            <DateTime value={row.etaUtc} style="time" />
+            <ArrivalTime value={row.etaUtc} />
           </p>
         ) : (
           <span />
         )}
-        <span className="flex items-center gap-1 text-sm font-medium">
+        <span className="ms-auto flex items-center gap-1 text-sm font-medium">
           {words("orders.list.track")}
           <Icon name="cr" size="sm" />
         </span>

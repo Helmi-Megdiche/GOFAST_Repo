@@ -16,6 +16,11 @@
   --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
+/* A focused field is not scrolled under the phone's clock. */
+html {
+  scroll-padding-top: var(--inset-top);
+}
+
 /*
  * D0 has no web fonts (no Google fetch, no next/font): the tokens in packages/ui read these four variables,
  * so each one is a system stack. A later PR can bundle the fonts and replace them here.
@@ -25,6 +30,66 @@
   --font-poppins: system-ui;
   --font-arabic: system-ui;
   --font-jetbrains-mono: ui-monospace;
+}
+
+/*
+ * A large text size on the phone: the shared buttons, one line of a fixed height on the website, may wrap and grow. Nothing changes
+ * while the name fits. No specificity (`:where`), so the 48 px rules below still win; unlayered, so it beats the size utilities,
+ * and it leaves a button's own `min-h-*` alone.
+ */
+:where(a, button):where(.whitespace-nowrap) {
+  max-width: 100%;
+  flex-shrink: 0;
+  white-space: normal;
+  text-align: center;
+}
+:where(a, button):where(.whitespace-nowrap):where(.h-9, .h-11, [class~="h-[54px]"]) {
+  height: auto;
+  padding-block: 0.25rem;
+}
+:where(a, button):where(.whitespace-nowrap.h-9:not([class*="min-h-"])) {
+  min-height: 2.25rem;
+}
+:where(a, button):where(.whitespace-nowrap.h-11:not([class*="min-h-"])) {
+  min-height: 2.75rem;
+}
+:where(a, button):where(.whitespace-nowrap[class~="h-[54px]"]) {
+  min-height: 54px;
+}
+
+/*
+ * The same large text in the shared rows: what does not fit beside its label goes on the next line. A word longer than the screen
+ * breaks rather than widen the page.
+ */
+html {
+  overflow-wrap: break-word;
+}
+/* KeyValue (`packages/ui`): term and value, on two lines when both no longer fit on one. */
+#root dl > .grid-cols-subgrid {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+#root dl > .grid-cols-subgrid > dd {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+/* RadioCard (`packages/ui`): the price goes under the choice's name. */
+#root input[type="radio"] + span > span:first-child {
+  flex-wrap: wrap;
+}
+#root input[type="radio"] + span > span:first-child > span + span {
+  margin-inline-start: auto;
+}
+
+/* Choices side by side (the parcel types): one under the other when two no longer fit. */
+#root fieldset > .grid-cols-2:has(input[type="radio"]) {
+  display: flex;
+  flex-wrap: wrap;
+}
+#root fieldset > .grid-cols-2:has(input[type="radio"]) > label {
+  flex: 1 1 40%;
+  min-width: min-content;
 }
 
 /* APP-03: 48 px tap targets on the order screens, whose controls are the website's. */

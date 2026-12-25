@@ -96,9 +96,9 @@ export function PriceTotal({ quote }: { quote: DraftQuote }) {
   const t = useTranslations("order.price");
   if (useAppChrome())
     return (
-      <p className="flex items-baseline justify-between gap-3">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm text-muted">{t(totalLabel(quote))}</span>
-        <span className="font-display text-2xl font-bold">
+        <span className="ms-auto font-display text-2xl font-bold">
           <Money millimes={quote.totalMillimes} />
         </span>
       </p>

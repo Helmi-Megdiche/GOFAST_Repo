@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { Outlet } from "react-router";
 import { cn } from "@fastgo/ui";
 import { useSession } from "@/lib/data/use-session";
-import { ScreenHeader } from "./screen-header";
+import { ScreenHeader, UNDER_CLOCK } from "./screen-header";
 
 /** Layout route: nothing of the last person's screen stays when the account changes. */
 export function PerAccount() {
@@ -27,7 +27,7 @@ export function Page({
 }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page" data-app-page="">
-      <div className="flex-none bg-surface pt-[var(--inset-top)]">
+      <div className={cn("flex-none bg-surface pt-[var(--inset-top)]", UNDER_CLOCK)}>
         <ScreenHeader title={title} />
       </div>
       <main id="main" className={cn("flex flex-1 flex-col", className)}>

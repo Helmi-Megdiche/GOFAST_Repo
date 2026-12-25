@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Alert, Button, Card, Checkbox, RadioCard } from "@fastgo/ui";
+import { Alert, Button, Card, Checkbox, cn, RadioCard } from "@fastgo/ui";
 import { AccountExists } from "@/components/auth/code-verification";
 import { Money } from "@/components/money";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -661,9 +661,15 @@ function Review({
     <>
       <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
       <hr className="border-line" />
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
-        <span className="font-display text-[30px] leading-tight font-bold">
+        {/* Smaller in the app: at its largest text size a 30 px total is wider than the phone. */}
+        <span
+          className={cn(
+            "ms-auto font-display leading-tight font-bold",
+            app ? "text-2xl" : "text-[30px]",
+          )}
+        >
           <Money millimes={shownQuote.totalMillimes} />
         </span>
       </div>

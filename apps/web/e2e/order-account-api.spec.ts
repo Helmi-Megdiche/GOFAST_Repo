@@ -872,6 +872,15 @@ test("GH-141 CMD-06: W16 reads the order once: list and order, no tracking", asy
   expect(orderReads(api)).toEqual(["/v1/orders", `/v1/orders/${ORDER_ID}`]);
 });
 
+test("GH-616: once the parcel is picked up, W16 announces no next step", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.order = { ...apiOrder, status: "picked_up", cancel_option: NO_CANCEL };
+  await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  await expect(checkingStep(page)).toHaveCount(0);
+  await expect(card(page).getByText(/Un livreur vient/)).toHaveCount(0);
+});
+
 test("GH-141: a canceled order shows the notice and no step", async ({ page }) => {
   const api = await fakeApi(page);
   api.state.order = { ...apiOrder, status: "canceled", ...CANCELED };
@@ -903,7 +912,7 @@ test("GH-141: a refused cancel keeps its warning while W16 reads the order again
   await page.goto(`/fr/commander/confirmation?n=${NUMBER}`);
   await cancelOnW16(page);
   // The new status is on screen: the re-read is done.
-  await expect(checkingStep(page)).not.toHaveAttribute("aria-current", "step");
+  await expect(checkingStep(page)).toHaveCount(0);
   await expect(card(page).getByText(NOT_CANCELLABLE)).toBeVisible();
 });
 

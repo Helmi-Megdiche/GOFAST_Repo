@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
+import { ArrivalTime } from "@/components/arrival-time";
 import { Link } from "@/i18n/navigation";
 import { ORDER_SPACES } from "@/lib/account/order-space";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
@@ -88,11 +89,7 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
                         <>
                           <p className="text-xs opacity-80">{t("eta")}</p>
                           <p className="font-display text-2xl leading-tight font-bold">
-                            {order.etaUtc ? (
-                              <DateTime value={order.etaUtc} style="time" />
-                            ) : (
-                              p("time")
-                            )}
+                            {order.etaUtc ? <ArrivalTime value={order.etaUtc} /> : p("time")}
                           </p>
                         </>
                       ) : null}

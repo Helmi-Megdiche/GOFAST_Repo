@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { localeDir, switcherOrder } from "@fastgo/i18n";
 import { Button, cn } from "@fastgo/ui";
 import { Heading } from "~/components/heading";
+import { UNDER_CLOCK } from "~/components/screen-header";
 import { setWelcomed, withLocale, writeStoredLocale } from "~/lib/locale";
 import { useStatusBarOnNavy } from "~/lib/status-bar";
 
@@ -24,7 +25,10 @@ export function WelcomeScreen() {
   return (
     <main
       id="main"
-      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-end gap-5 bg-inverse px-6 pt-[calc(1.5rem+var(--inset-top))] pb-[calc(1rem+var(--inset-bottom))] text-on-inverse"
+      className={cn(
+        "mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-end gap-5 bg-inverse px-6 pt-[calc(1.5rem+var(--inset-top))] pb-[calc(1rem+var(--inset-bottom))] text-on-inverse",
+        UNDER_CLOCK,
+      )}
     >
       <div aria-hidden="true" className="flex w-16 flex-col items-center gap-1.5">
         <span className="h-1 w-full rounded-full bg-orange" />

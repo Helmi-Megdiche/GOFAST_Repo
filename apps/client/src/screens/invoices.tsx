@@ -1,6 +1,6 @@
 import { useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Alert, Badge, Button, Card, Icon, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Button, Card, cn, Icon, Ltr } from "@fastgo/ui";
 import { AppFrameProvider } from "@/components/account/app-frame";
 import { InvoiceDetailView } from "@/components/account/invoice-detail";
 import { InvoiceStatusBadge } from "@/components/account/invoices-list";
@@ -10,6 +10,7 @@ import { Link } from "@/i18n/navigation";
 import { invoicesPort } from "@/lib/data";
 import { useSession } from "@/lib/data/use-session";
 import { Heading } from "~/components/heading";
+import { UNDER_CLOCK } from "~/components/screen-header";
 import { Page, PADDED } from "~/components/page";
 import { FRAME } from "~/lib/frame";
 
@@ -20,7 +21,12 @@ export function InvoicesScreen() {
   const session = useSession();
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex min-h-16 items-center bg-surface px-4 pt-[var(--inset-top)]">
+      <header
+        className={cn(
+          "flex min-h-16 items-center bg-surface px-4 pt-[var(--inset-top)]",
+          UNDER_CLOCK,
+        )}
+      >
         <Heading key={locale} className="text-xl font-semibold">
           {t("clientApp.tabs.invoices")}
         </Heading>

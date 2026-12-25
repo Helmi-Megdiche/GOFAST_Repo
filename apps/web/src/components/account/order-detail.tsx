@@ -1,7 +1,7 @@
 "use client";
 
 import { parcelSummary } from "@/lib/data/order-summary";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
@@ -25,6 +25,8 @@ import { Link } from "@/i18n/navigation";
 import type { OrderDetail, OrderDetailResult, ParcelView } from "@/lib/data/account-orders";
 import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
+import { watchOrder } from "@/lib/data/order-watch";
+import { ArrivalTime } from "@/components/arrival-time";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
@@ -70,7 +72,27 @@ export function OrderDetailView({ code, space }: { code: string; space: OrderSpa
 
 /** The pieces below are also composed by the Android app's order screen (apps/client). */
 export function useOrderDetail(code: string) {
-  return useLoader((session) => ordersPort().getOrderDetail(session, code), code);
+  const loader = useLoader((session) => ordersPort().getOrderDetail(session, code), code);
+  const { state, refresh } = loader;
+  const status =
+    state.status === "ready" && state.data.status === "found" ? state.data.order.status : null;
+  // GH-616: the order moves on while its screen is open. In transit has its own watch (the driver).
+  const watched =
+    status !== null && status !== "in_transit" && !FINAL_ORDER_STATES.includes(status);
+  const latest = useRef(refresh);
+  useEffect(() => {
+    latest.current = refresh;
+  });
+  useEffect(() => {
+    if (!watched) return;
+    return watchOrder({
+      refresh: () => latest.current(),
+      // A pop-up asks about the order as it is shown: it is not pulled away.
+      blocked: () => document.querySelector("dialog[open]") !== null,
+      doc: document,
+    });
+  }, [code, watched]);
+  return loader;
 }
 
 /** Loading, failed or not found. */
@@ -218,7 +240,7 @@ function Found({
                 <>
                   <p className="text-sm text-muted">{t("eta")}</p>
                   <p className="font-display text-[44px] leading-tight font-bold">
-                    {order.etaUtc ? <DateTime value={order.etaUtc} style="time" /> : p("time")}
+                    {order.etaUtc ? <ArrivalTime value={order.etaUtc} /> : p("time")}
                   </p>
                 </>
               ) : null}
