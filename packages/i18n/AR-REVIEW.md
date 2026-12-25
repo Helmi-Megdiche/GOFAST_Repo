@@ -8159,7 +8159,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.title` | توصيلتك | Votre livraison | [ ] |
 | `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
 | `recurring.button` | كرّر هذا الطلب | Répéter cette commande | [ ] |
-| `recurring.driverCalls` | سيتصل السائق بالرقم <phone></phone> عند الاستلام. | Le chauffeur appellera le <phone></phone> pour l'enlèvement. | [ ] |
+| `recurring.driverCalls` | سيتصل السائق بالرقم <phone></phone> عند الاستلام. | Le livreur appellera le <phone></phone> pour l'enlèvement. | [ ] |
 | `recurring.home.answer` | الرد | Répondre | [ ] |
 | `recurring.home.waiting` | {count, plural, one {طلب متكرر واحد ينتظر ردك.} two {طلبان متكرران ينتظران ردك.} few {# طلبات متكررة تنتظر ردك.} many {# طلبًا متكررًا ينتظر ردك.} other {# طلب متكرر ينتظر ردك.}} | {count, plural, one {Une commande récurrente attend votre réponse.} other {# commandes récurrentes attendent votre réponse.}} | [ ] |
 | `recurring.list.actionFailed` | لم تنجح العملية. أعد المحاولة. | L'action n'a pas abouti. Réessayez. | [ ] |

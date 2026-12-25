@@ -10733,6 +10733,6 @@
       "waiting": "{count, plural, one {Une commande récurrente attend votre réponse.} other {# commandes récurrentes attendent votre réponse.}}",
       "answer": "Répondre"
     },
-    "driverCalls": "Le chauffeur appellera le <phone></phone> pour l'enlèvement."
+    "driverCalls": "Le livreur appellera le <phone></phone> pour l'enlèvement."
   }
 }
