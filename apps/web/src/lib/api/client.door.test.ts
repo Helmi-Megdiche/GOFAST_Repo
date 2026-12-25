@@ -22,7 +22,7 @@ const OUT = [
   /(?<![.\w"'`-])fetch\b(?!\s*\??\s*:|["'`-])/,
   // The first choice of a ternary.
   /(?<=\?\s*)fetch\b(?=\s*:)/,
-  /\b(window|globalThis|self)(\s+as\s+\w+\s*\))?\s*[?!]?\s*(\.\s*fetch\b|\[)/,
+  /\b(window|globalThis|self)(\s+as\s+\w+\s*\))?\s*(?:[?!]\s*)?(\.\s*fetch\b|\[)/,
   /["']openapi-fetch["']|\bcreateNativeFetch\b|\bCapacitorHttp\b/,
   /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew\s+(\w+\.)?(WebSocket|EventSource)\b/,
   /=\s*(window|globalThis|self)\b(?!\s*\.)/,

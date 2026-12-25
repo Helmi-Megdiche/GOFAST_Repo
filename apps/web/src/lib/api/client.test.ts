@@ -296,12 +296,18 @@ describe("GH-143: an answer after the person who asked has left", () => {
     await expect(asked).rejects.toBeInstanceOf(NetworkError);
   });
 
-  it("the late 401 of the person before does not end the session of the next", async () => {
-    freshStorage();
-    setSession(person("a"));
-    await expect(held(() => adoptSession(person("b")), 401)).rejects.toThrow();
-    expect(getSession()).toMatchObject({ userId: "b" });
-  });
+  it.each([
+    ["in this tab", () => adoptSession(person("b"))],
+    ["in another tab", () => setSession(person("b"))],
+  ])(
+    "the late 401 of the person before does not end the next one's session, opened %s",
+    async (_, signIn) => {
+      freshStorage();
+      setSession(person("a"));
+      await expect(held(signIn, 401)).rejects.toThrow();
+      expect(getSession()).toMatchObject({ userId: "b" });
+    },
+  );
 
   it("the sign-out leaves while the body is read", async () => {
     freshStorage();
