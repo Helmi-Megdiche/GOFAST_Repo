@@ -5140,10 +5140,23 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
     expect(
       check("TeamInvite", { name: "", phone: "+21620000001", role: "admin" }).length,
     ).toBeGreaterThan(0);
-    const point = { id: ID, label: "Entrepôt", text: "Rue de [VILLE]", landmark: "" };
+    const point = { id: ID, label: "Entrepôt", text: "Rue de [VILLE]", landmark: "", pin: null };
     expect(check("PickupPoint", point)).toEqual([]);
     expect(check("PickupPoint", { ...point, zone_id: ID }).length).toBeGreaterThan(0);
     expect(check("PickupPointInput", { label: "A", text: "" }).length).toBeGreaterThan(0);
+  });
+
+  it("CMD-02 PRO-03: a pickup point always answers its pin or null; the input may leave it out", () => {
+    const saved = { id: ID, label: "Entrepôt", text: "Rue de [VILLE]", landmark: "" };
+    const input = { label: "Entrepôt", text: "Rue de [VILLE]" };
+    for (const pin of [{ x: 10.1805, y: 36.7988 }, null]) {
+      expect(check("PickupPoint", { ...saved, pin })).toEqual([]);
+      expect(check("PickupPointInput", { ...input, pin })).toEqual([]);
+    }
+    expect(check("PickupPoint", saved).length).toBeGreaterThan(0);
+    expect(check("PickupPointInput", input)).toEqual([]);
+    for (const pin of [{ x: 10.1805 }, { x: 10.1805, y: 91 }, "10.18,36.79"])
+      expect(check("PickupPointInput", { ...input, pin }).length).toBeGreaterThan(0);
   });
 });
 

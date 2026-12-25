@@ -2312,7 +2312,7 @@ export interface paths {
         put?: never;
         /**
          * Add a pickup point
-         * @description MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. Only the text is kept, never a zone (R201).
+         * @description MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. The text and its map pin (CMD-02) are kept, never a zone (R201).
          */
         post: operations["createPickupPoint"];
         delete?: never;
@@ -8891,7 +8891,7 @@ export interface components {
              * @enum {string}
              */
             payment_mode: "account" | "cashPickup";
-            /** @description The pickup address of every parcel. When this text and `pickup_landmark` are those of one of the company's pickup points and its map pin lies in `pickup_zone_id`, the orders carry that pin (CMD-02, PROVISIONAL); otherwise they carry none. */
+            /** @description The pickup address of every parcel. When this text and `pickup_landmark` are those of one of the company's pickup points and its map pin lies in `pickup_zone_id`, the orders carry that pin (CMD-02, PROVISIONAL); otherwise they carry none. Several points with this address must all have the same pin, else none. */
             pickup_address: string;
             pickup_end_at: components["schemas"]["UtcTimestamp"];
             /** @default  */
@@ -9369,7 +9369,7 @@ export interface components {
              */
             payment_mode: "account" | "cashPickup";
             pickup: {
-                /** @description When this text and `landmark` are those of one of the company's pickup points and its map pin lies in `city`, the order carries that pin (CMD-02, PROVISIONAL); otherwise it carries none. */
+                /** @description When this text and `landmark` are those of one of the company's pickup points and its map pin lies in `city`, the order carries that pin (CMD-02, PROVISIONAL); otherwise it carries none. Several points with this address must all have the same pin, else none. */
                 address: string;
                 /** @description The name of an active délégation, in French, Arabic or English (case and accents do not count). */
                 city: string;

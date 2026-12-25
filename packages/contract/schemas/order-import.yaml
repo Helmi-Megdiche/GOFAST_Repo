@@ -50,7 +50,8 @@ OrderImportInput:
       maxLength: 300
       description: >-
         The pickup address of every parcel. When this text and `pickup_landmark` are those of one of the company's pickup points and its map
-        pin lies in `pickup_zone_id`, the orders carry that pin (CMD-02, PROVISIONAL); otherwise they carry none.
+        pin lies in `pickup_zone_id`, the orders carry that pin (CMD-02, PROVISIONAL); otherwise they carry none. Several
+        points with this address must all have the same pin, else none.
     pickup_landmark:
       type: string
       maxLength: 300

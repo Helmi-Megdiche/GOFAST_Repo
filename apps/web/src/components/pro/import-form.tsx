@@ -290,7 +290,10 @@ export function ImportForm({
           <Field
             label={t("delegation")}
             required
-            error={missing.includes("zoneId") ? t("needDelegation") : undefined}
+            error={
+              // The pin's zone may land after the submit.
+              missing.includes("zoneId") && !values.zoneId ? t("needDelegation") : undefined
+            }
           >
             <DelegationSelect
               data-field="zoneId"
