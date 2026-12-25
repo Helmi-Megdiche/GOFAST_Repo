@@ -25,24 +25,36 @@ const signed: BankColumns = {
 };
 const HEADER = "Date;Libellé;Référence;Montant";
 
+const PARTS = 50;
 /**
- * Ten times the text must take about ten times as long, whatever the machine: a reader that goes back over the text takes a hundred
- * times as long. The best of a few runs is kept, so a pause of the machine does not count.
+ * One long text must take about as long as the same amount in fifty short ones, whatever the machine; a reader that goes back over
+ * the text takes up to fifty times as long. Both sides last about as long and run in turns, so a busy machine slows both; the best
+ * of a few turns is kept.
  */
 function expectLinear(text: (characters: number) => string, read: (text: string) => unknown) {
-  const best = (characters: number, runs: number) => {
-    const input = text(characters);
-    let ms = Infinity;
-    for (let run = 0; run < runs; run++) {
-      const start = performance.now();
-      read(input);
-      ms = Math.min(ms, performance.now() - start);
-    }
-    return ms;
+  const long = text(BANK_LIMITS.characters);
+  const short = text(BANK_LIMITS.characters / PARTS);
+  const time = (work: () => void) => {
+    const start = performance.now();
+    work();
+    return performance.now() - start;
   };
-  const small = best(BANK_LIMITS.characters / 10, 5);
+  let whole = Infinity;
+  let parts = Infinity;
+  for (let turn = 0; turn < 5; turn++) {
+    parts = Math.min(
+      parts,
+      time(() => {
+        for (let part = 0; part < PARTS; part++) read(short);
+      }),
+    );
+    whole = Math.min(
+      whole,
+      time(() => read(long)),
+    );
+  }
   // Under a millisecond the clock says little.
-  expect(best(BANK_LIMITS.characters, 2)).toBeLessThan(40 * Math.max(small, 1));
+  expect(whole / Math.max(parts, 1)).toBeLessThan(8);
 }
 const SLOW_MACHINE_MS = 60_000;
 
