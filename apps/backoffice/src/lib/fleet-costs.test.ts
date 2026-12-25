@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "./api";
+import { createDocumentKeys } from "./documents";
 import { createEquipment, equipmentBody, equipmentForm } from "./equipment";
 import {
   EMPTY_EXPENSE,
@@ -350,5 +351,32 @@ describe("the calls", () => {
       totalMillimes: 5000,
       count: 3,
     });
+  });
+});
+
+// R202 GH-438: the expense dialog keeps its key unless the answer is `refused`; a lost answer must not read as that.
+describe("R202 GH-438: a lost answer on a new expense", () => {
+  it("is busy, not refused, so the second Save sends the same key", async () => {
+    const keys: (string | null)[] = [];
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async (request) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        return new Response(
+          JSON.stringify({
+            error: { code: "STATE_CONFLICT", fields: [{ name: "request", reason: "answerLost" }] },
+          }),
+          { status: 409, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const attempts = createDocumentKeys();
+    for (let save = 0; save < 2; save += 1) {
+      const answer = await createExpense(client, {} as never, attempts.forAttempt("same body"));
+      expect(answer.status).toBe("busy");
+      // components/fleet/expense-dialog.tsx
+      if (answer.status === "refused") attempts.done("same body");
+    }
+    expect(keys[1]).toBe(keys[0]);
   });
 });

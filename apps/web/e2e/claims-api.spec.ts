@@ -351,6 +351,44 @@ test("C07 new: a lost answer then a retry sends the same key and the same body",
   expect(posts[1]?.body).toEqual(posts[0]?.body);
 });
 
+for (const width of [1280, 360]) {
+  test(`R202 GH-438 C07 new: a lost answer is said over the form at ${width} px, and the retry keeps its key`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 780 });
+    const api = await fakeApi(page, {
+      "GET /v1/orders": () => orders(ORDER),
+      "POST /v1/tickets": () => ({
+        status: 409,
+        body: err("STATE_CONFLICT", [{ name: "request", reason: "answerLost" }]),
+      }),
+    });
+    await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+    await page.waitForLoadState("networkidle");
+    await subject(page, "loss");
+    await page.getByLabel("Votre message").fill("Colis jamais reçu.");
+    const send = page.getByRole("button", { name: "Envoyer la réclamation" });
+    const notice = page.getByRole("dialog", { name: "Demande déjà reçue" });
+    await expect(notice).toHaveCount(0);
+    await send.click();
+    await expect(notice.getByRole("alert")).toContainText("Votre premier envoi est bien arrivé");
+    expect(await axe(page), "axe violations").toEqual([]);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    await notice.getByRole("button", { name: "Fermer" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByLabel("Votre message")).toHaveValue("Colis jamais reçu.");
+    await send.click();
+    await expect(notice).toBeVisible();
+    const posts = api.calls("POST /v1/tickets");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.key).toBe(posts[0]?.key);
+    const reloaded = page.waitForEvent("load");
+    await notice.getByRole("button", { name: "Recharger la page" }).click();
+    await reloaded;
+    await expect(notice).toHaveCount(0);
+  });
+}
+
 test("EX10 C07 new: 422 orderNotFound (a foreign or unknown order) and 400 show the refusal text, never the server text", async ({
   page,
 }) => {

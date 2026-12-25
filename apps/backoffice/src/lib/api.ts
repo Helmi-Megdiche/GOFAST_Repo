@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { answerLostAsBusy } from "@fastgo/ui/answer-lost";
 import type { paths } from "@fastgo/contract";
 import type { RawAnswer } from "./sign-in";
 import type { Me } from "./sign-in";
@@ -25,7 +26,11 @@ export function createApiClient(
       const body = await response.arrayBuffer();
       const { status, statusText, headers } = response;
       // A 204 or a 304 takes no body at all, not even an empty one.
-      return new Response(body.byteLength > 0 ? body : null, { status, statusText, headers });
+      return new Response(body.byteLength > 0 ? answerLostAsBusy(status, body) : null, {
+        status,
+        statusText,
+        headers,
+      });
     } finally {
       clearTimeout(timer);
     }

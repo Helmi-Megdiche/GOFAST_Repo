@@ -2,6 +2,7 @@ import { useLayoutEffect } from "react";
 import { Outlet, useParams } from "react-router";
 import { IntlProvider } from "use-intl";
 import { isLocale, localeDir, messages, type Locale } from "@fastgo/i18n";
+import { AnswerLost } from "@/components/answer-lost";
 import { readStoredLocale } from "~/lib/locale";
 import { NotFoundScreen } from "~/screens/not-found";
 import { PushBridge } from "./push-bridge";
@@ -30,6 +31,7 @@ export function LocaleLayout({ ready }: { ready: boolean }) {
       ) : (
         <Splash />
       )}
+      <AnswerLost />
     </IntlProvider>
   );
 }

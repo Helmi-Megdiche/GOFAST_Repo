@@ -5508,6 +5508,10 @@ native-speaker review before release (CLAUDE.md).
 | `comingSoon.pages.signUp` | إنشاء حساب | Créer un compte | [ ] |
 | `comingSoon.text` | هذه الصفحة قريبًا. | Cette page arrive bientôt. | [ ] |
 | `comingSoon.title` | قريبًا | Bientôt disponible | [ ] |
+| `common.answerLost.body` | وصلتنا محاولتك الأولى، لكنّ الردّ ضاع. أعد تحميل الصفحة وتأكّد من أنها سُجّلت قبل إعادة المحاولة. | Votre premier envoi est bien arrivé, mais sa réponse s'est perdue. Rechargez la page et vérifiez s'il est enregistré avant de recommencer. | [ ] |
+| `common.answerLost.close` | إغلاق | Fermer | [ ] |
+| `common.answerLost.reload` | إعادة تحميل الصفحة | Recharger la page | [ ] |
+| `common.answerLost.title` | سبق أن استلمنا طلبك | Demande déjà reçue | [ ] |
 | `common.breadcrumb` | مسار التنقل | Fil d'Ariane | [ ] |
 | `common.from` | ابتداءً من | À partir de | [ ] |
 | `common.home` | الرئيسية | Accueil | [ ] |

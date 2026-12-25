@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKOFFICE_ROLES } from "@fastgo/domain";
 import { createApiClient } from "./api";
+import { createAttemptKeys } from "./cash";
 import {
   canActOnClaims,
   canAssignAnyone,
@@ -209,5 +210,32 @@ describe("reads and steps", () => {
     await sendMessage(ok, "T-2050", { message: "a", internal: true }, "key-2");
     expect(seen.map((r) => r.headers.get("Idempotency-Key"))).toEqual(["key-1", "key-2"]);
     expect(seen[1]!.url).toBe("http://x/v1/tickets/T-2050/messages");
+  });
+});
+
+// R202 GH-438: components/use-step.ts drops the key on every refusal but busy.
+describe("R202 GH-438: a lost answer on a new claim", () => {
+  it("is the busy refusal, so the second send has the same key", async () => {
+    const keys: (string | null)[] = [];
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async (request) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        return new Response(
+          JSON.stringify({
+            error: { code: "STATE_CONFLICT", fields: [{ name: "request", reason: "answerLost" }] },
+          }),
+          { status: 409, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const attempts = createAttemptKeys();
+    for (let send = 0; send < 2; send += 1) {
+      const answer = await createTicket(client, {} as never, attempts.forAttempt("same body"));
+      expect(answer).toEqual({ status: "refused", refusal: "busy" });
+      // components/use-step.ts
+      if (answer.status === "refused" && answer.refusal !== "busy") attempts.done();
+    }
+    expect(keys[1]).toBe(keys[0]);
   });
 });

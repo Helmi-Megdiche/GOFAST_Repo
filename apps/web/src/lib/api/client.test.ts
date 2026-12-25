@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { onAnswerLost } from "@fastgo/ui/answer-lost";
 import { createApiClient } from "./client";
 import {
   GOOGLE_PENDING_KEY,
@@ -334,5 +335,51 @@ describe("GH-143: an answer after the person who asked has left", () => {
   it("a guest who signs in gets the answer", async () => {
     freshStorage();
     expect(await held(() => adoptSession(person("a")))).toBe(200);
+  });
+});
+
+// R202 GH-438: a lost answer of a keyed write (409, request/answerLost) is handed to every screen as request/busy, which keeps the key.
+const lostBody = (reason: string) => ({
+  error: {
+    code: "STATE_CONFLICT",
+    message: "Conflit",
+    fields: [{ name: "request", reason }],
+    trace_id: "t-1",
+  },
+});
+const postClaim = (fetchImpl: () => Promise<Response>) =>
+  createApiClient({ baseUrl: "http://web.test", fetch: fetchImpl }).POST("/v1/tickets", {
+    params: { header: { "Idempotency-Key": "k" } },
+    body: {} as never,
+  });
+
+describe("R202 GH-438: answerLost", () => {
+  it("reads as busy, the rest of the answer unchanged, and the signal fires once", async () => {
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const { error, response } = await postClaim(async () => json(409, lostBody("answerLost")));
+    stop();
+    expect(response.status).toBe(409);
+    expect(error).toEqual(lostBody("busy"));
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["busy", 409],
+    ["archived", 409],
+    ["answerLost", 422],
+  ])("leaves %s on a %i as it is, without a signal", async (reason, status) => {
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const { error } = await postClaim(async () => json(status, lostBody(reason)));
+    stop();
+    expect(error).toEqual(lostBody(reason));
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("leaves a 409 that is not JSON readable", async () => {
+    const { error, response } = await postClaim(async () => new Response("x", { status: 409 }));
+    expect(response.status).toBe(409);
+    expect(error).toBe("x");
   });
 });

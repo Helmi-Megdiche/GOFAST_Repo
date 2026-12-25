@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { onAnswerLost } from "@fastgo/ui/answer-lost";
 import { createApiClient, fetchMe, signOutStaff } from "./api";
 
 // GH-25 25b S1: DELETE /v1/sessions. A sign-out that did not happen on the server must not look like one (the session cookie would still work,
@@ -108,5 +109,64 @@ describe("createApiClient: the body is inside the time limit", () => {
     expect(response.statusText).toBe("Fine");
     expect(response.headers.get("x-trace")).toBe("tr-1");
     expect([...new Uint8Array(await (data as unknown as Blob).arrayBuffer())]).toEqual([...bytes]);
+  });
+});
+
+// R202 GH-438: a lost answer of a keyed write (409, request/answerLost) is handed to every screen as request/busy, which keeps the key.
+const lostBody = (reason: string) => ({
+  error: {
+    code: "STATE_CONFLICT",
+    message: "Conflit",
+    fields: [{ name: "request", reason }],
+    trace_id: "t-1",
+  },
+});
+const conflict = (body: unknown, status = 409) =>
+  createApiClient({
+    baseUrl: "http://localhost",
+    fetch: async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+const post = (client: ReturnType<typeof createApiClient>) =>
+  client.POST("/v1/tickets", {
+    params: { header: { "Idempotency-Key": "k" } },
+    body: {} as never,
+  });
+
+describe("R202 GH-438: answerLost", () => {
+  it("reads as busy, the rest of the answer unchanged, and the signal fires once", async () => {
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const { error, response } = await post(conflict(lostBody("answerLost")));
+    stop();
+    expect(response.status).toBe(409);
+    expect(error).toEqual(lostBody("busy"));
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["busy", 409],
+    ["archived", 409],
+    ["answerLost", 422],
+  ])("leaves %s on a %i as it is, without a signal", async (reason, status) => {
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const { error } = await post(conflict(lostBody(reason), status));
+    stop();
+    expect(error).toEqual(lostBody(reason));
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("leaves a 409 that is not JSON readable", async () => {
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async () => new Response("conflict", { status: 409 }),
+    });
+    const { error, response } = await post(client);
+    expect(response.status).toBe(409);
+    expect(error).toBe("conflict");
   });
 });

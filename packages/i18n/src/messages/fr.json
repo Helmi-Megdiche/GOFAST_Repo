@@ -245,7 +245,13 @@
     "notAvailableYet": "Cette section n’est pas encore disponible.",
     "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment.",
     "breadcrumb": "Fil d'Ariane",
-    "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier."
+    "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier.",
+    "answerLost": {
+      "title": "Demande déjà reçue",
+      "body": "Votre premier envoi est bien arrivé, mais sa réponse s'est perdue. Rechargez la page et vérifiez s'il est enregistré avant de recommencer.",
+      "reload": "Recharger la page",
+      "close": "Fermer"
+    }
   },
   "languageSwitcher": {
     "label": "Langue"

@@ -5,6 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { localeDir } from "@fastgo/i18n";
 import { PWA_THEME_COLOR, THEME_SCRIPT, ThemeSync } from "@fastgo/ui";
+import { AnswerLost } from "@/components/answer-lost";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
 import { fontVariables } from "../fonts";
@@ -64,6 +65,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         <NextIntlClientProvider>
           {/* Header, footer and <main id="main"> come from the route-group layouts: (site) and (cmd). */}
           {children}
+          <AnswerLost />
         </NextIntlClientProvider>
       </body>
     </html>
