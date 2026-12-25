@@ -79,7 +79,13 @@ PartnerOrderCreate:
       required: [address, city, start_at, end_at]
       additionalProperties: false
       properties:
-        address: { type: string, minLength: 1, maxLength: 300 }
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: >-
+            When this text and `landmark` are those of one of the company's pickup points and its map pin lies in `city`, the order carries
+            that pin (CMD-02, PROVISIONAL); otherwise it carries none.
         landmark: { type: string, maxLength: 300, default: "" }
         city:
           type: string

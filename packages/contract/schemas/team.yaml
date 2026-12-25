@@ -40,15 +40,20 @@ TeamMemberChange:
 PickupPoint:
   type: object
   description: >-
-    MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). Only the text is kept, never a zone: the
-    address is checked again when an order uses it (R201).
-  required: [id, label, text, landmark]
+    MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). The text and its map pin (CMD-02)
+    are kept, never a zone: the address is checked again when an order uses it (R201).
+  required: [id, label, text, landmark, pin]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     label: { type: string }
     text: { type: string }
     landmark: { type: string }
+    pin:
+      description: The map pin kept with the point, null when none.
+      oneOf:
+        - $ref: "common.yaml#/Pin"
+        - type: "null"
 PickupPointInput:
   type: object
   required: [label, text]
@@ -57,3 +62,10 @@ PickupPointInput:
     label: { type: string, minLength: 1, maxLength: 120 }
     text: { type: string, minLength: 1, maxLength: 300 }
     landmark: { type: string, maxLength: 300, default: "" }
+    pin:
+      description: >-
+        The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the
+        address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new point, omitted means none.
+      oneOf:
+        - $ref: "common.yaml#/Pin"
+        - type: "null"
