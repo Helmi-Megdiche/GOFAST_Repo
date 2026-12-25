@@ -315,21 +315,21 @@ function ClientView({
 }
 
 /**
- * The open claims counted on the tab: one read of a single claim when the page opens, unless it opens on the claims tab, whose own read
- * gives the count (and every later one).
+ * The open claims counted on the tab: one read of a single claim, unless the claims tab is open, whose own reads give the count. A person who
+ * leaves that tab before it could count gets the read then.
  */
 function useOpenClaims(id: string, role: BackofficeRole, current: CustomerTab) {
-  const [openedOn] = useState(current);
-  const counted = canReadClaims(role) && openedOn !== "reclamations";
+  const [count, report] = useState<number | null>(null);
+  const asked = canReadClaims(role) && count === null && current !== "reclamations";
   const { answer } = useRead(
     async (client) =>
-      counted
+      asked
         ? fetchQueue(client, { view: "open", customer_record_id: id, limit: 1 })
         : { status: "skipped" as const },
-    `claim count ${id}`,
+    `claim count ${id} ${asked}`,
   );
-  const [seen, report] = useState<number | null>(null);
-  return { count: seen ?? (answer?.status === "ok" ? answer.counts.open : null), report };
+  if (count === null && answer?.status === "ok") report(answer.counts.open);
+  return { count, report };
 }
 
 function OutstandingTile({ company, round }: { company: Company; round: number }) {

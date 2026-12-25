@@ -931,9 +931,9 @@ test("BO-10 DR25 DR26 A11: which tabs each role has, and which lists it reads", 
       invoices: false,
       payments: false,
     },
-    { role: "customer_service", tabs: null, invoices: true, payments: false },
-    { role: "accountant", tabs: null, invoices: true, payments: true },
-    { role: "admin", tabs: null, invoices: true, payments: false },
+    { role: "customer_service", tabs: all.slice(0, 4), invoices: true, payments: false },
+    { role: "accountant", tabs: all.slice(1), invoices: true, payments: true },
+    { role: "admin", tabs: all, invoices: true, payments: false },
   ];
   for (const c of cases) {
     const context = await browser.newContext();
@@ -942,7 +942,7 @@ test("BO-10 DR25 DR26 A11: which tabs each role has, and which lists it reads", 
     const { fake } = await signIn(page, c.role, customersApi(), [merchantApi().handler]);
     await page.goto(`/fr/clients/${YASMINE_ID}`);
     await expect(tabsOf(page).filter({ hasText: "Réclamations (1)" })).toHaveCount(1);
-    if (c.tabs) await expect(tabsOf(page), c.role).toHaveText(c.tabs);
+    await expect(tabsOf(page), c.role).toHaveText(c.tabs);
     await expect(tabsOf(page).filter({ hasText: "Factures" })).toHaveCount(c.invoices ? 1 : 0);
     // An asked tab the role does not have opens its first one.
     await page.goto(`/fr/clients/${YASMINE_ID}?onglet=factures`);
@@ -1078,6 +1078,19 @@ test("BO-10 A11: a list that fails or is refused offers a retry; empty lists say
   await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations (0)");
   await tabsOf(page).filter({ hasText: "Réclamations" }).click();
   await expect(page.getByText("Aucune réclamation dans cette vue.")).toBeVisible();
+});
+
+test("BO-10 A11: the claims tab left before it could count: the count is read then", async ({
+  page,
+}) => {
+  const api = customersApi();
+  api.state.listReply = apiError(500, "INTERNAL_ERROR");
+  await signIn(page, "operations", api, [merchantApi().handler]);
+  await page.goto(`/fr/clients/${YASMINE_ID}?onglet=reclamations`);
+  await expect(page.getByText("Impossible de charger les réclamations.")).toBeVisible();
+  api.state.listReply = null;
+  await tabsOf(page).filter({ hasText: "Commandes" }).click();
+  await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations (1)");
 });
 
 for (const locale of LOCALES) {

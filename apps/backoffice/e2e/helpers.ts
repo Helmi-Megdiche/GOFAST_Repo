@@ -309,7 +309,11 @@ export async function fakeApi(
       if (reply) return json(reply);
     }
     // A11: the claims count of a customer record (BO-10): no claim unless a handler of the spec says otherwise.
-    if (request.method() === "GET" && path === "/v1/tickets/queue")
+    if (
+      request.method() === "GET" &&
+      path === "/v1/tickets/queue" &&
+      url.searchParams.has("customer_record_id")
+    )
       return json({
         status: 200,
         body: {
