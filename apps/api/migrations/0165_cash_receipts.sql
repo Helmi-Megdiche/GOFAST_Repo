@@ -5,6 +5,8 @@
 -- * Who: the owner of the order (`gestion.order_cash_receipts`: the account, or the company of a merchant) reads all of them; the holder of a
 --   live link (`gestion.recipient_cash_receipts`, R406) those of delivery missions only. Never the public tracking by number (R405).
 -- * `paid_at`: the lines' `collected_at`, the end of the mission (LIV-10: an offline finish keeps its own time).
+-- * `core.recipient_link_view` (0053) no longer asks for a freight already recorded, as the driver reads since 0097 (R607): after a partial
+--   delivery the page would show the same freight as paid and as still to pay.
 
 do $$
 begin
@@ -17,8 +19,16 @@ grant select (owner_account_id, ended_at) on core.orders to fastgo_cash_writer;
 grant select (order_id, token_hash, expires_at) on core.recipient_links to fastgo_cash_writer;
 create policy cash_writer_select on core.recipient_links for select to fastgo_cash_writer using (true);
 
-grant create on schema gestion to fastgo_cash_writer;
+grant create on schema core, gestion to fastgo_cash_writer;
 select set_config('role', 'fastgo_cash_writer', true);
+
+-- A freight line exists: that money is in a driver's hand or was, and no later mission asks for it (0097, 0117 order_cash_lines).
+create function core.order_freight_recorded(p_order uuid) returns boolean
+  language sql stable security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select exists (select 1 from gestion.cash_entries e where e.order_id = p_order and e.kind = 'freight')
+$$;
+revoke execute on function core.order_freight_recorded(uuid) from public;
+grant execute on function core.order_freight_recorded(uuid) to fastgo_public_reader;
 
 -- Internal: the caller has checked who asks.
 create function gestion.cash_receipts_paid(p_order uuid, p_delivery_only boolean) returns jsonb
@@ -68,4 +78,53 @@ grant execute on function gestion.order_cash_receipts(uuid) to fastgo_app;
 grant execute on function gestion.recipient_cash_receipts(text, timestamptz) to fastgo_app;
 
 select set_config('role', 'none', true);
-revoke create on schema gestion from fastgo_cash_writer;
+revoke create on schema core, gestion from fastgo_cash_writer;
+
+grant create on schema core to fastgo_public_reader;
+select set_config('role', 'fastgo_public_reader', true);
+
+-- The body of 0053 with the freight line changed; owner and grants stay.
+create or replace function core.recipient_link_view(p_token_hash text, p_at timestamptz) returns jsonb
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select jsonb_build_object(
+           'tracking_number', o.tracking_number,
+           'status', o.status,
+           'eta_at', (select to_char(core.promised_at(o.service, pk.at, o.delivery_slot_end) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+           'history', coalesce((select jsonb_agg(jsonb_build_object('status', e.to_status, 'at', e.occurred_at)
+                                                 order by e.occurred_at, e.seq)
+                                  from core.status_events e
+                                 where e.order_id = o.id and e.subject_type = 'order'), '[]'::jsonb),
+           'locale', rl.locale,
+           'sender_name', c.legal_name,
+           -- what is STILL to pay at the door: the COD of the parcels not over (not handed over, returning, returned, lost or canceled),
+           -- plus the freight when the recipient pays it, the order has not ended (ended_at, set by core.orders_touch) and no mission has
+           -- recorded it yet (0165: a partly delivered order)
+           'amount_due_millimes',
+             coalesce((select sum(p.cod_millimes) from core.parcels p
+                        where p.order_id = o.id and p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled')), 0)
+             + case when o.freight_payer = 'recipient' and o.ended_at is null and not core.order_freight_recorded(o.id)
+                    then o.total_millimes else 0 end,
+           'address', coalesce(da.line, ''),
+           'landmark', nullif(da.landmark, ''),
+           -- the order's delivery instructions, "" when none (the recipient's own text, shown to them)
+           'instructions', coalesce(o.delivery_instructions, ''),
+           'parcels', coalesce((select jsonb_agg(jsonb_build_object(
+                                  'position', p.position,
+                                  'status', p.status,
+                                  'sealed', case when p.status in ('handed_over', 'returning', 'returned', 'lost', 'canceled') or dc.expires_at <= p_at
+                                                 then null else dc.code_sealed end)
+                                order by p.position, p.id)
+                                  from core.parcels p
+                                  left join core.delivery_codes dc on dc.parcel_id = p.id
+                                 where p.order_id = o.id and p.status <> 'canceled'), '[]'::jsonb))
+    from core.recipient_link(p_token_hash, p_at) rl
+    join core.orders o on o.tracking_number = rl.tracking_number
+    left join core.companies c on c.id = o.owner_company_id
+    left join core.recipients r on r.id = o.recipient_id
+    left join core.addresses da on da.id = r.address_id
+    left join lateral (select min(e.occurred_at) as at from core.status_events e
+                        where e.order_id = o.id and e.subject_type = 'order' and e.to_status = 'picked_up') pk on true
+$$;
+
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_public_reader;

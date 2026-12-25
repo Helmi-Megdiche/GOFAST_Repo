@@ -14,19 +14,41 @@ const RECEIPT: CashReceipt = {
 const view = (due: number, receipts: CashReceipt[] = []) =>
   ({ amountDueMillimes: due, cashReceipts: receipts }) as RecipientLinkView;
 
+function fakeDocument() {
+  const listeners = new Set<() => void>();
+  return {
+    visibilityState: "visible",
+    listeners,
+    addEventListener: (_type: "visibilitychange", listener: () => void) => {
+      listeners.add(listener);
+    },
+    removeEventListener: (_type: "visibilitychange", listener: () => void) => {
+      listeners.delete(listener);
+    },
+    set(state: "visible" | "hidden") {
+      this.visibilityState = state;
+      listeners.forEach((listener) => listener());
+    },
+  };
+}
+
+/** A read that answers when the test says so. */
+function held() {
+  let answer!: (result: RecipientLinkResult) => void;
+  const promise = new Promise<RecipientLinkResult>((resolve) => (answer = resolve));
+  return { promise, answer };
+}
+
 function setup(answers: RecipientLinkResult[] = []) {
   const read = vi.fn(
     async (): Promise<RecipientLinkResult> => answers.shift() ?? { status: "found", link: view(0) },
   );
   const onDead = vi.fn();
-  const watch = createReceiptWatch({
-    initial: view(30_000),
-    read,
-    // as the page does: a published view is the next one seen
-    publish: (link) => watch.see(link),
-    onDead,
-  });
-  return { watch, read, onDead };
+  // as the page does: a published view is the next one seen
+  const publish = vi.fn((link: RecipientLinkView) => watch.see(link));
+  const doc = fakeDocument();
+  const watch = createReceiptWatch({ initial: view(30_000), read, publish, onDead, doc });
+  return { watch, read, publish, onDead, doc };
 }
 const tick = (n = 1) => vi.advanceTimersByTimeAsync(n * RECEIPT_POLL_MS);
 
@@ -104,6 +126,7 @@ describe("LIV-08 the link is read again until the receipt of the cash shows", ()
       read: () => new Promise((resolve) => (answer = resolve)),
       publish,
       onDead: vi.fn(),
+      doc: fakeDocument(),
     });
     watch.see(view(0));
     await tick();
@@ -112,5 +135,65 @@ describe("LIV-08 the link is read again until the receipt of the cash shows", ()
     await tick(3);
     expect(publish).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("drops a read that another view overtook, then asks again", async () => {
+    const { watch, read, publish } = setup();
+    const slow = held();
+    read.mockReturnValueOnce(slow.promise);
+    watch.see(view(0));
+    await tick();
+    // a rating or a position was sent while the read was on its way
+    watch.see(view(0));
+    slow.answer({ status: "found", link: view(0, [RECEIPT]) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(publish).not.toHaveBeenCalled();
+    await tick();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("a dead link ends it, even when another view overtook the read", async () => {
+    const { watch, read, onDead } = setup();
+    const slow = held();
+    read.mockReturnValueOnce(slow.promise);
+    watch.see(view(0));
+    await tick();
+    watch.see(view(0));
+    slow.answer({ status: "not-found" });
+    await tick(5);
+    expect(onDead).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not read nor spend a try while hidden, and reads at once when shown again", async () => {
+    const { watch, read, doc } = setup();
+    watch.see(view(0));
+    doc.set("hidden");
+    await tick(40);
+    expect(read).not.toHaveBeenCalled();
+    doc.set("visible");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledTimes(1);
+    await tick(40);
+    expect(read).toHaveBeenCalledTimes(RECEIPT_POLL_MAX);
+    expect(doc.listeners.size).toBe(0);
+  });
+
+  it("never reads twice at a time when shown again during a read", async () => {
+    const { watch, read, doc } = setup();
+    read.mockReturnValueOnce(held().promise);
+    watch.see(view(0));
+    await tick();
+    doc.set("hidden");
+    doc.set("visible");
+    await tick(2);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("shown again with nothing awaited reads nothing", async () => {
+    const { read, doc } = setup();
+    doc.set("visible");
+    await tick();
+    expect(read).not.toHaveBeenCalled();
   });
 });

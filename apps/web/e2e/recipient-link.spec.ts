@@ -10,6 +10,9 @@ const CHOSEN = "Fx7kM2qPzR9tLw3NvB8cC2";
 const ENDED = "Fx7kM2qPzR9tLw3NvB8cE3";
 // LIV-08: the COD of the delivered order FG-5C3A-0001 was paid in cash.
 const PAID = "Fx7kM2qPzR9tLw3NvB8cP4";
+// DRIVER_POLL_MS and RECEIPT_POLL_MS of the app.
+const DRIVER_POLL_MS = 30_000;
+const RECEIPT_POLL_MS = 20_000;
 
 /** WCAG contrast of an element's text against the first opaque background behind it. */
 const contrastWithCard = (element: Locator) =>
@@ -83,6 +86,63 @@ for (const locale of LOCALES) {
     expect(await axe(page), "axe violations").toEqual([]);
   });
 }
+
+test("LIV-08: a receipt entered after the delivery shows by itself on the open page", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  /** Changes the mock "server" under the open page: the order, its parcels, or the event of a handover. */
+  const server = (step: "cashDue" | "handedOver" | "entered") =>
+    page.evaluate((step) => {
+      const table = (key: string) => JSON.parse(localStorage.getItem(key) ?? "{}");
+      const save = (key: string, value: unknown) =>
+        localStorage.setItem(key, JSON.stringify(value));
+      const orders = table("fg.mock.accountOrders");
+      const parcels = table("fg.mock.parcels");
+      const order = orders["FG-7K4M-2QXP"];
+      const parcel = Object.values<{ id: string; orderCode: string; status: string }>(parcels).find(
+        (p) => p.orderCode === order.code,
+      )!;
+      if (step === "cashDue")
+        Object.assign(order, {
+          paymentMode: "cashDelivery",
+          freightPayer: "recipient",
+          totalMillimes: 12_000,
+        });
+      if (step === "handedOver") {
+        order.status = "delivered";
+        parcel.status = "handed_over";
+      }
+      if (step === "entered") {
+        const events = table("fg.mock.statusEvents");
+        events.handed = {
+          id: "handed",
+          subjectType: "parcel",
+          subjectId: parcel.id,
+          toStatus: "handed_over",
+          occurredAt: new Date().toISOString(),
+        };
+        save("fg.mock.statusEvents", events);
+      }
+      save("fg.mock.accountOrders", orders);
+      save("fg.mock.parcels", parcels);
+    }, step);
+  await server("cashDue");
+  await page.reload();
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  const live = page.locator('main [aria-live="polite"]:empty');
+  await expect(live).toHaveCount(1);
+  await server("handedOver");
+  // the driver read sees the delivery over and reads the link again: nothing to pay, no receipt yet
+  await page.clock.fastForward(DRIVER_POLL_MS + 1000);
+  await expect(page.locator("main")).toContainText(messages.fr.recipientLink.nothingToPay);
+  await expect(page.getByTestId("cash-receipt")).toHaveCount(0);
+  await server("entered");
+  await page.clock.fastForward(RECEIPT_POLL_MS + 1000);
+  await expect(page.locator('main [aria-live="polite"]').getByTestId("cash-receipt")).toBeVisible();
+});
 
 test("LIV-08: what the sender paid at the pickup is not on the recipient's link", async ({
   page,

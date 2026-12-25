@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
+import { readyDriver } from "./driver-ready.ts";
 
 // LIV-08 "reçu au client" (0165): the receipts of the cash the driver entered, for the sender (getOrderCashReceipts) and for the recipient on
 // their link (RecipientLink.cash_receipts), through the real routes. Fake names, fake phones.
@@ -120,6 +121,51 @@ async function pickedUp(total: number, o: { merchant?: boolean; cods?: number[] 
     200,
   );
   return { d, ...m };
+}
+
+const amountDue = async (token: string) =>
+  (await openLink(token)).json().amount_due_millimes as number;
+
+const staffPost = async (role: string, url: string, payload: object, status = 200) => {
+  const res = (await env.app.inject({
+    method: "POST",
+    url,
+    remoteAddress: "10.65.1.1",
+    payload,
+    headers: { ...asSession(await env.staff(role)), "idempotency-key": randomUUID() },
+  })) as unknown as Res;
+  expect(res.statusCode, res.body).toBe(status);
+  return res;
+};
+
+/**
+ * Two parcels, the freight paid by the recipient at the door: parcel 1 handed over, parcel 2 failed, so the mission is finished and its cash is
+ * not entered yet.
+ */
+async function partly(total: number, o: { merchant?: boolean; cods: number[] }) {
+  const d: D = await env.driver();
+  const m = await env.arrivedWithCodes(d, 2, o);
+  await env.q(
+    "update core.orders set payment_mode = 'cashDelivery', freight_payer = 'recipient', total_millimes = $2 where id = $1",
+    [m.order, total],
+  );
+  const [first, second] = m.parcels as [string, string];
+  await handOver(d, [first]);
+  const token = await link(m.order, 72 * 3_600_000);
+  const before = await amountDue(token);
+  const failed = await env.event(d, m.mission, {
+    type: "deliveryFailed",
+    parcels: [
+      {
+        parcel_id: second,
+        reason_code: "recipientAbsent",
+        photo_id: await env.photo(d.id, m.mission),
+        offline_failed_attempts: 0,
+      },
+    ],
+  });
+  expect(failed.statusCode).toBe(200);
+  return { d, ...m, second, token, before };
 }
 
 const finishedAt = async (mission: string) =>
@@ -316,6 +362,52 @@ describe("LIV-08 getOrderCashReceipts and RecipientLink.cash_receipts", () => {
     }
   });
 
+  it("LIV-08 R607 a partly delivered order: the freight already collected is not asked again on the link", async () => {
+    const m = await partly(12000, { cods: [0, 0] });
+    expect(m.before).toBe(12000);
+    expect(await amountDue(m.token)).toBe(0);
+    await enter(m.d, m.mission, { collected_millimes: null });
+    expect(await amountDue(m.token)).toBe(0);
+    expect(await linkReceipts(m.token)).toEqual([
+      expect.objectContaining({ amount_millimes: 12000, freight_millimes: 12000, cod_millimes: 0 }),
+    ]);
+  });
+
+  it("LIV-08 R607 with a COD per parcel: the COD of parcel 2 alone stays due, and its second delivery gives a second receipt", async () => {
+    const m = await partly(12000, { merchant: true, cods: [30000, 20000] });
+    expect(m.before).toBe(32000);
+    expect(await amountDue(m.token)).toBe(20000);
+    await enter(m.d, m.mission, { collected_millimes: null });
+    expect(await amountDue(m.token)).toBe(20000);
+    const first = { freight_millimes: 12000, cod_millimes: 30000, amount_millimes: 42000 };
+    expect(await linkReceipts(m.token)).toEqual([expect.objectContaining(first)]);
+
+    await staffPost("operations", `/v1/parcels/${m.second}/retry`, { from: "delivery_failed" });
+    const next: D = await env.driver();
+    await readyDriver(env.q, next.id, { seen: env.iso() });
+    const assigned = await staffPost(
+      "logistics",
+      "/v1/dispatch/assignments",
+      { order_id: m.order, driver_id: next.id },
+      201,
+    );
+    const mission = assigned.json().mission_id as string;
+    expect((await env.accept(next, mission)).statusCode).toBe(200);
+    env.clock.now += 10 * 60_000;
+    expect((await env.event(next, mission, { type: "arrived" })).statusCode).toBe(200);
+    await handOver(next, [m.second]);
+    await enter(next, mission, { collected_millimes: null });
+    expect(await amountDue(m.token)).toBe(0);
+    expect(await linkReceipts(m.token)).toEqual([
+      expect.objectContaining(first),
+      expect.objectContaining({
+        amount_millimes: 20000,
+        freight_millimes: 0,
+        cod_millimes: 20000,
+      }),
+    ]);
+  });
+
   it("LIV-08 the app role cannot run the internal reader gestion.cash_receipts_paid", async () => {
     const r = await env.one(
       `select has_function_privilege('fastgo_app', 'gestion.cash_receipts_paid(uuid, boolean)', 'execute') as app,
@@ -323,5 +415,11 @@ describe("LIV-08 getOrderCashReceipts and RecipientLink.cash_receipts", () => {
               has_function_privilege('fastgo_app', 'gestion.recipient_cash_receipts(text, timestamptz)', 'execute') as link`,
     );
     expect(r).toEqual({ app: false, own: true, link: true });
+    // core.order_freight_recorded: for core.recipient_link_view alone
+    const f = await env.one(
+      `select has_function_privilege('fastgo_app', 'core.order_freight_recorded(uuid)', 'execute') as app,
+              has_function_privilege('fastgo_public_reader', 'core.order_freight_recorded(uuid)', 'execute') as reader`,
+    );
+    expect(f).toEqual({ app: false, reader: true });
   });
 });

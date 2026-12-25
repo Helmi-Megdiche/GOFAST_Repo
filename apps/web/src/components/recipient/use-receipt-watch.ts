@@ -24,6 +24,7 @@ export function useReceiptWatch(
       read: () => latest.current.read(),
       publish: (next) => latest.current.publish(next),
       onDead: () => latest.current.onDead(),
+      doc: document,
     });
     watch.current.see(link);
   }, [link]);

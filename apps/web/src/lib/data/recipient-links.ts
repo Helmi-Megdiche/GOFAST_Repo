@@ -194,12 +194,16 @@ async function viewOf(
   const { orderHistory, parcelsOf } = await import("./account-orders");
   const parcels = parcelsOf(order.code).filter((p) => p.status !== "canceled");
   const codes = readTable<DeliveryCode>(DELIVERY_CODES);
-  // What is still to pay at the door (as the API view): the COD of the parcels not over, the freight while the order is not over.
+  // What is still to pay at the door (as the API view): the COD of the parcels not over, the freight while the order is not over
+  // and no receipt has it.
   const over = (status: string) =>
     FINAL_PARCEL_STATES.some((s) => s === status) || status === "returning";
   const cod = parcels.reduce((sum, p) => sum + (over(p.status) ? 0 : (p.codMillimes ?? 0)), 0);
+  const receipts = mockCashReceipts(order, parcelsOf(order.code));
   const freight =
-    order.freightPayer === "recipient" && !FINAL_ORDER_STATES.includes(order.status)
+    order.freightPayer === "recipient" &&
+    !FINAL_ORDER_STATES.includes(order.status) &&
+    !receipts.some((r) => r.freightMillimes > 0)
       ? order.totalMillimes
       : 0;
   const failed = await failedParcels(row);
@@ -236,9 +240,7 @@ async function viewOf(
     chosenSlot: row.chosenSlot ?? null,
     positionSharedAtUtc: row.position?.sharedAt ?? null,
     rating: recipientRatingView(order),
-    cashReceipts: mockCashReceipts(order, parcelsOf(order.code)).filter(
-      (r) => r.paidBy === "recipient",
-    ),
+    cashReceipts: receipts.filter((r) => r.paidBy === "recipient"),
   };
 }
 

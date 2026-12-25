@@ -10123,7 +10123,7 @@ export interface components {
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
-            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order has not ended. 0 when nothing is due. */
+            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient`, the order has not ended and no earlier mission collected it. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
             /** @description LIV-08 "reçu au client" (mockup D5, "Montant payé"). The cash this recipient gave the driver, oldest first: `paid_by` is always `recipient`. Empty until the driver has entered the amount (`enterMissionCash`). What the sender paid at the pickup is never here. Like the rest of the link, it stops 24 h after the order ended (R406). Optional in this version of the contract. */
             cash_receipts?: components["schemas"]["PaidCashReceipt"][];

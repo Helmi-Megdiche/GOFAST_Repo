@@ -146,12 +146,17 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
 
       <DriverBlock driver={driver} card />
 
-      <CashReceiptCard
-        audience="recipient"
-        receipts={receipts}
-        code={link.trackingNumber}
-        note={ended ? t("keepCopy", { hours: RECIPIENT_LINK_AFTER_DELIVERY_MS / 3_600_000 }) : null}
-      />
+      {/* Always there, so a receipt that shows by itself is announced; out of the flow while empty. */}
+      <div aria-live="polite" className="empty:absolute">
+        <CashReceiptCard
+          audience="recipient"
+          receipts={receipts}
+          code={link.trackingNumber}
+          note={
+            ended ? t("keepCopy", { hours: RECIPIENT_LINK_AFTER_DELIVERY_MS / 3_600_000 }) : null
+          }
+        />
+      </div>
 
       <RecipientRatingCard token={token} link={link} onLink={setLink} />
 

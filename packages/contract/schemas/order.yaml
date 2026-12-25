@@ -679,8 +679,8 @@ RecipientLink:
     amount_due_millimes:
       description: >-
         What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not
-        returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order
-        has not ended. 0 when nothing is due.
+        returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient`, the order
+        has not ended and no earlier mission collected it. 0 when nothing is due.
       $ref: "common.yaml#/Money"
     address:
       type: string

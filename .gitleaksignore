@@ -31,3 +31,5 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 9fe2ded1471b8bd7a1a218a93964855db35e110b:infra/compose/.env.staging.example:generic-api-key:19
 9fe2ded1471b8bd7a1a218a93964855db35e110b:apps/api/.env.example:generic-api-key:24
 9fe2ded1471b8bd7a1a218a93964855db35e110b:apps/api/src/config.ts:generic-api-key:83
+# LIV-08 #590: fake recipient-link token of a mock fixture (FIXTURE_PAID_TOKEN). Never on a server, not a secret.
+6b4cefe9f81cb1023b0bb19e13455a417d18a46a:apps/web/src/lib/data/fixtures/tracking.ts:generic-api-key:20
