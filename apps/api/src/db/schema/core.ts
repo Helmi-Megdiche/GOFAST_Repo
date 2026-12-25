@@ -136,6 +136,8 @@ export const pricingSettings = core.table("pricing_settings", {
   parcelMediumMaxSideCm: integer("parcel_medium_max_side_cm"),
   parcelLargeMaxSideCm: integer("parcel_large_max_side_cm"),
   forbiddenObjects: jsonb("forbidden_objects").$type<{ fr: string; ar: string; en: string }>(),
+  /** R803, GH-239 (0168): the claims a customer may open in a rolling hour, PROVISIONAL. */
+  claimsPerHour: integer("claims_per_hour").notNull().default(20),
   quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),

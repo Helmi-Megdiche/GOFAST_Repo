@@ -9,8 +9,9 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type Observable, defer, lastValueFrom } from "rxjs";
+import { keyedCall } from "../db/keyed-call.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { ApiError, BUSY_FIELDS } from "./errors.ts";
+import { ANSWER_LOST_FIELDS, ApiError, BUSY_FIELDS } from "./errors.ts";
 import "./multipart.ts";
 
 export type Answer = { status: number; body: unknown };
@@ -20,7 +21,24 @@ export type Begin =
   | { kind: "new"; token: string } // the caller holds the lease now and must call `complete` or `abort` with this token
   | { kind: "replay"; answer: Answer } // same content, finished: answer again
   | { kind: "conflict" } // same key, other content
-  | { kind: "running" }; // same content, the first call has not ended: wait and ask again
+  | { kind: "running" } // same content, the first call has not ended: wait and ask again
+  | { kind: "lost" }; // GH-438: the first call wrote, kept no answer and its lock ended: nothing is run again
+
+/**
+ * GH-438 (R202): the operations that may run again after a lost answer, because it does no harm. Most keep their scope with what
+ * they write and find the first result. An operation joins this list only once a second run is proved harmless.
+ */
+export const SAFE_TO_RUN_AGAIN: ReadonlySet<string> = new Set([
+  "createOrder", // core.orders.idempotency_scope: `madeBefore` and `guestMadeBefore` (orders.service.ts)
+  "createPartnerOrder", // the same for a live key; `core.partner_test_orders.scope` for a test key
+  "createOrderImport", // the report and the orders of the lines have ids made from the scope (imports.service.ts)
+  "createPayment", // gestion.entry_keys (0098)
+  "createRefund", // gestion.entry_keys (0098)
+  "proposeCreditNote", // gestion.entry_keys (0100)
+  // The driver app keeps these two in its offline queue and sends them again: `answerLost` would block the queue behind them.
+  "enterMissionCash", // the mission's entry exists: 409 `alreadyEntered`, nothing written, and the queue moves on
+  "createMissionPhoto", // a second copy of the photo, which no proof names; the queue uses the one it is given
+]);
 
 /**
  * Keeps the first answer of a keyed request for 24 h (R202). `begin` is atomic: of two callers with
@@ -30,9 +48,14 @@ export type Begin =
  * abandoned (a crashed process) and is handed to the next caller as `new` with a new token; `complete`
  * and `abort` act only when the token is still the row's, so a slow first call cannot overwrite or
  * delete the answer of the call that took over. The lock time must exceed the longest handler.
+ *
+ * GH-438: a durable store is also told by each transaction of the call that it wrote (`applied`, db.ts). Such an abandoned
+ * row is handed on only when `rerunnable` (SAFE_TO_RUN_AGAIN); otherwise `begin` answers `lost`.
  */
 export abstract class IdempotencyStore {
-  abstract begin(scope: string, fingerprint: string): Promise<Begin>;
+  /** Its keys live in the database, so the handler's transactions mark them. The memory store's do not. */
+  readonly durable: boolean = false;
+  abstract begin(scope: string, fingerprint: string, rerunnable?: boolean): Promise<Begin>;
   /**
    * Stores the answer of the call that got `new`. False when the lease was lost (another call took over). `owner` is the
    * account the answer belongs to when the scope does not say it (a guest order, #181), so closing it erases the answer.
@@ -198,9 +221,10 @@ const COMPLETE_RETRY_MS = [100, 300];
 /**
  * Same key and same content: the first answer again, nothing done twice. Same key and other
  * content: 409 KEY_REUSED. A second call while the first runs waits and gets the same answer. Only a
- * successful answer is kept; a failed attempt can be tried again with the same key. Once the handler
- * has succeeded its effect is committed, so the key is never freed: if the answer cannot be stored,
- * it is given anyway.
+ * successful answer is kept; a failed attempt can be tried again with the same key (also when an earlier
+ * transaction of it had committed), except when the answer of a COMMIT was lost: then the key stays.
+ * Once the handler has succeeded its effect is committed, so the key is never freed: if the answer cannot
+ * be stored, it is given anyway, and a later call with the key is told `answerLost` (GH-438).
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
@@ -244,7 +268,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
       const giveUpAt = Date.now() + MAX_WAIT_MS;
       let wait = POLL_MS;
       for (;;) {
-        const found = await this.store.begin(scope, fp);
+        const found = await this.store.begin(scope, fp, SAFE_TO_RUN_AGAIN.has(op.operationId));
+        if (found.kind === "lost") throw new ApiError("STATE_CONFLICT", ANSWER_LOST_FIELDS);
         if (found.kind === "conflict") throw new ApiError("KEY_REUSED");
         if (found.kind === "replay") {
           void reply.status(found.answer.status);
@@ -258,14 +283,23 @@ export class IdempotencyInterceptor implements NestInterceptor {
           continue;
         }
         let body: unknown;
+        const call = { scope, token: found.token, uncertain: false, open: true };
+        // `next.handle()` binds the async context when it is called, so it is called inside `run`.
+        const handle = () => lastValueFrom(next.handle(), { defaultValue: undefined });
         try {
-          body = await lastValueFrom(next.handle(), { defaultValue: undefined });
+          body = await (this.store.durable ? keyedCall.run(call, handle) : handle());
         } catch (error) {
           // no scope in the log, and the handler's error is the one that is answered
-          await this.store
-            .abort(scope, found.token)
-            .catch(() => this.log.warn("the key of a failed call could not be freed"));
+          if (call.uncertain) {
+            this.log.warn("the outcome of a commit is unknown: the key of the call is kept");
+          } else {
+            await this.store
+              .abort(scope, found.token)
+              .catch(() => this.log.warn("the key of a failed call could not be freed"));
+          }
           throw error;
+        } finally {
+          call.open = false;
         }
         // a guest order (#181) is signed in by the handler: its answer then belongs to the new account
         await this.complete(

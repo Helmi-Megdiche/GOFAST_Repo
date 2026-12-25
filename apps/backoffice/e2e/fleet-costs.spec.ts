@@ -14,7 +14,7 @@ import {
   receipts,
 } from "./fleet-costs-fixtures";
 import { fleetFake } from "./fleet-fixtures";
-import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, axe, checkPage, fakeApi, me, overflow } from "./helpers";
 
 // GES-07 (A27, A24, DR19, DR31): mileage, maintenance, equipment and expenses of the fleet, against a faked /v1. The page clock is fixed.
 
@@ -450,6 +450,39 @@ test("GES-07 A27 a lost answer to the create: sent again unchanged, with the sam
   expect(posts[0]!.key).toBe(posts[1]!.key);
   await expect(rows(page)).toHaveCount(4);
 });
+
+for (const width of [1280, 360]) {
+  test(`R202 GH-438 A27 a lost answer is said over the expense form at ${width} px, and the retry keeps its key`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 780 });
+    const { costs } = await open(page, "logistics", "/fr/flotte?vue=depenses");
+    costs.answers.expenses.push(
+      errorReply(409, "STATE_CONFLICT", [{ name: "request", reason: "answerLost" }]),
+    );
+    await fillFuel(page);
+    const form = page.getByRole("dialog", { name: "Ajouter une dépense" });
+    const notice = page.getByRole("dialog", { name: "Demande déjà reçue" });
+    await inDialog(page, "Ajouter").click();
+    await expect(notice.getByRole("alert")).toContainText(
+      "Votre première demande nous est bien parvenue",
+    );
+    await expect(notice.getByRole("button", { name: "Recharger la page" })).toBeVisible();
+    expect(await axe(page), "axe violations").toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    // Escape closes the notice alone: what was typed stays.
+    await page.keyboard.press("Escape");
+    await expect(notice).toHaveCount(0);
+    await expect(form.getByLabel(/^Montant/)).toHaveValue("72,300");
+    // the form does not say that nothing was saved
+    await expect(form.getByText("l'enregistrement n'est pas confirmé")).toBeVisible();
+    await form.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Dépense ajoutée" })).toBeVisible();
+    const posts = writesTo(costs.writes, "/v1/fleet-expenses") as { key?: string }[];
+    expect(posts).toHaveLength(2);
+    expect(posts[1]!.key).toBe(posts[0]!.key);
+  });
+}
 
 test("GES-07 A27 a closed month: no edit nor removal there, and a refusal is said under the date", async ({
   page,

@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { throwIfAnswerLost } from "@fastgo/ui/answer-lost";
 import { App } from "./app";
 import { appSession } from "~/lib/app-session";
 
@@ -270,5 +271,18 @@ describe("APP-01 other screens", () => {
   it.each(["/fr/nulle-part", "/de/x", "/fr/legal/none"])("APP-01 %s is not found", async (path) => {
     await renderAt(path);
     expect(h1()).toBe("Page introuvable");
+  });
+});
+
+describe("R202 GH-438: the app says a lost answer", () => {
+  it("shows the notice over its screens", async () => {
+    await renderAt("/fr/langue");
+    const body = JSON.stringify({ error: { fields: [{ name: "request", reason: "answerLost" }] } });
+    await act(async () => {
+      expect(() => throwIfAnswerLost(409, new TextEncoder().encode(body).buffer)).toThrow();
+    });
+    expect(document.querySelector("dialog[open]")?.textContent).toContain(
+      "Votre première demande nous est bien parvenue",
+    );
   });
 });

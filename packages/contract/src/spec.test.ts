@@ -5608,6 +5608,7 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "parcel_medium_max_side_cm",
       "parcel_large_max_side_cm",
       "forbidden_objects",
+      "claims_per_hour",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

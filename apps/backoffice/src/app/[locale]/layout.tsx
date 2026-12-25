@@ -6,6 +6,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { localeDir } from "@fastgo/i18n";
 import { THEME_SCRIPT, ThemeSync } from "@fastgo/ui";
+import { AnswerLost } from "@/components/answer-lost";
 import { SessionProvider } from "@/components/session";
 import { routing } from "@/i18n/routing";
 import { fontVariables } from "../fonts";
@@ -59,6 +60,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         </a>
         <NextIntlClientProvider>
           <SessionProvider>{children}</SessionProvider>
+          <AnswerLost />
         </NextIntlClientProvider>
       </body>
     </html>

@@ -245,7 +245,13 @@
     "notAvailableYet": "This section is not available yet.",
     "pricesUnavailable": "Prices cannot be shown right now.",
     "breadcrumb": "Breadcrumb",
-    "noViewer": "No app on this phone can open this file."
+    "noViewer": "No app on this phone can open this file.",
+    "answerLost": {
+      "title": "Request already received",
+      "body": "Your first try reached us, but the answer was lost. Reload the page and check whether it was saved before you try again.",
+      "reload": "Reload the page",
+      "close": "Close"
+    }
   },
   "languageSwitcher": {
     "label": "Language"
@@ -1866,7 +1872,9 @@
         "action": "Action"
       },
       "open": "Open",
-      "openOf": "Open {ref}"
+      "openOf": "Open {ref}",
+      "more": "Load more",
+      "moreError": "The next page could not be loaded."
     },
     "new": {
       "title": "New claim",
@@ -5329,7 +5337,8 @@
         "parcel_small_max_side_cm": "Longest side, small parcel",
         "parcel_medium_max_side_cm": "Longest side, medium parcel",
         "parcel_large_max_side_cm": "Longest side, large parcel",
-        "forbidden_objects": "Prohibited items"
+        "forbidden_objects": "Prohibited items",
+        "claims_per_hour": "Claims per customer per hour"
       },
       "words": {
         "state_open": "Open",
@@ -6123,7 +6132,8 @@
         "dispatch": "Dispatch",
         "documents": "Document retention",
         "cutoffs": "Cut-off times of the offers",
-        "parcels": "Parcel limits and prohibited items"
+        "parcels": "Parcel limits and prohibited items",
+        "claims": "Claims"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",

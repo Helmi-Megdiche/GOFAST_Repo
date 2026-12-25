@@ -25,6 +25,7 @@ import { bundledSpecPath } from "../http/spec.ts";
 import { runProofFileErasure } from "../orders/proof-erasure.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { loseCommitAnswer } from "./flaky-store.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-62 (BO-11, FE-05, DR19): the driver applications over HTTP on a real database, with an in-memory object store, a fake scanner and a
@@ -611,6 +612,22 @@ describe("the files", () => {
       expect(files.objects.size).toBe(before + 1);
     },
   );
+
+  it("FE-05 GH-438: the file stays when the COMMIT answer of its row is lost, though the route has no key", async () => {
+    const token = await startToken();
+    const before = [...files.objects.keys()];
+    loseCommitAnswer("core.add_driver_application_file", 1);
+    try {
+      expect((await upload(token, "cin")).statusCode).toBe(500);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const kept = [...files.objects.keys()].filter((k) => !before.includes(k));
+    expect(kept).toHaveLength(1);
+    const linked =
+      "core.driver_application_files d join core.files f on f.id = d.file_id where f.storage_key = $1";
+    expect(await count(linked, kept)).toBe(1);
+  });
 
   it("FE-05: 30 stored files for one application, replaced ones included", async () => {
     const token = await startToken();

@@ -1318,6 +1318,7 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
         "cash_session_json",
         "cash_lock_driver",
         "cash_offer",
+        "cash_round_blocked", // #537 (0169): fastgo_order_writer only, never the app
         "approve_cash_ceiling", // 0117: fastgo_order_writer only, never the app
         "cash_receipts_paid", // LIV-08 (0166): internal, never the app
       ]),

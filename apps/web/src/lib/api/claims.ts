@@ -219,10 +219,13 @@ export function createApiClaims(
     // S2: the contract caps the text as sent (code points, as the API's Ajv counts them), not the trimmed text.
     messageProblem: (message) => ([...message].length > CLAIM_MESSAGE_MAX_CHARS ? "tooLong" : null),
 
-    async list() {
-      const { data, error, response } = await client.GET("/v1/tickets", { cache: "no-store" });
+    async list(_session, cursor) {
+      const { data, error, response } = await client.GET("/v1/tickets", {
+        cache: "no-store",
+        params: { query: cursor ? { cursor } : {} },
+      });
       if (!response.ok || !data) fail(response.status, error);
-      return data.map(rowOf);
+      return { items: data.items.map(rowOf), nextCursor: data.next_cursor };
     },
 
     async get(_session, ref) {

@@ -103,6 +103,13 @@ TicketSummary:
       type: string
       format: date-time
       description: The last change (a message, a reopen, an answer of GOFAST). The list is sorted by it, newest first.
+TicketList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items: { type: array, items: { $ref: "#/TicketSummary" } }
+    next_cursor: { type: [string, "null"] }
 TicketMessage:
   type: object
   required: [id, author, body, created_at, attachments]

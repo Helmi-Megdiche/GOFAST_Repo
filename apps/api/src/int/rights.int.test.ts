@@ -516,6 +516,7 @@ const ERASER: Record<string, Rights> = {
         "delivery_instructions",
         "id",
         "owner_account_id",
+        "owner_company_id", // #416 (0169): the orders of a company whose last member closes (policy on them only)
         "pickup_address_id",
         "recipient_id",
         "status",
@@ -1930,6 +1931,7 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const SETTING_COLUMNS = [
+  "claims_per_hour", // GH-239 (0168)
   // FE-02, FE-03 (0162)
   "cutoff_express_time",
   "cutoff_standard_time",

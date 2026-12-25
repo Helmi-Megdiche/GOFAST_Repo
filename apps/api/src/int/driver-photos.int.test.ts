@@ -11,6 +11,7 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
+import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -20,6 +21,7 @@ import { multipartIpGate } from "../contact/wiring.ts";
 import { RateLimiter } from "../auth/rate-limit.ts";
 import { MULTIPART_IP_GATE } from "../http/tokens.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { loseAnswer } from "./flaky-store.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-230 (LIV-10, R502, EX14, 0036): the photo of a failed pickup or delivery, over HTTP and in the database. Every test says what it
@@ -64,6 +66,7 @@ beforeAll(async () => {
     {
       ...auth,
       controllers: merged.controllers,
+      idempotency: new DbIdempotencyStore(db, () => clock.now),
       // The same per-IP gate as the contact form's (GH-230 B2: the driver photo route must not be counted by it).
       providers: [
         ...(merged.providers ?? []),
@@ -263,6 +266,17 @@ const snapshot = async () => ({
 });
 
 describe("GH-230 LIV-10 R502: the photo is stored once, after a clean scan", () => {
+  it("R202 GH-438: a photo whose answer was lost is taken again after the lock, so the proof waiting for it on the phone can leave", async () => {
+    const d = await driver();
+    const m = await mission(d.id);
+    const o = { key: randomUUID(), bytes: jpeg() };
+    expect((await upload(d, m.id, o)).statusCode).toBe(201);
+    await loseAnswer(testDb.superClient, o.key);
+    const again = await upload(d, m.id, o);
+    expect(again.statusCode, JSON.stringify(again.json())).toBe(201);
+    expect(again.json().photo_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it("LIV-10: a clean jpeg on an accepted mission is 201 with a photo_id; the file row is scanned, the object is stored, the photo is the driver's", async () => {
     const d = await driver();
     const m = await mission(d.id);

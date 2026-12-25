@@ -1,9 +1,10 @@
+import { isStorableTimestamp } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
-import type { ClaimMessageRow, ClaimRow, ClaimsPort } from "./claims.service.ts";
+import type { ClaimMessageRow, ClaimPage, ClaimRow, ClaimsPort } from "./claims.service.ts";
 import { isDbFault } from "./db-fault.ts";
 import type { Report, ReportDates } from "./finding.ts";
 
@@ -101,10 +102,16 @@ const claimOut = (r: Raw): ClaimRow => ({
   foundTime: r.found_time as string | null,
 });
 
-/** The list statement: the caller's claims, newest change first. */
-const listClaimsQuery = (actor: Actor) =>
-  sql`select ${CLAIM_COLUMNS} from core.tickets t join core.orders o on o.id = t.order_id
-      where t.category <> 'contact' and ${ownOrder(actor)} order by t.updated_at desc, t.ref desc`;
+/** `updated_at|ref`, the time with microseconds in UTC so no precision is lost. No personal data. */
+const CLAIM_CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|(T-[0-9]{4,})$/;
+
+/** The list statement: the caller's claims, newest change first, after the cursor's row. */
+const listClaimsQuery = (actor: Actor, limit: number, after: { at: string; ref: string } | null) =>
+  sql`select ${CLAIM_COLUMNS}, to_char(t.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_cursor
+      from core.tickets t join core.orders o on o.id = t.order_id
+      where t.category <> 'contact' and ${ownOrder(actor)}
+        ${after ? sql`and (t.updated_at, t.ref) < (${after.at}::timestamptz, ${after.ref})` : sql``}
+      order by t.updated_at desc, t.ref desc limit ${limit + 1}`;
 
 /**
  * GH-24: reads under the actor (RLS), writes through the definers of 0031 only (the app login has no INSERT or UPDATE on either table,
@@ -148,10 +155,41 @@ export class ClaimsRepo implements ClaimsPort {
     );
   }
 
-  list(actor: Actor): Promise<ClaimRow[]> {
-    return this.run(actor, async (tx) =>
-      (await tx.execute(listClaimsQuery(actor))).rows.map((r) => claimOut(r as Raw)),
-    );
+  async list(
+    actor: Actor,
+    q: { limit: number; cursor?: string },
+  ): Promise<ClaimPage | "badCursor"> {
+    let after: { at: string; ref: string } | null = null;
+    if (q.cursor) {
+      const m = CLAIM_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      // a pattern is not a date: 2026-13-45 or year 0000 would be a 500 from the cast
+      if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
+      after = { at: m[1]!, ref: m[2]! };
+    }
+    return this.run(actor, async (tx) => {
+      const found = (await tx.execute(listClaimsQuery(actor, q.limit, after))).rows as Raw[];
+      const page = found.slice(0, q.limit);
+      const last = page[page.length - 1];
+      return {
+        rows: page.map(claimOut),
+        nextCursor:
+          found.length > q.limit && last
+            ? Buffer.from(`${last.updated_cursor as string}|${last.ref as string}`).toString(
+                "base64url",
+              )
+            : null,
+      };
+    });
+  }
+
+  /** The setting in force (0168). */
+  claimsPerHour(actor: Actor): Promise<number> {
+    return this.run(actor, async (tx) => {
+      const r = (await tx.execute(sql`select claims_per_hour from core.pricing_settings`))
+        .rows[0] as Raw | undefined;
+      if (!r) throw new Error("core.pricing_settings has no row");
+      return r.claims_per_hour as number;
+    });
   }
 
   get(actor: Actor, ref: string): Promise<{ row: ClaimRow; messages: ClaimMessageRow[] } | null> {

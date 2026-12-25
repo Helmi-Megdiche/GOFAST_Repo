@@ -14,7 +14,7 @@ post:
     order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids`
     (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than
     24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A
-    customer may open 20 claims in a rolling hour (provisional technical cap, per account, not in the cahier): the one over it answers 429
+    customer may open `claims_per_hour` claims in a rolling hour (setting, 20 at first, PROVISIONAL, per account): the one over it answers 429
     TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
   tags: [claims]
   x-roles: [individual, merchant, operations, agent, customer_service, admin]
@@ -46,20 +46,22 @@ get:
   summary: List the caller's claims
   description: >-
     The claims on the caller's orders (a merchant: on the company's orders, whoever opened them), newest change first. A member who left
-    the company no longer sees its claims.
+    the company no longer sees its claims. Cursor pagination, as `listOrders`; a cursor it did not give answers 400 on `cursor` (`invalid`).
   tags: [claims]
   x-roles: [individual, merchant]
   x-replay: none
   x-cahier: cahier
   security: [{ sessionCookie: [] }, { customerBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
   responses:
     "200":
-      description: The claims.
+      description: One page of claims.
       content:
         application/json:
-          schema:
-            type: array
-            items: { $ref: "../schemas/claim.yaml#/TicketSummary" }
+          schema: { $ref: "../schemas/claim.yaml#/TicketList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

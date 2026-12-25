@@ -13,6 +13,7 @@ import type { Upload } from "../http/multipart.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import { sniffType } from "../files/sniff.ts";
+import { forgetObject } from "../files/upload.ts";
 import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
 
@@ -215,18 +216,15 @@ export class ContactService {
           at,
         );
       } catch (error) {
-        // No row points at the object: delete it (an orphan would be a stored file nobody can find or erase).
+        // No row points at the object: delete it, unless the COMMIT answer was lost (an orphan would be a stored file nobody can find or erase).
         if (file) {
           const key = file.key;
           // Review M5: the error may come from the COMMIT after the server kept the transaction (a cut connection): the key is logged
           // before the object goes, so a ticket whose file row points at a deleted object can be found. No personal data in it.
           this.log.error(
-            `ticket insert failed, removing the object (a commit may have succeeded): ${key}`,
+            `ticket insert failed, the object goes unless the commit may have succeeded: ${key}`,
           );
-          await this.d.files
-            .delete(key)
-            // The key is random (no personal data): logged so the object can be removed by hand.
-            .catch(() => this.log.error(`orphan object left after a failed insert: ${key}`));
+          await forgetObject(this.d.files, key, this.log, "insert", error);
         }
         throw error;
       }

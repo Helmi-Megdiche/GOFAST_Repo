@@ -196,9 +196,9 @@ export class DocumentsService {
     } catch (error) {
       // The error may come from a COMMIT the server kept (a cut connection): log the key first.
       this.log.error(
-        `document upload insert failed, removing the object (a commit may have succeeded): ${key}`,
+        `document upload insert failed, the object goes unless the commit may have succeeded: ${key}`,
       );
-      await forgetObject(this.d.files, key, this.log, "document upload");
+      await forgetObject(this.d.files, key, this.log, "document upload", error);
       throw error;
     }
   }

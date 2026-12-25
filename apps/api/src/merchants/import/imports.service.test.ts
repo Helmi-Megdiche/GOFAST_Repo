@@ -124,6 +124,7 @@ describe("R805 BOR8: the import of a suspended company", () => {
             phone: "+21620999000",
             companyName: "Test",
           }),
+          read: async () => null,
         } as never,
         orders: { findCreated: async () => null } as never,
         pricing: { listServices: async () => ({ zones: [{ id: "z" }] }) } as never,
@@ -248,5 +249,53 @@ describe("RA13 R504 R505: the fees a file announces and keeps", () => {
     await done;
     expect(seen.report.fees).toEqual(OLD);
     expect(seen.report.lines.map((l: any) => l.status)).toEqual(["valid", "valid"]);
+  });
+});
+
+describe("R202 GH-438: a rerun of an import whose report is already recorded", () => {
+  const file = Buffer.from(
+    "Nom;Téléphone;Adresse;Ville;Contenu;Poids_kg;Cod_tnd;Repère;Instructions\r\nSami Test;20999101;1 Rue Test;alpha;Livres;1;;;",
+    "utf8",
+  );
+  const upload = { name: "c.csv", size: file.length, bytes: file, sha256: "a".repeat(64) };
+
+  it("R202: answers that report and makes no order, also for a line that could pass now", async () => {
+    const now = new Date("2026-12-10T09:00:00Z");
+    const report = { id: "r", created_at: "2026-12-10T08:00:00.000Z" };
+    let ordersAsked = 0;
+    const service = new OrderImportsService({
+      now: () => now,
+      port: {
+        sender: async () => ({ active: true, suspended: false, phone: "+21620999000" }),
+        read: async () => report,
+      } as never,
+      orders: {
+        findCreated: async () => {
+          ordersAsked += 1;
+          return null;
+        },
+        create: async () => {
+          ordersAsked += 1;
+          return {};
+        },
+      } as never,
+      pricing: { listServices: async () => ({ zones: [{ id: "z" }] }) } as never,
+    });
+    const answer = await service.create(
+      actor,
+      {
+        service: "standard",
+        parcel_type: "small",
+        payment_mode: "cashPickup",
+        pickup_address: "12 Rue Test",
+        pickup_zone_id: "z",
+        pickup_start_at: "2026-12-11T09:00:00Z",
+        pickup_end_at: "2026-12-11T10:00:00Z",
+      } as never,
+      [upload as never],
+      "scope",
+    );
+    expect(answer).toBe(report);
+    expect(ordersAsked).toBe(0);
   });
 });

@@ -106,12 +106,17 @@ describe("api claims adapter: capabilities (RV-28)", () => {
 describe("api claims adapter, list (C06, GET /v1/tickets)", () => {
   it("maps the rows as the API sorts them (state to_complete is toComplete)", async () => {
     const { claims, calls } = setup(() =>
-      json(200, [
-        summary({ ref: "T-2042", state: "to_complete" }),
-        summary({ ref: "T-2041", state: "archived", category: "other" }),
-      ]),
+      json(200, {
+        items: [
+          summary({ ref: "T-2042", state: "to_complete" }),
+          summary({ ref: "T-2041", state: "archived", category: "other" }),
+        ],
+        next_cursor: "c-2",
+      }),
     );
-    expect(await claims.list(SESSION)).toEqual([
+    const page = await claims.list(SESSION);
+    expect(page.nextCursor).toBe("c-2");
+    expect(page.items).toEqual([
       {
         ref: "T-2042",
         category: "damage",
@@ -130,9 +135,17 @@ describe("api claims adapter, list (C06, GET /v1/tickets)", () => {
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /v1/tickets"]);
   });
 
+  it("GH-239: the next page is asked with the cursor of the one before", async () => {
+    const { claims, calls } = setup(() => json(200, { items: [summary()], next_cursor: null }));
+    expect((await claims.list(SESSION, "c-2")).nextCursor).toBeNull();
+    expect(calls.map((c) => c.search)).toEqual(["?cursor=c-2"]);
+  });
+
   it("a category the web does not know is shown as other, never as a raw key", async () => {
-    const { claims } = setup(() => json(200, [summary({ category: "new-kind" })]));
-    expect((await claims.list(SESSION))[0]?.category).toBe("other");
+    const { claims } = setup(() =>
+      json(200, { items: [summary({ category: "new-kind" })], next_cursor: null }),
+    );
+    expect((await claims.list(SESSION)).items[0]?.category).toBe("other");
   });
 
   it("EX10: 401 throws AuthRequiredError, 5xx a ServerError with the trace id, a cut a NetworkError", async () => {

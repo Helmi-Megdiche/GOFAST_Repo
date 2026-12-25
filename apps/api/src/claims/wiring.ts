@@ -24,6 +24,7 @@ export function claimsOptions(deps: {
   /** #497: tests may pass smaller ones. */
   uploadCeilings?: UploadCeilings;
 }): Pick<AppOptions, "controllers" | "providers"> {
+  const claims = new ClaimsRepo(deps.db);
   return {
     controllers: [ClaimsController, StaffClaimsController, ClaimAttachmentsController],
     providers: [
@@ -39,17 +40,15 @@ export function claimsOptions(deps: {
       {
         provide: ClaimsService,
         useValue: new ClaimsService({
-          port: new ClaimsRepo(deps.db),
-          // Keyed by the person, not the company; a user id is not personal data (RV-18).
-          createLimit: (actor, at) => {
-            const { limit, windowMs } = PROVISIONAL.claimsPerAccount;
-            return new RateLimiter(deps.redis).slide(
+          port: claims,
+          // Keyed by the person, not the company; a user id is not personal data (RV-18). The number is the setting in force (GH-239).
+          createLimit: async (actor, at) =>
+            new RateLimiter(deps.redis).slide(
               `rl:claim-create:${actor.userId}`,
-              limit,
-              windowMs,
+              await claims.claimsPerHour(actor),
+              PROVISIONAL.claimsWindowMs,
               at.getTime(),
-            );
-          },
+            ),
           now: deps.now,
         }),
       },

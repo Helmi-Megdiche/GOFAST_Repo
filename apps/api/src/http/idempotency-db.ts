@@ -5,14 +5,22 @@ import type { Db } from "../db/index.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Answer, type Begin, IdempotencyStore } from "./idempotency.ts";
 
-type Found = { status: string; fingerprint: string; response_status: number | null; body: unknown };
+type Found = {
+  status: string;
+  fingerprint: string;
+  response_status: number | null;
+  body: unknown;
+  lost: boolean;
+};
 
 /**
  * The shared store (R202): one row per scope in `core.idempotency_keys`. `begin` is ONE statement,
- * `INSERT ... ON CONFLICT DO UPDATE ... WHERE <expired, or abandoned with the same content>`: of two
+ * `INSERT ... ON CONFLICT DO UPDATE ... WHERE <expired, or abandoned with the same content and safe to run again>`: of two
  * callers exactly one gets the row back. The clock is a parameter, never the database's now().
  */
 export class DbIdempotencyStore extends IdempotencyStore {
+  override readonly durable = true;
+
   constructor(
     private readonly db: Db,
     private readonly now: () => number = Date.now,
@@ -23,7 +31,7 @@ export class DbIdempotencyStore extends IdempotencyStore {
     super();
   }
 
-  override async begin(scope: string, fingerprint: string): Promise<Begin> {
+  override async begin(scope: string, fingerprint: string, rerunnable = false): Promise<Begin> {
     const now = new Date(this.now());
     const expiresAt = new Date(now.getTime() + PROVISIONAL.idempotencyHours * 3_600_000);
     const lockedUntil = new Date(now.getTime() + this.lockMs);
@@ -38,14 +46,16 @@ export class DbIdempotencyStore extends IdempotencyStore {
         on conflict (scope) do update set
           account_id = excluded.account_id, fingerprint = excluded.fingerprint, token = excluded.token,
           locked_until = excluded.locked_until, expires_at = excluded.expires_at,
-          status = 'running', response_status = null, body = null
+          status = 'running', response_status = null, body = null, applied = false
         where k.expires_at <= ${now}
-           or (k.status = 'running' and k.locked_until <= ${now} and k.fingerprint = excluded.fingerprint)
+           or (k.status = 'running' and k.locked_until <= ${now} and k.fingerprint = excluded.fingerprint
+               and (not k.applied or ${rerunnable}))
         returning token`);
       if (taken.rows.length > 0) return { kind: "new", token } as const;
       const row = (
         await tx.execute(
-          sql`select status, fingerprint, response_status, body from core.idempotency_keys where scope = ${scope}`,
+          sql`select status, fingerprint, response_status, body, applied and locked_until <= ${now} as lost
+                from core.idempotency_keys where scope = ${scope}`,
         )
       ).rows[0] as Found | undefined;
       // The row vanished between the two statements (an abort): the caller asks again.
@@ -57,6 +67,8 @@ export class DbIdempotencyStore extends IdempotencyStore {
           answer: { status: row.response_status ?? 200, body: row.body ?? undefined },
         } as const;
       }
+      // GH-438: the first call wrote and its lock ended with no answer kept.
+      if (row.lost && !rerunnable) return { kind: "lost" } as const;
       return { kind: "running" } as const;
     });
   }

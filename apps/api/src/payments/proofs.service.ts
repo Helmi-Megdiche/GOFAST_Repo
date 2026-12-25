@@ -6,6 +6,7 @@ import type { Db } from "../db/index.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import { ScanUnavailable, type VirusScanner } from "../files/scan.ts";
 import { sniffType } from "../files/sniff.ts";
+import { forgetObject } from "../files/upload.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -120,17 +121,15 @@ export class PaymentProofsService {
     } catch (error) {
       // The error may come from the COMMIT after the server kept the transaction (a cut connection): log the key first.
       this.log.error(
-        `payment proof insert failed, removing the object (a commit may have succeeded): ${key}`,
+        `payment proof insert failed, the object goes unless the commit may have succeeded: ${key}`,
       );
       await this.forget(key);
       throw error;
     }
   }
 
-  private async forget(key: string): Promise<void> {
-    await this.d.files
-      .delete(key)
-      .catch(() => this.log.error(`orphan object left after a failed payment proof: ${key}`));
+  private forget(key: string): Promise<void> {
+    return forgetObject(this.d.files, key, this.log, "payment proof");
   }
 
   /** `GET /v1/payments/{id}/proof`: the accountant only (the definer checks the stored role); 404 for an unknown payment or no proof. */

@@ -26,6 +26,14 @@ export const BUSY_FIELDS: readonly FieldError[] = Object.freeze([
   Object.freeze({ name: "request", reason: "busy" }),
 ]);
 
+/**
+ * GH-438 (R202): the first call of this Idempotency-Key wrote something and its answer could not be kept. Nothing is done again:
+ * the caller reads the list or the item before it sends with a new key.
+ */
+export const ANSWER_LOST_FIELDS: readonly FieldError[] = Object.freeze([
+  Object.freeze({ name: "request", reason: "answerLost" }),
+]);
+
 /** Thrown by handlers and guards; the filter turns it into the contract's error body. */
 export class ApiError extends Error {
   readonly status: number;

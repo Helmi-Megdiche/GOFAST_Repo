@@ -299,6 +299,79 @@ describe("T49 the chain", () => {
   });
 });
 
+describe("#397 R805: a link is checked where it is written", () => {
+  it("R805: the worker login can write the next link of the chain only", async () => {
+    await insert({ entity: "guard" });
+    await q("select * from gestion.seal_audit_events(1000)");
+    const event = await insert({ entity: "guard" });
+    const head = (await seals()).at(-1)!;
+    const fingerprint = (
+      await q("select fingerprint from gestion.audit_events where id = $1", [event])
+    ).rows[0].fingerprint as string;
+    const chainOf = async (seq: number) =>
+      (
+        await q("select encode(sha256(convert_to($1, 'UTF8')), 'hex') as h", [
+          `${head.chain}:${seq}:${fingerprint}`,
+        ])
+      ).rows[0].h as string;
+    const w = await connect("fastgo_worker");
+    const link = (seq: string | number, fp: string, chain: string) =>
+      w.query(
+        `insert into gestion.audit_seals (seq, event_id, fingerprint, chain, sealed_at)
+         values ($1, $2, $3, $4, '2000-01-01T00:00:00Z') returning sealed_at`,
+        [seq, event, fp, chain],
+      );
+    try {
+      const next = head.seq + 1;
+      const jump = "9223372036854775807";
+      for (const [name, seq, fp, chain] of [
+        ["the highest number", jump, fingerprint, await chainOf(next)],
+        ["a jump", next + 1, fingerprint, await chainOf(next + 1)],
+        ["a wrong chain", next, fingerprint, "0".repeat(64)],
+        ["a wrong fingerprint", next, "0".repeat(64), await chainOf(next)],
+      ] as const)
+        await expect(link(seq, fp, chain), name).rejects.toThrow(/not the next link/);
+      // the control: the right one passes, and its time is the database's
+      await w.query("begin");
+      const done = await link(next, fingerprint, await chainOf(next));
+      expect((done.rows[0].sealed_at as Date).getUTCFullYear()).not.toBe(2000);
+      await w.query("rollback");
+    } finally {
+      await w.end();
+    }
+  });
+
+  it("R805: two writers of the same next link: one passes, the other is refused", async () => {
+    await insert({ entity: "guard" });
+    await q("select * from gestion.seal_audit_events(1000)");
+    const events = [await insert({ entity: "guard" }), await insert({ entity: "guard" })];
+    const head = (await seals()).at(-1)!;
+    const [a, b] = [await connect("fastgo_worker"), await connect("fastgo_worker")];
+    const link = (c: pg.Client, event: string) =>
+      c.query(
+        `insert into gestion.audit_seals (seq, event_id, fingerprint, chain)
+         select $1::bigint, e.id, e.fingerprint, encode(sha256(convert_to($2::text || ':' || $1::bigint || ':' || e.fingerprint, 'UTF8')), 'hex')
+           from gestion.audit_events e where e.id = $3`,
+        [head.seq + 1, head.chain, event],
+      );
+    try {
+      await a.query("begin");
+      await link(a, events[0]!);
+      const second = link(b, events[1]!).then(
+        () => "ok",
+        (e: { code?: string }) => e.code,
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      await a.query("commit");
+      expect(await second).toBe("23505");
+    } finally {
+      await a.end();
+      await b.end();
+    }
+    expect(problems(await integrity())).toEqual(CLEAN);
+  });
+});
+
 describe("T49 what a direct change in the database shows", () => {
   // Every column of the log with a value that differs from the one seeded. A new column must be added here.
   const CHANGES: Record<string, string> = {

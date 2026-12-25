@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { onAnswerLost } from "@fastgo/ui/answer-lost";
 import { createApiClient } from "./client";
 import {
   GOOGLE_PENDING_KEY,
@@ -466,5 +467,74 @@ describe("GH-575: an answer older than a sign-in", () => {
     setSession(person("a"));
     expect(await get(meanwhile, 401)).toBe(401);
     expect(getSession()).toBeNull();
+  });
+});
+
+// R202 GH-438: a lost answer of a keyed write (409, request/answerLost) reaches every screen as a cut connection, which keeps the key and says "perhaps saved".
+const lostBody = (reason: string) => ({
+  error: {
+    code: "STATE_CONFLICT",
+    message: "Conflit",
+    fields: [{ name: "request", reason }],
+    trace_id: "t-1",
+  },
+});
+const postClaim = (fetchImpl: () => Promise<Response>) =>
+  createApiClient({ baseUrl: "http://web.test", fetch: fetchImpl }).POST("/v1/tickets", {
+    params: { header: { "Idempotency-Key": "k" } },
+    body: {} as never,
+  });
+
+describe("R202 GH-438: answerLost", () => {
+  it("is a cut connection for the caller, and the signal fires once", async () => {
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    await expect(postClaim(async () => json(409, lostBody("answerLost")))).rejects.toThrow(
+      "network",
+    );
+    stop();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["busy", 409],
+    ["archived", 409],
+    ["answerLost", 422],
+  ])("leaves %s on a %i as it is, without a signal", async (reason, status) => {
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const { error } = await postClaim(async () => json(status, lostBody(reason)));
+    stop();
+    expect(error).toEqual(lostBody(reason));
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("is not told to somebody else who signed in while the body was read", async () => {
+    const person = (id: string) =>
+      ({ accountId: id, userId: id, kind: "customer", role: null }) as Session;
+    freshStorage();
+    setSession(person("a"));
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          adoptSession(person("b"));
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(lostBody("answerLost"))));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    ); // No `pull` before the body is read.
+    const asked = postClaim(async () => new Response(body, { status: 409 }));
+    await expect(asked).rejects.toBeInstanceOf(PersonLeftError);
+    stop();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("leaves a 409 that is not JSON readable", async () => {
+    const { error, response } = await postClaim(async () => new Response("x", { status: 409 }));
+    expect(response.status).toBe(409);
+    expect(error).toBe("x");
   });
 });

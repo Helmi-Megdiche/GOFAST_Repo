@@ -16,15 +16,18 @@ export function Alert({
   tone = "info",
   children,
   className,
+  role,
 }: {
   tone?: AlertTone;
+  /** To interrupt the screen reader on a tone that does not by itself. */
+  role?: "alert";
   children: ReactNode;
   className?: string;
 }) {
   const { box, icon } = TONES[tone];
   return (
     <div
-      role={tone === "error" ? "alert" : "status"}
+      role={role ?? (tone === "error" ? "alert" : "status")}
       className={cn("flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm", box, className)}
     >
       <Icon name={icon} className="mt-px" />

@@ -27,6 +27,7 @@ const CODE = "FG-7K4M-2QXP";
 const UNKNOWN = "FG-9Z9Z-9Z9Z";
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
+const claims = (items: unknown[]): Reply => ok({ items, next_cursor: null });
 const err = (code: ErrorCode, fields: S["FieldError"][] = []): ErrorBody => ({
   error: { code, message: "SERVER TEXT, never shown", fields, trace_id: "tr-rc2" },
 });
@@ -204,7 +205,7 @@ for (const role of ["admin", "user"] as const) {
   test(`ESP-06: a ${role} reads the company's claims, with the new request button`, async ({
     page,
   }) => {
-    const api = await fakeApi(page, { "GET /v1/tickets": () => ok([summary()]) }, role);
+    const api = await fakeApi(page, { "GET /v1/tickets": () => claims([summary()]) }, role);
     await page.goto("/fr/pro/reclamations");
     await expect(main(page).getByRole("link", { name: "Ouvrir T-3001" })).toHaveAttribute(
       "href",
@@ -222,7 +223,7 @@ for (const role of ["admin", "user"] as const) {
 }
 
 test("ESP-06: an empty list keeps one new request button", async ({ page }) => {
-  await fakeApi(page, { "GET /v1/tickets": () => ok([]) });
+  await fakeApi(page, { "GET /v1/tickets": () => claims([]) });
   await page.goto("/fr/pro/reclamations");
   await expect(main(page).getByText("Aucune réclamation")).toBeVisible();
   await expect(main(page).getByRole("link", { name: "Nouvelle demande" })).toHaveCount(1);
@@ -415,7 +416,7 @@ for (const locale of ALL_LOCALES) {
         await fakeApi(page, {
           ...orderRoutes,
           "GET /v1/tickets": () =>
-            ok([
+            claims([
               summary({ state: "to_complete" }),
               summary({ ref: "T-3000", category: "delay", state: "resolved" }),
             ]),

@@ -201,6 +201,8 @@ async function subject(page: Page, category: "damage" | "loss") {
   await page.getByLabel("Date de la constatation").fill(FOUND);
 }
 const ok = (body: unknown): Reply => ({ status: 200, body });
+const claims = (items: Ticket[], next: string | null = null): Reply =>
+  ok({ items, next_cursor: next } satisfies components["schemas"]["TicketList"]);
 const orders = (...codes: string[]): Reply =>
   ok({
     items: codes.map((c) => order(c)),
@@ -216,7 +218,7 @@ test("C06: the list is GET /v1/tickets, newest first as the API sorts, no mock c
 }) => {
   const api = await fakeApi(page, {
     "GET /v1/tickets": () =>
-      ok([summary({ ref: "T-3002", state: "to_complete" }), summary({ ref: "T-3001" })]),
+      claims([summary({ ref: "T-3002", state: "to_complete" }), summary({ ref: "T-3001" })]),
   });
   await page.goto("/fr/compte/reclamations");
   await expect(main(page).getByRole("link", { name: "Ouvrir T-3002" })).toBeVisible();
@@ -230,7 +232,8 @@ test("C06: the list is GET /v1/tickets, newest first as the API sorts, no mock c
 test("C06: an empty list says so, a failed list says so and retries", async ({ page }) => {
   let n = 0;
   await fakeApi(page, {
-    "GET /v1/tickets": () => (++n === 1 ? { status: 500, body: err("INTERNAL_ERROR") } : ok([])),
+    "GET /v1/tickets": () =>
+      ++n === 1 ? { status: 500, body: err("INTERNAL_ERROR") } : claims([]),
   });
   await page.goto("/fr/compte/reclamations");
   await expect(main(page).getByText("Les réclamations n'ont pas pu être chargées.")).toBeVisible();
@@ -239,6 +242,41 @@ test("C06: an empty list says so, a failed list says so and retries", async ({ p
   await expect(main(page).getByText("Aucune réclamation")).toBeVisible();
   await expect(main(page).getByText(MOCK_TICKET)).toHaveCount(0);
 });
+
+for (const width of [360, 1280]) {
+  test(`C06 GH-239: show more asks the next page with its cursor and keeps the rows (${width} px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    let n = 0;
+    const api = await fakeApi(page, {
+      "GET /v1/tickets": (call) => {
+        if (!call.search) return claims([summary({ ref: "T-3002" })], "next-1");
+        return ++n === 1
+          ? { status: 500, body: err("INTERNAL_ERROR") }
+          : claims([summary({ ref: "T-3001" })]);
+      },
+    });
+    await page.goto("/fr/compte/reclamations");
+    const more = main(page).getByRole("button", { name: "Voir plus" });
+    await more.click();
+    await expect(main(page).getByText("La suite n'a pas pu être chargée.")).toBeVisible();
+    await expect(main(page).getByRole("link", { name: "Ouvrir T-3002" })).toBeVisible();
+    await axe(page);
+    await more.click();
+    await expect(main(page).getByRole("link", { name: "Ouvrir T-3001" })).toBeVisible();
+    await expect(main(page).getByRole("link", { name: "Ouvrir T-3002" })).toBeVisible();
+    await expect(more).toHaveCount(0);
+    await expect(main(page).getByText("La suite n'a pas pu être chargée.")).toHaveCount(0);
+    await noOverflow(page);
+    expect(api.calls("GET /v1/tickets").map((c) => c.search)).toEqual([
+      "",
+      "?cursor=next-1",
+      "?cursor=next-1",
+    ]);
+    expect(api.state.unexpected).toEqual([]);
+  });
+}
 
 test("C06: a 401 sends the person to sign-in and back", async ({ page }) => {
   await fakeApi(page, { "GET /v1/tickets": () => ({ status: 401, body: err("AUTH_REQUIRED") }) });
@@ -312,6 +350,46 @@ test("C07 new: a lost answer then a retry sends the same key and the same body",
   expect(posts[1]?.key).toBe(posts[0]?.key);
   expect(posts[1]?.body).toEqual(posts[0]?.body);
 });
+
+for (const width of [1280, 360]) {
+  test(`R202 GH-438 C07 new: a lost answer is said over the form at ${width} px, and the retry keeps its key`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 780 });
+    const api = await fakeApi(page, {
+      "GET /v1/orders": () => orders(ORDER),
+      "POST /v1/tickets": () => ({
+        status: 409,
+        body: err("STATE_CONFLICT", [{ name: "request", reason: "answerLost" }]),
+      }),
+    });
+    await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+    await page.waitForLoadState("networkidle");
+    await subject(page, "loss");
+    await page.getByLabel("Votre message").fill("Colis jamais reçu.");
+    const send = page.getByRole("button", { name: "Envoyer la réclamation" });
+    const notice = page.getByRole("dialog", { name: "Demande déjà reçue" });
+    await expect(notice).toHaveCount(0);
+    await send.click();
+    await expect(notice.getByRole("alert")).toContainText(
+      "Votre première demande nous est bien parvenue",
+    );
+    expect(await axe(page), "axe violations").toEqual([]);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    await notice.getByRole("button", { name: "Fermer" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByLabel("Votre message")).toHaveValue("Colis jamais reçu.");
+    await send.click();
+    await expect(notice).toBeVisible();
+    const posts = api.calls("POST /v1/tickets");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.key).toBe(posts[0]?.key);
+    const reloaded = page.waitForEvent("load");
+    await notice.getByRole("button", { name: "Recharger la page" }).click();
+    await reloaded;
+    await expect(notice).toHaveCount(0);
+  });
+}
 
 test("EX10 C07 new: 422 orderNotFound (a foreign or unknown order) and 400 show the refusal text, never the server text", async ({
   page,
@@ -507,7 +585,7 @@ for (const locale of ["fr", "ar"] as const) {
     test(`${name} (${locale}): axe and no horizontal scroll at 360 px`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 800 });
       await fakeApi(page, {
-        "GET /v1/tickets": () => ok([summary()]),
+        "GET /v1/tickets": () => claims([summary()]),
         "GET /v1/tickets/T-3001": () => ok(detail()),
         "GET /v1/orders": () => orders(ORDER),
       });

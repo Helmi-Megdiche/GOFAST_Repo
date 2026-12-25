@@ -51,6 +51,8 @@ const GROUPS = {
     "confirm_alert_express_minutes",
     "confirm_alert_standard_minutes",
   ],
+  // R803 (GH-239): the claims a customer may open in a rolling hour.
+  claims: ["claims_per_hour"],
   promise: ["promise_express_hours", "promise_standard_days"],
   // FE-02 (QA1): the last time to order each offer.
   cutoffs: ["cutoff_express_time", "cutoff_standard_time", "cutoff_scheduled_time"],

@@ -1,10 +1,12 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import {
   ClaimsService,
   type TicketDetail,
   type TicketInput,
+  type TicketList,
   type TicketMessage,
   type TicketMessageInput,
   type TicketSummary,
@@ -38,8 +40,15 @@ export class ClaimsController {
   @Get()
   @HttpCode(200)
   @Operation("listTickets")
-  list(@Req() req: FastifyRequest): Promise<TicketSummary[]> {
-    return this.claims.list(req.actor!);
+  list(
+    @Query() query: { limit?: string; cursor?: string },
+    @Req() req: FastifyRequest,
+  ): Promise<TicketList> {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.claims.list(req.actor!, { limit, cursor: query.cursor });
   }
 
   @Get(":id")

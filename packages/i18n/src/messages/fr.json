@@ -245,7 +245,13 @@
     "notAvailableYet": "Cette section n’est pas encore disponible.",
     "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment.",
     "breadcrumb": "Fil d'Ariane",
-    "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier."
+    "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier.",
+    "answerLost": {
+      "title": "Demande déjà reçue",
+      "body": "Votre première demande nous est bien parvenue, mais la réponse s'est perdue. Rechargez la page et vérifiez qu'elle est enregistrée avant de recommencer.",
+      "reload": "Recharger la page",
+      "close": "Fermer"
+    }
   },
   "languageSwitcher": {
     "label": "Langue"
@@ -1866,7 +1872,9 @@
         "action": "Action"
       },
       "open": "Ouvrir",
-      "openOf": "Ouvrir {ref}"
+      "openOf": "Ouvrir {ref}",
+      "more": "Voir plus",
+      "moreError": "La suite n'a pas pu être chargée."
     },
     "new": {
       "title": "Nouvelle réclamation",
@@ -5329,7 +5337,8 @@
         "parcel_small_max_side_cm": "Plus grand côté, petit colis",
         "parcel_medium_max_side_cm": "Plus grand côté, colis moyen",
         "parcel_large_max_side_cm": "Plus grand côté, colis volumineux",
-        "forbidden_objects": "Objets interdits"
+        "forbidden_objects": "Objets interdits",
+        "claims_per_hour": "Réclamations par client et par heure"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6123,7 +6132,8 @@
         "dispatch": "Dispatch",
         "documents": "Conservation des documents",
         "cutoffs": "Heures limites des offres",
-        "parcels": "Limites des colis et objets interdits"
+        "parcels": "Limites des colis et objets interdits",
+        "claims": "Réclamations"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",

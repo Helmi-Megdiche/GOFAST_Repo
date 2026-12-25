@@ -88,6 +88,18 @@ describe("DR34 the cards of A33", () => {
       ["other", ["brand_new_setting"]],
     ]);
   });
+  it("R803 GH-239: the claims cap has its own card, after the alerts", () => {
+    const groups = groupSettings([
+      setting("promise_express_hours"),
+      setting("claims_per_hour"),
+      setting("driver_alerts_window_hours"),
+    ]);
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      ["alerts", ["driver_alerts_window_hours"]],
+      ["claims", ["claims_per_hour"]],
+      ["promise", ["promise_express_hours"]],
+    ]);
+  });
   it("R702 GH-466: the driver's answer delay sits in the cash card, after the handover cut-off", () => {
     const groups = groupSettings([
       setting("cash_answer_hours"),
@@ -282,7 +294,8 @@ describe("FE-02 FE-03 times, weights and texts", () => {
     expect(parseKgToGrams("0.1")).toBe(100);
     expect(parseKgToGrams("٠٫٥")).toBe(500);
     expect(parseKgToGrams("999.9")).toBe(999_900);
-    for (const text of ["0,05", "0,25", "1,0005", "-1", "2kg", ""]) expect(parseKgToGrams(text)).toBeNull();
+    for (const text of ["0,05", "0,25", "1,0005", "-1", "2kg", ""])
+      expect(parseKgToGrams(text)).toBeNull();
     const grams = { minimum: 100, maximum: 999_900 };
     expect(value("0", "grams", grams)).toEqual({ ok: false, error: "bounds" });
     expect(value("1000", "grams", grams)).toEqual({ ok: false, error: "bounds" });
