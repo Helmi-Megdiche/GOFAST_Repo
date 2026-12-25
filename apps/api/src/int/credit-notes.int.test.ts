@@ -13,7 +13,7 @@ import { FakeScanner } from "../files/scan.ts";
 import { Db } from "../db/index.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
-import { account } from "./cash-seed.ts";
+import { seedFreightCash, account } from "./cash-seed.ts";
 import { FlakyStore } from "./flaky-store.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -855,6 +855,30 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
     expect(await count(inv)).toBe(0);
     await close(2);
     expect((await from(ref, inv, 1)).statusCode).toBe(201);
+  });
+
+  it("R601 R802 a loss claim on a paid lost order shows its invoice, and a credit note is proposed within the cap (PROVISIONAL)", async () => {
+    const order = (
+      await q(
+        `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
+                                  declared_value_millimes, pickup_address_id, recipient_id)
+         values ('FG-W002-0000', $1, $1, 'standard', 'cashPickup', 'sender', 10000, 6000, $2, $3) returning id`,
+        [cust.id, cust.address, cust.recipient],
+      )
+    ).rows[0].id as string;
+    await seedFreightCash(testDb, order, 10_000);
+    await q("update core.orders set status = 'lost' where id = $1", [order]);
+    const ref = await claimOn(order, "loss");
+    const credit = (await creditOf(ref))!;
+    expect(credit).toMatchObject({
+      cap_millimes: 6_000,
+      left_millimes: 6_000,
+      invoices: [{ creditable_millimes: 10_000 }],
+    });
+    const inv = credit.invoices[0].id as string;
+    expect(refusal(await from(ref, inv, 6_001))[3]).toBe("exceedsClaimCap");
+    const sent = await from(ref, inv, 6_000);
+    expect([sent.statusCode, sent.json().ticket_ref]).toEqual([201, ref]);
   });
 
   it("DR25: agent and logistics see no credit, the five readers do; a contact request and an order with no invoice", async () => {

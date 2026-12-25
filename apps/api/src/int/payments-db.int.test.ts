@@ -568,6 +568,58 @@ describe("#349: the cash a driver collected settles the invoice", () => {
     ]);
     expect(await invoiceOf(inv)).toMatchObject({ status: "partial", due_millimes: "2000" });
   });
+
+  const invoiceRows = (order: string) =>
+    rows(
+      "select total_millimes, due_millimes, status from gestion.invoices where source_order_id = $1",
+      [order],
+    );
+  const lose = (order: string) =>
+    q("update core.orders set status = 'lost' where id = $1", [order]);
+  const enter = (driver: string, mission: string, amount: number) =>
+    asApp(
+      db,
+      { user: driver, role: "driver" },
+      "select gestion.enter_mission_cash($1::uuid, $2::timestamptz, $3::bigint, 'paidLess', null)",
+      [mission, "2026-12-10T23:00:00Z", amount],
+    );
+
+  it("#349 R601 R606 cash recorded after the order ended lost makes the invoice and settles it (PROVISIONAL)", async () => {
+    const c = await cashOrder(5000);
+    await lose(c.id);
+    expect(await invoiceRows(c.id)).toEqual([]);
+    await collect(c.driver, c.mission);
+    expect(await invoiceRows(c.id)).toEqual([
+      { total_millimes: "5000", due_millimes: "0", status: "paid" },
+    ]);
+    expect((await cashPayments(c.id)).map((p) => p.amount_millimes)).toEqual(["5000"]);
+  });
+
+  it("#349 R601 a lost order with a freight entry of 0 has no invoice; its correction above 0 makes and settles it", async () => {
+    const c = await cashOrder(5000);
+    await lose(c.id);
+    await asApp(
+      db,
+      { user: c.driver, role: "driver" },
+      `select gestion.record_cash_collection($1::uuid, '2026-12-10T09:00:00Z', '[{"kind":"freight","collected_millimes":0,"reason":"other: refused"}]'::jsonb)`,
+      [c.mission],
+    );
+    expect(await invoiceRows(c.id)).toEqual([]);
+    await enter(c.driver, c.mission, 3000);
+    expect(await invoiceRows(c.id)).toEqual([
+      { total_millimes: "5000", due_millimes: "2000", status: "partial" },
+    ]);
+  });
+
+  it("#349 R608 a lost order's cash corrected downwards leaves the difference due on the invoice (known gap: nothing delivered to collect it on)", async () => {
+    const c = await cashOrder(5000);
+    await collect(c.driver, c.mission);
+    await lose(c.id);
+    await enter(c.driver, c.mission, 3000);
+    expect(await invoiceRows(c.id)).toEqual([
+      { total_millimes: "5000", due_millimes: "2000", status: "partial" },
+    ]);
+  });
 });
 
 describe("R608 GH-358: the checks and the clock of a payment", () => {
