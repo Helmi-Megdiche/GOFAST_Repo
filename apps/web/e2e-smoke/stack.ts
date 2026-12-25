@@ -19,6 +19,8 @@ const ENV_FILE = process.env.SMOKE_ENV_FILE ?? "smoke/smoke.env";
 export const AUTH_DIR = path.join(__dirname, ".auth");
 export const SEED_STATE = path.join(AUTH_DIR, "seed.json");
 export const SIGNUP_STATE = path.join(AUTH_DIR, "signup.json");
+/** The seeded admin's back-office session (apps.spec.ts, SMK-18). */
+export const ADMIN_STATE = path.join(AUTH_DIR, "admin.json");
 /** The phone made by SMK-01, so SMK-08 closes that account and no other. No password: it is a constant below. */
 export const SIGNUP_ACCOUNT_FILE = path.join(AUTH_DIR, "signup-account.json");
 export const SIGNUP_PASSWORD = "smoke-fake-password-2";
@@ -55,6 +57,14 @@ function pathToFileUrl(file: string): string {
  */
 export function signUpPhone(): string {
   return `+216210000${10 + (Math.floor(Date.now() / 1000) % 80)}`;
+}
+
+/**
+ * A phone for this run's driver (SMK-19): +216217 and five digits of the clock, away from every other range above. The
+ * account stays in a kept database, so the same number comes back only after 100 000 s (then createDriver answers phoneTaken).
+ */
+export function driverPhone(): string {
+  return `+216217${String(Math.floor(Date.now() / 1000) % 100_000).padStart(5, "0")}`;
 }
 
 /** +21621000090 as a person types it: +216 21 000 090. */

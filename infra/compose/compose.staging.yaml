@@ -7,14 +7,16 @@ services:
       SITE_ADDRESS: ${STAGING_DOMAIN:?set STAGING_DOMAIN in the env file}
       CADDY_MODE: staging
       CADDY_TLS: ${CADDY_TLS:-acme}
+      DRIVER_ADDRESS: ${DRIVER_DOMAIN:?set DRIVER_DOMAIN (the driver app's host, no scheme) in the env file}
       STAGING_USER: ${STAGING_USER:-gofast}
       STAGING_PASSWORD_HASH: ${STAGING_PASSWORD_HASH:?bcrypt hash from caddy hash-password, in the env file}
   api:
     environment:
       # Exactly one hop between the internet and the api: Caddy. Fixed here, not read from the env file.
       TRUST_PROXY: "1"
-      # The site, plus the back-office when BACKOFFICE_DOMAIN is set (GH-192: the Origin guard on staff sign-in; the BO is its own origin).
-      ALLOWED_ORIGINS: https://${STAGING_DOMAIN}${BACKOFFICE_DOMAIN:+,https://${BACKOFFICE_DOMAIN}}
+      # The site, the back-office when BACKOFFICE_DOMAIN is set (GH-192: the Origin guard on staff sign-in) and the driver app: each its
+      # own origin. BACKOFFICE_DOMAIN is a host, with its port if it is not 443: localhost:18444 (the SSH tunnel) until the VPN (ZC3).
+      ALLOWED_ORIGINS: https://${STAGING_DOMAIN}${BACKOFFICE_DOMAIN:+,https://${BACKOFFICE_DOMAIN}},https://${DRIVER_DOMAIN:?set DRIVER_DOMAIN (the driver app's host, no scheme) in the env file}
       PUBLIC_WEB_URL: https://${STAGING_DOMAIN}
     # With TRUST_PROXY=1 the api believes the address in X-Forwarded-For from whoever connects. On staging
     # Caddy must be the only way in, so no host port at all for api, ws and web (the data ports stay on
@@ -30,9 +32,12 @@ services:
   ws:
     environment:
       # LIVE1: the live channel takes the session cookie only from these origins (cross-site WebSocket hijacking). Same list as the api.
-      ALLOWED_ORIGINS: https://${STAGING_DOMAIN}${BACKOFFICE_DOMAIN:+,https://${BACKOFFICE_DOMAIN}}
+      ALLOWED_ORIGINS: https://${STAGING_DOMAIN}${BACKOFFICE_DOMAIN:+,https://${BACKOFFICE_DOMAIN}},https://${DRIVER_DOMAIN:?set DRIVER_DOMAIN (the driver app's host, no scheme) in the env file}
     ports: !reset []
   web:
     ports: !reset []
+  backoffice:
+    environment:
+      PUBLIC_WEB_URL: https://${STAGING_DOMAIN}
   # No db-setup on staging: it sits behind the `setup` profile, and the staging env file never puts
   # `setup` in COMPOSE_PROFILES, so `up` does not start it (check.sh staging asserts it). It is run by hand once.

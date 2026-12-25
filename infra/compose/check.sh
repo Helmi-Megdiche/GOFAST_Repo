@@ -21,30 +21,36 @@ bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 
 # --- helpers for the Caddy checks (PR 3) ------------------------------------------------------------
 BASE="https://localhost:${HTTPS_PORT}"
+DRIVER_BASE="https://$DRIVER_DOMAIN:$HTTPS_PORT"                    # the driver app's host, the same public port
+BO_BASE="https://localhost:${BACKOFFICE_PORT:-18444}"               # the back office, on 127.0.0.1 only
+D=(--resolve "$DRIVER_DOMAIN:$HTTPS_PORT:127.0.0.1")
 code() { curl -sk -o /dev/null -w '%{http_code}' "$@"; }
 hdrs() { curl -sk -o /dev/null -D - "$@" | tr -d '\r'; }            # response headers
 has_hdr() { local h=$1; shift; hdrs "$@" | grep -qi "^$h:"; }
 # a "header must be absent" check needs an answer first: no answer proves nothing
 no_hdr() { local h=$1; shift; local out; out=$(hdrs "$@"); [ -n "$out" ] && ! printf '%s\n' "$out" | grep -qi "^$h:"; }
-# Reads `docker compose config --format json`; prints api, ws, web and worker entries that publish a port.
+# Reads `docker compose config --format json`; prints api, ws, web, worker, backoffice and driver entries that publish a port.
 app_ports() {
   node -e '
     const svc=JSON.parse(require("fs").readFileSync(0,"utf8")).services, bad=[];
-    for (const n of ["api","ws","web","worker"]) for (const p of (svc[n]||{}).ports||[]) bad.push(n+":"+p.target);
+    for (const n of ["api","ws","web","worker","backoffice","driver"]) for (const p of (svc[n]||{}).ports||[]) bad.push(n+":"+p.target);
     console.log(bad.join(" "))' || echo "config unreadable"
 }
 # Is something accepting TCP connections on 127.0.0.1:$1? (a refused connection means nothing listens)
 listens() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 # Reads `docker compose config --format json`; prints every published port that breaks the rule: only
-# caddy may publish outside 127.0.0.1 (and only 80 and 443); caddy must publish exactly those two.
+# caddy may publish outside 127.0.0.1 (and only 80 and 443), and its 8443 (the back office) on 127.0.0.1 only; caddy must publish exactly
+# those three.
 port_offenders() {
   node -e '
     const svc=JSON.parse(require("fs").readFileSync(0,"utf8")).services, bad=[];
     for (const [n,s] of Object.entries(svc)) for (const p of s.ports||[]) {
-      if (n==="caddy" ? ![80,443].includes(Number(p.target)) : p.host_ip!=="127.0.0.1") bad.push(n+":"+p.target);
+      const open = n==="caddy" && [80,443].includes(Number(p.target));
+      const local = p.host_ip==="127.0.0.1" && (n!=="caddy" || Number(p.target)===8443);
+      if (!open && !local) bad.push(n+":"+p.target);
     }
     const c=(svc.caddy&&svc.caddy.ports||[]).map(p=>Number(p.target)).sort().join();
-    if (c!=="443,80") bad.push("caddy publishes "+c);
+    if (c!=="443,80,8443") bad.push("caddy publishes "+c);
     console.log(bad.join(" "))' || echo "config unreadable"
 }
 # Fake sign-in from a forged address. Each call uses its own identifier, so only the per-IP limit
@@ -70,7 +76,7 @@ psql_as() { # user password host port sql
 }
 
 # 1. services healthy
-for s in postgres pgbouncer redis s3 clamav api ws worker web caddy; do
+for s in postgres pgbouncer redis s3 clamav api ws worker web backoffice driver caddy; do
   st=$("${DC[@]}" ps --format '{{.Health}}' "$s")
   [ "$st" = healthy ] && ok "$s healthy" || bad "$s is '$st', expected healthy"
 done
@@ -138,6 +144,23 @@ if [ "$MODE" = staging ]; then
     c=$(sc "${BADAUTH[@]}" "$SB$p"); [ "$c" = 401 ] && ok "staging $p with a wrong password: 401" || bad "staging $p with a wrong password: $c, expected 401"
     c=$(sc "${AUTH[@]}" "$SB$p"); [ "$c" = 200 ] && ok "staging $p with the right credentials: 200" || bad "staging $p with the right credentials: $c, expected 200"
   done
+  # the driver app's host: behind the same password, its own app and the same api
+  for p in / /v1/health; do
+    c=$(code "${D[@]}" "$DRIVER_BASE$p");               [ "$c" = 401 ] && ok "staging driver host $p without credentials: 401" || bad "staging driver host $p without credentials: $c, expected 401"
+    c=$(code "${D[@]}" "${BADAUTH[@]}" "$DRIVER_BASE$p"); [ "$c" = 401 ] && ok "staging driver host $p with a wrong password: 401" || bad "staging driver host $p with a wrong password: $c, expected 401"
+    c=$(code "${D[@]}" "${AUTH[@]}" "$DRIVER_BASE$p");  [ "$c" = 200 ] && ok "staging driver host $p with the right credentials: 200" || bad "staging driver host $p with the right credentials: $c, expected 200"
+  done
+  c=$(code "${D[@]}" "${AUTH[@]}" "$DRIVER_BASE/assets/none.js"); [ "$c" = 404 ] && ok "staging driver host: a missing asset is 404" || bad "staging driver host /assets/none.js: $c, expected 404"
+  has_hdr x-robots-tag "${D[@]}" "$DRIVER_BASE/" && ok "staging driver host: the 401 carries X-Robots-Tag" || bad "staging driver host: no X-Robots-Tag on the 401"
+  # the back office: no password (the SSH tunnel and the staff sign-in), and never on the public port
+  c=$(code "$BO_BASE/fr"); [ "$c" = 200 ] && ok "staging back office /fr on 127.0.0.1: 200" || bad "staging back office /fr: $c, expected 200"
+  c=$(code "$BO_BASE/v1/health"); [ "$c" = 200 ] && ok "staging back office /v1/health: 200" || bad "staging back office /v1/health: $c, expected 200"
+  r=$(curl -sk "$BO_BASE/fr")
+  case "$r" in *'<html'*) ok "twin: the back office's own port answers its page" ;; *) bad "twin: no HTML from the back office port" ;; esac
+  r=$(curl -sk --resolve "localhost:$HTTPS_PORT:127.0.0.1" "https://localhost:$HTTPS_PORT/fr")
+  case "$r" in *'<html'*) bad "staging: the public port answers a page to the name localhost" ;; *) ok "staging: the public port does not serve the back office (name localhost)" ;; esac
+  r=$(curl -sk "${S[@]}" "${AUTH[@]}" -H "Host: localhost:${BACKOFFICE_PORT:-18444}" "$SB/fr")
+  case "$r" in *'<html'*) bad "staging: the public port answers a page to a Host of localhost" ;; *) ok "staging: the public port does not serve the back office (Host header)" ;; esac
   # a route that does not exist is refused too (basic_auth runs before routing, not per route)
   c=$(sc "$SB/v1/no-such-route"); [ "$c" = 401 ] && ok "staging unknown /v1 route without credentials: 401, not 404" || bad "staging unknown route: $c, expected 401"
   c=$(sc -X POST -H 'content-type: application/json' -d '{}' "$SB/v1/sessions"); [ "$c" = 401 ] && ok "staging POST /v1/sessions without credentials: 401" || bad "staging POST /v1/sessions: $c, expected 401"
@@ -163,11 +186,11 @@ if [ "$MODE" = staging ]; then
   r=$("${DC[@]}" ps -a --format '{{.Service}}' | grep -cx db-setup); [ "$r" = 0 ] && ok "staging: db-setup container was never started" || bad "staging: db-setup ran"
   printf '%s\n' "$(COMPOSE_PROFILES=setup "${DC[@]}" config --services)" | grep -qx db-setup && ok "twin: with the setup profile on, db-setup does appear (so the check above can fail)" || bad "twin: setup profile did not add db-setup"
   r=$(CADDY_BIND=0.0.0.0 "${DC[@]}" config --format json | port_offenders)
-  [ -z "$r" ] && ok "staging compose: only caddy publishes outside 127.0.0.1 (80 and 443)" || bad "staging compose: ports to fix: $r"
-  # api, ws, web and worker publish nothing on staging: with TRUST_PROXY=1 a direct caller of the api could
+  [ -z "$r" ] && ok "staging compose: only caddy publishes outside 127.0.0.1 (80 and 443; 8443 on 127.0.0.1)" || bad "staging compose: ports to fix: $r"
+  # api, ws, web, worker, backoffice and driver publish nothing on staging: with TRUST_PROXY=1 a direct caller of the api could
   # claim any address. Read the config, then try the connection. Twins: the base (laptop) config does publish
   # api and web, and the probe does see Caddy's own listener.
-  r=$("${DC[@]}" config --format json | app_ports); [ -z "$r" ] && ok "staging compose: api, ws, web and worker publish no host port" || bad "staging compose: app ports published: $r"
+  r=$("${DC[@]}" config --format json | app_ports); [ -z "$r" ] && ok "staging compose: api, ws, web, worker, backoffice and driver publish no host port" || bad "staging compose: app ports published: $r"
   r=$(docker compose -f compose.yaml --env-file "$ENVFILE" config --format json | app_ports)
   [ -n "$r" ] && ok "twin: the base config does publish app ports ($r), so the check above can fail" || bad "twin: app_ports found nothing in the base config"
   for p in "${API_PORT:-14000}" "${WEB_PORT:-13000}"; do
@@ -179,9 +202,11 @@ if [ "$MODE" = staging ]; then
   sh_ "${AUTH[@]}" "$SB/fr" | grep -qi '^www-authenticate:' && bad "staging 200 carries WWW-Authenticate" || ok "twin: the 200 with credentials has no WWW-Authenticate (header check can tell the two apart)"
   r=$("${DC[@]}" exec -T api printenv PUBLIC_WEB_URL | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN" ] && ok "staging api: PUBLIC_WEB_URL is the staging origin" || bad "staging api PUBLIC_WEB_URL is '$r', expected https://$STAGING_DOMAIN"
   r=$("${DC[@]}" exec -T api printenv TRUST_PROXY); [ "$r" = 1 ] && ok "staging api: TRUST_PROXY=1 (one hop: Caddy)" || bad "staging api TRUST_PROXY is '$r', expected 1"
-  r=$("${DC[@]}" exec -T api printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN,https://bo.$STAGING_DOMAIN" ] && ok "staging api: ALLOWED_ORIGINS has the site and the back-office (GH-192)" || bad "staging api ALLOWED_ORIGINS is '$r', expected the site and https://bo.$STAGING_DOMAIN"
-  r=$("${DC[@]}" exec -T worker printenv PUBLIC_BACKOFFICE_URL | tr -d '\r'); [ "$r" = "https://bo.$STAGING_DOMAIN" ] && ok "staging worker: the invitation link uses the back-office host (ADM5)" || bad "staging worker PUBLIC_BACKOFFICE_URL is '$r', expected https://bo.$STAGING_DOMAIN"
-  w=$("${DC[@]}" exec -T ws printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$w" = "$r" ] && ok "staging ws: ALLOWED_ORIGINS is the api's (LIVE1)" || bad "staging ws ALLOWED_ORIGINS is '$w', expected the api's '$r'"
+  origins="https://$STAGING_DOMAIN,https://$BACKOFFICE_DOMAIN,https://$DRIVER_DOMAIN"
+  o=$("${DC[@]}" exec -T api printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$o" = "$origins" ] && ok "staging api: ALLOWED_ORIGINS has the site, the back-office (GH-192) and the driver app" || bad "staging api ALLOWED_ORIGINS is '$o', expected $origins"
+  r=$("${DC[@]}" exec -T worker printenv PUBLIC_BACKOFFICE_URL | tr -d '\r'); [ "$r" = "https://$BACKOFFICE_DOMAIN" ] && ok "staging worker: the invitation link uses the back-office host (ADM5)" || bad "staging worker PUBLIC_BACKOFFICE_URL is '$r', expected https://$BACKOFFICE_DOMAIN"
+  r=$("${DC[@]}" exec -T backoffice printenv PUBLIC_WEB_URL | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN" ] && ok "staging backoffice: PUBLIC_WEB_URL is the staging origin" || bad "staging backoffice PUBLIC_WEB_URL is '$r', expected https://$STAGING_DOMAIN"
+  w=$("${DC[@]}" exec -T ws printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$w" = "$o" ] && ok "staging ws: ALLOWED_ORIGINS is the api's (LIVE1)" || bad "staging ws ALLOWED_ORIGINS is '$w', expected the api's '$o'"
   r=$("${DC[@]}" ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | grep '^migrate '); [ "$r" = "migrate exited 0" ] && ok "staging: migrate exited 0" || bad "staging migrate: $r"
   exit $fail
 fi
@@ -257,7 +282,7 @@ c=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}/fr")
 [ "$c" = 200 ] && ok "web /fr answers 200" || bad "web /fr returned $c, expected 200"
 c=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}/fr/no-such-page")
 [ "$c" = 404 ] && ok "web answers 404 on an unknown page" || bad "web unknown page returned $c, expected 404"
-for s in api ws worker web; do
+for s in api ws worker web backoffice driver; do
   r=$("${DC[@]}" exec -T "$s" id -u)
   [ "$r" != 0 ] && ok "$s runs as a non-root user (uid $r)" || bad "$s runs as root"
 done
@@ -265,13 +290,14 @@ r=$("${DC[@]}" run --rm -T --no-deps migrate 2>&1 | tail -1)
 [ "$r" = "nothing to apply" ] && ok "migrate again: nothing to apply" || bad "second migrate run: $r"
 
 # 10. hardening (round 1 of the review): code is read-only, /tmp is the only writable path
-for s in api web; do
-  "${DC[@]}" exec -T "$s" sh -c 'touch /app/write-test' >/dev/null 2>&1 \
-    && bad "$s can write in /app" || ok "$s cannot write in /app"
+for spec in api:/app web:/app backoffice:/app driver:/srv; do
+  s=${spec%%:*}; dir=${spec#*:}   # where its code is
+  "${DC[@]}" exec -T "$s" sh -c "touch $dir/write-test" >/dev/null 2>&1 \
+    && bad "$s can write in $dir" || ok "$s cannot write in $dir"
   "${DC[@]}" exec -T "$s" sh -c 'touch /tmp/write-test && rm /tmp/write-test' >/dev/null 2>&1 \
     && ok "$s can write in /tmp" || bad "$s cannot write in /tmp"
 done
-for s in migrate api ws worker web caddy; do
+for s in migrate api ws worker web backoffice driver caddy; do
   r=$("${DC[@]}" config --format json | node -e '
     const s=JSON.parse(require("fs").readFileSync(0,"utf8")).services[process.argv[1]];
     const ok=s.read_only===true&&(s.cap_drop||[]).includes("ALL")&&(s.security_opt||[]).includes("no-new-privileges:true")&&s.tmpfs&&s.tmpfs.includes("/tmp");
@@ -282,7 +308,7 @@ done
 # 11. the dev UI is off in the image, and no image carries an env file
 c=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}/fr/dev/ui")
 [ "$c" = 404 ] && ok "web /fr/dev/ui answers 404 (dev UI is off)" || bad "web /fr/dev/ui returned $c, expected 404"
-for img in "${API_IMAGE:-gofast-api:local}" "${WEB_IMAGE:-gofast-web:local}"; do
+for img in "${API_IMAGE:-gofast-api:local}" "${WEB_IMAGE:-gofast-web:local}" "${BACKOFFICE_IMAGE:-gofast-backoffice:local}" "${DRIVER_IMAGE:-gofast-driver:local}"; do
   r=$(docker run --rm --entrypoint sh "$img" -c 'find / -xdev -name ".env*" -not -name ".env.example" 2>/dev/null')
   [ -z "$r" ] && ok "$img holds no .env file" || bad "$img holds an env file: $r"
 done
@@ -303,6 +329,18 @@ no_hdr server "$BASE/fr" && ok "Caddy sends no Server header" || bad "Caddy leak
 has_hdr x-content-type-options "$BASE/fr" && ok "Caddy sets X-Content-Type-Options" || bad "Caddy: no X-Content-Type-Options"
 no_hdr x-robots-tag "$BASE/fr" && ok "laptop (open mode) has no X-Robots-Tag: the header check can fail" || bad "laptop answers carry X-Robots-Tag (it is staging only)"
 
+# the driver host and the back office, through Caddy
+r=$(curl -sk "${D[@]}" "$DRIVER_BASE/"); c=$(code "${D[@]}" "$DRIVER_BASE/")
+{ [ "$c" = 200 ] && case "$r" in *'<div id="root">'*) true ;; *) false ;; esac; } && ok "Caddy: the driver host / is the driver app (200, HTML)" || bad "Caddy driver host /: $c"
+r=$(curl -sk "${D[@]}" "$DRIVER_BASE/v1/health"); c=$(code "${D[@]}" "$DRIVER_BASE/v1/health")
+{ [ "$c" = 200 ] && case "$r" in *'"status"'*) true ;; *) false ;; esac; } && ok "Caddy: the driver host /v1/health reaches the api" || bad "Caddy driver host /v1/health: $c $r"
+c=$(code "${D[@]}" "$DRIVER_BASE/assets/none.js"); [ "$c" = 404 ] && ok "Caddy: the driver host answers 404 for a missing asset, not the app" || bad "Caddy driver host /assets/none.js: $c, expected 404"
+r=$(curl -sk "$BO_BASE/fr"); c=$(code "$BO_BASE/fr")
+{ [ "$c" = 200 ] && case "$r" in *'<html'*) true ;; *) false ;; esac; } && ok "Caddy: the back office /fr (200, HTML)" || bad "Caddy back office /fr: $c"
+r=$(curl -sk "$BO_BASE/v1/health"); c=$(code "$BO_BASE/v1/health")
+{ [ "$c" = 200 ] && case "$r" in *'"status"'*) true ;; *) false ;; esac; } && ok "Caddy: the back office /v1/health reaches the api" || bad "Caddy back office /v1/health: $c $r"
+has_hdr x-robots-tag "$BO_BASE/fr" && ok "Caddy: the back office sends X-Robots-Tag (noindex)" || bad "Caddy back office: no X-Robots-Tag"
+
 # 13. forged address (the main PR 3 check). The api limits sign-ins per IP, 20 per 15 minutes. A client
 # that sends its own X-Forwarded-For must not change which address the api counts.
 reset_login_limits
@@ -320,9 +358,12 @@ reset_login_limits
 
 # 14. only Caddy publishes a port outside 127.0.0.1 (read from the resolved compose file)
 r=$(CADDY_BIND=0.0.0.0 "${DC[@]}" config --format json | port_offenders)
-[ -z "$r" ] && ok "compose: only caddy publishes outside 127.0.0.1 (80 and 443), checked with CADDY_BIND=0.0.0.0" || bad "compose: ports to fix: $r"
+[ -z "$r" ] && ok "compose: only caddy publishes outside 127.0.0.1 (80 and 443; 8443 on 127.0.0.1), checked with CADDY_BIND=0.0.0.0" || bad "compose: ports to fix: $r"
 r=$(CADDY_BIND=0.0.0.0 "${DC[@]}" config --format json | node -e '
   const j=JSON.parse(require("fs").readFileSync(0,"utf8")); delete j.services.postgres.ports[0].host_ip; console.log(JSON.stringify(j))' | port_offenders)
 [ "$r" = "postgres:5432" ] && ok "twin: postgres published without 127.0.0.1 is reported" || bad "twin: the port check did not report a public postgres (got '$r')"
+r=$(CADDY_BIND=0.0.0.0 "${DC[@]}" config --format json | node -e '
+  const j=JSON.parse(require("fs").readFileSync(0,"utf8")); delete j.services.caddy.ports.find(p=>Number(p.target)===8443).host_ip; console.log(JSON.stringify(j))' | port_offenders)
+[ "$r" = "caddy:8443" ] && ok "twin: the back office's port published without 127.0.0.1 is reported" || bad "twin: the port check did not report a public 8443 (got '$r')"
 
 exit $fail

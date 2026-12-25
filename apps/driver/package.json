@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "test:shifted": "node scripts/test-shifted.mjs",
     "check:dist": "node scripts/check-dist-no-dev.mjs",
-    "check:dist:api": "VITE_FG_API_DOMAINS=auth,missions vite build --outDir dist-api && node scripts/check-dist-no-dev.mjs dist-api --api-auth",
+    "check:dist:api": "VITE_FG_API_DOMAINS=auth,missions,cash vite build --outDir dist-api && node scripts/check-dist-no-dev.mjs dist-api --api-auth",
     "android:devapk": "VITE_FG_DEV=1 vite build --outDir dist-devapk && FG_CAP_WEBDIR=dist-devapk cap sync android",
     "android:apiapk": "node scripts/build-android-api.mjs"
   },

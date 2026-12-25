@@ -14,3 +14,5 @@
 .claude
 docs
 infra
+# The one file of infra that an image copies (infra/docker/driver.Dockerfile).
+!infra/docker/driver.Caddyfile

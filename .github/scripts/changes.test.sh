@@ -143,10 +143,10 @@ suite() { # script -> sets pass/fail
   expect "$s" "package.json inside apps/web is not the root"  "$T $F $T $T" "apps/web/package.json$nl"
 
   # --- Rule 5, everything else is web code only.
-  expect "$s" "apps/backoffice"                               "$T $F $F $F" "apps/backoffice/src/x.ts$nl"
+  expect "$s" "apps/backoffice"                               "$T $F $F $T" "apps/backoffice/src/x.ts$nl"
   expect "$s" "apps/backoffice + apps/web: web too"           "$T $F $T $T" "apps/backoffice/src/x.ts${nl}apps/web/src/a.ts$nl"
   expect "$s" "Markdown inside apps/backoffice follows its rule" "$T $F $F $F" "apps/backoffice/README.md$nl"
-  expect "$s" "apps/driver"                                   "$T $F $F $F" "apps/driver/src/x.ts$nl"
+  expect "$s" "apps/driver"                                   "$T $F $F $T" "apps/driver/src/x.ts$nl"
   expect "$s" "apps/driver + apps/web: web too"               "$T $F $T $T" "apps/driver/src/x.ts${nl}apps/web/src/a.ts$nl"
   expect "$s" "Markdown inside apps/driver follows its rule"  "$T $F $F $F" "apps/driver/CLAUDE.md$nl"
   expect "$s" "apps/client"                                   "$T $F $F $F" "apps/client/src/x.ts$nl"
@@ -181,7 +181,7 @@ suite() { # script -> sets pass/fail
 
 
   # --- The full-stack smoke job (GH-183): apps/api, apps/web, the packages the web and api are built from, infra/compose
-  # and infra/docker. The other apps, docs and the rest of infra do not start the stack.
+  # apps/backoffice, apps/driver and infra/docker. The client app, docs and the rest of infra do not start the stack.
   expect "$s" "smoke: apps/web file"                          "$T $F $T $T" "apps/web/src/app/page.tsx$nl"
   expect "$s" "smoke: Markdown in apps/web stays skip"        "$F $F $F $F" "apps/web/README.md$nl"
   expect "$s" "smoke: packages/contract"                      "$T $T $T $T" "packages/contract/openapi.yaml$nl"
@@ -194,8 +194,8 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: infra/servers does not start it"        "$F $F $F $F" "infra/servers/deploy.sh$nl"
   expect "$s" "smoke: infra/servers/db-setup.sql is mounted by compose" "$F $F $F $T" "infra/servers/db-setup.sql$nl"
   expect "$s" "smoke: root .dockerignore filters the build"   "$T $F $T $T" ".dockerignore$nl"
-  expect "$s" "smoke: apps/backoffice does not start it"     "$T $F $F $F" "apps/backoffice/src/x.ts$nl"
-  expect "$s" "smoke: apps/driver does not start it"         "$T $F $F $F" "apps/driver/src/x.ts$nl"
+  expect "$s" "smoke: apps/backoffice starts it, no web shards" "$T $F $F $T" "apps/backoffice/src/x.ts$nl"
+  expect "$s" "smoke: apps/driver starts it, no web shards" "$T $F $F $T" "apps/driver/src/x.ts$nl"
   expect "$s" "smoke: apps/client does not start it"         "$T $F $F $F" "apps/client/src/x.ts$nl"
   expect "$s" "smoke: docs does not start it"                 "$F $F $F $F" "docs/status.md$nl"
   expect "$s" "smoke: infra/compose + docs: infra decides"   "$F $F $F $T" "docs/status.md${nl}infra/compose/compose.yaml$nl"
@@ -288,6 +288,8 @@ twin no-md            drop md
 twin no-api           drop api
 twin no-backoffice    drop backoffice
 twin no-driver        drop driver
+twin no-backoffice-md drop backofficemd
+twin no-driver-md     drop drivermd
 twin no-client        drop client
 twin no-packages      drop packages
 twin no-turbo         drop turbo
@@ -319,7 +321,7 @@ twin_sed docs-first-again   '/^  case "\$f" in$/a\    docs/*) ;;'
 twin_sed infra-first-again  '/^  case "\$f" in$/a\    infra/*) ;;'
 twin_sed md-first-again     '/^  case "\$f" in$/a\    *.md) ;;'
 # GH-183: every rule that starts the smoke job, with the smoke output taken away (a rule that forgets it must fail).
-for mark in quoted api packages composesmoke compose docker dbsetup dockerignore webapp turbo pkgjson lock workspace nodever github; do
+for mark in quoted api backoffice driver packages composesmoke compose docker dbsetup dockerignore webapp turbo pkgjson lock workspace nodever github; do
   twin_sed "no-smoke-$mark" "/# MUT-$mark\$/s/ smoke=true//"
 done
 twin_sed no-smoke-on-empty '/# MUT-empty$/s/ smoke=true;//'

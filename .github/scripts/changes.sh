@@ -3,10 +3,11 @@
 #   code=<true|false>   any job that builds or tests code (lint, typecheck, unit tests, build, api-mode e2e)
 #   api=<true|false>    the API integration tests
 #   web=<true|false>    the 3 web e2e shards
-#   smoke=<true|false>  the full-stack smoke job (GH-183): the real stack from infra/compose, the web driven against the real API.
-#                       True when apps/api, apps/web, any package (the web and the api are built from them), infra/compose or
-#                       infra/docker changed, or when the build or CI itself did (root files, .github). Not for the
-#                       back-office, the driver and client apps, docs, Markdown, deploy.yml or the rest of infra.
+#   smoke=<true|false>  the full-stack smoke job (GH-183): the real stack from infra/compose, the web, the back office and
+#                       the driver app driven against the real API.
+#                       True when apps/api, apps/web, apps/backoffice, apps/driver, any package (the apps and the api are built
+#                       from them), infra/compose or infra/docker changed, or when the build or CI itself did (root files,
+#                       .github). Not for the client app, docs, Markdown, deploy.yml or the rest of infra.
 # Per file the FIRST matching rule applies; the result is the OR over all files. An empty list (a push to main, or a
 # diff that could not be read) means everything is true. Plain bash, no dependencies: .github/scripts/changes.test.sh
 # tests every rule, and every pattern of a list, with a broken copy that must fail (the `# MUT-` markers below).
@@ -47,9 +48,12 @@ while IFS= read -r f || [ -n "$f" ]; do
     # A package's own Markdown (AR-REVIEW.md, READMEs) follows the package rule, so these come before *.md.
     apps/api/*) code=true; api=true; smoke=true ;; # MUT-api
     # The back-office has its own e2e job (gated on code) and shares nothing with the web app: its own files never run the web shards.
-    apps/backoffice/*) code=true ;; # MUT-backoffice
+    # The smoke job builds and drives it, but not for its Markdown.
+    apps/backoffice/*.md) code=true ;; # MUT-backofficemd
+    apps/backoffice/*) code=true; smoke=true ;; # MUT-backoffice
     # The driver app likewise has its own e2e job (gated on code, GH-49) and shares nothing with the web app.
-    apps/driver/*) code=true ;; # MUT-driver
+    apps/driver/*.md) code=true ;; # MUT-drivermd
+    apps/driver/*) code=true; smoke=true ;; # MUT-driver
     # The customer's Android app: its own e2e job too (APP-01). packages/native, shared by both apps, follows packages/*.
     apps/client/*) code=true ;; # MUT-client
     packages/*) code=true; api=true; web=true; smoke=true ;; # MUT-packages
