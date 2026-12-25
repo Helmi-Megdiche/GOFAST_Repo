@@ -11,7 +11,7 @@ import type {
 } from "./customers.service.ts";
 
 /**
- * The customers of the phone order (BO-04): the lookup `core.find_customer` (0039) and the two definers of a new caller (0173). The app login
+ * The customers of the phone order (BO-04): the lookup `core.find_customer` (0039) and the two definers of a new caller (0171). The app login
  * has no other way to a stranger's account by phone.
  */
 export class CustomersRepo implements CustomersPort {

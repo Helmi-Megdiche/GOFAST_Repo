@@ -3,7 +3,6 @@
 --
 -- Two definers owned by fastgo_account_writer, EXECUTE for the app only. The STORED role of the caller is read (RV-19): Agent, Operations,
 -- Admin (DR04), as core.find_customer (0039). The grants are those of 0034, 0076, 0095, 0103 and 0158, plus the new column below.
--- 0171 and 0172 belong to other work: the gap is intended.
 
 do $$
 begin
