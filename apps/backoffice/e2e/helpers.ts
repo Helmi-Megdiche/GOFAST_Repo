@@ -387,5 +387,12 @@ export async function checkPage(page: Page, locale: (typeof LOCALES)[number]) {
   await expect(html).toHaveAttribute("dir", locale.dir);
   expect(await overflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
   expect(await cutLists(page), "lists whose chosen line is cut").toEqual([]);
-  expect(await axe(page), "axe violations").toEqual([]);
+  let violations = await axe(page);
+  // Next takes the <title> away for a few ms when the address changes (a card that sets `?zone=`).
+  // axe can land in that gap: wait for the title, then read the page again. A page with no title still fails.
+  if (violations.some((violation) => violation.id === "document-title")) {
+    await expect(page).toHaveTitle(/\S/);
+    violations = await axe(page);
+  }
+  expect(violations, "axe violations").toEqual([]);
 }
