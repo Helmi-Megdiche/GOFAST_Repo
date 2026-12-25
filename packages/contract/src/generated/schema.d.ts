@@ -3358,7 +3358,7 @@ export interface paths {
         put?: never;
         /**
          * Create an order with an API key
-         * @description XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules): the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due. Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409 KEY_REUSED. The live and the test orders have their own keys. 422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`; `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`). 401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
+         * @description XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules): the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due. Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409 KEY_REUSED. The live and the test orders have their own keys. 422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`; `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`). `reference` (QA5 addition) is the shop's own order number: stored, given back and never checked as unique; with a NUL or half a surrogate pair, 400. 401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
          */
         post: operations["createPartnerOrder"];
         delete?: never;
@@ -3381,6 +3381,26 @@ export interface paths {
         get: operations["getPartnerOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/orders/{id}/weight-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or refuse the price of a heavier parcel with an API key
+         * @description QA5 addition (R208, PRO-07, EX13). `answerWeightPrice` for the merchant's software: the same body, answer, rules and refusals, on an order of the key's company. Replay by state: the answer already given to the same total answers 200 again, with nothing written. 422 RULE_REFUSED `quoteChanged` on `total_millimes` (read the order again); 409 STATE_CONFLICT on `decision`, reason `notWaiting` or `deliveryRunning`. Another company's order is a 404 like an unknown id, and so is a real order with a `test` key or a test order with a `live` key. A test order is never weighed: 409 `notWaiting`. Same key and limits as `createPartnerOrder`.
+         */
+        post: operations["answerPartnerWeightPrice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9382,6 +9402,8 @@ export interface components {
             parcels: components["schemas"]["PartnerParcel"][];
             payment_mode: components["schemas"]["PaymentMode"];
             recipient_name: string | null;
+            /** @description QA5 addition (PRO-07). The shop's own order number, as sent. Null when none was sent, and for an order made on the website. */
+            reference: components["schemas"]["ShopReference"] | null;
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["OrderStatus"];
             /** @description R207. Name, amount and ceiling of each surcharge inside `total_millimes`. A test key gives them before a real order. */
@@ -9391,6 +9413,10 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             /** @description The tracking number of a real order (`TrackingNumber`), or `TEST-` and 8 characters for a test order, which the public tracking does not know. */
             tracking_number: string;
+            /** @description QA5 addition (PRO-07). The public tracking page of the tracking number, never the recipient's personal link. Null for a test order, which the public tracking does not know, and when the server has no public address. */
+            tracking_url: string | null;
+            /** @description QA5 addition (R208). As `Order.weight_price`: the price after weighing that waits or was accepted, answered with `answerPartnerWeightPrice`. Null for a test order, which is never weighed. */
+            weight_price: components["schemas"]["WeightPrice"] | null;
         };
         /** @description XA3 (PRO-07). One order sent by the merchant's own software. The sender is the company, with the verified phone of the person who created the key. There is no quote to ask for first: the server prices the order as `createQuote` does. */
         PartnerOrderCreate: {
@@ -9433,6 +9459,8 @@ export interface components {
                 name: string;
                 phone: components["schemas"]["PhoneE164"];
             };
+            /** @description Optional (QA5 addition, PRO-07). The shop's own order number, stored and given back as sent. Not unique: an order canceled at GOFAST is sent again with the same reference. It must hold no personal data (no name, phone or address): the webhooks carry it. */
+            reference?: components["schemas"]["ShopReference"];
             /**
              * @description `scheduled` is not offered here, as in the import (provisional).
              * @enum {string}
@@ -10904,6 +10932,7 @@ export interface components {
         SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "texts";
         /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
         SettingValue: number | null;
+        ShopReference: string;
         SignInRequest: {
             /** @description A phone number or an e-mail address. */
             identifier: string;
@@ -11866,32 +11895,50 @@ export interface components {
             /** @description The HTTP status of the answer. Null when there was none (no connection, too slow, an address that is not allowed). */
             status: number | null;
         };
-        /** @description XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body, refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success; no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped. */
-        WebhookEvent: {
+        /** @description XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body, refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success; no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped. Two `order.weight_price_changed` events can follow each other for one change (QA5 addition): read the order, which is the truth. */
+        WebhookEvent: components["schemas"]["WebhookStatusEvent"] | components["schemas"]["WebhookWeightPriceEvent"];
+        /**
+         * @description XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). `order.weight_price_changed` (QA5 addition, R208; live webhooks only): the price after weighing was asked, asked again, answered (here or on the website), withdrawn or lowered. PROVISIONAL: named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
+         * @enum {string}
+         */
+        WebhookEventType: "order.status_changed" | "order.weight_price_changed";
+        WebhookInput: {
+            mode: components["schemas"]["ApiKeyMode"];
+            url: components["schemas"]["WebhookUrl"];
+        };
+        WebhookStatusEvent: {
             /** @description No name, phone or address. `getPartnerOrder` gives the order. */
             data: {
                 order_id: components["schemas"]["ResourceId"];
                 /** @description Null for a new order. */
                 previous_status: components["schemas"]["OrderStatus"] | null;
+                /** @description QA5 addition. The shop's own order number, as `PartnerOrder.reference`. */
+                reference: components["schemas"]["ShopReference"] | null;
                 status: components["schemas"]["OrderStatus"];
                 test: boolean;
                 tracking_number: string;
             };
             /** @description When the status changed. */
             timestamp: components["schemas"]["UtcTimestamp"];
-            type: components["schemas"]["WebhookEventType"];
-        };
-        /**
-         * @description XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). PROVISIONAL: the only event, named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
-         * @enum {string}
-         */
-        WebhookEventType: "order.status_changed";
-        WebhookInput: {
-            mode: components["schemas"]["ApiKeyMode"];
-            url: components["schemas"]["WebhookUrl"];
+            /** @constant */
+            type: "order.status_changed";
         };
         /** @description Where the events are sent, for example `https://boutique.example/gofast`. */
         WebhookUrl: string;
+        /** @description QA5 addition (R208). Live webhooks only. */
+        WebhookWeightPriceEvent: {
+            /** @description No status and no price. `getPartnerOrder` gives the order, with its `weight_price`. */
+            data: {
+                order_id: components["schemas"]["ResourceId"];
+                reference: components["schemas"]["ShopReference"] | null;
+                test: boolean;
+                tracking_number: string;
+            };
+            /** @description When the price changed. */
+            timestamp: components["schemas"]["UtcTimestamp"];
+            /** @constant */
+            type: "order.weight_price_changed";
+        };
         /** @description 1 for Monday to 7 for Sunday. */
         Weekday: number;
         /** @description The days of the week, 1 for Monday to 7 for Sunday, each once. Answered in order. */
@@ -12354,6 +12401,8 @@ export interface components {
         /** @description The round. */
         RoundId: string;
         SettingChangeId: string;
+        /** @description QA5 addition (PRO-07). Only the orders with exactly this `reference`: how a shop finds an order whose answer was lost. */
+        ShopReference: string;
         /** @description The id of an HR file. */
         StaffFileId: string;
         /** @description The id of a leave. */
@@ -18222,6 +18271,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description QA5 addition (PRO-07). Only the orders with exactly this `reference`: how a shop finds an order whose answer was lost. */
+                reference?: components["parameters"]["ShopReference"];
             };
             header?: never;
             path?: never;
@@ -18303,6 +18354,40 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    answerPartnerWeightPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightPriceAnswer"];
+            };
+        };
+        responses: {
+            /** @description The answer is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPrice"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

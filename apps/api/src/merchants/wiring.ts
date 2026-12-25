@@ -66,6 +66,8 @@ export function merchantsOptions(deps: {
   /** The sessions of a removed member end here, and the invites of a company are counted here. */
   redis: Redis;
   now?: () => Date;
+  /** PRO-07: the public origin of the site, for the `tracking_url` of a partner order. */
+  webUrl?: string;
   /** XA4: WEBHOOK_SECRET_KEY, which seals the secrets; without it no webhook is created (503). */
   webhookSecretKey?: Buffer;
   /**
@@ -105,6 +107,7 @@ export function merchantsOptions(deps: {
           pricing,
           tests: partnerOrders,
           announced: (actor, ids) => partnerOrders.announced(actor, ids),
+          webUrl: deps.webUrl,
           now: deps.now,
         });
         const partnerKeys = new ApiKeyResolver({

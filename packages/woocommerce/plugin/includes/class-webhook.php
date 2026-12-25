@@ -1,6 +1,6 @@
 <?php
 /**
- * Receives the status changes GOFAST sends.
+ * Receives the status changes and the price changes GOFAST sends.
  *
  * @package GoFast\WooCommerce
  */
@@ -72,16 +72,23 @@ final class Webhook {
 	 * @return \WP_REST_Response
 	 */
 	public static function receive( \WP_REST_Request $request ) {
-		$event = json_decode( $request->get_body(), true );
-		$data  = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
-		$at    = is_array( $event ) ? self::micros( $event['timestamp'] ?? null ) : 0;
-		if ( ! $at || 'order.status_changed' !== ( $event['type'] ?? '' ) || ! isset( $data['order_id'], $data['status'] ) || ! is_string( $data['status'] ) ) {
+		$event   = json_decode( $request->get_body(), true );
+		$data    = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
+		$at      = is_array( $event ) ? self::micros( $event['timestamp'] ?? null ) : 0;
+		$type    = is_array( $event ) ? ( $event['type'] ?? '' ) : '';
+		$weighed = 'order.weight_price_changed' === $type;
+		if ( ! $at || ! isset( $data['order_id'] ) || ( ! $weighed && ( 'order.status_changed' !== $type || ! isset( $data['status'] ) || ! is_string( $data['status'] ) ) ) ) {
 			return new \WP_REST_Response( array( 'taken' => false ), 200 );
 		}
 		// GOFAST tells about every order of the company: those made elsewhere are not in this shop.
 		$id = Sender::find( $data['order_id'] );
 		if ( ! $id ) {
 			return new \WP_REST_Response( array( 'taken' => false ), 200 );
+		}
+		if ( $weighed ) {
+			// The event holds no price: the background queue reads the order at GOFAST.
+			as_enqueue_async_action( Sender::HOOK_SYNC, array( $id, 1 ), Sender::GROUP );
+			return new \WP_REST_Response( array( 'taken' => true ), 200 );
 		}
 		$done = Sender::locked(
 			$id,

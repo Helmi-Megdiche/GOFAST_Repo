@@ -22,10 +22,16 @@ import { useLoader } from "@/components/account/use-loader";
 import { DateTime } from "@/components/money";
 import { webhooksPort } from "@/lib/data";
 import type { Session } from "@/lib/data/session";
-import type { CreatedWebhook, Webhook, WebhookInput } from "@/lib/data/webhooks";
+import type { CreatedWebhook, Webhook, WebhookEventType, WebhookInput } from "@/lib/data/webhooks";
 import { attempt } from "./attempt";
 import { LoadError, Loading } from "./load-state";
 import { WebhookForm, type WebhookFormOutcome } from "./webhook-form";
+
+/** The catalog key of each event, under `events`. */
+const EVENT_KEYS = {
+  "order.status_changed": "statusChanged",
+  "order.weight_price_changed": "weightPriceChanged",
+} as const satisfies Record<WebhookEventType, string>;
 
 /**
  * P08 (PRO-07, EX13): the addresses the company's software is told at. Every member reads them; only
@@ -251,12 +257,14 @@ function WebhookList({
                 </Badge>
               </Td>
               <Td label={t("columns.event")} className="[&>span:first-child]:shrink-0">
-                <span className="flex min-w-0 flex-col">
-                  <span>{t("events.statusChanged")}</span>
+                <span className="flex min-w-0 flex-col gap-1">
                   {webhook.events.map((event) => (
-                    <Ltr key={event} mono className="text-2xs whitespace-nowrap text-muted">
-                      {event}
-                    </Ltr>
+                    <span key={event} className="flex min-w-0 flex-col">
+                      <span>{t(`events.${EVENT_KEYS[event]}`)}</span>
+                      <Ltr mono className="text-2xs whitespace-nowrap text-muted">
+                        {event}
+                      </Ltr>
+                    </span>
                   ))}
                 </span>
               </Td>

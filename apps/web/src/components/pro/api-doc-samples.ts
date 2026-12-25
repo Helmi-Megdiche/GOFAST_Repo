@@ -16,6 +16,7 @@ export const API_SAMPLES = {
     "parcels": [{ "weight_g": 1500, "cod_millimes": 48500 }],
     "content": "Vêtements",
     "payment_mode": "cashPickup",
+    "reference": "CMD-1001",
     "pickup": {
       "address": "12 rue des Jasmins",
       "city": "La Marsa",
@@ -33,7 +34,14 @@ export const API_SAMPLES = {
   -H "Authorization: Bearer $GOFAST_API_KEY"
 
 curl "{base}/partner/orders?limit=20&cursor=NEXT_CURSOR" \\
+  -H "Authorization: Bearer $GOFAST_API_KEY"
+
+curl "{base}/partner/orders?reference=CMD-1001" \\
   -H "Authorization: Bearer $GOFAST_API_KEY"`,
+  weightPrice: `curl -X POST "{base}/partner/orders/ORDER_ID/weight-price" \\
+  -H "Authorization: Bearer $GOFAST_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "decision": "accept", "total_millimes": TOTAL_MILLIMES }'`,
   webhookBody: `POST /gofast HTTP/1.1
 Content-Type: application/json
 webhook-id: 3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
@@ -46,9 +54,20 @@ webhook-signature: v1,BASE64_SIGNATURE
   "data": {
     "order_id": "8a1c5b2e-3d4f-4a6b-9c7d-1e2f3a4b5c6d",
     "tracking_number": "TEST-9QK2M4XA",
+    "reference": "CMD-1001",
     "status": "received",
     "previous_status": null,
     "test": true
+  }
+}`,
+  webhookPriceBody: `{
+  "type": "order.weight_price_changed",
+  "timestamp": "2027-01-15T14:00:00Z",
+  "data": {
+    "order_id": "8a1c5b2e-3d4f-4a6b-9c7d-1e2f3a4b5c6d",
+    "tracking_number": "FG-7K4M-2QXP",
+    "reference": "CMD-1001",
+    "test": false
   }
 }`,
   verifyNode: `const crypto = require("node:crypto");
@@ -102,8 +121,8 @@ http
       saved.set(id, JSON.parse(rawBody.toString("utf8"))); // Save first,
       response.writeHead(200).end(); // then answer.
       // Do long work later, from what you saved.
-      const { data } = saved.get(id);
-      console.log(data.tracking_number, data.status);
+      const { type, data } = saved.get(id);
+      console.log(type, data.tracking_number); // Read the order to know where it stands.
     });
   })
   .listen(3000);`,

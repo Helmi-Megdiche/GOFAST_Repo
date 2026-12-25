@@ -6189,6 +6189,7 @@ describe("GES-03 R302: the vehicles (screen A27)", () => {
 describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!;
   const PARTNER = [
+    "answerPartnerWeightPrice",
     "createPartnerOrder",
     "createPartnerWebhook",
     "deletePartnerWebhook",
@@ -6218,6 +6219,15 @@ describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
         .sort(),
     ).toEqual(PARTNER);
     for (const id of PARTNER) expect(Object.keys(op(id).op.responses as Json), id).toContain("429");
+  });
+
+  it("QA5 R208: the price after weighing is answered with a key too, as on the website, replayed by state", () => {
+    const [route, web] = [op("answerPartnerWeightPrice"), op("answerWeightPrice")];
+    expect([route.method, route.path]).toEqual(["POST", "/v1/partner/orders/{id}/weight-price"]);
+    expect(route.op["x-roles"]).toEqual(["merchant"]);
+    expect([route.op["x-replay"], route.op["x-cahier"]]).toEqual(["state", "addition"]);
+    expect(route.op.requestBody).toEqual(web.op.requestBody);
+    expect((route.op.responses as Json)["200"]).toEqual((web.op.responses as Json)["200"]);
   });
 
   it("a key is managed by a merchant session, and its creation is not replayed (a stored answer would keep it readable)", () => {
@@ -6254,11 +6264,18 @@ describe("XA4 PRO-07 EX13: webhooks", () => {
   });
 
   it("an event holds no name, phone or address", () => {
-    const data = (schemas.WebhookEvent?.properties as Json).data as Json;
-    expect(Object.keys(data.properties as Json).sort()).toEqual(
-      ["order_id", "previous_status", "status", "test", "tracking_number"].sort(),
-    );
-    expect(data.additionalProperties).toBe(false);
+    expect((schemas.WebhookEvent?.oneOf as Json[]).length).toBe(2);
+    for (const [name, fields] of [
+      ["WebhookStatusEvent", ["previous_status", "status"]],
+      // QA5: no status and no price, the shop reads the order.
+      ["WebhookWeightPriceEvent", []],
+    ] as const) {
+      const data = (schemas[name]?.properties as Json).data as Json;
+      expect(Object.keys(data.properties as Json).sort(), name).toEqual(
+        ["order_id", "reference", "test", "tracking_number", ...fields].sort(),
+      );
+      expect(data.additionalProperties, name).toBe(false);
+    }
   });
 });
 

@@ -9,7 +9,7 @@ import type { MerchantResult } from "./team";
  * PRO-07 (screen P08): the webhooks of a company, as the mock of /v1/me/webhooks. The signing secret
  * is returned once by `createWebhook` and never written anywhere. The mock sends nothing.
  */
-export type WebhookEventType = "order.status_changed";
+export type WebhookEventType = "order.status_changed" | "order.weight_price_changed";
 
 export type Webhook = {
   id: string;
@@ -97,7 +97,7 @@ export function createWebhook(
     accountId: session.accountId,
     mode: input.mode,
     url: input.url,
-    events: ["order.status_changed"],
+    events: ["order.status_changed", "order.weight_price_changed"],
     createdAt: new Date().toISOString(),
     lastDelivery: null,
   };

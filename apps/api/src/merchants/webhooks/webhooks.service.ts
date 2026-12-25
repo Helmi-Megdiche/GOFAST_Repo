@@ -9,6 +9,11 @@ import { newWebhookSecret, secretText } from "./signature.ts";
 export type WebhookOut = components["schemas"]["Webhook"];
 export type WebhookCreatedOut = components["schemas"]["WebhookCreated"];
 export type WebhookMode = WebhookOut["mode"];
+/** Every webhook gets every event; `order.weight_price_changed` is only ever written for a live one (0167). */
+export const WEBHOOK_EVENTS: WebhookOut["events"] = [
+  "order.status_changed",
+  "order.weight_price_changed",
+];
 export type NewWebhook = { id: string; mode: WebhookMode; url: string; sealed: Buffer };
 export type WebhooksPort = {
   /** `mode` null: both environments. */
@@ -56,7 +61,7 @@ export class WebhooksService {
         id,
         mode,
         url,
-        events: ["order.status_changed"],
+        events: [...WEBHOOK_EVENTS],
         created_at: at.toISOString(),
         last_delivery: null,
       },

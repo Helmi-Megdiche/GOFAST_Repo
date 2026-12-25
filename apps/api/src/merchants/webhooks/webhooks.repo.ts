@@ -5,7 +5,13 @@ import { ApiError } from "../../http/errors.ts";
 import type { Actor } from "../../http/session.ts";
 import { definerErrorOf } from "../../orders/orders.repo.ts";
 import { PROVISIONAL } from "../../provisional.ts";
-import type { NewWebhook, WebhookMode, WebhookOut, WebhooksPort } from "./webhooks.service.ts";
+import {
+  type NewWebhook,
+  WEBHOOK_EVENTS,
+  type WebhookMode,
+  type WebhookOut,
+  type WebhooksPort,
+} from "./webhooks.service.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -22,7 +28,7 @@ const webhook = (r: Raw): WebhookOut => ({
   id: r.id as string,
   mode: r.mode as WebhookMode,
   url: r.url as string,
-  events: ["order.status_changed"],
+  events: [...WEBHOOK_EVENTS],
   created_at: iso(r.created_at),
   last_delivery:
     r.last_at == null

@@ -541,6 +541,8 @@ paths:
     $ref: paths/partner-orders.yaml
   /v1/partner/orders/{id}:
     $ref: paths/partner-order.yaml
+  /v1/partner/orders/{id}/weight-price:
+    $ref: paths/partner-order-weight-price.yaml
   /v1/partner/webhooks:
     $ref: paths/partner-webhooks.yaml
   /v1/partner/webhooks/{id}:

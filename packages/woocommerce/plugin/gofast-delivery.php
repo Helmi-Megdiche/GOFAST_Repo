@@ -2,7 +2,7 @@
 /**
  * Plugin Name:          GOFAST for WooCommerce
  * Description:          Sends the orders of your shop to GOFAST and brings their delivery status back.
- * Version:              1.0.0
+ * Version:              1.1.0
  * Requires at least:    6.8
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
@@ -19,7 +19,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'GOFAST_PLUGIN_FILE', __FILE__ );
-define( 'GOFAST_PLUGIN_VERSION', '1.0.0' );
+define( 'GOFAST_PLUGIN_VERSION', '1.1.0' );
 if ( ! defined( 'GOFAST_SITE_URL' ) ) {
 	// Written when the file is downloaded from the GOFAST website (packages/woocommerce/src/zip.ts).
 	define( 'GOFAST_SITE_URL', '__GOFAST_SITE_URL__' );

@@ -99,6 +99,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
 | `apiDocs.base.text` | تبدأ كل العناوين هكذا. | Toutes les adresses commencent ainsi. | [ ] |
 | `apiDocs.base.title` | العنوان الأساسي | Adresse de base | [ ] |
+| `apiDocs.create.answer` | ويعطي أيضًا <code>reference</code> و<code>tracking_url</code> (صفحة التتبع العمومية، وقيمتها <code>null</code> لطلب تجريبي) و<code>weight_price</code>، أي السعر بعد الوزن (<code>null</code> ما دام لم يُطلب سعر جديد). | Elle donne aussi <code>reference</code>, <code>tracking_url</code> (la page publique de suivi ; <code>null</code> pour une commande de test) et <code>weight_price</code>, le prix après pesée (<code>null</code> tant qu'aucun nouveau prix n'est demandé). | [ ] |
 | `apiDocs.create.fees` | يعطي الرد أيضًا <code>surcharges</code>، أي الزيادات المشمولة في السعر مع سقفها، و<code>announced_fees</code>، أي الرسوم التي قد تضاف لاحقًا: محاولة توصيل جديدة، أو إرجاع، أو استلام تعذّر. أنشئ الطلب أولًا بمفتاح تجريبي لتراها قبل طلب حقيقي. | La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande. | [ ] |
 | `apiDocs.create.note` | استبدل تواريخ المثال بموعد قادم. | Les dates de l'exemple sont à remplacer par un créneau à venir. | [ ] |
 | `apiDocs.create.text` | يعطي الرد 201 رقم التتبع والسعر والطرود. المبالغ بالمليم (48500 = 48.500 دينار). الأوقات بالتوقيت العالمي UTC. | La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC. | [ ] |
@@ -133,6 +134,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.fields.pickupAddress` | عنوان الاستلام. | Adresse d'enlèvement. | [ ] |
 | `apiDocs.fields.recipientAddress` | عنوان التسليم. | Adresse de livraison. | [ ] |
 | `apiDocs.fields.recipientName` | اسم المرسل إليه. | Nom du destinataire. | [ ] |
+| `apiDocs.fields.reference` | رقم الطلب لديك، 100 حرف على الأكثر. يظهر في الردود وفي رسائل webhooks. لا تضع فيه أي بيانات شخصية. | Votre numéro de commande, 100 caractères au plus. Il revient dans les réponses et les messages des webhooks. N'y mettez aucune donnée personnelle. | [ ] |
 | `apiDocs.fields.required` | إلزامي | Obligatoire | [ ] |
 | `apiDocs.fields.service` | <code>express</code> أو <code>standard</code>. | <code>express</code> ou <code>standard</code>. | [ ] |
 | `apiDocs.fields.slot` | بداية ونهاية موعد الاستلام بتوقيت UTC. | Début et fin du créneau d'enlèvement, en UTC. | [ ] |
@@ -150,6 +152,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.modes.live` | ينشئ مفتاح <code>fg_live_</code> طلبات حقيقية. | Une clé <code>fg_live_</code> crée de vraies commandes. | [ ] |
 | `apiDocs.modes.test` | يفحص مفتاح <code>fg_test_</code> الطلبات ويسعّرها كالحقيقية. لا تُسلَّم ولا تُفوتر ولا تُرسل بشأنها رسائل قصيرة. تُمحى بعد 30 يومًا، ولا يُحتفظ إلا بآخر 200 طلب. | Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées. | [ ] |
 | `apiDocs.modes.title` | التجريبي والحقيقي | Test et réel | [ ] |
+| `apiDocs.read.reference` | للعثور على طلب برقمك، أضف <code>reference</code>: لا تحتفظ القائمة إلا بالطلبات التي تحمل هذا الرقم تمامًا. قد تحمل عدة طلبات الرقم نفسه. | Pour retrouver une commande par votre numéro, ajoutez <code>reference</code> : la liste ne garde que les commandes avec exactement ce numéro. Plusieurs commandes peuvent porter le même. | [ ] |
 | `apiDocs.read.text` | اقرأ طلبًا بواسطة <code>id</code>، أو القائمة بدءًا بالأحدث. القيمة الافتراضية لـ <code>limit</code> هي 20 وأقصاها 100. للصفحة التالية مرّر <code>next_cursor</code> في <code>cursor</code>، وتكون قيمته <code>null</code> في الصفحة الأخيرة. يعرض المفتاح الحقيقي كل طلبات المؤسسة الحقيقية، والمفتاح التجريبي الطلبات التجريبية. | Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test. | [ ] |
 | `apiDocs.read.title` | قراءة الطلبات | Lire les commandes | [ ] |
 | `apiDocs.samples.base` | العنوان الأساسي | Adresse de base | [ ] |
@@ -160,13 +163,15 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.samples.verifyPhp` | التحقق بلغة PHP | Vérification en PHP | [ ] |
 | `apiDocs.samples.webhookBody` | مثال على رسالة مستلمة | Exemple de message reçu | [ ] |
 | `apiDocs.samples.webhookManage` | أمثلة على إدارة webhooks | Exemples de gestion des webhooks | [ ] |
+| `apiDocs.samples.webhookPriceBody` | مثال على رسالة السعر | Exemple de message sur le prix | [ ] |
+| `apiDocs.samples.weightPrice` | مثال على الرد على السعر الجديد | Exemple de réponse au nouveau prix | [ ] |
 | `apiDocs.title` | توثيق API | Documentation de l'API | [ ] |
 | `apiDocs.webhooks.address` | العنوان عمومي وله اسم نطاق، ويبدأ بـ <code>https://</code> ولا يحتوي على رقم منفذ. لا يتم اتباع أي إعادة توجيه. 5 webhooks كحد أقصى لكل مؤسسة، الحقيقية والتجريبية معًا. | L'adresse est publique, avec un nom de domaine, en <code>https://</code> et sans numéro de port. Aucune redirection n'est suivie. 5 webhooks au maximum par entreprise, réels et de test ensemble. | [ ] |
 | `apiDocs.webhooks.answer` | أجب برمز 2xx خلال 7 ثوانٍ. احفظ الرسالة أولًا، ثم أجب، وأنجز الأعمال الطويلة بعد ذلك. | Répondez avec un statut 2xx en moins de 7 secondes. Enregistrez d'abord le message, répondez, puis faites les travaux longs. | [ ] |
 | `apiDocs.webhooks.answerTitle` | الرد | Répondre | [ ] |
 | `apiDocs.webhooks.body` | يرسل GOFAST طلب POST بهذا المحتوى. لا يحتوي على اسم ولا هاتف ولا عنوان: اقرأ الطلب عبر <code>order_id</code> لمعرفة المزيد. قيمة <code>previous_status</code> هي <code>null</code> لطلب جديد. | GOFAST envoie une requête POST avec ce contenu. Il ne contient ni nom, ni téléphone, ni adresse : lisez la commande par son <code>order_id</code> pour en savoir plus. <code>previous_status</code> est <code>null</code> pour une nouvelle commande. | [ ] |
 | `apiDocs.webhooks.headers` | ترافق كل إرسال ثلاث ترويسات: <code>webhook-id</code> (نفسه في كل محاولة لنفس الرسالة) و<code>webhook-timestamp</code> (وقت هذه المحاولة بالثواني) و<code>webhook-signature</code>. | Trois en-têtes accompagnent chaque envoi : <code>webhook-id</code> (le même à chaque essai d'un message), <code>webhook-timestamp</code> (l'heure de cet essai, en secondes) et <code>webhook-signature</code>. | [ ] |
-| `apiDocs.webhooks.intro` | الـ webhook هو عنوان على خادمك يتصل به GOFAST كلما تغيّرت حالة طلب، وعند إنشائه أيضًا. لا تحتاج إلى السؤال عن طلباتك واحدًا واحدًا. | Un webhook est une adresse de votre serveur que GOFAST appelle à chaque changement de statut d'une commande, à sa création aussi. Vous n'avez pas à demander les commandes une par une. | [ ] |
+| `apiDocs.webhooks.intro` | الـ webhook هو عنوان على خادمك يتصل به GOFAST كلما تغيّرت حالة طلب، وعند إنشائه أيضًا، وعندما يتغير سعره بعد الوزن. لا تحتاج إلى السؤال عن طلباتك واحدًا واحدًا. | Un webhook est une adresse de votre serveur que GOFAST appelle à chaque changement de statut d'une commande, à sa création aussi, et quand son prix change après la pesée. Vous n'avez pas à demander les commandes une par une. | [ ] |
 | `apiDocs.webhooks.manage` | يديرها أحد المسؤولين في فضائك، أو بأحد مفاتيحه: <code>GET</code> و<code>POST /v1/partner/webhooks</code>، و<code>DELETE /v1/partner/webhooks/'{id}'</code>. يأخذ الـ webhook وضع المفتاح، ولا يرى المفتاح إلا webhooks وضعه. لا يُعطى السرّ إلا عند الإنشاء. | Un administrateur les gère dans votre espace, ou avec une de ses clés : <code>GET</code> et <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. Le webhook prend le mode de la clé, et une clé ne voit que les webhooks de son mode. Le secret n'est donné qu'à la création. | [ ] |
 | `apiDocs.webhooks.manageTitle` | إدارة webhooks بمفتاح | Gérer les webhooks avec une clé | [ ] |
 | `apiDocs.webhooks.noAnswer` | قد تعني «لا يوجد رد» في القائمة: عدم الرد خلال 7 ثوانٍ، أو اسمًا غير موجود، أو شهادة غير صالحة، أو عنوانًا يؤدي إلى شبكة خاصة. | « Pas de réponse » dans la liste peut vouloir dire : aucune réponse en 7 secondes, un nom introuvable, un certificat non valide, ou une adresse qui mène à un réseau privé. | [ ] |
@@ -182,6 +187,11 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.webhooks.try` | للتجربة: أضف webhook تجريبيًا، ثم أنشئ طلبًا بمفتاح تجريبي. تصل رسالة واحدة إلى هذا الـ webhook. | Pour essayer : ajoutez un webhook de test, puis créez une commande avec une clé de test. Un message arrive à ce webhook. | [ ] |
 | `apiDocs.webhooks.verify` | التوقيع هو <code>v1,</code> يليه HMAC-SHA256 بصيغة base64 للنص <code>id.timestamp.body</code>. مفتاح الحساب هو البايتات المكتوبة بصيغة base64 بعد <code>whsec_</code> في سرّك. | La signature est <code>v1,</code> suivi du HMAC-SHA256, en base64, du texte <code>id.timestamp.body</code>. La clé du calcul est la suite d'octets écrite en base64 après <code>whsec_</code> dans votre secret. | [ ] |
 | `apiDocs.webhooks.verifyTitle` | التأكد من أن الرسالة من GOFAST | Vérifier que le message vient de GOFAST | [ ] |
+| `apiDocs.webhooks.weighed` | تُرسل رسالة <code>order.weight_price_changed</code> إلى webhooks الحقيقية فقط، عندما يُطلب سعر بعد الوزن أو يُطلب من جديد أو يُقبل أو يُرفض أو يُسحب أو يُخفَّض. لا تعطي حالة ولا سعرًا: اقرأ الطلب فهو المرجع. قد تتتابع رسالتان لتغيير واحد. | Le message <code>order.weight_price_changed</code> part vers les webhooks réels seulement, quand un prix après pesée est demandé, redemandé, accepté, refusé, retiré ou baissé. Il ne donne ni statut ni prix : lisez la commande, elle fait foi. Deux messages peuvent se suivre pour un même changement. | [ ] |
+| `apiDocs.weighed.answer` | ما دام السؤال مفتوحًا، ينتظر التسليم. أجب بـ <code>accept</code> أو <code>refuse</code> مع قيمة <code>total_millimes</code> التي قرأتها. بعد الرفض لا يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى GOFAST وتتصل بك؛ ويمكنك القبول ما دام السؤال مفتوحًا. | Tant que la question est ouverte, la livraison attend. Répondez <code>accept</code> ou <code>refuse</code> avec le <code>total_millimes</code> que vous avez lu. Après un refus, rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous contacte ; vous pouvez encore accepter tant que la question est ouverte. | [ ] |
+| `apiDocs.weighed.refusals` | حالات الرفض الممكنة: 422 <code>quoteChanged</code>، تغيّر المجموع، أعد قراءة الطلب؛ 409 <code>notWaiting</code>، لا يوجد سعر ينتظر ردًا (وكذلك مع طلب تجريبي)؛ 409 <code>deliveryRunning</code>، السائق في الطريق بالطلب، اقبل بعد انتهاء هذا التسليم. | Refus possibles : 422 <code>quoteChanged</code>, le total a changé, relisez la commande ; 409 <code>notWaiting</code>, aucun prix n'attend de réponse (aussi avec une commande de test) ; 409 <code>deliveryRunning</code>, un livreur est en route avec la commande, acceptez après son passage. | [ ] |
+| `apiDocs.weighed.text` | إذا كان وزن طرد أكبر من المصرَّح به، فقد تطلب GOFAST سعرًا جديدًا. يعطيه الطلب في <code>weight_price</code>: <code>status</code> (<code>pending</code> أو <code>refused</code> أو <code>accepted</code>) و<code>previous_total_millimes</code> و<code>total_millimes</code>. | Si un colis pèse plus que déclaré, GOFAST peut demander un nouveau prix. La commande le donne dans <code>weight_price</code> : <code>status</code> (<code>pending</code>, <code>refused</code> ou <code>accepted</code>), <code>previous_total_millimes</code> et <code>total_millimes</code>. | [ ] |
+| `apiDocs.weighed.title` | السعر بعد الوزن | Le prix après la pesée | [ ] |
 | `apiEmail.contactReceipt.subject` | GOFAST: تم تسجيل طلبك {reference} | GOFAST : votre demande {reference} est enregistrée | [ ] |
 | `apiEmail.contactReceipt.text` | تم تسجيل طلبك.  المرجع: {reference}  احتفظ بهذا المرجع لأي استفسار عن طلبك.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre demande est enregistrée.  Référence : {reference}  Gardez cette référence pour toute question sur votre demande.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
@@ -7821,6 +7831,7 @@ native-speaker review before release (CLAUDE.md).
 | `webhooks.error.retry` | أعد المحاولة | Réessayer | [ ] |
 | `webhooks.error.title` | تعذّر تحميل webhooks. | Impossible de charger vos webhooks. | [ ] |
 | `webhooks.events.statusChanged` | تغيّر حالة طلب | Changement de statut d'une commande | [ ] |
+| `webhooks.events.weightPriceChanged` | تغيّر السعر بعد الوزن | Changement de prix après la pesée | [ ] |
 | `webhooks.form.cancel` | إلغاء | Annuler | [ ] |
 | `webhooks.form.errors.alreadyExists` | هذا العنوان موجود في القائمة لهذا الوضع. | Cette adresse est déjà dans la liste pour ce mode. | [ ] |
 | `webhooks.form.errors.https` | يجب أن يبدأ العنوان بـ https://. | L'adresse doit commencer par https://. | [ ] |
@@ -7852,7 +7863,7 @@ native-speaker review before release (CLAUDE.md).
 | `webhooks.secret.leave` | مغادرة هذه الصفحة؟ لن يُعرض السرّ مرة أخرى. | Quitter cette page ? Le secret ne sera plus jamais affiché. | [ ] |
 | `webhooks.secret.title` | سرّ الـ webhook الجديد | Le secret de votre nouveau webhook | [ ] |
 | `webhooks.secret.warning` | انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. يستعمله برنامجك للتأكد من أن الرسالة من GOFAST. احتفظ به على خادمك فقط. | Copiez-le avant de quitter cette page : il ne sera plus jamais affiché. Votre logiciel s'en sert pour vérifier que le message vient de GOFAST. Gardez-le sur votre serveur seulement. | [ ] |
-| `webhooks.text` | يتم إعلام برنامجك كلما تغيّرت حالة طلب. التوثيق يشرح الطريقة. | Votre logiciel est prévenu à chaque changement de statut d'une commande. La documentation explique comment. | [ ] |
+| `webhooks.text` | يتم إعلام برنامجك كلما تغيّرت حالة طلب، وعندما يتغير السعر بعد الوزن. التوثيق يشرح الطريقة. | Votre logiciel est prévenu à chaque changement de statut d'une commande, et quand le prix change après la pesée. La documentation explique comment. | [ ] |
 | `wooConnect.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
 | `wooConnect.card.action` | ربط | Connecter | [ ] |
 | `wooConnect.card.text` | إضافة تثبّتها، ثم مفتاح تلصقه. | Une extension à installer, puis une clé à coller. | [ ] |
@@ -7877,8 +7888,16 @@ native-speaker review before release (CLAUDE.md).
 | `wooConnect.steps.settings.title` | اضبط الإضافة | Réglez l'extension | [ ] |
 | `wooConnect.stepsTitle` | التثبيت | Installation | [ ] |
 | `wooConnect.title` | ربط WooCommerce | Connecter WooCommerce | [ ] |
+| `woocommercePlugin.acceptPrice` | قبول سعر GOFAST الجديد | Accepter le nouveau prix GOFAST | [ ] |
 | `woocommercePlugin.account` | على الحساب (عقد مصادق عليه) | Sur compte (contrat validé) | [ ] |
 | `woocommercePlugin.anotherKey` | مفتاح آخر | Une autre clé | [ ] |
+| `woocommercePlugin.answerChanged` | تغيّر السعر منذ فتحت الطلب. لم يُؤخذ بردك: تحقّق من السعر الجديد ثم اختر من جديد. | Le prix a changé depuis que vous avez ouvert la commande. Votre réponse n'a pas été prise : vérifiez le nouveau prix, puis choisissez de nouveau. | [ ] |
+| `woocommercePlugin.answerFailed` | تعذّر إرسال ردك إلى GOFAST. أعد المحاولة بعد بضع دقائق. | Votre réponse n'a pas pu être envoyée à GOFAST. Réessayez dans quelques minutes. | [ ] |
+| `woocommercePlugin.answerNone` | لم ترد GOFAST. تحقّق من السعر في الطلب قبل أن ترد من جديد. | GOFAST n'a pas répondu. Vérifiez le prix sur la commande avant de répondre de nouveau. | [ ] |
+| `woocommercePlugin.answerNotWaiting` | لم تعد GOFAST تنتظر ردًا على هذا السعر. | GOFAST n'attend plus de réponse sur ce prix. | [ ] |
+| `woocommercePlugin.answerRunning` | السائق في الطريق بهذا الطلب. اقبل السعر الجديد بعد انتهاء هذا التسليم. | Un livreur est en route avec cette commande. Acceptez le nouveau prix à la fin de son passage. | [ ] |
+| `woocommercePlugin.answerTooMany` | تلقّت GOFAST طلبات كثيرة جدًا. لم يُؤخذ بردك: أعد المحاولة بعد بضع دقائق. | GOFAST a reçu trop de demandes. Votre réponse n'a pas été prise : réessayez dans quelques minutes. | [ ] |
+| `woocommercePlugin.answerUnseen` | لم يُرسل ردك: لم يكن السعر الجديد في الصفحة. افتح الطلب من جديد. | Votre réponse n'a pas été envoyée : le nouveau prix n'était pas sur la page. Ouvrez de nouveau la commande. | [ ] |
 | `woocommercePlugin.area` | معتمدية التسليم | Délégation de livraison | [ ] |
 | `woocommercePlugin.auto` | إرسال كل طلب آليا عندما يصبح «قيد التنفيذ» | Envoyer chaque commande toute seule quand elle passe « En cours » | [ ] |
 | `woocommercePlugin.badHours` | لم يُحفظ: اختر يوما واحدا على الأقل، ووقت نهاية بعد وقت البداية. | Non enregistré : choisissez au moins un jour, et une heure de fin après l'heure de début. | [ ] |
@@ -7900,6 +7919,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.document` | وثيقة | Document | [ ] |
 | `woocommercePlugin.express` | سريع | Express | [ ] |
 | `woocommercePlugin.gofastKey` | مفتاح GOFAST | Clé GOFAST | [ ] |
+| `woocommercePlugin.howToAnswer` | التسليم في انتظار ردك. اختره من إجراءات الطلب. | La livraison attend votre réponse. Choisissez-la dans les actions de la commande. | [ ] |
 | `woocommercePlugin.howToConnect` | أنشئ مفتاحا في فضائك لدى GOFAST (واجهة API و webhooks) ثم ألصقه هنا. ابدأ بمفتاح تجربة. | Créez une clé dans votre espace GOFAST (API et webhooks), puis collez-la ici. Commencez par une clé de test. | [ ] |
 | `woocommercePlugin.howToSend` | لإرساله، اختر «إرسال إلى GOFAST» من إجراءات الطلب. | Pour l'envoyer, choisissez « Envoyer à GOFAST » dans les actions de la commande. | [ ] |
 | `woocommercePlugin.keyLabel` | المفتاح: | Clé : | [ ] |
@@ -7912,6 +7932,9 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.needAddress` | لم يُحفظ: عنوان الاستلام ومعتمديته ضروريان. | Non enregistré : il faut l'adresse d'enlèvement et sa délégation. | [ ] |
 | `woocommercePlugin.needAdmin` | يجب أن يُنشئ المفتاح أحد مسؤولي شركتك لدى GOFAST. | La clé doit être créée par un administrateur de votre entreprise chez GOFAST. | [ ] |
 | `woocommercePlugin.needHttps` | يجب أن يبدأ عنوان متجرك بـ https:// حتى ترسل GOFAST الحالات. | L'adresse de votre boutique doit commencer par https:// pour que GOFAST envoie les statuts. | [ ] |
+| `woocommercePlugin.newPrice` | السعر الجديد بعد الوزن | Nouveau prix après pesée | [ ] |
+| `woocommercePlugin.newPriceRefused` | تم رفض السعر الجديد | Nouveau prix refusé | [ ] |
+| `woocommercePlugin.newPriceTitle` | سعر جديد في انتظار موافقتك | Nouveau prix à accepter | [ ] |
 | `woocommercePlugin.noAnswer` | لا تُجيب GOFAST. أعد المحاولة بعد بضع دقائق. | GOFAST ne répond pas. Réessayez dans quelques minutes. | [ ] |
 | `woocommercePlugin.notAllowed` | لا يحق لك القيام بهذا. | Vous n'avez pas le droit de faire cela. | [ ] |
 | `woocommercePlugin.notReadyNotice` | لا يُرسل أي طلب بعد: أدخل عنوان الاستلام أسفله. | Aucune commande n'est encore envoyée : remplissez l'adresse d'enlèvement ci-dessous. | [ ] |
@@ -7927,6 +7950,10 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.pickupFrom` | الاستلام ابتداء من | Enlèvement à partir de | [ ] |
 | `woocommercePlugin.pickupUntil` | الاستلام إلى غاية | Enlèvement jusqu'à | [ ] |
 | `woocommercePlugin.price` | سعر التوصيل | Prix de la livraison | [ ] |
+| `woocommercePlugin.priceAcceptedNote` | تم قبول سعر GOFAST الجديد: {new}. | Le nouveau prix GOFAST est accepté : {new}. | [ ] |
+| `woocommercePlugin.priceFinalNote` | سعر التوصيل بعد الوزن: {new}. لا يُنتظر أي رد. | Prix de la livraison après pesée : {new}. Aucune réponse n'est attendue. | [ ] |
+| `woocommercePlugin.priceRefusedNote` | تم رفض السعر الجديد. لن يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى GOFAST وستتصل بك. | Le nouveau prix est refusé. Rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous contactera. | [ ] |
+| `woocommercePlugin.priceWaitsNote` | وزنت GOFAST الطرد: يتغير سعر التوصيل من {old} إلى {new}. التسليم في انتظار ردك. | GOFAST a pesé le colis : le prix de la livraison passe de {old} à {new}. La livraison attend votre réponse. | [ ] |
 | `woocommercePlugin.reason.address` | اسم المستلم أو عنوانه أو مدينته ناقص. | Il manque le nom, l'adresse ou la ville du destinataire. | [ ] |
 | `woocommercePlugin.reason.cityUnknown` | لا تعرف GOFAST هذه المدينة أو لا توصّل إليها. اختر المعتمدية أسفله ثم أعد إرسال الطلب. | GOFAST ne connaît pas cette ville ou n'y livre pas. Choisissez la délégation ci-dessous, puis renvoyez la commande. | [ ] |
 | `woocommercePlugin.reason.codCurrency` | يجب أن يكون المبلغ المطلوب تحصيله بالدينار التونسي. | Le montant à encaisser doit être en dinars tunisiens. | [ ] |
@@ -7953,6 +7980,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.reason.unknown` | لم تُجب GOFAST بوضوح: قد يكون التوصيل موجودا بالفعل. اطّلع على فضائك لدى GOFAST قبل إعادة الإرسال. | GOFAST n'a pas répondu clairement : la livraison existe peut-être déjà. Regardez dans votre espace GOFAST avant de la renvoyer. | [ ] |
 | `woocommercePlugin.refresh` | قراءة الحالة لدى GOFAST | Lire le statut GOFAST | [ ] |
 | `woocommercePlugin.refreshFailed` | تعذّرت قراءة الحالة لدى GOFAST. أعد المحاولة بعد بضع دقائق. | Le statut GOFAST n'a pas pu être lu. Réessayez dans quelques minutes. | [ ] |
+| `woocommercePlugin.refusePrice` | رفض سعر GOFAST الجديد | Refuser le nouveau prix GOFAST | [ ] |
 | `woocommercePlugin.save` | حفظ | Enregistrer | [ ] |
 | `woocommercePlugin.saved` | حُفظت الإعدادات. | Réglages enregistrés. | [ ] |
 | `woocommercePlugin.send` | إرسال إلى GOFAST | Envoyer à GOFAST | [ ] |

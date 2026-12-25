@@ -58,6 +58,11 @@ PartnerOrderCreate:
   required: [service, parcel_type, parcels, content, payment_mode, pickup, recipient]
   additionalProperties: false
   properties:
+    reference:
+      $ref: "#/ShopReference"
+      description: >-
+        Optional (QA5 addition, PRO-07). The shop's own order number, stored and given back as sent. Not unique: an order canceled at GOFAST is sent
+        again with the same reference. It must hold no personal data (no name, phone or address): the webhooks carry it.
     service:
       type: string
       enum: [express, standard]
@@ -125,6 +130,11 @@ PartnerOrderCreate:
     accepted_travel_fee_millimes:
       description: Optional (RV-05, R505). The `travel_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`.
       $ref: "common.yaml#/Money"
+ShopReference:
+  type: string
+  minLength: 1
+  maxLength: 100
+  pattern: '\S'
 PartnerParcel:
   type: object
   required: [index, barcode, weight_g, status, cod_millimes]
@@ -154,6 +164,9 @@ PartnerOrder:
       created_at,
       eta_at,
       parcels,
+      reference,
+      tracking_url,
+      weight_price,
     ]
   additionalProperties: false
   properties:
@@ -185,6 +198,19 @@ PartnerOrder:
     parcels:
       type: array
       items: { $ref: "#/PartnerParcel" }
+    reference:
+      description: QA5 addition (PRO-07). The shop's own order number, as sent. Null when none was sent, and for an order made on the website.
+      oneOf: [{ $ref: "#/ShopReference" }, { type: "null" }]
+    tracking_url:
+      description: >-
+        QA5 addition (PRO-07). The public tracking page of the tracking number, never the recipient's personal link. Null for a test order, which the
+        public tracking does not know, and when the server has no public address.
+      type: [string, "null"]
+    weight_price:
+      description: >-
+        QA5 addition (R208). As `Order.weight_price`: the price after weighing that waits or was accepted, answered with `answerPartnerWeightPrice`.
+        Null for a test order, which is never weighed.
+      oneOf: [{ $ref: "order.yaml#/WeightPrice" }, { type: "null" }]
 PartnerOrderList:
   type: object
   required: [items, next_cursor]

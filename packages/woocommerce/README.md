@@ -8,6 +8,10 @@ How it works:
 - An order that becomes "Processing" is put in WooCommerce's background queue and sent to `POST /v1/partner/orders`. The body and its
   Idempotency-Key are saved on the order before the call and sent again unchanged until there is a clear answer, for 20 hours at most (GOFAST
   keeps a key 24 hours). After that, or with another API key, a person checks before it is sent anew.
+- The order number WooCommerce shows goes with it as `reference`. The `tracking_url` GOFAST gives (the public tracking page, none for a test
+  order) is linked from the order and the list.
+- A price asked after weighing (R208) is read at GOFAST when `order.weight_price_changed` arrives. The merchant answers from the order actions,
+  with the total they saw; the WooCommerce status does not move.
 - What changed on the order while it was on its way (amount, address, canceled) is written in a note: GOFAST has no route to change an order. An
   order canceled at GOFAST can be sent again.
 - Every hour, an order left waiting with no try planned goes back in the queue. After 20 hours the merchant is told instead.

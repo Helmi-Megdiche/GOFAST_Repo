@@ -20,7 +20,7 @@ const webhook = {
   id: ID,
   mode: "test",
   url: "https://boutique.example/gofast",
-  events: ["order.status_changed"],
+  events: ["order.status_changed", "order.weight_price_changed"],
   created_at: "2026-12-01T10:00:00Z",
   last_delivery: { at: "2026-12-02T10:00:00Z", ok: false, status: null },
 };
@@ -28,7 +28,7 @@ const mapped = {
   id: ID,
   mode: "test",
   url: "https://boutique.example/gofast",
-  events: ["order.status_changed"],
+  events: ["order.status_changed", "order.weight_price_changed"],
   createdAt: "2026-12-01T10:00:00Z",
   lastDelivery: { at: "2026-12-02T10:00:00Z", ok: false, status: null },
 };
