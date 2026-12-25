@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import addFormatsModule from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { createApp } from "../app.ts";
@@ -517,14 +518,20 @@ describe("GES-10 supplier purchases", () => {
     for (const [body, expected] of [
       [{ bought_on: day(1) }, rule("bought_on", "futureDate")],
       [{ supplier: "Garage Test" }, rule("reference", "referenceTaken")],
-      [{ amount_millimes: 5, expense_ids: [removed.id] }, rule("expense_ids", "expenseNotFound")],
-      [{ amount_millimes: 5, expense_ids: [taken.id] }, rule("expense_ids", "expenseTaken")],
+      [
+        { amount_millimes: 5, add_expense_ids: [removed.id] },
+        rule("add_expense_ids", "expenseNotFound"),
+      ],
+      [
+        { amount_millimes: 5, add_expense_ids: [taken.id] },
+        rule("add_expense_ids", "expenseTaken"),
+      ],
     ] as const)
       await refused(() => patch(other.id, body), expected);
     // its own number and expense are not taken
-    expect((await patch(held.id, { reference: "F-12A", expense_ids: [taken.id] })).statusCode).toBe(
-      200,
-    );
+    expect(
+      (await patch(held.id, { reference: "F-12A", add_expense_ids: [taken.id] })).statusCode,
+    ).toBe(200);
     // the number of a removed purchase is free
     expect((await del(held.id)).statusCode).toBe(204);
     expect((await post({ reference: "f-12a" })).statusCode).toBe(201);
@@ -565,16 +572,64 @@ describe("GES-10 supplier purchases", () => {
     expect(await count("gestion.supplier_purchases")).toBe(2);
   });
 
+  it("GES-10: a change or a removal crossing another waits for it and starts from what it left", async () => {
+    const p = await purchase();
+    const id = (n: number) =>
+      q("update gestion.supplier_purchases set amount_millimes = $2 where id = $1", [p.id, n]);
+    const changed = await crossing(
+      () => id(777),
+      () => patch(p.id, { amount_millimes: 888 }),
+    );
+    expect(changed.statusCode).toBe(200);
+    expect((await audits(p.id)).at(-1)!.details.before).toEqual({ amount_millimes: 777 });
+
+    const lines = (await audits(p.id)).length;
+    const gone = () =>
+      q("update gestion.supplier_purchases set removed_at = now(), removed_by = $2 where id = $1", [
+        p.id,
+        people.accountant.id,
+      ]);
+    expect((await crossing(gone, () => patch(p.id, { amount_millimes: 5 }))).statusCode).toBe(404);
+    await q("update gestion.supplier_purchases set removed_at = null, removed_by = null");
+    expect((await crossing(gone, () => del(p.id))).statusCode).toBe(204);
+    expect((await audits(p.id)).length).toBe(lines);
+  });
+
+  it("GES-10 DR02 RV-19: the database refuses the other roles too, with no guard in front", async () => {
+    const p = await purchase();
+    const before = await stored();
+    const reads = [
+      sql`select core.supplier_purchase(${p.id}::uuid)`,
+      sql`select core.supplier_purchase_list(null, null, null, null, null, 10)`,
+    ];
+    const writes = [
+      sql`select core.save_supplier_purchase(${p.id}::uuid, '{"amount_millimes": 1}'::jsonb, now())`,
+      sql`select core.remove_supplier_purchase(${p.id}::uuid, now())`,
+    ];
+    const readers: Role[] = ["management", "operations", "admin"];
+    for (const role of ROLES.filter((r) => r !== "accountant"))
+      for (const statement of readers.includes(role) ? writes : [...reads, ...writes]) {
+        const { id } = people[role];
+        // the role claimed is not the one stored
+        const actor = { userId: id, accountId: id, role: "accountant" as const };
+        await expect(
+          db.withActor(actor, (tx) => tx.execute(statement)),
+          role,
+        ).rejects.toMatchObject({ cause: { code: "42501" } });
+      }
+    expect(await stored()).toBe(before);
+  });
+
   it("GES-10: an expense is freed by unlinking and by removing the purchase; a removed expense leaves the sum", async () => {
     const [a, b] = [await expense(), await expense({ amount_millimes: 500_000 })];
     // above the amount is accepted
     const p = await purchase({ expense_ids: [a.id, b.id] });
     expect([p.amount_millimes, p.expenses_total_millimes]).toEqual([100_000, 530_000]);
-    expect((await patched(p.id, { expense_ids: [] })).expenses).toEqual([]);
+    expect((await patched(p.id, { remove_expense_ids: [a.id, b.id] })).expenses).toEqual([]);
     const second = await purchase({ expense_ids: [a.id] });
     expect((await del(second.id)).statusCode).toBe(204);
     expect((await getExpense(a.id)).purchase).toBeNull();
-    expect((await patched(p.id, { expense_ids: [a.id, b.id] })).expenses_total_millimes).toBe(
+    expect((await patched(p.id, { add_expense_ids: [a.id, b.id] })).expenses_total_millimes).toBe(
       530_000,
     );
 
@@ -583,12 +638,18 @@ describe("GES-10 supplier purchases", () => {
     );
     const now = await get(p.id);
     expect([idsOf(now), now.expenses_total_millimes]).toEqual([[a.id], 30_000]);
-    // the live ones sent again are no change; a new list drops the link to the removed one
+    // one it covers added again, one it does not removed again: no change
     const before = await stored();
-    expect((await patch(p.id, { expense_ids: [a.id] })).statusCode).toBe(200);
+    const again = { add_expense_ids: [a.id], remove_expense_ids: [randomUUID(), b.id] };
+    expect((await patch(p.id, again)).statusCode).toBe(200);
     expect(await stored()).toBe(before);
-    await patched(p.id, { expense_ids: [] });
-    expect(await count("gestion.supplier_purchase_expenses")).toBe(0);
+    // only the ones named move; one named twice stays
+    const c = await expense();
+    expect(idsOf(await patched(p.id, { add_expense_ids: [c.id] })).sort()).toEqual(
+      [a.id, c.id].sort(),
+    );
+    const both = { add_expense_ids: [a.id], remove_expense_ids: [a.id, c.id] };
+    expect(idsOf(await patched(p.id, both))).toEqual([a.id]);
   });
 
   it("GES-10: an expense names its purchase, and purchase=missing keeps those none covers", async () => {
@@ -625,8 +686,8 @@ describe("GES-10 supplier purchases", () => {
     );
     for (const body of [
       { amount_millimes: 2 },
-      { expense_ids: [] },
-      { expense_ids: [a.id, b.id] },
+      { remove_expense_ids: [a.id] },
+      { add_expense_ids: [b.id] },
       { supplier: "x" },
       { bought_on: "2030-03-01" },
       { bought_on: day(-60) },
@@ -638,13 +699,12 @@ describe("GES-10 supplier purchases", () => {
       amount_millimes: 100_000,
       bought_on: february,
       reference: "OLD",
-      expense_ids: [a.id],
+      add_expense_ids: [a.id],
     });
     expect([same.editable, (await get(recent.id)).editable]).toEqual([false, true]);
     // an expense of a closed month can be covered: it is not changed itself
-    expect(idsOf(await patched(recent.id, { expense_ids: [] }))).toEqual([]);
     const free = await insertExpense(february);
-    expect(idsOf(await patched(recent.id, { expense_ids: [free] }))).toEqual([free]);
+    expect(idsOf(await patched(recent.id, { add_expense_ids: [free] }))).toEqual([free]);
     expect((await del(recent.id)).statusCode).toBe(204);
   });
 

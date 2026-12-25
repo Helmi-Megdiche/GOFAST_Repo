@@ -497,7 +497,10 @@ function PurchaseLine({
     ),
   });
   return link ? (
-    <Link href="/achats" className={`${LINK} text-2xs break-words`}>
+    <Link
+      href={`/achats?${new URLSearchParams({ q: purchase.reference ?? purchase.supplier })}`}
+      className={`${LINK} text-2xs break-words`}
+    >
       {text}
     </Link>
   ) : (

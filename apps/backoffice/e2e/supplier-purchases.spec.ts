@@ -116,7 +116,10 @@ test("GES-10 the accountant corrects a purchase, then removes it after confirmat
     method: "PATCH",
     path: `/v1/supplier-purchases/${P_GARAGE}`,
   });
-  expect(state.writes.at(-1)!.body).toEqual({ amount_millimes: 500_000, expense_ids: [E_FUEL] });
+  expect(state.writes.at(-1)!.body).toEqual({
+    amount_millimes: 500_000,
+    add_expense_ids: [E_FUEL],
+  });
 
   // The covered one stays offered, ticked; unticked it is let go.
   await row(page, "Papeterie")
@@ -127,7 +130,7 @@ test("GES-10 the accountant corrects a purchase, then removes it after confirmat
   await box(page, "60,000").uncheck();
   await inDialog(page, "Enregistrer").click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.writes.at(-1)!.body).toEqual({ expense_ids: [] });
+  expect(state.writes.at(-1)!.body).toEqual({ remove_expense_ids: [E_FUEL] });
 
   await row(page, "Papeterie")
     .getByRole("button", { name: /^Retirer/ })
@@ -232,14 +235,66 @@ test("GES-10 more expenses are loaded page by page, and the ticked ones stay tic
   await expect(box(page, "320,000")).toBeChecked();
   await expect(inDialog(page, "Afficher plus de dépenses")).toHaveCount(0);
   await box(page, "60,000").check();
-  // After a refusal the pages are read until the ticked one of the second page is found again.
+  // After a refusal only the first page is read again, and the ticked one that is not on it.
+  const reads = state.reads.length;
   state.answers.push(
     errorReply(422, "RULE_REFUSED", [{ name: "expense_ids", reason: "expenseTaken" }]),
   );
   await inDialog(page, "Ajouter").click();
   await expect(group(page)).toHaveAccessibleDescription(/actualisée/);
+  await expect(inDialog(page, "Afficher plus de dépenses")).toBeEnabled();
+  expect(state.reads.slice(reads).map((r) => r.path)).toEqual([
+    "/v1/fleet-expenses",
+    `/v1/fleet-expenses/${E_FUEL}`,
+  ]);
   await expect(boxes(page)).toHaveCount(3);
   await expect(box(page, "60,000")).toBeChecked();
+});
+
+test("GES-10 the expenses cannot be read after a refusal: trying again unticks the one gone", async ({
+  page,
+}) => {
+  const { state } = await open(page, "accountant");
+  await fill(page);
+  await box(page, "320,000").check();
+  await box(page, "85,500").check();
+  state.expenses = state.expenses.filter((e) => e.id !== E_TYRES);
+  state.expensesDown = true;
+  state.answers.push(
+    errorReply(422, "RULE_REFUSED", [{ name: "expense_ids", reason: "expenseTaken" }]),
+  );
+  await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toContainText("Impossible de charger les dépenses.");
+  state.expensesDown = false;
+  await inDialog(page, "Réessayer").click();
+  await expect(boxes(page)).toHaveCount(2);
+  await expect(page.getByTestId("ticked")).toContainText("85,500 TND");
+});
+
+test("GES-10 an expense a colleague covers meanwhile with the same purchase is kept", async ({
+  page,
+}) => {
+  const { state } = await open(page, "accountant");
+  await expect(rows(page)).toHaveCount(2);
+  const mine = state.purchases.find((p) => p.id === P_GARAGE)!;
+  const fuel = state.expenses.find((e) => e.id === E_FUEL)!;
+  fuel.purchase = { id: mine.id, supplier: mine.supplier, reference: mine.reference };
+  const { id, category, amount_millimes, spent_on, vehicle, supplier } = fuel;
+  mine.expenses = [{ id, category, amount_millimes, spent_on, vehicle, supplier }];
+  await row(page, "Papeterie")
+    .getByRole("button", { name: /^Modifier/ })
+    .click();
+  await box(page, "85,500").check();
+  state.answers.push(
+    errorReply(422, "RULE_REFUSED", [{ name: "add_expense_ids", reason: "expenseNotFound" }]),
+  );
+  await inDialog(page, "Enregistrer").click();
+  await expect(group(page)).toHaveAccessibleDescription(/actualisée/);
+  await expect(box(page, "60,000")).toBeChecked();
+  await inDialog(page, "Enregistrer").click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(state.writes.at(-1)!.body).toEqual({ add_expense_ids: [E_OIL] });
+  expect(state.purchases.find((p) => p.id === P_GARAGE)!.expenses).toHaveLength(2);
 });
 
 test("GES-10 the list is loaded page by page", async ({ page }) => {

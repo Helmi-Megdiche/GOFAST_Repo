@@ -109,16 +109,28 @@ describe("GES-10 supplier purchases", () => {
     });
   });
 
-  it("sends only what changed, the expenses as a whole list", () => {
-    const made = (next: Partial<typeof form>, ids: string[]) => {
+  it("sends only what changed, the expenses one by one; every field after a lost answer", () => {
+    const made = (
+      next: Partial<typeof form>,
+      ids: string[],
+      removed: string[] = [],
+      all = false,
+    ) => {
       const result = purchaseBody({ ...purchaseForm(purchase, "fr"), ...next }, ids, "fr", TODAY);
       if (!("body" in result)) throw new Error("refused");
-      return purchaseChanges(purchase, purchase.expenses, result.body);
+      return purchaseChanges(purchase, result.body, removed, all);
     };
-    expect(made({}, [B])).toBeNull();
-    expect(made({ note: "Pneus" }, [B])).toEqual({ note: "Pneus" });
-    expect(made({}, [])).toEqual({ expense_ids: [] });
-    expect(made({}, [B, A])).toEqual({ expense_ids: [A, B] });
+    expect(made({}, [])).toBeNull();
+    expect(made({ note: "Pneus" }, [])).toEqual({ note: "Pneus" });
+    expect(made({}, [], [B, A])).toEqual({ remove_expense_ids: [A, B] });
+    expect(made({}, [B, A])).toEqual({ add_expense_ids: [A, B] });
+    expect(made({}, [], [], true)).toEqual({
+      supplier: purchase.supplier,
+      reference: purchase.reference,
+      bought_on: purchase.bought_on,
+      amount_millimes: purchase.amount_millimes,
+      note: purchase.note,
+    });
   });
 
   it("puts each refusal at its field, and a closed month on removal on the dialog", () => {

@@ -7,6 +7,7 @@ import type { Call } from "./helpers";
 type Schemas = components["schemas"];
 type Purchase = Schemas["SupplierPurchase"];
 type Expense = Schemas["FleetExpense"];
+type Change = Schemas["SupplierPurchaseChange"] & { expense_ids?: string[] };
 type Reply = { status: number; body?: unknown } | "abort";
 
 /** The fixed clock of the GES-10 specs: 23 December 2026 in Tunis. */
@@ -107,6 +108,7 @@ export function purchasesFake() {
     /** How many of each list a page holds. */
     purchasePage: 50,
     expensePage: 50,
+    expensesDown: false,
     writes: [] as { method: string; path: string; body: unknown; key?: string }[],
     reads: [] as { path: string; query: URLSearchParams }[],
     /** Replies given in turn instead of doing a write. "abort": the write is done, its answer is lost. */
@@ -120,12 +122,15 @@ export function purchasesFake() {
     return { items: all.slice(from, to), next_cursor: to < all.length ? String(to) : null };
   };
   /** The purchase as it is once `change` is applied, its expenses taken from the fleet's. */
-  const apply = (before: Purchase, change: Schemas["SupplierPurchaseChange"]): Purchase => {
-    const { expense_ids, ...rest } = change;
+  const apply = (before: Purchase, change: Change): Purchase => {
+    const { expense_ids, add_expense_ids, remove_expense_ids, ...rest } = change;
     const next = { ...before, ...rest } as Purchase;
-    if (expense_ids !== undefined) {
+    if (expense_ids ?? add_expense_ids ?? remove_expense_ids) {
+      const ids = new Set(next.expenses.map((e) => e.id));
+      for (const id of remove_expense_ids ?? []) ids.delete(id);
+      for (const id of expense_ids ?? add_expense_ids ?? []) ids.add(id);
       for (const e of state.expenses) if (e.purchase?.id === next.id) e.purchase = null;
-      const taken = state.expenses.filter((e) => expense_ids.includes(e.id));
+      const taken = state.expenses.filter((e) => ids.has(e.id));
       next.expenses = taken.map(covering).reverse();
       next.expenses_total_millimes = taken.reduce((sum, e) => sum + e.amount_millimes, 0);
     }
@@ -140,6 +145,7 @@ export function purchasesFake() {
     const query = new URLSearchParams(call.search);
     if (method === "GET" && path === "/v1/fleet-expenses") {
       state.reads.push({ path, query });
+      if (state.expensesDown) return errorReply(503, "INTERNAL_ERROR");
       const all = state.expenses.filter(
         (e) => query.get("purchase") !== "missing" || e.purchase === null,
       );
@@ -151,6 +157,12 @@ export function purchasesFake() {
           count: all.length,
         },
       };
+    }
+    const one = /^\/v1\/fleet-expenses\/([^/]+)$/.exec(path)?.[1];
+    if (method === "GET" && one) {
+      state.reads.push({ path, query });
+      const found = state.expenses.find((e) => e.id === one);
+      return found ? { status: 200, body: found } : errorReply(404, "NOT_FOUND");
     }
     const match = /^\/v1\/supplier-purchases(?:\/([^/]+))?$/.exec(path);
     if (!match) return undefined;

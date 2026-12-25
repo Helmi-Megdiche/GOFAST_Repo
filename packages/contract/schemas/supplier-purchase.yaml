@@ -13,7 +13,7 @@ PurchaseExpenseIds:
   maxItems: 100
   uniqueItems: true
   items: { $ref: "common.yaml#/ResourceId" }
-  description: The fleet expenses (GES-07) this purchase covers, all of them. An empty list covers none.
+  description: Fleet expenses (GES-07).
 SupplierPurchaseRef:
   type: object
   required: [id, supplier, reference]
@@ -108,12 +108,15 @@ SupplierPurchaseCreate:
       description: The whole purchase, tax included.
       oneOf: [{ $ref: "common.yaml#/Money" }]
     note: { oneOf: [{ $ref: "fleet.yaml#/FleetNote" }, { type: "null" }] }
-    expense_ids: { $ref: "#/PurchaseExpenseIds" }
+    expense_ids:
+      $ref: "#/PurchaseExpenseIds"
+      description: The fleet expenses this purchase covers. None when absent or empty.
 SupplierPurchaseChange:
   type: object
   description: >-
-    Only the fields sent change. At least one is required. `expense_ids` replaces the whole list. Replay by state: values it already has
-    change nothing and answer 200.
+    Only the fields sent change. At least one is required. The expenses are added and removed one by one, never replaced as a list, so two
+    people correcting the same purchase keep each other's. Replay by state: values it already has, an expense to add that it covers and
+    one to remove that it does not, change nothing and answer 200.
   minProperties: 1
   additionalProperties: false
   properties:
@@ -126,4 +129,9 @@ SupplierPurchaseChange:
       description: The whole purchase, tax included.
       oneOf: [{ $ref: "common.yaml#/Money" }]
     note: { oneOf: [{ $ref: "fleet.yaml#/FleetNote" }, { type: "null" }] }
-    expense_ids: { $ref: "#/PurchaseExpenseIds" }
+    add_expense_ids:
+      $ref: "#/PurchaseExpenseIds"
+      description: Expenses to cover too. One also in `remove_expense_ids` ends up covered.
+    remove_expense_ids:
+      $ref: "#/PurchaseExpenseIds"
+      description: Expenses this purchase no longer covers. They stay in the fleet, unchanged.

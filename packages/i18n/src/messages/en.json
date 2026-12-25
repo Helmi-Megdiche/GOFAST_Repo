@@ -8615,6 +8615,7 @@
       "moreExpenses": "Show more expenses",
       "ticked": "{count, plural, =0 {No expense ticked} one {<n>#</n> expense ticked} other {<n>#</n> expenses ticked}}",
       "over": "The expenses are above the amount of the purchase. Check the amount; you can still save.",
+      "overRead": "The covered expenses are above the amount of the purchase.",
       "noneCovered": "No fleet expense.",
       "enteredBy": "Entered by",
       "closedText": "The accounting month is closed: this purchase can no longer be changed.",

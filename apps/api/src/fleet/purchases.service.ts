@@ -65,7 +65,7 @@ export class PurchasesService {
         );
         return this.one(tx, (saved.rows[0] as { id: string }).id);
       },
-      { date: "bought_on" },
+      { date: "bought_on", expenses: id === null ? "expense_ids" : "add_expense_ids" },
     );
   }
 

@@ -5,7 +5,7 @@ import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 
 /** The names of the fields that differ from one route to another. */
-export type Fields = { km?: string; date?: string };
+export type Fields = { km?: string; date?: string; expenses?: string };
 
 /** The refusals of the definers of 0149 and 0181 as the contract's errors. */
 export function fleetErrorOf(error: unknown, fields: Fields = {}): ApiError | undefined {
@@ -33,7 +33,7 @@ export function fleetErrorOf(error: unknown, fields: Fields = {}): ApiError | un
         return rule("reference", hint);
       case "expenseNotFound":
       case "expenseTaken":
-        return rule("expense_ids", hint);
+        return rule(fields.expenses!, hint);
       case "dueRequired":
         return bad("due_on", "required");
       case "doneKmInvalid":

@@ -8615,6 +8615,7 @@
       "moreExpenses": "Afficher plus de dépenses",
       "ticked": "{count, plural, =0 {Aucune dépense cochée} one {<n>#</n> dépense cochée} other {<n>#</n> dépenses cochées}}",
       "over": "Les dépenses cochées dépassent le montant de l'achat. Vérifiez le montant ; l'enregistrement reste possible.",
+      "overRead": "Les dépenses couvertes dépassent le montant de l'achat.",
       "noneCovered": "Aucune dépense de flotte.",
       "enteredBy": "Saisi par",
       "closedText": "Le mois est clôturé en comptabilité : cet achat ne peut plus être modifié.",

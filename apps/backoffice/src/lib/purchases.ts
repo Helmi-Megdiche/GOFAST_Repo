@@ -173,27 +173,38 @@ export function purchaseBody(
   };
 }
 
-/** What a PATCH sends: the fields that differ, the list of expenses when it is not the same choice; null when nothing does. */
+/**
+ * What a PATCH sends: the fields that differ (every one with `all`, after a lost answer), the expenses to add (`after.expense_ids`) and to
+ * remove. Null when there is nothing to send.
+ */
 export function purchaseChanges(
   before: Purchase,
-  covered: readonly CoveredExpense[],
   after: PurchaseCreate & { expense_ids: string[] },
+  removed: readonly string[],
+  all: boolean,
 ): PurchaseChange | null {
-  const was: Record<string, unknown> = {
-    supplier: before.supplier,
-    reference: before.reference,
-    bought_on: before.bought_on,
-    amount_millimes: before.amount_millimes,
-    note: before.note,
-    expense_ids: covered
-      .map((e) => e.id)
-      .sort()
-      .join(),
-  };
-  const changed = Object.entries(after).filter(
-    ([name, value]) => (Array.isArray(value) ? value.join() : value) !== was[name],
+  const { expense_ids: added, ...fields } = after;
+  const change: PurchaseChange = Object.fromEntries(
+    Object.entries(fields).filter(
+      ([name, value]) => all || value !== before[name as keyof typeof fields],
+    ),
   );
-  return changed.length ? (Object.fromEntries(changed) as PurchaseChange) : null;
+  if (added.length) change.add_expense_ids = added;
+  if (removed.length) change.remove_expense_ids = [...removed].sort();
+  return Object.keys(change).length ? change : null;
+}
+
+/** Whether no purchase covers this expense and it still exists. Null: it could not be read. */
+export async function expenseIsFree(client: ApiClient, id: string): Promise<boolean | null> {
+  try {
+    const { data, response } = await client.GET("/v1/fleet-expenses/{id}", {
+      params: { path: { id } },
+    });
+    if (data) return data.purchase === null;
+    return response.status === 404 ? false : null;
+  } catch {
+    return null;
+  }
 }
 
 export const createPurchase = (client: ApiClient, body: PurchaseCreate, key: string) =>
@@ -206,11 +217,16 @@ export const createPurchase = (client: ApiClient, body: PurchaseCreate, key: str
     PURCHASE_FIELDS,
   );
 
-export const updatePurchase = (client: ApiClient, id: string, body: PurchaseChange) =>
-  sendFleet(
+export async function updatePurchase(client: ApiClient, id: string, body: PurchaseChange) {
+  const sent = await sendFleet(
     () => client.PATCH("/v1/supplier-purchases/{id}", { params: { path: { id } }, body }),
-    PURCHASE_FIELDS,
+    [...PURCHASE_FIELDS, "add_expense_ids"],
   );
+  // The form has one list: its error has one name.
+  if (sent.status !== "refused" || !sent.errors.add_expense_ids) return sent;
+  const { add_expense_ids, ...errors } = sent.errors;
+  return { ...sent, errors: { ...errors, expense_ids: add_expense_ids } };
+}
 
 export const removePurchase = (client: ApiClient, id: string) =>
   sendFleet(() => client.DELETE("/v1/supplier-purchases/{id}", { params: { path: { id } } }), []);

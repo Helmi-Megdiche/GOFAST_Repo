@@ -27,7 +27,7 @@ patch:
   description: >-
     Addition to the cahier (GES-10). Comptable only. The rules of `createSupplierPurchase` hold for the record as it would be. A purchase
     dated in a closed accounting month cannot be changed, its expenses included, nor moved into one: 422 on `bought_on`, `monthClosed`,
-    whether the old or the new day is closed. An expense it already covers is not checked again. 404: unknown or removed. Replay by state: a
+    whether the old or the new day is closed. The refusals on the expenses are on `add_expense_ids`; one it already covers is not checked again. 404: unknown or removed. Replay by state: a
     call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day and the expenses before and
     after; of the supplier, the reference and the note, only that they changed.
   tags: [driver]

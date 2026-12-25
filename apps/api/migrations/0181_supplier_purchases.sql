@@ -5,14 +5,14 @@
 -- * The expenses a purchase covers (GES-07) are part of its amount, never added to it. An expense is covered by one purchase at most (the key of
 --   the link table). Expenses above the amount are accepted: the screen says so.
 -- * A removed purchase keeps its row, its links are deleted: its expenses are free again and its number can be used again. The link of an expense
---   removed since stays until the list of the purchase is replaced; no read gives it.
+--   removed since stays; no read gives it.
 -- * A supplier's number is taken once, supplier and number compared as core.reference_key does; none is checked without a number.
 -- * XA10: a purchase of a closed month is not created, changed or removed, nor moved into one. An expense of a closed month can still be
 --   covered: it does not change.
 -- * DR02 reads (Direction, Opérations, Comptable, Admin), the Comptable alone writes. The app login has no right on the two tables (RV-21):
 --   definers of fastgo_driver_writer, which read the STORED role (RV-19).
--- * Lock order: the purchase, then the closing's advisory lock (shared). No expense is locked: one removed while it is linked is the same as one
---   removed after.
+-- * Lock order: the purchase, then the closing's advisory lock (shared). An expense is not locked by a read of ours: one removed while it is linked is
+--   the same as one removed after. The key of the link table takes its share lock on the expense, last, in the order of the ids.
 
 do $$
 begin
@@ -188,7 +188,8 @@ begin
       'items', coalesce((select jsonb_agg(core.supplier_purchase_json(p.id) order by p.bought_on desc, p.id desc) from page p), '[]'::jsonb)));
 end $$;
 
--- Adds (`p_id` NULL) or changes the fields present; `expense_ids` replaces the list. The same values again write nothing, closed month or not.
+-- Adds (`p_id` NULL) or changes the fields present. Expenses: `expense_ids` (a new one) or `add_expense_ids` are added,
+-- `remove_expense_ids` taken off; nothing replaces the list, so two accountants keep each other's. The same values again write nothing, closed month or not.
 -- Refusals in the contract's order: `futureDate`, `monthClosed` (the old or the new day), `referenceTaken`, `expenseNotFound`, `expenseTaken`.
 -- An expense already covered is not checked again.
 create function core.save_supplier_purchase(p_id uuid, p_changes jsonb, p_at timestamptz) returns uuid
@@ -216,8 +217,14 @@ begin
   if p_changes ? 'amount_millimes' then v_new.amount_millimes := (p_changes ->> 'amount_millimes')::bigint; end if;
   if p_changes ? 'note' then v_new.note := p_changes ->> 'note'; end if;
   v_ids := v_held;
-  if p_changes ? 'expense_ids' then
-    v_ids := array(select distinct i.id::uuid from jsonb_array_elements_text(p_changes -> 'expense_ids') i(id) order by 1);
+  if p_changes ?| array['expense_ids', 'add_expense_ids', 'remove_expense_ids'] then
+    v_ids := array(
+      select h.id from unnest(v_held) h(id)
+       where h.id not in (select r.id::uuid from jsonb_array_elements_text(coalesce(p_changes -> 'remove_expense_ids', '[]'::jsonb)) r(id))
+      union
+      select a.id::uuid
+        from jsonb_array_elements_text(coalesce(p_changes -> 'expense_ids', p_changes -> 'add_expense_ids', '[]'::jsonb)) a(id)
+       order by 1);
   end if;
   if p_id is not null and v_new is not distinct from v_old and v_ids = v_held then return p_id; end if;
 
@@ -259,10 +266,11 @@ begin
   end;
   if v_ids <> v_held then
     begin
-      delete from gestion.supplier_purchase_expenses l where l.purchase_id = v_new.id;
+      delete from gestion.supplier_purchase_expenses l
+       where l.purchase_id = v_new.id and l.expense_id = any (v_held) and l.expense_id <> all (v_ids);
       -- by id: two writers of the same expenses meet in one order
       insert into gestion.supplier_purchase_expenses (expense_id, purchase_id)
-        select i.id, v_new.id from unnest(v_ids) i(id) order by i.id;
+        select i.id, v_new.id from unnest(v_added) i(id) order by i.id;
     exception when unique_violation then
       raise exception 'expense taken' using errcode = '22023', hint = 'expenseTaken';
     end;

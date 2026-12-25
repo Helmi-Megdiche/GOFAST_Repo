@@ -4762,6 +4762,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.purchases.note` | ما تمّ شراؤه (اختياري) | Ce qui a été acheté (facultatif) | [ ] |
 | `backoffice.purchases.over` | المصاريف تتجاوز مبلغ الشراء. راجع المبلغ؛ يبقى الحفظ ممكنًا. | Les dépenses cochées dépassent le montant de l'achat. Vérifiez le montant ; l'enregistrement reste possible. | [ ] |
 | `backoffice.purchases.overBadge` | أكبر من الشراء | Dépasse l'achat | [ ] |
+| `backoffice.purchases.overRead` | المصاريف المشمولة تتجاوز مبلغ الشراء. | Les dépenses couvertes dépassent le montant de l'achat. | [ ] |
 | `backoffice.purchases.reference` | رقم الفاتورة (اختياري) | Numéro de facture (facultatif) | [ ] |
 | `backoffice.purchases.referenceTaken` | لهذا المزوّد عملية شراء بنفس الرقم. | Ce fournisseur a déjà un achat avec ce numéro. | [ ] |
 | `backoffice.purchases.removeOf` | حذف عملية الشراء: {supplier} | Retirer l'achat : {supplier} | [ ] |

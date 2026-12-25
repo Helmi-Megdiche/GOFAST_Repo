@@ -11,6 +11,7 @@ import type { FleetErrors } from "@/lib/fleet-write";
 import {
   EMPTY_PURCHASE,
   createPurchase,
+  expenseIsFree,
   fetchPurchase,
   purchaseAmount,
   purchaseBody,
@@ -27,10 +28,7 @@ import { useSession } from "../session";
 
 type Offered = { items: FleetExpense[]; next: string | null };
 
-/**
- * The fleet expenses no purchase covers, newest first, page by page. `reload` reads pages until every id of `keep` is seen or none is
- * left, so that a choice made on a later page is not taken for one that is gone.
- */
+/** The fleet expenses no purchase covers, newest first, page by page. `reload` starts again from the first page. */
 function useUncovered() {
   const { client, reload: reloadSession } = useSession();
   const [offered, setOffered] = useState<Offered | null>(null);
@@ -38,36 +36,31 @@ function useUncovered() {
   const [busy, setBusy] = useState(false);
 
   const read = useCallback(
-    async (from: Offered, keep: ReadonlySet<string>): Promise<Offered | null> => {
+    async (from: Offered): Promise<Offered | null> => {
       setBusy(true);
       setFailed(false);
-      let { items, next } = from;
-      do {
-        const page = await fetchExpenses(client, { purchase: "missing" }, next ?? undefined);
-        if (page.status !== "ok") {
-          if (page.status === "unauthorized") reloadSession();
-          setBusy(false);
-          setFailed(true);
-          return null;
-        }
-        items = [...items, ...page.items];
-        next = page.nextCursor;
-      } while (next !== null && [...keep].some((id) => !items.some((e) => e.id === id)));
-      const made = { items, next };
-      setOffered(made);
+      const page = await fetchExpenses(client, { purchase: "missing" }, from.next ?? undefined);
       setBusy(false);
+      if (page.status !== "ok") {
+        if (page.status === "unauthorized") reloadSession();
+        setFailed(true);
+        return null;
+      }
+      const known = new Set(from.items.map((e) => e.id));
+      const made = {
+        items: [...from.items, ...page.items.filter((e) => !known.has(e.id))],
+        next: page.nextCursor,
+      };
+      setOffered(made);
       return made;
     },
     [client, reloadSession],
   );
-  const reload = useCallback(
-    (keep: ReadonlySet<string> = new Set()) => read({ items: [], next: null }, keep),
-    [read],
-  );
+  const reload = useCallback(() => read({ items: [], next: null }), [read]);
   useEffect(() => {
     void Promise.resolve().then(() => reload());
   }, [reload]);
-  const more = () => (offered ? read(offered, new Set()) : reload());
+  const more = () => (offered ? read(offered) : reload());
   return { offered, failed, busy, reload, more };
 }
 
@@ -97,7 +90,11 @@ export function PurchaseDialog({
   const [ticked, setTicked] = useState<ReadonlyMap<string, CoveredExpense>>(
     () => new Map(covered.map((e) => [e.id, e])),
   );
+  /** Those ticked or unticked here: only they are sent, so what a colleague adds or removes meanwhile stays. */
+  const toggled = useRef(new Set<string>());
   const uncovered = useUncovered();
+  /** The re-read after a refusal: null when none is owed. */
+  const [checking, setChecking] = useState<"busy" | "failed" | null>(null);
   const write = useFleetWrite();
   const said = useFieldError(write.errors);
   const listId = useId();
@@ -108,6 +105,7 @@ export function PurchaseDialog({
     write.clear();
   };
   const tick = (expense: CoveredExpense, on: boolean) => {
+    toggled.current.add(expense.id);
     setTicked((before) => {
       const next = new Map(before);
       if (on) next.set(expense.id, expense);
@@ -117,29 +115,45 @@ export function PurchaseDialog({
     write.clear();
   };
 
-  /** An expense was taken or removed since the list was read: read again and untick what is no longer offered. */
+  /** An expense was taken or removed since the list was read: read again and untick what is no longer free. */
   async function readAgain() {
-    const fresh = item ? await fetchPurchase(write.client, item.id) : null;
-    const now = fresh?.expenses ?? covered;
+    setChecking("busy");
+    const [fresh, offered] = await Promise.all([
+      item ? fetchPurchase(write.client, item.id) : null,
+      uncovered.reload(),
+    ]);
+    if (!offered || (item && !fresh)) return setChecking("failed");
+    const now = fresh?.expenses ?? [];
     const own = new Set(now.map((e) => e.id));
-    const offered = await uncovered.reload(
-      new Set([...ticked.keys()].filter((id) => !own.has(id))),
-    );
-    if (!offered) return;
-    const free = new Set([...own, ...offered.items.map((e) => e.id)]);
+    const free = new Set(offered.items.map((e) => e.id));
+    const doubtful = [...ticked.keys()].filter((id) => !own.has(id) && !free.has(id));
+    const answers = await Promise.all(doubtful.map((id) => expenseIsFree(write.client, id)));
+    if (answers.includes(null)) return setChecking("failed");
+    doubtful.forEach((id, i) => answers[i] && free.add(id));
+    const was = new Set(covered.map((e) => e.id));
     setCovered(now);
-    setTicked((before) => new Map([...before].filter(([id]) => free.has(id))));
+    setTicked((before) => {
+      const next = new Map(
+        [...before].filter(([id]) => own.has(id) || (free.has(id) && toggled.current.has(id))),
+      );
+      // A colleague's
+      for (const e of now) if (!was.has(e.id) && !toggled.current.has(e.id)) next.set(e.id, e);
+      return next;
+    });
+    setChecking(null);
   }
 
   async function submit(incomplete: FleetErrors) {
-    const made = purchaseBody(form, [...ticked.keys()], locale, today);
+    const isCovered = (id: string) => covered.some((e) => e.id === id);
+    const touched = [...toggled.current];
+    const added = item
+      ? touched.filter((id) => ticked.has(id) && (unsure.current || !isCovered(id)))
+      : [...ticked.keys()];
+    const removed = touched.filter((id) => !ticked.has(id) && (unsure.current || isCovered(id)));
+    const made = purchaseBody(form, added, locale, today);
     if ("errors" in made || Object.keys(incomplete).length)
       return write.setErrors({ ...("errors" in made ? made.errors : {}), ...incomplete });
-    const changes = !item
-      ? null
-      : unsure.current
-        ? made.body
-        : purchaseChanges(item, covered, made.body);
+    const changes = item ? purchaseChanges(item, made.body, removed, unsure.current) : null;
     if (item && changes === null) return onClose(write.stale.current);
     const fingerprint = JSON.stringify(made.body);
     let refused: string | undefined;
@@ -162,11 +176,15 @@ export function PurchaseDialog({
     if (refused === "expenseTaken" || refused === "expenseNotFound") await readAgain();
   }
 
-  // The ones covered first, then those nobody covers.
+  // The ones covered first, then those nobody covers; one ticked on a page no longer loaded stays in sight.
+  const free = (uncovered.offered?.items ?? []).filter((e) => !covered.some((c) => c.id === e.id));
   const rows: CoveredExpense[] = [
     ...[...covered].reverse(),
-    ...(uncovered.offered?.items ?? []).filter((e) => !covered.some((c) => c.id === e.id)),
+    ...[...ticked.values()].filter((e) => ![...covered, ...free].some((o) => o.id === e.id)),
+    ...free,
   ];
+  const listFailed = checking === "failed" || uncovered.failed;
+  const listBusy = checking === "busy" || uncovered.busy;
   const sum = [...ticked.values()].reduce((total, e) => total + e.amount_millimes, 0);
   const amount = purchaseAmount(form.amount_millimes, locale);
   const expensesError = said("expense_ids");
@@ -269,20 +287,20 @@ export function PurchaseDialog({
         ) : uncovered.offered ? (
           <p className="text-muted">{t("noExpenses")}</p>
         ) : null}
-        {uncovered.failed ? (
+        {listFailed ? (
           <Alert tone="error">{t("expensesError")}</Alert>
-        ) : uncovered.busy ? (
+        ) : listBusy ? (
           <p className="text-muted">{t("loadingExpenses")}</p>
         ) : null}
-        {uncovered.failed || uncovered.offered?.next ? (
+        {listFailed || uncovered.offered?.next ? (
           <Button
             size="sm"
             variant="secondary"
             className="self-start"
-            disabled={uncovered.busy}
-            onClick={() => void uncovered.more()}
+            disabled={listBusy}
+            onClick={() => void (checking === "failed" ? readAgain() : uncovered.more())}
           >
-            {t(uncovered.failed ? "retry" : "moreExpenses")}
+            {t(listFailed ? "retry" : "moreExpenses")}
           </Button>
         ) : null}
         <p className="flex flex-wrap items-baseline justify-between gap-x-4" data-testid="ticked">
@@ -383,7 +401,7 @@ export function PurchaseView({ item, onClose }: { item: Purchase; onClose: () =>
             </p>
           ) : null}
           {item.expenses_total_millimes > item.amount_millimes ? (
-            <Alert tone="warning">{t("over")}</Alert>
+            <Alert tone="warning">{t("overRead")}</Alert>
           ) : null}
         </div>
       </div>

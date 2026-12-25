@@ -5011,7 +5011,7 @@ export interface paths {
         head?: never;
         /**
          * Correct a supplier purchase
-         * @description Addition to the cahier (GES-10). Comptable only. The rules of `createSupplierPurchase` hold for the record as it would be. A purchase dated in a closed accounting month cannot be changed, its expenses included, nor moved into one: 422 on `bought_on`, `monthClosed`, whether the old or the new day is closed. An expense it already covers is not checked again. 404: unknown or removed. Replay by state: a call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day and the expenses before and after; of the supplier, the reference and the note, only that they changed.
+         * @description Addition to the cahier (GES-10). Comptable only. The rules of `createSupplierPurchase` hold for the record as it would be. A purchase dated in a closed accounting month cannot be changed, its expenses included, nor moved into one: 422 on `bought_on`, `monthClosed`, whether the old or the new day is closed. The refusals on the expenses are on `add_expense_ids`; one it already covers is not checked again. 404: unknown or removed. Replay by state: a call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day and the expenses before and after; of the supplier, the reference and the note, only that they changed.
          */
         patch: operations["updateSupplierPurchase"];
         trace?: never;
@@ -8210,7 +8210,7 @@ export interface components {
             mileage_km: components["schemas"]["OdometerKm"] | null;
             note: string | null;
             payment_method: components["schemas"]["PaymentMethod"];
-            /** @description The supplier purchase (GES-10) that covers this expense, set by the accountant. Null for none. */
+            /** @description The supplier purchase (GES-10) that covers this expense, set by the accountant. Null for none. Every reader of the expense sees it, Logistique too, without the amount of the purchase (PROVISIONAL). */
             purchase: components["schemas"]["SupplierPurchaseRef"] | null;
             /** @description Those not removed, oldest first. Empty when none was added yet. */
             receipts: components["schemas"]["FleetExpenseReceipt"][];
@@ -10763,7 +10763,7 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
         };
-        /** @description The fleet expenses (GES-07) this purchase covers, all of them. An empty list covers none. */
+        /** @description Fleet expenses (GES-07). */
         PurchaseExpenseIds: components["schemas"]["ResourceId"][];
         /** @description The number written on the supplier's invoice, trimmed. The audit log says only that it changed. */
         PurchaseReference: string;
@@ -12259,15 +12259,18 @@ export interface components {
             reference: string | null;
             supplier: string;
         };
-        /** @description Only the fields sent change. At least one is required. `expense_ids` replaces the whole list. Replay by state: values it already has change nothing and answer 200. */
+        /** @description Only the fields sent change. At least one is required. The expenses are added and removed one by one, never replaced as a list, so two people correcting the same purchase keep each other's. Replay by state: values it already has, an expense to add that it covers and one to remove that it does not, change nothing and answer 200. */
         SupplierPurchaseChange: {
+            /** @description Expenses to cover too. One also in `remove_expense_ids` ends up covered. */
+            add_expense_ids?: components["schemas"]["PurchaseExpenseIds"];
             /** @description The whole purchase, tax included. */
             amount_millimes?: components["schemas"]["Money"];
             /** Format: date */
             bought_on?: string;
-            expense_ids?: components["schemas"]["PurchaseExpenseIds"];
             note?: components["schemas"]["FleetNote"] | null;
             reference?: components["schemas"]["PurchaseReference"] | null;
+            /** @description Expenses this purchase no longer covers. They stay in the fleet, unchanged. */
+            remove_expense_ids?: components["schemas"]["PurchaseExpenseIds"];
             supplier?: components["schemas"]["PurchaseSupplier"];
         };
         SupplierPurchaseCreate: {
@@ -12278,6 +12281,7 @@ export interface components {
              * @description In Africa/Tunis, not in the future.
              */
             bought_on: string;
+            /** @description The fleet expenses this purchase covers. None when absent or empty. */
             expense_ids?: components["schemas"]["PurchaseExpenseIds"];
             note?: components["schemas"]["FleetNote"] | null;
             reference?: components["schemas"]["PurchaseReference"] | null;
