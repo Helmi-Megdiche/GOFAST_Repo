@@ -252,6 +252,7 @@ describe("operations", () => {
       "approveCreditNote",
       "issueCreditNote",
       "approvePriceList",
+      "approveCampaign",
       "approvePromoCode",
       "approveSettingChange",
       "approveRoleChange",
