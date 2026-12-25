@@ -205,7 +205,7 @@ test.describe("T07 Google sign-in on the API (ESP-09, R103)", () => {
     await fakeGoogle(page);
     await fakeApi(page);
     const response = await page.goto("/fr/connexion");
-    const csp = response!.headers()["content-security-policy-report-only"] ?? "";
+    const csp = response!.headers()["content-security-policy"] ?? "";
     expect(csp).toContain(
       "script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client",
     );

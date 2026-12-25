@@ -872,7 +872,7 @@ for (const locale of ["fr", "ar"] as const) {
   });
 }
 
-test("GH-162: the api-mode order funnel logs no CSP report-only violation", async ({ page }) => {
+test("GH-162: the api-mode order funnel logs no CSP violation", async ({ page }) => {
   const violations = watchCspViolations(page);
   const api = await fakeApi(page);
   await start(page);

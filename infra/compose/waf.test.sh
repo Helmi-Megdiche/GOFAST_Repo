@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2015  # ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
+# shellcheck disable=SC2015,SC2016  # ${jndi:...} is an attack text, not a variable. ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
 # Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, a stub upstream.
 # No Docker. Needs python3, curl, and a Caddy binary BUILT WITH coraza-caddy: CADDY_BIN=/path/to/caddy, or Go + xcaddy
 # (the versions are the ones in infra/docker/caddy.Dockerfile; the build takes about 2 minutes the first time).
@@ -185,6 +185,42 @@ else
   bad "On: caddy did not start"; tail -n 5 "$tmp/err.log"; stop
 fi
 
+# --- a secret in a path (#185): the driver phone's device id, the recipient link's token --------------------------------------
+# The app gets the whole address, the WAF blocks there like anywhere else, and no log line holds the secret: not Coraza's (many rules
+# log on their own), not the audit log, not Caddy's own.
+ID=11111111-2222-4333-8444-555555555555
+SECRET_PATHS=("/v1/driver/devices/$ID" "/v1/recipient-links/fake_link-$ID" "/v1/recipient-links/fake_link-$ID/driver" "/fr/d/fake_link-$ID" "/ar/d/fake_link-$ID" "/en/d/fake_link-$ID" "/d/fake_link-$ID")
+# the same paths written another way: the app would answer 404, but the secret is as real
+ODD_PATHS=("/v1//recipient-links/fake_link-$ID" "/v1/Recipient-Links/fake_link-$ID" "/v1/%72ecipient-links/fake_link-$ID" "/v1/order-imports/../recipient-links/fake_link-$ID")
+for m in On DetectionOnly; do
+  if start "$m"; then
+    want() { [ "$m" = On ] && echo "$1" || echo 200; } # the answer in blocking mode
+    for p in "${SECRET_PATHS[@]}"; do
+      for q in "" "?a=%2Fb%26c&d=hidden"; do
+        got=$(curl -s -D - -o /dev/null "$(U "$p$q")" | tr -d '\r' | sed -n 's/^X-Stub-Path: //p')
+        [ "$got" = "$p$q" ] && ok "$m: ${p%"$ID"*}...$q reaches the app whole" || bad "$m: $p$q reached the app as '$got'"
+      done
+      c=$(code "$(U "$p?q=%27%20OR%201%3D1--")"); [ "$c" = "$(want 403)" ] && ok "$m: SQL injection on ${p%"$ID"*}... -> $c" || bad "$m: SQLi on $p gave $c"
+    done
+    for p in "${SECRET_PATHS[@]}" "${ODD_PATHS[@]}"; do
+      c=$(code --path-as-is -A sqlmap "$(U "$p")"); [ "$c" = "$(want 403)" ] && ok "$m: a scanner on ${p%"$ID"*}... -> $c" || bad "$m: a scanner on $p gave $c"
+    done
+    # rules that log on their own: a broken JSON body (200002), a broken multipart body (200003), Log4Shell (944150)
+    for p in "/v1/recipient-links/fake_link-$ID" "/v1/driver/devices/$ID"; do
+      c=$(code -X POST -H 'Content-Type: application/json' -d '{"a":' "$(U "$p")"); [ "$c" = "$(want 400)" ] && ok "$m: broken JSON on ${p%"$ID"*}... -> $c" || bad "$m: broken JSON on $p gave $c"
+      c=$(code -X POST -H 'Content-Type: multipart/form-data; boundary=x' -d '--x broken' "$(U "$p")"); [ "$c" = "$(want 400)" ] && ok "$m: broken multipart on ${p%"$ID"*}... -> $c" || bad "$m: broken multipart on $p gave $c"
+      c=$(code -X PATCH -H 'Content-Type: application/json' -d '{"landmark":"${jndi:ldap://x}"}' "$(U "$p")"); [ "$c" = "$(want 403)" ] && ok "$m: Log4Shell on ${p%"$ID"*}... -> $c" || bad "$m: Log4Shell on $p gave $c"
+      c=$(code -F "file=@$tmp/photo6.jpg;type=image/jpeg" "$(U "$p")"); [ "$c" = 413 ] && ok "$m: 6 MB on ${p%"$ID"*}... -> 413" || bad "$m: 6 MB on $p gave $c"
+    done
+    # an attack in the place of the secret is read whole
+    c=$(code "$(U "/v1/driver/devices/%3Cscript%3Ealert(1)%3C%2Fscript%3E")"); [ "$c" = "$(want 403)" ] && ok "$m: XSS in the place of the id -> $c" || bad "$m: XSS in the place of the id gave $c"
+    sleep 1; stop
+    grep -q "$ID" "$tmp/out.log" "$tmp/err.log" && bad "$m: a device id or a link token is in the logs" || ok "$m: no device id and no link token in the logs"
+    n=$(grep -c -e '"uri":"[^"]*/\(devices\|recipient-links\|Recipient-Links\|d\)/hidden' "$tmp/out.log")
+    [ "$n" -ge "${#SECRET_PATHS[@]}" ] && ok "$m: the flagged requests are in the audit log, the secret replaced ($n)" || bad "$m: $n audit lines with the secret replaced"
+  else bad "$m (secret paths): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+
 # --- On: an app 404 or 500 is not an audit line (the query string of a normal request must not reach the logs) ----------
 if start On; then
   c=$(code "$(U "/v1/auth/reset?token=fake-reset-token-789&phone=%2B21620123456")"); [ "$c" = 404 ] && ok "On: upstream 404 reaches the client" || bad "On: upstream 404 gave $c"
@@ -258,7 +294,16 @@ if start Off; then
   c=$(live -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(printf 'the sample nonce' | base64)")
   [ "$c" = 101 ] && ok "debug: /v1/live upgrade -> 101" || bad "debug: the /v1/live upgrade gave $c"
   c=$(live); [ "$c" = 200 ] && ok "debug: /v1/live without an upgrade -> 200" || bad "debug: /v1/live gave $c"
+  # Next sends the page's address again in two headers
+  for p in "${SECRET_PATHS[@]}"; do
+    c=$(code -H "Next-Url: $p" -H "Next-Router-State-Tree: %5B%22$ID%22%5D" "$(U "$p")"); [ "$c" = 200 ] || bad "debug: $p gave $c"
+  done
   sleep 0.5; stop
+  n=$(grep -c '"uri":"/[^"]*/\*\*\*' "$tmp/err.log")
+  [ "$n" -ge "${#SECRET_PATHS[@]}" ] && ok "debug: the paths that hold a secret are masked" || bad "debug: $n masked paths, nothing was checked"
+  # the stub sends the path back in its own header, which no real upstream does
+  sed -E 's/"X-Stub-Path":\["[^"]*"\]//g' "$tmp/err.log" > "$tmp/debug.log"
+  grep -q "$ID" "$tmp/out.log" "$tmp/debug.log" && bad "debug: a device id or a link token is in the logs" || ok "debug: no device id and no link token in the logs"
   if ! grep -q '"uri":"/v1/live"' "$tmp/err.log"; then bad "debug: the /v1/live request is not in the logs, nothing was checked"
   elif grep -q fake-token-789 "$tmp/out.log" "$tmp/err.log"; then bad "debug: the live channel token is in the logs"
   else ok "debug: no live channel token in the logs"; fi

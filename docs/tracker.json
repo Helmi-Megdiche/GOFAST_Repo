@@ -986,6 +986,14 @@
    "prs": [580]
   },
   {
+   "id": "QC2",
+   "group": "borest",
+   "title": "Go-live settings that fail safely: no deploy with made-up data or without the site's address, the website's content policy enforced, secrets in addresses out of the server logs",
+   "state": "done",
+   "prs": [584, 588],
+   "note": "Set the repository variable SITE_URL before the server's secrets"
+  },
+  {
    "id": "RB1",
    "group": "borest",
    "title": "Weekly control for Direction: cash gaps, canceled payments, credit notes (R706)",
