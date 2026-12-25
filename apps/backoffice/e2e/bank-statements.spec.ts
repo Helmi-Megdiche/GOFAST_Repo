@@ -324,6 +324,30 @@ test("FIN-11 the preview warns of an uncertain guess, rows left above, a doubtfu
   await expect(warning("1 ligne a plus de cellules")).toBeVisible();
 });
 
+test("FIN-11 the doubt about the amounts is said again when the separator is changed by hand", async ({
+  page,
+}) => {
+  await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(IMPORT);
+  const doubt = page
+    .locator("main section")
+    .nth(2)
+    .getByText("La colonne du montant n’est pas sûre");
+  const text = [
+    "Banque, agence, ville, pays, page, 1, 2",
+    "Titulaire, adresse, ville, pays, page, 1, 2",
+    "Releve, mois, annee, devise, page, 1, 2",
+    "Date;Libellé;Bordereau de retrait;Bordereau de versement;Montant",
+    "01/12/2026;A;4521;;-25",
+    "02/12/2026;B;;4522;40",
+  ].join("\n");
+  await choose(page, file("releve-separateur.csv", text));
+  await expect(select(page, "Séparateur")).toHaveValue(",");
+  await select(page, "Séparateur").selectOption(";");
+  await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  await expect(doubt).toBeVisible();
+});
+
 test("FIN-11 a direction column with dots; a lost answer keeps its key and imports once", async ({
   page,
 }) => {

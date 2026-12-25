@@ -27,7 +27,6 @@ import {
   accountNames,
   decodeStatement,
   fetchStatements,
-  guessColumns,
   guessStatement,
   importStatement,
   presetColumns,
@@ -86,6 +85,8 @@ export function ImportScreen() {
   const [newName, setNewName] = useState("");
   const [noAccount, setNoAccount] = useState(false);
   const [edited, setEdited] = useState<BankColumns | null>(null);
+  // The guess made again for the separator the person chose.
+  const [guessedAgain, setGuessedAgain] = useState<ReturnType<typeof guessStatement> | null>(null);
   // With the lines the import took as already known, as the preview read them.
   const [result, setResult] = useState<{
     statement: BankStatementImported;
@@ -125,7 +126,7 @@ export function ImportScreen() {
     [text, columns, today],
   );
   // Until the person points at another amount column.
-  const offered = preset ?? guess;
+  const offered = guessedAgain ?? preset ?? guess;
   const uncertain =
     !!offered?.uncertain &&
     JSON.stringify(columns?.amount) === JSON.stringify(offered.columns.amount);
@@ -145,6 +146,7 @@ export function ImportScreen() {
     setPicked(file);
     setLoaded(null);
     setEdited(null);
+    setGuessedAgain(null);
     setFileProblem(null);
     setRemoved(false);
     setNotCompared(false);
@@ -289,9 +291,10 @@ export function ImportScreen() {
               onChange={(next) => {
                 step.setError(null);
                 // Another separator cuts other columns: they are guessed again.
-                setEdited(
-                  next.delimiter === columns.delimiter ? next : guessColumns(text, next.delimiter),
-                );
+                if (next.delimiter === columns.delimiter) return setEdited(next);
+                const again = guessStatement(text, next.delimiter);
+                setGuessedAgain(again);
+                setEdited(again.columns);
               }}
             />
           </>

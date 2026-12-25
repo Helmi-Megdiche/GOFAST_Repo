@@ -212,10 +212,13 @@ function findHeader(rows: string[][]): {
   const { debit, credit, amount } = roles;
   if (debit === undefined || credit === undefined || !papers.has(debit) || !papers.has(credit))
     return { header, roles, slips: false };
-  // The same numbers as in the column of amounts are amounts.
+  // The same numbers as in the column of amounts are amounts. A side at 0 is the empty one.
   const sizeOf = (cell = "") => Math.abs(Number(cell.replace(/\s/g, "").replace(",", ".")));
   const sides = data
-    .map((r) => ({ side: r[debit]?.trim() || r[credit]?.trim(), amount: r[amount ?? -1] }))
+    .map((r) => ({
+      side: [r[debit], r[credit]].find((c) => c && sizeOf(c) !== 0),
+      amount: r[amount ?? -1],
+    }))
     .filter((r) => r.side);
   if (sides.length > 0 && sides.every((r) => sizeOf(r.side) === sizeOf(r.amount)))
     return { header, roles, slips: false };

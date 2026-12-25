@@ -430,7 +430,7 @@ describe("FIN-11 the sign of the amounts", () => {
   });
   it("reads as a pair two columns named for papers that repeat the amounts in whole numbers", () => {
     const text =
-      "Date;Libellé;Retrait par chèque;Versement par bordereau;Montant total\n01/12/2026;A;1200;;1 200,000\n02/12/2026;B;;300;300,000";
+      "Date;Libellé;Retrait par chèque;Versement par bordereau;Montant total\n01/12/2026;A;1200;;1 200,000\n02/12/2026;B;0;300;300,000";
     expect([guessStatement(text).uncertain, ...millimes(text)]).toEqual([
       false,
       -1_200_000,
