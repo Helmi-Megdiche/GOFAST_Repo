@@ -245,6 +245,7 @@ FleetExpense:
       supplier,
       note,
       receipts,
+      purchase,
       editable,
       entered_by,
       entered_at,
@@ -269,6 +270,9 @@ FleetExpense:
       type: array
       items: { $ref: "#/FleetExpenseReceipt" }
       description: Those not removed, oldest first. Empty when none was added yet.
+    purchase:
+      description: The supplier purchase (GES-10) that covers this expense, set by the accountant. Null for none.
+      oneOf: [{ $ref: "supplier-purchase.yaml#/SupplierPurchaseRef" }, { type: "null" }]
     editable:
       type: boolean
       description: >-

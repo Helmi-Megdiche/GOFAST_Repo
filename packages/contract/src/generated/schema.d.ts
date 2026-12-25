@@ -4964,6 +4964,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/supplier-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the supplier purchases
+         * @description Addition to the cahier (GES-10, "achats fournisseurs", one line and no screen). Figures of the company, so DR02: Direction, Opérations, Comptable and Admin read; every other role gets 403. Newest `bought_on` first, then `id`, cursor pagination. `total_millimes` and `count` are over ALL the matches, not only the page. Removed purchases are in neither. The fleet expenses a purchase covers are part of its amount: never add the two totals.
+         */
+        get: operations["listSupplierPurchases"];
+        put?: never;
+        /**
+         * Record a supplier purchase
+         * @description Addition to the cahier (GES-10). Comptable only, as for the other pieces of the accounts (DR25, DR26). A `bought_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written: 422 RULE_REFUSED on `bought_on` with `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10); on `reference` with `referenceTaken` (the same supplier already has a purchase with this number, both compared without case and spaces; none is checked without a number); on `expense_ids` with `expenseNotFound` (unknown or removed) or `expenseTaken` (another purchase covers it). An expense of a closed month can be covered: it is not changed itself. No approval, no payment and no accounting entry is made. Written in the audit log. PROVISIONAL: all of these rules.
+         */
+        post: operations["createSupplierPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a supplier purchase
+         * @description Addition to the cahier (GES-10). DR02: Direction, Opérations, Comptable and Admin read; every other role gets 403. 404: unknown or removed.
+         */
+        get: operations["getSupplierPurchase"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a supplier purchase
+         * @description Addition to the cahier (GES-10). Comptable only. Kept as removed: it leaves the lists and the totals, and the fleet expenses it covered are free again, otherwise unchanged. 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404: unknown. Sent again, 204 and nothing is written. Written in the audit log.
+         */
+        delete: operations["removeSupplierPurchase"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct a supplier purchase
+         * @description Addition to the cahier (GES-10). Comptable only. The rules of `createSupplierPurchase` hold for the record as it would be. A purchase dated in a closed accounting month cannot be changed, its expenses included, nor moved into one: 422 on `bought_on`, `monthClosed`, whether the old or the new day is closed. An expense it already covers is not checked again. 404: unknown or removed. Replay by state: a call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day and the expenses before and after; of the supplier, the reference and the note, only that they changed.
+         */
+        patch: operations["updateSupplierPurchase"];
+        trace?: never;
+    };
     "/v1/surcharges": {
         parameters: {
             query?: never;
@@ -8158,6 +8210,8 @@ export interface components {
             mileage_km: components["schemas"]["OdometerKm"] | null;
             note: string | null;
             payment_method: components["schemas"]["PaymentMethod"];
+            /** @description The supplier purchase (GES-10) that covers this expense, set by the accountant. Null for none. */
+            purchase: components["schemas"]["SupplierPurchaseRef"] | null;
             /** @description Those not removed, oldest first. Empty when none was added yet. */
             receipts: components["schemas"]["FleetExpenseReceipt"][];
             /**
@@ -10709,6 +10763,14 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
         };
+        /** @description The whole purchase, tax included. */
+        PurchaseAmount: components["schemas"]["Money"];
+        /** @description The fleet expenses (GES-07) this purchase covers, all of them. An empty list covers none. */
+        PurchaseExpenseIds: components["schemas"]["ResourceId"][];
+        /** @description The number written on the supplier's invoice, trimmed. The audit log says only that it changed. */
+        PurchaseReference: string;
+        /** @description Trimmed. The audit log says only that it changed. */
+        PurchaseSupplier: string;
         PushDeviceRef: {
             /** @description The app's Firebase installation ID. A secret, never logged. */
             token: string;
@@ -12178,6 +12240,72 @@ export interface components {
         };
         /** @description Of `missions`, those that succeeded, counted as `DriverPerformance.succeeded`. */
         SucceededCount: number;
+        SupplierPurchase: {
+            amount_millimes: components["schemas"]["PurchaseAmount"];
+            /**
+             * Format: date
+             * @description In Africa/Tunis.
+             */
+            bought_on: string;
+            /** @description False when the month of `bought_on` is closed (XA10), whoever reads. It says nothing of the role. */
+            editable: boolean;
+            entered_at: components["schemas"]["UtcTimestamp"];
+            entered_by: components["schemas"]["PaymentActor"];
+            /** @description Oldest `spent_on` first, then `id`. An expense removed since is not in it. */
+            expenses: components["schemas"]["SupplierPurchaseExpense"][];
+            /** @description The sum of `expenses`. It can be above `amount_millimes` (an expense corrected since, or a mistyped amount): the screen says so and nothing is refused (PROVISIONAL). */
+            expenses_total_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            note: string | null;
+            reference: string | null;
+            supplier: string;
+        };
+        /** @description Only the fields sent change. At least one is required. `expense_ids` replaces the whole list. Replay by state: values it already has change nothing and answer 200. */
+        SupplierPurchaseChange: {
+            amount_millimes?: components["schemas"]["PurchaseAmount"];
+            /** Format: date */
+            bought_on?: string;
+            expense_ids?: components["schemas"]["PurchaseExpenseIds"];
+            note?: components["schemas"]["FleetNote"] | null;
+            reference?: components["schemas"]["PurchaseReference"] | null;
+            supplier?: components["schemas"]["PurchaseSupplier"];
+        };
+        SupplierPurchaseCreate: {
+            amount_millimes: components["schemas"]["PurchaseAmount"];
+            /**
+             * Format: date
+             * @description In Africa/Tunis, not in the future.
+             */
+            bought_on: string;
+            expense_ids?: components["schemas"]["PurchaseExpenseIds"];
+            note?: components["schemas"]["FleetNote"] | null;
+            reference?: components["schemas"]["PurchaseReference"] | null;
+            supplier: components["schemas"]["PurchaseSupplier"];
+        };
+        /** @description A fleet expense the purchase covers. Its money is part of the purchase, never added to it. */
+        SupplierPurchaseExpense: {
+            amount_millimes: components["schemas"]["Money"];
+            category: components["schemas"]["FleetExpenseCategory"];
+            id: components["schemas"]["ResourceId"];
+            /** Format: date */
+            spent_on: string;
+            supplier: string | null;
+            vehicle: components["schemas"]["VehicleRef"] | null;
+        };
+        SupplierPurchaseList: {
+            /** @description How many purchases match the filters, over all pages. */
+            count: number;
+            items: components["schemas"]["SupplierPurchase"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description The sum of `amount_millimes` over ALL the purchases that match the filters, not only this page. */
+            total_millimes: components["schemas"]["Money"];
+        };
+        SupplierPurchaseRef: {
+            id: components["schemas"]["ResourceId"];
+            reference: string | null;
+            supplier: string;
+        };
         /** @description One surcharge as staff read it. The amount, the ceiling and the night hours are null until GOFAST gives them ([PRIX], [PLAFOND], [HEURE]); they change by request and approval (`createSettingChange`, `SurchargeSettingName`). */
         Surcharge: {
             /** @description Switched on. Never true while a value of the surcharge is missing. `rain` and `demand` are then in every new price; `night` is in the price of an order whose pickup slot starts in the night hours. */
@@ -13141,6 +13269,8 @@ export interface components {
         /** @description The id of a shift. */
         StaffShiftId: string;
         StaffUserId: string;
+        /** @description The id of a supplier purchase. */
+        SupplierPurchaseId: string;
         /** @description A surcharge. */
         SurchargeCode: components["schemas"]["SurchargeCode"];
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
@@ -16675,6 +16805,8 @@ export interface operations {
                 from?: string;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description `missing` keeps the expenses that no supplier purchase covers (GES-10). */
+                purchase?: "missing";
                 /** @description `missing` keeps the expenses with no receipt. */
                 receipt?: "missing";
                 /** @description The last `spent_on` kept. */
@@ -21955,6 +22087,163 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSupplierPurchases: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description The first `bought_on` kept. */
+                from?: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Kept when the supplier or the reference contains it, without case. */
+                q?: string;
+                /** @description The last `bought_on` kept. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchaseList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPurchaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchase"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a supplier purchase. */
+                id: components["parameters"]["SupplierPurchaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchase. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchase"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a supplier purchase. */
+                id: components["parameters"]["SupplierPurchaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSupplierPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a supplier purchase. */
+                id: components["parameters"]["SupplierPurchaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPurchaseChange"];
+            };
+        };
+        responses: {
+            /** @description As it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPurchase"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

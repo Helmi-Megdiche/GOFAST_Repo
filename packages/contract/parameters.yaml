@@ -390,6 +390,14 @@ FleetExpenseId:
   schema:
     type: string
     format: uuid
+SupplierPurchaseId:
+  name: id
+  in: path
+  required: true
+  description: The id of a supplier purchase.
+  schema:
+    type: string
+    format: uuid
 ShopReference:
   name: reference
   in: query
