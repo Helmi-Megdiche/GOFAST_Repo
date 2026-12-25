@@ -83,7 +83,7 @@ export function CloseAccountDialog({
   }
 
   if (blocker) {
-    const link = closeBlockerLink(blocker, profilePort().invoicesAvailable);
+    const link = closeBlockerLink(blocker, session.kind);
     return (
       <Dialog
         open={open}

@@ -19,7 +19,7 @@ import { seedOrderFixtures } from "./orders";
  * is not active). Fake names and addresses only.
  */
 export const BILLING_SEED_KEY = "fg.mock.seed.billing";
-export const BILLING_SEED_VERSION = "billing-v1";
+export const BILLING_SEED_VERSION = "billing-v2";
 
 const CUSTOMER = "acc-customer";
 const MERCHANT = "acc-merchant-validated";
@@ -43,6 +43,9 @@ type InvoiceSpec = Pick<
   | "paymentMode"
   | "buyerSnapshot"
 > & {
+  /** MER2: a monthly invoice only. */
+  period?: string;
+  dueOn?: string;
   /** Order, kind, parcel index, net millimes. */
   lines: [string, InvoiceLine["kind"], number | null, number][];
 };
@@ -117,6 +120,23 @@ const INVOICE_SPECS: InvoiceSpec[] = [
     paymentMode: null,
     buyerSnapshot: { name: "Boutique Yasmine", address: "4 rue Exemple, Tunis", taxNumber: null },
     lines: [["FG-5C3A-0001", "freight", null, 12_000]],
+  },
+  {
+    // MER2: a monthly invoice of two orders, past its due date.
+    number: "FAC-2026-0000006",
+    customerId: MERCHANT,
+    issuedAt: at(12, 1, 8),
+    status: "unpaid",
+    dueMillimes: 24_000,
+    paidAt: null,
+    paymentMode: null,
+    buyerSnapshot: { name: "Boutique Yasmine", address: "4 rue Exemple, Tunis", taxNumber: null },
+    period: "2026-11",
+    dueOn: "2026-12-15",
+    lines: [
+      ["FG-5C3B-0002", "freight", null, 11_500],
+      ["FG-5C3D-0003", "freight", null, 11_500],
+    ],
   },
 ];
 

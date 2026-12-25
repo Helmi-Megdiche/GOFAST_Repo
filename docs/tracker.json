@@ -125,9 +125,9 @@
    "note": "For customers and for merchants (/pro/commandes)"
   },
   "ESP-05": {
-   "state": "partial",
+   "state": "done",
    "name": "Invoices, receipts and credit notes as PDF",
-   "note": "PDFs exist on the API and in the back office; client pages hidden until phase 2"
+   "note": "PDFs on the API and in the back office; customer (/compte/factures) and merchant admin (/pro/factures) pages open on the website (RC4)"
   },
   "ESP-06": {
    "state": "done",
@@ -1122,9 +1122,9 @@
    "id": "CINV",
    "group": "leftovers",
    "title": "Client invoice pages",
-   "state": "todo",
+   "state": "done",
    "prs": [],
-   "note": "Hidden until phase 2"
+   "note": "RC4: opened on the website (decision of 25 Dec 2026), with /pro/factures for a company admin"
   },
   {
    "id": "HERO",

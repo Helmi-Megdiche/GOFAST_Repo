@@ -29,6 +29,9 @@ export type Invoice = {
   buyerSnapshot: { name: string; address: string; taxNumber: string | null };
   /** R604: set only once the TTN membership is active. */
   ttn: { id: string } | null;
+  /** MER2: a merchant's monthly invoice bills this month ("YYYY-MM") and is late after `dueOn`. */
+  period?: string;
+  dueOn?: string;
 };
 
 /** `invoice_lines`: one invoice carries one or more orders. No line kind for COD (R708). */

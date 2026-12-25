@@ -93,7 +93,8 @@ function Found({
   const t = useTranslations("claims.detail");
   const c = useTranslations("claims.category");
   const app = useAppFrame();
-  const { base, claims, merchant } = ORDER_SPACES[space];
+  const { base, claims, invoices, merchant } = ORDER_SPACES[space];
+  const session = useSession();
   return (
     <div className="flex flex-col gap-6">
       {app ? null : (
@@ -171,14 +172,14 @@ function Found({
                 ]}
               />
             ) : null}
-            {claim.invoiceNumber && !merchant ? (
+            {claim.invoiceNumber && (!merchant || session?.role === "admin") ? (
               <KeyValue
                 items={[
                   {
                     term: t("invoice"),
                     value: (
                       <Link
-                        href={`/compte/factures/${claim.invoiceNumber}`}
+                        href={`${invoices}/${claim.invoiceNumber}`}
                         className="text-orange-dark"
                       >
                         <Ltr mono>{claim.invoiceNumber}</Ltr>

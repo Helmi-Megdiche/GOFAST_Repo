@@ -208,7 +208,7 @@ export function OrdersList({ space }: { space: OrderSpace }) {
   );
 }
 
-function MonthSelect({
+export function MonthSelect({
   months,
   label: fieldLabel,
   anyLabel,

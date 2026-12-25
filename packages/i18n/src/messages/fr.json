@@ -226,6 +226,14 @@
       "proApiWooCommerce": {
         "title": "Extension WooCommerce | GOFAST",
         "description": "Téléchargez l'extension GOFAST pour votre boutique WooCommerce."
+      },
+      "proInvoices": {
+        "title": "Factures | GOFAST",
+        "description": "Les factures et les avoirs de votre entreprise."
+      },
+      "proInvoice": {
+        "title": "Facture | GOFAST",
+        "description": "Le détail d'une facture de votre entreprise."
       }
     },
     "cityPage": {
@@ -706,7 +714,7 @@
       "invoice": {
         "q": "Comment obtenir ma facture ?",
         "a": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois.",
-        "aWithSpace": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures."
+        "aWithSpace": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures ; l'administrateur d'une entreprise, dans son espace commerçant, rubrique Factures."
       }
     },
     "noResult": "Aucune question ne correspond à votre recherche.",
@@ -1720,7 +1728,8 @@
         "title": "Ajoutez GOFAST à votre téléphone",
         "text": "Ouvrez-le comme une application depuis votre écran d'accueil.",
         "link": "Voir comment faire"
-      }
+      },
+      "seeInvoices": "Voir mes factures"
     },
     "pro": {
       "title": "Espace commerçant",
@@ -1765,12 +1774,16 @@
         "orders": "Commandes",
         "status": "Statut",
         "amount": "Montant",
-        "action": "Action"
+        "action": "Action",
+        "dueOn": "Échéance"
       },
       "creditNote": "Avoir",
       "creditNoteOf": "Sur la facture <num></num>",
       "view": "Voir",
-      "viewOf": "Voir {number}"
+      "viewOf": "Voir {number}",
+      "captionCompany": "Les factures et les avoirs de votre entreprise",
+      "monthly": "Facture mensuelle, {month}",
+      "overdue": "En retard"
     },
     "detail": {
       "title": "Facture",
@@ -1782,7 +1795,8 @@
       },
       "notFound": {
         "title": "Facture introuvable",
-        "text": "Cette facture n'existe pas dans votre compte."
+        "text": "Cette facture n'existe pas dans votre compte.",
+        "textCompany": "Cette facture n'existe pas dans votre entreprise."
       },
       "heading": "Facture <num></num>",
       "issuedOn": "Date d'émission",
@@ -1827,7 +1841,11 @@
       "downloadInvoice": "Télécharger la facture",
       "downloadReceipt": "Télécharger le reçu",
       "exampleFiles": "Les fichiers PDF sont des exemples, marqués EXEMPLE.",
-      "contest": "Contester cette facture"
+      "contest": "Contester cette facture",
+      "period": "Mois facturé",
+      "dueOn": "Échéance",
+      "overdue": "En retard",
+      "ordersCount": "{count, plural, one {# commande} other {# commandes}}"
     },
     "creditNote": {
       "heading": "Avoir <num></num>",
@@ -1835,6 +1853,23 @@
       "amount": "Montant de l'avoir",
       "issuedOn": "Date d'émission",
       "download": "Télécharger l'avoir"
+    },
+    "company": {
+      "adminOnly": "Les factures sont réservées à un administrateur de votre entreprise.",
+      "dueLabel": "Factures à régler",
+      "dueSome": "Somme restant due sur vos factures",
+      "dueNone": "Aucune facture à régler",
+      "dueLoading": "Calcul de la somme à régler…",
+      "dueError": "La somme à régler n'a pas pu être calculée.",
+      "month": "Mois",
+      "allMonths": "Toutes les factures",
+      "shown": "{count, plural, one {# facture affichée} other {# factures affichées}}",
+      "more": "Afficher plus",
+      "loadingMore": "Chargement…",
+      "moreError": "La suite n'a pas pu être chargée.",
+      "emptyText": "Les factures de votre entreprise apparaissent ici.",
+      "emptyMonthTitle": "Aucune facture sur ce mois",
+      "emptyMonthText": "Choisissez un autre mois ou toutes les factures."
     }
   },
   "claims": {
@@ -1888,7 +1923,8 @@
         "title": "Commande ou facture introuvable",
         "text": "Cette commande ou cette facture n'existe pas dans votre compte.",
         "titleCompany": "Commande introuvable",
-        "textCompany": "Cette commande n'existe pas dans votre entreprise."
+        "textCompany": "Cette commande n'existe pas dans votre entreprise.",
+        "textCompanyInvoice": "Cette commande ou cette facture n'existe pas dans votre entreprise."
       },
       "contesting": "Vous contestez la facture <num></num>.",
       "pick": {
@@ -1931,7 +1967,8 @@
         "foundOnInvalid": "Cette date ou cette heure n'est pas valide.",
         "foundInFuture": "La date ou l'heure indiquée est dans le futur.",
         "foundBeforePickup": "Cette date est antérieure à la prise en charge du colis par GOFAST.",
-        "reportedLate": "Le délai de {hours} h est dépassé."
+        "reportedLate": "Le délai de {hours} h est dépassé.",
+        "notOnInvoice": "Ce numéro ne figure pas sur cette facture."
       },
       "categoryPlaceholder": "Choisissez un sujet",
       "number": "Numéro de suivi de la commande",
@@ -2121,8 +2158,7 @@
         "lastAdmin": "Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte.",
         "seeTeam": "Voir mon équipe",
         "openClaim": "Une réclamation est encore en cours. Vous pourrez fermer votre compte quand elle sera résolue.",
-        "seeClaims": "Voir mes réclamations",
-        "seeOwed": "Voir ce que je dois"
+        "seeClaims": "Voir mes réclamations"
       },
       "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
     },

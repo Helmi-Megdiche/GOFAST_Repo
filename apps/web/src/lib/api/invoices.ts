@@ -1,5 +1,6 @@
-import type { components } from "@fastgo/contract";
+import type { components, paths } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
+import { ORDER_SPACES } from "../account/order-space";
 import { CREDIT_NOTE_NUMBER, INVOICE_NUMBER } from "../data/invoice-model";
 import type { InvoiceDetail, InvoiceResult, InvoiceRow } from "../data/invoices";
 import type { InvoicesPort } from "../data/ports";
@@ -20,12 +21,31 @@ const PAGE = 100;
 /** A list is followed to its end or refused: never a cut list shown as the whole one. */
 const MAX_PAGES = 100;
 
+type Query = NonNullable<paths["/v1/invoices"]["get"]["parameters"]["query"]>;
+
+/** `from` and `to` of GET /v1/invoices are Africa/Tunis dates, both included: the month's own days. */
+function monthDates(month: string): { from: string; to: string } {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${last}` };
+}
+
 function fail(status: number, error: unknown): never {
   if (status === 401) throw new AuthRequiredError();
   throw new ServerError(traceIdOf(error));
 }
 
 const notesOf = (invoice: { credit_notes?: Note[] }): Note[] => invoice.credit_notes ?? [];
+
+/** MER2: what only a merchant's monthly invoice carries. */
+const monthlyOf = (invoice: Summary | Detail) =>
+  invoice.period
+    ? {
+        period: invoice.period,
+        ...(invoice.due_on ? { dueOn: invoice.due_on } : {}),
+        overdue: invoice.overdue === true,
+      }
+    : {};
 
 const rowsOf = (invoice: Summary): InvoiceRow[] => [
   {
@@ -36,6 +56,7 @@ const rowsOf = (invoice: Summary): InvoiceRow[] => [
     status: invoice.status,
     totalMillimes: invoice.total_millimes,
     invoiceNumber: null,
+    ...monthlyOf(invoice),
   },
   ...notesOf(invoice).map((note): InvoiceRow => ({
     kind: "creditNote",
@@ -51,7 +72,7 @@ const rowsOf = (invoice: Summary): InvoiceRow[] => [
 export function createApiInvoices(client: Client, locale: Locale = "fr"): InvoicesPort {
   const creditNotePdf = (id: string) => `/v1/credit-notes/${id}/pdf?lang=${locale}`;
 
-  async function readPage(query: { limit?: number; cursor?: string; number?: string }) {
+  async function readPage(query: Query) {
     const { data, error, response } = await client.GET("/v1/invoices", {
       ...NO_STORE,
       params: { query },
@@ -61,10 +82,11 @@ export function createApiInvoices(client: Client, locale: Locale = "fr"): Invoic
   }
 
   /** Every page in turn, until `stop` answers. */
-  async function walk(stop: (items: Summary[]) => boolean): Promise<void> {
+  async function walk(stop: (items: Summary[]) => boolean, filter: Query = {}): Promise<void> {
     let cursor: string | null = null;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const data: Awaited<ReturnType<typeof readPage>> = await readPage({
+        ...filter,
         limit: PAGE,
         ...(cursor ? { cursor } : {}),
       });
@@ -116,6 +138,7 @@ export function createApiInvoices(client: Client, locale: Locale = "fr"): Invoic
         invoice.due_millimes < Math.max(invoice.total_millimes - credited, 0)
           ? `/v1/invoices/${invoice.id}/receipt?lang=${locale}`
           : null,
+      ...monthlyOf(invoice),
     };
   }
 
@@ -157,6 +180,27 @@ export function createApiInvoices(client: Client, locale: Locale = "fr"): Invoic
 
   return {
     kind: "api",
+
+    async page(_session, { month, cursor }) {
+      const data = await readPage({
+        limit: ORDER_SPACES.merchant.pageSize,
+        ...(month ? monthDates(month) : {}),
+        ...(cursor ? { cursor } : {}),
+      });
+      return { rows: data.items.flatMap(rowsOf), nextCursor: data.next_cursor };
+    },
+
+    async companyDue() {
+      let due = 0;
+      await walk(
+        (items) => {
+          due += items.reduce((sum, invoice) => sum + invoice.due_millimes, 0);
+          return false;
+        },
+        { status: ["unpaid", "partial"] },
+      );
+      return due;
+    },
 
     async list() {
       const rows: InvoiceRow[] = [];

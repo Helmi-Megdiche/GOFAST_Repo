@@ -39,7 +39,7 @@ AC01 to AC20 (base, home, order in five screens, confirmation, orders, tracking,
 - `components/signed-in.tsx` guards them; `PerAccount` (`components/page.tsx`) remounts them for another account.
 - Claim screens sit in `AppFrameProvider` (`@/components/account/app-frame`): no second back link, and "Prendre une photo", shrunk by `@fastgo/native/photo` before the upload.
 - The captcha and the contact request are public routes (`lib/app-fetch.ts`). No "Appeler": GOFAST has given no number.
-- The website's invoice pages stay hidden on the API (`invoicesAvailable`); the app shows them.
+- The invoice screens are the website's (`components/account/invoice-*.tsx`, `space` left at `customer`): a change there changes the app.
 - A photo taken for a claim is written by Capacitor in the app's `Pictures` folder: `FileViewerPlugin.clear` empties it too.
 
 ## Ordering (XC11, APP-02, APP-03)

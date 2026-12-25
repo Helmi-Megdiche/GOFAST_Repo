@@ -1,6 +1,7 @@
+import { ORDER_SPACES } from "../account/order-space";
 import { NEWS_ORDERS, newsOf } from "./news";
 import { startMockApplication, submitMockApplication, uploadMockDocument } from "./driver";
-import { getInvoice, listInvoices } from "./invoices";
+import { getInvoice, companyDue, listInvoices, pageInvoices } from "./invoices";
 import type { DriverApplicationPort } from "./ports";
 import { mockCompany, mockContract } from "./company";
 import { AuthRequiredError } from "../api/errors";
@@ -311,7 +312,13 @@ export function createMockProfile(): ProfilePort {
 }
 
 export function createMockInvoices(): InvoicesPort {
-  return { kind: "mock", list: listInvoices, get: getInvoice };
+  return {
+    kind: "mock",
+    list: listInvoices,
+    page: (session, query) => pageInvoices(session, query, ORDER_SPACES.merchant.pageSize),
+    companyDue,
+    get: getInvoice,
+  };
 }
 
 export function createMockHome(): HomePort {
