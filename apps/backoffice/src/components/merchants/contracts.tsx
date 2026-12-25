@@ -233,9 +233,13 @@ export function CompanyPicker({
   onPick,
   error,
   optional = false,
+  onText,
 }: {
   value: Pick<Company, "legal_name"> | null;
+  /** In a form where a company may be left out: Enter in the search does not send that form. */
   optional?: boolean;
+  /** What is typed, so a form can refuse a company that is typed and not picked. */
+  onText?: (text: string) => void;
   onPick: (company: Company | null) => void;
   error?: string;
 }) {
@@ -277,7 +281,17 @@ export function CompanyPicker({
           autoComplete="off"
           maxLength={100}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onText?.(e.target.value);
+          }}
+          onKeyDown={
+            optional
+              ? (e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }
+              : undefined
+          }
         />
       </Field>
       <div aria-live="polite">

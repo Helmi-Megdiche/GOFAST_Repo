@@ -29,8 +29,13 @@ export function merchantQuoteModel(
   const day = (value: string) => ({ text: formatDate(value, lang) });
   const amount = (millimes: number | null): Value =>
     millimes === null ? { text: p.settingOfTheDay } : money(millimes, lang);
-  const zone = (id: string | null): string =>
-    id === null ? p.everyOtherZone : (zones.get(id)?.[lang] ?? id);
+  const zone = ({ service, zone_id: id }: MerchantQuoteOut["prices"][number]): string => {
+    if (id !== null) return zones.get(id)?.[lang] ?? id;
+    // "Other" only when the same offer has a line of its own for some zone.
+    return quote.prices.some((l) => l.service === service && l.zone_id !== null)
+      ? p.everyOtherZone
+      : p.allZones;
+  };
   const { terms, fees } = quote;
   return {
     lang,
@@ -50,7 +55,7 @@ export function merchantQuoteModel(
       headers: [p.columns.offer, p.columns.zone, p.columns.base, p.columns.packaging],
       rows: quote.prices.map((l) => [
         [{ text: c.offers[l.service].name }],
-        [{ text: zone(l.zone_id) }],
+        [{ text: zone(l) }],
         [money(l.base_millimes, lang)],
         [
           l.packaging_millimes === null

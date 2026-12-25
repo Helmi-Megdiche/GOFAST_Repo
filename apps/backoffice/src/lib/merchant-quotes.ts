@@ -43,7 +43,7 @@ export function quoteSteps(q: Pick<Quote, "status" | "expired">) {
     approve: q.status === "draft" && !q.expired,
     accept: q.status === "approved" && !q.expired,
     refuse: q.status === "approved",
-    withdraw: q.status === "draft" || q.status === "approved",
+    withdraw: q.status === "draft" || q.status === "approved" || q.status === "accepted",
     contract: q.status === "accepted",
     pdf: q.status !== "draft" && q.status !== "withdrawn",
   };

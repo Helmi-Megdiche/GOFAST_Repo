@@ -246,7 +246,14 @@ test("GES-10 a form error focuses its field; a request that is not a quote is sa
   expect(posts(fake)).toEqual([]);
   await field(page, "Téléphone").fill("22 123 456");
   await fill(page);
+  // Typed and not picked: Enter sends nothing, and the form says it instead of dropping the company.
   await field(page, "Société").fill("Rim");
+  await field(page, "Société").press("Enter");
+  await expect(main(page)).not.toContainText(messages.fr.backoffice.quotes.form.companyNotPicked);
+  await button(page, "Préparer le devis").click();
+  await expect(main(page)).toContainText(messages.fr.backoffice.quotes.form.companyNotPicked);
+  await expect(field(page, "Société")).toBeFocused();
+  expect(posts(fake)).toEqual([]);
   await main(page)
     .getByRole("button", { name: /Maison Rim SARL/ })
     .click();
@@ -263,6 +270,25 @@ test("GES-10 a form error focuses its field; a request that is not a quote is sa
   await button(page, "Préparer le contrat").click();
   await expect(dialog(page)).toContainText("Société nommée sur le devis.");
   await expect(dialog(page).getByRole("textbox", { name: "Société" })).toHaveCount(0);
+});
+
+test("GES-10 the button stays off until the new quote is on screen", async ({ page }) => {
+  const api = quotesApi();
+  await signIn(page, api, "operations");
+  await page.goto(`/fr/contrats/devis/nouveau?demande=${TICKET}`);
+  await fill(page);
+  let open = () => {};
+  const held = new Promise<void>((resolve) => (open = resolve));
+  await page.route(/\/contrats\/devis\/d0[^?]*\?.*_rsc/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await button(page, "Préparer le devis").click();
+  await expect.poll(() => api.state.quotes.length).toBe(1);
+  await expect(main(page).locator('form button[type="submit"]')).toBeDisabled();
+  open();
+  await expect(page).toHaveURL(/\/contrats\/devis\/d0/);
+  expect(api.state.quotes).toHaveLength(1);
 });
 
 test("GES-10 each refusal has its own text", async ({ page }) => {

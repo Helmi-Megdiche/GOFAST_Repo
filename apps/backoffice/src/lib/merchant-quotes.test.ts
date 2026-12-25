@@ -68,7 +68,11 @@ describe("GES-10: merchant quotes", () => {
       withdraw: true,
     });
     expect(quoteSteps({ status: "withdrawn", expired: false }).pdf).toBe(false);
-    expect(quoteSteps({ status: "accepted", expired: false }).contract).toBe(true);
+    expect(quoteSteps({ status: "accepted", expired: false })).toMatchObject({
+      contract: true,
+      withdraw: true,
+    });
+    expect(quoteSteps({ status: "contracted", expired: false }).withdraw).toBe(false);
   });
 
   it("GES-10: the status chip lives in the address", () => {

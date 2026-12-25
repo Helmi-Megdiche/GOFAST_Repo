@@ -3,7 +3,7 @@ post:
   summary: Record the answer to a quote, or withdraw it
   description: >-
     GES-10 (YB3). Operations or Admin records what the merchant answered to an `approved` quote (`accepted`, `refused`), or withdraws a
-    `draft` or an `approved` quote. Final. Written in the audit log (`merchantQuoteClosed`). Idempotent by key (R202). Refusals, with
+    `draft`, `approved` or `accepted` quote. Final. Written in the audit log (`merchantQuoteClosed`). Idempotent by key (R202). Refusals, with
     nothing written: 409 STATE_CONFLICT on `status`, reason `notApproved` (an answer to a quote that is not `approved`), `alreadyClosed`, or
     `expired` (accepted after `valid_until`); 409 KEY_REUSED when the key was used with other content (provisional, YB3).
   tags: [merchants]

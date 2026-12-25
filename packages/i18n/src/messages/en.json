@@ -8611,7 +8611,8 @@
         "companyOptional": "Optional: pick it if the merchant already has an account.",
         "terms": "Contract terms",
         "submit": "Prepare the quote",
-        "sending": "Sending…"
+        "sending": "Sending…",
+        "companyNotPicked": "Pick a company from the list, or clear this field."
       },
       "detail": {
         "title": "Quote {number}",
@@ -8663,7 +8664,8 @@
           "refuse": "Answer recorded: quote refused.",
           "withdraw": "Quote withdrawn.",
           "contract": "Contract and price grid prepared. They wait for approval."
-        }
+        },
+        "expired": "The validity date is over: nothing to do here."
       },
       "pdf": {
         "title": "Download the PDF",
@@ -9547,7 +9549,8 @@
       "no": "No",
       "validUntil": "Valid until",
       "vat": "VAT",
-      "stamp": "Stamp duty"
+      "stamp": "Stamp duty",
+      "allZones": "All zones"
     },
     "report": {
       "period": "From {from} to {to}",

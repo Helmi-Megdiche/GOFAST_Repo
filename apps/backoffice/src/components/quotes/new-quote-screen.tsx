@@ -172,6 +172,10 @@ function Form({ start }: { start: Start }) {
   const today = todayTunis();
   const [values, setValues] = useState(start.form);
   const [company, setCompany] = useState(start.company);
+  const [typed, setTyped] = useState("");
+  const [notPicked, setNotPicked] = useState(false);
+  // Stays true until the page of the new quote replaces this one: a second click would make a second quote.
+  const [made, setMade] = useState(false);
   const [errors, setErrors] = useState<QuoteErrors | null>(null);
   const step = useQuoteStep<Quote>();
   const { form, flag } = useFocusInvalid();
@@ -185,15 +189,19 @@ function Form({ start }: { start: Start }) {
       locale,
       today,
     );
+    const loose = company === null && typed.trim() !== "";
+    setNotPicked(loose);
     setErrors(parsed.ok ? null : parsed.errors);
-    if (!parsed.ok) {
+    if (!parsed.ok || loose) {
       flag();
       return;
     }
     const done = await step.run(JSON.stringify(parsed.body), (client, key) =>
       createQuote(client, parsed.body, key),
     );
-    if (done) router.push(`/contrats/devis/${done.id}`);
+    if (!done) return;
+    setMade(true);
+    router.push(`/contrats/devis/${done.id}`);
   }
 
   return (
@@ -261,7 +269,17 @@ function Form({ start }: { start: Start }) {
           </Field>
         </div>
         <div className="flex flex-col gap-1">
-          <CompanyPicker value={company} onPick={setCompany} optional />
+          <CompanyPicker
+            value={company}
+            onPick={setCompany}
+            onText={setTyped}
+            error={
+              notPicked && company === null && typed.trim() !== ""
+                ? t("companyNotPicked")
+                : undefined
+            }
+            optional
+          />
           <p className="text-xs text-muted">{t("companyOptional")}</p>
         </div>
       </Card>
@@ -317,8 +335,13 @@ function Form({ start }: { start: Start }) {
         onLineCount={() => setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e))}
       />
       {step.error ? <Alert tone="error">{step.error}</Alert> : null}
-      <Button type="submit" className="self-start" disabled={step.busy} aria-busy={step.busy}>
-        {step.busy ? t("sending") : t("submit")}
+      <Button
+        type="submit"
+        className="self-start"
+        disabled={step.busy || made}
+        aria-busy={step.busy || made}
+      >
+        {step.busy || made ? t("sending") : t("submit")}
       </Button>
     </form>
   );

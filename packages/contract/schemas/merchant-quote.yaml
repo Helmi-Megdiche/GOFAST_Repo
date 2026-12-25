@@ -5,8 +5,8 @@ MerchantQuoteStatus:
   enum: [draft, approved, accepted, refused, withdrawn, contracted]
   description: >-
     A `draft` is prepared by operations or admin. Management approves it, never its author (as DR17 and CC4 for a price grid): it can then be
-    given to the merchant. The merchant's answer makes it `accepted` or `refused`. `withdrawn`: GOFAST takes back a draft or an approved
-    quote. `contracted`: a draft contract and its draft price grid were made from an accepted quote.
+    given to the merchant. The merchant's answer makes it `accepted` or `refused`. `withdrawn`: GOFAST takes back a
+    quote that has no contract yet. `contracted`: a draft contract and its draft price grid were made from an accepted quote.
 MerchantQuoteTerms:
   type: object
   description: The terms of the contract the quote offers, with the meaning they have in `ContractCreate`.
@@ -152,7 +152,7 @@ MerchantQuoteClose:
     outcome:
       type: string
       enum: [accepted, refused, withdrawn]
-      description: "`accepted` and `refused` are the merchant's answer to an approved quote. `withdrawn` is GOFAST's, for a draft or an approved quote."
+      description: "`accepted` and `refused` are the merchant's answer to an approved quote. `withdrawn` is GOFAST's, for a draft, approved or accepted quote."
 MerchantQuoteContract:
   type: object
   required: [company_id, effective_on]

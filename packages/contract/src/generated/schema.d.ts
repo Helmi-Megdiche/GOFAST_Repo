@@ -2924,7 +2924,7 @@ export interface paths {
         put?: never;
         /**
          * Record the answer to a quote, or withdraw it
-         * @description GES-10 (YB3). Operations or Admin records what the merchant answered to an `approved` quote (`accepted`, `refused`), or withdraws a `draft` or an `approved` quote. Final. Written in the audit log (`merchantQuoteClosed`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notApproved` (an answer to a quote that is not `approved`), `alreadyClosed`, or `expired` (accepted after `valid_until`); 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+         * @description GES-10 (YB3). Operations or Admin records what the merchant answered to an `approved` quote (`accepted`, `refused`), or withdraws a `draft`, `approved` or `accepted` quote. Final. Written in the audit log (`merchantQuoteClosed`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notApproved` (an answer to a quote that is not `approved`), `alreadyClosed`, or `expired` (accepted after `valid_until`); 409 KEY_REUSED when the key was used with other content (provisional, YB3).
          */
         post: operations["closeMerchantQuote"];
         delete?: never;
@@ -9164,7 +9164,7 @@ export interface components {
         };
         MerchantQuoteClose: {
             /**
-             * @description `accepted` and `refused` are the merchant's answer to an approved quote. `withdrawn` is GOFAST's, for a draft or an approved quote.
+             * @description `accepted` and `refused` are the merchant's answer to an approved quote. `withdrawn` is GOFAST's, for a draft, approved or accepted quote.
              * @enum {string}
              */
             outcome: "accepted" | "refused" | "withdrawn";
@@ -9207,7 +9207,7 @@ export interface components {
         /** @description The name of the shop or company the quote is for. Not blank. */
         MerchantQuoteShop: string;
         /**
-         * @description A `draft` is prepared by operations or admin. Management approves it, never its author (as DR17 and CC4 for a price grid): it can then be given to the merchant. The merchant's answer makes it `accepted` or `refused`. `withdrawn`: GOFAST takes back a draft or an approved quote. `contracted`: a draft contract and its draft price grid were made from an accepted quote.
+         * @description A `draft` is prepared by operations or admin. Management approves it, never its author (as DR17 and CC4 for a price grid): it can then be given to the merchant. The merchant's answer makes it `accepted` or `refused`. `withdrawn`: GOFAST takes back a quote that has no contract yet. `contracted`: a draft contract and its draft price grid were made from an accepted quote.
          * @enum {string}
          */
         MerchantQuoteStatus: "draft" | "approved" | "accepted" | "refused" | "withdrawn" | "contracted";

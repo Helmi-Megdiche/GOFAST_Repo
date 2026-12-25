@@ -80,6 +80,9 @@ export function QuoteActions({
       {!prepares && quote.status === "withdrawn" ? (
         <p className="text-sm text-muted">{t("withdrawn")}</p>
       ) : null}
+      {!prepares && quote.status === "draft" && quote.expired ? (
+        <p className="text-sm text-muted">{t("expired")}</p>
+      ) : null}
       {may.pdf ? <Pdf quote={quote} /> : null}
       {prepares ? (
         <>

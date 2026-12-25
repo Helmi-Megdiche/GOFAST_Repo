@@ -8611,7 +8611,8 @@
         "companyOptional": "Facultatif : à choisir si le commerçant a déjà un compte.",
         "terms": "Conditions du contrat",
         "submit": "Préparer le devis",
-        "sending": "Envoi…"
+        "sending": "Envoi…",
+        "companyNotPicked": "Choisissez une société dans la liste, ou videz ce champ."
       },
       "detail": {
         "title": "Devis {number}",
@@ -8663,7 +8664,8 @@
           "refuse": "Réponse enregistrée : devis refusé.",
           "withdraw": "Devis retiré.",
           "contract": "Contrat et grille préparés. Ils restent à valider."
-        }
+        },
+        "expired": "La date de validité est passée : rien à faire ici."
       },
       "pdf": {
         "title": "Télécharger le PDF",
@@ -9547,7 +9549,8 @@
       "no": "Non",
       "validUntil": "Valable jusqu’au",
       "vat": "TVA",
-      "stamp": "Timbre"
+      "stamp": "Timbre",
+      "allZones": "Toutes les zones"
     },
     "report": {
       "period": "Du {from} au {to}",

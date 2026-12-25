@@ -393,7 +393,7 @@ describe("GES-10: the refusals, with nothing written", () => {
     await refused(() => approve(approvedId), 409, "STATE_CONFLICT", ["status:notDraft"]);
     for (const outcome of ["accepted", "refused"])
       await refused(() => close(draftId, outcome), 409, "STATE_CONFLICT", ["status:notApproved"]);
-    for (const outcome of ["accepted", "refused", "withdrawn"])
+    for (const outcome of ["accepted", "refused"])
       await refused(() => close(acceptedId, outcome), 409, "STATE_CONFLICT", [
         "status:alreadyClosed",
       ]);
@@ -436,6 +436,25 @@ describe("GES-10: the refusals, with nothing written", () => {
     await closeCompany(merchant.company!);
     await refused(() => contractIt(id, merchant.company!), 404, "NOT_FOUND");
     expect((await read(id)).status).toBe("accepted");
+    // It would wait for ever: it can be withdrawn, once, and gives no contract after that.
+    expect((await close(id, "withdrawn")).body.status).toBe("withdrawn");
+    await refused(() => close(id, "withdrawn"), 409, "STATE_CONFLICT", ["status:alreadyClosed"]);
+    const open = await merchantPerson();
+    await refused(() => contractIt(id, open.company!), 409, "STATE_CONFLICT", [
+      "status:notAccepted",
+    ]);
+  });
+
+  it("GES-10: on its last day a quote is still approved and accepted", async () => {
+    const id = await inState("draft", { valid_until: tunis(1) });
+    clock = 86_400_000;
+    try {
+      expect((await read(id)).expired).toBe(false);
+      expect((await approve(id)).body.status).toBe("approved");
+      expect((await close(id, "accepted")).body.status).toBe("accepted");
+    } finally {
+      clock = 0;
+    }
   });
 
   it("GES-10: after its last day a quote can only be withdrawn or refused", async () => {

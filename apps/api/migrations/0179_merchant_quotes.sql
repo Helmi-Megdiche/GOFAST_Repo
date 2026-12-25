@@ -92,11 +92,12 @@ begin
       old.payment_terms_days, old.cod_cycle, old.cod_offsets_overdue, old.prices, old.fees, old.created_by, old.created_at)
      or not ((old.status = 'draft' and new.status in ('approved', 'withdrawn'))
              or (old.status = 'approved' and new.status in ('accepted', 'refused', 'withdrawn'))
-             or (old.status = 'accepted' and new.status = 'contracted'))
+             or (old.status = 'accepted' and new.status in ('contracted', 'withdrawn')))
      -- What a step has written stays.
      or (old.approved_at is not null and (new.approved_by, new.approved_at) is distinct from (old.approved_by, old.approved_at))
      or (new.status <> 'approved' and old.approved_at is null and new.approved_at is not null)
-     or (old.closed_at is not null and (new.closed_by, new.closed_at) is distinct from (old.closed_by, old.closed_at))
+     -- An accepted quote taken back says who took it back; the audit log keeps who recorded the answer.
+     or (old.closed_at is not null and new.status <> 'withdrawn' and (new.closed_by, new.closed_at) is distinct from (old.closed_by, old.closed_at))
      -- The company is set by the contract step only, when the quote named none.
      or (new.company_id is distinct from old.company_id and not (old.company_id is null and new.status = 'contracted')) then
     raise exception 'GES-10: this change of a merchant quote is not allowed' using errcode = 'restrict_violation';
@@ -233,7 +234,8 @@ begin
   v_actor := core.contract_actor('operations', 'admin');
   select k.status, k.valid_until into q from core.merchant_quotes k where k.id = p_id for update;
   if not found then raise exception 'merchant quote not found' using errcode = 'no_data_found'; end if;
-  if q.status not in ('draft', 'approved') then
+  -- An accepted quote can still be withdrawn, or one whose company has closed would wait for its contract for ever.
+  if q.status not in ('draft', 'approved') and not (q.status = 'accepted' and p_outcome = 'withdrawn') then
     raise exception 'the quote is closed' using errcode = '55000', hint = 'alreadyClosed';
   end if;
   if p_outcome <> 'withdrawn' and q.status <> 'approved' then

@@ -58,9 +58,13 @@ describe("GES-10: the PDF of a merchant quote", () => {
       const model = merchantQuoteModel(quote(), zones, lang);
       expect(model.fileName).toBe("DV-0001.pdf");
       expect(model.table.rows.map((r) => r[1]![0]!.text)).toEqual([
-        p.everyOtherZone,
+        p.allZones,
         zones.get(ZONE)![lang],
       ]);
+      const both = quote().prices.map((l) => ({ ...l, service: "express" as const }));
+      expect(
+        merchantQuoteModel(quote({ prices: both }), zones, lang).table.rows[0]![1]![0]!.text,
+      ).toBe(p.everyOtherZone);
       expect(model.table.rows[1]![3]![0]!.text).toBe(p.notOffered);
       expect(model.table.rows[0]![0]![0]!.text).toBe(messages[lang].offers.standard.name);
       const details = new Map(model.details!.map((f) => [f.label, f.value.text]));

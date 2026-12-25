@@ -344,6 +344,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `apiPdf.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
+| `apiPdf.merchantQuote.allZones` | كل المناطق | Toutes les zones | [ ] |
 | `apiPdf.merchantQuote.columns.base` | السعر الأساسي | Prix de base | [ ] |
 | `apiPdf.merchantQuote.columns.offer` | الخدمة | Offre | [ ] |
 | `apiPdf.merchantQuote.columns.packaging` | التغليف | Emballage | [ ] |
@@ -4753,6 +4754,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.quotes.actions.done.contract` | تم إعداد العقد وجدول الأسعار، وهما في انتظار المصادقة. | Contrat et grille préparés. Ils restent à valider. | [ ] |
 | `backoffice.quotes.actions.done.refuse` | سُجّل الرد: العرض مرفوض. | Réponse enregistrée : devis refusé. | [ ] |
 | `backoffice.quotes.actions.done.withdraw` | تم سحب العرض. | Devis retiré. | [ ] |
+| `backoffice.quotes.actions.expired` | انقضت مدة الصلاحية: لا يوجد إجراء متاح لك هنا. | La date de validité est passée : rien à faire ici. | [ ] |
 | `backoffice.quotes.actions.own` | أنت من أعدّ هذا العرض: يجب أن يصادق عليه شخص آخر. | Vous avez préparé ce devis : une autre personne doit le valider. | [ ] |
 | `backoffice.quotes.actions.refuse` | تسجيل «مرفوض» | Noter « refusé » | [ ] |
 | `backoffice.quotes.actions.title` | الإجراءات | Actions | [ ] |
@@ -4819,6 +4821,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.quotes.errors.unknownCompany` | هذه الشركة غير موجودة أو حسابها مغلق. | Cette société est introuvable ou son compte est fermé. | [ ] |
 | `backoffice.quotes.errors.unknownZone` | إحدى مناطق العرض لم تعد موجودة. اختر منطقة أخرى. | Une zone du devis n'existe plus. Choisissez-en une autre. | [ ] |
 | `backoffice.quotes.expired` | منتهي الصلاحية | Expiré | [ ] |
+| `backoffice.quotes.form.companyNotPicked` | اختر شركة من القائمة أو أفرغ هذا الحقل. | Choisissez une société dans la liste, ou videz ce champ. | [ ] |
 | `backoffice.quotes.form.companyOptional` | اختياري: اختر الشركة إذا كان للتاجر حساب. | Facultatif : à choisir si le commerçant a déjà un compte. | [ ] |
 | `backoffice.quotes.form.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
 | `backoffice.quotes.form.emailInvalid` | أدخل عنوان بريد إلكتروني صحيحًا. | Saisissez une adresse e-mail valide. | [ ] |
