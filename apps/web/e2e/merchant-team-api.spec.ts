@@ -1,6 +1,9 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
+import { addressBox } from "./flow";
+import { funnelReply } from "./funnel-api";
+import { CENTRE, routeTiles } from "./tiles-fixture";
 import { LOCALES, VIEWPORTS, checkPage, leavesOnce, noOverflow, axe } from "./helpers";
 
 /**
@@ -47,6 +50,7 @@ const POINT = {
   label: "Dépôt Lac",
   text: "5 Rue des Entrepreneurs",
   landmark: "Portail bleu",
+  pin: null,
 };
 
 async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row[] } = {}) {
@@ -174,7 +178,7 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
     }
     if (path === "/v1/me/pickup-points") {
       if (method === "GET") return { status: 200, body: state.points };
-      const row = { id: uuid(600), landmark: "", ...(body as Row) };
+      const row = { id: uuid(600), landmark: "", pin: null, ...(body as Row) };
       state.points.push(row);
       return { status: 201, body: row };
     }
@@ -193,8 +197,9 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
       list[at] = { ...list[at], ...(body as Row) };
       return { status: 200, body: list[at] };
     }
-    // Not faked by this spec: the contract fixture fails the test on this 501.
-    return { status: 501 };
+    // The map and the address search of the point form (CMD-02).
+    // Not faked by this spec: the contract fixture fails the test on a 501.
+    return funnelReply(`${method} ${path}`, body) ?? { status: 501 };
   }
 
   return {
@@ -424,11 +429,11 @@ test("PRO-03: add, edit and delete a pickup point", async ({ page }) => {
   await expect(main(page).getByText("Mock Fixture Point")).toHaveCount(0);
   await main(page).getByRole("button", { name: "Ajouter un point" }).click();
   await main(page).getByLabel("Nom du point").fill("Boutique");
-  await main(page).getByRole("textbox").nth(1).fill("Avenue Habib Bourguiba");
+  await addressBox(page, "Adresse").fill("Avenue Habib Bourguiba");
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(main(page).getByRole("heading", { name: "Boutique" })).toBeVisible();
   expect(api.calls("POST", "/v1/me/pickup-points").map((c) => c.body)).toEqual([
-    { label: "Boutique", text: "Avenue Habib Bourguiba", landmark: "" },
+    { label: "Boutique", text: "Avenue Habib Bourguiba", landmark: "", pin: null },
   ]);
 
   await main(page).getByRole("button", { name: "Modifier Boutique" }).click();
@@ -449,6 +454,105 @@ test("PRO-03: an empty list shows the empty state, not the mock rows (RV-28)", a
   await expect(main(page).getByText("Aucun point d'enlèvement.")).toBeVisible();
   await expect(main(page).getByText("Mock Fixture Point")).toHaveCount(0);
 });
+
+const card = (page: Page, name: string) =>
+  main(page).getByRole("listitem").filter({ hasText: name });
+const map = (page: Page) => main(page).getByTestId("street-map");
+const save = (page: Page) => main(page).getByRole("button", { name: "Enregistrer" }).click();
+const PINNED = "Repère placé sur la carte";
+const NOT_PINNED = "Aucun repère sur la carte";
+
+const FOUND: Reply = {
+  status: 200,
+  body: {
+    available: true,
+    suggestions: [
+      {
+        name: "Rue de Rome",
+        area: "Bab Bhar, Tunis",
+        text: "12 Rue de Rome, Tunis",
+        pin: CENTRE,
+        zone_id: null,
+      },
+    ],
+  },
+};
+
+test("PRO-03 CMD-02 R209: a searched address places the pin; another street unchecked drops it", async ({
+  page,
+}) => {
+  // No map animation: the click below must land on the view that shows the pin.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await routeTiles(page);
+  const api = await fakeApi(page);
+  await openPoints(page);
+  await expect(card(page, POINT.label)).toContainText(NOT_PINNED);
+  await main(page).getByRole("button", { name: "Ajouter un point" }).click();
+  await main(page).getByLabel("Nom du point").fill("Boutique");
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  api.plan("POST /v1/address-searches", FOUND);
+  await addressBox(page, "Adresse").fill("rue de Rome");
+  await main(page).getByRole("option").filter({ hasText: "Rue de Rome" }).click();
+  await expect(main(page).getByTestId("map-pin")).toBeVisible();
+  // Move it: a click east of the searched place.
+  const box = (await map(page).boundingBox())!;
+  await map(page).click({ position: { x: box.width / 2 + 60, y: box.height / 2 } });
+  await expect(main(page).getByTestId("pin-placed")).toHaveText(/^Repère placé( près de .+)?$/);
+  await save(page);
+  await expect(card(page, "Boutique")).toContainText(PINNED);
+  const [created] = api.calls("POST", "/v1/me/pickup-points");
+  expect((created!.body!.pin as { x: number }).x).toBeGreaterThan(CENTRE.x);
+
+  await main(page).getByRole("button", { name: "Modifier Boutique" }).click();
+  // The map opening moves the buttons under it.
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  await addressBox(page, "Adresse").fill("1 Rue Autre");
+  await expect(main(page).getByTestId("pin-placed")).toContainText("vérifiez");
+  await save(page);
+  await expect(card(page, "Boutique")).toContainText(NOT_PINNED);
+  const [updated] = api.calls("PATCH", `/v1/me/pickup-points/${uuid(600)}`);
+  expect(updated!.body).toMatchObject({ text: "1 Rue Autre", pin: null });
+});
+
+test("PRO-03 CMD-02: with no tile file the point is saved without a pin", async ({ page }) => {
+  await routeTiles(page, false);
+  const api = await fakeApi(page);
+  await openPoints(page);
+  await main(page).getByRole("button", { name: "Ajouter un point" }).click();
+  await main(page).getByLabel("Nom du point").fill("Boutique");
+  await addressBox(page, "Adresse").fill("1 Rue Autre");
+  await expect(map(page)).toHaveCount(0);
+  await save(page);
+  await expect(card(page, "Boutique")).toContainText(NOT_PINNED);
+  expect(api.calls("POST", "/v1/me/pickup-points")[0]!.body).toMatchObject({ pin: null });
+});
+
+test("PRO-03 CMD-02 EX12: a user reads which points have a pin, without any button", async ({
+  page,
+}) => {
+  await fakeApi(page, { role: "user", points: [{ ...POINT, pin: CENTRE }] });
+  await openPoints(page);
+  await expect(card(page, POINT.label)).toContainText(PINNED);
+  await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+for (const locale of [...LOCALES, { code: "en", dir: "ltr" } as const]) {
+  for (const viewport of VIEWPORTS) {
+    test(`PRO-03 CMD-02: the point form and its map, ${locale.code} ${viewport.width}px, axe, no overflow`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await routeTiles(page);
+      await fakeApi(page, { points: [{ ...POINT, pin: CENTRE }] });
+      await openPoints(page, locale.code);
+      await content(page).getByRole("listitem").getByRole("button").first().click();
+      await expect(map(page)).toHaveAttribute("data-ready", "");
+      await expect(main(page).getByTestId("map-pin")).toBeVisible();
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page), "axe, point form").toEqual([]);
+    });
+  }
+}
 
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {

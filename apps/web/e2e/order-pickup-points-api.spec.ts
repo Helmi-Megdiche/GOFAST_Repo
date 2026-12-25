@@ -31,18 +31,21 @@ const SHOP: Point = {
   label: "Boutique Test",
   text: "5 Rue des Essais",
   landmark: "Portail bleu",
+  pin: null,
 };
 const DEPOT: Point = {
   id: uuid(602),
   label: "Dépôt Fictif",
   text: "12 Rue des Exemples",
   landmark: "",
+  pin: null,
 };
 const ELSEWHERE: Point = {
   id: uuid(603),
   label: "Magasin Autre",
   text: "8 Rue Inventée",
   landmark: "",
+  pin: null,
 };
 
 const session = (accountId: string, kind: "merchant" | "customer") =>
@@ -65,6 +68,7 @@ async function fakeApi(
     points: opts.points ?? [SHOP, DEPOT],
     calls: [] as string[],
     orders: [] as S["OrderCreate"][],
+    quotes: [] as S["QuoteRequest"][],
     failPoints: 0,
     /** Holds the list's answer back until called. */
     hold: null as null | Promise<void>,
@@ -89,6 +93,7 @@ async function fakeApi(
     const raw = request.postData();
     const body = raw ? (JSON.parse(raw) as unknown) : null;
     let reply = funnelReply(key, body);
+    if (key === "POST /v1/quotes") state.quotes.push(body as S["QuoteRequest"]);
     if (key === "POST /v1/zone-checks") await state.holdZone;
     if (key === "GET /v1/me/pickup-points") {
       await state.hold;
@@ -147,6 +152,40 @@ const delegation = (page: Page, code = "fr") =>
 const picker = (page: Page, code = "fr") =>
   page.getByRole("group", { name: messages(code).order.pickupPoints.legend });
 
+/** From a filled W11 to the order sent. */
+async function finishOrder(page: Page, code = "fr") {
+  const m = messages(code);
+  await page.locator('main input[name="name"]').fill("Yasmine K.");
+  await page.locator('main input[name="phone"]').fill("+216 20 000 011");
+  await page.locator('main select[name="slotId"]').selectOption({ index: 1 });
+  const next = page.getByRole("button", { name: m.cmd.continue });
+  await next.click();
+
+  await expect(page).toHaveURL(/\/commander\/destinataire$/);
+  await addressBox(page, m.order.recipient.address).fill("Rue Ibn Khaldoun");
+  await delegation(page, code).selectOption(ZONES.marsa);
+  await page.locator('main input[name="name"]').fill("Amel B.");
+  await page.locator('main input[name="phone"]').fill("+216 50 000 000");
+  await next.click();
+  await expect(page).toHaveURL(/\/commander\/colis$/);
+  await page.locator('main input[name="type"][value="small"]').check();
+  await page.locator('main input[name="weights.0"]').fill("2");
+  await page.locator('main input[name="content"]').fill("Documents de test");
+  await next.click();
+  await expect(page).toHaveURL(/\/commander\/service$/);
+  await page.locator('main input[name="service"][value="standard"]').check();
+  await page.getByRole("button", { name: m.order.service.submit }).click();
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  await page.locator('main input[name="payment"]').first().check();
+  await page.locator('main input[type="checkbox"]').check();
+  await page.getByRole("button", { name: m.order.review.submit }).click();
+  await expect(page).toHaveURL(/\/commander\/(code|confirmation)/);
+  if (/\/code$/.test(page.url())) {
+    await page.locator("main input").first().fill(FIRST_CODE);
+    await page.locator('main form button[type="submit"]').click();
+  }
+}
+
 for (const { code } of ALL_LOCALES) {
   test(`PRO-03 EX06: a merchant picks a pickup point and orders from it (${code})`, async ({
     page,
@@ -173,35 +212,7 @@ for (const { code } of ALL_LOCALES) {
     await card(page, SHOP.label).click();
     await expect(delegation(page, code)).toHaveValue(ZONES.tunis);
 
-    await page.locator('main input[name="name"]').fill("Yasmine K.");
-    await page.locator('main input[name="phone"]').fill("+216 20 000 011");
-    await page.locator('main select[name="slotId"]').selectOption({ index: 1 });
-    const next = page.getByRole("button", { name: m.cmd.continue });
-    await next.click();
-
-    await expect(page).toHaveURL(/\/commander\/destinataire$/);
-    await addressBox(page, m.order.recipient.address).fill("Rue Ibn Khaldoun");
-    await delegation(page, code).selectOption(ZONES.marsa);
-    await page.locator('main input[name="name"]').fill("Amel B.");
-    await page.locator('main input[name="phone"]').fill("+216 50 000 000");
-    await next.click();
-    await expect(page).toHaveURL(/\/commander\/colis$/);
-    await page.locator('main input[name="type"][value="small"]').check();
-    await page.locator('main input[name="weights.0"]').fill("2");
-    await page.locator('main input[name="content"]').fill("Documents de test");
-    await next.click();
-    await expect(page).toHaveURL(/\/commander\/service$/);
-    await page.locator('main input[name="service"][value="standard"]').check();
-    await page.getByRole("button", { name: m.order.service.submit }).click();
-    await expect(page).toHaveURL(/\/commander\/verification$/);
-    await page.locator('main input[name="payment"]').first().check();
-    await page.locator('main input[type="checkbox"]').check();
-    await page.getByRole("button", { name: m.order.review.submit }).click();
-    await expect(page).toHaveURL(/\/commander\/(code|confirmation)/);
-    if (/\/code$/.test(page.url())) {
-      await page.locator("main input").first().fill(FIRST_CODE);
-      await page.locator('main form button[type="submit"]').click();
-    }
+    await finishOrder(page, code);
     await expect.poll(() => api.state.orders.length).toBe(1);
     const sent = api.state.orders[0]!;
     expect(sent.sender.address.text).toBe(SHOP.text);
@@ -338,6 +349,61 @@ test("PRO-03 CMD-07: the only point does not overwrite what another tab typed me
   expect(stored).toContain("1 Rue Tapée");
 });
 
+const WEST = { x: 10.1801, y: 36.7988 };
+const EAST = { x: 10.1855, y: 36.8001 };
+
+test("PRO-03 CMD-02 R201 R209: a pinned point's pin decides the délégation and goes with the order", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { points: [{ ...SHOP, pin: EAST }, DEPOT] });
+  await start(page);
+  await card(page, SHOP.label).check();
+  await expect(delegation(page)).toHaveValue(ZONES.marsa);
+  await finishOrder(page);
+  await expect.poll(() => api.state.orders.length).toBe(1);
+  expect(api.state.orders[0]!.sender.address.pin).toEqual(EAST);
+  expect(api.state.quotes.length).toBeGreaterThan(0);
+  for (const quote of api.state.quotes)
+    expect(JSON.stringify(quote)).toContain(JSON.stringify(EAST));
+});
+
+test("PRO-03 CMD-02 R201: a point without a pin drops the last pin and its délégation", async ({
+  page,
+}) => {
+  await fakeApi(page, { points: [{ ...SHOP, pin: EAST }, DEPOT] });
+  await start(page);
+  await card(page, SHOP.label).check();
+  await expect(delegation(page)).toHaveValue(ZONES.marsa);
+  await card(page, DEPOT.label).check();
+  await expect(address(page)).toHaveValue(DEPOT.text);
+  await expect(delegation(page)).toHaveValue("");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem("fg.order.draft.v1")!).sender.address.pin,
+      ),
+    )
+    .toBeNull();
+});
+
+test("PRO-03 CMD-02 R201: twins with different pins replace each other, and the pin tells them apart", async ({
+  page,
+}) => {
+  const west = { ...SHOP, pin: WEST };
+  const east = { ...SHOP, id: uuid(604), label: "Boutique Bis", pin: EAST };
+  await fakeApi(page, { points: [west, east] });
+  await start(page);
+  await card(page, west.label).check();
+  await expect(delegation(page)).toHaveValue(ZONES.tunis);
+  await card(page, east.label).check();
+  await expect(card(page, east.label)).toBeChecked();
+  await expect(delegation(page)).toHaveValue(ZONES.marsa);
+  // Nothing was picked after a reload: the draft's pin names the point.
+  await page.reload();
+  await expect(card(page, east.label)).toBeChecked();
+  await expect(card(page, west.label)).not.toBeChecked();
+});
+
 for (const kind of ["customer", "guest"] as const) {
   test(`PRO-03: a ${kind} sees no picker and no list is asked`, async ({ page }) => {
     const api = await fakeApi(page, { kind });
@@ -393,8 +459,20 @@ test("PRO-03: a failed list says so, retries, and the form still works by hand",
 });
 
 const LONG: Point[] = [
-  { id: uuid(611), label: "W".repeat(120), text: "A".repeat(300), landmark: "B".repeat(300) },
-  { id: uuid(612), label: "محل الاختبار ".repeat(9).trim(), text: "شارع التجربة", landmark: "" },
+  {
+    id: uuid(611),
+    label: "W".repeat(120),
+    text: "A".repeat(300),
+    landmark: "B".repeat(300),
+    pin: null,
+  },
+  {
+    id: uuid(612),
+    label: "محل الاختبار ".repeat(9).trim(),
+    text: "شارع التجربة",
+    landmark: "",
+    pin: null,
+  },
 ];
 const many = (n: number): Point[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -402,6 +480,7 @@ const many = (n: number): Point[] =>
     label: `Point Test ${i + 1}`,
     text: `${i + 1} Rue des Essais`,
     landmark: i === 0 ? "B".repeat(300) : "",
+    pin: null,
   }));
 
 for (const locale of ALL_LOCALES) {

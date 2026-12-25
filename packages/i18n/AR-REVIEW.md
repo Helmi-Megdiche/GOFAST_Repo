@@ -7505,6 +7505,8 @@ native-speaker review before release (CLAUDE.md).
 | `pickupPoints.gone` | سبق حذف هذه النقطة. تم تحديث القائمة. | Ce point a déjà été supprimé. La liste a été mise à jour. | [ ] |
 | `pickupPoints.landmark` | العلامة المميزة: <landmark></landmark> | Repère : <landmark></landmark> | [ ] |
 | `pickupPoints.loading` | جارٍ تحميل نقاط الاستلام… | Chargement de vos points d'enlèvement… | [ ] |
+| `pickupPoints.notPinned` | لا توجد علامة على الخريطة | Aucun repère sur la carte | [ ] |
+| `pickupPoints.pinned` | علامة على الخريطة | Repère placé sur la carte | [ ] |
 | `pickupPoints.remove` | حذف | Supprimer | [ ] |
 | `pickupPoints.removeDialog.confirm` | نعم، احذف | Oui, supprimer | [ ] |
 | `pickupPoints.removeDialog.keep` | لا، أبقِها | Non, garder | [ ] |

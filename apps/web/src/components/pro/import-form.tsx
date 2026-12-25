@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, Icon, Input, Ltr, Select, cn } from "@fastgo/ui";
 import type { ParcelTypeCode } from "@fastgo/domain";
 import { DelegationSelect } from "@/components/order/delegation-select";
 import { useSlotLabel } from "@/components/order/slot-label";
+import { pricingPort } from "@/lib/data";
 import { IMPORT_MAX_BYTES, type ImportRequest } from "@/lib/data/order-import";
 import { now } from "@/lib/order/clock";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
@@ -23,6 +24,8 @@ export type FormValues = {
   address: string;
   landmark: string;
   zoneId: string;
+  /** Who chose `zoneId` for the point now chosen: its pin or the merchant; null when neither. */
+  zoneFrom: "pin" | "hand" | null;
   service: "express" | "standard";
   parcelType: ParcelTypeCode;
   payment: "account" | "cashPickup";
@@ -35,6 +38,7 @@ export const emptyForm = (setup: ImportSetup): FormValues => ({
   address: "",
   landmark: "",
   zoneId: "",
+  zoneFrom: null,
   service: "standard",
   parcelType: "small",
   payment: setup.accountAllowed ? "account" : "cashPickup",
@@ -73,6 +77,36 @@ export function ImportForm({
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
   const point = setup.points.find((item) => item.id === values.pointId);
+
+  // R201: the point's pin decides the délégation. The merchant's own pick wins, whenever it lands.
+  useEffect(() => {
+    if (!point?.pin) return;
+    let current = true;
+    void pricingPort()
+      .checkZone({ text: point.text, pin: point.pin })
+      .then((answer) => {
+        if (!current || answer.status !== "in-zone") return;
+        if (!setup.zones.some((zone) => zone.id === answer.zone)) return;
+        const zoneId = answer.zone!;
+        setValues((now) =>
+          now.pointId === point.id && now.zoneFrom !== "hand"
+            ? { ...now, zoneId, zoneFrom: "pin" }
+            : now,
+        );
+      });
+    return () => {
+      current = false;
+    };
+  }, [point, setup.zones, setValues]);
+
+  /** A délégation that only came from the last point's pin goes with it. */
+  const choosePoint = (pointId: string) =>
+    setValues((current) => ({
+      ...current,
+      pointId,
+      zoneId: current.zoneFrom === "pin" ? "" : current.zoneId,
+      zoneFrom: null,
+    }));
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -211,7 +245,7 @@ export function ImportForm({
         <Card className="flex flex-col gap-4">
           <h2 className="text-h4">{t("pickupTitle")}</h2>
           <Field label={t("pickupFrom")}>
-            <Select value={values.pointId} onChange={(event) => set("pointId", event.target.value)}>
+            <Select value={values.pointId} onChange={(event) => choosePoint(event.target.value)}>
               {setup.points.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -262,7 +296,10 @@ export function ImportForm({
               data-field="zoneId"
               zones={setup.zones}
               value={values.zoneId}
-              onChange={(event) => set("zoneId", event.target.value)}
+              onChange={(event) => {
+                const zoneId = event.target.value;
+                setValues((current) => ({ ...current, zoneId, zoneFrom: "hand" }));
+              }}
             />
           </Field>
           <Field

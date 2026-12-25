@@ -12,7 +12,7 @@ import { useSuggestionPick } from "../order/use-suggestion-pick";
 
 const PinMap = dynamic(() => import("../order/pin-map"), { ssr: false });
 
-/** `pin` (CMD-02) is there only when the form has its map. */
+/** `pin` (CMD-02) is there only when the form has its map (the API). */
 export type AddressValues = { label: string; text: string; landmark: string; pin?: Pin | null };
 
 /** What a save tells the form: keep it open with errors, or close it. */
@@ -26,9 +26,9 @@ export type SaveOutcome =
 
 /**
  * Add or edit one address: a name, the address and an optional landmark. The zone is checked when it
- * is used (R201). On the API the book's address has an optional map pin (CMD-02). Also the form of a
- * merchant's pickup points (P06), which have none: `namespace` holds the wording, `limits` the
- * lengths the contract sets.
+ * is used (R201). On the API it has the address search and an optional map pin (CMD-02). Also the
+ * form of a merchant's pickup points (P06): `namespace` holds the wording, `limits` the lengths the
+ * contract sets.
  */
 export function AddressForm({
   namespace,
@@ -54,7 +54,7 @@ export function AddressForm({
     text: initial?.text ?? "",
     landmark: initial?.landmark ?? "",
   });
-  const withMap = namespace === "addressBook.form" && usesApi("pricing");
+  const withMap = usesApi("pricing");
   const [pin, setPin] = useState(initial?.pin ?? null);
   // The street the pin was placed for, as in the order form: another one asks to check the pin.
   const [pinText, setPinText] = useState(initial?.pin ? initial.text.trim() : undefined);

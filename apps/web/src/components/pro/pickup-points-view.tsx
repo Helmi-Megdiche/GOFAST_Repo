@@ -9,6 +9,7 @@ import {
   type SaveOutcome,
 } from "@/components/account/address-form";
 import { useLoader } from "@/components/account/use-loader";
+import { usesApi } from "@/lib/api/domains";
 import { merchantPort, sharedAuthPort } from "@/lib/data";
 import type { Session } from "@/lib/data/session";
 import type { PickupPoint } from "@/lib/data/team";
@@ -178,6 +179,14 @@ function Points({
                     {t.rich("landmark", { landmark: () => <bdi>{point.landmark}</bdi> })}
                   </p>
                 ) : null}
+                {!usesApi("pricing") ? null : point.pin ? (
+                  <p className="flex items-center gap-1.5 text-sm">
+                    <Icon name="pin" size="sm" />
+                    {t("pinned")}
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted">{t("notPinned")}</p>
+                )}
                 {isAdmin ? (
                   <div className="mt-auto flex flex-wrap gap-2 pt-2">
                     <Button

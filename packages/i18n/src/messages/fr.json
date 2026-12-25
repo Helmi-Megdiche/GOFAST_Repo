@@ -8966,7 +8966,9 @@
       "text": "<label></label> sera retiré de la liste. Les commandes déjà passées ne changent pas.",
       "confirm": "Oui, supprimer",
       "keep": "Non, garder"
-    }
+    },
+    "pinned": "Repère placé sur la carte",
+    "notPinned": "Aucun repère sur la carte"
   },
   "team": {
     "title": "Équipe",

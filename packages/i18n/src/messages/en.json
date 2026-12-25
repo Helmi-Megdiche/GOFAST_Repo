@@ -8966,7 +8966,9 @@
       "text": "<label></label> will be removed from the list. Orders already placed do not change.",
       "confirm": "Yes, delete",
       "keep": "No, keep it"
-    }
+    },
+    "pinned": "Pin placed on the map",
+    "notPinned": "No pin on the map"
   },
   "team": {
     "title": "Team",

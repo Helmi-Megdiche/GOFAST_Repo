@@ -46,7 +46,13 @@ const member = (n: number): S["TeamMember"] => ({
   password_set: true,
   joined_at: "2026-01-01T09:00:00Z",
 });
-const point = { id: uuid(201), label: "Dépôt", text: "5 Rue A, Tunis", landmark: "Portail" };
+const point = {
+  id: uuid(201),
+  label: "Dépôt",
+  text: "5 Rue A, Tunis",
+  landmark: "Portail",
+  pin: null,
+};
 
 type Options = {
   company?: S["Company"];
