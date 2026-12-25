@@ -8,6 +8,11 @@ import { type Email, EmailSender } from "./sender.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const logger = new Logger("worker");
+/** The kinds that also have a share of their own. */
+const OWN_SHARE: Partial<Record<Email["kind"], readonly [number, number]>> = {
+  receipt: PROVISIONAL.emailReceiptShare,
+  campaign: PROVISIONAL.emailCampaignShare,
+};
 
 /**
  * Counts the e-mails itself and stops before the day's limit: past it the provider may accept a message and hold it in its own queue, so
@@ -43,8 +48,8 @@ export class CappedEmailSender extends EmailSender {
     });
     if (!id) {
       // no pause: a kind with a larger share may still pass
-      // FE-06: the public form must not be able to raise the day's one alert, nor use it up before a real one
-      if (email.kind !== "receipt") await this.alert("quota");
+      // FE-06, BO-18: a kind with a share of its own must not raise the day's one alert, nor use it up before a real one
+      if (!(email.kind in OWN_SHARE)) await this.alert("quota");
       throw new MailHeldError("daily e-mail limit reached");
     }
     try {
@@ -82,8 +87,8 @@ export class CappedEmailSender extends EmailSender {
   private claim(kind: Email["kind"]): Promise<string | undefined> {
     const [part, of] = PROVISIONAL.emailShare[kind];
     const allowed = Math.floor((this.options.dailyLimit * part) / of);
-    const [ownPart, ownOf] = PROVISIONAL.emailReceiptShare;
-    const receipts = Math.floor((this.options.dailyLimit * ownPart) / ownOf);
+    const share = OWN_SHARE[kind];
+    const own = share && Math.floor((this.options.dailyLimit * share[0]) / share[1]);
     return this.db.withWorker(async (tx) => {
       // one claim at a time, so that two senders never both take the last place
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('core.email_sends', 0))`);
@@ -94,12 +99,12 @@ export class CappedEmailSender extends EmailSender {
       );
       const used = (
         await tx.execute(
-          sql`select count(*) as n, count(*) filter (where kind = 'receipt') as receipts
+          sql`select count(*) as n, count(*) filter (where kind = ${kind}) as of_kind
                 from core.email_sends where sent_at > ${before(DAY_MS + 60_000)}::timestamptz`,
         )
       ).rows[0]!;
       if (Number(used.n) >= allowed) return undefined;
-      if (kind === "receipt" && Number(used.receipts) >= receipts) return undefined;
+      if (own !== undefined && Number(used.of_kind) >= own) return undefined;
       return (
         await tx.execute(
           sql`insert into core.email_sends (kind, sent_at) values (${kind}, ${before(0)}::timestamptz) returning id`,

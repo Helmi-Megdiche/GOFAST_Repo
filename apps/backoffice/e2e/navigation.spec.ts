@@ -44,22 +44,22 @@ test("the admin is not a superuser: 'no access' on /fr/caisses and /fr/reglement
       "/fr/tableau-de-bord",
     );
   }
-  await expect(links(page)).toHaveCount(22);
+  await expect(links(page)).toHaveCount(23);
 });
 
-test("each role sees exactly its items in the sidebar (18, 20, 11, 13, 9, 12, 1, 22)", async ({
+test("each role sees exactly its items in the sidebar (19, 21, 11, 13, 9, 12, 1, 23)", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me("management") });
   for (const [role, count] of [
-    ["management", 18],
-    ["operations", 20],
+    ["management", 19],
+    ["operations", 21],
     ["agent", 11],
     ["logistics", 13],
     ["customer_service", 9],
     ["accountant", 12],
     ["cashier", 1],
-    ["admin", 22],
+    ["admin", 23],
   ] as const) {
     api.me = me(role);
     await page.goto("/fr");

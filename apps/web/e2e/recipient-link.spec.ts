@@ -134,6 +134,9 @@ test("LIV-08: a receipt entered after the delivery shows by itself on the open p
   await expect(page.getByTestId("delivery-code")).toBeVisible();
   const live = page.locator('main [aria-live="polite"]:empty');
   await expect(live).toHaveCount(1);
+  // the page only notices the end of a delivery it saw begin: wait for its first driver read
+  const [, onTheWay] = messages.fr.driverTracking.onTheWay.split("</name>");
+  await expect(page.locator("main")).toContainText(onTheWay!.trim());
   await server("handedOver");
   // the driver read sees the delivery over and reads the link again: nothing to pay, no receipt yet
   await page.clock.fastForward(DRIVER_POLL_MS + 1000);

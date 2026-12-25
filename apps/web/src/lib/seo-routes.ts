@@ -45,12 +45,13 @@ export function offerSlug(code: (typeof OFFER_PAGES)[number]["code"]): string {
   return OFFER_PAGES.find((offer) => offer.code === code)!.slug;
 }
 
-/** Account, order flow, recipient link, sign-in and dev pages: never listed, disallowed in robots. */
+/** Account, order flow, recipient link, the link that stops offers, sign-in and dev pages: never listed, disallowed in robots. */
 export const PRIVATE_PREFIXES = [
   "/compte",
   "/commander",
   "/pro",
   "/d/",
+  "/stop/",
   "/code",
   "/mot-de-passe",
   "/connexion",

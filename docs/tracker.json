@@ -1478,6 +1478,13 @@
    "prs": [520, 524, 528]
   },
   {
+   "id": "YB1",
+   "group": "borest",
+   "title": "SMS and e-mail campaigns to the customers who agreed to offers, with a way out in every message",
+   "state": "done",
+   "prs": [597]
+  },
+  {
    "id": "XA3",
    "group": "merchants",
    "title": "API keys for merchants, a test environment and orders sent by a shop's own software",

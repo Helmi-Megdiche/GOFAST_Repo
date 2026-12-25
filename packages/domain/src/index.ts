@@ -3,6 +3,7 @@
 export * from "./accounting";
 export * from "./analytics";
 export * from "./attachments";
+export * from "./campaigns";
 export * from "./cash/cash";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";

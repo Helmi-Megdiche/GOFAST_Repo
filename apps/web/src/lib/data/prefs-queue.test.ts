@@ -40,11 +40,11 @@ describe("notification toggle queue", () => {
     queue.set("offers", false);
     answer("left");
     await queue.idle();
-    expect(sent).toEqual([{ ...START, sms: false }]);
+    expect(sent).toEqual([{ sms: false }]);
   });
 
   it("two fast toggles end with both saved, sent one at a time", async () => {
-    const sent: { sms: boolean; email: boolean; offers: boolean }[] = [];
+    const sent: Partial<typeof START>[] = [];
     const gates = [deferred(), deferred()];
     let inFlight = 0;
     let maxInFlight = 0;
@@ -65,14 +65,11 @@ describe("notification toggle queue", () => {
 
     queue.set("sms", false);
     queue.set("email", false); // before the first answer
-    expect(sent).toEqual([{ sms: false, email: true, offers: true }]);
+    expect(sent).toEqual([{ sms: false }]);
     gates[0]!.resolve(true);
     await new Promise((r) => setTimeout(r, 0));
-    // Not before the first PATCH: a second one carries both changes.
-    expect(sent).toEqual([
-      { sms: false, email: true, offers: true },
-      { sms: false, email: false, offers: true },
-    ]);
+    // Not before the first PATCH: a second one carries the change made meanwhile, and nothing else.
+    expect(sent).toEqual([{ sms: false }, { email: false }]);
     gates[1]!.resolve(true);
     await queue.idle();
     expect(maxInFlight).toBe(1);
@@ -92,8 +89,8 @@ describe("notification toggle queue", () => {
     queue.set("offers", false);
     queue.set("offers", true);
     await queue.idle();
-    // The first request was already in flight; the last one carries the final (saved) state.
-    expect(sent.at(-1)).toEqual(START);
+    // The first request was already in flight; the last one carries the final state of that flag.
+    expect(sent.at(-1)).toEqual({ offers: true });
     expect(sent.length).toBeLessThanOrEqual(2);
     expect(queue.wanted()).toEqual(START);
   });
@@ -132,10 +129,7 @@ describe("notification toggle queue", () => {
     await new Promise((r) => setTimeout(r, 0));
     gates[1]!.resolve(false);
     await queue.idle();
-    expect(sent).toEqual([
-      { sms: false, email: true, offers: true },
-      { sms: false, email: false, offers: true },
-    ]);
+    expect(sent).toEqual([{ sms: false }, { email: false }]);
     expect(results).toEqual([false]);
     // Back to the state of the first save: sms off, e-mail back on.
     expect(queue.wanted()).toEqual({ sms: false, email: true, offers: true });
@@ -234,5 +228,63 @@ describe("notification toggle queue", () => {
     await queue.idle();
     expect(calls).toBe(2);
     expect(queue.wanted().sms).toBe(false);
+  });
+
+  it("BO-18: only the flags the person changed are sent, and the server's answer is kept", async () => {
+    const sent: unknown[] = [];
+    const server = { sms: false, email: true, offers: false };
+    const queue = createPrefsQueue({
+      initial: START,
+      send: async (changes) => (sent.push(changes), server),
+      onState: () => undefined,
+    });
+    queue.set("sms", false);
+    await queue.idle();
+    // offers was withdrawn elsewhere: the open page neither sends it nor keeps showing it
+    expect(sent).toEqual([{ sms: false }]);
+    expect(queue.wanted()).toEqual(server);
+  });
+
+  it("BO-18: a click made while the answer comes is kept over the server's answer", async () => {
+    const sent: unknown[] = [];
+    let answer!: (prefs: typeof START) => void;
+    const queue = createPrefsQueue({
+      initial: START,
+      send: (changes) => {
+        sent.push(changes);
+        return sent.length === 1
+          ? new Promise<typeof START>((done) => (answer = done))
+          : Promise.resolve({ sms: false, email: false, offers: false });
+      },
+      onState: () => undefined,
+    });
+    queue.set("sms", false);
+    queue.set("email", false);
+    answer({ sms: false, email: true, offers: false });
+    await queue.idle();
+    expect(sent).toEqual([{ sms: false }, { email: false }]);
+    expect(queue.wanted()).toEqual({ sms: false, email: false, offers: false });
+  });
+
+  it("BO-18: after a lost answer a click made meanwhile does not send back a flag the person never touched", async () => {
+    const sent: unknown[] = [];
+    let answer!: () => void;
+    const queue = createPrefsQueue({
+      initial: START,
+      send: (changes) => {
+        sent.push(changes);
+        return sent.length === 1
+          ? new Promise<"unknown">((done) => (answer = () => done("unknown")))
+          : Promise.resolve(true);
+      },
+      refresh: async () => ({ sms: false, email: true, offers: false }),
+      onState: () => undefined,
+    });
+    queue.set("sms", false);
+    queue.set("email", false);
+    answer();
+    await queue.idle();
+    expect(sent).toEqual([{ sms: false }, { email: false }]);
+    expect(queue.wanted()).toEqual({ sms: false, email: false, offers: false });
   });
 });

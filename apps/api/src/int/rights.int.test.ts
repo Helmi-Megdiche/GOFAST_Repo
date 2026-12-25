@@ -64,6 +64,10 @@ const EXPECTED: Record<string, Expect> = {
   "core.price_lists": { app: ["SELECT"], ro: "none", rls: true },
   // CMD-10 (0131): the promo codes, read under RLS (management, operations, accountant, admin), written by the definers of fastgo_invoice_writer.
   "core.promo_codes": { app: ["SELECT"], ro: "none", rls: true },
+  // BO-18 (0172): the campaigns, read under RLS (management, operations, admin), written by the definers of fastgo_invoice_writer. Their
+  // messages (who was written to) are for definers only.
+  "core.campaigns": { app: ["SELECT"], ro: "none", rls: true },
+  "core.campaign_messages": { app: [], ro: "none", rls: true },
   "core.pricing_settings": REFERENCE,
   // GH-10: a public quote has no owner; the app inserts and reads it, never updates or deletes (no hash column).
   "core.quotes": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true },
@@ -710,6 +714,10 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   // XA4 (0156): the webhooks, deleted for good.
   "core.webhooks": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.webhook_deliveries": { t: ["DELETE"], c: { SELECT: ["webhook_id"] } }, // they go with their webhook
+  // BO-18 (0172): the way out of a campaign message stamps the row it finds by the hash of the token.
+  "core.campaign_messages": {
+    c: { SELECT: ["account_id", "id", "opted_out_at", "token_hash"], UPDATE: ["opted_out_at"] },
+  },
   "core.accounts": {
     c: {
       SELECT: [
@@ -749,6 +757,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "full_name",
         "google_sub",
         "locale",
+        "notify_offers", // BO-18 (0172): the way out
         "password_hash",
         "phone_e164",
         "phone_proved_to_staff", // 0171 (R209)
@@ -2005,6 +2014,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "kind",
         "locale",
         "notify_email",
+        "notify_offers", // BO-18 (0172)
         "notify_sms",
         "phone_e164",
         "phone_verified_at",
@@ -2014,6 +2024,25 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
       UPDATE: ["updated_at"],
     },
+  },
+  // BO-18 (0172): the campaign definers insert, move a campaign and a message along by column.
+  "core.campaigns": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "approved_at",
+        "approved_by",
+        "cut_short",
+        "queued_at",
+        "status",
+        "stopped_at",
+        "stopped_by",
+      ],
+    },
+  },
+  "core.campaign_messages": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["attempts", "last_try_at", "sent_at", "status", "token_hash"] },
   },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": {

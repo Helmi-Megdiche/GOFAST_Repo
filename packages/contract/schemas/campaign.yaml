@@ -1,0 +1,188 @@
+# BO-18 (YB1): the SMS and e-mail campaigns to the customers who agreed to offers. Names are unique across all schema files.
+CampaignAudience:
+  type: string
+  enum: [all, individuals, merchants]
+  description: >-
+    Which customers, among those who agreed (`notifications.offers` of `Me`). `individuals`: accounts of private customers. `merchants`: active
+    members of a company that is not suspended. Never staff nor drivers (provisional, YB1).
+CampaignChannel:
+  type: string
+  enum: [sms, email]
+CampaignState:
+  type: string
+  enum: [draft, scheduled, sending, done, ended, stopped]
+  description: >-
+    Computed by the server. `draft`: not approved yet. `scheduled`: approved, before `starts_on`. `sending`: messages are leaving or wait for
+    their turn. `done`: nothing is left to send. `ended`: past `ends_on` with people not reached, or a draft never approved in time. `stopped`:
+    stopped, final. When several fit, `stopped` wins, then `done`, then `ended`.
+CampaignSmsText:
+  type: string
+  minLength: 1
+  maxLength: 320
+  pattern: "\\S"
+  description: The server adds the way out (a link) after it.
+CampaignSmsTexts:
+  type: object
+  description: One text per language; each person gets the language of the account (R904).
+  required: [fr, ar, en]
+  additionalProperties: false
+  properties:
+    fr: { $ref: "#/CampaignSmsText" }
+    ar: { $ref: "#/CampaignSmsText" }
+    en: { $ref: "#/CampaignSmsText" }
+CampaignEmailText:
+  type: object
+  required: [subject, body]
+  additionalProperties: false
+  properties:
+    subject:
+      type: string
+      minLength: 1
+      maxLength: 120
+      pattern: "^[^\\r\\n]*\\S[^\\r\\n]*$"
+      description: One line.
+    body:
+      type: string
+      minLength: 1
+      maxLength: 5000
+      pattern: "\\S"
+      description: Plain text. The server adds the way out (a link) after it.
+CampaignEmailTexts:
+  type: object
+  description: One subject and body per language; each person gets the language of the account (R904).
+  required: [fr, ar, en]
+  additionalProperties: false
+  properties:
+    fr: { $ref: "#/CampaignEmailText" }
+    ar: { $ref: "#/CampaignEmailText" }
+    en: { $ref: "#/CampaignEmailText" }
+CampaignCreate:
+  type: object
+  description: >-
+    At least one of `sms` and `email` is given (else 400 `required` on `sms`). `starts_on` and `ends_on` are Africa/Tunis days, both included:
+    no message leaves outside them (provisional, YB1).
+  required: [name, audience, sms, email, starts_on, ends_on]
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+      pattern: "\\S"
+      description: For staff only, never sent.
+    audience: { $ref: "#/CampaignAudience" }
+    sms:
+      description: Null when the campaign has no SMS.
+      oneOf: [{ $ref: "#/CampaignSmsTexts" }, { type: "null" }]
+    email:
+      description: Null when the campaign has no e-mail.
+      oneOf: [{ $ref: "#/CampaignEmailTexts" }, { type: "null" }]
+    starts_on: { type: string, format: date }
+    ends_on: { type: string, format: date }
+CampaignChannelCounts:
+  type: object
+  description: >-
+    Messages of one channel. `waiting`: not sent yet. `sent`: taken by the provider. `failed`: refused three times, or its outcome is unknown (never
+    sent again). `skipped`: never sent, because the person withdrew the agreement, can no longer be written to, or the campaign was stopped or ended.
+  required: [waiting, sent, failed, skipped]
+  additionalProperties: false
+  properties:
+    waiting: { type: integer, minimum: 0 }
+    sent: { type: integer, minimum: 0 }
+    failed: { type: integer, minimum: 0 }
+    skipped: { type: integer, minimum: 0 }
+Campaign:
+  type: object
+  description: Its content never changes and it is never deleted. No person, phone or address is ever given.
+  required:
+    [
+      id,
+      name,
+      audience,
+      sms,
+      email,
+      starts_on,
+      ends_on,
+      state,
+      sms_counts,
+      email_counts,
+      opt_outs,
+      created_by,
+      created_by_name,
+      created_at,
+      approved_by,
+      approved_by_name,
+      approved_at,
+      stopped_by,
+      stopped_by_name,
+      stopped_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    audience: { $ref: "#/CampaignAudience" }
+    sms:
+      oneOf: [{ $ref: "#/CampaignSmsTexts" }, { type: "null" }]
+    email:
+      oneOf: [{ $ref: "#/CampaignEmailTexts" }, { type: "null" }]
+    starts_on: { type: string, format: date }
+    ends_on: { type: string, format: date }
+    state: { $ref: "#/CampaignState" }
+    sms_counts: { $ref: "#/CampaignChannelCounts" }
+    email_counts: { $ref: "#/CampaignChannelCounts" }
+    opt_outs:
+      type: integer
+      minimum: 0
+      description: People who used the way out of a message of this campaign.
+    created_by: { $ref: "common.yaml#/ResourceId" }
+    created_by_name:
+      type: [string, "null"]
+      description: Null once the identity is erased (R105).
+    created_at: { type: string, format: date-time }
+    approved_by:
+      type: [string, "null"]
+      format: uuid
+      description: Never the account that prepared it. Null while not approved.
+    approved_by_name: { type: [string, "null"] }
+    approved_at: { type: [string, "null"], format: date-time }
+    stopped_by: { type: [string, "null"], format: uuid }
+    stopped_by_name: { type: [string, "null"] }
+    stopped_at: { type: [string, "null"], format: date-time }
+CampaignPage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Campaign" }
+    next_cursor: { type: [string, "null"] }
+CampaignReach:
+  type: object
+  description: How many people would be written to now. Counts only.
+  required: [people, sms, email, emails_per_day]
+  additionalProperties: false
+  properties:
+    people: { type: integer, minimum: 0, description: People reached by at least one channel. }
+    sms:
+      type: integer
+      minimum: 0
+      description: Agreed to offers, SMS on, phone verified.
+    email:
+      type: integer
+      minimum: 0
+      description: Agreed to offers, e-mails on, address verified.
+    emails_per_day:
+      type: integer
+      minimum: 0
+      description: The most campaign e-mails that leave in 24 hours, all campaigns together (provisional, YB1).
+OfferOptOut:
+  type: object
+  required: [token]
+  additionalProperties: false
+  properties:
+    token:
+      type: string
+      pattern: "^[A-Za-z0-9_-]{22}$"
+      description: From the link of a message. It has no end date, as the way out must always work.

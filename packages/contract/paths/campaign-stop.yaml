@@ -1,0 +1,27 @@
+post:
+  operationId: stopCampaign
+  summary: Stop a campaign for good
+  description: >-
+    BO-18 (YB1). A draft or an approved campaign is stopped, for good: what has not left never leaves (a message being sent at that moment may).
+    Written in the audit log (`campaignStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT,
+    `alreadyStopped` on `status`, or `alreadyOver` on `status` (an approved campaign with nothing left to send, or past `ends_on` in
+    Africa/Tunis; a draft past its days can still be stopped); 409 KEY_REUSED when the key was used with other content (provisional, YB1).
+  tags: [admin]
+  x-roles: [management, operations, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CampaignId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The campaign is stopped. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/campaign.yaml#/Campaign" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

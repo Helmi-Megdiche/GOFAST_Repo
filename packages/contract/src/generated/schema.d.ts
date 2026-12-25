@@ -304,6 +304,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the campaigns
+         * @description BO-18 (YB1). Every campaign, drafts and stopped ones included, newest first (`created_at`), cursor pagination, with its counts.
+         */
+        get: operations["listCampaigns"];
+        put?: never;
+        /**
+         * Prepare a campaign (draft)
+         * @description BO-18 (YB1). Operations or Admin prepares a campaign; it is `draft` and nothing leaves until management approves it (`approveCampaign`). Written in the audit log (`campaignPrepared`). Idempotent by key (R202). Refusals, with nothing written: 422 `pastDate` on `ends_on` before today in Africa/Tunis; `invalid` on `ends_on` before `starts_on`; 409 KEY_REUSED when the key was used with other content (provisional, YB1).
+         */
+        post: operations["createCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a draft campaign, which sends it
+         * @description BO-18 (YB1). Management approves a `draft`; the worker then sends it between `starts_on` and `ends_on`, by day. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state. The people are taken when the sending begins, and the agreement of each is read again just before the message leaves. Written in the audit log (`campaignApproved`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, `notDraft` on `status`; 422 `pastDate` on `ends_on` when its last day is over; 409 KEY_REUSED when the key was used with other content (provisional, YB1).
+         */
+        post: operations["approveCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a campaign for good
+         * @description BO-18 (YB1). A draft or an approved campaign is stopped, for good: what has not left never leaves (a message being sent at that moment may). Written in the audit log (`campaignStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, `alreadyStopped` on `status`, or `alreadyOver` on `status` (an approved campaign with nothing left to send, or past `ends_on` in Africa/Tunis; a draft past its days can still be stopped); 409 KEY_REUSED when the key was used with other content (provisional, YB1).
+         */
+        post: operations["stopCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the customers a campaign would reach
+         * @description BO-18 (YB1). Counts only, never a name, phone or address. Only customers who agreed to offers are counted.
+         */
+        get: operations["getCampaignReach"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/captcha-challenges": {
         parameters: {
             query?: never;
@@ -2777,6 +2861,26 @@ export interface paths {
          * @description LIV-03, the motivated refusal. Replay by state, checked first: a mission already `refused` by the same driver answers 200 again with no new event, even after `expires_at`. Otherwise the refusals, all with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `expired` (the mission is in status `expired`, or `expires_at` is set and the server's time is after it) or `notOffered` (the mission is in any other state than `proposed`); 400 VALIDATION_FAILED on `reason` (empty, or outside the length settings, G-33). Refusing is allowed while the driver is off duty (a contract choice to confirm; accepting is refused off duty with `offDuty`). Another driver's mission answers 404.
          */
         post: operations["refuseMission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/offer-opt-outs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop receiving offers, from the link of a message
+         * @description BO-18 (YB1). The way out of every campaign message, without signing in. The person of the message gets no offer any more, by SMS nor by e-mail (`notifications.offers` of `Me` becomes false); the notices about orders are not touched. The same link used again answers 204 again and withdraws an agreement given since. The person can agree again in the profile. 404 for a token that was never sent. Limited per IP: 429.
+         */
+        post: operations["createOfferOptOut"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5802,6 +5906,107 @@ export interface components {
         AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "recurring" | "slotOver";
         /** @description The parcels picked up per round ("12 colis en moyenne"), to the nearest whole number: its rounds of the 30 days before today that picked up at least one parcel. Null without any. */
         AverageParcels: number | null;
+        /** @description Its content never changes and it is never deleted. No person, phone or address is ever given. */
+        Campaign: {
+            /** Format: date-time */
+            approved_at: string | null;
+            /**
+             * Format: uuid
+             * @description Never the account that prepared it. Null while not approved.
+             */
+            approved_by: string | null;
+            approved_by_name: string | null;
+            audience: components["schemas"]["CampaignAudience"];
+            /** Format: date-time */
+            created_at: string;
+            created_by: components["schemas"]["ResourceId"];
+            /** @description Null once the identity is erased (R105). */
+            created_by_name: string | null;
+            email: components["schemas"]["CampaignEmailTexts"] | null;
+            email_counts: components["schemas"]["CampaignChannelCounts"];
+            /** Format: date */
+            ends_on: string;
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            /** @description People who used the way out of a message of this campaign. */
+            opt_outs: number;
+            sms: components["schemas"]["CampaignSmsTexts"] | null;
+            sms_counts: components["schemas"]["CampaignChannelCounts"];
+            /** Format: date */
+            starts_on: string;
+            state: components["schemas"]["CampaignState"];
+            /** Format: date-time */
+            stopped_at: string | null;
+            /** Format: uuid */
+            stopped_by: string | null;
+            stopped_by_name: string | null;
+        };
+        /**
+         * @description Which customers, among those who agreed (`notifications.offers` of `Me`). `individuals`: accounts of private customers. `merchants`: active members of a company that is not suspended. Never staff nor drivers (provisional, YB1).
+         * @enum {string}
+         */
+        CampaignAudience: "all" | "individuals" | "merchants";
+        /** @description Messages of one channel. `waiting`: not sent yet. `sent`: taken by the provider. `failed`: refused three times, or its outcome is unknown (never sent again). `skipped`: never sent, because the person withdrew the agreement, can no longer be written to, or the campaign was stopped or ended. */
+        CampaignChannelCounts: {
+            failed: number;
+            sent: number;
+            skipped: number;
+            waiting: number;
+        };
+        /** @description At least one of `sms` and `email` is given (else 400 `required` on `sms`). `starts_on` and `ends_on` are Africa/Tunis days, both included: no message leaves outside them (provisional, YB1). */
+        CampaignCreate: {
+            audience: components["schemas"]["CampaignAudience"];
+            /** @description Null when the campaign has no e-mail. */
+            email: components["schemas"]["CampaignEmailTexts"] | null;
+            /** Format: date */
+            ends_on: string;
+            /** @description For staff only, never sent. */
+            name: string;
+            /** @description Null when the campaign has no SMS. */
+            sms: components["schemas"]["CampaignSmsTexts"] | null;
+            /** Format: date */
+            starts_on: string;
+        };
+        CampaignEmailText: {
+            /** @description Plain text. The server adds the way out (a link) after it. */
+            body: string;
+            /** @description One line. */
+            subject: string;
+        };
+        /** @description One subject and body per language; each person gets the language of the account (R904). */
+        CampaignEmailTexts: {
+            ar: components["schemas"]["CampaignEmailText"];
+            en: components["schemas"]["CampaignEmailText"];
+            fr: components["schemas"]["CampaignEmailText"];
+        };
+        CampaignPage: {
+            items: components["schemas"]["Campaign"][];
+            next_cursor: string | null;
+        };
+        /** @description How many people would be written to now. Counts only. */
+        CampaignReach: {
+            /** @description Agreed to offers, e-mails on, address verified. */
+            email: number;
+            /** @description The most campaign e-mails that leave in 24 hours, all campaigns together (provisional, YB1). */
+            emails_per_day: number;
+            /** @description People reached by at least one channel. */
+            people: number;
+            /** @description Agreed to offers, SMS on, phone verified. */
+            sms: number;
+        };
+        /** @description The server adds the way out (a link) after it. */
+        CampaignSmsText: string;
+        /** @description One text per language; each person gets the language of the account (R904). */
+        CampaignSmsTexts: {
+            ar: components["schemas"]["CampaignSmsText"];
+            en: components["schemas"]["CampaignSmsText"];
+            fr: components["schemas"]["CampaignSmsText"];
+        };
+        /**
+         * @description Computed by the server. `draft`: not approved yet. `scheduled`: approved, before `starts_on`. `sending`: messages are leaving or wait for their turn. `done`: nothing is left to send. `ended`: past `ends_on` with people not reached, or a draft never approved in time. `stopped`: stopped, final. When several fit, `stopped` wins, then `done`, then `ended`.
+         * @enum {string}
+         */
+        CampaignState: "draft" | "scheduled" | "sending" | "done" | "ended" | "stopped";
         /**
          * @description R212. `none` before the driver arrived; `applies` after (fee from the settings); `backOfficeDecides` after a failed pickup (R505).
          * @enum {string}
@@ -8380,7 +8585,7 @@ export interface components {
         MeChange: {
             locale?: components["schemas"]["Locale"];
             name?: string;
-            notifications?: components["schemas"]["NotificationPrefs"];
+            notifications?: components["schemas"]["NotificationPrefsChange"];
         };
         /** @description The company's COD on its way to it. `with_drivers` + `to_prepare` + `to_transfer` is what is still to be paid, after what a payout took for overdue invoices (R707). It is the merchant's money, never FastGo revenue (R708). */
         MerchantCod: {
@@ -8729,8 +8934,18 @@ export interface components {
             offers: boolean;
             sms: boolean;
         };
+        /** @description BO-18: only the flags given are written. A flag left out keeps what is stored, so a page open since before an agreement was withdrawn never gives it back. */
+        NotificationPrefsChange: {
+            email?: boolean;
+            offers?: boolean;
+            sms?: boolean;
+        };
         /** @description A reading of the odometer, in km. */
         OdometerKm: number;
+        OfferOptOut: {
+            /** @description From the link of a message. It has no end date, as the way out must always work. */
+            token: string;
+        };
         /**
          * @description What the phone gets to check the recipient's code without a network (R402). The fingerprint is truncated on purpose: a 4-digit code has 10 000 values, so no slow hash protects a full one; 8 bits leave about 39 codes in the same bucket, so whoever extracts it learns a bucket, not the code. The server's full check on reconnect is what catches a forger. The salt is fixed per code, never per mission (two salts would let a driver intersect two buckets). Derivation, the same on the phone and on the API: PBKDF2-HMAC-SHA256 with the password the 4-digit code as ASCII bytes, the salt the 16 random bytes of `salt` followed by the 16 bytes of `parcel_id` (the UUID without dashes, big-endian, as 16 bytes), `iterations` rounds, a derived key of 32 bytes (there is no `info` input in PBKDF2); the fingerprint is the first byte, as two lowercase hexadecimal characters. Test vector: code `4821`, salt bytes `00 01 02 ... 0f` (`AAECAwQFBgcICQoLDA0ODw`), parcel_id `0c8d6f2a-9b3e-4d71-8f5a-1e2b3c4d5e6f`, 100 000 iterations: derived key `b6c0da8d254d64e9524d0e82b64029110928469c7fc6eaaf7de97089478140ed`, fingerprint `b6`. The phone wipes all of it when the server answers a verified proof or `deliveryFailed`, when the mission ends, at sign-out, and at `valid_until`. Values the cahier does not give are server settings, PROVISIONAL and [À FIXER] with GOFAST: `iterations` (provisional 100 000, not yet timed on a cheap phone), the validity (provisional 12 h, the session length), the bits (provisional 8, named by `alg`) and the attempt limit of R401 (no value: GOFAST decides).
          * @example {
@@ -12401,6 +12616,7 @@ export interface components {
         AssignmentMissionId: string;
         /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
         AssignmentReason: components["schemas"]["StaffReason"];
+        CampaignId: string;
         CashSessionId: string;
         CodPayoutId: string;
         CompanyId: string;
@@ -12942,6 +13158,157 @@ export interface operations {
                     "application/json": components["schemas"]["AuditIntegrity"];
                 };
             };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCampaigns: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignCreate"];
+            };
+        };
+        responses: {
+            /** @description The campaign is `draft`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CampaignId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The campaign is approved. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    stopCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CampaignId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The campaign is stopped. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCampaignReach: {
+        parameters: {
+            query: {
+                audience: components["schemas"]["CampaignAudience"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignReach"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
@@ -17344,6 +17711,33 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    createOfferOptOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferOptOut"];
+            };
+        };
+        responses: {
+            /** @description No more offers. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     createOrderImport: {

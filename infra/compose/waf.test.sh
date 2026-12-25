@@ -185,11 +185,11 @@ else
   bad "On: caddy did not start"; tail -n 5 "$tmp/err.log"; stop
 fi
 
-# --- a secret in a path (#185): the driver phone's device id, the recipient link's token --------------------------------------
+# --- a secret in a path (#185): the driver phone's device id, the recipient link's token, the way out of a campaign (BO-18) --------------------------------------
 # The app gets the whole address, the WAF blocks there like anywhere else, and no log line holds the secret: not Coraza's (many rules
 # log on their own), not the audit log, not Caddy's own.
 ID=11111111-2222-4333-8444-555555555555
-SECRET_PATHS=("/v1/driver/devices/$ID" "/v1/recipient-links/fake_link-$ID" "/v1/recipient-links/fake_link-$ID/driver" "/fr/d/fake_link-$ID" "/ar/d/fake_link-$ID" "/en/d/fake_link-$ID" "/d/fake_link-$ID")
+SECRET_PATHS=("/v1/driver/devices/$ID" "/v1/recipient-links/fake_link-$ID" "/v1/recipient-links/fake_link-$ID/driver" "/fr/d/fake_link-$ID" "/ar/d/fake_link-$ID" "/en/d/fake_link-$ID" "/d/fake_link-$ID" "/fr/stop/fake_link-$ID" "/ar/stop/fake_link-$ID" "/en/stop/fake_link-$ID" "/stop/fake_link-$ID")
 # the same paths written another way: the app would answer 404, but the secret is as real
 ODD_PATHS=("/v1//recipient-links/fake_link-$ID" "/v1/Recipient-Links/fake_link-$ID" "/v1/%72ecipient-links/fake_link-$ID" "/v1/order-imports/../recipient-links/fake_link-$ID")
 for m in On DetectionOnly; do
@@ -216,7 +216,7 @@ for m in On DetectionOnly; do
     c=$(code "$(U "/v1/driver/devices/%3Cscript%3Ealert(1)%3C%2Fscript%3E")"); [ "$c" = "$(want 403)" ] && ok "$m: XSS in the place of the id -> $c" || bad "$m: XSS in the place of the id gave $c"
     sleep 1; stop
     grep -q "$ID" "$tmp/out.log" "$tmp/err.log" && bad "$m: a device id or a link token is in the logs" || ok "$m: no device id and no link token in the logs"
-    n=$(grep -c -e '"uri":"[^"]*/\(devices\|recipient-links\|Recipient-Links\|d\)/hidden' "$tmp/out.log")
+    n=$(grep -c -e '"uri":"[^"]*/\(devices\|recipient-links\|Recipient-Links\|d\|stop\)/hidden' "$tmp/out.log")
     [ "$n" -ge "${#SECRET_PATHS[@]}" ] && ok "$m: the flagged requests are in the audit log, the secret replaced ($n)" || bad "$m: $n audit lines with the secret replaced"
   else bad "$m (secret paths): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
 done

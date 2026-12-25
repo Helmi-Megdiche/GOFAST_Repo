@@ -1,0 +1,29 @@
+post:
+  operationId: approveCampaign
+  summary: Approve a draft campaign, which sends it
+  description: >-
+    BO-18 (YB1). Management approves a `draft`; the worker then sends it between `starts_on` and `ends_on`, by day. Never the person who prepared
+    it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state. The people are taken when the sending begins, and the agreement of each is
+    read again just before the message leaves. Written in the audit log (`campaignApproved`). Idempotent by key (R202). Refusals, with nothing
+    written: 409 STATE_CONFLICT, `notDraft` on `status`; 422 `pastDate` on `ends_on` when its last day is over; 409 KEY_REUSED when the key was
+    used with other content (provisional, YB1).
+  tags: [admin]
+  x-roles: [management]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CampaignId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The campaign is approved. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/campaign.yaml#/Campaign" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDeniedOrSameActor" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

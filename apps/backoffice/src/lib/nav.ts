@@ -1,4 +1,5 @@
 import {
+  CAMPAIGN_READERS,
   DOCUMENT_ROLES,
   EXPENSE_READERS,
   hasAccess,
@@ -11,13 +12,14 @@ import type { Messages } from "@fastgo/i18n";
 // GH-25 25b: the navigation of the back-office. Which screens a role is offered comes from the cahier's matrix (DR01 to DR36, p.51 and 52)
 // and nothing else: an item is shown when the role has anything but a dash on at least one of its rows; otherwise the page is "no access",
 // as the API answers 403 for the same rows. The server stays the authority (it checks the rights on every action). The sidebar is the
-// mockup's (docs/ui A01-Bord, admin chrome): 6 groups, and the 24 items of that chrome plus A26 (RH, GES-06), which it does not draw.
+// mockup's (docs/ui A01-Bord, admin chrome): 6 groups, and the 24 items of that chrome plus A26 (RH, GES-06) and A34 (campaigns, BO-18), which it does not draw.
 
 export type NavGroupKey =
   "pilotage" | "exploitation" | "relation" | "finance" | "gestion" | "administration";
 export type NavIcon =
   | "home"
   | "star"
+  | "bell"
   | "check"
   | "nav"
   | "list"
@@ -49,6 +51,8 @@ export type NavItem = {
   icon: NavIcon;
   /** The rows of the matrix that govern this screen. */
   rows: readonly RightRow[];
+  /** For a screen the matrix has no row for (`rows` is then empty): the roles of a list of packages/domain. */
+  roles?: readonly BackofficeRole[];
 };
 export type NavGroup = { key: NavGroupKey; items: readonly NavItem[] };
 
@@ -94,6 +98,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         label: "reclamations",
         icon: "msg",
         rows: ["DR21", "DR22", "DR23", "DR24"],
+      },
+      // BO-18 (YB1): no row of the matrix.
+      {
+        id: "A34",
+        slug: "campagnes",
+        label: "campagnes",
+        icon: "bell",
+        rows: [],
+        roles: CAMPAIGN_READERS,
       },
     ],
   },
@@ -171,7 +184,9 @@ const readsExpenses = (role: ShellRole, item: NavItem): boolean =>
 const sees = (role: ShellRole, item: NavItem): boolean =>
   role === "hr"
     ? HR_PAGES.includes(item.slug)
-    : hasAccess(role, item.rows) || readsExpenses(role, item);
+    : hasAccess(role, item.rows) ||
+      readsExpenses(role, item) ||
+      (item.roles?.includes(role) ?? false);
 
 export const canOpen = (role: ShellRole, slug: string): boolean => {
   if (role !== "hr" && PAGES_FOR_ALL.includes(slug)) return true;

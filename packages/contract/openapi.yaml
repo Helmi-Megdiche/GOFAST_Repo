@@ -566,6 +566,16 @@ paths:
     $ref: paths/price-list-approve.yaml
   /v1/price-simulations:
     $ref: paths/price-simulations.yaml
+  /v1/campaigns:
+    $ref: paths/campaigns.yaml
+  /v1/campaigns/audience:
+    $ref: paths/campaign-audience.yaml
+  /v1/campaigns/{id}/approve:
+    $ref: paths/campaign-approve.yaml
+  /v1/campaigns/{id}/stop:
+    $ref: paths/campaign-stop.yaml
+  /v1/offer-opt-outs:
+    $ref: paths/offer-opt-outs.yaml
   /v1/promo-codes:
     $ref: paths/promo-codes.yaml
   /v1/promo-codes/{id}/approve:

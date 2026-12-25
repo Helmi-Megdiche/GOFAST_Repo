@@ -12,6 +12,7 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { campaignsOptions } from "../campaigns/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
@@ -231,6 +232,7 @@ export function startContractApi(): void {
         webhookSecretKey: Buffer.alloc(32, 9),
       }),
       customersOptions(deps),
+      campaignsOptions({ ...deps, emailDailyLimit: 300 }),
       auditOptions(deps),
       alertsOptions(deps),
       zonesOptions(deps),

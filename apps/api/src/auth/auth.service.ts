@@ -926,11 +926,11 @@ export class AuthService {
       const set = [sql`updated_at = now()`];
       if (name !== undefined) set.push(sql`full_name = ${name}`);
       if (change.locale !== undefined) set.push(sql`locale = ${change.locale}`);
-      if (change.notifications) {
-        set.push(sql`notify_sms = ${change.notifications.sms}`);
-        set.push(sql`notify_email = ${change.notifications.email}`);
-        set.push(sql`notify_offers = ${change.notifications.offers}`);
-      }
+      // BO-18: only the flags given. An offers agreement withdrawn by a campaign's link is never written back by an older page.
+      const { sms, email, offers } = change.notifications ?? {};
+      if (sms !== undefined) set.push(sql`notify_sms = ${sms}`);
+      if (email !== undefined) set.push(sql`notify_email = ${email}`);
+      if (offers !== undefined) set.push(sql`notify_offers = ${offers}`);
       // B1 (GH-23): one UPDATE with the status in its WHERE. If a close commits first the row is closed and nothing changes; if it comes
       // later it waits for this transaction. Without it a closed account could get a name back (and the CHECK would answer 500).
       const done = await tx.execute(

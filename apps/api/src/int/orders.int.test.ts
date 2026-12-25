@@ -301,6 +301,7 @@ describe("definer functions", () => {
       "answer_weight_price", // RA9 (0126): the merchant's answer
       "api_keys_of", // XA3 (0152)
       "app_customer_account", // APP-01 (0158): the app sign-in's one write, owned by fastgo_account_writer, called by the app
+      "approve_campaign", // BO-18 (0172)
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_promo_code", // CMD-10 (0131)
@@ -310,6 +311,12 @@ describe("definer functions", () => {
       "attach_claim_files", // GH-413 (0110): internal, the writers of a message call it
       "auto_confirm_order",
       "auto_dispatch_state", // BO-15 (0132): internal, the one rule of automatic dispatch
+      "campaign_claim", // BO-18 (0172)
+      "campaign_counts", // BO-18 (0172)
+      "campaign_done", // BO-18 (0172)
+      "campaign_opt_out", // BO-18 (0172)
+      "campaign_reach", // BO-18 (0172)
+      "campaigns_prepare", // BO-18 (0172)
       "can_reset_password",
       "cancel_order",
       "cash_weight_price_moved", // R208 (0129): a trigger function
@@ -339,6 +346,7 @@ describe("definer functions", () => {
       "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
       "create_api_key", // XA3 (0152)
+      "create_campaign", // BO-18 (0172)
       "create_claim",
       "create_claim_staff", // BO-12 (0088)
       "create_claim_upload", // GH-413 (0110)
@@ -651,6 +659,7 @@ describe("definer functions", () => {
       "staff_totp_use",
       "staff_user_rows", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "start_driver_application", // GH-62 (0121)
+      "stop_campaign", // BO-18 (0172)
       "stop_promo_code", // CMD-10 (0131)
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
       "submit_driver_application", // GH-62 (0121)
@@ -857,6 +866,26 @@ describe("definer functions", () => {
           app: !CLAIM_STAFF_HELPERS.includes(f.proname),
           ro: false,
           worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // BO-18 (0172): the campaigns. The app calls the staff's, the worker its three; the way out belongs to the writer of customer accounts.
+      const campaignApp = [
+        "approve_campaign",
+        "campaign_counts",
+        "campaign_reach",
+        "create_campaign",
+        "stop_campaign",
+      ];
+      const campaignWorker = ["campaign_claim", "campaign_done", "campaigns_prepare"];
+      if ([...campaignApp, ...campaignWorker, "campaign_opt_out"].includes(f.proname)) {
+        expect(f, f.proname).toMatchObject({
+          owner:
+            f.proname === "campaign_opt_out" ? "fastgo_account_writer" : "fastgo_invoice_writer",
+          app: !campaignWorker.includes(f.proname),
+          ro: false,
+          worker: campaignWorker.includes(f.proname),
         });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
