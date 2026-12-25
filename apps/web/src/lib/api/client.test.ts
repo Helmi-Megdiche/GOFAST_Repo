@@ -357,7 +357,9 @@ describe("R202 GH-438: answerLost", () => {
   it("is a cut connection for the caller, and the signal fires once", async () => {
     const heard = vi.fn();
     const stop = onAnswerLost(heard);
-    await expect(postClaim(async () => json(409, lostBody("answerLost")))).rejects.toThrow("network");
+    await expect(postClaim(async () => json(409, lostBody("answerLost")))).rejects.toThrow(
+      "network",
+    );
     stop();
     expect(heard).toHaveBeenCalledTimes(1);
   });
