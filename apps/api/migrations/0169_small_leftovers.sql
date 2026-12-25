@@ -294,3 +294,29 @@ end $$;
 
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_account_eraser;
+
+-- ---- #397 second point (R805): a link is checked where it is written --------------------------------------------------------------------------
+-- The worker login inserts into the chain: a link with the highest bigint would stop every later one. Only the link that follows the head
+-- passes: the next number, the entry's fingerprint, and the chain value of `gestion.seal_audit_events` (0080: keep the two the same). Two
+-- writers at once cannot both pass: both would take the same number, and the primary key refuses the second. Invoker rights: the writer of a
+-- link reads the head and the fingerprint itself.
+create function gestion.audit_seals_next_link() returns trigger
+  language plpgsql set search_path = pg_catalog as $$
+declare
+  v_seq bigint;
+  v_chain text;
+  v_fingerprint text;
+begin
+  select s.seq, s.chain into v_seq, v_chain from gestion.audit_seals s order by s.seq desc limit 1;
+  select e.fingerprint into v_fingerprint from gestion.audit_events e where e.id = new.event_id;
+  if new.seq is distinct from coalesce(v_seq, 0) + 1
+     or new.fingerprint is distinct from v_fingerprint
+     or new.chain is distinct from
+          encode(sha256(convert_to(coalesce(v_chain, '') || ':' || new.seq || ':' || new.fingerprint, 'UTF8')), 'hex') then
+    raise exception 'audit_seals: not the next link of the chain' using errcode = 'check_violation';
+  end if;
+  new.sealed_at := now();
+  return new;
+end $$;
+create trigger audit_seals_next_link before insert on gestion.audit_seals
+  for each row execute function gestion.audit_seals_next_link();
