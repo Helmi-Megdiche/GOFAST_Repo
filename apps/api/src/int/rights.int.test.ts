@@ -515,6 +515,7 @@ const ERASER: Record<string, Rights> = {
         "delivery_instructions",
         "id",
         "owner_account_id",
+        "owner_company_id", // #416 (0169): the orders of a company whose last member closes (policy on them only)
         "pickup_address_id",
         "recipient_id",
         "status",

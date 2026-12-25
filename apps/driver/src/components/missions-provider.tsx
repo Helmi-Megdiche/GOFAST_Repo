@@ -132,6 +132,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     ...liveChannel(),
   });
 
+  // Apart from the timer below: the channel coming up or going down changes its delay and reads nothing by itself (#345).
   useEffect(() => {
     const again = () => void refresh();
     // First read: a microtask, so no state is set inside the effect body itself.
@@ -139,16 +140,19 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === "visible") again();
     };
-    const timer = window.setInterval(again, live ? LIVE_POLL_MS : POLL_MS);
     window.addEventListener("focus", again);
     window.addEventListener("storage", again);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.clearInterval(timer);
       window.removeEventListener("focus", again);
       window.removeEventListener("storage", again);
       document.removeEventListener("visibilitychange", onVisible);
     };
+  }, [refresh]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => void refresh(), live ? LIVE_POLL_MS : POLL_MS);
+    return () => window.clearInterval(timer);
   }, [refresh, live]);
 
   const setOnDuty = useCallback(
