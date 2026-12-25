@@ -420,6 +420,18 @@ describe("CMD-11: recurring orders", () => {
     await refused(who, r, "invoiceOverdue");
   });
 
+  it("CMD-11: once stopped, a day that was waiting reads skipped, with no reason", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    clock = due(D1);
+    await newGrid(19000);
+    await job();
+    expect((await read(who, r.id)).recent_days[0]).toMatchObject({ state: "waiting" });
+    const after = await ok(call(who, "POST", `/v1/recurring-orders/${r.id}/stop`));
+    expect(after.waiting).toEqual([]);
+    expect(after.recent_days).toMatchObject([{ day: D1.day, state: "skipped", reason: null }]);
+  });
+
   it("CMD-11: stop and skip make nothing; a skipped day moves to the next one", async () => {
     const who = await world.account("individual");
     const stopped = await recurring(who);

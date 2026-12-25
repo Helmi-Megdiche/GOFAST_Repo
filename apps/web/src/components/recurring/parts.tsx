@@ -5,12 +5,13 @@ import { Alert, Button, Ltr } from "@fastgo/ui";
 import { tunisTimeToUtc } from "@fastgo/domain";
 import { useLoader } from "@/components/account/use-loader";
 import { DateTime, Money } from "@/components/money";
-import { FeeList } from "@/components/order/fee-list";
+import { FeeList, FeeText, type AnnouncedFees } from "@/components/order/fee-list";
 import { PriceLines } from "@/components/order/price-aside";
 import { SurchargeNotice } from "@/components/order/surcharge-notice";
 import { usesApi } from "@/lib/api/domains";
 import { profilePort } from "@/lib/data";
 import { totalLabel } from "@/lib/order/funnel";
+import { agreedPriceOf } from "@/lib/order/recurring-orders";
 import { MOCK_FEES, type DayQuote } from "./use-day-quote";
 
 /** R102: the number each pickup is sent with is the signed-in account's verified one. */
@@ -83,21 +84,62 @@ function QuoteFailure({ quote }: { quote: DayQuote }) {
   );
 }
 
-/** A price that changed by itself (R205): old, new, and a yes before anything is sent. */
+const FEES = [
+  ["retryFeeMillimes", "newAttempt"],
+  ["returnFeeMillimes", "return"],
+  ["travelFeeMillimes", "failedPickup"],
+] as const;
+
+/** R205: an announced fee that moved is shown with its old and new amount: the total alone may not move. */
+export function ChangedFees({ before, after }: { before: AnnouncedFees; after: AnnouncedFees }) {
+  const t = useTranslations("recurring.waiting");
+  const names = useTranslations("order.review.attempts");
+  const changed = FEES.filter(([key]) => before[key] !== after[key]);
+  if (changed.length === 0) return null;
+  // As `FeeList`: a return or travel fee of 0 is "free" on the API only.
+  const amount = (key: (typeof FEES)[number][0], fees: AnnouncedFees) =>
+    function Amount() {
+      return (
+        <FeeText
+          millimes={fees[key]}
+          freeWhenZero={key === "retryFeeMillimes" || usesApi("pricing")}
+        />
+      );
+    };
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-testid="changed-fees">
+      <h4 className="font-semibold">{t("feesChanged")}</h4>
+      {changed.map(([key, name]) => (
+        <p key={key}>
+          {t.rich("feeChange", {
+            fee: names(name),
+            before: amount(key, before),
+            after: amount(key, after),
+          })}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** A price that changed by itself (R205): what moved, old and new, and a yes before anything is sent. */
 export function ChangedPrice({ quote }: { quote: DayQuote }) {
   const t = useTranslations("order.price");
   if (quote.changedFrom === null || !quote.quote) return null;
-  const next = quote.quote.totalMillimes;
+  const next = agreedPriceOf(quote.quote, MOCK_FEES);
   const previous = quote.changedFrom;
   return (
     <Alert tone="warning">
-      <div className="flex flex-col items-start gap-2">
-        <span>
-          {t.rich("changed", {
-            previous: () => <Money millimes={previous} />,
-            next: () => <Money millimes={next} />,
-          })}
-        </span>
+      <div className="flex flex-col items-start gap-2" data-testid="changed-price">
+        {previous.totalMillimes !== next.totalMillimes ? (
+          <span>
+            {t.rich("changed", {
+              previous: () => <Money millimes={previous.totalMillimes} />,
+              next: () => <Money millimes={next.totalMillimes} />,
+            })}
+          </span>
+        ) : null}
+        <ChangedFees before={previous} after={next} />
         <Button type="button" variant="secondary" size="sm" onClick={quote.accept}>
           {t("expired.accept")}
         </Button>

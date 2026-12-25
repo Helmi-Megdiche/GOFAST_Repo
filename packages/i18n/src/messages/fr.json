@@ -10767,7 +10767,16 @@
       "lost": "La commande est peut-être déjà enregistrée. Réessayez : elle ne sera pas créée deux fois.",
       "retry": "Réessayer",
       "feesChanged": "Frais annoncés qui changent",
-      "feeChange": "{fee} : <before></before> avant, <after></after> maintenant."
+      "feeChange": "{fee} : <before></before> avant, <after></after> maintenant.",
+      "refusals": {
+        "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande. Réglez-le, ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "contractRequired": "Le paiement sur compte demande un contrat validé. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "freightPayerRequired": "Acceptez les conditions du paiement à la livraison pour commander ce jour.",
+        "slotInvalid": "L'horaire de cet enlèvement n'est plus accepté. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre horaire.",
+        "unknown": "La commande n'a pas été acceptée. Réessayez plus tard ou ne commandez pas ce jour."
+      }
     },
     "home": {
       "waiting": "{count, plural, one {Une commande récurrente attend votre réponse.} other {# commandes récurrentes attendent votre réponse.}}",

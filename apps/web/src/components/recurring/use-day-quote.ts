@@ -26,16 +26,17 @@ export type QuoteProblem = Exclude<QuoteAnswer["status"], "ok">;
 
 /**
  * R205: the price of the day that starts at `startAt`, asked again when it expires or when the server
- * refuses it. `changedFrom` is the total seen before a price that changed by itself: it has to be
- * accepted before a yes. `reset` is for a change the person made: the next price is simply shown.
+ * refuses it. `changedFrom` is the price (total and fees) seen before one that changed by itself: it has
+ * to be accepted before a yes. `reset` is for a change the person made to the first pickup's start:
+ * when it really moves, the next price is simply shown.
  */
 export function useDayQuote(copy: OrderCopyView | null, startAt: string | null) {
   const [desk] = useState(() => createQuoteDesk());
   const current = useNow();
   const [version, setVersion] = useState(0);
   const [held, setHeld] = useState<{ startAt: string; answer: QuoteAnswer } | null>(null);
-  const [changedFrom, setChangedFrom] = useState<number | null>(null);
-  const seen = useRef<AgreedPrice | null>(null);
+  const [changedFrom, setChangedFrom] = useState<AgreedPrice | null>(null);
+  const seen = useRef<{ startAt: string; price: AgreedPrice } | null>(null);
 
   const answer = held && held.startAt === startAt ? held.answer : null;
   const quote: DraftQuote | null =
@@ -52,9 +53,13 @@ export function useDayQuote(copy: OrderCopyView | null, startAt: string | null) 
       if (!live || !next) return;
       if (next.status === "ok") {
         const price = agreedPriceOf(next.quote, MOCK_FEES);
-        if (seen.current && !samePriceAs(seen.current, price))
-          setChangedFrom(seen.current.totalMillimes);
-        seen.current = price;
+        const last = seen.current?.price;
+        if (last && !samePriceAs(last, price))
+          // Until it is accepted, the comparison stays with what was seen before the first change.
+          setChangedFrom((before) =>
+            samePriceAs(before ?? last, price) ? null : (before ?? last),
+          );
+        seen.current = { startAt, price };
       }
       setHeld({ startAt, answer: next });
     })();
@@ -69,7 +74,9 @@ export function useDayQuote(copy: OrderCopyView | null, startAt: string | null) 
     loading: Boolean(copy && startAt) && !quote && (!answer || answer.status === "ok"),
     changedFrom,
     accept: () => setChangedFrom(null),
-    reset: () => {
+    reset: (nextStartAt: string | null) => {
+      // No day chosen, or the same first pickup: what was seen still stands.
+      if (!nextStartAt || nextStartAt === seen.current?.startAt) return;
       seen.current = null;
       setChangedFrom(null);
     },

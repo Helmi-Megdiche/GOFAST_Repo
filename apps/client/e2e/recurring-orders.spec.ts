@@ -57,3 +57,23 @@ test("CMD-11 R205 from the orders list: a waiting day is ordered at today's pric
   await expect(main(page)).toContainText(fr.waiting.done);
   expect(api.calls.filter((call) => call.path.endsWith("/days/2026-11-04/order"))).toHaveLength(1);
 });
+
+test("CMD-11: the home tells of a waiting day and leads to it", async ({ page }) => {
+  const fr = text("fr").recurring;
+  await finishedOrder(page, "fr", [recurringOf()]);
+  await openAt(page, "/", "fr");
+  await page.getByRole("link", { name: fr.home.answer, exact: true }).click();
+  await expect(main(page).getByRole("button", { name: fr.waiting.see, exact: true })).toBeVisible();
+});
+
+test("CMD-11: a failed read of the recurring orders leaves the home standing", async ({ page }) => {
+  const fr = text("fr").recurring;
+  const { api } = await finishedOrder(page, "fr");
+  api.answers["GET /v1/recurring-orders"] = () => ({ status: 500, body: {} });
+  await openAt(page, "/", "fr");
+  await expect
+    .poll(() => api.calls.filter((call) => call.path === "/v1/recurring-orders").length)
+    .toBeGreaterThan(0);
+  await expect(main(page).getByRole("textbox").or(main(page).getByRole("combobox"))).toBeVisible();
+  await expect(page.getByRole("link", { name: fr.home.answer, exact: true })).toHaveCount(0);
+});

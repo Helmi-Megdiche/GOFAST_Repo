@@ -10767,7 +10767,16 @@
       "lost": "The order may already be placed. Try again: it will not be placed twice.",
       "retry": "Try again",
       "feesChanged": "Announced fees that change",
-      "feeChange": "{fee}: <before></before> before, <after></after> now."
+      "feeChange": "{fee}: <before></before> before, <after></after> now.",
+      "refusals": {
+        "returnFeeDue": "Outstanding return fees must be paid before a new order. Pay them, skip this day, or stop and repeat the order with another payment method.",
+        "invoiceOverdue": "An invoice is overdue: payment on account is suspended. Skip this day, or stop and repeat the order with another payment method.",
+        "creditLimitExceeded": "This order would exceed your company's credit limit. Skip this day, or stop and repeat the order with another payment method.",
+        "contractRequired": "Payment on account needs an approved contract. Skip this day, or stop and repeat the order with another payment method.",
+        "freightPayerRequired": "Accept the terms of payment on delivery to order this day.",
+        "slotInvalid": "The time of this pickup is no longer accepted. Skip this day, or stop and repeat the order with another time.",
+        "unknown": "The order was not accepted. Try again later or skip this day."
+      }
     },
     "home": {
       "waiting": "{count, plural, one {A recurring order is waiting for your answer.} other {# recurring orders are waiting for your answer.}}",

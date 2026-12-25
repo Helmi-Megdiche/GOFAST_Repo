@@ -8306,6 +8306,13 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.waiting.now` | السعر الجديد | Nouveau prix | [ ] |
 | `recurring.waiting.order` | اطلب بهذا السعر | Commander à ce prix | [ ] |
 | `recurring.waiting.ordering` | جارٍ الطلب… | Commande en cours… | [ ] |
+| `recurring.waiting.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Le paiement sur compte demande un contrat validé. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم لإرسال طلب هذا اليوم. | Acceptez les conditions du paiement à la livraison pour commander ce jour. | [ ] |
+| `recurring.waiting.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.returnFeeDue` | يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد. سدّدها، أو تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Un solde de frais de retour doit être réglé avant une nouvelle commande. Réglez-le, ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.slotInvalid` | لم يعد توقيت هذا الاستلام مقبولًا. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بتوقيت آخر. | L'horaire de cet enlèvement n'est plus accepté. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre horaire. | [ ] |
+| `recurring.waiting.refusals.unknown` | لم يُقبل الطلب. أعد المحاولة لاحقًا أو تخطَّ هذا اليوم. | La commande n'a pas été acceptée. Réessayez plus tard ou ne commandez pas ce jour. | [ ] |
 | `recurring.waiting.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `recurring.waiting.see` | عرض سعر ذلك اليوم | Voir le prix du jour | [ ] |
 | `recurring.waiting.skip` | تخطي هذا اليوم | Ne pas commander ce jour | [ ] |

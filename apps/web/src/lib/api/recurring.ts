@@ -52,7 +52,9 @@ function refused(status: number, error: unknown, gone: "requote" | "conflict") {
   if (status === 401) throw new AuthRequiredError();
   if (status === 410) return { status: "requote" } as const;
   if (status === 404) return { status: gone } as const;
-  if (status === 409) return { status: "conflict" } as const;
+  // "busy": the first call with this key is still running; its answer is not known yet (R202).
+  const busy = asErrorBody(error)?.error.fields.some((field) => field.reason === "busy");
+  if (status === 409 && !busy) return { status: "conflict" } as const;
   if (status === 422) {
     // `notRepeatable` alone is the service's; on the promo code it is said in its own words
     const reasons =

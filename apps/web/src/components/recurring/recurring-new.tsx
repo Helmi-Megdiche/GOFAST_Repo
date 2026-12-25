@@ -121,8 +121,8 @@ function Form({
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [slot, setSlot] = useState<PickupWindow | null>(null);
   const [payment, setPayment] = useState<PaymentCode | null>(null);
-  /** R607: the freight amount that was accepted; a new price needs a new tick. */
-  const [freightFor, setFreightFor] = useState<number | null>(null);
+  /** R607: the freight and return fee that were accepted; either one moving needs a new tick. */
+  const [freightFor, setFreightFor] = useState<string | null>(null);
   const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -140,12 +140,13 @@ function Form({
   const first = firstPickup(weekdays, slot, current);
   const quote = useDayQuote(source.copy, first?.startAt ?? null);
   const price = quote.quote;
-  const freight = price !== null && freightFor === price.totalMillimes;
   const fees = price?.api?.announcedFees ?? MOCK_FEES;
+  const freightTerms = price ? `${price.totalMillimes}:${fees.returnFeeMillimes}` : null;
+  const freight = freightTerms !== null && freightFor === freightTerms;
   const locked = busy || lost !== null;
 
-  function edit() {
-    quote.reset();
+  function edit(days: number[], window: PickupWindow | null) {
+    quote.reset(firstPickup(days, window, current)?.startAt ?? null);
     setRefusal(null);
     setErrors({});
   }
@@ -260,10 +261,11 @@ function Form({
                   className="size-[18px] shrink-0 cursor-pointer accent-orange"
                   checked={weekdays.includes(day)}
                   onChange={(event) => {
-                    edit();
-                    setWeekdays((days) =>
-                      event.target.checked ? [...days, day] : days.filter((d) => d !== day),
-                    );
+                    const days = event.target.checked
+                      ? [...weekdays, day]
+                      : weekdays.filter((d) => d !== day);
+                    edit(days, slot);
+                    setWeekdays(days);
                   }}
                 />
                 {t(`weekdays.${day}`)}
@@ -287,7 +289,7 @@ function Form({
                 name="recurring-window"
                 checked={slot?.start === option.start}
                 onChange={() => {
-                  edit();
+                  edit(weekdays, option);
                   setSlot(option);
                 }}
                 title={<WindowText {...option} />}
@@ -360,7 +362,7 @@ function Form({
             disabled={locked}
             error={errors.freight ? errorsT("freightPayerRequired") : undefined}
             onChange={(event) => {
-              setFreightFor(event.target.checked ? price.totalMillimes : null);
+              setFreightFor(event.target.checked ? freightTerms : null);
               setErrors((e) => ({ ...e, freight: false }));
             }}
             label={review.rich("freight.accept", {

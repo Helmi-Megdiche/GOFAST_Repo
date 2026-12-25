@@ -427,17 +427,24 @@ async function views(tx: Tx, at: Date, where: SQL): Promise<RecurringOut[]> {
             })),
       recent_days: mine
         .filter((d) => Number(d.n) <= RECENT_DAYS)
-        .map((d) => ({
-          day: d.day_text as string,
-          start_at: iso(d.start_at),
+        .map((d) => {
+          // once stopped, nobody can answer a day still to come
+          const dropped = r.stopped && open(d);
           // a day nobody answered is missed once its pickup started (no job)
-          state: (d.state === "waiting" && !open(d)
-            ? "missed"
-            : d.state) as RecurringOut["recent_days"][number]["state"],
-          reason: d.reason as string | null,
-          order_id: d.order_id as string | null,
-          tracking_number: (d.tracking_number as string | null) ?? null,
-        })),
+          const state = dropped
+            ? "skipped"
+            : d.state === "waiting" && !open(d)
+              ? "missed"
+              : d.state;
+          return {
+            day: d.day_text as string,
+            start_at: iso(d.start_at),
+            state: state as RecurringOut["recent_days"][number]["state"],
+            reason: dropped ? null : (d.reason as string | null),
+            order_id: d.order_id as string | null,
+            tracking_number: (d.tracking_number as string | null) ?? null,
+          };
+        }),
       created_at: iso(raw.created_at),
       stopped_at: raw.stopped_at === null ? null : iso(raw.stopped_at),
     };

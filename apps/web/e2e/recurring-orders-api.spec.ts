@@ -130,6 +130,88 @@ test("CMD-11 R205: an expired quote is asked again and the new price needs a yes
   expect(api.calls(CREATE)[0]!.body).toMatchObject({ accepted_total_millimes: 13_100 });
 });
 
+for (const [name, shownFirst] of [
+  ["expires after a day is added", false],
+  ["warning stays when a day is added", true],
+] as const) {
+  test(`CMD-11 R205: same first pickup, the price ${name}`, async ({ page }) => {
+    const api = await recurringApi(page);
+    await openNew(page);
+    await fill(page);
+    await expect(total(page)).toContainText("12,750 TND");
+    if (!shownFirst) await day(page, "Mardi").check();
+    api.state.quote = { total: 13_100 };
+    await page.clock.fastForward("16:00");
+    await expect(total(page)).toContainText("13,100 TND");
+    await expect(main(page).getByTestId("changed-price")).toContainText("12,750 TND");
+    if (shownFirst) await day(page, "Mardi").check();
+    await expect(button(page, "Accepter le nouveau prix")).toBeVisible();
+    await expect(button(page, "Activer")).toHaveAttribute("aria-disabled", "true");
+    await button(page, "Activer").click({ force: true });
+    expect(api.calls(CREATE)).toHaveLength(0);
+  });
+}
+
+const NEW_RETURN_FEE = {
+  total: 12_750,
+  fees: { retry_fee_millimes: 0, return_fee_millimes: 6_000, travel_fee_millimes: 5_200 },
+};
+
+for (const screen of ["new", "waiting"] as const) {
+  test(`CMD-11 R205 R607: ${screen} screen, only a fee moves: it is named and the freight yes falls`, async ({
+    page,
+  }) => {
+    await recurringApi(page, {
+      list: [{ ...waitingOne(), payment_mode: "cashDelivery" }],
+    }).then(async (api) => {
+      if (screen === "new") {
+        await openNew(page);
+        await fill(page, /Espèces à la livraison/);
+      } else {
+        await page.goto(`/fr${LIST}`);
+        await button(page, "Voir le prix du jour").click();
+      }
+      await expect(total(page)).toContainText("12,750 TND");
+      const box = main(page).getByRole("checkbox", { name: /si le destinataire refuse/ });
+      await box.check();
+      api.state.quote = NEW_RETURN_FEE;
+      await page.clock.fastForward("16:00");
+      const warning = main(page).getByTestId("changed-price");
+      await expect(warning).toContainText(
+        "Frais de retour : 5,300 TND avant, 6,000 TND maintenant.",
+      );
+      await expect(warning).not.toContainText("12,750");
+      await expect(warning.getByTestId("changed-fees").locator("p")).toHaveCount(1);
+      await expect(box).not.toBeChecked();
+    });
+  });
+}
+
+for (const [reason, words] of [
+  ["creditLimitExceeded", "dépasserait l'encours autorisé"],
+  ["invoiceOverdue", "Une facture est en retard"],
+  ["contractRequired", "demande un contrat validé"],
+  ["returnFeeDue", "frais de retour doit être réglé"],
+  ["slotInvalid", "n'est plus accepté"],
+] as const) {
+  test(`CMD-11: a yes refused with ${reason} names only what the day's card offers`, async ({
+    page,
+  }) => {
+    const api = await recurringApi(page, { list: [waitingOne()] });
+    await page.goto(`/fr${LIST}`);
+    await button(page, "Voir le prix du jour").click();
+    await expect(total(page)).toContainText("12,750 TND");
+    api.state.next.set(YES, [
+      { status: 422, body: apiError(422, [{ name: "payment_mode", reason }]) },
+    ]);
+    await button(page, "Commander à ce prix").click();
+    const alert = waiting(page).getByRole("alert");
+    await expect(alert).toContainText(words);
+    await expect(alert).toContainText("arrêtez et répétez la commande avec");
+    await expect(alert).not.toContainText("Choisissez");
+  });
+}
+
 for (const [name, reply] of [
   [
     "quoteChanged",
@@ -177,6 +259,23 @@ test("CMD-11 R202: a lost answer is sent again with the same key and body; a dou
   const [first, second] = api.calls(CREATE);
   expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
   expect(second!.body).toEqual(first!.body);
+});
+
+test("CMD-11 R202: a retry told the first call still runs keeps the key", async ({ page }) => {
+  const api = await recurringApi(page);
+  await openNew(page);
+  await fill(page);
+  await expect(total(page)).toContainText("12,750 TND");
+  const busy = apiError(409, [{ name: "request", reason: "busy" }]);
+  api.state.next.set(CREATE, ["cut", { status: 409, body: busy }]);
+  await button(page, "Activer").click();
+  await button(page, "Réessayer").click();
+  await expect.poll(() => api.calls(CREATE).length).toBe(2);
+  await expect(main(page).getByText("La réponse ne nous est pas parvenue.")).toBeVisible();
+  await button(page, "Réessayer").click();
+  await expect(page).toHaveURL(new RegExp(`${LIST}\\?activee=1$`));
+  const keys = api.calls(CREATE).map((call) => call.idempotencyKey);
+  expect(new Set(keys).size).toBe(1);
 });
 
 test("CMD-11 R607: a refusal is said in words; cash on delivery needs its own yes", async ({
