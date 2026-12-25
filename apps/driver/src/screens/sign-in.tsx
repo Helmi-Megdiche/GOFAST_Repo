@@ -34,6 +34,8 @@ export function SignInScreen() {
   const [lookupFailed, setLookupFailed] = useState<"offline" | "error" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const trying = useRef(true);
+  /** The driver pressed the button: it says that something is under way. The automatic tries change nothing on screen. */
+  const [pressed, setPressed] = useState(false);
   const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
@@ -59,7 +61,9 @@ export function SignInScreen() {
         if (current) setLookupFailed(error instanceof NetworkError ? "offline" : "error");
       });
     void Promise.all([restored, looked]).then(() => {
-      if (current) trying.current = false;
+      if (!current) return;
+      trying.current = false;
+      setPressed(false);
     });
     return () => {
       current = false;
@@ -157,8 +161,14 @@ export function SignInScreen() {
           <Alert tone={offline ? "warning" : "error"}>
             {offline ? t("signIn.offline") : t("genericError")}
           </Alert>
-          <Button variant="secondary" onClick={tryAgain}>
-            {t("retry")}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setPressed(true);
+              tryAgain();
+            }}
+          >
+            {pressed ? t("loading") : t("retry")}
           </Button>
         </div>
       </DarkFrame>

@@ -207,14 +207,27 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
 
   const delivery = useDeliveryMemory({ driverId, noteServerTime, refresh });
 
-  // #612: kept for a reopen without network. `moved` is memory only, so a mission the server already ended is saved as ended.
+  // #612: kept for a reopen without network. What the server answered since the last read is memory only: it is saved with it, or a
+  // mission it ended, or a parcel it saw handed over, would come back as work to do.
   useEffect(() => {
     if (duty === null) return;
     void offlineMissions()?.save(driverId, {
       duty,
-      missions: missionView(missions, [], delivery.moved),
+      missions: missionView(missions, [], delivery.moved).map((m) => ({
+        ...m,
+        items: m.items.map((item) => {
+          const known = delivery.parcelState(m.id, item.parcelId);
+          return known === "handedOver" || known === "failed"
+            ? {
+                ...item,
+                outcome: known === "failed" ? ("failed" as const) : ("delivered" as const),
+                offlineCheck: null,
+              }
+            : item;
+        }),
+      })),
     });
-  }, [driverId, duty, missions, delivery.moved]);
+  }, [driverId, duty, missions, delivery]);
 
   const shown = useMemo(
     () => missionView(missions, delivery.items, delivery.moved),

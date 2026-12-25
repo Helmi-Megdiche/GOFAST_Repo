@@ -138,6 +138,8 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         await forget();
         return session;
       }
+      // Any other answer under 500 is not an outage.
+      if (response.status < 500) return session;
     } catch (error) {
       if (!(error instanceof NetworkError)) throw error;
     }
@@ -254,8 +256,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
             const token: unknown = data.session_token;
             if (typeof token !== "string" || token === "") return unavailable;
             const older = tokens.current();
-            await tokens.set(token);
-            await copy?.start(toSession(data), token);
+            await Promise.all([tokens.set(token), copy?.start(toSession(data), token)]);
             // Best effort and not awaited. Its own Authorization: the new session is not touched.
             if (older !== null && older !== token) {
               void client

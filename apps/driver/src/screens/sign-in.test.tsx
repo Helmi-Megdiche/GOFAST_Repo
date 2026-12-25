@@ -141,4 +141,17 @@ describe("LIV-01 #612 AL01 tries again by itself after a lost lookup", () => {
     await act(async () => answer(null));
     expect(host.textContent).toContain("Sami");
   });
+
+  it("LIV-01 #612 a press says that a try is under way, until it ends", async () => {
+    await mount();
+    let fail = () => {};
+    auth.deviceStatus.mockReturnValue(
+      new Promise((_, reject) => (fail = () => reject(new NetworkError()))),
+    );
+    await act(async () => retryButton()!.click());
+    expect(retryButton()).toBeUndefined();
+    expect(host.querySelector("button")!.textContent).toBe(t.loading);
+    await act(async () => fail());
+    expect(retryButton()).toBeDefined();
+  });
 });

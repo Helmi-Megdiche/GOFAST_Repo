@@ -355,6 +355,22 @@ describe("LIV-10 #612 closed and reopened without network", () => {
     expect(await p.auth.restore()).toEqual(session);
   });
 
+  it("LIV-10 #612 a 403 is an answer: the copy opens nothing", async () => {
+    const p = await reopened(() => ({ status: 403 }));
+    expect(await p.auth.restore()).toBeNull();
+  });
+
+  it.each(["restore", "signOut"] as const)(
+    "LIV-10 #612 with no token left, %s empties a copy an earlier wipe missed",
+    async (call) => {
+      const first = phone(() => created("tok-1"));
+      await first.auth.signIn(PIN);
+      const p = phone(() => lost(), memoryVault(), first.offline);
+      await p.auth[call]();
+      expect(p.offline.state.stored).toBeNull();
+    },
+  );
+
   it("LIV-10 #612 a later 401 ends it and empties both vaults", async () => {
     let online = false;
     const p = await reopened(() => (online ? { status: 401 } : lost()));

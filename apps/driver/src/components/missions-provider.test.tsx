@@ -9,7 +9,11 @@ import { LIVE_POLL_MS, POLL_MS } from "@/lib/poll";
 const get = vi.fn();
 const set = vi.fn();
 const offline = { save: vi.fn(), read: vi.fn() };
-const memory = { items: [], moved: {} as Record<string, "arrived" | "ended"> };
+const memory = {
+  items: [],
+  moved: {} as Record<string, "arrived" | "ended">,
+  parcelState: (_mission: string, _parcel: string) => "inTransit",
+};
 const list = vi.fn();
 vi.mock("@/lib/data", () => ({
   DutyRefused: class extends Error {},
@@ -46,6 +50,7 @@ beforeEach(() => {
   offline.read.mockReset();
   offline.read.mockResolvedValue(null);
   memory.moved = {};
+  memory.parcelState = () => "inTransit";
   get.mockResolvedValue({ onDuty: false });
   channel.up = false;
   root = createRoot(document.createElement("div"));
@@ -122,9 +127,15 @@ describe("LIV-10 #622 reads slower than the poll", () => {
   });
 
   it("LIV-10 #622 an older read that fails after a newer one succeeded says nothing", async () => {
-    get.mockImplementationOnce(lost);
+    get.mockImplementationOnce(() =>
+      after(8_000, () => {
+        throw new NetworkError();
+      }),
+    );
     await show();
-    await tick(10_000);
+    // The poll at 5 s succeeded, the next one is at 10 s.
+    await tick(8_000);
+    expect(state.duty).not.toBeNull();
     expect(state.failed).toBeNull();
   });
 
@@ -215,6 +226,36 @@ describe("LIV-10 #612 the missions of the offline copy", () => {
     expect(saved.missions.map((m) => [m.id, m.status])).toEqual([
       ["done", "finished"],
       ["open", "accepted"],
+    ]);
+  });
+
+  it("LIV-10 R402 #612 a parcel the server saw handed over is saved as done, without its code check", async () => {
+    const check = { alg: "x" } as never;
+    const items = ["given", "failed", "kept", "left"].map((parcelId) => ({
+      parcelId,
+      barcode: parcelId,
+      offlineCheck: check,
+      outcome: null,
+      agentValidation: null,
+    }));
+    const states: Record<string, string> = {
+      given: "handedOver",
+      failed: "failed",
+      kept: "pendingCheck",
+    };
+    memory.parcelState = (_, parcel) => states[parcel] ?? "inTransit";
+    get.mockResolvedValue(ON);
+    list.mockResolvedValue({
+      missions: [{ ...mission("m1"), items }],
+      serverNow: "2026-12-09T10:00:00.000Z",
+    });
+    await show();
+    const saved = offline.save.mock.lastCall![1] as { missions: { items: typeof items }[] };
+    expect(saved.missions[0]!.items.map((i) => [i.parcelId, i.outcome, i.offlineCheck])).toEqual([
+      ["given", "delivered", null],
+      ["failed", "failed", null],
+      ["kept", null, check],
+      ["left", null, check],
     ]);
   });
 });
