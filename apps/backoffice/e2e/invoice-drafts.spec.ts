@@ -289,16 +289,23 @@ for (const [screen, path] of [
   }
 }
 
-test("FIN-02 the issue dialog in ar at 360 px: no horizontal scroll, axe", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await signIn(page, draftApi());
-  await page.goto("/ar/factures?vue=draft");
-  await page.getByRole("button", { name: /^إصدار الفواتير الشهرية/ }).click();
-  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(3);
-  await checkPage(page, LOCALES[1]);
-  const shots = process.env.SHOTS_DIR ?? "test-results/shots";
-  await page.screenshot({ path: `${shots}/A19-issue-dialog-ar-360.png` });
-});
+for (const [locale, issue] of [
+  [LOCALES[1], /^إصدار الفواتير الشهرية/],
+  [LOCALES[2], /^Issue the monthly invoices/],
+] as const) {
+  test(`FIN-02 the issue dialog in ${locale.code} at 360 px: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, draftApi());
+    await page.goto(`/${locale.code}/factures?vue=draft`);
+    await page.getByRole("button", { name: issue }).click();
+    await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(3);
+    await checkPage(page, locale);
+    const shots = process.env.SHOTS_DIR ?? "test-results/shots";
+    await page.screenshot({ path: `${shots}/A19-issue-dialog-${locale.code}-360.png` });
+  });
+}
 
 test("FIN-02 screenshots of the drafts and a draft at 1440 px in fr and ar and 360 px in ar", async ({
   page,

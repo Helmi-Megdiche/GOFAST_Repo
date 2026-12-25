@@ -550,7 +550,7 @@ test("#342 dismissing one of two alerts of the same minute leaves the other", as
   await expect(tray.getByRole("button", { name: /\(2\)$/ })).toHaveCount(0);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`T42 R303 the alert tray in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

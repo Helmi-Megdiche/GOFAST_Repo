@@ -227,14 +227,19 @@ for (const [screen, path] of [
   }
 }
 
-test("DR15 A25 the new contract dialog at 360 px in ar with its errors: no horizontal scroll, axe", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await signIn(page, merchantApi(), "admin");
-  await page.goto("/ar/contrats?onglet=contrats");
-  await page.getByRole("button", { name: "عقد جديد" }).click();
-  await page.getByRole("button", { name: "إعداد العقد" }).click();
-  await expect(page.getByText("اختر شركة.")).toBeVisible();
-  await checkPage(page, LOCALES[1]);
-});
+for (const [locale, add, submit, missing] of [
+  [LOCALES[1], "عقد جديد", "إعداد العقد", "اختر شركة."],
+  [LOCALES[2], "New contract", "Prepare contract", "Choose a company."],
+] as const) {
+  test(`DR15 A25 the new contract dialog at 360 px in ${locale.code} with its errors: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, merchantApi(), "admin");
+    await page.goto(`/${locale.code}/contrats?onglet=contrats`);
+    await page.getByRole("button", { name: add }).click();
+    await page.getByRole("button", { name: submit }).click();
+    await expect(page.getByText(missing)).toBeVisible();
+    await checkPage(page, locale);
+  });
+}

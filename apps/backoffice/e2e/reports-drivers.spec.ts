@@ -244,7 +244,7 @@ test("BO-17: a failed read shows an error, and retry reads again", async ({ page
   await expect(table(page)).toBeVisible();
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-17 A29 drivers in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

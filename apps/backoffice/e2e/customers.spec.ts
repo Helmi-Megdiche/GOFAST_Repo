@@ -424,23 +424,48 @@ for (const locale of LOCALES) {
   }
 }
 
-test("DR13 the two dialogs at 360 px in ar with errors: no horizontal scroll, axe", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await signIn(page, "operations");
-  await page.goto("/ar/clients");
-  await page.getByRole("button", { name: "إضافة عميل" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "إضافة", exact: true }).click();
-  await expect(page.getByText("أدخل الاسم.")).toBeVisible();
-  await checkPage(page, LOCALES[1]);
-  await page.goto(`/ar/clients/${YASMINE_ID}`);
-  await page.getByRole("button", { name: "تعديل" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "الاسم الاجتماعي" }).fill("");
-  await page.getByRole("dialog").getByRole("button", { name: "حفظ" }).click();
-  await expect(page.getByText("أدخل الاسم.")).toBeVisible();
-  await checkPage(page, LOCALES[1]);
-});
+for (const [locale, t] of [
+  [
+    LOCALES[1],
+    {
+      add: "إضافة عميل",
+      create: "إضافة",
+      missing: "أدخل الاسم.",
+      edit: "تعديل",
+      company: "الاسم الاجتماعي",
+      save: "حفظ",
+    },
+  ],
+  [
+    LOCALES[2],
+    {
+      add: "Add a customer",
+      create: "Add",
+      missing: "Enter the name.",
+      edit: "Edit",
+      company: "Legal name",
+      save: "Save",
+    },
+  ],
+] as const) {
+  test(`DR13 the two dialogs at 360 px in ${locale.code} with errors: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, "operations");
+    await page.goto(`/${locale.code}/clients`);
+    await page.getByRole("button", { name: t.add }).click();
+    await page.getByRole("dialog").getByRole("button", { name: t.create, exact: true }).click();
+    await expect(page.getByText(t.missing)).toBeVisible();
+    await checkPage(page, locale);
+    await page.goto(`/${locale.code}/clients/${YASMINE_ID}`);
+    await page.getByRole("button", { name: t.edit }).click();
+    await page.getByRole("dialog").getByRole("textbox", { name: t.company }).fill("");
+    await page.getByRole("dialog").getByRole("button", { name: t.save }).click();
+    await expect(page.getByText(t.missing)).toBeVisible();
+    await checkPage(page, locale);
+  });
+}
 
 const head = (page: Page) => page.locator("main");
 const suspendButton = (page: Page) => page.getByRole("button", { name: "Suspendre", exact: true });
@@ -573,23 +598,46 @@ test("DR13 A11: A10 says which customer is suspended", async ({ page }) => {
   await expect(row(page, "Maison Rim").getByText("Suspendu")).toHaveCount(0);
 });
 
-test("DR13 A11: suspended record and its dialogs at 360 px in ar: no horizontal scroll, axe", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await signIn(page, "operations", customersApi(), [merchantApi().handler]);
-  await page.goto(`/ar/clients/${YASMINE_ID}`);
-  await page.getByRole("button", { name: "إيقاف", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "إيقاف", exact: true }).click();
-  await expect(dialog.getByText("أدخل السبب.")).toBeVisible();
-  await checkPage(page, LOCALES[1]!);
-  await dialog.getByRole("textbox", { name: "السبب" }).fill("سبب تجريبي");
-  await dialog.getByRole("button", { name: "إيقاف", exact: true }).click();
-  await expect(page.getByText("تم إيقاف العميل.")).toBeVisible();
-  await settled(page);
-  await checkPage(page, LOCALES[1]!);
-  await page.getByRole("button", { name: "إعادة التفعيل", exact: true }).click();
-  await expect(dialog).toBeVisible();
-  await checkPage(page, LOCALES[1]!);
-});
+for (const [locale, t] of [
+  [
+    LOCALES[1],
+    {
+      suspend: "إيقاف",
+      missing: "أدخل السبب.",
+      reason: "السبب",
+      done: "تم إيقاف العميل.",
+      reopen: "إعادة التفعيل",
+    },
+  ],
+  [
+    LOCALES[2],
+    {
+      suspend: "Suspend",
+      missing: "Enter the reason.",
+      reason: "Reason",
+      done: "Customer suspended.",
+      reopen: "Reopen",
+    },
+  ],
+] as const) {
+  test(`DR13 A11: suspended record and its dialogs at 360 px in ${locale.code}: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+    await page.goto(`/${locale.code}/clients/${YASMINE_ID}`);
+    await page.getByRole("button", { name: t.suspend, exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: t.suspend, exact: true }).click();
+    await expect(dialog.getByText(t.missing)).toBeVisible();
+    await checkPage(page, locale);
+    await dialog.getByRole("textbox", { name: t.reason }).fill("سبب تجريبي");
+    await dialog.getByRole("button", { name: t.suspend, exact: true }).click();
+    await expect(page.getByText(t.done)).toBeVisible();
+    await settled(page);
+    await checkPage(page, locale);
+    await page.getByRole("button", { name: t.reopen, exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await checkPage(page, locale);
+  });
+}

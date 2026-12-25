@@ -438,7 +438,7 @@ for (const [view, query] of [
   ["journal", ""],
   ["ledger", "?onglet=grand-livre"],
 ] as const) {
-  for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const locale of LOCALES) {
     for (const viewport of VIEWPORTS) {
       test(`GES-05 A24 ${view} in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
         browser,
@@ -753,7 +753,7 @@ const SHOTS = process.env.SHOTS_DIR ?? "test-results/shots";
 for (const [name, role, months, locales, widths] of [
   ["balance", "accountant", MONTHS, ["fr", "ar", "en"], [1440, 360]],
   ["open-cash", "accountant", OPEN_CASH, ["fr"], [1440, 360]],
-  ["management", "management", REOPENED_MONTHS, ["fr", "ar"], [1440, 360]],
+  ["management", "management", REOPENED_MONTHS, ["fr", "ar", "en"], [1440, 360]],
 ] as const) {
   for (const locale of LOCALES.filter((l) => (locales as readonly string[]).includes(l.code))) {
     for (const viewport of VIEWPORTS.filter((v) =>

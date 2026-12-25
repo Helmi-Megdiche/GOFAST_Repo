@@ -213,7 +213,7 @@ test("GES-08: in Arabic the zones and the offers are named in Arabic", async ({ 
   await expect(section(page, "النتائج حسب العرض")).toContainText("مجدول");
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`GES-08 A30 in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
       page,

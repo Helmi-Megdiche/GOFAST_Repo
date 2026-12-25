@@ -18,6 +18,7 @@ export {
   DISPLAY_TIME_ZONE,
   formatDate,
   formatDateParts,
+  formatDayRange,
   type DatePart,
   type DateStyle,
 } from "./format/date";
