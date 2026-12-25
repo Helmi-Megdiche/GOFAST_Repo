@@ -1123,7 +1123,7 @@
    "group": "leftovers",
    "title": "Client invoice pages",
    "state": "done",
-   "prs": [],
+   "prs": [599],
    "note": "RC4: opened on the website (decision of 25 Dec 2026), with /pro/factures for a company admin"
   },
   {
