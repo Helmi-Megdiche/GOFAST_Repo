@@ -400,3 +400,19 @@ ShopReference:
     minLength: 1
     maxLength: 100
     pattern: '\S'
+RecurringOrderId:
+  name: id
+  in: path
+  required: true
+  description: The recurring order.
+  schema:
+    type: string
+    format: uuid
+RecurringDay:
+  name: day
+  in: path
+  required: true
+  description: The pickup day, Africa/Tunis.
+  schema:
+    type: string
+    format: date

@@ -1,0 +1,23 @@
+get:
+  operationId: getRecurringOrder
+  summary: Read a recurring order
+  description: >-
+    CMD-11. With `copy`, what the source order gives to each new one. Another account's answers 404 like an unknown one.
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/RecurringOrderId"
+  responses:
+    "200":
+      description: The recurring order.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/recurring-order.yaml#/RecurringOrderDetail" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

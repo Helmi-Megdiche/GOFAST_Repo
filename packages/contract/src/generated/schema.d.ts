@@ -4035,6 +4035,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recurring-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my recurring orders
+         * @description CMD-11. An individual lists the account's, a merchant the company's. The live ones first, then the stopped ones; at most 50, no cursor.
+         */
+        get: operations["listRecurringOrders"];
+        put?: never;
+        /**
+         * Repeat a finished order on chosen weekdays
+         * @description CMD-11, R205, R206. Makes no order: the worker makes each one 24 h before its pickup, the first included, at the price agreed here as long as the price and the announced fees of the day stay the same. Every refusal of `createOrder` applies (checked for the first day). Also 422 RULE_REFUSED: `source_order_id` `notFinished` or `unavailable`, `service` `notRepeatable` (the scheduled offer), `pickup_end` `slotInvalid`, `recurring_orders` `tooMany` (20 live ones).
+         */
+        post: operations["createRecurringOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a recurring order
+         * @description CMD-11. With `copy`, what the source order gives to each new one. Another account's answers 404 like an unknown one.
+         */
+        get: operations["getRecurringOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}/days/{day}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say yes to a waiting day
+         * @description CMD-11, R205. Makes the order of a waiting day from a fresh quote; its total and fees become the agreed ones for the next days, and the caller becomes the person who agreed. A day already ordered answers that order, whatever the quote sent. Refusals are those of `createOrder`; 409 STATE_CONFLICT `recurring_order` `stopped`, or `day` `notWaiting` (not waiting, or past its pickup start).
+         */
+        post: operations["orderRecurringDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}/days/{day}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip a day
+         * @description CMD-11. The next day, or a waiting day not past its pickup start. One already skipped answers as it is. 404 for another day; 409 STATE_CONFLICT `recurring_order` `stopped`, or `day` `notWaiting`.
+         */
+        post: operations["skipRecurringDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-orders/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a recurring order
+         * @description CMD-11. For good: no order is made any more. The orders already made are not touched. One already stopped answers as it is.
+         */
+        post: operations["stopRecurringOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recurring-rounds": {
         parameters: {
             query?: never;
@@ -10597,6 +10701,97 @@ export interface components {
             answer_by: components["schemas"]["UtcTimestamp"];
             windows: components["schemas"]["TimeWindow"][];
         };
+        RecurringDayOrder: {
+            accepted_total_millimes: components["schemas"]["Money"];
+            /** @description A fresh quote with `pickup_start_at` of that day. */
+            quote_id: components["schemas"]["ResourceId"];
+        };
+        /** @description A finished order repeated on chosen weekdays at one pickup window. Its content is never stored again: it is read from the source order. */
+        RecurringOrder: {
+            /** @description R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes. */
+            agreed_total_millimes: components["schemas"]["Money"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description The next day not yet decided; null once stopped. */
+            next_day: components["schemas"]["RecurringWindow"] | null;
+            payment_mode: components["schemas"]["PaymentMode"];
+            pickup_end: components["schemas"]["StartTime"];
+            pickup_start: components["schemas"]["StartTime"];
+            /** @description The last 10 decided or waiting days, newest first. */
+            recent_days: components["schemas"]["RecurringPastDay"][];
+            /** @description Of the source order; empty when it no longer has one. */
+            recipient_name: string;
+            service: components["schemas"]["ServiceCode"];
+            source_order_id: components["schemas"]["ResourceId"];
+            stopped_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The number of the source order. */
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description The days that wait for a yes or a skip and are not past their pickup start, oldest first. */
+            waiting: components["schemas"]["RecurringWaitingDay"][];
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringOrderCreate: {
+            accepted_total_millimes: components["schemas"]["Money"];
+            /**
+             * @description R607, as `createOrder`.
+             * @default false
+             */
+            freight_payer_accepted: boolean;
+            payment_mode: components["schemas"]["PaymentMode"];
+            /** @description After `pickup_start`, the same day. */
+            pickup_end: components["schemas"]["StartTime"];
+            pickup_start: components["schemas"]["StartTime"];
+            /** @description A quote for the source order's parcels and addresses, with `pickup_start_at` of the first day. */
+            quote_id: components["schemas"]["ResourceId"];
+            source_order_id: components["schemas"]["ResourceId"];
+            /** @constant */
+            terms_accepted: true;
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        /** @description A recurring order with what its source order gives to each new one. */
+        RecurringOrderDetail: {
+            /** @description R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes. */
+            agreed_total_millimes: components["schemas"]["Money"];
+            copy: components["schemas"]["OrderCopy"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description The next day not yet decided; null once stopped. */
+            next_day: components["schemas"]["RecurringWindow"] | null;
+            payment_mode: components["schemas"]["PaymentMode"];
+            pickup_end: components["schemas"]["StartTime"];
+            pickup_start: components["schemas"]["StartTime"];
+            /** @description The last 10 decided or waiting days, newest first. */
+            recent_days: components["schemas"]["RecurringPastDay"][];
+            /** @description Of the source order; empty when it no longer has one. */
+            recipient_name: string;
+            service: components["schemas"]["ServiceCode"];
+            source_order_id: components["schemas"]["ResourceId"];
+            stopped_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The number of the source order. */
+            tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description The days that wait for a yes or a skip and are not past their pickup start, oldest first. */
+            waiting: components["schemas"]["RecurringWaitingDay"][];
+            weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringOrderList: {
+            /** @description The live ones first, then the stopped ones, newest first in each. At most 50. */
+            items: components["schemas"]["RecurringOrder"][];
+        };
+        RecurringPastDay: {
+            /** Format: date */
+            day: string;
+            order_id: components["schemas"]["ResourceId"] | null;
+            reason: components["schemas"]["RecurringReason"] | null;
+            start_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description A waiting day whose pickup start has passed reads `missed`.
+             * @enum {string}
+             */
+            state: "ordered" | "waiting" | "skipped" | "missed";
+            tracking_number: components["schemas"]["TrackingNumber"] | null;
+        };
+        /** @description Why no order was made: `priceChanged`, `holderGone` (the person who agreed is gone), `late` (the pickup start was past), or the reason of the refusal `createOrder` or `createQuote` would give (`accountSuspended`, `returnFeeDue`, `invoiceOverdue`, `creditLimitExceeded`, `contractRequired`, `outOfZone`, `tooHeavy`, `priceUnavailable`, `phoneRequired`, `unavailable`, ...). */
+        RecurringReason: string;
         RecurringRound: {
             average_parcels: components["schemas"]["AverageParcels"];
             id: components["schemas"]["ResourceId"];
@@ -10630,6 +10825,19 @@ export interface components {
             name: components["schemas"]["RoundName"];
             start_time: components["schemas"]["StartTime"];
             weekdays: components["schemas"]["Weekdays"];
+        };
+        RecurringWaitingDay: {
+            /** Format: date */
+            day: string;
+            end_at: components["schemas"]["UtcTimestamp"];
+            reason: components["schemas"]["RecurringReason"];
+            start_at: components["schemas"]["UtcTimestamp"];
+        };
+        RecurringWindow: {
+            /** Format: date */
+            day: string;
+            end_at: components["schemas"]["UtcTimestamp"];
+            start_at: components["schemas"]["UtcTimestamp"];
         };
         Refund: {
             amount_millimes: components["schemas"]["Money"];
@@ -12752,6 +12960,10 @@ export interface components {
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
+        /** @description The pickup day, Africa/Tunis. */
+        RecurringDay: string;
+        /** @description The recurring order. */
+        RecurringOrderId: string;
         /** @description The recurring round. */
         RecurringRoundId: string;
         RoleChangeId: string;
@@ -19876,6 +20088,193 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRecurringOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrderList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRecurringOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description The recurring order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            410: components["responses"]["QuoteExpired"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRecurringOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrderDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    orderRecurringDay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The pickup day, Africa/Tunis. */
+                day: components["parameters"]["RecurringDay"];
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringDayOrder"];
+            };
+        };
+        responses: {
+            /** @description The order of that day. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            410: components["responses"]["QuoteExpired"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    skipRecurringDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The pickup day, Africa/Tunis. */
+                day: components["parameters"]["RecurringDay"];
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    stopRecurringOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recurring order. */
+                id: components["parameters"]["RecurringOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recurring order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -1,0 +1,202 @@
+# CMD-11 (level 3, "commandes récurrentes"), R205, R206: a customer's recurring orders. The cahier has those two words: the shape is PROVISIONAL.
+# Days and times of day are Africa/Tunis.
+RecurringOrder:
+  type: object
+  description: >-
+    A finished order repeated on chosen weekdays at one pickup window. Its content is never stored again: it is read from the source order.
+  x-cahier: addition
+  required:
+    [
+      id,
+      source_order_id,
+      tracking_number,
+      recipient_name,
+      weekdays,
+      pickup_start,
+      pickup_end,
+      service,
+      payment_mode,
+      agreed_total_millimes,
+      next_day,
+      waiting,
+      recent_days,
+      created_at,
+      stopped_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    source_order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number:
+      description: The number of the source order.
+      $ref: "common.yaml#/TrackingNumber"
+    recipient_name:
+      description: Of the source order; empty when it no longer has one.
+      type: string
+    weekdays: { $ref: "recurring-round.yaml#/Weekdays" }
+    pickup_start: { $ref: "recurring-round.yaml#/StartTime" }
+    pickup_end: { $ref: "recurring-round.yaml#/StartTime" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+    payment_mode: { $ref: "common.yaml#/PaymentMode" }
+    agreed_total_millimes:
+      description: R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes.
+      $ref: "common.yaml#/Money"
+    next_day:
+      description: The next day not yet decided; null once stopped.
+      oneOf: [{ $ref: "#/RecurringWindow" }, { type: "null" }]
+    waiting:
+      description: The days that wait for a yes or a skip and are not past their pickup start, oldest first.
+      type: array
+      items: { $ref: "#/RecurringWaitingDay" }
+    recent_days:
+      description: The last 10 decided or waiting days, newest first.
+      type: array
+      maxItems: 10
+      items: { $ref: "#/RecurringPastDay" }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+    stopped_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+RecurringOrderDetail:
+  type: object
+  description: A recurring order with what its source order gives to each new one.
+  x-cahier: addition
+  required:
+    [
+      id,
+      source_order_id,
+      tracking_number,
+      recipient_name,
+      weekdays,
+      pickup_start,
+      pickup_end,
+      service,
+      payment_mode,
+      agreed_total_millimes,
+      next_day,
+      waiting,
+      recent_days,
+      created_at,
+      stopped_at,
+      copy,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    source_order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number:
+      description: The number of the source order.
+      $ref: "common.yaml#/TrackingNumber"
+    recipient_name:
+      description: Of the source order; empty when it no longer has one.
+      type: string
+    weekdays: { $ref: "recurring-round.yaml#/Weekdays" }
+    pickup_start: { $ref: "recurring-round.yaml#/StartTime" }
+    pickup_end: { $ref: "recurring-round.yaml#/StartTime" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+    payment_mode: { $ref: "common.yaml#/PaymentMode" }
+    agreed_total_millimes:
+      description: R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes.
+      $ref: "common.yaml#/Money"
+    next_day:
+      description: The next day not yet decided; null once stopped.
+      oneOf: [{ $ref: "#/RecurringWindow" }, { type: "null" }]
+    waiting:
+      description: The days that wait for a yes or a skip and are not past their pickup start, oldest first.
+      type: array
+      items: { $ref: "#/RecurringWaitingDay" }
+    recent_days:
+      description: The last 10 decided or waiting days, newest first.
+      type: array
+      maxItems: 10
+      items: { $ref: "#/RecurringPastDay" }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+    stopped_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    copy: { $ref: "order.yaml#/OrderCopy" }
+RecurringOrderList:
+  type: object
+  x-cahier: addition
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: The live ones first, then the stopped ones, newest first in each. At most 50.
+      type: array
+      maxItems: 50
+      items: { $ref: "#/RecurringOrder" }
+RecurringWindow:
+  type: object
+  x-cahier: addition
+  required: [day, start_at, end_at]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    end_at: { $ref: "common.yaml#/UtcTimestamp" }
+RecurringWaitingDay:
+  type: object
+  x-cahier: addition
+  required: [day, start_at, end_at, reason]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    end_at: { $ref: "common.yaml#/UtcTimestamp" }
+    reason: { $ref: "#/RecurringReason" }
+RecurringPastDay:
+  type: object
+  x-cahier: addition
+  required: [day, start_at, state, reason, order_id, tracking_number]
+  additionalProperties: false
+  properties:
+    day: { type: string, format: date }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    state:
+      description: A waiting day whose pickup start has passed reads `missed`.
+      type: string
+      enum: [ordered, waiting, skipped, missed]
+    reason:
+      oneOf: [{ $ref: "#/RecurringReason" }, { type: "null" }]
+    order_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    tracking_number:
+      oneOf: [{ $ref: "common.yaml#/TrackingNumber" }, { type: "null" }]
+RecurringReason:
+  type: string
+  description: >-
+    Why no order was made: `priceChanged`, `holderGone` (the person who agreed is gone), `late` (the pickup start was past), or the
+    reason of the refusal `createOrder` or `createQuote` would give (`accountSuspended`, `returnFeeDue`, `invoiceOverdue`,
+    `creditLimitExceeded`, `contractRequired`, `outOfZone`, `tooHeavy`, `priceUnavailable`, `phoneRequired`, `unavailable`, ...).
+RecurringOrderCreate:
+  type: object
+  x-cahier: addition
+  required:
+    [source_order_id, weekdays, pickup_start, pickup_end, payment_mode, quote_id, accepted_total_millimes, terms_accepted]
+  additionalProperties: false
+  properties:
+    source_order_id: { $ref: "common.yaml#/ResourceId" }
+    weekdays: { $ref: "recurring-round.yaml#/Weekdays" }
+    pickup_start: { $ref: "recurring-round.yaml#/StartTime" }
+    pickup_end:
+      description: After `pickup_start`, the same day.
+      $ref: "recurring-round.yaml#/StartTime"
+    payment_mode: { $ref: "common.yaml#/PaymentMode" }
+    freight_payer_accepted:
+      type: boolean
+      default: false
+      description: R607, as `createOrder`.
+    quote_id:
+      description: A quote for the source order's parcels and addresses, with `pickup_start_at` of the first day.
+      $ref: "common.yaml#/ResourceId"
+    accepted_total_millimes: { $ref: "common.yaml#/Money" }
+    terms_accepted: { type: boolean, const: true }
+RecurringDayOrder:
+  type: object
+  x-cahier: addition
+  required: [quote_id, accepted_total_millimes]
+  additionalProperties: false
+  properties:
+    quote_id:
+      description: A fresh quote with `pickup_start_at` of that day.
+      $ref: "common.yaml#/ResourceId"
+    accepted_total_millimes: { $ref: "common.yaml#/Money" }

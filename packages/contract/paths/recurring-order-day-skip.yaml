@@ -1,0 +1,26 @@
+post:
+  operationId: skipRecurringDay
+  summary: Skip a day
+  description: >-
+    CMD-11. The next day, or a waiting day not past its pickup start. One already skipped answers as it is. 404 for another day;
+    409 STATE_CONFLICT `recurring_order` `stopped`, or `day` `notWaiting`.
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: state
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/RecurringOrderId"
+    - $ref: "../parameters.yaml#/RecurringDay"
+  responses:
+    "200":
+      description: The recurring order.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/recurring-order.yaml#/RecurringOrder" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
