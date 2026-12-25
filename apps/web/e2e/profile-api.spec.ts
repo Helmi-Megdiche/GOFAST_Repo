@@ -101,7 +101,6 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
 }
 
 const main = (page: Page) => page.locator("main");
-const NOT_YET = "Cette section n’est pas encore disponible.";
 
 async function openProfile(page: Page) {
   await page.goto("/fr/compte/profil");
@@ -248,31 +247,28 @@ test("20-d: a failed notification save puts the toggle back", async ({ page }) =
   await expect(main(page).getByLabel("Offres GOFAST")).not.toBeChecked();
 });
 
-// RV-28: screens with no API route are hidden. Each fails if mock data renders with the flag on.
-// The fixture value a mock screen would print: an invoice number.
+// RV-28: the invoices are on the API (RC4). Still no mock table and no fixture number (the detail: invoices-api.spec.ts).
 const FIXTURE_INVOICE = "FAC-2026-0000001";
-const HIDDEN = [
-  ["C04 invoices", "/fr/compte/factures", FIXTURE_INVOICE],
-  ["C05 invoice detail", "/fr/compte/factures/F-2026-0001", FIXTURE_INVOICE],
-  // ESP-06 (GH-33): C06 and C07 are on the API now, see claims-api.spec.ts.
-] as const;
 
-for (const [name, path, absent] of HIDDEN) {
-  test(`hidden (${name}): says "not available yet", seeds no mock table, shows no fixture value`, async ({
-    page,
-  }) => {
-    const api = await fakeApi(page);
-    await page.goto(path);
-    await expect(main(page).getByText(NOT_YET)).toBeVisible();
-    // "No seed key" alone cannot fail for screens that read the book or the account table.
-    await expect(page.locator("body")).not.toContainText(absent);
-    const seeded = await page.evaluate(() =>
-      Object.keys(localStorage).filter((k) => k.startsWith("fg.mock.seed")),
-    );
-    expect(seeded).toEqual([]);
-    expect(api.state.unexpected).toEqual([]);
+test("RV-28 C04: the invoices come from the API, with no mock table and no fixture value", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    "GET /v1/invoices": () => ({ status: 200, body: { items: [], next_cursor: null } }),
+    "GET /v1/me/balance": () => ({
+      status: 200,
+      body: { amount_due_millimes: 0, return_balance_millimes: 0 },
+    }),
   });
-}
+  await page.goto("/fr/compte/factures");
+  await expect(main(page).getByText("Aucune facture pour le moment")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(FIXTURE_INVOICE);
+  const seeded = await page.evaluate(() =>
+    Object.keys(localStorage).filter((k) => k.startsWith("fg.mock.seed")),
+  );
+  expect(seeded).toEqual([]);
+  expect(api.state.unexpected).toEqual([]);
+});
 
 // ESP-01 (R101, R102): the e-mail of the account, POST /v1/me/email-checks then PUT /v1/me/email.
 const EMAIL = "nour.hamdi@example.tn";
@@ -409,12 +405,12 @@ test("ESP-01 (ar): profile and code step, axe and no horizontal scroll at 360 px
 
 // 20-e: C08 and the saved pickers are on the API now: see address-book-api.spec.ts.
 
-test("hidden: the space nav offers no invoices entry; the claims entry is there (ESP-06)", async ({
+test("the space nav offers the invoices entry (RC4) and the claims entry (ESP-06)", async ({
   page,
 }) => {
   await fakeApi(page);
   await openProfile(page);
-  await expect(page.locator('nav a[href="/fr/compte/factures"]')).toHaveCount(0);
+  await expect(page.locator('nav a[href="/fr/compte/factures"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/reclamations"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/commandes"]').first()).toBeVisible();
   await expect(page.locator('nav a[href="/fr/compte/profil"]').first()).toBeVisible();
@@ -553,7 +549,7 @@ const REFUSALS = {
     ],
     amountDue: [
       "Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte.",
-      "Voir ce que je dois",
+      "Voir mes factures",
     ],
   },
   ar: {
@@ -561,7 +557,7 @@ const REFUSALS = {
     confirm: "نعم، أغلق حسابي",
     title: "لا يمكنك إغلاق حسابك حاليًا",
     openClaim: ["لا تزال هناك شكوى قيد المعالجة. يمكنك إغلاق حسابك بعد حلها.", "عرض شكاواي"],
-    amountDue: ["هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك.", "عرض المبلغ المستحق"],
+    amountDue: ["هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك.", "عرض فواتيري"],
   },
   en: {
     close: "Close my account",
@@ -573,15 +569,14 @@ const REFUSALS = {
     ],
     amountDue: [
       "An amount is still due on your account. Pay it before closing your account.",
-      "See what I owe",
+      "See my invoices",
     ],
   },
 } as const;
 
 const REFUSED_BY = [
   ["openClaim", { name: "claims", reason: "openClaim" }, "compte/reclamations", "claim"],
-  // The invoices page is not open on the API, so the amount is read on the account home.
-  ["amountDue", { name: "amount_due", reason: "amountDue" }, "compte", "owed"],
+  ["amountDue", { name: "amount_due", reason: "amountDue" }, "compte/factures", "invoices"],
 ] as const;
 
 for (const locale of ["fr", "ar", "en"] as const) {

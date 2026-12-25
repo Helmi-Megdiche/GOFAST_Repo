@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RETURN_FEE_MILLIMES } from "@fastgo/domain";
 import { removeKey, useMemoryStorage, writeJson } from "../storage";
 import { seedBillingFixtures } from "./fixtures/billing";
@@ -72,8 +72,10 @@ describe("R602 an issued invoice never changes", () => {
         "CREDIT_NOTE_PDF_EXAMPLE_PATH",
         "INVOICE_PDF_EXAMPLE_PATH",
         "RECEIPT_PDF_EXAMPLE_PATH",
+        "companyDue",
         "getInvoice",
         "listInvoices",
+        "pageInvoices",
         // PR B: the back-office reader of T37 (a reader too: nothing writes an invoice).
         "listInvoicesForAccountId",
       ].sort(),
@@ -220,5 +222,38 @@ describe("detail", () => {
     const stranger = session("acc-customer-empty");
     expect(await getInvoice(stranger, "AV-2026-0000001")).toEqual({ status: "notFound" });
     expect(await getInvoice(stranger, "AV-2026-0000099")).toEqual({ status: "notFound" });
+  });
+});
+
+describe("EX09 a company's mock invoices (/pro/factures)", () => {
+  const merchant = { ...customer, accountId: "acc-merchant-validated", kind: "merchant" as const };
+
+  it("pages them newest first, filtered by the Tunis month, with the monthly invoice late", async () => {
+    // "Late" is read against today: a fixed day, after the fixture's due date.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T09:00:00Z") });
+    onTestFinished(() => void vi.useRealTimers());
+    const first = await invoicesModule.pageInvoices(merchant, { month: null, cursor: null }, 1);
+    expect(first.rows).toEqual([
+      expect.objectContaining({
+        number: "FAC-2026-0000006",
+        period: "2026-11",
+        dueOn: "2026-12-15",
+        overdue: true,
+      }),
+    ]);
+    const next = await invoicesModule.pageInvoices(
+      merchant,
+      { month: null, cursor: first.nextCursor },
+      1,
+    );
+    expect(next.rows.map((r) => r.number)).toEqual(["FAC-2026-0000005"]);
+    expect(next.nextCursor).toBeNull();
+    const november = await invoicesModule.pageInvoices(
+      merchant,
+      { month: "2026-11", cursor: null },
+      25,
+    );
+    expect(november.rows.map((r) => r.number)).toEqual(["FAC-2026-0000005"]);
+    expect(await invoicesModule.companyDue(merchant)).toBe(37_000);
   });
 });

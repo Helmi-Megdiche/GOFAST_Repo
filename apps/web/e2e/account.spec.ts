@@ -92,7 +92,7 @@ test("the nav has no dead link: only the entries whose page exists", async ({ pa
   );
   await page.evaluate(() => localStorage.removeItem("fg.mock.session"));
   await signInAs(page, MERCHANT);
-  await expect(nav.getByRole("link")).toHaveCount(11); // as RC1 and MER7, plus Réclamations and Mon entreprise (RC2), API (XA3)
+  await expect(nav.getByRole("link")).toHaveCount(12); // as RC1 and MER7, Réclamations and Mon entreprise (RC2), API (XA3), Factures (RC4)
 });
 
 for (const locale of LOCALES) {

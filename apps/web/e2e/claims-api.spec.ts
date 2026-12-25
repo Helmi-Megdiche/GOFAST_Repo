@@ -305,7 +305,7 @@ test("C07 new: without a file the form sends the contract body alone, with a key
   await expect(
     main(page).getByRole("button", { name: "Ajouter des photos ou un PDF" }),
   ).toBeVisible();
-  await expect(main(page).getByText("Facture")).toHaveCount(0);
+  await expect(main(page).getByText("Vous contestez la facture")).toHaveCount(0);
   // RV-28: the API gives no declared value, so the rules block neither shows one nor the flat cap.
   await expect(main(page).getByText("Valeur déclarée de la commande")).toHaveCount(0);
   await expect(main(page).getByText("Sans valeur déclarée")).toHaveCount(0);

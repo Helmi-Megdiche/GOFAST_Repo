@@ -19,6 +19,7 @@ describe("space nav", () => {
         "/pro/import",
         "/pro/etiquettes",
         "/pro/cod",
+        ...(role === "admin" ? ["/pro/factures"] : []),
         "/pro/releves",
         "/pro/points",
         "/pro/equipe",
@@ -60,16 +61,12 @@ describe("space nav", () => {
     expect(adminOnly).toEqual(["/pro/factures"]);
   });
 
-  it("a ready admin-only entry is hidden from a user and shown to an admin", () => {
-    const ready = SPACE_NAV.merchant.map((e) => (e.key === "invoices" ? { ...e, ready: true } : e));
-    const saved = SPACE_NAV.merchant;
-    SPACE_NAV.merchant = ready;
-    try {
-      expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("invoices");
-      expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("invoices");
-    } finally {
-      SPACE_NAV.merchant = saved;
-    }
+  it("H5 EX09: invoices are for a company admin; a user has no entry", () => {
+    expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("invoices");
+    expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("invoices");
+    expect(visibleNav("merchant", "admin", () => false).map((e) => e.key)).not.toContain(
+      "invoices",
+    );
   });
 });
 
@@ -103,6 +100,7 @@ describe("current entry (RC1)", () => {
   it("marks a merchant's Commandes on the list and on a detail; other entries on their own page only", () => {
     expect(isCurrent("merchant", "/pro/commandes", "/pro/commandes")).toBe(true);
     expect(isCurrent("merchant", "/pro/commandes", "/pro/commandes/FG-5A1C-0002")).toBe(true);
+    expect(isCurrent("merchant", "/pro/factures", "/pro/factures/FAC-2026-0000001")).toBe(true);
     expect(isCurrent("merchant", "/pro", "/pro/commandes")).toBe(false);
     expect(isCurrent("merchant", "/pro/cod", "/pro/cod/1")).toBe(false);
     expect(isCurrent("customer", "/compte/commandes", "/compte/commandes/X")).toBe(false);

@@ -365,3 +365,84 @@ describe("api claims adapter, contesting an invoice", () => {
     ).rejects.toBeInstanceOf(AuthRequiredError);
   });
 });
+
+describe("api invoices, a company's pages (EX09, /pro/factures)", () => {
+  const monthly = (over: Partial<Summary> = {}) =>
+    summary({ period: "2026-11", due_on: "2026-12-15", overdue: true, ...over });
+
+  it("EX09: one page of 25, newest first as sent, each credit note under its invoice", async () => {
+    const older = summary({ number: "FAC-2026-0000000", issued_at: "2026-12-01T09:00:00.000Z" });
+    const { port, calls } = setup(() => page([monthly({ credit_notes: [note()] }), older], "next"));
+    const result = await port.page(SESSION, { month: null, cursor: null });
+    expect(result.nextCursor).toBe("next");
+    expect(result.rows.map((r) => r.number)).toEqual([NUMBER, AV, "FAC-2026-0000000"]);
+    expect(result.rows[0]).toMatchObject({ period: "2026-11", dueOn: "2026-12-15", overdue: true });
+    expect(result.rows[2]).not.toHaveProperty("period");
+    expect(calls).toHaveLength(1);
+    expect(Object.fromEntries(calls[0]!.search)).toEqual({ limit: "25" });
+    expect(calls[0]!.cache).toBe("no-store");
+  });
+
+  it.each([
+    ["2026-12", "2026-12-01", "2026-12-31"],
+    ["2026-02", "2026-02-01", "2026-02-28"],
+    ["2028-02", "2028-02-01", "2028-02-29"],
+    ["2026-04", "2026-04-01", "2026-04-30"],
+  ])("EX09: month %s is from %s to %s, Africa/Tunis dates", async (month, from, to) => {
+    const { port, calls } = setup(() => page([]));
+    await port.page(SESSION, { month, cursor: "c2" });
+    expect(Object.fromEntries(calls[0]!.search)).toEqual({ limit: "25", from, to, cursor: "c2" });
+  });
+
+  it("EX09: what is due is the sum over every page of the unpaid and partial invoices", async () => {
+    const { port, calls } = setup((call) =>
+      call.search.get("cursor")
+        ? page([summary({ status: "partial", due_millimes: 4000 })])
+        : page([summary({ due_millimes: 12000 })], "c2"),
+    );
+    expect(await port.companyDue(SESSION)).toBe(16000);
+    expect(calls.map((c) => c.path)).toEqual(["/v1/invoices", "/v1/invoices"]);
+    for (const call of calls) {
+      expect(call.search.getAll("status")).toEqual(["unpaid", "partial"]);
+      expect(call.cache).toBe("no-store");
+    }
+  });
+
+  it("EX09: an error on a later page is an error, never a partial sum; 401 asks to sign in", async () => {
+    const half = setup((call) =>
+      call.search.get("cursor") ? json(500, fault("INTERNAL_ERROR")) : page([summary()], "c2"),
+    );
+    await expect(half.port.companyDue(SESSION)).rejects.toBeInstanceOf(ServerError);
+    const out = setup(() => json(401, fault("AUTH_REQUIRED")));
+    await expect(out.port.companyDue(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
+    await expect(out.port.page(SESSION, { month: null, cursor: null })).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
+  });
+
+  it("EX09: a monthly invoice keeps its month and due date in the detail", async () => {
+    const { port } = setup(
+      answers([monthly()], detail({ period: "2026-11", due_on: "2026-12-15", overdue: true })),
+    );
+    const found = await port.get(SESSION, NUMBER);
+    expect(found).toMatchObject({
+      status: "found",
+      invoice: { period: "2026-11", dueOn: "2026-12-15", overdue: true },
+    });
+  });
+
+  it("EX09: a company contesting an invoice of several orders reads no order list", async () => {
+    const two = detail({ lines: [line(), line({ tracking_number: "FG-7K4M-2QXR" })] });
+    const { client, calls } = setup(answers([summary()], two));
+    const context = await createApiClaims(client).context(
+      { ...SESSION, kind: "merchant" },
+      { commande: null, facture: NUMBER },
+    );
+    expect(context).toMatchObject({ status: "ready", invoiceNumber: NUMBER, selected: null });
+    expect(context.status === "ready" && context.orders.map((o) => o.code)).toEqual([
+      CODE,
+      "FG-7K4M-2QXR",
+    ]);
+    expect(calls.some((c) => c.path === "/v1/orders")).toBe(false);
+  });
+});

@@ -103,7 +103,7 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
     googleAvailable: false,
     closeAvailable: true,
     addressBookAvailable: true,
-    invoicesAvailable: false,
+    invoicesAvailable: true,
     claimsAvailable: true,
 
     async get() {

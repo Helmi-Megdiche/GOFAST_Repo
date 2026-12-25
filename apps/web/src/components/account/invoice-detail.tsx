@@ -2,8 +2,10 @@
 
 import { Fragment } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import {
   Alert,
+  Badge,
   Button,
   Card,
   Icon,
@@ -18,7 +20,9 @@ import {
 } from "@fastgo/ui";
 import { ApiFileButton } from "@/components/api-file";
 import { DateTime, Money } from "@/components/money";
+import { Day } from "@/components/pro/parts";
 import { Link } from "@/i18n/navigation";
+import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { invoicesPort } from "@/lib/data";
 import {
   type CreditNoteDetail,
@@ -27,18 +31,24 @@ import {
 } from "@/lib/data/invoices";
 import { invoiceLineLabelKey } from "@/lib/data/invoice-model";
 import { InvoiceStatusBadge } from "./invoices-list";
+import { monthLabel } from "./orders-list";
 import { useLoader } from "./use-loader";
+
+/** A monthly invoice can carry hundreds of orders: over this many, their number is shown, not their list. */
+const ORDER_LINKS_MAX = 5;
 
 /**
  * C05 (ESP-05): one invoice or credit note of the account. The buyer is read from the snapshot only. `hideBackLink` is for a
- * screen with its own back button (the app).
+ * screen with its own back button (the app). `space` says where its links go (RC4).
  */
 export function InvoiceDetailView({
   number,
   hideBackLink = false,
+  space = "customer",
 }: {
   number: string;
   hideBackLink?: boolean;
+  space?: OrderSpace;
 }) {
   const t = useTranslations("invoices.detail");
   const locale = useLocale();
@@ -48,6 +58,7 @@ export function InvoiceDetailView({
     `${number}|${locale}`,
   );
   const example = port.kind === "mock";
+  const { invoices, merchant } = ORDER_SPACES[space];
 
   if (state.status === "loading") {
     return (
@@ -73,38 +84,40 @@ export function InvoiceDetailView({
     return (
       <Card className="flex flex-col items-start gap-3">
         <h2 className="text-h4">{t("notFound.title")}</h2>
-        <p className="text-muted">{t("notFound.text")}</p>
-        <Button as={Link} href="/compte/factures" variant="secondary">
+        <p className="text-muted">{t(merchant ? "notFound.textCompany" : "notFound.text")}</p>
+        <Button as={Link} href={invoices} variant="secondary">
           {t("back")}
         </Button>
       </Card>
     );
   }
   return result.kind === "invoice" ? (
-    <InvoiceView invoice={result.invoice} example={example} back={!hideBackLink} />
+    <InvoiceView invoice={result.invoice} example={example} back={!hideBackLink} space={space} />
   ) : (
-    <CreditNoteView note={result.creditNote} example={example} back={!hideBackLink} />
+    <CreditNoteView note={result.creditNote} example={example} back={!hideBackLink} space={space} />
   );
 }
 
-function BackLink() {
+function BackLink({ space }: { space: OrderSpace }) {
   const t = useTranslations("invoices.detail");
   return (
-    <Link href="/compte/factures" className="text-sm font-semibold text-orange-dark">
+    <Link href={ORDER_SPACES[space].invoices} className="text-sm font-semibold text-orange-dark">
       {t("back")}
     </Link>
   );
 }
 
-type ViewProps = { example: boolean; back: boolean };
+type ViewProps = { example: boolean; back: boolean; space: OrderSpace };
 
-function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & ViewProps) {
+function InvoiceView({ invoice, example, back, space }: { invoice: InvoiceDetail } & ViewProps) {
   const t = useTranslations("invoices.detail");
   const l = useTranslations("invoices.detail.lines");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
   const e = useTranslations("invoices");
   const price = useTranslations("order.price.lines");
+  const locale = useLocale() as Locale;
+  const { base, claims, invoices } = ORDER_SPACES[space];
   const lineLabel = (line: InvoiceLineView): string => {
     const key = invoiceLineLabelKey(line.kind);
     if (key === "returnFee") return l(key, { index: line.parcelIndex ?? 1 });
@@ -116,9 +129,9 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
   };
   return (
     <div className="flex flex-col gap-6">
-      {back ? <BackLink /> : null}
+      {back ? <BackLink space={space} /> : null}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col items-start gap-2">
           <h2 className="text-2xl font-semibold text-ink">
             {t.rich("heading", { num: () => <Ltr mono>{invoice.number}</Ltr> })}
           </h2>
@@ -151,6 +164,28 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
           <KeyValue
             items={[
               { term: t("issuedOn"), value: <DateTime value={invoice.issuedAt} style="date" /> },
+              ...(invoice.period
+                ? [{ term: t("period"), value: <span>{monthLabel(invoice.period, locale)}</span> }]
+                : []),
+              ...(invoice.dueOn
+                ? [
+                    {
+                      term: t("dueOn"),
+                      value: (
+                        <span className="flex flex-col items-end gap-1">
+                          <span className="whitespace-nowrap">
+                            <Day value={invoice.dueOn} />
+                          </span>
+                          {invoice.overdue ? (
+                            <Badge tone="danger" icon="warn">
+                              {t("overdue")}
+                            </Badge>
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 term: t("issuer"),
                 value: (
@@ -177,19 +212,22 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
               },
               {
                 term: t("orders"),
-                value: (
-                  <span className="flex flex-col items-end">
-                    {invoice.orderCodes.map((code) => (
-                      <Link
-                        key={code}
-                        href={`/compte/commandes/${code}`}
-                        className="text-orange-dark"
-                      >
-                        <Ltr mono>{code}</Ltr>
-                      </Link>
-                    ))}
-                  </span>
-                ),
+                value:
+                  invoice.orderCodes.length > ORDER_LINKS_MAX ? (
+                    <span>{t("ordersCount", { count: invoice.orderCodes.length })}</span>
+                  ) : (
+                    <span className="flex flex-col items-end">
+                      {invoice.orderCodes.map((code) => (
+                        <Link
+                          key={code}
+                          href={`${base}/${code}`}
+                          className="inline-flex min-h-6 items-center text-orange-dark"
+                        >
+                          <Ltr mono>{code}</Ltr>
+                        </Link>
+                      ))}
+                    </span>
+                  ),
               },
             ]}
           />
@@ -208,9 +246,12 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
                     <Td>
                       <span className="flex flex-col">
                         {lineLabel(line)}
-                        <Ltr mono className="text-xs text-muted">
-                          {line.orderCode}
-                        </Ltr>
+                        <Link
+                          href={`${base}/${line.orderCode}`}
+                          className="inline-flex min-h-6 items-center self-start text-xs text-orange-dark underline"
+                        >
+                          <Ltr mono>{line.orderCode}</Ltr>
+                        </Link>
                       </span>
                     </Td>
                     <Td alignEnd>
@@ -306,7 +347,7 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
               <ul className="flex flex-col gap-2">
                 {invoice.creditNotes.map((note) => (
                   <li key={note.number} className="flex flex-col gap-0.5 text-sm">
-                    <Link href={`/compte/factures/${note.number}`} className="text-orange-dark">
+                    <Link href={`${invoices}/${note.number}`} className="text-orange-dark">
                       {t.rich("creditNotes.item", {
                         num: () => <Ltr mono>{note.number}</Ltr>,
                       })}
@@ -327,7 +368,7 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
 
           <Button
             as={Link}
-            href={{ pathname: "/compte/reclamations/nouvelle", query: { facture: invoice.number } }}
+            href={{ pathname: `${claims}/nouvelle`, query: { facture: invoice.number } }}
             variant="secondary"
           >
             {t("contest")}
@@ -339,13 +380,13 @@ function InvoiceView({ invoice, example, back }: { invoice: InvoiceDetail } & Vi
   );
 }
 
-function CreditNoteView({ note, example, back }: { note: CreditNoteDetail } & ViewProps) {
+function CreditNoteView({ note, example, back, space }: { note: CreditNoteDetail } & ViewProps) {
   const t = useTranslations("invoices.creditNote");
   const d = useTranslations("invoices.detail");
   const e = useTranslations("invoices");
   return (
     <div className="flex flex-col gap-6">
-      {back ? <BackLink /> : null}
+      {back ? <BackLink space={space} /> : null}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h2 className="text-2xl font-semibold text-ink">
           {t.rich("heading", { num: () => <Ltr mono>{note.number}</Ltr> })}
@@ -362,7 +403,10 @@ function CreditNoteView({ note, example, back }: { note: CreditNoteDetail } & Vi
             { term: t("amount"), value: <Money millimes={-note.totalMillimes} /> },
           ]}
         />
-        <Link href={`/compte/factures/${note.invoiceNumber}`} className="text-orange-dark">
+        <Link
+          href={`${ORDER_SPACES[space].invoices}/${note.invoiceNumber}`}
+          className="text-orange-dark"
+        >
           {t.rich("of", { num: () => <Ltr mono>{note.invoiceNumber}</Ltr> })}
         </Link>
         {example ? (

@@ -33,8 +33,9 @@ type Ready = Extract<ClaimContext, { status: "ready" }>;
 /**
  * C07, new claim (ESP-06). `?commande=<code>` (the CMD-08 link) opens the form for that order;
  * `?facture=<number>` ("Contester" on C05) for one of that invoice's orders: with several, the
- * client must pick one first. The URL is the source of truth, as on C02. A company has no invoice
- * page, so `?facture` is ignored there, and without `?commande` it types the tracking number.
+ * client must pick one first. The URL is the source of truth, as on C02. Without `?commande` a company
+ * types the tracking number, also for an invoice of several orders (a monthly one can carry hundreds).
+ * A company `user` sees no invoice (H5): `?facture` is ignored for them and no invoice is read.
  */
 export function ClaimNew({ space }: { space: OrderSpace }) {
   const { claims, merchant } = ORDER_SPACES[space];
@@ -42,9 +43,13 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
   const app = useAppFrame();
   const params = useSearchParams();
   const commande = params.get("commande");
-  const facture = merchant ? null : params.get("facture");
+  const facture = params.get("facture");
   const { state, reload } = useLoader(
-    (session) => claimsPort().context(session, { commande, facture }),
+    (session) =>
+      claimsPort().context(session, {
+        commande,
+        facture: merchant && session.role !== "admin" ? null : facture,
+      }),
     `${commande}|${facture}`,
   );
 
@@ -70,8 +75,18 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
   if (state.data.status === "notFound") {
     return (
       <Card className="flex flex-col items-start gap-3">
-        <h2 className="text-h4">{t(merchant ? "notFound.titleCompany" : "notFound.title")}</h2>
-        <p className="text-muted">{t(merchant ? "notFound.textCompany" : "notFound.text")}</p>
+        <h2 className="text-h4">
+          {t(merchant && !facture ? "notFound.titleCompany" : "notFound.title")}
+        </h2>
+        <p className="text-muted">
+          {t(
+            !merchant
+              ? "notFound.text"
+              : facture
+                ? "notFound.textCompanyInvoice"
+                : "notFound.textCompany",
+          )}
+        </p>
         <Button as={Link} href={claims} variant="secondary">
           {t("back")}
         </Button>
@@ -93,7 +108,7 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
       {context.invoiceNumber ? (
         <p>{t.rich("contesting", { num: () => <Ltr mono>{context.invoiceNumber}</Ltr> })}</p>
       ) : null}
-      {context.invoiceNumber && !context.selected ? (
+      {context.invoiceNumber && !context.selected && !merchant ? (
         <PickOrder context={context} />
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
@@ -231,6 +246,12 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
     if (typed) {
       if (!orderCode.trim()) next.order = e("numberRequired");
       else if (!isValidTrackingCode(orderCode)) next.order = e("numberInvalid");
+      else if (
+        fromInvoice &&
+        !context.orders.some((order) => order.code === normalizeTrackingCode(orderCode))
+      ) {
+        next.order = e("notOnInvoice");
+      }
     } else if (!orderCode) next.order = e("orderRequired");
     if (!category) next.category = e("categoryRequired");
     const finding = dated ? { foundOn, foundTime: foundTime || null } : undefined;
@@ -344,7 +365,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   return (
     <Card>
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-        {context.selected || fromInvoice ? (
+        {context.selected || (fromInvoice && !typed) ? (
           <p className="flex flex-col gap-0.5 text-sm">
             <span className="font-medium text-ink">{t("order")}</span>
             <Ltr mono>{orderCode}</Ltr>
