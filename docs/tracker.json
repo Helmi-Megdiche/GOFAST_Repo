@@ -1286,7 +1286,7 @@
    "group": "borest",
    "title": "End of a driver: close their access, correct their name, cancel an open phone registration (BO-11)",
    "state": "done",
-   "prs": [PRNUM]
+   "prs": [641]
   },
   {
    "id": "YB3",
