@@ -171,7 +171,7 @@ test("BO-17: the figures, the zone and the customer without a name are shown", a
   await signIn(page, "operations");
   await page.goto(`/fr/rapports${PERIOD}`);
   await loaded(page);
-  await expect(heading(page)).toHaveText("Du 1 décembre 2026 au 15 décembre 2026");
+  await expect(heading(page)).toHaveText("Du 1er décembre 2026 au 15 décembre 2026");
   await expect(main(page).getByText("Chiffres lus le")).toContainText("10 h 30");
   await expect(page.getByRole("table", { name: "Par statut" }).locator("tbody tr")).toHaveCount(11);
   await expect(page.getByRole("table", { name: "Par zone" })).toContainText("Zone non renseignée");
@@ -208,7 +208,7 @@ test("BO-17: the default is the current month, the period lives in the address",
 
   await show(page).click();
   await expect(page).toHaveURL(/\/fr\/rapports\?from=2026-10-01&to=2026-10-31$/);
-  await expect(heading(page)).toHaveText("Du 1 octobre 2026 au 31 octobre 2026");
+  await expect(heading(page)).toHaveText("Du 1er octobre 2026 au 31 octobre 2026");
   expect(asked.at(-1)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
 
   // The same period again reads again.
@@ -241,7 +241,7 @@ test("BO-17: a bad period is refused on the field at fault, with no call", async
   await expect(to(page)).toHaveAccessibleDescription("La période ne peut pas dépasser 366 jours.");
   expect(asked).toHaveLength(1);
   // The report on screen stays.
-  await expect(heading(page)).toHaveText("Du 1 décembre 2026 au 15 décembre 2026");
+  await expect(heading(page)).toHaveText("Du 1er décembre 2026 au 15 décembre 2026");
 });
 
 for (const [query, field, message] of [
@@ -301,11 +301,11 @@ test("BO-17: a slow old answer does not replace a newer one", async ({ page }) =
   await from(page).fill("2026-10-01");
   await to(page).fill("2026-10-31");
   await show(page).click();
-  await expect(heading(page)).toHaveText("Du 1 octobre 2026 au 31 octobre 2026");
+  await expect(heading(page)).toHaveText("Du 1er octobre 2026 au 31 octobre 2026");
   release();
   await expect.poll(() => oldDone).toBe(true);
   await page.waitForTimeout(300);
-  await expect(heading(page)).toHaveText("Du 1 octobre 2026 au 31 octobre 2026");
+  await expect(heading(page)).toHaveText("Du 1er octobre 2026 au 31 octobre 2026");
 });
 
 test("BO-17: a failed read shows an error, and retry reads again", async ({ page }) => {

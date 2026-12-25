@@ -1,4 +1,4 @@
-import { formatDate, type Locale } from "@fastgo/i18n";
+import { formatDate, joinDateParts, type Locale } from "@fastgo/i18n";
 
 /**
  * LIV-11: calendar days and months as the server sends them (`YYYY-MM-DD`, `YYYY-MM`, Africa/Tunis). They are formatted as calendar days
@@ -56,7 +56,12 @@ const capitalize = (text: string, locale: Locale) =>
 
 const format = (date: Date, locale: Locale, options: Intl.DateTimeFormatOptions) =>
   capitalize(
-    new Intl.DateTimeFormat(INTL_LOCALE[locale], { ...options, timeZone: "UTC" }).format(date),
+    joinDateParts(
+      new Intl.DateTimeFormat(INTL_LOCALE[locale], { ...options, timeZone: "UTC" }).formatToParts(
+        date,
+      ),
+      locale,
+    ),
     locale,
   );
 

@@ -34,6 +34,16 @@ const OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   },
 };
 
+/** The pieces of a formatted date as one text. French writes the first of the month "1er" (mockup A25, "le 1er oct."). */
+export function joinDateParts(
+  parts: readonly { type: string; value: string }[],
+  locale: Locale,
+): string {
+  return parts
+    .map(({ type, value }) => (locale === "fr" && type === "day" && value === "1" ? "1er" : value))
+    .join("");
+}
+
 /** Format a UTC instant (Date, ISO string or epoch ms) in Africa/Tunis. */
 export function formatDate(
   value: Date | string | number,
@@ -44,10 +54,11 @@ export function formatDate(
   if (Number.isNaN(date.getTime())) {
     throw new RangeError(`Invalid date: ${String(value)}`);
   }
-  const text = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+  const parts = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     ...OPTIONS[style],
     timeZone: DISPLAY_TIME_ZONE,
-  }).format(date);
+  }).formatToParts(date);
+  const text = joinDateParts(parts, locale);
   // French writes the time "14 h 20" (mockup). en and ar keep "14:20".
   return locale === "fr" ? text.replace(/(\d{2}):(\d{2})/, `$1${NBSP}h${NBSP}$2`) : text;
 }
@@ -55,11 +66,13 @@ export function formatDate(
 /** Two days on one short line: "14–20 déc. 2026", "30 nov.–6 déc. 2026". For a narrow place such as a list on a phone. */
 export function formatDayRange(from: Date | string, to: Date | string, locale: Locale): string {
   return (
-    new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-      ...OPTIONS.mediumDate,
-      timeZone: DISPLAY_TIME_ZONE,
-    })
-      .formatRange(new Date(from), new Date(to))
+    joinDateParts(
+      new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+        ...OPTIONS.mediumDate,
+        timeZone: DISPLAY_TIME_ZONE,
+      }).formatRangeToParts(new Date(from), new Date(to)),
+      locale,
+    )
       // The spaces around the dash change with the ICU version of the browser and of Node.
       .replace(/\s*[–-]\s*/, "–")
   );

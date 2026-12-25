@@ -177,14 +177,15 @@ export function WaitingDay({
 
       {copy ? (
         <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div>
+          {/* One under the other when the two amounts do not fit side by side (largest text size of the phone). */}
+          <dl className="flex flex-wrap gap-3 text-sm">
+            <div className="flex-1">
               <dt className="text-xs text-muted">{t("waiting.before")}</dt>
               <dd className="font-semibold" data-testid="price-before">
                 <Money millimes={item.agreedTotalMillimes} />
               </dd>
             </div>
-            <div>
+            <div className="flex-1">
               <dt className="text-xs text-muted">{t("waiting.now")}</dt>
               <dd className="font-semibold" data-testid="price-now">
                 {price ? <Money millimes={price.totalMillimes} /> : "…"}

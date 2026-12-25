@@ -226,7 +226,7 @@ test("BO-17: the period is kept when changing report, and the current one is mar
   await page.getByLabel("Au", { exact: true }).fill("2026-10-31");
   await page.getByRole("button", { name: "Afficher", exact: true }).click();
   await expect(page).toHaveURL(/\/fr\/rapports\/livreurs\?from=2026-10-01&to=2026-10-31$/);
-  await expect(main(page).locator("h3")).toHaveText("Du 1 octobre 2026 au 31 octobre 2026");
+  await expect(main(page).locator("h3")).toHaveText("Du 1er octobre 2026 au 31 octobre 2026");
   await links.getByRole("link", { name: "Délais" }).click();
   await expect(page).toHaveURL(/\/fr\/rapports\/delais\?from=2026-10-01&to=2026-10-31$/);
 });

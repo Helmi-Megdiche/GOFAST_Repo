@@ -151,12 +151,12 @@ test("the list: names, types, links, dates and Conservation", async ({ page }) =
   });
   await page.goto("/fr/documents");
   await expect(row(page, "FAC-2026-0001290.pdf")).toContainText("Facture");
-  await expect(row(page, "FAC-2026-0001290.pdf")).toContainText("1 nov. 2026");
+  await expect(row(page, "FAC-2026-0001290.pdf")).toContainText("1er nov. 2026");
   await expect(row(page, "FAC-2026-0001290.pdf")).toContainText("10 ans");
   await expect(row(page, "FG-3WNA-9TZD-photo.png")).toContainText("1 an");
   await expect(row(page, "Contrat Maison Rim v2.pdf")).toContainText("Durée du contrat");
   await expect(row(page, "Assurance 118 TU 9921.pdf")).toContainText("Expire dans 7 j");
-  await expect(row(page, "vieux.pdf")).toContainText("Expiré depuis le 1 déc. 2026");
+  await expect(row(page, "vieux.pdf")).toContainText("Expiré depuis le 1er déc. 2026");
   await expect(row(page, "jour.pdf")).toContainText("Expire aujourd'hui");
   await expect(row(page, "dix-huit.pdf")).toContainText("18 mois");
   await expect(row(page, "sans-duree.pdf")).toContainText("À fixer");

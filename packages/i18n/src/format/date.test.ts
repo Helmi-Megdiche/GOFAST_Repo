@@ -46,9 +46,20 @@ describe("formatDate", () => {
 
   it("shortens the month for tables, keeping the year and the Tunis day", () => {
     // 23:30 UTC on 30 November is 1 December in Tunis.
-    expect(formatDate("2026-11-30T23:30:00Z", "fr", "mediumDate")).toBe("1 déc. 2026");
+    expect(formatDate("2026-11-30T23:30:00Z", "fr", "mediumDate")).toBe("1er déc. 2026");
     expect(formatDate("2026-10-28T10:00:00Z", "en", "mediumDate")).toBe("28 Oct 2026");
     expect(formatDate("2026-10-28T10:00:00Z", "ar", "mediumDate")).toContain("2026");
+  });
+
+  it("writes the first of the month 1er in French only (A25), and no other day or hour", () => {
+    const first = "2027-01-01T00:01:00Z";
+    expect(formatDate(first, "fr")).toBe("1er janvier 2027");
+    expect(formatDate(first, "fr", "weekdayDate")).toBe("vendredi 1er janvier");
+    expect(formatDate(first, "fr", "dateTime")).toMatch(/^1er janvier 2027 à 01\u00a0h\u00a001$/);
+    expect(formatDate(first, "en")).toBe("1 January 2027");
+    expect(formatDate(first, "ar")).toMatch(/^1 /);
+    expect(formatDate("2027-01-11T10:00:00Z", "fr")).toBe("11 janvier 2027");
+    expect(formatDate("2027-01-21T10:00:00Z", "fr")).toBe("21 janvier 2027");
   });
 
   it("accepts Date and epoch milliseconds", () => {
@@ -103,6 +114,8 @@ describe("formatDayRange", () => {
   });
   it("names both months, and both years", () => {
     expect(range("2026-11-30", "2026-12-06", "fr")).toBe("30 nov.–6 déc. 2026");
+    expect(range("2026-12-01", "2026-12-06", "fr")).toBe("1er–6 déc. 2026");
+    expect(range("2026-11-25", "2026-12-01", "fr")).toBe("25 nov.–1er déc. 2026");
     expect(range("2026-12-28", "2027-01-03", "en")).toBe("28 Dec 2026–3 Jan 2027");
     expect(range("2026-11-30", "2026-12-06", "ar")).toMatch(/^30 نوفمبر–6 ديسمبر/);
   });

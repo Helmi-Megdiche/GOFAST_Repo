@@ -545,7 +545,7 @@ test("GES-05 T: the accountant closes October, the page is read again and says s
   await expect.poll(() => books(reads).length).toBe(before + 1);
   await expect(main(page)).toContainText("Novembre 2026, mois en cours");
   await expect(closeButton(page)).toBeDisabled();
-  await expect(closeButton(page)).toHaveAccessibleDescription(/à partir du 1 décembre 2026/);
+  await expect(closeButton(page)).toHaveAccessibleDescription(/à partir du 1er décembre 2026/);
   await expect(closedList(page)).toContainText("Octobre 2026");
 });
 

@@ -18,6 +18,7 @@ export {
   DISPLAY_TIME_ZONE,
   formatDate,
   formatDateParts,
+  joinDateParts,
   formatDayRange,
   type DatePart,
   type DateStyle,

@@ -74,7 +74,7 @@ describe("BO-17 T31: the PDF of a report", () => {
     expect(texts()).toEqual(
       expect.arrayContaining([
         "Réussite et échecs",
-        "Du 1 décembre 2026 au 15 décembre 2026",
+        "Du 1er décembre 2026 au 15 décembre 2026",
         // 11:00 UTC is noon in Tunis.
         expect.stringContaining("12\u00a0h\u00a000"),
         "Par zone",
