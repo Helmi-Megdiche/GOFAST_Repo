@@ -5545,7 +5545,7 @@ export interface paths {
         };
         /**
          * The claims as staff handle them (queue)
-         * @description BOR2 (BO-12, DR21, A15). Addition to the cahier: `GET /v1/tickets` stays the customer's own list, because this answer holds the names of staff and customers. Every staff role with a letter in DR21 reads it. A contact request (FE-06, category `contact`) is in the same queue for Agent, Opérations, Service client and Admin only: Direction, Logistique and Comptable never see one, nor count it. `open`, `mine` and `due_soon` are sorted by priority (critical first), then by the nearest answer due (none last); `resolved` and `archived` by the latest closing first. Cursor pagination; the cursor belongs to one `view`. The counts ignore the filters.
+         * @description BOR2 (BO-12, DR21, A15). Addition to the cahier: `GET /v1/tickets` stays the customer's own list, because this answer holds the names of staff and customers. Every staff role with a letter in DR21 reads it. A contact request (FE-06, category `contact`) is in the same queue for Agent, Opérations, Service client and Admin only: Direction, Logistique and Comptable never see one, nor count it. `open`, `mine` and `due_soon` are sorted by priority (critical first), then by the nearest answer due (none last); `resolved` and `archived` by the latest closing first. Cursor pagination; the cursor belongs to one `view`. The counts ignore `category` and `priority`; with `customer_record_id` they are the counts of that customer.
          */
         get: operations["listTicketQueue"];
         put?: never;
@@ -17621,6 +17621,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Staff only (`staffOnly` for a customer). Keeps one customer account's invoices. */
                 customer_id?: components["schemas"]["ResourceId"];
+                /** @description Staff only (`staffOnly` for a customer). The `id` of a customer record (BO-10, A11): keeps the invoices of this company, whichever member ordered, or those of this private customer. An unknown id answers an empty page. */
+                customer_record_id?: components["schemas"]["ResourceId"];
                 /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). */
                 el_fatoora_status?: components["schemas"]["ElFatooraStatus"][];
                 /** @description First issue date to keep, a date in Africa/Tunis. */
@@ -20643,6 +20645,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Keeps the payments of one customer account's invoices. */
                 customer_id?: components["schemas"]["ResourceId"];
+                /** @description The `id` of a customer record (BO-10, A11): keeps the payments of the invoices of this company, whichever member ordered, or of this private customer. An unknown id answers an empty page. */
+                customer_record_id?: components["schemas"]["ResourceId"];
                 /** @description First `paid_on` day to keep. */
                 from?: string;
                 /** @description Keeps the payments of one invoice. */
@@ -23653,6 +23657,8 @@ export interface operations {
                 category?: string;
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description The `id` of a customer record (BO-10, A11): keeps the claims on the orders of this private customer or of this company, whoever opened them. A contact request belongs to no record. An unknown id answers an empty page. */
+                customer_record_id?: components["schemas"]["ResourceId"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
                 /** @description Keeps one priority. */
