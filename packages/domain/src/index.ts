@@ -31,6 +31,7 @@ export * from "./order/pricing";
 export * from "./order/promo";
 export * from "./order/proof";
 export * from "./order/recipient-slot";
+export * from "./order/recurring";
 export * from "./order/slots";
 export * from "./order/split";
 export * from "./order/surcharges";
