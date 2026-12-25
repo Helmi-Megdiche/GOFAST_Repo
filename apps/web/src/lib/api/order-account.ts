@@ -1,6 +1,6 @@
 import { normalizePhone } from "@fastgo/domain";
 import type { OrderAccountPort, PhoneState } from "../data/ports";
-import { getSession, hasSessionCopy } from "../data/session";
+import { getSession, hasSessionCopy, updateContract } from "../data/session";
 import type { createApiClient } from "./client";
 import { NetworkError } from "./errors";
 
@@ -71,7 +71,10 @@ export function createApiOrderAccount(
       try {
         // `quiet`: the page's own reads must still find the copy when the session has ended (GH-143).
         const { data, response } = await quiet.GET("/v1/me");
-        return response.status === 200 && data?.suspended === true;
+        if (response.status !== 200 || !data) return false;
+        // The same answer says whether "Compte client" is offered: a contract may be approved since the sign-in.
+        updateContract({ userId: data.user_id, accountId: data.account_id }, data.contract);
+        return data.suspended;
       } catch (error) {
         if (error instanceof NetworkError) return false;
         throw error;

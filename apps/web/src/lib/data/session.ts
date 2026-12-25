@@ -146,6 +146,18 @@ export function adoptSession(session: Session, how: "signIn" | "read" = "signIn"
   setSession(session);
 }
 
+/** R104: the contract state the server just told about this person; the rest of the copy stays. Any other person's is ignored. */
+export function updateContract(
+  of: { userId: string; accountId: string },
+  contract: Session["contract"],
+): void {
+  const copy = getSession();
+  if (copy?.userId !== of.userId || copy.accountId !== of.accountId || copy.contract === contract)
+    return;
+  setSession({ ...copy, contract });
+  window.dispatchEvent(new Event("storage"));
+}
+
 /** The same tab gets no "storage" event from its own write, so one is sent for use-session. */
 function dropSessionCopy(): void {
   epoch += 1;

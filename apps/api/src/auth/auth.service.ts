@@ -871,8 +871,8 @@ export class AuthService {
                    case a.kind when 'merchant' then c.suspended_at is not null
                                when 'customer' then a.suspended_at is not null
                                else false end as suspended,
-                   -- R104: the approved contract (at most one per company), the same test as core.credit_balance; the RLS shows the own company's only.
-                   exists (select 1 from core.contracts k where k.company_id = m.company_id and k.status = 'approved') as contract_approved
+                   -- R104: the approved contract (at most one per company) of an active company, as in core.credit_balance; the RLS shows the own company's only.
+                   c.status = 'active' and exists (select 1 from core.contracts k where k.company_id = c.id and k.status = 'approved') as contract_approved
               from core.accounts a
               left join core.company_members m
                      on m.account_id = a.id and m.company_id = ${actor.role === "merchant" ? actor.accountId : null}::uuid

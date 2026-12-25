@@ -48,20 +48,20 @@ const ELSEWHERE: Point = {
   pin: null,
 };
 
-const session = (accountId: string, kind: "merchant" | "customer") =>
+const session = (accountId: string, kind: "merchant" | "customer", contract = "validated") =>
   JSON.stringify({
     accountId,
     userId: accountId,
     role: kind === "merchant" ? "admin" : null,
     kind,
-    contract: kind === "merchant" ? "validated" : null,
+    contract: kind === "merchant" ? contract : null,
     phoneVerified: true,
     maskedPhone: "+216 20 ••• 011",
   });
 
 async function fakeApi(
   page: Page,
-  opts: { points?: Point[]; kind?: "merchant" | "customer" | "guest" } = {},
+  opts: { points?: Point[]; kind?: "merchant" | "customer" | "guest"; copy?: "pending" } = {},
 ) {
   const kind = opts.kind ?? "merchant";
   const state = {
@@ -82,7 +82,7 @@ async function fakeApi(
         sessionStorage.setItem("seeded", "1");
         localStorage.setItem("fg.mock.session", value);
       },
-      session(COMPANY, kind),
+      session(COMPANY, kind, opts.copy),
     );
   }
   await page.route("**/v1/**", async (route: Route) => {
@@ -237,8 +237,10 @@ for (const { code } of ALL_LOCALES) {
   });
 }
 
-test("T36 R104: a merchant whose contract is validated orders on account", async ({ page }) => {
-  const api = await fakeApi(page);
+test("T36 R104: a contract validated since the sign-in lets a merchant order on account", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { copy: "pending" });
   await start(page);
   await card(page, SHOP.label).check();
   await delegation(page).selectOption(ZONES.tunis);
