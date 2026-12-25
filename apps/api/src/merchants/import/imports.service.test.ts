@@ -63,6 +63,7 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
           phone: "+21620999000",
           companyName: "Test",
         }),
+        pickupPin: async () => null,
         credit: async () => null,
         surchargesOfOrders: async (_a: unknown, ids: string[], at: string) =>
           ids.join() === "o1" && at === start ? [NIGHT] : null,
@@ -171,6 +172,7 @@ describe("RA13 R504 R505: the fees a file announces and keeps", () => {
           phone: "+21620999000",
           companyName: "Test",
         }),
+        pickupPin: async () => null,
         surchargesOfOrders: async () => [],
         feesOfOrders: async (_a: unknown, ids: string[]) => (ids.join() === "o1" ? OLD : null),
         record: async (_a: unknown, report: unknown) => {

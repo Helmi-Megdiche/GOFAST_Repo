@@ -134,9 +134,9 @@ test("DR06 T29 A03 hides Modifier from logistics on an order that waits for an a
 const NOT_YOURS = {
   fr: "Cette commande attend un agent",
   ar: "هذا الطلب في انتظار موافقة أحد الأعوان",
+  en: "This order is waiting for an agent",
 } as const;
 for (const locale of LOCALES) {
-  if (locale.code !== "fr" && locale.code !== "ar") continue;
   const title = NOT_YOURS[locale.code];
   test(`DR06 T29 logistics opening the edit screen of a received order in ${locale.code}: its own card, axe, no form, no PATCH`, async ({
     page,

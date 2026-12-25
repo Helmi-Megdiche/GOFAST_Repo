@@ -451,3 +451,35 @@ describe("R209 BO-05: the two definers", () => {
     expect(await stored(done.id)).toEqual(CONFIRMED);
   });
 });
+
+describe("PRO-03 CMD-02 R209: an order from a pinned pickup point", () => {
+  it("is confirmed by the server alone; without the pickup pin it waits", async () => {
+    const m = await merchant();
+    const made = await call("POST", "/v1/me/pickup-points", m.cookie, {
+      label: "Boutique",
+      text: "12 Rue Test Risque",
+      pin: { x: 10.05, y: 36.05 },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const [point] = (await call("GET", "/v1/me/pickup-points", m.cookie)).json() as Json[];
+    const zone = (await q("select id from core.zones limit 1")).rows[0].id as string;
+    const from = async (pin: Json | null) => {
+      const address = { text: point!.text as string, ...(pin ? { pin } : { zone_id: zone }) };
+      const quoted = await orderBody(m, {}, pin !== null);
+      // `orderBody` pins the departure at the same place as the point: send the one read back
+      const body = { ...quoted, sender: { ...quoted.sender, address } };
+      const res = await call("POST", "/v1/orders", m.cookie, body);
+      expect(res.statusCode, res.body).toBe(201);
+      const id = res.json().id as string;
+      const located = (
+        await q(
+          "select a.location is not null as located from core.orders o join core.addresses a on a.id = o.pickup_address_id where o.id = $1",
+          [id],
+        )
+      ).rows[0].located as boolean;
+      return [(await stored(id)).status, located];
+    };
+    expect(await from(point!.pin as Json)).toEqual(["confirmed", true]);
+    expect(await from(null)).toEqual(["received", false]);
+  });
+});

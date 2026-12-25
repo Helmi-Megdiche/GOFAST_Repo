@@ -743,3 +743,77 @@ describe("FE-03 PRO-02: the weight limit of a parcel type", () => {
     }
   });
 });
+
+/** A pickup point of the company, as PRO-03 stores it. */
+const addPoint = (
+  company: string,
+  o: { line?: string; landmark?: string; pin?: { x: number; y: number }; archived?: boolean } = {},
+) =>
+  q(
+    `insert into core.addresses (owner_company_id, label, line, landmark, location, is_pickup_point, archived_at)
+       values ($1, 'Depot', $2, $3, ST_SetSRID(ST_MakePoint($4::float8, $5::float8), 4326)::geography, true, $6)`,
+    [
+      company,
+      o.line ?? "12 Rue de la Boutique Fictive",
+      o.landmark ?? "",
+      o.pin?.x ?? null,
+      o.pin?.y ?? null,
+      o.archived ? new Date().toISOString() : null,
+    ],
+  );
+const pickupPins = async (who: Who) =>
+  (
+    await q(
+      `select ST_X(a.location::geometry) as x, ST_Y(a.location::geometry) as y, o.total_millimes::int as total
+         from core.orders o join core.addresses a on a.id = o.pickup_address_id where o.owner_company_id = $1`,
+      [who.company],
+    )
+  ).rows as { x: number | null; y: number | null; total: number }[];
+
+describe("PRO-02 PRO-03 CMD-02: the pin of the pickup point the file sends from", () => {
+  const PIN = { x: 10.05, y: 36.05 };
+  type Setup = (m: Who) => Promise<unknown>;
+  const run = async (setup: Setup, over: Record<string, string> = {}) => {
+    const m = await merchant();
+    await setup(m);
+    const res = await send(m, csvOf(GOOD, GOOD_COD), over);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    const rows = await pickupPins(m);
+    expect(rows).toHaveLength(2);
+    return rows;
+  };
+
+  it("every order of the file carries the pin of the point with that address and landmark, at the same price", async () => {
+    const without = await run(async () => undefined);
+    const withPin = await run((m) => addPoint(m.company, { pin: PIN }), {
+      pickup_address: "  12 Rue de la Boutique Fictive ",
+    });
+    expect(without.map((r) => r.x)).toEqual([null, null]);
+    expect(withPin.map((r) => ({ x: r.x, y: r.y }))).toEqual([PIN, PIN]);
+    expect(withPin.map((r) => r.total).sort()).toEqual(without.map((r) => r.total).sort());
+  });
+
+  const NONE: [string, Setup, Record<string, string>?][] = [
+    ["the pin lies in another zone", (m) => addPoint(m.company, { pin: { x: 10.15, y: 36.05 } })],
+    ["another landmark", (m) => addPoint(m.company, { pin: PIN, landmark: "Porte bleue" })],
+    [
+      "twins with different pins",
+      async (m) => {
+        await addPoint(m.company, { pin: PIN });
+        await addPoint(m.company, { pin: { x: 10.06, y: 36.05 } });
+      },
+    ],
+    [
+      "one twin pinned, the other not",
+      async (m) => {
+        await addPoint(m.company, { pin: PIN });
+        await addPoint(m.company);
+      },
+    ],
+    ["an archived point", (m) => addPoint(m.company, { pin: PIN, archived: true })],
+    ["another company's point", async () => addPoint((await merchant()).company, { pin: PIN })],
+  ];
+  it.each(NONE)("no pin: %s", async (_, setup) => {
+    expect((await run(setup)).map((r) => r.x)).toEqual([null, null]);
+  });
+});

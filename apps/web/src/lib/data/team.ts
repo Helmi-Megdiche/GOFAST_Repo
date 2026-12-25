@@ -9,7 +9,8 @@ import {
   type TeamRow,
 } from "./accounts";
 import { revokeKeysCreatedBy } from "./api-keys";
-import type { SavedAddress } from "./address-book";
+import type { Pin } from "../order/map-pin";
+import { nextPin, type SavedAddress } from "./address-book";
 import { FIXTURE_PICKUP_POINTS } from "./fixtures/pickup-points";
 import { readTable, writeRow } from "./mock-db";
 import type { Session } from "./session";
@@ -35,9 +36,9 @@ export type TeamMember = {
 
 export type TeamInvite = { name: string; phone: string; email: string | null; role: TeamRole };
 
-/** A pickup point is a saved address without a pin (the contract has none here). No zone (R201). */
-export type PickupPoint = Omit<SavedAddress, "pin">;
-export type PickupPointInput = Omit<PickupPoint, "id">;
+/** A pickup point is a saved address: its text and its optional map pin, never a zone (R201). */
+export type PickupPoint = SavedAddress;
+export type PickupPointInput = Omit<PickupPoint, "id" | "pin"> & { pin?: Pin | null };
 
 export type MerchantResult<T> =
   | { status: "ok"; value: T }
@@ -174,11 +175,13 @@ function pointRows(accountId: string): PointRow[] {
   );
 }
 
-const toPoint = ({ id, label, text, landmark }: PointRow): PickupPoint => ({
+// Rows written before pins were kept have none.
+const toPoint = ({ id, label, text, landmark, pin }: PointRow): PickupPoint => ({
   id,
   label,
   text,
   landmark,
+  pin: pin ?? null,
 });
 
 export function listPickupPoints(session: Session): PickupPoint[] {
@@ -196,15 +199,15 @@ export function savePickupPoint(
   if (!isAdmin(session)) return forbidden;
   const fields = (["label", "text"] as const).filter((name) => !input[name].trim());
   if (fields.length > 0) return { status: "invalid", fields };
-  if (id !== null && !pointRows(session.accountId).some((row) => row.id === id && !row.archived)) {
-    return notFound;
-  }
+  const stored = pointRows(session.accountId).find((row) => row.id === id && !row.archived);
+  if (id !== null && !stored) return notFound;
   const row: PointRow = {
     id: id ?? `pup-${crypto.randomUUID()}`,
     accountId: session.accountId,
     label: input.label.trim(),
     text: input.text.trim(),
     landmark: input.landmark.trim(),
+    pin: nextPin(input.pin, stored?.pin ?? null, stored?.text === input.text.trim()),
   };
   writeRow(PICKUP_POINTS, row.id, row);
   return { status: "ok", value: toPoint(row) };

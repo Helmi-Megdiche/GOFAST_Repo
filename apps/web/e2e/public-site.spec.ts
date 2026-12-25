@@ -1,6 +1,9 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import ar from "@fastgo/i18n/messages/ar.json";
+import en from "@fastgo/i18n/messages/en.json";
+import fr from "@fastgo/i18n/messages/fr.json";
 import { axe, openBeforeScripts, openForm } from "./helpers";
 
 // Screenshots for visual comparison with docs/ui/screenshots (test-results/ is git-ignored).
@@ -482,9 +485,7 @@ test("merchants: Demander un devis scrolls to the section and its form sends a q
 });
 
 // ── Help, legal, services ─────────────────────────────────────────────────────────────────────
-test("help: topics filter the questions, search finds across topics, unanswered show [RÉPONSE]", async ({
-  page,
-}) => {
+test("help: topics filter the questions, search finds across topics", async ({ page }) => {
   await page.goto("/fr/aide");
   await expect(page.getByText("garanti 15 minutes")).toBeVisible();
   await expect(page.getByText("10 minutes")).toHaveCount(0);
@@ -499,6 +500,28 @@ test("help: topics filter the questions, search finds across topics, unanswered 
   await page.getByLabel("Rechercher dans l'aide").fill("zzzz");
   await expect(page.getByText("Aucune question ne correspond à votre recherche.")).toBeVisible();
 });
+
+for (const [locale, messages] of Object.entries({ fr, ar, en })) {
+  test(`FE-05 help: every question has its answer in ${locale}`, async ({ page }) => {
+    const { questions, topics } = messages.help;
+    await page.goto(`/${locale}/aide`);
+    await page.waitForLoadState("networkidle");
+    const main = page.locator("main");
+    const answers = {
+      order: [questions.price.a, questions.cancel.a],
+      tracking: [questions.absent.a, questions.deliveryCode.a],
+      payment: [questions.invoice.aWithSpace],
+      claims: [questions.damaged.a.replace("{hours}", "48")],
+    };
+    for (const [topic, texts] of Object.entries(answers)) {
+      await page
+        .getByRole("button", { name: topics[topic as keyof typeof answers], exact: true })
+        .click();
+      for (const text of texts) await expect(main).toContainText(text);
+      await expect(main).not.toContainText(messages.placeholders.answer);
+    }
+  });
+}
 
 test("legal: four documents with [TEXTE], unknown document is a 404, /legal opens the CGV", async ({
   page,

@@ -36,7 +36,7 @@ const notARecipientsAddress = sql`not exists (select 1 from core.recipients rr w
   and not a.is_pickup_point
   and not exists (select 1 from core.companies c where c.billing_address_id = a.id)`;
 
-type Pin = { x: number; y: number };
+export type Pin = { x: number; y: number };
 
 /** The geography value of a map pin, SQL null without one. */
 export const pointOf = (pin: Pin | null | undefined) =>
@@ -44,11 +44,11 @@ export const pointOf = (pin: Pin | null | undefined) =>
     ? sql`public.ST_SetSRID(public.ST_MakePoint(${pin.x}, ${pin.y}), 4326)::public.geography`
     : sql`null`;
 /** The `x` and `y` columns of an address row aliased `a`, and back to the contract's `pin`. */
-const PIN_COLUMNS = sql`public.ST_X(a.location::public.geometry) as x, public.ST_Y(a.location::public.geometry) as y`;
-const pinOut = (r: Raw): Pin | null =>
+export const PIN_COLUMNS = sql`public.ST_X(a.location::public.geometry) as x, public.ST_Y(a.location::public.geometry) as y`;
+export const pinOut = (r: Raw): Pin | null =>
   r.x == null || r.y == null ? null : { x: Number(r.x), y: Number(r.y) };
 /** The new `location` of an edited row: an omitted pin survives only the same address text (R209; `a.line` is the old one). */
-const newLocation = (pin: Pin | null | undefined, text: string) =>
+export const newLocation = (pin: Pin | null | undefined, text: string) =>
   pin === undefined ? sql`case when a.line = ${text} then a.location end` : pointOf(pin);
 
 const addressOut = (r: Raw): SavedAddress => ({

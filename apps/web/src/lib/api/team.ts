@@ -1,7 +1,7 @@
 import type { components } from "@fastgo/contract";
 import type { CompanyContract } from "../data/company";
 import type { MerchantPort } from "../data/ports";
-import type { MerchantResult, PickupPoint, TeamMember } from "../data/team";
+import type { MerchantResult, PickupPoint, PickupPointInput, TeamMember } from "../data/team";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, fieldNamesOf, traceIdOf } from "./errors";
 
@@ -50,6 +50,14 @@ const toMember = (member: ApiMember): TeamMember => ({
   role: member.role,
   passwordSet: member.password_set,
   joinedAt: member.joined_at,
+});
+
+// An omitted pin stays omitted: the server then decides by the text (CMD-02).
+const pointBody = ({ label, text, landmark, pin }: PickupPointInput) => ({
+  label,
+  text,
+  landmark,
+  ...(pin === undefined ? {} : { pin }),
 });
 
 export function createApiMerchant(client: Client): MerchantPort {
@@ -131,7 +139,7 @@ export function createApiMerchant(client: Client): MerchantPort {
     async createPoint(_session, input) {
       const { data, error, response } = await client.POST("/v1/me/pickup-points", {
         ...NO_STORE,
-        body: { label: input.label, text: input.text, landmark: input.landmark },
+        body: pointBody(input),
       });
       if (response.ok && data) return { status: "ok", value: data as PickupPoint };
       return refusal(response.status, error);
@@ -141,7 +149,7 @@ export function createApiMerchant(client: Client): MerchantPort {
       const { data, error, response } = await client.PATCH("/v1/me/pickup-points/{id}", {
         ...NO_STORE,
         params: { path: { id } },
-        body: { label: input.label, text: input.text, landmark: input.landmark },
+        body: pointBody(input),
       });
       if (response.ok && data) return { status: "ok", value: data as PickupPoint };
       return refusal(response.status, error);
