@@ -30,8 +30,8 @@ export const afterCash = (
 /**
  * AL12 (LIV-08, R703, T27): the cash received once a mission with cash is over. "J'ai reçu ce montant" sends null (as expected); another
  * amount needs a reason (and a note for `other`). The entry goes through the offline queue (LIV-10): it is sent at once when the network
- * allows, and later otherwise. The line "Votre caisse passera à" is shown only when the open session could be read. No "reçu envoyé au
- * destinataire" sentence: the recipient receipt is not built.
+ * allows, and later otherwise. The line "Votre caisse passera à" is shown only when the open session could be read. The last line says
+ * who will see the amount as a receipt; nothing is sent.
  */
 export function CashEntryScreen() {
   const t = useTranslations("driverApp.cashEntry");
@@ -190,6 +190,9 @@ export function CashEntryScreen() {
           {t("submitDifferent")}
         </Button>
       </form>
+      <p className="text-center text-xs text-muted">
+        {t(done.kind === "delivery" ? "recipientSees" : "senderSees")}
+      </p>
     </div>
   );
 }

@@ -179,6 +179,7 @@ async function setup(page: Page, { kind = "customer", chat, down = false }: Opti
         destination: null,
       };
     else if (key === `GET /v1/orders/${ID}/proofs`) body = { items: [] };
+    else if (key === `GET /v1/orders/${ID}/cash-receipts`) body = { items: [] };
     else if (key === `GET /v1/tracking/${CODE}`)
       body = {
         status: "in_transit",

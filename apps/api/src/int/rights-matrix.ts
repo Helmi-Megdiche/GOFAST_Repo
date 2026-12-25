@@ -564,6 +564,8 @@ export const ROWS: Row[] = [
       write("rateOrder"),
       // SUI-06: where the driver of their own order is.
       read("getOrderDriver"),
+      // LIV-08: the receipts of the cash paid for their own order.
+      read("getOrderCashReceipts"),
       // ESP-07: the chat with the driver of their own order.
       read("getOrderChat"),
       write("readOrderChat"),

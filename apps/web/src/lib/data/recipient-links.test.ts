@@ -72,6 +72,7 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
       [
         "address",
         "amountDueMillimes",
+        "cashReceipts",
         "etaUtc",
         "history",
         "chosenSlot",

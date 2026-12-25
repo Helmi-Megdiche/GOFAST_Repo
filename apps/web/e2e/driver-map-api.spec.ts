@@ -163,6 +163,7 @@ async function setup(page: Page, { status = "in_transit", tiles = true, kind }: 
         return route.fulfill({ status: state.pageRead, json: apiError(state.pageRead) });
       body = { ...orderIn(state.status), events: [] };
     } else if (key === `GET /v1/orders/${ID}/proofs`) body = { items: [] };
+    else if (key === `GET /v1/orders/${ID}/cash-receipts`) body = { items: [] };
     else if (key === `GET /v1/orders/${ID}/chat`) body = CLOSED_CHAT;
     else if (key === `GET /v1/orders/${ID}/rating`)
       body = {

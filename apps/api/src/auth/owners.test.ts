@@ -351,6 +351,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMyPushDeviceSettings",
       "getMyPushSettings",
       "getOrder",
+      "getOrderCashReceipts",
       "getOrderChat",
       "getOrderDriver",
       "getOrderImport",

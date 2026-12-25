@@ -265,6 +265,30 @@ test.describe("APP-05 a finished order", () => {
     await expect(main(page)).toContainText(t.orders.detail.proofCode);
   });
 
+  test("LIV-08 a finished order shows its receipt, or offers to retry", async ({ page }) => {
+    const api = await ordersApi(page);
+    const key = `GET /v1/orders/${DONE.id}/cash-receipts`;
+    api.answers[key] = () => ({ status: 500 });
+    await openAt(page, detail(DONE));
+    await expect(main(page)).toContainText(t.cashReceipt.failed);
+    api.answers[key] = () => ({
+      status: 200,
+      body: {
+        items: [
+          {
+            paid_by: "recipient",
+            amount_millimes: 30_000,
+            freight_millimes: 0,
+            cod_millimes: 30_000,
+            paid_at: "2026-10-21T14:42:00Z",
+          },
+        ],
+      },
+    });
+    await button(page, t.orders.detail.error.retry).click();
+    await expect(main(page).getByTestId("cash-receipt")).toContainText(t.cashReceipt.atDelivery);
+  });
+
   test("APP-05 rated once on a double tap, then thanks and the way back", async ({ page }) => {
     const api = await ordersApi(page);
     await openAt(page, detail(DONE));

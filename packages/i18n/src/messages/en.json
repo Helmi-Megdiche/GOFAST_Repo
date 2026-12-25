@@ -8442,7 +8442,9 @@
       "reasonMissing": "Choose a reason.",
       "noteMissing": "Add a comment.",
       "newTotal": "Your cash will be <amount></amount>.",
-      "amountZero": "The amount must be at least 0.001 TND."
+      "amountZero": "The amount must be at least 0.001 TND.",
+      "recipientSees": "The recipient will see this amount as a receipt on their tracking link.",
+      "senderSees": "The sender will see this amount as a receipt in their order, if they have an account."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action waiting to be sent} other {# actions waiting to be sent}}",
@@ -8791,7 +8793,8 @@
       "notOffered": "This window is no longer offered. The list has been updated.",
       "ended": "This delivery is over: a window can no longer be chosen.",
       "error": "We could not save your choice. Try again in a moment."
-    }
+    },
+    "keepCopy": "Keep a screenshot: this link stops {hours} h after the delivery ends."
   },
   "cookies": {
     "label": "Audience measurement",
@@ -9991,5 +9994,14 @@
       "requests": "Your requests",
       "claimLine": "<ref></ref>, <date></date>"
     }
+  },
+  "cashReceipt": {
+    "title": "Receipt",
+    "youPaid": "You paid in cash",
+    "atPickup": "Paid at pickup",
+    "atDelivery": "Paid at delivery by the recipient",
+    "freight": "Delivery",
+    "cod": "Cash on delivery (COD)",
+    "failed": "We could not load the receipt."
   }
 }

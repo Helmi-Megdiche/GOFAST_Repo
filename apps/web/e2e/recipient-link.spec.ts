@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { messages } from "@fastgo/i18n";
 import { axe, LOCALES, noOverflow, shot } from "./helpers";
 
 // SUI-02 (R406, T11): the recipient's personal link, on the mock. The fixture token is of the mock order FG-7K4M-2QXP (in transit, code 4827).
@@ -7,6 +8,8 @@ const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";
 const FAILED = "Fx7kM2qPzR9tLw3NvB8cF1";
 const CHOSEN = "Fx7kM2qPzR9tLw3NvB8cC2";
 const ENDED = "Fx7kM2qPzR9tLw3NvB8cE3";
+// LIV-08: the COD of the delivered order FG-5C3A-0001 was paid in cash.
+const PAID = "Fx7kM2qPzR9tLw3NvB8cP4";
 
 /** WCAG contrast of an element's text against the first opaque background behind it. */
 const contrastWithCard = (element: Locator) =>
@@ -62,6 +65,32 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+for (const locale of LOCALES) {
+  test(`LIV-08: the recipient sees the receipt of the cash paid, ${locale.code} at 360px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale.code}/d/${PAID}`);
+    const receipt = page.getByTestId("cash-receipt");
+    await expect(receipt).toContainText(messages[locale.code].cashReceipt.youPaid);
+    await expect(receipt).toContainText("FG-5C3A-0001");
+    await expect(receipt).toContainText("75");
+    await expect(page.locator("main")).not.toContainText(
+      messages[locale.code].recipientLink.nothingToPay,
+    );
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+  });
+}
+
+test("LIV-08: what the sender paid at the pickup is not on the recipient's link", async ({
+  page,
+}) => {
+  await page.goto(`/fr/d/${ENDED}`);
+  await expect(page.locator("main")).toContainText("FG-5A1D-0008");
+  await expect(page.getByTestId("cash-receipt")).toHaveCount(0);
+});
 
 test("SUI-02 T11: a dead link is a page that does not say why, and shows no parcel", async ({
   page,

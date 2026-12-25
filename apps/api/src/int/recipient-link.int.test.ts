@@ -265,6 +265,8 @@ describe("SUI-02: what the page shows", () => {
       position_shared_at: null,
       // ESP-07: nothing to rate yet
       rating: null,
+      // LIV-08: no cash entered by a driver
+      cash_receipts: [],
     });
     const text = res.body;
     for (const secret of [

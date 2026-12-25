@@ -5,6 +5,7 @@ import {
   FINAL_PARCEL_STATES,
   RECIPIENT_LINK_AFTER_DELIVERY_MS,
 } from "@fastgo/domain";
+import { mockCashReceipts, type CashReceipt } from "./cash-receipts";
 import { mockDelay } from "./delay";
 import { readTable, writeRow } from "./mock-db";
 import {
@@ -53,6 +54,8 @@ export type RecipientLinkView = {
   positionSharedAtUtc: string | null;
   /** ESP-07: null until a parcel is delivered; `stars` is what the recipient gave. */
   rating: RecipientRatingView | null;
+  /** LIV-08: the cash this recipient gave the driver, never what the sender paid. */
+  cashReceipts: CashReceipt[];
 };
 
 export type { SlotOffer, SlotWindow };
@@ -233,6 +236,9 @@ async function viewOf(
     chosenSlot: row.chosenSlot ?? null,
     positionSharedAtUtc: row.position?.sharedAt ?? null,
     rating: recipientRatingView(order),
+    cashReceipts: mockCashReceipts(order, parcelsOf(order.code)).filter(
+      (r) => r.paidBy === "recipient",
+    ),
   };
 }
 
