@@ -278,6 +278,10 @@ paths:
     $ref: paths/fleet-expenses.yaml
   /v1/fleet-expenses/{id}:
     $ref: paths/fleet-expense.yaml
+  /v1/supplier-purchases:
+    $ref: paths/supplier-purchases.yaml
+  /v1/supplier-purchases/{id}:
+    $ref: paths/supplier-purchase.yaml
   /v1/staff-files:
     $ref: paths/staff-files.yaml
   /v1/staff-files/{id}:

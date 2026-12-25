@@ -28,6 +28,10 @@ get:
       in: query
       description: "`missing` keeps the expenses with no receipt."
       schema: { type: string, enum: [missing] }
+    - name: purchase
+      in: query
+      description: "`missing` keeps the expenses that no supplier purchase covers (GES-10)."
+      schema: { type: string, enum: [missing] }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

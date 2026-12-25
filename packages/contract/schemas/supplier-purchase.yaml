@@ -1,0 +1,137 @@
+PurchaseSupplier:
+  type: string
+  minLength: 1
+  maxLength: 80
+  description: Trimmed. The audit log says only that it changed.
+PurchaseReference:
+  type: string
+  minLength: 1
+  maxLength: 60
+  description: The number written on the supplier's invoice, trimmed. The audit log says only that it changed.
+PurchaseExpenseIds:
+  type: array
+  maxItems: 100
+  uniqueItems: true
+  items: { $ref: "common.yaml#/ResourceId" }
+  description: Fleet expenses (GES-07). The limit is of one call, not of the purchase.
+SupplierPurchaseRef:
+  type: object
+  required: [id, supplier, reference]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    supplier: { type: string }
+    reference: { type: [string, "null"] }
+SupplierPurchaseExpense:
+  type: object
+  description: A fleet expense the purchase covers. Its money is part of the purchase, never added to it.
+  required: [id, category, amount_millimes, spent_on, vehicle, supplier]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    category: { $ref: "fleet.yaml#/FleetExpenseCategory" }
+    amount_millimes: { $ref: "common.yaml#/Money" }
+    spent_on: { type: string, format: date }
+    vehicle: { oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }] }
+    supplier: { type: [string, "null"] }
+SupplierPurchase:
+  type: object
+  required:
+    [
+      id,
+      supplier,
+      reference,
+      bought_on,
+      amount_millimes,
+      note,
+      expenses,
+      expenses_total_millimes,
+      editable,
+      entered_by,
+      entered_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    supplier: { type: string }
+    reference: { type: [string, "null"] }
+    bought_on: { type: string, format: date, description: "In Africa/Tunis." }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: The whole purchase, tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    note: { type: [string, "null"] }
+    expenses:
+      type: array
+      items: { $ref: "#/SupplierPurchaseExpense" }
+      description: Oldest `spent_on` first, then `id`. An expense removed since is not in it.
+    expenses_total_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        The sum of `expenses`. It can be above `amount_millimes` (an expense corrected since, or a mistyped amount): the screen says so and
+        nothing is refused (PROVISIONAL).
+    editable:
+      type: boolean
+      description: False when the month of `bought_on` is closed (XA10), whoever reads. It says nothing of the role.
+    entered_by: { $ref: "payment.yaml#/PaymentActor" }
+    entered_at: { $ref: "common.yaml#/UtcTimestamp" }
+SupplierPurchaseList:
+  type: object
+  required: [items, next_cursor, total_millimes, count]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/SupplierPurchase" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    total_millimes:
+      $ref: "common.yaml#/Money"
+      description: The sum of `amount_millimes` over ALL the purchases that match the filters, not only this page.
+    count:
+      type: integer
+      minimum: 0
+      description: How many purchases match the filters, over all pages.
+SupplierPurchaseCreate:
+  type: object
+  required: [supplier, bought_on, amount_millimes]
+  additionalProperties: false
+  properties:
+    supplier: { $ref: "#/PurchaseSupplier" }
+    reference: { oneOf: [{ $ref: "#/PurchaseReference" }, { type: "null" }] }
+    bought_on: { type: string, format: date, description: "In Africa/Tunis, not in the future." }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: The whole purchase, tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    note: { oneOf: [{ $ref: "fleet.yaml#/FleetNote" }, { type: "null" }] }
+    expense_ids:
+      $ref: "#/PurchaseExpenseIds"
+      description: The fleet expenses this purchase covers. None when absent or empty.
+SupplierPurchaseChange:
+  type: object
+  description: >-
+    Only the fields sent change. At least one is required. The expenses are added and removed one by one, never replaced as a list, so two
+    people correcting the same purchase keep each other's. Replay by state: values it already has, an expense to add that it covers and
+    one to remove that it does not, change nothing and answer 200.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    supplier: { $ref: "#/PurchaseSupplier" }
+    reference: { oneOf: [{ $ref: "#/PurchaseReference" }, { type: "null" }] }
+    bought_on: { type: string, format: date }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: The whole purchase, tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+    note: { oneOf: [{ $ref: "fleet.yaml#/FleetNote" }, { type: "null" }] }
+    add_expense_ids:
+      $ref: "#/PurchaseExpenseIds"
+      description: Expenses to cover too. One also in `remove_expense_ids` ends up covered.
+    remove_expense_ids:
+      $ref: "#/PurchaseExpenseIds"
+      description: Expenses this purchase no longer covers. They stay in the fleet, unchanged.

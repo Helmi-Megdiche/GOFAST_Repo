@@ -597,6 +597,7 @@ describe("definer functions", () => {
       "remove_maintenance", // GES-07 (0149)
       "remove_member",
       "remove_mileage", // GES-07 (0149)
+      "remove_supplier_purchase", // GES-10 (0180)
       "reopen_claim",
       "reply_claim",
       "reply_claim_staff", // BO-12 (0088)
@@ -636,6 +637,7 @@ describe("definer functions", () => {
       "save_maintenance", // GES-07 (0149)
       "save_push_device", // APP-04 (0160)
       "save_push_subscription", // CLX6 (0135)
+      "save_supplier_purchase", // GES-10 (0180)
       "save_vehicle", // GES-03 (0142): owned by fastgo_driver_writer, called by the app
       "send_mission_message", // ESP-07 (0157)
       "send_order_message", // ESP-07 (0157)
@@ -671,6 +673,8 @@ describe("definer functions", () => {
       "stop_promo_code", // CMD-10 (0131)
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
       "submit_driver_application", // GH-62 (0121)
+      "supplier_purchase", // GES-10 (0180)
+      "supplier_purchase_list", // GES-10 (0180)
       "switch_surcharge", // ADM4 (0092): the switch of a surcharge, owned by fastgo_invoice_writer
       "team_actor",
       "team_close_lock",
@@ -1105,6 +1109,11 @@ describe("definer functions", () => {
         "fleet_expense_list",
         "save_fleet_expense",
         "remove_fleet_expense",
+        // GES-10 (0180)
+        "supplier_purchase",
+        "supplier_purchase_list",
+        "save_supplier_purchase",
+        "remove_supplier_purchase",
       ];
       // The definers of the cash writer in `core`, for other definers: driver_missions (0097) and recipient_link_view (0166).
       if (["mission_cash_recorded_elsewhere", "order_freight_recorded"].includes(f.proname)) {
@@ -1146,6 +1155,11 @@ describe("definer functions", () => {
             "fleet_expense_list",
             "save_fleet_expense",
             "remove_fleet_expense",
+            // GES-10 (0180)
+            "supplier_purchase",
+            "supplier_purchase_list",
+            "save_supplier_purchase",
+            "remove_supplier_purchase",
             "driver_register_device",
             "driver_registration_open",
             "driver_registration_wrong_code",

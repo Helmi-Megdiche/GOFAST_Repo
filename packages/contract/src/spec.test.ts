@@ -6449,6 +6449,65 @@ describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR1
   });
 });
 
+describe("GES-10: the supplier purchases", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const readers = ["accountant", "admin", "management", "operations"];
+  const writers = ["accountant"];
+  const ROUTES = [
+    ["listSupplierPurchases", "GET", "/v1/supplier-purchases", readers, "none"],
+    ["createSupplierPurchase", "POST", "/v1/supplier-purchases", writers, "key"],
+    ["getSupplierPurchase", "GET", "/v1/supplier-purchases/{id}", readers, "none"],
+    ["updateSupplierPurchase", "PATCH", "/v1/supplier-purchases/{id}", writers, "state"],
+    ["removeSupplierPurchase", "DELETE", "/v1/supplier-purchases/{id}", writers, "state"],
+  ] as const;
+
+  it.each(ROUTES)("GES-10: %s %s %s", (id, method, path, roles, replay) => {
+    expect([op(id).method, op(id).path]).toEqual([method, path]);
+    expect(rolesOf(id)).toEqual(roles);
+    expect([op(id).op["x-replay"], op(id).op["x-cahier"]]).toEqual([replay, "addition"]);
+    expect(String(op(id).op.description)).toContain("GES-10");
+  });
+
+  it("GES-10: closed requests, capped texts, amounts in millimes and at most 100 expenses, each once", () => {
+    for (const name of ["SupplierPurchaseCreate", "SupplierPurchaseChange"]) {
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+      expect(JSON.stringify(props(name).bought_on), name).toContain('"format":"date"');
+    }
+    expect(schemas.SupplierPurchaseChange?.minProperties).toBe(1);
+    expect(schemas.PurchaseSupplier).toMatchObject({ minLength: 1, maxLength: 80 });
+    expect(schemas.PurchaseReference).toMatchObject({ minLength: 1, maxLength: 60 });
+    for (const name of ["SupplierPurchase", "SupplierPurchaseCreate", "SupplierPurchaseChange"])
+      expect(props(name).amount_millimes, name).toMatchObject({
+        minimum: 1,
+        maximum: 100_000_000_000,
+      });
+    expect(schemas.PurchaseExpenseIds).toMatchObject({ maxItems: 100, uniqueItems: true });
+  });
+
+  it("GES-10: the list carries its total, an expense names its purchase and can be filtered on it", () => {
+    expect(schemas.SupplierPurchaseList?.required).toEqual([
+      "items",
+      "next_cursor",
+      "total_millimes",
+      "count",
+    ]);
+    expect(schemas.FleetExpense?.required).toContain("purchase");
+    expect(JSON.stringify(props("FleetExpense").purchase)).toContain("SupplierPurchaseRef");
+    expect(JSON.stringify(op("listFleetExpenses").op.parameters)).toContain('"name":"purchase"');
+  });
+
+  it("GES-10: the refusals are named", () => {
+    const text = (id: string) => String(op(id).op.description);
+    for (const reason of ["futureDate", "monthClosed", "referenceTaken", "expenseNotFound"])
+      expect(text("createSupplierPurchase"), reason).toContain(reason);
+    expect(text("createSupplierPurchase")).toContain("expenseTaken");
+    for (const id of ["updateSupplierPurchase", "removeSupplierPurchase"])
+      expect(text(id), id).toContain("monthClosed");
+  });
+});
+
 describe("GES-06 DR36: HR files, leave and clocking (screen A26)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!;
   const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();

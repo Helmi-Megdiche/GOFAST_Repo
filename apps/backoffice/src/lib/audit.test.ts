@@ -124,6 +124,15 @@ describe("GES-07 the fleet in the log", () => {
   });
 });
 
+describe("GES-10 the supplier purchases in the log", () => {
+  it("GES-10: has words for the actions and the entity, and its day is a date", () => {
+    for (const action of ["created", "changed", "removed"])
+      expect(ACTION_KEYS[`supplierPurchase.${action}`]).toBe(`supplierPurchase_${action}`);
+    expect(ENTITY_KEYS.supplierPurchase).toBe("supplierPurchase");
+    expect(valueOf("bought_on", "2026-12-20")).toEqual({ kind: "date", on: "2026-12-20" });
+  });
+});
+
 describe("CMD-10 the promo codes in the log", () => {
   it("has words for the actions, the entity, the kind and the state, and names the entry by its code", () => {
     for (const action of ["promoCodePrepared", "promoCodeApproved", "promoCodeStopped"])

@@ -1268,6 +1268,13 @@
    "prs": [620]
   },
   {
+   "id": "YB4",
+   "group": "borest",
+   "title": "Supplier purchases: supplier, invoice number, day and amount, with the fleet expenses each one covers",
+   "state": "done",
+   "prs": [625]
+  },
+  {
    "id": "XB4",
    "group": "borest",
    "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",
