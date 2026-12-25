@@ -196,7 +196,7 @@ export function WaitingDay({
           ) : null}
           <DriverCalls />
           <hr className="border-line" />
-          <DayPrice quote={quote} />
+          <DayPrice quote={quote} inApp={inApp} />
           <ChangedPrice quote={quote} />
           <p className="text-sm">{t("waiting.next")}</p>
           {onDelivery && price ? (

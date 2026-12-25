@@ -55,6 +55,12 @@ AC01 to AC20 (base, home, order in five screens, confirmation, orders, tracking,
 - `screens/orders.tsx` (AC12), `order-detail.tsx` (AC13 running, AC14 over) and `order-rating.tsx` (AC15) compose pieces exported by `@/components/account/order-detail` and `orders-list`: change the piece, not a copy.
 - `lib/orders-url.ts`: no `?statut=` is "En cours" (`statut=toutes` is "Toutes"); the app's "En cours" keeps a failed pickup (`forApp`).
 
+## On the phone (GH-609 to GH-617)
+- The clock is drawn over the page: a screen's top element takes `UNDER_CLOCK` (`components/screen-header.tsx`), or its text scrolls under the clock.
+- Android multiplies font sizes and line heights by the phone's text size (up to 2), not px or rem lengths: no fixed height around text. `e2e/phone-display.spec.ts` checks every screen of `screen-list.ts` at 1.3, 1.6 and 2.
+- Android Back closes the open `<dialog>` first (`components/android-back.tsx`).
+- The splash icon holds its own white circle: no phone's icon mask is relied on.
+
 ## Tests and CI
 - `pnpm --filter @fastgo/client test:e2e` (`e2e/`, 360 and 412 px): two builds side by side, the app on the API with `/v1` answered by `page.route` fakes (`e2e/helpers.ts`), and the mock build. CI job `e2e-client` (two shards); `apps/client/*` is "code only" in `.github/scripts/changes.sh`.
 - Screenshots of every screen (fr, ar, en, light and dark), on request: `CLIENT_SHOTS=<folder> pnpm exec playwright test shots --project=phone-360`.

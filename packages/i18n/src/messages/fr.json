@@ -1085,7 +1085,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis ?",
+      "title": "D'où part le colis\u00a0?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1118,7 +1118,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous ?",
+      "title": "Que livrons-nous\u00a0?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -9554,6 +9554,7 @@
   "recipientLink": {
     "metaTitle": "Votre livraison | GOFAST",
     "arrival": "Votre colis arrive vers",
+    "arrivalEndOfDay": "Votre colis arrive",
     "sender": "Envoi de {name}.",
     "toPay": "À payer en espèces",
     "nothingToPay": "Rien à payer",
@@ -10849,6 +10850,8 @@
     "orders": {
       "new": "Nouvelle livraison",
       "arrives": "Arrive vers <time></time>",
+      "arrivesToday": "Arrive avant la fin de la journée",
+      "arrivesDay": "Arrive avant la fin du <date></date>",
       "over": "Livraison terminée",
       "rate": "Noter la livraison",
       "rateTitle": "Comment était-ce ?",
@@ -10935,6 +10938,10 @@
     "productHint": "Un produit correspond au contenu indiqué sur la commande. Écrivez-le de la même façon à chaque fois pour le voir sur une seule ligne.",
     "emptyTitle": "Aucun retour sur la période",
     "emptyText": "Aucun colis n'a été retourné. Choisissez une autre période pour comparer."
+  },
+  "arrivalTime": {
+    "today": "Avant la fin de la journée",
+    "day": "Avant la fin du <date></date>"
   },
   "recurring": {
     "button": "Répéter cette commande",

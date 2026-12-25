@@ -279,6 +279,11 @@ Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/d
 - `/pro/reclamations`, `nouvelle` and `[ref]` are C06 and C07 with `space="merchant"` (`ORDER_SPACES[space].claims`). Every member reads and writes the company's claims; the account's messages are signed "Votre entreprise".
 - A company may have thousands of orders: without `?commande=` a new claim takes a typed tracking number and `ClaimsPort.context` reads no order list. With `?facture=` (RC4, admins only: it is ignored for a `user`) an invoice of one order preselects it; with several, no radio list: the number is typed and one that is not on the invoice is refused in the form.
 
+### An order that is followed (SUI-01, GH-616, GH-617)
+
+- `eta_at` at midnight in Tunis is the end of the day before (Standard, migration 0051): show it with `ArrivalTime` (`components/arrival-time.tsx`), never `DateTime`.
+- `useOrderDetail` reads an order again every 30 s until it is in transit (`lib/data/order-watch.ts`), then `watchDriver` takes over: the live channel sends customers no order status.
+
 ### The invoices (RC4, ESP-05, EX09)
 
 - `/compte/factures(/[number])` and `/pro/factures(/[number])`. The detail is one screen, `InvoiceDetailView`, and the rows one table, `InvoicesTable`, both with `space` (default `customer`, which `apps/client` uses).

@@ -6,13 +6,14 @@ import { Alert, Badge, Card, cn, Container, Timeline, TimelineItem } from "@fast
 import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
 import { CashReceiptCard } from "@/components/cash-receipt";
 import { DateTime, Money } from "@/components/money";
+import { ArrivalTime } from "@/components/arrival-time";
 import { Link } from "@/i18n/navigation";
 import { RecipientRatingCard } from "@/components/rating/recipient-rating-card";
 import { RecipientFailure } from "./recipient-failure";
 import { RecipientLanguage } from "./recipient-language";
 import { RecipientShare } from "./recipient-share";
 import { useReceiptWatch } from "./use-receipt-watch";
-import { isTunisToday } from "./tunis-day";
+import { arrivalOf } from "@/lib/order/arrival";
 import { DriverBlock } from "@/components/map/driver-block";
 import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
 import { ordersPort } from "@/lib/data";
@@ -121,17 +122,17 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       </div>
       <Card tone="navy" className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm">{t("arrival")}</p>
+          <p className="text-sm">
+            {link.etaUtc && arrivalOf(link.etaUtc).kind !== "at"
+              ? t("arrivalEndOfDay")
+              : t("arrival")}
+          </p>
           <span dir="ltr" className="text-sm">
             {link.trackingNumber}
           </span>
         </div>
         <h1 className="font-display text-2xl leading-tight font-bold">
-          {link.etaUtc ? (
-            <DateTime value={link.etaUtc} style={isTunisToday(link.etaUtc) ? "time" : "dateTime"} />
-          ) : (
-            p("time")
-          )}
+          {link.etaUtc ? <ArrivalTime value={link.etaUtc} /> : p("time")}
         </h1>
         <div aria-live="polite" className="flex flex-col gap-2">
           <p className="text-sm">

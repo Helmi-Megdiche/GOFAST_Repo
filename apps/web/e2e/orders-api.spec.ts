@@ -769,7 +769,7 @@ test("CMD-08 (S3): a server error on cancel keeps the alert and reads the order 
   await expect(page.getByText("Commande annulée").first()).toBeVisible();
 });
 
-test("SUI-01 GH-272: the ETA of a promise on another day shows the day too (Standard: midnight), not a bare 00 h 00", async ({
+test("SUI-01 GH-272: the ETA of a promise at midnight (Standard) says the end of the day before, not 00 h 00", async ({
   page,
 }) => {
   await fakeApi(page, {
@@ -780,8 +780,9 @@ test("SUI-01 GH-272: the ETA of a promise on another day shows the day too (Stan
     }),
   });
   await page.goto(`/fr/suivi?n=${CODE}`);
-  await expect(page.locator("main p.font-display")).toContainText("6 mars 2030");
-  await expect(page.getByText(/00\s*h\s*00/)).toBeVisible();
+  // GH-617: that midnight is the end of 5 March.
+  await expect(page.locator("main p.font-display")).toHaveText("Avant la fin du 5 mars 2030");
+  await expect(page.locator("main")).not.toContainText(/00\s*h\s*00/);
 });
 
 test("SUI-01 GH-272: the ETA of a promise today shows the time only", async ({ page }) => {

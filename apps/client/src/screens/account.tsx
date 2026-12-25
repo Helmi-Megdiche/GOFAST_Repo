@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { Avatar, Button, Icon, Ltr, useTheme, type IconName } from "@fastgo/ui";
+import { Avatar, Button, cn, Icon, Ltr, useTheme, type IconName } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import { addressBookPort } from "@/lib/data";
 import type { Session } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
 import { Heading } from "~/components/heading";
+import { UNDER_CLOCK } from "~/components/screen-header";
 import { appSession } from "~/lib/app-session";
 import { useName } from "~/lib/use-name";
 
@@ -75,7 +76,12 @@ export function AccountScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center gap-3 bg-surface px-4 pt-[calc(1rem+var(--inset-top))] pb-4">
+      <header
+        className={cn(
+          "flex items-center gap-3 bg-surface px-4 pt-[calc(1rem+var(--inset-top))] pb-4",
+          UNDER_CLOCK,
+        )}
+      >
         {session && name ? <Avatar name={name} tone="orange" size="lg" /> : null}
         <div className="flex min-w-0 flex-col">
           <Heading key={name} className="truncate text-xl font-semibold">

@@ -6,7 +6,7 @@ import { tunisTimeToUtc } from "@fastgo/domain";
 import { useLoader } from "@/components/account/use-loader";
 import { DateTime, Money } from "@/components/money";
 import { FeeList, FeeText, type AnnouncedFees } from "@/components/order/fee-list";
-import { PriceLines } from "@/components/order/price-aside";
+import { PriceLines, TotalAmount } from "@/components/order/price-aside";
 import { SurchargeNotice } from "@/components/order/surcharge-notice";
 import { usesApi } from "@/lib/api/domains";
 import { profilePort } from "@/lib/data";
@@ -152,7 +152,7 @@ export function ChangedPrice({ quote }: { quote: DayQuote }) {
 }
 
 /** The order form's price of one day: its lines, surcharges, total and the announced fees. */
-export function DayPrice({ quote }: { quote: DayQuote }) {
+export function DayPrice({ quote, inApp }: { quote: DayQuote; inApp: boolean }) {
   const t = useTranslations("order.price");
   const s = useTranslations("order.service");
   const attempts = useTranslations("order.review.attempts");
@@ -172,9 +172,7 @@ export function DayPrice({ quote }: { quote: DayQuote }) {
       <hr className="border-line" />
       <div className="flex flex-wrap items-center justify-between gap-3" data-testid="day-total">
         <span className="font-semibold">{t(totalLabel(shown))}</span>
-        <span className="font-display text-[30px] leading-tight font-bold">
-          <Money millimes={shown.totalMillimes} />
-        </span>
+        <TotalAmount millimes={shown.totalMillimes} app={inApp} />
       </div>
       <p className="text-2xs text-muted">{t(shown.api ? "guaranteePlain" : "guarantee")}</p>
       <h3 className="pt-1 text-sm font-semibold">{attempts("title")}</h3>

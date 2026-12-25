@@ -118,7 +118,98 @@ test.describe("APP-05 the list of orders", () => {
   });
 });
 
+// GH-617: 23:00 UTC is midnight in Tunis, so Standard's promise is the end of the day before. The test's
+// clock is on 4 November 2026.
+for (const locale of ["fr", "ar"] as const) {
+  test(`APP-04 GH-617 ${locale}: a promise at midnight reads as the end of the day, never 00:00`, async ({
+    page,
+  }) => {
+    const words = text(locale);
+    const order = running({ eta_at: "2026-11-04T23:00:00Z" });
+    await ordersApi(page, locale, [order]);
+    await openAt(page, "", locale);
+    await expect(main(page)).toContainText(words.arrivalTime.today);
+    await openAt(page, list, locale);
+    await expect(main(page)).toContainText(words.clientApp.orders.arrivesToday);
+    await openAt(page, detail(order), locale);
+    await expect(main(page)).toContainText(words.arrivalTime.today);
+    await expect(main(page)).not.toContainText(/00(\s*h\s*|:)00/);
+
+    order.eta_at = "2026-11-05T23:00:00Z";
+    await page.reload();
+    await expect(main(page)).toContainText(words.arrivalTime.day.split("<date>")[0]!);
+    await expect(main(page)).not.toContainText(words.arrivalTime.today);
+    await expect(main(page)).not.toContainText(/00(\s*h\s*|:)00/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+  });
+}
+
 test.describe("APP-04 an order under way", () => {
+  const toTransit = (order: ReturnType<typeof running>) => {
+    order.status = "in_transit";
+  };
+
+  test("APP-04 GH-616: a confirmed order moves on when the app comes back", async ({ page }) => {
+    const order = running({ status: "confirmed" });
+    await ordersApi(page, "fr", [order]);
+    await openAt(page, detail(order));
+    await expect(main(page)).toContainText(t.orders.status.confirmed);
+    await expect(main(page)).not.toContainText("Sami");
+    toTransit(order);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(main(page)).toContainText(t.orders.status.in_transit);
+    await expect(main(page)).toContainText("Sami");
+  });
+
+  test("APP-04 GH-616: a confirmed order moves on by itself", async ({ page }) => {
+    const order = running({ status: "confirmed" });
+    await ordersApi(page, "fr", [order]);
+    await openAt(page, detail(order));
+    await expect(main(page)).toContainText(t.orders.status.confirmed);
+    toTransit(order);
+    // Step by step: a long jump would outrun the request's own 10 s limit.
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(5_000);
+          return main(page).textContent();
+        },
+        { timeout: 15_000 },
+      )
+      .toContain("Sami");
+    await expect(main(page)).toContainText(t.orders.status.in_transit);
+  });
+
+  test("APP-04 GH-616: nothing is read while the cancel question is open", async ({ page }) => {
+    const order = orderOf("Sonia T.", 3, {
+      status: "assigned",
+      cancel_option: { option: "free", fee_millimes: null, travel_fees_millimes: 0 },
+    });
+    const api = await ordersApi(page, "fr", [order]);
+    await openAt(page, detail(order));
+    await button(page, t.orders.cancel.button).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const reads = () => api.sent(`GET /v1/orders/${order.id}`).length;
+    const before = reads();
+    for (let i = 0; i < 14; i++) await page.clock.runFor(5_000);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForLoadState("networkidle");
+    expect(reads()).toBe(before);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(5_000);
+          return reads();
+        },
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(before);
+  });
+
   test("APP-04 without a map file: a plain header, ETA, driver, history, chat", async ({
     page,
   }) => {

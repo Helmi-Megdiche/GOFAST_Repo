@@ -23,27 +23,32 @@ export function TabShell() {
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">
         <Outlet />
       </main>
+      {/* One row of four equal tabs while the names fit; with a large text size, two rows of two. */}
       <nav
         aria-label={t("driverApp.tabs.label")}
-        className="sticky bottom-0 z-30 grid flex-none auto-cols-fr grid-flow-col border-t border-line bg-surface pb-[var(--inset-bottom)]"
+        className="sticky bottom-0 z-30 flex flex-none flex-wrap border-t border-line bg-surface pb-[var(--inset-bottom)]"
       >
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab.label}
-            to={tab.to === "" ? `/${locale}` : `/${locale}/${tab.to}`}
-            end
-            className="group flex h-18 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-          >
-            <span
-              className={cn(
-                "flex h-8 w-16 items-center justify-center rounded-full",
-                "group-aria-[current=page]:bg-orange-light",
-              )}
-            >
-              <Icon name={tab.icon} />
-            </span>
-            {t(tab.label)}
-          </NavLink>
+        {[TABS.slice(0, 2), TABS.slice(2)].map((pair) => (
+          <div key={pair[0]!.label} className="flex min-w-max flex-1 basis-0">
+            {pair.map((tab) => (
+              <NavLink
+                key={tab.label}
+                to={tab.to === "" ? `/${locale}` : `/${locale}/${tab.to}`}
+                end
+                className="group flex min-h-18 min-w-max flex-1 basis-0 flex-col items-center justify-center gap-1 px-1 py-1 text-xs font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+              >
+                <span
+                  className={cn(
+                    "flex h-8 w-16 items-center justify-center rounded-full",
+                    "group-aria-[current=page]:bg-orange-light",
+                  )}
+                >
+                  <Icon name={tab.icon} />
+                </span>
+                {t(tab.label)}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
     </div>
