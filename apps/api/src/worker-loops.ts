@@ -43,6 +43,7 @@ import {
   CONFIRMATION_ALERT_EVERY_MS,
   runConfirmationAlerts,
 } from "./orders/confirmation-alerts.ts";
+import { runContactReceipts } from "./contact/receipt-email.ts";
 import { runOrderEmails } from "./orders/order-email.ts";
 import {
   PROOF_ERASURE_EVERY_MS,
@@ -119,7 +120,7 @@ export type WorkerLoops = {
 /**
  * The jobs of the `worker` process, each on its own interval and never overlapping itself: the SMS
  * outbox of the sign-in codes, the notices (SUI-07: WhatsApp first when it is on, then the tracking, slot, weight and recipient SMS;
- * their own loop, so a slow WhatsApp never holds a sign-in code), the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the purge of the expired quotes, the purge of the expired
+ * their own loop, so a slow WhatsApp never holds a sign-in code), the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the receipts of the contact form (FE-06), the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
  * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), the orders that wait too long for their confirmation (R210: one alert for the agents), the alerts of staff (R407: `proofMissing`; the settled ones are closed), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
@@ -255,6 +256,8 @@ export function startWorkerLoops(
   }
   // #213: the codes that prove an e-mail; no link in them, so no web address is needed.
   loop("email_code", every.emailMs, () => runEmailCodes(db, deps.mailer));
+  // FE-06: the receipts of the contact form; no link in them, so no web address is needed.
+  loop("contact_receipt", every.emailMs, () => runContactReceipts(db, deps.mailer));
   // ADM5: the staff invitations, only with the back-office address, which the link needs.
   if (deps.backofficeUrl) {
     const url = deps.backofficeUrl;

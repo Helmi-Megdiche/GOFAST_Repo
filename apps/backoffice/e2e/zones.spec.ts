@@ -911,6 +911,8 @@ test("GES-09 A17 the capacity: badge, panel line, change, empty and a bad number
   await card(page, Z_LAC).click();
   await expect(panel).toContainText(fr.panel.noCapacity);
   await card(page, Z_CENTRE).click();
+  // the panel follows the address: an edit opened before it has changed belongs to the zone of before, and closes
+  await expect(panel).toContainText("26 arrêts prévus aujourd'hui sur 30");
   await button(page, fr.panel.edit).click();
   const field = page.getByLabel(fr.form.capacity);
   await expect(field).toHaveValue("30");

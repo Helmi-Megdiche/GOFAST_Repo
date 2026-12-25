@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import { Logger } from "@nestjs/common";
 import busboy from "busboy";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ipKey } from "../auth/ip.ts";
@@ -40,8 +41,11 @@ export type MultipartLimits = {
    * on one of them does not fill the others.
    */
   ownSlots?: ReadonlyMap<string, number>;
-  /** An operation of `ownSlots` may also cap the slots one address holds (operationId to cap), keyed by `ipKey`; over it, 429 too. */
-  ownSlotsPerIp?: ReadonlyMap<string, number>;
+  /**
+   * An operation may also cap the slots one address holds (operationId to cap), of its own slots or of the shared ones, keyed by
+   * `ipKey`; over it, 429 too (#241).
+   */
+  slotsPerIp?: ReadonlyMap<string, number>;
   /** Review S1 (c): the whole body must arrive within this time (ms), else the request is destroyed. */
   readDeadlineMs?: number;
   /**
@@ -66,6 +70,8 @@ export type MultipartControl = {
 /** The Fastify path of a contract path: `/v1/x/{id}` becomes `/v1/x/:id`. */
 const fastifyPath = (path: string) => path.replace(/\{([^}]+)\}/g, ":$1");
 
+const log = new Logger("Multipart");
+
 const refuse = (fields: FieldError[]) => new ApiError("VALIDATION_FAILED", fields);
 
 /**
@@ -80,7 +86,7 @@ const refuse = (fields: FieldError[]) => new ApiError("VALIDATION_FAILED", field
 const DRAIN_MAX_BYTES = 1024 * 1024;
 
 /** A refused body is dropped without being kept: read and thrown away up to DRAIN_MAX_BYTES, then the connection is closed. */
-function dropBody(
+export function dropBody(
   body: NodeJS.ReadableStream,
   raw: IncomingMessage,
   deadlineMs: number | undefined,
@@ -91,8 +97,13 @@ function dropBody(
     if (dropped > DRAIN_MAX_BYTES) raw.destroy();
   });
   body.resume();
-  // A refused body that is sent slowly does not keep the socket open for ever either.
-  if (deadlineMs) setTimeout(() => raw.destroy(), deadlineMs).unref();
+  // A refused body that is sent slowly does not keep the socket open for ever either. #241: the timer goes with the request, so it
+  // never cuts a connection that has moved on to another one.
+  if (deadlineMs && !raw.closed) {
+    const timer = setTimeout(() => raw.destroy(), deadlineMs);
+    timer.unref();
+    raw.once("close", () => clearTimeout(timer));
+  }
 }
 
 export function registerMultipart(
@@ -145,7 +156,12 @@ export function registerMultipart(
     });
     // Review S1 (b): before any byte is read.
     if (limits.ipGate) {
-      const r = await limits.ipGate(req.ip, op.operationId);
+      // #241: a gate that cannot count (Redis down) refuses, it never lets the body be read uncounted. No IP in the line.
+      const r = await limits.ipGate(req.ip, op.operationId).catch(() => {
+        log.warn(`multipart gate unavailable: ${op.operationId}`);
+        dropBody(req.raw, req.raw, limits.readDeadlineMs);
+        throw new ApiError("PROVIDER_UNAVAILABLE");
+      });
       if (!r.allowed) {
         dropBody(req.raw, req.raw, limits.readDeadlineMs);
         throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(r.retryAfterMs / 1000)));
@@ -190,7 +206,7 @@ export function registerMultipart(
       const hold = holds.get(req.raw);
       if (hold && !hold.closed) {
         const cap = limits.ownSlots?.get(op.operationId) ?? limits.maxInFlight;
-        const ipCap = limits.ownSlotsPerIp?.get(op.operationId);
+        const ipCap = limits.slotsPerIp?.get(op.operationId);
         const ipSlot = ipCap === undefined ? undefined : `${op.operationId} ${ipKey(req.ip)}`;
         const ipFull = ipSlot !== undefined && (usedByIp.get(ipSlot) ?? 0) >= ipCap!;
         if (ipFull || (cap !== undefined && inFlight(op.operationId) >= cap)) {

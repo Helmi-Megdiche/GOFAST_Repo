@@ -182,6 +182,8 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.webhooks.try` | للتجربة: أضف webhook تجريبيًا، ثم أنشئ طلبًا بمفتاح تجريبي. تصل رسالة واحدة إلى هذا الـ webhook. | Pour essayer : ajoutez un webhook de test, puis créez une commande avec une clé de test. Un message arrive à ce webhook. | [ ] |
 | `apiDocs.webhooks.verify` | التوقيع هو <code>v1,</code> يليه HMAC-SHA256 بصيغة base64 للنص <code>id.timestamp.body</code>. مفتاح الحساب هو البايتات المكتوبة بصيغة base64 بعد <code>whsec_</code> في سرّك. | La signature est <code>v1,</code> suivi du HMAC-SHA256, en base64, du texte <code>id.timestamp.body</code>. La clé du calcul est la suite d'octets écrite en base64 après <code>whsec_</code> dans votre secret. | [ ] |
 | `apiDocs.webhooks.verifyTitle` | التأكد من أن الرسالة من GOFAST | Vérifier que le message vient de GOFAST | [ ] |
+| `apiEmail.contactReceipt.subject` | GOFAST: تم تسجيل طلبك {reference} | GOFAST : votre demande {reference} est enregistrée | [ ] |
+| `apiEmail.contactReceipt.text` | تم تسجيل طلبك.  المرجع: {reference}  احتفظ بهذا المرجع لأي استفسار عن طلبك.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre demande est enregistrée.  Référence : {reference}  Gardez cette référence pour toute question sur votre demande.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
 | `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.invoiceReminder.dueToday.subject` | GOFAST: يحلّ أجل الفاتورة {number} اليوم | GOFAST : la facture {number} arrive à échéance aujourd'hui | [ ] |
@@ -5538,6 +5540,7 @@ native-speaker review before release (CLAUDE.md).
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
 | `contact.success.textApi` | هذا المرجع هو إشعار استلام طلبك. احتفظ به لأي استفسار عن طلبك. | Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande. | [ ] |
+| `contact.success.textEmail` | سنرسل إليك هذا المرجع أيضًا عبر البريد الإلكتروني. احتفظ به لأي استفسار عن طلبك. | Cette référence vous est aussi envoyée par e-mail. Gardez-la pour toute question sur votre demande. | [ ] |
 | `contact.success.ticket` | التذكرة | Ticket | [ ] |
 | `contact.success.title` | تم تسجيل طلبك. | Votre demande est enregistrée. | [ ] |
 | `contact.title` | سؤال أو عرض سعر أو مشكلة؟ | Une question, un devis, un problème ? | [ ] |

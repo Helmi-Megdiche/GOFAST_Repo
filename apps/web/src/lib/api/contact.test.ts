@@ -23,7 +23,11 @@ const json = (status: number, data: unknown, headers: Record<string, string> = {
 const err = (code: ErrorCode, fields: Field[] = []): ErrorBody => ({
   error: { code, message: "x", fields, trace_id: "tr-9" },
 });
-const CREATED: Created = { reference: "T-0042", received_at: "2026-12-14T09:30:00Z" };
+const CREATED: Created = {
+  reference: "T-0042",
+  received_at: "2026-12-14T09:30:00Z",
+  receipt_email: true,
+};
 
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const input = (over: Partial<ContactSubmission> = {}): ContactSubmission => ({
@@ -35,6 +39,7 @@ const input = (over: Partial<ContactSubmission> = {}): ContactSubmission => ({
   message: "Bonjour, un devis.",
   attachment: null,
   captcha: "cGF5bG9hZA==",
+  locale: "fr",
   ...over,
 });
 
@@ -71,6 +76,7 @@ describe("FE-06 contact on the api: the request", () => {
       status: "created",
       ticketId: "T-0042",
       receivedAtUtc: "2026-12-14T09:30:00Z",
+      receiptEmail: true,
     });
     const [call] = calls;
     expect(call).toMatchObject({ method: "POST", path: "/v1/contact-requests", key: "key-1" });
@@ -78,7 +84,7 @@ describe("FE-06 contact on the api: the request", () => {
     const form = call!.form;
     // Field by field: the api's names, the values as typed (the server trims and uppercases).
     expect([...form.keys()].sort()).toEqual(
-      ["altcha", "email", "message", "name", "phone", "tracking_code", "type"].sort(),
+      ["altcha", "email", "locale", "message", "name", "phone", "tracking_code", "type"].sort(),
     );
     expect(Object.fromEntries([...form.entries()] as [string, string][])).toEqual({
       type: "quote",
@@ -88,8 +94,25 @@ describe("FE-06 contact on the api: the request", () => {
       tracking_code: "fg-7k4m-2qxp",
       message: "Bonjour, un devis.",
       altcha: "cGF5bG9hZA==",
+      locale: "fr",
     });
     expect(form.has("file")).toBe(false);
+  });
+
+  it("R904: sends the page's language", async () => {
+    const { port, calls } = setup(() => json(201, CREATED));
+    await port.submit(input({ locale: "ar" }), "key-1");
+    expect(calls[0]!.form.get("locale")).toBe("ar");
+  });
+
+  it("FE-06: receiptEmail follows receipt_email, and is false when it is absent", async () => {
+    for (const [body, expected] of [
+      [{ ...CREATED, receipt_email: false }, false],
+      [{ reference: "T-0042", received_at: "2026-12-14T09:30:00Z" }, false],
+    ] as const) {
+      const { port } = setup(() => json(201, body));
+      expect(await port.submit(input(), "key-1")).toMatchObject({ receiptEmail: expected });
+    }
   });
 
   it("leaves tracking_code out when it is empty", async () => {

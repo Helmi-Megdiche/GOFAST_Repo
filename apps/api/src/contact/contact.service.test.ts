@@ -31,10 +31,20 @@ const input = (over: Partial<ContactRequestInput> = {}): ContactRequestInput => 
   ...over,
 });
 
-function setup(opts: { limitAllowed?: boolean; portFails?: boolean } = {}) {
+function setup(
+  opts: {
+    limitAllowed?: boolean;
+    portFails?: boolean;
+    /** The answer of the receipt's count, or "down": the counter throws. */
+    receipts?: boolean | "down";
+    /** The counter of the per-IP limit throws. */
+    ipDown?: boolean;
+  } = {},
+) {
   const files = new MemoryFileStore();
   const captcha = new FakeCaptcha();
   const calls = { limiter: 0, port: [] as ContactRow[] };
+  const keys: string[] = [];
   const port: ContactPort = {
     async create(row) {
       calls.port.push(row);
@@ -48,15 +58,22 @@ function setup(opts: { limitAllowed?: boolean; portFails?: boolean } = {}) {
     captcha,
     ceiling: { check: async () => undefined },
     limiter: {
-      async hit() {
+      async hit(key: string) {
         calls.limiter += 1;
+        keys.push(key);
+        if (key.startsWith("rl:contact-receipt:")) {
+          if (opts.receipts === "down") throw new Error("redis down");
+          return { allowed: opts.receipts ?? true, retryAfterMs: 1000 };
+        }
+        if (opts.ipDown) throw new Error("redis down");
         return { allowed: opts.limitAllowed ?? true, retryAfterMs: 61_000 };
       },
+      async undo() {},
     },
     mac: (s, v) => `${s}:${v}`,
     now: () => AT,
   });
-  return { service, files, captcha, calls };
+  return { service, files, captcha, calls, keys };
 }
 const ctx = { ip: "10.27.0.1" };
 async function refusal(p: Promise<unknown>): Promise<ApiError> {
@@ -76,7 +93,11 @@ describe("GH-27 FE-06: the contact service", () => {
       [upload(SAMPLES["image/png"])],
       ctx,
     );
-    expect(out).toEqual({ reference: "T-0042", received_at: AT.toISOString() });
+    expect(out).toEqual({
+      reference: "T-0042",
+      received_at: AT.toISOString(),
+      receipt_email: true,
+    });
     const [row] = calls.port;
     expect(row).toMatchObject({
       name: "Salma Test",
@@ -252,5 +273,49 @@ describe("GH-27 FE-06: the contact service", () => {
     const { service } = setup({ limitAllowed: false });
     const e = await refusal(service.challenge(ctx));
     expect([e.status, e.code]).toEqual([429, "TOO_MANY_ATTEMPTS"]);
+  });
+});
+
+describe("FE-06 R904: the receipt of a contact request", () => {
+  it("is queued with the ticket, in the page's language (fr when none is sent)", async () => {
+    const { service, calls } = setup();
+    await service.create(input({ locale: "ar" }), [], ctx);
+    await service.create(input({ altcha: "ok-2" }), [], ctx);
+    expect(calls.port.map((r) => [r.locale, r.receipt])).toEqual([
+      ["ar", true],
+      ["fr", true],
+    ]);
+  });
+
+  it("past the limit of an address the ticket opens with no e-mail; the case of the address changes nothing in the key", async () => {
+    const { service, calls, keys } = setup({ receipts: false });
+    const out = await service.create(input({ email: " Salma@Example.TN " }), [], ctx);
+    await service.create(input({ altcha: "ok-2" }), [], ctx);
+    expect(out.receipt_email).toBe(false);
+    expect(calls.port.map((r) => r.receipt)).toEqual([false, false]);
+    const receiptKeys = keys.filter((k) => k.startsWith("rl:contact-receipt:"));
+    // the test's mac keeps the value readable, so the normalised address shows
+    expect(receiptKeys).toEqual(
+      Array(2).fill("rl:contact-receipt:contact-receipt:salma@example.tn"),
+    );
+  });
+
+  it("#241: a receipt counter that fails is 503, with no object stored and the captcha answer given back", async () => {
+    const { service, files, captcha, calls } = setup({ receipts: "down" });
+    const e = await refusal(service.create(input(), [upload(SAMPLES["image/png"])], ctx));
+    expect([e.status, e.code]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
+    expect(files.objects.size).toBe(0);
+    expect(calls.port).toEqual([]);
+    expect(captcha.spent.size).toBe(0);
+  });
+
+  it("#241: the per-IP counter and the captcha spend that fail are 503 too", async () => {
+    const limited = setup({ ipDown: true });
+    for (const work of [limited.service.create(input(), [], ctx), limited.service.challenge(ctx)])
+      expect((await refusal(work)).status).toBe(503);
+    const { service, captcha, calls } = setup();
+    captcha.spend = () => Promise.reject(new Error("redis down"));
+    expect((await refusal(service.create(input(), [], ctx))).status).toBe(503);
+    expect(calls.port).toEqual([]);
   });
 });

@@ -57,7 +57,7 @@ beforeAll(async () => {
     files,
     captcha,
     ceiling: { check: async () => undefined },
-    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }) },
+    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }), undo: async () => undefined },
     mac: (s, v) => `${s}:${v}`,
   });
   app = await createApp(
@@ -114,7 +114,11 @@ describe("GH-27 FE-06: POST /v1/contact-requests (multipart)", () => {
   it("201 with the reference; exactly 5 MB passes and is stored whole", async () => {
     const res = await send(multipartForm(fields(), [jpeg(MAX_ATTACHMENT_BYTES)]));
     expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
-    expect(res.json()).toEqual({ reference: "T-0001", received_at: "2026-12-13T10:00:00.000Z" });
+    expect(res.json()).toEqual({
+      reference: "T-0001",
+      received_at: "2026-12-13T10:00:00.000Z",
+      receipt_email: true,
+    });
     expect(rows[0]?.file?.size).toBe(MAX_ATTACHMENT_BYTES);
     expect([...files.objects.values()][0]?.bytes.length).toBe(MAX_ATTACHMENT_BYTES);
   });
