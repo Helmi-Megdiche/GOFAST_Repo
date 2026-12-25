@@ -234,12 +234,12 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b). The web app ships with the deploy, on its own host (ZC1). Left: a real phone on a real server, and installing the web app on an iPhone"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). Left: a real phone on a real server, and installing the web app on an iPhone"
   },
   "LIV-02": {
    "state": "partial",
    "name": "Duty status and position on duty",
-   "note": "Position with the screen locked built on Android (RC7). The Android app can send to the real API (A1b). Left: a day on 3 real phones (T13)"
+   "note": "Position with the screen locked built on Android (RC7). The Android app can send to the real API (A1b). One phone locked for about 33 min, plugged in and not moving, kept sending on 25 Dec. Left: the 30-minute walk on battery and a day on 3 real phones (T13)"
   },
   "LIV-03": {
    "state": "done",
@@ -274,7 +274,7 @@
   "LIV-10": {
    "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). Left: the web app on an iPhone cannot be opened without network yet, and the try on a real phone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. Left: the web app on an iPhone cannot be opened without network yet, and trying #612 again on the phone"
   },
   "FIN-01": {
    "state": "done",
@@ -1768,7 +1768,7 @@
   {
    "on": "Helmi",
    "what": "Phone session for the driver app",
-   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
+   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data. On 25 Dec, on the real API of a local server, T01, T16 and T27 passed on Android. Left: a 30-minute walk with the phone locked, then a day on 3 phones (T13), the fixes of #627 (driver app) and #628 (client app) to try again, and an iPhone (T02, T21, needs an HTTPS address)."
   },
   {
    "on": "Helmi",
