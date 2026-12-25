@@ -26,22 +26,19 @@ const signed: BankColumns = {
 const HEADER = "Date;Libellé;Référence;Montant";
 
 const PARTS = 50;
-/** Characters read for each character of the text, at most. Exact counts, 25 Dec 2026: 5.4 to cut a text, 10 to read its lines. */
-const CUT = 7;
-const READ = 12;
-const CELL_METHODS = [
-  "normalize",
-  "replace",
-  "replaceAll",
-  "slice",
-  "toUpperCase",
-  "trim",
-] as const;
+/**
+ * Characters read for each character of the text, at most, a little above the exact counts of 25 Dec 2026: 5.4 to cut a text, 8.5 to
+ * read its lines, 16.0 when one cell holds it all, 0.5 to find the delimiter (only the first 20 000 characters are read).
+ */
+const MOST = { cut: 7, lines: 10, oneCell: 18, delimiter: 1 };
+/** Methods that look at one character, or at a few. Any other method of a string counts its whole length, `slice` what it copies. */
+const SHORT = ["at", "charAt", "charCodeAt", "codePointAt", "endsWith", "startsWith"];
 
 /**
- * The work a reader does on a text, counted and not timed, so that a busy machine changes nothing: the characters it reads from the
- * text one by one or by `slice`, and the characters it gives to the string methods for the cells it cut. It stops the reader above
- * `budget`. A reader that begins to use another method of the text must be given a cost here first.
+ * The work a reader does on a text, counted and not timed, so that a busy machine changes nothing: each character it takes from the
+ * text or from a long piece of it, and the length of each string given to a string method or to a regular expression. It stops the
+ * reader above `budget`. Not counted: characters taken one by one from a cell already cut, and a regular expression that goes back
+ * over its own text.
  */
 function workOf(text: string, read: (text: string) => unknown, budget: number): number {
   let work = 0;
@@ -49,34 +46,69 @@ function workOf(text: string, read: (text: string) => unknown, budget: number): 
     work += characters;
     if (work > budget) throw new Error(`more than ${budget} characters read of ${text.length}`);
   };
-  const counted = new Proxy(Object(text) as object, {
-    get(_, key) {
-      if (key === "length") return text.length;
-      if (typeof key === "string" && /^\d+$/.test(key)) {
-        count(1);
-        return text[Number(key)];
+  const strings = String.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const counted = (piece: string): string =>
+    new Proxy(Object(piece) as object, {
+      get(_, key) {
+        if (key === "length") return piece.length;
+        if (typeof key === "string") {
+          if (Number.isInteger(Number(key))) {
+            count(1);
+            return piece[Number(key)];
+          }
+          if (key !== "toString" && key !== "valueOf")
+            return (...args: unknown[]) => {
+              const result = strings[key]!.apply(piece, args);
+              // A long copy of the text is still the text.
+              return typeof result === "string" && result.length > BANK_LIMITS.quotedCell
+                ? counted(result)
+                : result;
+            };
+        }
+        // Used whole: by a regular expression, a loop, a comparison.
+        count(piece.length);
+        const whole = (piece as unknown as Record<PropertyKey, unknown>)[key];
+        return typeof whole === "function" ? whole.bind(piece) : () => piece;
+      },
+    }) as unknown as string;
+
+  // A native method that calls another one counts once.
+  let inside = false;
+  const undo: (() => void)[] = [];
+  const wrap = (
+    owner: object,
+    name: string,
+    cost: (self: unknown, args: unknown[], result: unknown) => number,
+  ) => {
+    const before = Object.getOwnPropertyDescriptor(owner, name)!;
+    const method = before.value as (...args: unknown[]) => unknown;
+    const value = function (this: unknown, ...args: unknown[]) {
+      if (inside) return method.apply(this, args);
+      inside = true;
+      let result: unknown;
+      try {
+        result = method.apply(this, args);
+      } finally {
+        inside = false;
       }
-      if (key === "charCodeAt") {
-        count(1);
-        return (index: number) => text.charCodeAt(index);
-      }
-      // The method itself counts what it copies.
-      if (key === "slice") return (from: number, to: number) => text.slice(from, to);
-      throw new Error(`no cost is known for ${String(key)} of a text`);
-    },
-  }) as unknown as string;
-  const methods = String.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
-  const native = CELL_METHODS.map((name) => [name, methods[name]!] as const);
-  for (const [name, method] of native)
-    methods[name] = function (this: string, ...args) {
-      const result = method.apply(this, args);
-      count(name === "slice" ? (result as string).length : this.length);
+      count(cost(this, args, result));
       return result;
     };
+    Object.defineProperty(owner, name, { ...before, value });
+    undo.push(() => Object.defineProperty(owner, name, before));
+  };
+  const lengthOf = (value: unknown) => String(value).length;
+  for (const name of Object.getOwnPropertyNames(String.prototype)) {
+    if (["constructor", "length", "toString", "valueOf"].includes(name)) continue;
+    wrap(String.prototype, name, (self, _, result) =>
+      SHORT.includes(name) ? 1 : name === "slice" ? lengthOf(result) : lengthOf(self),
+    );
+  }
+  for (const name of ["exec", "test"]) wrap(RegExp.prototype, name, (_, [cell]) => lengthOf(cell));
   try {
-    read(counted);
+    read(counted(text));
   } finally {
-    for (const [name, method] of native) methods[name] = method;
+    for (const back of undo) back();
   }
   return work;
 }
@@ -91,13 +123,13 @@ function expectLinear(
 ) {
   const long = text(BANK_LIMITS.characters);
   const short = text(BANK_LIMITS.characters / PARTS);
-  const whole = workOf(long, read, 10 * most * long.length) / long.length;
-  const part = workOf(short, read, 10 * most * short.length) / short.length;
+  const whole = workOf(long, read, 20 * most * long.length) / long.length;
+  const part = workOf(short, read, 20 * most * short.length) / short.length;
   expect(whole).toBeLessThan(most);
   expect(whole).toBeLessThan(part * 1.1);
 }
 
-/** Never a measure: vitest's own limit of 5 s, about seven times what the longest of these tests takes, could stop one on a busy machine. */
+/** Not a measure: vitest's own limit of 5 s could fail one of these tests on a busy machine. */
 const HANG_MS = 60_000;
 
 describe("FIN-11 detectDelimiter", () => {
@@ -185,7 +217,7 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => shape.repeat(Math.floor(n / shape.length)),
         (text) => parseDelimited(text, ";"),
-        CUT,
+        MOST.cut,
       );
     },
     HANG_MS,
@@ -196,7 +228,7 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => `"${"a;".repeat(n / 2)}`,
         (text) => parseDelimited(text, ";"),
-        CUT,
+        MOST.cut,
       );
     },
     HANG_MS,
@@ -413,10 +445,10 @@ describe("FIN-11 readBankLines", () => {
       const row = '01/12/2026;"VIR ""TEST""; CLIENT";REF00001;1 200,500\n';
       const rows = (n: number) => `${HEADER}\n${row.repeat(Math.floor((n - 40) / row.length))}`;
       const read = (text: string) => readBankLines(text, signed, TODAY);
-      expectLinear(rows, read, READ);
+      expectLinear(rows, read, MOST.lines);
       expect(read(rows(BANK_LIMITS.characters)).lines.length).toBeGreaterThan(10_000);
-      expectLinear(rows, detectDelimiter, READ);
-      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read, READ);
+      expectLinear(rows, detectDelimiter, MOST.delimiter);
+      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read, MOST.oneCell);
     },
     HANG_MS,
   );
