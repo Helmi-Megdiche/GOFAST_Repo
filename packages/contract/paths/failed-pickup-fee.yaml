@@ -9,8 +9,8 @@ post:
     so it is the one the customer was told; an order older than this rule takes the amount of the settings when it was introduced.
     When it is billed: with the order's invoice when the order ends (a canceled order with only travel fees gets an invoice of those fees); at
     once when the order is already canceled with no invoice, dated at the decision, so an order on account goes to the draft of the month of the
-    decision (the next open month when that one is issued). A canceled order with several failed pickups is billed when the last one is decided. PROVISIONAL (BOR5): a `lost` order has no
-    invoice, so its charged fees are not billed; an order that ends with an undecided fee (delivered, returned, lost, or canceled with the
+    decision (the next open month when that one is issued). A canceled order with several failed pickups is billed when the last one is decided. PROVISIONAL (BOR5): a `lost` order is
+    never billed its charged fees (its invoice, made only when its freight was collected, holds the freight alone); an order that ends with an undecided fee (delivered, returned, lost, or canceled with the
     cancellation fee) is not charged for it; staff who cancel a `pickup_failed` order with the fee `none` waive every pending fee of the order,
     and the fees already charged stand and are billed at that cancel. Replay by state: the same decision again answers 200 with nothing written.
     Refusals, with nothing written: 409 STATE_CONFLICT on `decision`, reason `alreadyDecided` (the other decision stands) or `notBillable` (the

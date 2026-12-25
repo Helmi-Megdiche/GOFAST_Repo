@@ -53,6 +53,7 @@ import {
  * SMK-15 and SMK-16 are a visitor too: 1 read of the zone outlines, 1 quote and 1 contact request, no account.
  * SMK-17 is the last test of the file: it uses SMK-02's session (no sign-in, no code), places one order and cancels it,
  * so what SMK-03 to SMK-13 count in the customer's list is not changed.
+ * apps.spec.ts runs after this file and adds 1 code (SMK-19, the driver's first launch) and 1 sign-in of the admin.
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
@@ -422,7 +423,7 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
   });
 
-  // GH-224: the same order, seen by staff. API level through Caddy (the back-office is not in the stack yet, PR 2 of #224).
+  // GH-224: the same order, seen by staff. API level through the site's host; the back office's own screen is SMK-18 (apps.spec.ts).
   test("SMK-09 DR03 T60: the seeded agent signs in with a code from the known secret and lists the customer's order; customers see only their own", async ({
     baseURL,
     browser,

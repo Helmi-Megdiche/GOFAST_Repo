@@ -17,7 +17,7 @@ import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
-import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
+import { account, asApp, codeOf, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { FlakyStore } from "./flaky-store.ts";
 import { expectDbError, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -664,6 +664,76 @@ describe("T25 R606 R608 #358: credit note, refund, and what is still due", () =>
       [{ name: "amount_millimes", reason: "exceedsRefundable" }],
     ]);
   };
+
+  it("R601 R606 R803 a lost order paid at pickup: the freight is invoiced and paid by the driver's cash, then credited and refunded in full (PROVISIONAL)", async () => {
+    const o = await onItsWay({ paymentMode: "cashPickup", parcels: ["in_transit"] });
+    const driver = await account(testDb, "driver");
+    const mission = await seedMission(testDb, o.id, driver, { kind: "pickup" });
+    await asApp(
+      testDb,
+      { user: driver, role: "driver" },
+      "select gestion.record_cash_collection($1::uuid, '2026-12-10T08:00:00Z', null)",
+      [mission],
+    );
+    const declared = await post(
+      `/v1/parcels/${o.parcels[0]}/loss-declarations`,
+      { from: "in_transit", reason: "introuvable" },
+      agent.cookie,
+    );
+    expect(declared.statusCode, JSON.stringify(declared.json())).toBe(201);
+    const validated = await post(
+      `/v1/loss-declarations/${declared.json().id}/validate`,
+      { from: "in_transit" },
+      ops.cookie,
+    );
+    expect(validated.statusCode, JSON.stringify(validated.json())).toBe(200);
+    expect(await orderStatus(o.id)).toBe("lost");
+
+    const inv = (await invoiceOf(o.id))!;
+    expect(inv).toMatchObject({ total_millimes: "20000" });
+    expect((await lines(inv.id)).map((l) => [l.kind, l.net_millimes])).toEqual([
+      ["freight", "20000"],
+    ]);
+    expect(await due(inv.id)).toEqual({ due_millimes: "0", status: "paid" });
+    expect(
+      await rows(
+        "select source, amount_millimes from gestion.payments where invoice_id = $1 and canceled_at is null",
+        [inv.id],
+      ),
+    ).toEqual([{ source: "cashSession", amount_millimes: "20000" }]);
+
+    const note = await issuedNote(inv.id, 20000);
+    expect(await amounts(inv.id)).toEqual([[note, 20000]]);
+    const done = await refund(note, 20000);
+    expect(done.statusCode, JSON.stringify(done.json())).toBe(201);
+    expect(await due(inv.id)).toEqual({ due_millimes: "0", status: "paid" });
+    expect((await amounts(inv.id)).reduce((n, [, a]) => n + Number(a), 0)).toBe(0);
+    await refused(note, 1);
+
+    // The books: the customer, the revenue and the cash to allocate all net to zero.
+    const balances = await rows(
+      `select account, sum(debit - credit)::int as v from gestion.accounting_lines('-infinity', '2999-12-31')
+        where (invoice_id = $1 or entry_id = 'freightCollected:' || (select id from gestion.cash_entries where order_id = $2))
+          and account in ('customers', 'revenue', 'cashToAllocate')
+        group by account order by account`,
+      [inv.id, o.id],
+    );
+    expect(balances).toEqual([
+      { account: "cashToAllocate", v: 0 },
+      { account: "customers", v: 0 },
+      { account: "revenue", v: 0 },
+    ]);
+    // one e-invoice file for the invoice and one for the credit note
+    expect(
+      await rows(
+        "select invoice_id, credit_note_id from gestion.ttn_submissions where invoice_id = $1 or credit_note_id = $2 order by invoice_id",
+        [inv.id, note],
+      ),
+    ).toEqual([
+      { invoice_id: inv.id, credit_note_id: null },
+      { invoice_id: null, credit_note_id: note },
+    ]);
+  });
 
   it("R606 DR26 no issued credit note: both lists are empty; an unknown invoice is 404", async () => {
     const invoice = await billed(20000);

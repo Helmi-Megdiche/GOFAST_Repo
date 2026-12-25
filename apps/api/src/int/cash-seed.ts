@@ -157,6 +157,29 @@ export async function seedMission(
   ).rows[0].id as string;
 }
 
+/** A freight entry written as the superuser in a fresh driver's open session: what a collection leaves (0 collected carries a reason). */
+export async function seedFreightCash(
+  db: TestDb,
+  order: string,
+  collected: number,
+  o: { expected?: number; at?: string } = {},
+): Promise<{ driver: string; mission: string }> {
+  const expected = o.expected ?? (collected || 5000);
+  const at = o.at ?? "2026-12-01T09:00:00Z";
+  const driver = await account(db, "driver");
+  const mission = await seedMission(db, order, driver);
+  await db.superClient.query(
+    `with s as (insert into gestion.cash_sessions (driver_id, status, opened_at) values ($1, 'open', $5) returning id)
+     insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, segment, kind, expected_millimes, collected_millimes,
+                                       reason, collected_at)
+     select s.id, $1, $2, o.id, case when o.owner_company_id is null then 'b2c' else 'b2b' end, 'freight', $4::bigint, $6::bigint,
+            case when $4::bigint <> $6::bigint then 'paidLess' end, $5
+       from s, core.orders o where o.id = $3`,
+    [driver, mission, order, expected, at, collected],
+  );
+  return { driver, mission };
+}
+
 /** One statement as the app login with the identity of one request (as Db.withActor), committed; the pg error is thrown as is. */
 export async function asApp(
   db: TestDb,

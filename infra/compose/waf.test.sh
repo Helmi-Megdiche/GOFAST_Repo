@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015,SC2016  # ${jndi:...} is an attack text, not a variable. ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
-# Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, a stub upstream.
+# Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, stub upstreams, the three sites.
 # No Docker. Needs python3, curl, and a Caddy binary BUILT WITH coraza-caddy: CADDY_BIN=/path/to/caddy, or Go + xcaddy
 # (the versions are the ones in infra/docker/caddy.Dockerfile; the build takes about 2 minutes the first time).
 # Run: bash infra/compose/waf.test.sh
@@ -33,15 +33,15 @@ if [ -z "${CADDY_BIN:-}" ]; then
   CADDY_BIN="$tmp/caddy"
 fi
 
-# two different free ports (both sockets are held until both numbers are known): sets PORT and ADM. The stub already listens on its own
-# port by then, so it is never one of them (#505).
+# four different free ports (all sockets are held until all numbers are known): sets PORT (website), DPORT (driver), BPORT (back office) and
+# ADM. The stubs already listen on their own ports by then, so they are never one of them (#505).
 freeports() {
-  read -r PORT ADM < <(python3 -c 'import socket; a,b=socket.socket(),socket.socket(); a.bind(("127.0.0.1",0)); b.bind(("127.0.0.1",0)); print(a.getsockname()[1], b.getsockname()[1])')
+  read -r PORT DPORT BPORT ADM < <(python3 -c 'import socket; s=[socket.socket() for _ in range(4)]; [x.bind(("127.0.0.1",0)) for x in s]; print(*[x.getsockname()[1] for x in s])')
 }
 
-# --- stub upstream: 200 (404 on /v1/auth/reset, 500 on /v1/boom), 101 for an upgrade; says which path it saw and how many body bytes ----------
+# --- stub upstreams: 200 (404 on /v1/auth/reset, 500 on /v1/boom), 101 for an upgrade; say their name, which path they saw and how many body bytes ---
 cat > "$tmp/stub.py" <<'PY'
-import os, sys
+import os, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -54,31 +54,38 @@ class H(BaseHTTPRequestHandler):
             got += len(chunk)
         if self.headers.get("Upgrade", "").lower() == "websocket":
             self.send_response(101); self.send_header("Upgrade", "websocket"); self.send_header("Connection", "Upgrade")
-            self.send_header("X-Stub-Path", self.path); self.end_headers(); self.wfile.flush(); return
+            self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Name", self.server.name); self.end_headers(); self.wfile.flush(); return
         body = b"stub"
         code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
-        self.send_response(code); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got))
+        self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got))
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
-s = ThreadingHTTPServer(("127.0.0.1", 0), H)  # listens from here on; the port goes to the file given, in one move
-with open(sys.argv[1] + ".new", "w") as f: f.write(str(s.server_address[1]))
+# one server per upstream of the Caddyfile; they listen from here on, and the ports go to the file given, in one move
+servers = []
+for name in sys.argv[2:]:
+    s = ThreadingHTTPServer(("127.0.0.1", 0), H); s.name = name; servers.append(s)
+with open(sys.argv[1] + ".new", "w") as f: f.write(" ".join(str(s.server_address[1]) for s in servers))
 os.replace(sys.argv[1] + ".new", sys.argv[1])
-s.serve_forever()
+for s in servers[1:]: threading.Thread(target=s.serve_forever, daemon=True).start()
+servers[0].serve_forever()
 PY
-python3 "$tmp/stub.py" "$tmp/stub.port" & pids+=($!)
+python3 "$tmp/stub.py" "$tmp/stub.port" api ws web driver backoffice & pids+=($!)
 for _ in $(seq 1 100); do [ -s "$tmp/stub.port" ] && break; sleep 0.1; done
 [ -s "$tmp/stub.port" ] || { echo "the stub did not start"; exit 1; }
-STUB=$(cat "$tmp/stub.port")
+read -r S_API S_WS S_WEB S_DRIVER S_BO < "$tmp/stub.port"
 # a repo Caddyfile copy: upstreams -> the stub, admin -> a free port (the real file keeps 127.0.0.1:2019)
-sed -e "s/api:4000/127.0.0.1:$STUB/" -e "s/ws:4001/127.0.0.1:$STUB/" -e "s/web:3000/127.0.0.1:$STUB/" -e "s#root \* /srv#root * $tmp/srv#" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
+sed -e "s/api:4000/127.0.0.1:$S_API/" -e "s/ws:4001/127.0.0.1:$S_WS/" -e "s/web:3000/127.0.0.1:$S_WEB/" -e "s/driver:8080/127.0.0.1:$S_DRIVER/" \
+  -e "s/backoffice:3000/127.0.0.1:$S_BO/" -e "s#root \* /srv#root * $tmp/srv#" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
 mkdir -p "$tmp/srv/tiles"; printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tunisia.pmtiles"; printf 'not public' > "$tmp/srv/tiles/other.txt"
 
-start() { # engine -> sets PORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
-  freeports
+# The three sites on free ports, plain HTTP: never 80, 443 or 8443, and no certificate asked for.
+sites() { SITES=(SITE_ADDRESS="http://localhost:$PORT" DRIVER_ADDRESS="http://driver.localhost:$DPORT" BACKOFFICE_ADDRESS="http://localhost:$BPORT" CADDY_TLS=acme BACKOFFICE_TLS=acme CADDY_MODE=open); }
+start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
+  freeports; sites
   sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
   : > "$tmp/out.log"; : > "$tmp/err.log"
-  env WAF_ENGINE="$1" SITE_ADDRESS="http://localhost:$PORT" CADDY_TLS=acme CADDY_MODE=open \
+  env WAF_ENGINE="$1" "${SITES[@]}" \
     XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" \
     "$CADDY_BIN" run --config "$tmp/Caddyfile" --adapter caddyfile > "$tmp/out.log" 2> "$tmp/err.log" & CPID=$!
   pids+=("$CPID")
@@ -221,6 +228,44 @@ for m in On DetectionOnly; do
   else bad "$m (secret paths): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
 done
 
+# --- On: the driver app and the back office, their own sites ---------------------------------------------------------------
+DID=99999999-8888-4777-8666-555555555555
+if start On; then
+  for site in "driver driver.localhost $DPORT" "backoffice localhost $BPORT"; do
+    read -r app h port <<< "$site"
+    at() { printf 'http://%s:%s%s' "$h" "$port" "$1"; }
+    # "<upstream> <path it saw>" of an answer
+    seen() { curl -s -D - -o /dev/null --max-time 5 "$@" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-stub-name"{n=$2} tolower($1)=="x-stub-path"{p=$2} END{print n, p}'; }
+    r=$(seen "$(at /)");                [ "$r" = "$app /" ] && ok "$app host: / reaches $app" || bad "$app host: / reached '$r'"
+    r=$(seen "$(at /fr/x?a=1)");        [ "$r" = "$app /fr/x?a=1" ] && ok "$app host: a page reaches $app" || bad "$app host: /fr/x reached '$r'"
+    r=$(seen "$(at /v1/x/y?a=1)");      [ "$r" = "api /v1/x/y?a=1" ] && ok "$app host: /v1 reaches the api with the whole path" || bad "$app host: /v1/x/y reached '$r'"
+    r=$(seen "$(at /v1/live)");         [ "$r" = "ws /v1/live" ] && ok "$app host: /v1/live reaches ws" || bad "$app host: /v1/live reached '$r'"
+    for p in /ws/x /tiles/tunisia.pmtiles /stats/matomo.js; do
+      r=$(seen "$(at "$p")");           [ "$r" = "$app $p" ] && ok "$app host: $p is the app's, not the website's route" || bad "$app host: $p reached '$r'"
+    done
+    c=$(code "$(at "/?q=%27%20OR%201%3D1--")"); [ "$c" = 403 ] && ok "$app host: SQL injection -> 403" || bad "$app host: SQLi gave $c"
+    c=$(code -X POST -H 'Content-Type: application/json' -d '{"note":"1 UNION SELECT password FROM users--"}' "$(at /v1/sessions)")
+    [ "$c" = 403 ] && ok "$app host: SQL injection in a JSON body -> 403" || bad "$app host: JSON SQLi gave $c"
+    c=$(code -F "file=@$tmp/photo5.jpg;type=image/jpeg" "$(at /v1/uploads)"); [ "$c" = 200 ] && ok "$app host: a 5 MB photo passes" || bad "$app host: 5 MB gave $c"
+    c=$(code -F "file=@$tmp/import10.csv;type=text/csv" "$(at /v1/order-imports)")
+    [ "$c" = 413 ] && ok "$app host: a 10 MB order import -> 413 (the website only)" || bad "$app host: 10 MB import gave $c"
+    r=$(seen "$(at "/v1/driver/devices/$DID")"); [ "$r" = "api /v1/driver/devices/$DID" ] && ok "$app host: the device id arrives whole" || bad "$app host: device path reached '$r'"
+    c=$(code -A sqlmap "$(at "/v1/driver/devices/$DID")"); [ "$c" = 403 ] && ok "$app host: a scanner on the device path -> 403" || bad "$app host: scanner on the device path gave $c"
+  done
+  hdr=$(curl -s -D - -o /dev/null "http://localhost:$BPORT/fr" | tr -d '\r')
+  grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr" && ok "back office: X-Robots-Tag noindex" || bad "back office: no X-Robots-Tag"
+  { grep -qi '^x-content-type-options: nosniff' <<< "$hdr" && ! grep -qi '^strict-transport-security:' <<< "$hdr"; } && ok "back office: the common headers, no HSTS" || bad "back office: common headers or HSTS wrong"
+  sleep 1; stop
+  grep -q "$DID" "$tmp/out.log" "$tmp/err.log" && bad "new hosts: the device id is in the logs" || ok "new hosts: no device id in the logs"
+  n=$(grep -c '"uri":"/v1/driver/devices/hidden"' "$tmp/out.log"); [ "$n" -ge 2 ] && ok "new hosts: the flagged requests are in the audit log, the id replaced ($n)" || bad "new hosts: $n audit lines with the id replaced"
+else bad "On (new hosts): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+# an empty driver address, or the website's own, stops Caddy: it never becomes a second or a catch-all site
+for d in "" "http://localhost:18999"; do
+  env WAF_ENGINE=On SITE_ADDRESS="http://localhost:18999" DRIVER_ADDRESS="$d" CADDY_TLS=acme CADDY_MODE=open BACKOFFICE_TLS=acme BACKOFFICE_ADDRESS="http://localhost:18998" \
+    XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" "$CADDY_BIN" validate --config "$HERE/Caddyfile" --adapter caddyfile > "$tmp/validate.log" 2>&1 \
+    && bad "caddy accepted DRIVER_ADDRESS='$d'" || ok "caddy refuses DRIVER_ADDRESS='$d'"
+done
+
 # --- On: an app 404 or 500 is not an audit line (the query string of a normal request must not reach the logs) ----------
 if start On; then
   c=$(code "$(U "/v1/auth/reset?token=fake-reset-token-789&phone=%2B21620123456")"); [ "$c" = 404 ] && ok "On: upstream 404 reaches the client" || bad "On: upstream 404 gave $c"
@@ -276,8 +321,8 @@ done
 out=$(env -i PATH="$PATH" WAF_ENGINE=On sh "$ENTRY" echo handed over 2>&1); [ "$out" = "handed over" ] && ok "entrypoint execs its command" || bad "entrypoint did not run its command ($out)"
 # Caddy itself, without the entrypoint, also refuses the typos (second line of defence)
 for v in bogus ""; do
-  freeports; sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
-  env WAF_ENGINE="$v" SITE_ADDRESS="http://localhost:$PORT" CADDY_TLS=acme CADDY_MODE=open XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" \
+  freeports; sites; sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
+  env WAF_ENGINE="$v" "${SITES[@]}" XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" \
     timeout 20 "$CADDY_BIN" run --config "$tmp/Caddyfile" --adapter caddyfile > /dev/null 2>&1; rc=$?
   { [ "$rc" != 0 ] && [ "$rc" != 124 ]; } && ok "caddy exits non-zero with WAF_ENGINE='$v'" || bad "caddy kept running or exited 0 with WAF_ENGINE='$v' ($rc)"
 done

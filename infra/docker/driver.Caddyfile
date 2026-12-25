@@ -1,0 +1,49 @@
+# The static server inside the driver image (driver.Dockerfile). Plain HTTP on 8080, reached only by the stack's Caddy
+# (infra/compose/Caddyfile), which does TLS, the WAF and /v1. No access log.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+(headers) {
+	header {
+		-Server
+		X-Frame-Options DENY
+		# The scanner and the proof photos need the camera, the missions the position. Nothing else is opened.
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()"
+	}
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	import headers
+
+	handle /healthz {
+		respond 200
+	}
+	# Vite puts a hash of the content in these names. A missing one is a 404, never index.html.
+	handle /assets/* {
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	# A file by its name (brand/, index.html): a missing one is a 404 too.
+	@file path_regexp \.[^/]*$
+	handle @file {
+		header Cache-Control no-cache
+		file_server
+	}
+	# Every other path is a screen of the app.
+	handle {
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+	# A 404 takes the error route and skips the headers above.
+	handle_errors {
+		import headers
+		respond "{err.status_code} {err.status_text}"
+	}
+}

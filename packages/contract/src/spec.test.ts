@@ -3569,7 +3569,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     );
     expect(description("decidePickupFee")).toMatch(/alreadyDecided/);
     expect(description("decidePickupFee")).toMatch(/notBillable/);
-    expect(description("decidePickupFee")).toMatch(/`lost` order has no invoice/);
+    expect(description("decidePickupFee")).toMatch(/`lost` order is never billed its charged fees/);
     expect(required("OrderCancelOption")).not.toContain("travel_fees_millimes");
     expect(JSON.stringify(schemas["OrderCancelOption"])).toMatch(
       /`withFee` counts the charged ones only/,

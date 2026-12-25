@@ -834,6 +834,35 @@ describe("GES-05 a closed month refuses a write", () => {
     expect(await stored("2026-01")).toEqual(await derived("2026-01-31"));
   });
 
+  it("GES-05 R601 freight cash of a closed month recorded after the order was lost in it: accepted, invoiced on the first open day, January does not move", async () => {
+    const before = await balance(JAN);
+    const o = await seedOrder(testDb, {} as never, priv, {
+      segment: "b2c",
+      total: 3_000,
+      paymentMode: "cashDelivery",
+    });
+    await asFixture(
+      "update core.orders set status = 'lost', ended_at = '2026-01-20T12:00:00Z' where id = $1",
+      [o.id],
+    );
+    await freight(3_000, "2026-01-20T08:00:00Z", o.id);
+    const inv = await one(
+      "select id, issued_at, due_millimes::int as due, status from gestion.invoices where source_order_id = $1",
+      [o.id],
+    );
+    expect(inv).toMatchObject({ due: 0, status: "paid" });
+    // 1 February, 00:00 in Africa/Tunis: the start of the first open day
+    expect((inv.issued_at as Date).toISOString()).toBe("2026-01-31T23:00:00.000Z");
+    expect(
+      await one(
+        "select to_char(accounting_on, 'YYYY-MM-DD') as accounting_on from gestion.payments where invoice_id = $1",
+        [inv.id],
+      ),
+    ).toEqual({ accounting_on: "2026-02-01" });
+    expect(await balance(JAN)).toEqual(before);
+    expect(await stored("2026-01")).toEqual(await derived("2026-01-31"));
+  });
+
   it("GES-05 the booked day of a cash entry and of a payment never changes", async () => {
     const entry = await entryOf(world.lateKept.mission);
     const payment = await one(
