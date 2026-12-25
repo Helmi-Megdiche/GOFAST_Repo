@@ -30,6 +30,8 @@ export function LineList({
   query,
   empty,
   heading,
+  hidden,
+  onHide,
   onDone,
   onStale,
 }: {
@@ -38,6 +40,9 @@ export function LineList({
   query: BankLineQuery;
   empty: string;
   heading: RefObject<HTMLHeadingElement | null>;
+  /** The lines acted on, with the time of the action (`performance.now()`): kept by the page, which outlives this list. */
+  hidden: ReadonlyMap<string, number>;
+  onHide: (id: string, at: number) => void;
   onDone: (notice: LineNotice) => void;
   /** The server says the screen is out of date: read again. */
   onStale: () => void;
@@ -46,7 +51,6 @@ export function LineList({
   const paged = usePagedList(answer, (client, cursor) => fetchBankLines(client, query, cursor));
   // A line acted on leaves its state: it goes at once, the lines and the counts are read again behind it. A read asked after the action
   // decides again, since a line can come back (its payment canceled, its match undone elsewhere); one asked before knows nothing of it.
-  const [hidden, setHidden] = useState<ReadonlyMap<string, number>>(new Map());
   const items = paged.items.filter((line) => !(answer.askedAt < (hidden.get(line.id) ?? 0)));
   const body = useRef<HTMLDivElement>(null);
   const focusAt = useRef<number | null>(null);
@@ -84,8 +88,7 @@ export function LineList({
                 onStale={onStale}
                 onDone={(notice) => {
                   focusAt.current = index;
-                  const doneAt = performance.now();
-                  setHidden((now) => new Map(now).set(line.id, doneAt));
+                  onHide(line.id, performance.now());
                   onDone(notice);
                 }}
               />

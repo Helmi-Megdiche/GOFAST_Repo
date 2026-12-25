@@ -1169,6 +1169,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.dateFormats.ymd` | سنة، شهر، يوم | Année, mois, jour | [ ] |
 | `backoffice.bankStatements.importPage.debit` | عمود المدين | Colonne du débit | [ ] |
 | `backoffice.bankStatements.importPage.decimal` | الفاصلة العشرية | Séparateur décimal | [ ] |
+| `backoffice.bankStatements.importPage.decimalDoubt` | لا يتّضح من مبالغ هذا الملف هل الفاصلة أم النقطة هي علامة الكسور العشرية: تحقّق من المجاميع. | Les montants de ce fichier ne disent pas clairement si la virgule ou le point sépare les décimales : vérifiez les totaux. | [ ] |
 | `backoffice.bankStatements.importPage.decimals.comma` | فاصلة (12,500) | Virgule (12,500) | [ ] |
 | `backoffice.bankStatements.importPage.decimals.dot` | نقطة (12.500) | Point (12.500) | [ ] |
 | `backoffice.bankStatements.importPage.delimiter` | الفاصل | Séparateur | [ ] |
@@ -1198,6 +1199,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.multiline` | توجد خلية تمتد على عدة أسطر من الملف (السطر <rows></rows>): ربما ابتلعت علامة اقتباس زائدة بعض العمليات. تحقّق من عدد الأسطر المقروءة. | Une cellule tient sur plusieurs lignes du fichier (ligne <rows></rows>) : un guillemet de trop a peut-être absorbé des opérations. Vérifiez le nombre de lignes lues. | [ ] |
 | `backoffice.bankStatements.importPage.noReference` | لا يوجد | Aucune | [ ] |
 | `backoffice.bankStatements.importPage.nothing` | لا يمكن قراءة أي سطر بهذه الأعمدة. | Aucune ligne ne peut être lue avec ces colonnes. | [ ] |
+| `backoffice.bankStatements.importPage.oneSide` | كل المبالغ في الاتجاه نفسه (واردة أو خارجة): تحقّق من أعمدة المبالغ والاتجاه. | Tous les montants sont du même côté (entrées ou sorties) : vérifiez que les colonnes des montants et du sens sont les bonnes. | [ ] |
 | `backoffice.bankStatements.importPage.period` | الفترة | Période | [ ] |
 | `backoffice.bankStatements.importPage.preset` | أُخذت الأعمدة من آخر كشف لهذا الحساب. تحقّق منها. | Colonnes reprises du dernier relevé de ce compte. Vérifiez-les. | [ ] |
 | `backoffice.bankStatements.importPage.rawCaption` | الأسطر الأولى من الملف | Premières lignes du fichier | [ ] |

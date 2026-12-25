@@ -42,6 +42,7 @@ export function StatementsScreen() {
     const askedAt = performance.now();
     return { ...(await fetchBankLines(client, query)), askedAt };
   }, listKey);
+  const [hidden, setHidden] = useState<ReadonlyMap<string, number>>(new Map());
   const files = useRead((client) => fetchStatements(client), "bank-statements");
 
   // The counts stay on the chips while the lines of another state load; other filters have other counts.
@@ -153,6 +154,8 @@ export function StatementsScreen() {
             query={query}
             empty={t(`empty.${noFile ? "none" : filtered ? "filtered" : filters.state}`)}
             heading={heading}
+            hidden={hidden}
+            onHide={(id, at) => setHidden((now) => new Map(now).set(id, at))}
             onDone={(next) => {
               setNotice(next);
               lines.refresh();

@@ -248,6 +248,8 @@ export function PreviewWarnings({
   multiline,
   dateOrder,
   wider,
+  oneSide,
+  decimalDoubt,
   uncertain,
   changed,
 }: {
@@ -255,6 +257,8 @@ export function PreviewWarnings({
   multiline: number[];
   dateOrder: boolean;
   wider: number;
+  oneSide: boolean;
+  decimalDoubt: boolean;
   uncertain: boolean;
   /** The decimal mark or the order of the date is not the one of the last statement. */
   changed: boolean;
@@ -263,6 +267,8 @@ export function PreviewWarnings({
   return (
     <>
       {uncertain ? <Alert tone="warning">{t("uncertain")}</Alert> : null}
+      {oneSide ? <Alert tone="warning">{t("oneSide")}</Alert> : null}
+      {decimalDoubt ? <Alert tone="warning">{t("decimalDoubt")}</Alert> : null}
       {changed ? <Alert tone="warning">{t("formatChanged")}</Alert> : null}
       {above.length > 0 ? (
         <Alert tone="warning">

@@ -8514,6 +8514,8 @@
         "sending": "Import en cours…",
         "uncertain": "La colonne du montant n’est pas sûre : vérifiez-la avant d’importer.",
         "rowsAbove": "{count, plural, one {La ligne <rows></rows>, au-dessus de la première ligne de données, ressemble à une opération.} other {Des lignes au-dessus de la première ligne de données ressemblent à des opérations : <rows></rows>.}} Vérifiez la première ligne de données.",
+        "oneSide": "Tous les montants sont du même côté (entrées ou sorties) : vérifiez que les colonnes des montants et du sens sont les bonnes.",
+        "decimalDoubt": "Les montants de ce fichier ne disent pas clairement si la virgule ou le point sépare les décimales : vérifiez les totaux.",
         "formatChanged": "La marque décimale ou l’ordre de la date n’est plus celui du dernier relevé de ce compte : vérifiez les montants et les dates.",
         "multiline": "Une cellule tient sur plusieurs lignes du fichier (ligne <rows></rows>) : un guillemet de trop a peut-être absorbé des opérations. Vérifiez le nombre de lignes lues.",
         "dateDoubt": "Les dates lues sont très anciennes ou très éloignées les unes des autres : vérifiez l’ordre de la date.",

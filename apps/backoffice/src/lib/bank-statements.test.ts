@@ -138,7 +138,7 @@ describe("FIN-11 guessStatement", () => {
     expect(guessStatement(row).uncertain).toBe(true);
     expect(guessStatement("01/12/2026;VIREMENT;25,000").uncertain).toBe(true);
     expect(guessStatement(`Date;Libellé;Somme;Cumul\n${row}`).uncertain).toBe(true);
-    expect(guessStatement("Date;Libellé;Somme\n01/12/2026;VIR;25,000").uncertain).toBe(false);
+    expect(guessStatement("Date;Libellé;Somme\n01/12/2026;VIR;25,000").uncertain).toBe(true);
     expect(guessStatement(SPLIT).uncertain).toBe(false);
   });
   it("never takes a numeric column as the label", () => {
@@ -231,12 +231,104 @@ describe("FIN-11 presetColumns", () => {
   });
 });
 
+describe("FIN-11 the sign of the amounts", () => {
+  const millimes = (text: string) =>
+    readBankLines(text, guessColumns(text), TODAY).lines.map((l) => l.amount_millimes);
+  it("never takes a column of dashes for the direction", () => {
+    for (const header of ["Référence", "Commentaire", "Cheque No"])
+      expect([
+        header,
+        ...millimes(
+          `Date;Libellé;${header};Montant\n01/12/2026;VIR A;-;400,000\n02/12/2026;VIR B;-;150,000`,
+        ),
+      ]).toEqual([header, 400_000, 150_000]);
+    // both signs, or letters, do say a direction
+    expect(millimes("Date;Libellé;X;Montant\n01/12/2026;A;-;4,000\n02/12/2026;B;+;1,000")).toEqual([
+      -4000, 1000,
+    ]);
+  });
+  it.each([
+    ["Débit", "Crédit"],
+    ["Retrait", "Dépôt"],
+    ["Retraits", "Versements"],
+    ["Withdrawals", "Deposits"],
+    ["Paid out", "Paid in"],
+    ["مدين", "دائن"],
+    ["المدين", "الدائن"],
+    ["سحب", "إيداع"],
+  ])("knows the pair %s and %s, also in a file of withdrawals only", (debit, credit) => {
+    const text = `Date;Libellé;${debit};${credit}\n01/12/2026;A;200,000;\n03/12/2026;B;12,500;`;
+    expect(guessStatement(text)).toMatchObject({
+      columns: { amount: { kind: "split", debit: 2, credit: 3 } },
+      uncertain: false,
+    });
+    expect(millimes(text)).toEqual([-200_000, -12_500]);
+  });
+  it("doubts the columns of the last statement when this file says another amount layout", () => {
+    const last: BankColumns = {
+      ...guessColumns("Date;Libellé;Montant\n01/12/2026;A;1,000"),
+    };
+    for (const word of ["Sens", "Type"])
+      expect(
+        presetColumns(
+          `Date;Libellé;Montant;${word}\n01/12/2026;VIR;400,000;C\n03/12/2026;FRAIS;12,500;D`,
+          last,
+        )?.uncertain,
+      ).toBe(true);
+  });
+  it("prefers montant to mouvement", () => {
+    const text = "Date;Mouvement;Montant\n01/12/2026;VIR A;400,000\n02/12/2026;FRAIS;-1,000";
+    expect(guessStatement(text)).toMatchObject({
+      columns: { label: 1, amount: { kind: "signed", column: 2 } },
+      uncertain: false,
+    });
+  });
+});
+
 describe("FIN-11 previewWarnings", () => {
   const warnings = (text: string, columns = guessColumns(text)) =>
     previewWarnings(text, columns, TODAY);
+  const amounts = (...cells: string[]) =>
+    ["Date;Libellé;Montant", ...cells.map((c) => `01/12/2026;VIR;${c}`)].join("\n");
+  it("doubts amounts that are all in or all out, unless two columns say it", () => {
+    expect(warnings(amounts("1,000", "2,000")).oneSide).toBe(true);
+    expect(warnings(amounts("-1,000", "-2,000")).oneSide).toBe(true);
+    expect(warnings(amounts("1,000", "-2,000")).oneSide).toBe(false);
+    expect(warnings(amounts("1,000")).oneSide).toBe(false);
+    const split = "Date;Libellé;Débit;Crédit\n01/12/2026;A;;1,000\n01/12/2026;B;;2,000";
+    expect(warnings(split).oneSide).toBe(false);
+  });
+  it("doubts the decimal mark when the amounts disagree, or could be whole thousands", () => {
+    expect(warnings(amounts("1.500", "2.000", "150,250")).decimalDoubt).toBe(true);
+    expect(warnings(amounts("1,500", "350", "12,000")).decimalDoubt).toBe(true);
+    expect(warnings(amounts("1 500,000", "350,000", "0", "-12,5")).decimalDoubt).toBe(false);
+    expect(warnings(amounts("1.500,000", "2.000,500")).decimalDoubt).toBe(false);
+    expect(warnings(amounts("1500", "350")).decimalDoubt).toBe(false);
+  });
+  it("sees a decimal comma that spilled into the empty last column, not an unnamed last column", () => {
+    const spilled =
+      "Date,Libellé,Montant,Référence\n01/12/2026,VIR A,25,500,\n02/12/2026,VIR B,30,250,";
+    expect(warnings(spilled).wider).toBe(2);
+    expect(warnings("Date;Libellé;Montant;\n01/12/2026;VIR;25,000;TND").wider).toBe(0);
+    expect(warnings("Date,Libellé,Montant\n01/12/2026,VIR,25.000,").wider).toBe(0);
+  });
   it("says nothing of a plain file", () => {
-    expect(warnings(SIGNED)).toEqual({ above: [], multiline: [], dateOrder: false, wider: 0 });
-    expect(warnings(SPLIT)).toEqual({ above: [], multiline: [], dateOrder: false, wider: 0 });
+    expect(warnings(SIGNED)).toEqual({
+      above: [],
+      multiline: [],
+      dateOrder: false,
+      wider: 0,
+      oneSide: false,
+      decimalDoubt: false,
+    });
+    expect(warnings(SPLIT)).toEqual({
+      above: [],
+      multiline: [],
+      dateOrder: false,
+      wider: 0,
+      oneSide: false,
+      decimalDoubt: false,
+    });
     // a delimiter at the end of each data line adds no filled cell
     expect(warnings("Date;Libellé;Montant\n01/12/2026;VIR;25,000;")).toMatchObject({ wider: 0 });
   });
