@@ -649,6 +649,7 @@ const NOINDEX_URLS = [
   "/fr/compte",
   "/fr/pro",
   "/fr/pro/etiquettes",
+  "/fr/pro/retours",
 ];
 
 for (const url of NOINDEX_URLS) {
