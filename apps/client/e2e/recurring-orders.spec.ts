@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locale } from "@fastgo/i18n/locales";
-import { text } from "./helpers";
+import { noOverflow, text } from "./helpers";
 import { main, money } from "./order-api";
 import { openAt } from "./orders-fakes";
 import { finishedOrder, recurringOf } from "./recurring-fakes";
@@ -76,4 +76,18 @@ test("CMD-11: a failed read of the recurring orders leaves the home standing", a
     .toBeGreaterThan(0);
   await expect(main(page).getByRole("textbox").or(main(page).getByRole("combobox"))).toBeVisible();
   await expect(page.getByRole("link", { name: fr.home.answer, exact: true })).toHaveCount(0);
+});
+
+test("CMD-11 R901: a wider system font makes no button of the list leave a 360 px screen", async ({
+  page,
+}) => {
+  const fr = text("fr").recurring;
+  await finishedOrder(page, "fr", [recurringOf()]);
+  await openAt(page, "/compte/commandes/recurrentes", "fr");
+  await expect(
+    main(page).getByRole("button", { name: fr.list.skipNext, exact: true }),
+  ).toBeVisible();
+  // The same on every machine, whatever fonts it has.
+  await page.addStyleTag({ content: "button { letter-spacing: 0.1em !important }" });
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
 });

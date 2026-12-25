@@ -13,7 +13,7 @@ import type { OrderCopyView, RecurringView } from "@/lib/data/ports";
 import { getSession, sessionOwner } from "@/lib/data/session";
 import { now } from "@/lib/order/clock";
 import { answerable, reasonKey, refusalKey } from "@/lib/order/recurring-orders";
-import { ChangedFees, ChangedPrice, DayAt, DayPrice, DriverCalls } from "./parts";
+import { ChangedFees, ChangedPrice, DayAt, DayPrice, DriverCalls, LONG_LABEL } from "./parts";
 import { MOCK_FEES, useDayQuote } from "./use-day-quote";
 
 export type DayOutcome =
@@ -249,6 +249,7 @@ export function WaitingDay({
         <Button
           variant="secondary"
           size={size}
+          className={`${LONG_LABEL} ${inApp ? "min-h-[54px]" : "min-h-11"}`}
           aria-disabled={skipping || busy || undefined}
           onClick={() => {
             if (!busyRef.current) onSkip();

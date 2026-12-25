@@ -15,7 +15,7 @@ import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import type { RecurringPastDay, RecurringView, RecurringWrite } from "@/lib/data/ports";
 import { getSession, sessionOwner, type Session } from "@/lib/data/session";
 import { reasonKey } from "@/lib/order/recurring-orders";
-import { DayAt, WindowText, useWeekdayList } from "./parts";
+import { DayAt, LONG_LABEL, WindowText, useWeekdayList } from "./parts";
 import { WaitingDay, type DayOutcome } from "./waiting-day";
 
 type Notice = { id: string } & (DayOutcome | { kind: "stopped" } | { kind: "failed" });
@@ -294,6 +294,7 @@ function RecurringCard({
               <Button
                 variant="secondary"
                 size={inApp ? "lg" : "sm"}
+                className={`${LONG_LABEL} ${inApp ? "min-h-[54px]" : "min-h-9"}`}
                 aria-disabled={busy || undefined}
                 onClick={() => onSkip(item.nextDay!.day)}
               >

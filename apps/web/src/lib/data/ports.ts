@@ -138,7 +138,10 @@ export type OrderCopyView = {
 
 export type OrderCopyResult = { status: "found"; copy: OrderCopyView } | { status: "notFound" };
 
-/** CMD-11: a day of a recurring order. A waiting day past its pickup start reads "missed". */
+/**
+ * CMD-11: a day of a recurring order. A waiting day past its pickup start reads "missed", or
+ * "skipped" when the order was stopped before that start.
+ */
 export type RecurringPastDay = {
   day: string;
   startAt: string;

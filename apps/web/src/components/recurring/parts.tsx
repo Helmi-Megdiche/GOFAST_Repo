@@ -14,6 +14,9 @@ import { totalLabel } from "@/lib/order/funnel";
 import { agreedPriceOf } from "@/lib/order/recurring-orders";
 import { MOCK_FEES, type DayQuote } from "./use-day-quote";
 
+/** A long label goes on two lines where the phone's font is wide, instead of leaving the screen. */
+export const LONG_LABEL = "h-auto! max-w-full py-2 whitespace-normal!";
+
 /** R102: the number each pickup is sent with is the signed-in account's verified one. */
 export function DriverCalls() {
   const t = useTranslations("recurring");
