@@ -9442,7 +9442,7 @@
     "acceptPrice": "Accept the new GOFAST price",
     "refusePrice": "Refuse the new GOFAST price",
     "priceWaitsNote": "GOFAST weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.",
-    "priceRefusedNote": "The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will call you.",
+    "priceRefusedNote": "The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will contact you.",
     "priceAcceptedNote": "The new GOFAST price is accepted: {new}.",
     "priceFinalNote": "Price of the delivery after weighing: {new}. No answer is expected.",
     "answerNotWaiting": "GOFAST no longer waits for an answer on this price.",
@@ -9865,7 +9865,7 @@
     "weighed": {
       "title": "The price after weighing",
       "text": "If a parcel weighs more than declared, GOFAST may ask for a new price. The order gives it in <code>weight_price</code>: <code>status</code> (<code>pending</code>, <code>refused</code> or <code>accepted</code>), <code>previous_total_millimes</code> and <code>total_millimes</code>.",
-      "answer": "While the question is open, the delivery waits. Answer <code>accept</code> or <code>refuse</code> with the <code>total_millimes</code> you read. After a refusal nothing more is charged, the parcel stays at GOFAST and GOFAST calls you; you can still accept while the question is open.",
+      "answer": "While the question is open, the delivery waits. Answer <code>accept</code> or <code>refuse</code> with the <code>total_millimes</code> you read. After a refusal nothing more is charged, the parcel stays at GOFAST and GOFAST contacts you; you can still accept while the question is open.",
       "refusals": "Possible refusals: 422 <code>quoteChanged</code>, the total changed, read the order again; 409 <code>notWaiting</code>, no price waits for an answer (also with a test order); 409 <code>deliveryRunning</code>, a driver is on the way with the order, accept once that delivery is over."
     }
   },

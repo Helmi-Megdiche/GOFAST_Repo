@@ -459,7 +459,7 @@ final class Sender {
 				return;
 			}
 			$text = 'refused' === $new['status']
-				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will call you.', 'gofast-delivery' )
+				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will contact you.', 'gofast-delivery' )
 				: __( 'GOFAST weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.', 'gofast-delivery' );
 		} elseif ( $was_open || $price !== $before ) {
 			$text = $new

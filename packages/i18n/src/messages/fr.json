@@ -9442,7 +9442,7 @@
     "acceptPrice": "Accepter le nouveau prix GOFAST",
     "refusePrice": "Refuser le nouveau prix GOFAST",
     "priceWaitsNote": "GOFAST a pesé le colis : le prix de la livraison passe de {old} à {new}. La livraison attend votre réponse.",
-    "priceRefusedNote": "Le nouveau prix est refusé. Rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous appellera.",
+    "priceRefusedNote": "Le nouveau prix est refusé. Rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous contactera.",
     "priceAcceptedNote": "Le nouveau prix GOFAST est accepté : {new}.",
     "priceFinalNote": "Prix de la livraison après pesée : {new}. Aucune réponse n'est attendue.",
     "answerNotWaiting": "GOFAST n'attend plus de réponse sur ce prix.",
@@ -9865,7 +9865,7 @@
     "weighed": {
       "title": "Le prix après la pesée",
       "text": "Si un colis pèse plus que déclaré, GOFAST peut demander un nouveau prix. La commande le donne dans <code>weight_price</code> : <code>status</code> (<code>pending</code>, <code>refused</code> ou <code>accepted</code>), <code>previous_total_millimes</code> et <code>total_millimes</code>.",
-      "answer": "Tant que la question est ouverte, la livraison attend. Répondez <code>accept</code> ou <code>refuse</code> avec le <code>total_millimes</code> que vous avez lu. Après un refus, rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous appelle ; vous pouvez encore accepter tant que la question est ouverte.",
+      "answer": "Tant que la question est ouverte, la livraison attend. Répondez <code>accept</code> ou <code>refuse</code> avec le <code>total_millimes</code> que vous avez lu. Après un refus, rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous contacte ; vous pouvez encore accepter tant que la question est ouverte.",
       "refusals": "Refus possibles : 422 <code>quoteChanged</code>, le total a changé, relisez la commande ; 409 <code>notWaiting</code>, aucun prix n'attend de réponse (aussi avec une commande de test) ; 409 <code>deliveryRunning</code>, un livreur est en route avec la commande, acceptez après son passage."
     }
   },

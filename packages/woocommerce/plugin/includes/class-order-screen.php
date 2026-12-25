@@ -104,7 +104,7 @@ final class Order_Screen {
 		echo '<p><strong>' . esc_html__( 'New price after weighing', 'gofast-delivery' ) . '</strong><br><bdi dir="ltr">' . esc_html( Text::money( $new['total'] ) ) . '</bdi></p>';
 		echo '<p class="description">' . esc_html(
 			'refused' === $new['status']
-				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will call you.', 'gofast-delivery' )
+				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will contact you.', 'gofast-delivery' )
 				: __( 'The delivery waits for your answer. Choose it in the order actions.', 'gofast-delivery' )
 		) . '</p>';
 		echo '<input type="hidden" name="gofast_price_seen" value="' . esc_attr( (string) $new['total'] ) . '">';
