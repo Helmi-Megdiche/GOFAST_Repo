@@ -26,65 +26,111 @@ const signed: BankColumns = {
 const HEADER = "Date;Libellé;Référence;Montant";
 
 const PARTS = 50;
-/** A plain walk over the text that cuts it at ";" and at line ends: the measure of this machine's speed. */
-function walk(text: string): number {
-  const cells: string[] = [];
-  let cell = "";
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (c === ";" || c === "\n") {
-      cells.push(cell);
-      cell = "";
-    } else cell += c;
+/**
+ * Characters read for each character of the text, at most, a little above the exact counts of 25 Dec 2026: 5.4 to cut a text, 8.5 to
+ * read its lines, 16.0 when one cell holds it all, 0.5 to find the delimiter (only the first 20 000 characters are read).
+ */
+const MOST = { cut: 7, lines: 10, oneCell: 18, delimiter: 1 };
+/** Methods that look at one character, or at a few. Any other method of a string counts its whole length, `slice` what it copies. */
+const SHORT = ["at", "charAt", "charCodeAt", "codePointAt", "endsWith", "startsWith"];
+
+/**
+ * The work a reader does on a text, counted and not timed, so that a busy machine changes nothing: each character it takes from the
+ * text or from a long piece of it, and the length of each string given to a string method or to a regular expression. It stops the
+ * reader above `budget`. Not counted: characters taken one by one from a cell already cut, and a regular expression that goes back
+ * over its own text.
+ */
+function workOf(text: string, read: (text: string) => unknown, budget: number): number {
+  let work = 0;
+  const count = (characters: number) => {
+    work += characters;
+    if (work > budget) throw new Error(`more than ${budget} characters read of ${text.length}`);
+  };
+  const strings = String.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const counted = (piece: string): string =>
+    new Proxy(Object(piece) as object, {
+      get(_, key) {
+        if (key === "length") return piece.length;
+        if (typeof key === "string") {
+          if (Number.isInteger(Number(key))) {
+            count(1);
+            return piece[Number(key)];
+          }
+          if (key !== "toString" && key !== "valueOf")
+            return (...args: unknown[]) => {
+              const result = strings[key]!.apply(piece, args);
+              // A long copy of the text is still the text.
+              return typeof result === "string" && result.length > BANK_LIMITS.quotedCell
+                ? counted(result)
+                : result;
+            };
+        }
+        // Used whole: by a regular expression, a loop, a comparison.
+        count(piece.length);
+        const whole = (piece as unknown as Record<PropertyKey, unknown>)[key];
+        return typeof whole === "function" ? whole.bind(piece) : () => piece;
+      },
+    }) as unknown as string;
+
+  // A native method that calls another one counts once.
+  let inside = false;
+  const undo: (() => void)[] = [];
+  const wrap = (
+    owner: object,
+    name: string,
+    cost: (self: unknown, args: unknown[], result: unknown) => number,
+  ) => {
+    const before = Object.getOwnPropertyDescriptor(owner, name)!;
+    const method = before.value as (...args: unknown[]) => unknown;
+    const value = function (this: unknown, ...args: unknown[]) {
+      if (inside) return method.apply(this, args);
+      inside = true;
+      let result: unknown;
+      try {
+        result = method.apply(this, args);
+      } finally {
+        inside = false;
+      }
+      count(cost(this, args, result));
+      return result;
+    };
+    Object.defineProperty(owner, name, { ...before, value });
+    undo.push(() => Object.defineProperty(owner, name, before));
+  };
+  const lengthOf = (value: unknown) => String(value).length;
+  for (const name of Object.getOwnPropertyNames(String.prototype)) {
+    if (["constructor", "length", "toString", "valueOf"].includes(name)) continue;
+    wrap(String.prototype, name, (self, _, result) =>
+      SHORT.includes(name) ? 1 : name === "slice" ? lengthOf(result) : lengthOf(self),
+    );
   }
-  return cells.push(cell);
+  for (const name of ["exec", "test"]) wrap(RegExp.prototype, name, (_, [cell]) => lengthOf(cell));
+  try {
+    read(counted(text));
+  } finally {
+    for (const back of undo) back();
+  }
+  return work;
 }
 /**
- * The most plain walks a reader may take, about four times what it takes (measured 25 Dec 2026: 3 at most to cut a text, 7 to read its
- * lines). Not a time: a slow machine slows both. Says little of `detectDelimiter`, which reads only the start, and of a text in one cell.
- */
-const WALKS = { cut: 12, read: 25 };
-/**
- * One long text must take about as long as the same amount in fifty short ones, whatever the machine; a reader that goes back over
- * the text takes up to fifty times as long. Both sides last about as long and run in turns, so a busy machine slows both; the best
- * of a few turns is kept. Against the plain walk, it also finds a reader that became many times slower at every size.
+ * The longest text takes the same work for each character as a text fifty times shorter, and never more than `most`. A reader that goes
+ * back over the text fails both, one that became several times slower at every size fails the second.
  */
 function expectLinear(
   text: (characters: number) => string,
   read: (text: string) => unknown,
-  walks = WALKS.read,
+  most: number,
 ) {
   const long = text(BANK_LIMITS.characters);
   const short = text(BANK_LIMITS.characters / PARTS);
-  const time = (work: () => void) => {
-    const start = performance.now();
-    work();
-    return performance.now() - start;
-  };
-  let whole = Infinity;
-  let parts = Infinity;
-  let walked = Infinity;
-  for (let turn = 0; turn < 5; turn++) {
-    parts = Math.min(
-      parts,
-      time(() => {
-        for (let part = 0; part < PARTS; part++) read(short);
-      }),
-    );
-    whole = Math.min(
-      whole,
-      time(() => read(long)),
-    );
-    walked = Math.min(
-      walked,
-      time(() => walk(long)),
-    );
-  }
-  // Under a millisecond the clock says little.
-  expect(whole / Math.max(parts, 1)).toBeLessThan(8);
-  expect(whole / Math.max(walked, 1)).toBeLessThan(walks);
+  const whole = workOf(long, read, 20 * most * long.length) / long.length;
+  const part = workOf(short, read, 20 * most * short.length) / short.length;
+  expect(whole).toBeLessThan(most);
+  expect(whole).toBeLessThan(part * 1.1);
 }
-const SLOW_MACHINE_MS = 60_000;
+
+/** Not a measure: vitest's own limit of 5 s could fail one of these tests on a busy machine. */
+const HANG_MS = 60_000;
 
 describe("FIN-11 detectDelimiter", () => {
   it.each([";", ",", "\t", "|"] as const)("finds %j", (d) => {
@@ -171,10 +217,10 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => shape.repeat(Math.floor(n / shape.length)),
         (text) => parseDelimited(text, ";"),
-        WALKS.cut,
+        MOST.cut,
       );
     },
-    SLOW_MACHINE_MS,
+    HANG_MS,
   );
   it(
     "stays linear on one quote never closed before 700 000 characters",
@@ -182,10 +228,10 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => `"${"a;".repeat(n / 2)}`,
         (text) => parseDelimited(text, ";"),
-        WALKS.cut,
+        MOST.cut,
       );
     },
-    SLOW_MACHINE_MS,
+    HANG_MS,
   );
 });
 
@@ -399,12 +445,12 @@ describe("FIN-11 readBankLines", () => {
       const row = '01/12/2026;"VIR ""TEST""; CLIENT";REF00001;1 200,500\n';
       const rows = (n: number) => `${HEADER}\n${row.repeat(Math.floor((n - 40) / row.length))}`;
       const read = (text: string) => readBankLines(text, signed, TODAY);
+      expectLinear(rows, read, MOST.lines);
       expect(read(rows(BANK_LIMITS.characters)).lines.length).toBeGreaterThan(10_000);
-      expectLinear(rows, read);
-      expectLinear(rows, detectDelimiter);
-      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read);
+      expectLinear(rows, detectDelimiter, MOST.delimiter);
+      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read, MOST.oneCell);
     },
-    SLOW_MACHINE_MS,
+    HANG_MS,
   );
 });
 
