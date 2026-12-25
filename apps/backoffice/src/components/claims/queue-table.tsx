@@ -11,9 +11,12 @@ import { PriorityBadge, useCategoryLabel, useNow } from "./shared";
 export function QueueTable({
   answer,
   query,
+  openedOn,
 }: {
   answer: Extract<QueueAnswer, { status: "ok" }>;
   query: QueueQuery;
+  /** The list of one customer (A11): under this heading, the day each claim was opened replaces the Client column. */
+  openedOn?: string;
 }) {
   const t = useTranslations("backoffice.claims");
   const customers = useTranslations("backoffice.customers");
@@ -31,7 +34,7 @@ export function QueueTable({
               <Th>{t("columns.priority")}</Th>
               <Th>{t("columns.ticket")}</Th>
               <Th>{t("columns.subject")}</Th>
-              <Th>{t("columns.client")}</Th>
+              <Th>{openedOn ?? t("columns.client")}</Th>
               <Th>{t("columns.agent")}</Th>
               <Th alignEnd>{t("columns.due")}</Th>
               <Th>
@@ -62,9 +65,13 @@ export function QueueTable({
                       : category(item.category)}
                   </span>
                 </Td>
-                <Td label={t("columns.client")}>
-                  {/* The queue cannot tell a closed account from one that never had a name (APP-01): the wording is true for both. */}
-                  <Name>{item.customer_name ?? customers("noName")}</Name>
+                <Td label={openedOn ?? t("columns.client")}>
+                  {openedOn ? (
+                    <DateTime value={item.created_at} style="date" />
+                  ) : (
+                    // The queue cannot tell a closed account from one that never had a name (APP-01): the wording is true for both.
+                    <Name>{item.customer_name ?? customers("noName")}</Name>
+                  )}
                 </Td>
                 <Td label={t("columns.agent")}>
                   {item.assignee ? (

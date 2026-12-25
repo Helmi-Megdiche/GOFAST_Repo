@@ -55,6 +55,8 @@ export type QueueFilters = {
   view: TicketQueueView;
   category?: string;
   priority?: Schemas["TicketPriority"];
+  /** BO-10: a company id, or a private customer's account id. */
+  customer_record_id?: string;
   limit: number;
 };
 

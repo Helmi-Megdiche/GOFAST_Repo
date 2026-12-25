@@ -504,7 +504,7 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       await asApp(
         db,
         acc(),
-        "select gestion.list_payments(null, null, null, null, null, null, null, null, 50) as r",
+        "select gestion.list_payments(null, null, null, null, null, null, null, null, 50, null) as r",
       )
     )[0]!.r.filter((x: any) => x.id === p!.id);
     expect(shown).toMatchObject({
@@ -522,7 +522,7 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       asApp(
         db,
         acc(),
-        "select gestion.list_payments(null, null, null, $1, null, null, null, null, 50) as r",
+        "select gestion.list_payments(null, null, null, $1, null, null, null, null, 50, null) as r",
         [m],
       ).then((r) => (r[0]!.r as any[]).map((x) => x.id));
     expect(await byMethod("cash")).toEqual(expect.arrayContaining([p!.id]));

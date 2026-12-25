@@ -4,7 +4,9 @@ import type { Locale } from "@fastgo/i18n";
 import { failureOf, readOne, sendStep, type Failure, type OneAnswer } from "./answers";
 import type { StepAnswerOf } from "./answers";
 import type { ApiClient } from "./api";
+import { canReadClaims } from "./claims";
 import { canReadPayouts } from "./cod";
+import { canSeeInvoices } from "./invoices";
 import { canReadContracts } from "./merchants";
 
 // BOR7 BO-10 DR12 DR13: customers, private and merchant (A10, A11).
@@ -120,15 +122,18 @@ export const suspensionStepOf = (
 
 // ---- A11: tabs ------------------------------------------------------------------------------------------------------------------
 
-export type CustomerTab = "commandes" | "conditions" | "reversements" | "adresses";
+export type CustomerTab =
+  "commandes" | "factures" | "reclamations" | "adresses" | "conditions" | "reversements";
 
 export function customerTabs(role: BackofficeRole, kind: CustomerKind): CustomerTab[] {
   const company = kind === "merchant";
   const tabs: CustomerTab[] = [];
   if (canReadCustomerOrders(role)) tabs.push("commandes");
+  if (canSeeInvoices(role)) tabs.push("factures");
+  if (canReadClaims(role)) tabs.push("reclamations");
+  tabs.push("adresses");
   if (company && canReadContracts(role)) tabs.push("conditions");
   if (company && canReadPayouts(role)) tabs.push("reversements");
-  tabs.push("adresses");
   return tabs;
 }
 
@@ -139,6 +144,28 @@ export function parseCustomerTab(
 ): CustomerTab {
   const tabs = customerTabs(role, kind);
   return tabs.find((t) => t === value) ?? tabs[0]!;
+}
+
+/** The queue views of the claims tab: "mine" and "due soon" belong to the queue screen. */
+export const CUSTOMER_CLAIM_VIEWS = ["open", "resolved", "archived"] as const;
+export type CustomerClaimView = (typeof CUSTOMER_CLAIM_VIEWS)[number];
+/** What the address of A11 holds: the tab (`onglet`) and, on the claims tab, its view (`vue`). */
+export type CustomerAddress = { tab: CustomerTab; view: CustomerClaimView };
+
+export function parseCustomerAddress(
+  params: URLSearchParams,
+  role: BackofficeRole,
+  kind: CustomerKind,
+): CustomerAddress {
+  const tab = parseCustomerTab(params.get("onglet"), role, kind);
+  const view = tab === "reclamations" ? params.get("vue") : null;
+  return { tab, view: CUSTOMER_CLAIM_VIEWS.find((v) => v === view) ?? "open" };
+}
+
+export function customerAddressToSearch({ tab, view }: CustomerAddress): string {
+  const params = new URLSearchParams({ onglet: tab });
+  if (tab === "reclamations" && view !== "open") params.set("vue", view);
+  return params.toString();
 }
 
 // ---- The forms ------------------------------------------------------------------------------------------------------------------

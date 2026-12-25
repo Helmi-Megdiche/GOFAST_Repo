@@ -6,7 +6,8 @@ get:
     staff and customers. Every staff role with a letter in DR21 reads it. A contact request (FE-06, category `contact`) is in the same queue
     for Agent, Opérations, Service client and Admin only: Direction, Logistique and Comptable never see one, nor count it. `open`, `mine` and
     `due_soon` are sorted by priority (critical first), then by the nearest answer due (none last); `resolved` and `archived` by the latest
-    closing first. Cursor pagination; the cursor belongs to one `view`. The counts ignore the filters.
+    closing first. Cursor pagination; the cursor belongs to one `view`. The counts ignore `category` and `priority`; with
+    `customer_record_id` they are the counts of that customer.
   tags: [claims]
   x-roles: [management, operations, agent, logistics, customer_service, accountant, admin]
   x-replay: none
@@ -24,6 +25,12 @@ get:
       in: query
       description: Keeps one priority.
       schema: { $ref: "../schemas/claim-staff.yaml#/TicketPriority" }
+    - name: customer_record_id
+      in: query
+      description: >-
+        The `id` of a customer record (BO-10, A11): keeps the claims on the orders of this private customer or of this company, whoever opened
+        them. A contact request belongs to no record. An unknown id answers an empty page.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

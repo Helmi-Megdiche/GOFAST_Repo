@@ -40,6 +40,13 @@ get:
       description: Staff only (`staffOnly` for a customer). Keeps one customer account's invoices.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: customer_record_id
+      in: query
+      description: >-
+        Staff only (`staffOnly` for a customer). The `id` of a customer record (BO-10, A11): keeps the invoices of this company, whichever
+        member ordered, or those of this private customer. An unknown id answers an empty page.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - name: overdue
       in: query
       description: "`true` keeps the late invoices (`overdue` of the row), `false` the others."

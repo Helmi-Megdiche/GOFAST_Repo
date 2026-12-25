@@ -402,6 +402,78 @@ describe("T26 DR26: the payment routes", () => {
   });
 });
 
+describe("BO-10: the payments of one customer record", () => {
+  it("BO-10 DR26: customer_record_id brings the payments on a company's invoices of every member, or a private customer's", async () => {
+    const companyA = (
+      await q(
+        `insert into core.companies (legal_name) values ('Societe Fictive Deux') returning id`,
+      )
+    ).rows[0].id as string;
+    const addressA = (
+      await q(
+        `insert into core.addresses (owner_company_id, line) values ($1, 'Rue Societe') returning id`,
+        [companyA],
+      )
+    ).rows[0].id as string;
+    const boss = await person("merchant", companyA);
+    const member = await person("merchant", companyA);
+    const buyer = await individual(testDb);
+    // a member buying in their own name
+    const own = { ...(await individual(testDb)), owner: member.id };
+    await q("update core.addresses set owner_account_id = $2 where id = $1", [
+      own.address,
+      own.owner,
+    ]);
+    await q("update core.recipients set owner_account_id = $2 where id = $1", [
+      own.recipient,
+      own.owner,
+    ]);
+    /** One delivered order, its invoice, and one payment on it with this reference. */
+    const paid = async (reference: string, who: typeof buyer, userA?: string) => {
+      const order = await seedOrder(testDb, { userA: userA!, companyA, addressA }, who, {
+        segment: userA ? "b2b" : "b2c",
+        total: 12000,
+      });
+      await q("update core.orders set status = 'delivered' where id = $1", [order.id]);
+      const { id } = (
+        await q("select id from gestion.invoices where source_order_id = $1", [order.id])
+      ).rows[0];
+      clock.now += 1000;
+      const res = await post("/v1/payments", entry(id, { reference }), accountant.cookie);
+      expect(res.statusCode).toBe(201);
+    };
+    await paid("REC-BOSS", buyer, boss.id);
+    await paid("REC-MEMBER", buyer, member.id);
+    await paid("REC-PRIVATE", buyer);
+    await paid("REC-OWN", own);
+
+    const list = async (query: string) =>
+      (await get(`/v1/payments?${query}`, accountant.cookie)).json();
+    const refs = async (id: string) =>
+      ((await list(`customer_record_id=${id}`)).items as Json[]).map((p) => p.reference);
+    expect(await refs(companyA)).toEqual(["REC-MEMBER", "REC-BOSS"]);
+    expect(await refs(buyer.owner)).toEqual(["REC-PRIVATE"]);
+    expect(await refs(member.id)).toEqual(["REC-OWN"]);
+    expect(await refs(boss.id)).toEqual([]);
+    expect(await refs(randomUUID())).toEqual([]);
+    const page1 = await list(`customer_record_id=${companyA}&limit=1`);
+    const page2 = await list(`customer_record_id=${companyA}&limit=1&cursor=${page1.next_cursor}`);
+    expect([...page1.items, ...page2.items].map((p: Json) => p.reference)).toEqual([
+      "REC-MEMBER",
+      "REC-BOSS",
+    ]);
+    expect(page2.next_cursor).toBeNull();
+
+    const url = `/v1/payments?customer_record_id=${companyA}`;
+    for (const role of OTHERS)
+      expect([role, (await get(url, (await person(role)).cookie)).statusCode]).toEqual([role, 403]);
+    expect((await get(url)).statusCode).toBe(401);
+    expect((await get("/v1/payments?customer_record_id=nope", accountant.cookie)).statusCode).toBe(
+      400,
+    );
+  });
+});
+
 describe("R202 R608 T26 DR26: a payment is recorded once, whatever happens to its idempotency key", () => {
   const DAY = 24 * 3_600_000;
   const payments = async (invoice: string) =>

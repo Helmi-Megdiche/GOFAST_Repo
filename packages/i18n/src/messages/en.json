@@ -4635,7 +4635,10 @@
         "conditions": "Terms",
         "reversements": "Payouts",
         "adresses": "Addresses",
-        "adressesUsers": "Addresses and users"
+        "adressesUsers": "Addresses and users",
+        "factures": "Invoices and payments",
+        "reclamations": "Claims",
+        "reclamationsCounted": "Claims (<n>{count}</n>)"
       },
       "orders": {
         "caption": "The customer's orders",
@@ -4685,6 +4688,18 @@
         "sending": "Sending…",
         "done": "Account closed.",
         "alreadyClosed": "This account is already closed. The record has been reloaded."
+      },
+      "invoices": {
+        "empty": "No invoice."
+      },
+      "payments": {
+        "caption": "The customer's payments",
+        "invoice": "Invoice",
+        "empty": "No payment.",
+        "all": "All payments"
+      },
+      "claims": {
+        "openedOn": "Opened on"
       }
     },
     "payouts": {
