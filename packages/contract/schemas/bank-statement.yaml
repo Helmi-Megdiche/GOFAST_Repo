@@ -1,0 +1,307 @@
+# FIN-11 (YB2): a bank statement exported as delimited text, its lines, and their match to payments already entered. A match never
+# creates or changes a payment, an invoice or an accounting entry. All limits and windows are PROVISIONAL (`BANK_LIMITS` of
+# @fastgo/domain). Names are unique across all schema files.
+BankColumnIndex:
+  type: integer
+  minimum: 0
+  maximum: 59
+  description: A column of the file, 0-based.
+BankAmountColumns:
+  description: >-
+    Where the amount is. `signed`: one column, negative is money out. `split`: a debit and a credit column; exactly one of the two is
+    filled with something other than zero, and the sign written inside is ignored. `direction`: an amount column (`column`) and a column
+    (`direction`) saying C, CR, CREDIT, CRÉDIT or + (money in), D, DR, DB, DEBIT, DÉBIT or - (money out), in any case.
+  oneOf:
+    - type: object
+      required: [kind, column]
+      additionalProperties: false
+      properties:
+        kind: { type: string, const: signed }
+        column: { $ref: "#/BankColumnIndex" }
+    - type: object
+      required: [kind, debit, credit]
+      additionalProperties: false
+      properties:
+        kind: { type: string, const: split }
+        debit: { $ref: "#/BankColumnIndex" }
+        credit: { $ref: "#/BankColumnIndex" }
+    - type: object
+      required: [kind, column, direction]
+      additionalProperties: false
+      properties:
+        kind: { type: string, const: direction }
+        column: { $ref: "#/BankColumnIndex" }
+        direction: { $ref: "#/BankColumnIndex" }
+BankColumns:
+  type: object
+  description: How to read the file, chosen by the accountant. `BankColumns` of @fastgo/domain.
+  required: [delimiter, first_row, date, date_format, decimal, label, reference, amount]
+  additionalProperties: false
+  properties:
+    delimiter:
+      type: string
+      enum: [";", ",", "\t", "|"]
+    first_row:
+      type: integer
+      minimum: 1
+      maximum: 700000
+      description: >-
+        The 1-based row of the first data line. A line break inside quotes adds no row; an empty line is a row.
+    date: { $ref: "#/BankColumnIndex" }
+    date_format:
+      type: string
+      enum: [dmy, mdy, ymd]
+    decimal:
+      type: string
+      enum: [",", "."]
+      description: The decimal mark of the amounts. The other of the two may separate groups of three.
+    label: { $ref: "#/BankColumnIndex" }
+    reference:
+      oneOf: [{ $ref: "#/BankColumnIndex" }, { type: "null" }]
+      description: Null when the file has no reference column.
+    amount: { $ref: "#/BankAmountColumns" }
+BankStatementImportRequest:
+  type: object
+  required: [account, file_name, content, columns]
+  additionalProperties: false
+  properties:
+    account:
+      type: string
+      minLength: 1
+      maxLength: 60
+      pattern: "\\S"
+      description: >-
+        The accountant's own name for the bank account. Names compare case-insensitively with spaces collapsed.
+    file_name:
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: "\\S"
+    content:
+      type: string
+      maxLength: 700000
+      description: >-
+        The text of the file, decoded by the client. The same text (sha256) is taken once, whatever the account and the columns.
+    columns: { $ref: "#/BankColumns" }
+BankSkippedRow:
+  type: object
+  required: [row, reason]
+  additionalProperties: false
+  properties:
+    row:
+      type: integer
+      minimum: 1
+    reason:
+      type: string
+      enum: [date, amount, future, label]
+      description: >-
+        `date`: not a day of this format. `future`: after today in Africa/Tunis. `amount`: unreadable, blank, zero, or its direction
+        cannot be told. `label`: blank.
+BankStatementFields:
+  type: object
+  required:
+    [
+      id,
+      account,
+      file_name,
+      columns,
+      imported_at,
+      imported_by_name,
+      first_day,
+      last_day,
+      line_count,
+      known_count,
+      look_alike_count,
+      skipped,
+      removable,
+    ]
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    account: { type: string }
+    file_name: { type: string }
+    columns: { $ref: "#/BankColumns" }
+    imported_at: { $ref: "common.yaml#/UtcTimestamp" }
+    imported_by_name:
+      type: [string, "null"]
+      description: Null when the account of who imported was closed (R105).
+    first_day:
+      type: string
+      format: date
+      description: The first bank day read in the file, lines already known included.
+    last_day:
+      type: string
+      format: date
+      description: The last bank day read in the file, lines already known included.
+    line_count:
+      type: integer
+      minimum: 0
+      description: The lines this import added.
+    known_count:
+      type: integer
+      minimum: 0
+      description: The lines of the file an earlier statement of this account already had; they were not added again.
+    look_alike_count:
+      type: integer
+      minimum: 0
+      description: >-
+        The added lines with the account, day and amount of a line of another statement but another text: other columns were probably
+        chosen. The screen warns.
+    skipped:
+      type: array
+      items: { $ref: "#/BankSkippedRow" }
+    removable:
+      type: boolean
+      description: >-
+        True on the last imported statement of its account while no line of it was matched or set aside by a person.
+BankStatement:
+  allOf: [{ $ref: "#/BankStatementFields" }]
+  unevaluatedProperties: false
+BankStatementImported:
+  allOf:
+    - { $ref: "#/BankStatementFields" }
+    - type: object
+      required: [matched_count]
+      properties:
+        matched_count:
+          type: integer
+          minimum: 0
+          description: The added lines matched by themselves.
+  unevaluatedProperties: false
+BankStatementList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/BankStatement" }
+    next_cursor: { type: [string, "null"] }
+BankLineState:
+  type: string
+  enum: [toMatch, matched, setAside, outgoing]
+  description: >-
+    `outgoing` (a negative amount) is listed and never matched; else `matched`, `setAside`, else `toMatch`.
+BankPayment:
+  type: object
+  description: A payment the accountant entered, by transfer or cheque, not canceled.
+  required:
+    [id, invoice_id, invoice_number, customer_name, amount_millimes, method, reference, paid_on]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number:
+      type: string
+      pattern: "^FAC-[0-9]{4}-[0-9]{7}$"
+    customer_name:
+      type: string
+      description: The buyer as written on the invoice.
+    amount_millimes: { $ref: "common.yaml#/Money" }
+    method: { type: string, enum: [transfer, check] }
+    reference: { type: string }
+    paid_on: { type: string, format: date }
+BankLine:
+  type: object
+  required:
+    [
+      id,
+      statement_id,
+      account,
+      day,
+      label,
+      reference,
+      amount_millimes,
+      state,
+      automatic,
+      matched_at,
+      set_aside_reason,
+      payments,
+      suggested_payment,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    statement_id: { $ref: "common.yaml#/ResourceId" }
+    account: { type: string }
+    day: { type: string, format: date }
+    label:
+      type: string
+      maxLength: 300
+    reference:
+      type: [string, "null"]
+      maxLength: 100
+    amount_millimes:
+      type: integer
+      description: Signed millimes, never 0. Negative is money out.
+    state: { $ref: "#/BankLineState" }
+    automatic:
+      type: boolean
+      description: True on a line matched by the import itself; false otherwise.
+    matched_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    set_aside_reason: { type: [string, "null"] }
+    payments:
+      type: array
+      items: { $ref: "#/BankPayment" }
+      description: The payments of a matched line, whose sum is the line amount; empty otherwise.
+    suggested_payment:
+      oneOf: [{ $ref: "#/BankPayment" }, { type: "null" }]
+      description: >-
+        On a `toMatch` line, the only matchable payment of the same amount with `paid_on` from 45 days before to 7 days after the bank
+        day; null when there is none or several, and on the other states. A person confirms it with `matchBankLine`.
+BankLineCounts:
+  type: object
+  required: [to_match, matched, set_aside, outgoing]
+  additionalProperties: false
+  properties:
+    to_match: { type: integer, minimum: 0 }
+    matched: { type: integer, minimum: 0 }
+    set_aside: { type: integer, minimum: 0 }
+    outgoing: { type: integer, minimum: 0 }
+BankLineList:
+  type: object
+  required: [items, next_cursor, counts]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/BankLine" }
+    next_cursor: { type: [string, "null"] }
+    counts:
+      $ref: "#/BankLineCounts"
+      description: Over all the lines of the same filters without `state`, not only the page.
+BankCandidateList:
+  type: object
+  required: [items, truncated]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 100
+      items: { $ref: "#/BankPayment" }
+    truncated:
+      type: boolean
+      description: True when more than 100 payments fit.
+BankMatchRequest:
+  type: object
+  required: [payment_ids]
+  additionalProperties: false
+  properties:
+    payment_ids:
+      type: array
+      minItems: 1
+      maxItems: 50
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
+      description: Their amounts add up exactly to the line amount (one transfer can pay several invoices).
+BankSetAsideRequest:
+  type: object
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: "\\S"
+      description: Why the line has no payment (bank interest, cash deposited, a mistake).

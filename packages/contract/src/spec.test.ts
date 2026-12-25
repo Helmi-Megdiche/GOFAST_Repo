@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
 import { pbkdf2Sync } from "node:crypto";
-import { CLAIM_CATEGORIES, FAILURE_REASONS } from "@fastgo/domain";
+import { BANK_LIMITS, CLAIM_CATEGORIES, FAILURE_REASONS } from "@fastgo/domain";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
 /**
@@ -340,6 +340,19 @@ describe("operations", () => {
   });
 });
 
+describe("FIN-11 the bank statement limits are those of the domain", () => {
+  it("text, account, file name, columns, label and reference", () => {
+    const max = (schema: string, name: string) =>
+      (schemas[schema]?.properties as Record<string, Json>)[name]?.maxLength;
+    expect(max("BankStatementImportRequest", "content")).toBe(BANK_LIMITS.characters);
+    expect(max("BankStatementImportRequest", "account")).toBe(BANK_LIMITS.account);
+    expect(max("BankStatementImportRequest", "file_name")).toBe(BANK_LIMITS.fileName);
+    expect(max("BankLine", "label")).toBe(BANK_LIMITS.label);
+    expect(max("BankLine", "reference")).toBe(BANK_LIMITS.reference);
+    expect(schemas.BankColumnIndex?.maximum).toBe(BANK_LIMITS.columns - 1);
+  });
+});
+
 describe("GH-193: every keyed write declares both of its 409 bodies", () => {
   const resolve = (node: Json): Json =>
     typeof node.$ref === "string"
@@ -564,6 +577,36 @@ describe("GH-49 driver routes", () => {
     ],
     ["uploadPaymentProof", "POST", "/v1/payments/{id}/proof", ["accountant"], "key", "addition"],
     ["getPaymentProof", "GET", "/v1/payments/{id}/proof", ["accountant"], "none", "addition"],
+    // FIN-11 (YB2, DR26): the bank statements and their lines.
+    ["listBankStatements", "GET", "/v1/bank-statements", ["accountant"], "none", "addition"],
+    ["importBankStatement", "POST", "/v1/bank-statements", ["accountant"], "key", "addition"],
+    [
+      "removeBankStatement",
+      "DELETE",
+      "/v1/bank-statements/{id}",
+      ["accountant"],
+      "state",
+      "addition",
+    ],
+    ["listBankLines", "GET", "/v1/bank-lines", ["accountant"], "none", "addition"],
+    [
+      "listBankLineCandidates",
+      "GET",
+      "/v1/bank-lines/{id}/candidates",
+      ["accountant"],
+      "none",
+      "addition",
+    ],
+    ["matchBankLine", "POST", "/v1/bank-lines/{id}/match", ["accountant"], "key", "addition"],
+    [
+      "setAsideBankLine",
+      "POST",
+      "/v1/bank-lines/{id}/set-aside",
+      ["accountant"],
+      "key",
+      "addition",
+    ],
+    ["reopenBankLine", "POST", "/v1/bank-lines/{id}/reopen", ["accountant"], "key", "addition"],
     // GH-413: the attachments of a claim (DR21, EX10).
     [
       "createTicketAttachment",
@@ -1719,6 +1762,8 @@ describe("conventions", () => {
       "components.schemas.PriceSimulation.difference_millimes",
       "components.schemas.PriceSimulationService.difference_millimes",
       "components.schemas.PriceSimulationOrder.difference_millimes",
+      // FIN-11 (YB2): a bank line is signed, money out below 0.
+      "components.schemas.BankLine.amount_millimes",
     ];
     const signedSeen: string[] = [];
     const isMoney = (schema: Json): boolean =>
@@ -1742,7 +1787,9 @@ describe("conventions", () => {
           schema.$ref === ref("IndicatorSignedMoney") ||
           (Array.isArray(schema.oneOf) &&
             (schema.oneOf as Json[]).some((s) => s.$ref === ref("IndicatorSignedMoney"))) ||
-          (`${where}.${key}` === "components.schemas.WeeklyCashGap.gap_millimes" &&
+          (["WeeklyCashGap.gap_millimes", "BankLine.amount_millimes"].some(
+            (name) => `${where}.${key}` === `components.schemas.${name}`,
+          ) &&
             schema.type === "integer")
         ) {
           signedSeen.push(`${where}.${key}`);
