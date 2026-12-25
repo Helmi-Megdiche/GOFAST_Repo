@@ -374,7 +374,7 @@ describe("FIN-11 the sign of the amounts", () => {
   it("keeps the pair when one side alone looks like slip numbers and nothing else names the amounts", () => {
     const text = "Date;Libellé;Retraits;Versements reçus\n01/12/2026;A;25;\n02/12/2026;B;;40";
     expect(millimes(text)).toEqual([-25_000, 40_000]);
-    expect(guessStatement(text).uncertain).toBe(true);
+    expect(guessStatement(text).uncertain).toBe(false);
   });
   it("doubts two columns that look like slip numbers when nothing else names the amounts", () => {
     for (const names of [
@@ -403,6 +403,39 @@ describe("FIN-11 the sign of the amounts", () => {
     const slips =
       "Du date;Compte;Total débit;Total crédit\n01/12/2026;123;25,000;40,000\nDate;Libellé;Bordereau de retrait;Bordereau de versement;Montant\n01/12/2026;A;445566;;-25,000\n02/12/2026;B;;445567;40,000";
     expect([guessStatement(slips).uncertain, ...millimes(slips)]).toEqual([true, -25_000, 40_000]);
+  });
+  it("reads a pair as before when one side alone looks like slip numbers, also when that side is empty at first", () => {
+    for (const names of [
+      "Montant retrait;Versement par bordereau",
+      "Retrait;Versement par bordereau;Montant total",
+      "Retrait par chèque;Versement par bordereau;Montant total",
+    ]) {
+      const total = names.includes("total");
+      const row = (out: string, into: string) =>
+        `01/12/2026;A;${out};${into}${total ? `;${out || into}` : ""}`;
+      const text = [
+        `Date;Libellé;${names}`,
+        ...Array<string>(22).fill(row("25,000", "")),
+        row("", "40,000"),
+      ].join("\n");
+      const { columns, uncertain } = guessStatement(text);
+      expect([names, uncertain, columns.amount]).toEqual([
+        names,
+        false,
+        { kind: "split", debit: 2, credit: 3 },
+      ]);
+      expect(millimes(text).at(-1)).toBe(40_000);
+      expect(presetColumns(text, columns)).toMatchObject({ columns, uncertain: false });
+    }
+  });
+  it("reads as a pair two columns named for papers that repeat the amounts in whole numbers", () => {
+    const text =
+      "Date;Libellé;Retrait par chèque;Versement par bordereau;Montant total\n01/12/2026;A;1200;;1 200,000\n02/12/2026;B;;300;300,000";
+    expect([guessStatement(text).uncertain, ...millimes(text)]).toEqual([
+      false,
+      -1_200_000,
+      300_000,
+    ]);
   });
   it("does not doubt a sound pair beside an empty column named for a paper", () => {
     const text =

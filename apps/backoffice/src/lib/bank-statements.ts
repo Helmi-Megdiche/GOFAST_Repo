@@ -93,7 +93,7 @@ function says(role: Role, name: string): boolean {
   return !both || role === "amount" || role === "direction";
 }
 
-/** The columns named for a side and for a paper that hold numbers with no decimal mark or space: slip numbers, not amounts. */
+/** The columns named for a side and for a paper that hold only numbers with no decimal mark or space: slip numbers, maybe. */
 function slipsOf(cells: string[], data: string[][]): Set<number> {
   const slips = cells.map((cell, column) => {
     const name = fold(cell);
@@ -186,8 +186,8 @@ const several = (names: string[], ...roles: Role[]) =>
   roles.some((role) => names.filter((name) => says(role, name)).length > 1);
 
 /**
- * The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. `slips`: the amounts were chosen
- * without some of its columns, or are the columns that look like slip numbers when nothing else names the amounts.
+ * The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. `slips`: two of its columns
+ * look like the slip numbers of each side.
  */
 function findHeader(rows: string[][]): {
   header: number;
@@ -205,14 +205,25 @@ function findHeader(rows: string[][]): {
     }
   }
   if (header < 0) return { header, roles, slips: false };
-  // Only now: a row above the table must not become the header because this one names slips.
-  const papers = slipsOf(rows[header]!, rows.slice(header + 1, header + 21));
-  const doubted = MONEY.some((role) => roles[role] !== undefined && papers.has(roles[role]));
-  if (!doubted) return { header, roles, slips: false };
-  const without = headerRoles(rows[header]!, papers);
-  const named =
-    without.amount !== undefined || (without.debit !== undefined && without.credit !== undefined);
-  return { header, roles: named ? without : roles, slips: true };
+  // Only a pair whose two sides both look like slip numbers is doubted. It leaves its place to a column of amounts of its own; without
+  // one it stays.
+  const data = rows.slice(header + 1, header + 21);
+  const papers = slipsOf(rows[header]!, data);
+  const { debit, credit, amount } = roles;
+  if (debit === undefined || credit === undefined || !papers.has(debit) || !papers.has(credit))
+    return { header, roles, slips: false };
+  // The same numbers as in the column of amounts are amounts.
+  const sizeOf = (cell = "") => Math.abs(Number(cell.replace(/\s/g, "").replace(",", ".")));
+  const sides = data
+    .map((r) => ({ side: r[debit]?.trim() || r[credit]?.trim(), amount: r[amount ?? -1] }))
+    .filter((r) => r.side);
+  if (sides.length > 0 && sides.every((r) => sizeOf(r.side) === sizeOf(r.amount)))
+    return { header, roles, slips: false };
+  return {
+    header,
+    roles: amount === undefined ? roles : headerRoles(rows[header]!, papers),
+    slips: true,
+  };
 }
 
 const NUMBER = /^[^\p{L}]*\d[^\p{L}]*$/u;
