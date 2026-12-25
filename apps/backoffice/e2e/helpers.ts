@@ -366,11 +366,26 @@ export async function stallBody(page: Page, path: string) {
   }, path);
 }
 
-/** lang and dir from the locale, no horizontal scroll, and no axe violation (WCAG 2.0 to 2.2, A and AA). */
+/** The closed lists whose chosen line is wider than their box: a browser cuts it without a sign (QB3, the weeks at 360 px). */
+const cutLists = (page: Page) =>
+  page.evaluate(() => {
+    const pen = document.createElement("canvas").getContext("2d")!;
+    return [...document.querySelectorAll("select")].flatMap((list) => {
+      const style = getComputedStyle(list);
+      const room =
+        list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const text = list.selectedOptions[0]?.text ?? "";
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      return room > 0 && pen.measureText(text).width > room + 1 ? [text] : [];
+    });
+  });
+
+/** lang and dir from the locale, no horizontal scroll, no list cut, and no axe violation (WCAG 2.0 to 2.2, A and AA). */
 export async function checkPage(page: Page, locale: (typeof LOCALES)[number]) {
   const html = page.locator("html");
   await expect(html).toHaveAttribute("lang", locale.code);
   await expect(html).toHaveAttribute("dir", locale.dir);
   expect(await overflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+  expect(await cutLists(page), "lists whose chosen line is cut").toEqual([]);
   expect(await axe(page), "axe violations").toEqual([]);
 }

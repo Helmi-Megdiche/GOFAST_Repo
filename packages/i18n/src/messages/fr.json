@@ -2217,6 +2217,11 @@
     }
   },
   "backoffice": {
+    "notFound": {
+      "title": "Page introuvable",
+      "body": "Cette page n'existe pas ou a été déplacée.",
+      "home": "Retour à l'accueil"
+    },
     "meta": {
       "title": "Espace équipes GOFAST"
     },
@@ -3020,10 +3025,10 @@
         "approve": "Approuver"
       },
       "result": {
-        "offered": "Offre envoyée à {name}. Elle reste en attente de sa réponse.",
+        "offered": "Offre envoyée à {name}, en attente de sa réponse.",
         "assigned": "Commande affectée à {name} par téléphone.",
         "assignedDelivery": "Livraison confiée à {name} par téléphone.",
-        "approvedOffered": "Mission approuvée au-dessus du plafond et proposée à {name}.",
+        "approvedOffered": "Mission approuvée au-dessus du plafond et proposée à {name}",
         "approvedAssigned": "Mission approuvée au-dessus du plafond et affectée à {name} par téléphone.",
         "approvedAssignedDelivery": "Mission approuvée au-dessus du plafond et livraison confiée à {name} par téléphone."
       },
@@ -6627,7 +6632,7 @@
         "claim": "Voir la réclamation <code></code>",
         "offer": "Offre de livraison envoyée à <name></name>, sans réponse.",
         "offerNoName": "Offre de livraison envoyée, sans réponse.",
-        "assigned": "Livraison en cours avec <name></name>.",
+        "assigned": "Livraison en cours avec <name></name>",
         "receive": "Reçu au dépôt",
         "retry": "Nouvel essai",
         "return": "Retour à l'expéditeur",
@@ -6844,10 +6849,10 @@
       "week": "Semaine",
       "chooseWeek": "Choisir une semaine",
       "options": {
-        "plain": "Du {from} au {to}",
-        "running": "Du {from} au {to} (en cours)",
-        "toCheck": "Du {from} au {to} (à contrôler)",
-        "checked": "Du {from} au {to} (contrôlée)"
+        "plain": "{week}",
+        "running": "{week} (en cours)",
+        "toCheck": "{week} (à contrôler)",
+        "checked": "{week} (contrôlée)"
       },
       "errors": {
         "invalid": "Choisissez une semaine dans la liste.",
@@ -7260,9 +7265,9 @@
         "created": "Tournée créée.",
         "saved": "Tournée enregistrée.",
         "removed": "Tournée supprimée.",
-        "given": "Tournée donnée à {name}.",
-        "givenStillWaiting": "Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau.",
-        "givenUnread": "Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore."
+        "given": "Tournée donnée à {name}",
+        "givenStillWaiting": "Tournée confiée à {name}, mais {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau.",
+        "givenUnread": "Tournée confiée à {name}, mais ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore."
       },
       "stopRefusal": "Arrêt {position}, <code></code> : <reason></reason>",
       "approveAlone": "Le responsable logistique peut approuver cette commande seule dans Dispatch.",
@@ -8344,7 +8349,7 @@
       "offline": "Hors ligne",
       "parcel": "Colis : <ltr>{barcode}</ltr>",
       "ask": "Demandez le code à 4 chiffres reçu par le destinataire.",
-      "askNamed": "Demandez le code à 4 chiffres reçu par {name}.",
+      "askNamed": "Demandez à {name} le code à 4 chiffres reçu.",
       "inputLabel": "Code de remise à 4 chiffres",
       "keypad": "Clavier numérique",
       "erase": "Effacer un chiffre",

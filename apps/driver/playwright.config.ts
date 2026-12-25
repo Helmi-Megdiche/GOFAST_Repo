@@ -33,7 +33,12 @@ export default defineConfig({
   },
   projects: [
     { name: "phone-360", use: { browserName: "chromium", ...phone(360) } },
-    { name: "phone-412", use: { browserName: "chromium", ...phone(412) } },
+    // English runs at 360 px only: the narrow width is where a text is cut first (T32, QB3).
+    {
+      name: "phone-412",
+      grepInvert: /\(en\)| in en\b/,
+      use: { browserName: "chromium", ...phone(412) },
+    },
   ],
   webServer: {
     command: `pnpm exec vite build --outDir dist-e2e && pnpm exec vite preview --outDir dist-e2e --host 127.0.0.1 --strictPort --port ${PORT}`,

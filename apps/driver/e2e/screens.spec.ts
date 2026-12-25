@@ -61,7 +61,11 @@ for (const locale of LOCALES) {
     });
 
     test("T35 AL21 appearance: follows the phone, then keeps the choice", async ({ page }) => {
-      const names = { fr: ["Automatique", "Sombre"], ar: ["تلقائي", "داكن"] }[locale.code];
+      const names = {
+        fr: ["Automatique", "Sombre"],
+        ar: ["تلقائي", "داكن"],
+        en: ["Automatic", "Dark"],
+      }[locale.code];
       const html = page.locator("html");
       await page.emulateMedia({ colorScheme: "dark" });
       await page.goto(`/${locale.code}/apparence`);
@@ -113,21 +117,18 @@ for (const locale of LOCALES) {
   });
 }
 
-test("LIV-02 AL03 on duty: axe, lang, dir, no horizontal scroll", async ({ page }) => {
-  await signIn(page, "fr");
-  await noChat(page);
-  await page.getByRole("button", { name: text("fr").home.goOn }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(text("fr").missions.header);
-  await checkScreen(page, LOCALES[0], "al03-on-duty");
-});
-
-test("LIV-02 AL03 on duty in ar: axe, lang, dir, no horizontal scroll", async ({ page }) => {
-  await signIn(page, "ar");
-  await noChat(page);
-  await page.getByRole("button", { name: text("ar").home.goOn }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(text("ar").missions.header);
-  await checkScreen(page, LOCALES[1], "al03-on-duty");
-});
+for (const locale of LOCALES) {
+  test(`LIV-02 AL03 on duty in ${locale.code}: axe, lang, dir, no horizontal scroll`, async ({
+    page,
+  }) => {
+    const t = text(locale.code);
+    await signIn(page, locale.code);
+    await noChat(page);
+    await page.getByRole("button", { name: t.home.goOn }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
+    await checkScreen(page, locale, "al03-on-duty");
+  });
+}
 
 test("LIV-11 four tabs, and no Gains tab before the earnings (XA12)", async ({ page }) => {
   await signIn(page, "fr");

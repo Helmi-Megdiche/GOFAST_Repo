@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { alertOf, customer, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, alertOf, checkPage, customer, fakeApi, me } from "./helpers";
 
 // GH-25 25b, T29 DR01-DR35: the shell, the guard and the navigation of each role, against a faked /v1.
 
@@ -209,11 +209,23 @@ test("a service that does not answer shows a message with a retry, and the retry
   expect(api.unexpected).toEqual([]);
 });
 
-test("an unknown slug is a 404", async ({ page }) => {
-  await fakeApi(page, { me: me("admin") });
-  const response = await page.goto("/fr/nope");
-  expect(response?.status()).toBe(404);
-});
+for (const [locale, title] of [
+  [LOCALES[0], "Page introuvable"],
+  [LOCALES[1], "الصفحة غير موجودة"],
+  [LOCALES[2], "Page not found"],
+] as const) {
+  test(`R901 an unknown slug is a 404 in ${locale.code}, in its language, at 360px: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEWPORTS[1]);
+    await fakeApi(page, { me: me("admin") });
+    const response = await page.goto(`/${locale.code}/nope`);
+    expect(response?.status()).toBe(404);
+    await expect(page.locator("main h1")).toHaveText(title);
+    await expect(page.locator("main").getByRole("link")).toHaveAttribute("href", `/${locale.code}`);
+    await checkPage(page, locale);
+  });
+}
 
 test("below the desktop width the sidebar is a drawer: closed at first, opened by the menu button, closed by Escape and by following a link", async ({
   page,

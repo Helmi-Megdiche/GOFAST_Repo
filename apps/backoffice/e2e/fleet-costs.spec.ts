@@ -772,7 +772,7 @@ async function shot(page: Page, name: string, fullPage = true) {
     await page.screenshot({ path: `${folder}/${name}.png`, fullPage });
 }
 
-for (const locale of ["fr", "ar"])
+for (const locale of ["fr", "ar", "en"])
   test(`GES-07 A27 on a phone the selected tab is brought into view, ${locale}`, async ({
     page,
   }) => {

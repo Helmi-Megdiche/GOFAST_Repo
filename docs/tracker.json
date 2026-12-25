@@ -41,7 +41,7 @@
   "FE-07": {
    "state": "done",
    "name": "French, Arabic (RTL) and English",
-   "note": "Arabic native review still to do"
+   "note": "Every back-office and driver screen is tested in English too (QB3, #585); reading by native speakers of Arabic and English still to do"
   },
   "FE-13": {
    "state": "partial",

@@ -139,33 +139,35 @@ for (const locale of LOCALES) {
   });
 }
 
-test("BO-15 A07 the missions of a round are shown in its order, with their place", async ({
-  page,
-}) => {
-  const t = text("fr");
-  await signIn(page, "fr");
-  // The last fixture offered becomes stop 1 of a round, the first one stop 3; the middle one stays outside.
-  const rows = Object.fromEntries(
-    FIXTURE_MISSIONS.filter((m) => m.driverId === "drv-sami").map((m) => [m.id, m]),
-  );
-  const round = (position: number) => ({ roundId: "r1", name: "Lac", position, stopCount: 8 });
-  await putMissions(page, {
-    ...rows,
-    "mis-3": { ...rows["mis-3"], round: round(1) },
-    "mis-1": { ...rows["mis-1"], round: round(3) },
+for (const locale of LOCALES) {
+  test(`BO-15 A07 the missions of a round are shown in its order, with their place (${locale.code})`, async ({
+    page,
+  }) => {
+    const t = text(locale.code);
+    await signIn(page, locale.code);
+    // The last fixture offered becomes stop 1 of a round, the first one stop 3; the middle one stays outside.
+    const rows = Object.fromEntries(
+      FIXTURE_MISSIONS.filter((m) => m.driverId === "drv-sami").map((m) => [m.id, m]),
+    );
+    const round = (position: number) => ({ roundId: "r1", name: "Lac", position, stopCount: 8 });
+    await putMissions(page, {
+      ...rows,
+      "mis-3": { ...rows["mis-3"], round: round(1) },
+      "mis-1": { ...rows["mis-1"], round: round(3) },
+    });
+    await goOnDuty(page, locale.code);
+    const current = page.getByRole("article");
+    await expect(current).toContainText("Karim S.");
+    await expect(current).toContainText(
+      fill(t.missions.roundStop, { position: "1", total: "8", name: "Lac" }),
+    );
+    const next = page.getByRole("region").getByRole("listitem");
+    await expect(next.nth(0)).toContainText(
+      fill(t.missions.roundStop, { position: "3", total: "8", name: "Lac" }),
+    );
+    await expect(next.nth(1)).toContainText("Amel B.");
+    // Tall enough for the whole list: axe counts a link scrolled under the tab bar as a target too small.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 });
+    await checkScreen(page, locale, "al04-round");
   });
-  await goOnDuty(page, "fr");
-  const current = page.getByRole("article");
-  await expect(current).toContainText("Karim S.");
-  await expect(current).toContainText(
-    fill(t.missions.roundStop, { position: "1", total: "8", name: "Lac" }),
-  );
-  const next = page.getByRole("region").getByRole("listitem");
-  await expect(next.nth(0)).toContainText(
-    fill(t.missions.roundStop, { position: "3", total: "8", name: "Lac" }),
-  );
-  await expect(next.nth(1)).toContainText("Amel B.");
-  // Tall enough for the whole list: axe counts a link scrolled under the tab bar as a target too small.
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 });
-  await checkScreen(page, LOCALES[0]!, "al04-round");
-});
+}

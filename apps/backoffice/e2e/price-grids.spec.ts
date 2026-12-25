@@ -354,17 +354,22 @@ for (const spec of PAGES) {
   }
 }
 
-test("DR17 CC4 the approval dialog at 360 px in ar: no horizontal scroll, axe", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  const f = fakes({ grids: [grid(), draft()] });
-  await signIn(page, f, "management");
-  await page.goto(`/ar/contrats?grille=${created(f.api).id}`);
-  await page.getByRole("button", { name: "الموافقة على الجدول" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await checkPage(page, LOCALES[1]);
-});
+for (const [locale, approve] of [
+  [LOCALES[1], "الموافقة على الجدول"],
+  [LOCALES[2], "Approve the grid"],
+] as const) {
+  test(`DR17 CC4 the approval dialog at 360 px in ${locale.code}: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const f = fakes({ grids: [grid(), draft()] });
+    await signIn(page, f, "management");
+    await page.goto(`/${locale.code}/contrats?grille=${created(f.api).id}`);
+    await page.getByRole("button", { name: approve }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await checkPage(page, locale);
+  });
+}
 
 test("GES-01: a new grid can bring an offer that the grid in force does not have", async ({
   page,
