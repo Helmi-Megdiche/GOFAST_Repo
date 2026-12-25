@@ -8,6 +8,8 @@ import {
   type PartnerOrderList,
   type PartnerOrderOut,
   PartnerOrdersService,
+  type WeightPriceAnswerIn,
+  type WeightPriceOut,
 } from "./partner-orders.service.ts";
 
 /** XA3 (PRO-07, EX13). The guard has read the actor from the API key and checked the body, the ids and the query. */
@@ -30,14 +32,15 @@ export class PartnerOrdersController {
   @HttpCode(200)
   @Operation("listPartnerOrders")
   listPartnerOrders(
-    @Query() query: { cursor?: string; limit?: string },
+    @Query() query: { cursor?: string; limit?: string; reference?: string },
     @Req() req: FastifyRequest,
   ): Promise<PartnerOrderList> {
     const limit = Math.min(
       Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
       PROVISIONAL.maxPageSize,
     );
-    return this.orders.list(req.actor!, { cursor: query.cursor, limit });
+    const { cursor, reference } = query;
+    return this.orders.list(req.actor!, { cursor, limit, reference });
   }
 
   @Get("orders/:id")
@@ -45,5 +48,16 @@ export class PartnerOrdersController {
   @Operation("getPartnerOrder")
   getPartnerOrder(@Param("id") id: string, @Req() req: FastifyRequest): Promise<PartnerOrderOut> {
     return this.orders.get(req.actor!, id);
+  }
+
+  @Post("orders/:id/weight-price")
+  @HttpCode(200)
+  @Operation("answerPartnerWeightPrice")
+  answerPartnerWeightPrice(
+    @Param("id") id: string,
+    @Body() body: WeightPriceAnswerIn,
+    @Req() req: FastifyRequest,
+  ): Promise<WeightPriceOut> {
+    return this.orders.answerWeightPrice(req.actor!, id, body);
   }
 }

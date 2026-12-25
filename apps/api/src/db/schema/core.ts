@@ -358,6 +358,8 @@ export const orders = core.table("orders", {
   updatedAt: tstz("updated_at").notNull().defaultNow(),
   /** Set by a trigger when the status enters an end state; R406 closes the recipient link 24 h later. */
   endedAt: tstz("ended_at"),
+  /** QA5 (0167, PRO-07): the shop's own order number, on a partner order only. */
+  shopReference: text("shop_reference"),
   // GH-22 (0011): what the quote and the form give. Nullable: a row made before the API has no quote.
   quoteId: uuid("quote_id"),
   lines: jsonb("lines"),
@@ -1116,7 +1118,12 @@ export const webhookDeliveries = core.table("webhook_deliveries", {
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   orderId: uuid("order_id").notNull(),
   trackingNumber: text("tracking_number").notNull(),
-  status: text("status").notNull(),
+  /** QA5 (0167): the event, the shop's reference; the statuses are those of `order.status_changed` only. */
+  type: text("type", { enum: ["order.status_changed", "order.weight_price_changed"] })
+    .notNull()
+    .default("order.status_changed"),
+  reference: text("reference"),
+  status: text("status"),
   previousStatus: text("previous_status"),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   attempts: integer("attempts").notNull().default(0),

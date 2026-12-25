@@ -183,6 +183,7 @@ const EXPECTED: Record<string, Expect> = {
         "sender_name",
         "sender_phone",
         "service",
+        "shop_reference", // QA5 (0167): the shop's own order number, set once
         "surcharges", // ADM4 (0092): the surcharges by name
         "terms_accepted_at",
         "total_millimes",
@@ -1429,6 +1430,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "sender_name", // BOR5 (0094): the list of failed pickups
         "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
+        "shop_reference", // QA5 (0167): the webhooks
         "status",
         "surcharges", // XB5 (0140): the surcharges a past order keeps in a price simulation
         "total_millimes",

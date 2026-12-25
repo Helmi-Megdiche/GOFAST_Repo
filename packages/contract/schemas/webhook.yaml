@@ -6,10 +6,11 @@ WebhookUrl:
   description: Where the events are sent, for example `https://boutique.example/gofast`.
 WebhookEventType:
   type: string
-  enum: [order.status_changed]
+  enum: [order.status_changed, order.weight_price_changed]
   description: >-
-    XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). PROVISIONAL: the only
-    event, named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
+    XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`).
+    `order.weight_price_changed` (QA5 addition, R208; live webhooks only): the price after weighing was asked, asked again, answered (here or on the
+    website), withdrawn or lowered. PROVISIONAL: named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
 WebhookDelivery:
   type: object
   description: The last send, whatever the event.
@@ -64,7 +65,6 @@ WebhookCreated:
       description: >-
         The signing secret, shown in this answer only: `whsec_` then 32 random bytes in base64. The server keeps it sealed and never shows it again.
 WebhookEvent:
-  type: object
   description: >-
     XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at
     every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the
@@ -72,23 +72,53 @@ WebhookEvent:
     refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success;
     no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped
     (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped.
+    Two `order.weight_price_changed` events can follow each other for one change (QA5 addition): read the order, which is the truth.
+  oneOf:
+    - { $ref: "#/WebhookStatusEvent" }
+    - { $ref: "#/WebhookWeightPriceEvent" }
+WebhookStatusEvent:
+  type: object
   required: [type, timestamp, data]
   additionalProperties: false
   properties:
-    type: { $ref: "#/WebhookEventType" }
+    type: { type: string, const: order.status_changed }
     timestamp:
       description: When the status changed.
       $ref: "common.yaml#/UtcTimestamp"
     data:
       type: object
       description: No name, phone or address. `getPartnerOrder` gives the order.
-      required: [order_id, tracking_number, status, previous_status, test]
+      required: [order_id, tracking_number, reference, status, previous_status, test]
       additionalProperties: false
       properties:
         order_id: { $ref: "common.yaml#/ResourceId" }
         tracking_number: { type: string }
+        reference:
+          description: QA5 addition. The shop's own order number, as `PartnerOrder.reference`.
+          oneOf: [{ $ref: "partner.yaml#/ShopReference" }, { type: "null" }]
         status: { $ref: "common.yaml#/OrderStatus" }
         previous_status:
           description: Null for a new order.
           oneOf: [{ $ref: "common.yaml#/OrderStatus" }, { type: "null" }]
+        test: { type: boolean }
+WebhookWeightPriceEvent:
+  type: object
+  description: QA5 addition (R208). Live webhooks only.
+  required: [type, timestamp, data]
+  additionalProperties: false
+  properties:
+    type: { type: string, const: order.weight_price_changed }
+    timestamp:
+      description: When the price changed.
+      $ref: "common.yaml#/UtcTimestamp"
+    data:
+      type: object
+      description: No status and no price. `getPartnerOrder` gives the order, with its `weight_price`.
+      required: [order_id, tracking_number, reference, test]
+      additionalProperties: false
+      properties:
+        order_id: { $ref: "common.yaml#/ResourceId" }
+        tracking_number: { type: string }
+        reference:
+          oneOf: [{ $ref: "partner.yaml#/ShopReference" }, { type: "null" }]
         test: { type: boolean }

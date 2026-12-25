@@ -607,7 +607,7 @@ export class OrdersRepo implements OrdersPort {
                   quote_id, lines, null_lines, price_list_valid_from, price_list_id, departure_zone_id, arrival_zone_id, address_unconfirmed,
                   sender_name, sender_phone, pickup_slot_start, pickup_slot_end, delivery_slot_start, delivery_slot_end,
                   delivery_instructions, content, fragile, packaging, declared_value_millimes, freight_payer_accepted,
-                  terms_accepted_at, idempotency_body_hash, surcharges, promo_code_id)
+                  terms_accepted_at, idempotency_body_hash, surcharges, promo_code_id, shop_reference)
                 values (${plan.newTrackingNumber()}, ${owner.account}::uuid, ${owner.company}::uuid, ${actor.userId}::uuid, ${plan.scope},
                   ${quote.service}, ${body.payment_mode}, ${plan.freightPayer}, ${body.recipient.sms_locale ?? "fr"},
                   ${quote.totalMillimes}, ${pickupId}::uuid, ${recipientId}::uuid,
@@ -621,7 +621,8 @@ export class OrdersRepo implements OrdersPort {
                   ${delivery ? sql`${delivery.start_at}::timestamptz` : sql`null`}, ${delivery ? sql`${delivery.end_at}::timestamptz` : sql`null`},
                   ${body.recipient.instructions ?? ""}, ${body.parcel.content}, ${quote.fragile}, ${quote.packaging},
                   ${quote.declaredValueMillimes}, ${body.freight_payer_accepted ?? false}, ${at.toISOString()}::timestamptz,
-                  ${plan.scope ? plan.bodyHash : null}, ${JSON.stringify(quote.surcharges)}::jsonb, ${quote.promo?.id ?? null}::uuid)
+                  ${plan.scope ? plan.bodyHash : null}, ${JSON.stringify(quote.surcharges)}::jsonb, ${quote.promo?.id ?? null}::uuid,
+                  ${plan.shopReference})
                 returning id, tracking_number`,
           );
           const row = (r.rows as Raw[])[0]!;
@@ -904,6 +905,7 @@ export class OrdersRepo implements OrdersPort {
     if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'UTC'`);
     if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'UTC')`);
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
+    if (q.reference !== undefined) conds.push(sql`o.shop_reference = ${q.reference}`);
     // R208 (RA9): the row that is pending AND still open (`core.weight_price_open`)
     if (q.weight_price === "pending")
       conds.push(

@@ -36,6 +36,9 @@ final class Sender {
 	const COD       = '_gofast_cod';
 	const CITY      = '_gofast_city'; // The délégation a person chose.
 
+	const TRACKING_URL = '_gofast_tracking_url'; // The public tracking page; none for a test order.
+	const NEW_PRICE    = '_gofast_new_price'; // R208: JSON status, previous, total. Only from what GOFAST itself answered.
+
 	const DELAYS  = array( 60, 300, 1800, 7200 );
 	const GIVE_UP = 72000; // 20 hours.
 
@@ -212,7 +215,7 @@ final class Sender {
 				if ( ! $request ) {
 					$order->delete_meta_data( self::REQUEST );
 				}
-				foreach ( array( self::REASON, self::ORDER_ID, self::TRACKING, self::STATUS, self::STATUS_AT, self::TEST, self::PRICE, self::COD ) as $name ) {
+				foreach ( array( self::REASON, self::ORDER_ID, self::TRACKING, self::STATUS, self::STATUS_AT, self::TEST, self::PRICE, self::COD, self::TRACKING_URL, self::NEW_PRICE ) as $name ) {
 					$order->delete_meta_data( $name );
 				}
 				$order->update_meta_data( self::STATE, 'queued' );
@@ -371,6 +374,7 @@ final class Sender {
 		$order->update_meta_data( self::TEST, $test ? 'yes' : 'no' );
 		$order->update_meta_data( self::PRICE, (string) $price );
 		$order->update_meta_data( self::COD, (string) $cod );
+		self::keep_link( $order, $made );
 		$order->save_meta_data();
 		$text = $test
 			? __( 'Sent to GOFAST as a test: {tracking}. No delivery was created. Price of a real one: {price}.', 'gofast-delivery' )
@@ -386,6 +390,21 @@ final class Sender {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Keeps the address of the public tracking page, an https one only. The caller saves.
+	 *
+	 * @param \WC_Order $order An order.
+	 * @param array     $made  The order as GOFAST gives it.
+	 */
+	private static function keep_link( \WC_Order $order, array $made ) {
+		$url = isset( $made['tracking_url'] ) && is_string( $made['tracking_url'] ) && 0 === strpos( $made['tracking_url'], 'https://' )
+			? esc_url_raw( $made['tracking_url'], array( 'https' ) )
+			: '';
+		if ( '' !== $url ) {
+			$order->update_meta_data( self::TRACKING_URL, $url );
+		}
 	}
 
 	/**
@@ -405,7 +424,158 @@ final class Sender {
 			return false;
 		}
 		self::apply( $order, $answer['data']['status'], $answer['at'], true );
+		self::keep_link( $order, $answer['data'] );
+		if ( array_key_exists( 'weight_price', $answer['data'] ) && isset( $answer['data']['total_millimes'] ) ) {
+			self::take_price( $order, $answer['data']['weight_price'], (int) $answer['data']['total_millimes'] );
+		}
+		$order->save_meta_data();
 		return true;
+	}
+
+	/**
+	 * R208: takes the price after weighing that GOFAST holds, and says in a note what changed. The WooCommerce status stays.
+	 *
+	 * @param \WC_Order $order   An order, under its lock.
+	 * @param mixed     $weighed The `weight_price` GOFAST answered, or null.
+	 * @param int       $price   The price of the delivery now, in millimes.
+	 */
+	private static function take_price( \WC_Order $order, $weighed, $price ) {
+		$new    = self::price_of( $weighed );
+		$old    = self::new_price( $order );
+		$before = (int) $order->get_meta( self::PRICE );
+		if ( $new === $old && $price === $before ) {
+			return;
+		}
+		$order->update_meta_data( self::PRICE, (string) $price );
+		if ( $new ) {
+			$order->update_meta_data( self::NEW_PRICE, wp_json_encode( $new ) );
+		} else {
+			$order->delete_meta_data( self::NEW_PRICE );
+		}
+		$order->save_meta_data();
+		$was_open = $old && 'accepted' !== $old['status'];
+		if ( $new && 'accepted' !== $new['status'] ) {
+			if ( $was_open && $old['total'] === $new['total'] && $old['status'] === $new['status'] ) {
+				return;
+			}
+			$text = 'refused' === $new['status']
+				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will call you.', 'gofast-delivery' )
+				: __( 'GOFAST weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.', 'gofast-delivery' );
+		} elseif ( $was_open || $price !== $before ) {
+			$text = $new
+				? __( 'The new GOFAST price is accepted: {new}.', 'gofast-delivery' )
+				: __( 'Price of the delivery after weighing: {new}. No answer is expected.', 'gofast-delivery' );
+		} else {
+			return;
+		}
+		$order->add_order_note(
+			esc_html(
+				Text::fill(
+					$text,
+					array(
+						'old' => Text::money( $new ? $new['previous'] : $before ),
+						'new' => Text::money( $new ? $new['total'] : $price ),
+					)
+				)
+			)
+		);
+	}
+
+	/**
+	 * A price after weighing as it is kept, or null.
+	 *
+	 * @param mixed $weighed The `weight_price` of the API.
+	 * @return array{status: string, previous: int, total: int}|null
+	 */
+	private static function price_of( $weighed ) {
+		if ( ! is_array( $weighed ) || ! isset( $weighed['status'], $weighed['previous_total_millimes'], $weighed['total_millimes'] )
+			|| ! in_array( $weighed['status'], array( 'pending', 'refused', 'accepted' ), true ) ) {
+			return null;
+		}
+		return array(
+			'status'   => $weighed['status'],
+			'previous' => (int) $weighed['previous_total_millimes'],
+			'total'    => (int) $weighed['total_millimes'],
+		);
+	}
+
+	/**
+	 * The price after weighing kept on the order, or null.
+	 *
+	 * @param \WC_Order $order An order.
+	 * @return array{status: string, previous: int, total: int}|null
+	 */
+	private static function new_price( \WC_Order $order ) {
+		$kept = json_decode( (string) $order->get_meta( self::NEW_PRICE ), true );
+		return is_array( $kept ) && isset( $kept['status'], $kept['previous'], $kept['total'] ) ? $kept : null;
+	}
+
+	/**
+	 * The price after weighing that still waits for the merchant, or null. A refused one can still be accepted.
+	 *
+	 * @param \WC_Order $order An order.
+	 * @return array{status: string, previous: int, total: int}|null
+	 */
+	public static function open_price( \WC_Order $order ) {
+		$new = self::new_price( $order );
+		$on  = 'sent' === $order->get_meta( self::STATE ) && in_array( $order->get_meta( self::STATUS ), array( 'picked_up', 'in_transit' ), true );
+		return $new && $on && 'accepted' !== $new['status'] ? $new : null;
+	}
+
+	/**
+	 * R208: the merchant answers the new price. Nothing is sent again by itself: a person chooses again.
+	 *
+	 * @param int    $id       The WooCommerce order.
+	 * @param string $decision `accept` or `refuse`.
+	 * @param int    $seen     The new total the person saw, in millimes.
+	 */
+	public static function answer_price( $id, $decision, $seen ) {
+		$done  = self::locked(
+			$id,
+			3,
+			static function ( \WC_Order $order ) use ( $decision, $seen ) {
+				$c   = Settings::connection();
+				$gid = $order->get_meta( self::ORDER_ID );
+				if ( ! $c || ! self::is_id( $gid ) ) {
+					return false;
+				}
+				$body   = wp_json_encode(
+					array(
+						'decision'       => $decision,
+						'total_millimes' => (int) $seen,
+					)
+				);
+				$answer = Api::call( $c['key'], 'POST', '/v1/partner/orders/' . $gid . '/weight-price', $body );
+				$status = $answer['status'];
+				$new    = 200 === $status ? self::price_of( $answer['data'] ) : null;
+				if ( $new ) {
+					self::take_price( $order, $answer['data'], 'accepted' === $new['status'] ? $new['total'] : $new['previous'] );
+				} else {
+					$reason = Api::reason( $answer );
+					self::log( $order->get_id(), $reason );
+					if ( 'decision:notWaiting' === $reason ) {
+						$text = __( 'GOFAST no longer waits for an answer on this price.', 'gofast-delivery' );
+					} elseif ( 'decision:deliveryRunning' === $reason ) {
+						$text = __( 'A driver is on the way with this order. Accept the new price once this delivery is over.', 'gofast-delivery' );
+					} elseif ( 'total_millimes:quoteChanged' === $reason ) {
+						$text = __( 'The price changed since you opened the order. Your answer was not taken: check the new price, then choose again.', 'gofast-delivery' );
+					} elseif ( 429 === $status ) {
+						$text = __( 'GOFAST received too many requests. Your answer was not taken: try again in a few minutes.', 'gofast-delivery' );
+					} elseif ( 0 === $status ) {
+						$text = __( 'GOFAST did not answer. Check the price on the order before you answer again.', 'gofast-delivery' );
+					} else {
+						$text = __( 'Your answer could not be sent to GOFAST. Try again in a few minutes.', 'gofast-delivery' );
+					}
+					$order->add_order_note( esc_html( $text ) );
+				}
+				self::sync( $order );
+				return true;
+			}
+		);
+		$order = true === $done ? null : wc_get_order( $id );
+		if ( $order instanceof \WC_Order ) {
+			$order->add_order_note( esc_html__( 'Your answer could not be sent to GOFAST. Try again in a few minutes.', 'gofast-delivery' ) );
+		}
 	}
 
 	/**

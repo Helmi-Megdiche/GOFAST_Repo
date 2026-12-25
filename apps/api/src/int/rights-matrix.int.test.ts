@@ -988,6 +988,27 @@ const apiKeyState = async (where: string, values: unknown[]) =>
   JSON.stringify(
     (await q(`select id, revoked_at from core.api_keys where ${where} order by id`, values)).rows,
   );
+/** RA9 (R208): the merchant's company order, picked up, with a price that waits. */
+async function priceWaits() {
+  const order = await newOrder(actors.merchant!);
+  await q("update core.parcels set status = 'taken' where order_id = $1", [order.id]);
+  await q("update core.orders set status = 'picked_up' where id = $1", [order.id]);
+  await q(
+    `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+       total_millimes, lines, null_lines, parcel_ids, asked_at)
+     select o.id, 'pending', o.total_millimes, o.lines, o.null_lines, o.total_millimes, o.total_millimes, o.lines, o.null_lines,
+            array(select p.id from core.parcels p where p.order_id = o.id), now() from core.orders o where o.id = $1`,
+    [order.id],
+  );
+  const total = Number(
+    (await q("select total_millimes from core.orders where id = $1", [order.id])).rows[0]
+      .total_millimes,
+  );
+  return { id: order.id, total };
+}
+const weightPriceState = async (order: string) =>
+  (await q("select status from core.order_weight_prices where order_id = $1", [order])).rows[0]
+    .status as string;
 /** XA4: a webhook of the merchant's company, written by the owner; the cap of 5 is not this file's subject. */
 async function webhook(mode: "live" | "test" = "test") {
   return (
@@ -1251,6 +1272,20 @@ const DEFS: Record<string, Def> = {
       apiKey: (await apiKey("live")).secret,
     }),
   },
+  answerPartnerWeightPrice: {
+    success: 200,
+    partner: true,
+    prepare: async () => {
+      const { id, total } = await priceWaits();
+      return {
+        method: "POST",
+        url: `/v1/partner/orders/${id}/weight-price`,
+        body: { decision: "accept", total_millimes: total },
+        apiKey: (await apiKey("live")).secret,
+        snapshot: () => weightPriceState(id),
+      };
+    },
+  },
   listWebhooks: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/me/webhooks" }) },
   createWebhook: {
     success: 201,
@@ -1487,28 +1522,12 @@ const DEFS: Record<string, Def> = {
   answerWeightPrice: {
     success: 200,
     prepare: async () => {
-      // RA9 (R208): the merchant's company order, picked up, with a price that waits.
-      const order = await newOrder(actors.merchant!);
-      await q("update core.parcels set status = 'taken' where order_id = $1", [order.id]);
-      await q("update core.orders set status = 'picked_up' where id = $1", [order.id]);
-      await q(
-        `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
-           total_millimes, lines, null_lines, parcel_ids, asked_at)
-         select o.id, 'pending', o.total_millimes, o.lines, o.null_lines, o.total_millimes, o.total_millimes, o.lines, o.null_lines,
-                array(select p.id from core.parcels p where p.order_id = o.id), now() from core.orders o where o.id = $1`,
-        [order.id],
-      );
-      const total = Number(
-        (await q("select total_millimes from core.orders where id = $1", [order.id])).rows[0]
-          .total_millimes,
-      );
+      const { id, total } = await priceWaits();
       return {
         method: "POST",
-        url: `/v1/orders/${order.id}/weight-price`,
+        url: `/v1/orders/${id}/weight-price`,
         body: { decision: "accept", total_millimes: total },
-        snapshot: async () =>
-          (await q("select status from core.order_weight_prices where order_id = $1", [order.id]))
-            .rows[0].status as string,
+        snapshot: () => weightPriceState(id),
       };
     },
   },

@@ -72,7 +72,7 @@ final class Payload {
 			// The driver still reads the city the customer wrote.
 			$address .= ', ' . $to['city'];
 		}
-		return array(
+		$body = array(
 			'service'      => $s['service'],
 			'parcel_type'  => $s['parcel_type'],
 			'parcels'      => array(
@@ -98,6 +98,12 @@ final class Payload {
 				'instructions' => self::cut( $order->get_customer_note() ),
 			),
 		);
+		// The number the shop shows (plugins change it), to find the order again at GOFAST. 100 characters, the limit of the API.
+		$reference = mb_substr( trim( str_replace( "\0", '', (string) $order->get_order_number() ) ), 0, 100 );
+		if ( '' !== $reference ) {
+			$body['reference'] = $reference;
+		}
+		return $body;
 	}
 
 	/**

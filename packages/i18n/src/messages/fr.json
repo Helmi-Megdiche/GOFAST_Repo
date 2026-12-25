@@ -9425,6 +9425,22 @@
     "sentNote": "Envoyée à GOFAST : {tracking}. Prix de la livraison : {price}.",
     "statusNote": "GOFAST : {status}.",
     "notSentNote": "Pas envoyée à GOFAST. {reason}",
+    "newPrice": "Nouveau prix après pesée",
+    "newPriceTitle": "Nouveau prix à accepter",
+    "howToAnswer": "La livraison attend votre réponse. Choisissez-la dans les actions de la commande.",
+    "acceptPrice": "Accepter le nouveau prix GOFAST",
+    "refusePrice": "Refuser le nouveau prix GOFAST",
+    "priceWaitsNote": "GOFAST a pesé le colis : le prix de la livraison passe de {old} à {new}. La livraison attend votre réponse.",
+    "priceRefusedNote": "Le nouveau prix est refusé. Rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous appellera.",
+    "priceAcceptedNote": "Le nouveau prix GOFAST est accepté : {new}.",
+    "priceFinalNote": "Prix de la livraison après pesée : {new}. Aucune réponse n'est attendue.",
+    "answerNotWaiting": "GOFAST n'attend plus de réponse sur ce prix.",
+    "answerRunning": "Un livreur est en route avec cette commande. Acceptez le nouveau prix à la fin de son passage.",
+    "answerChanged": "Le prix a changé depuis que vous avez ouvert la commande. Votre réponse n'a pas été prise : vérifiez le nouveau prix, puis choisissez de nouveau.",
+    "answerTooMany": "GOFAST a reçu trop de demandes. Votre réponse n'a pas été prise : réessayez dans quelques minutes.",
+    "answerNone": "GOFAST n'a pas répondu. Vérifiez le prix sur la commande avant de répondre de nouveau.",
+    "answerFailed": "Votre réponse n'a pas pu être envoyée à GOFAST. Réessayez dans quelques minutes.",
+    "answerUnseen": "Votre réponse n'a pas été envoyée : le nouveau prix n'était pas sur la page. Ouvrez de nouveau la commande.",
     "settings": "Réglages",
     "notAllowed": "Vous n'avez pas le droit de faire cela.",
     "connected": "La boutique est connectée à GOFAST.",
@@ -9739,7 +9755,8 @@
       "title": "Créer une commande",
       "text": "La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC.",
       "note": "Les dates de l'exemple sont à remplacer par un créneau à venir.",
-      "fees": "La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande."
+      "fees": "La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande.",
+      "answer": "Elle donne aussi <code>reference</code>, <code>tracking_url</code> (la page publique de suivi ; <code>null</code> pour une commande de test) et <code>weight_price</code>, le prix après pesée (<code>null</code> tant qu'aucun nouveau prix n'est demandé)."
     },
     "fields": {
       "title": "Les champs",
@@ -9767,7 +9784,8 @@
       "acceptedTotal": "Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>).",
       "acceptedRetryFee": "Frais attendus d'une nouvelle tentative de livraison, en millimes, comme dans <code>announced_fees</code>. S'ils diffèrent, aucune commande n'est créée (<code>quoteChanged</code>).",
       "acceptedReturnFee": "Frais attendus du retour d'un colis, avec la même règle.",
-      "acceptedTravelFee": "Frais attendus d'un enlèvement rendu impossible, avec la même règle."
+      "acceptedTravelFee": "Frais attendus d'un enlèvement rendu impossible, avec la même règle.",
+      "reference": "Votre numéro de commande, 100 caractères au plus. Il revient dans les réponses et les messages des webhooks. N'y mettez aucune donnée personnelle."
     },
     "idempotency": {
       "title": "Idempotency-Key",
@@ -9775,7 +9793,8 @@
     },
     "read": {
       "title": "Lire les commandes",
-      "text": "Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test."
+      "text": "Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test.",
+      "reference": "Pour retrouver une commande par votre numéro, ajoutez <code>reference</code> : la liste ne garde que les commandes avec exactement ce numéro. Plusieurs commandes peuvent porter le même."
     },
     "errors": {
       "title": "Les erreurs",
@@ -9804,11 +9823,13 @@
       "webhookBody": "Exemple de message reçu",
       "verifyNode": "Vérification en Node.js",
       "verifyPhp": "Vérification en PHP",
-      "webhookManage": "Exemples de gestion des webhooks"
+      "webhookManage": "Exemples de gestion des webhooks",
+      "weightPrice": "Exemple de réponse au nouveau prix",
+      "webhookPriceBody": "Exemple de message sur le prix"
     },
     "webhooks": {
       "title": "Webhooks",
-      "intro": "Un webhook est une adresse de votre serveur que GOFAST appelle à chaque changement de statut d'une commande, à sa création aussi. Vous n'avez pas à demander les commandes une par une.",
+      "intro": "Un webhook est une adresse de votre serveur que GOFAST appelle à chaque changement de statut d'une commande, à sa création aussi, et quand son prix change après la pesée. Vous n'avez pas à demander les commandes une par une.",
       "body": "GOFAST envoie une requête POST avec ce contenu. Il ne contient ni nom, ni téléphone, ni adresse : lisez la commande par son <code>order_id</code> pour en savoir plus. <code>previous_status</code> est <code>null</code> pour une nouvelle commande.",
       "headers": "Trois en-têtes accompagnent chaque envoi : <code>webhook-id</code> (le même à chaque essai d'un message), <code>webhook-timestamp</code> (l'heure de cet essai, en secondes) et <code>webhook-signature</code>.",
       "verifyTitle": "Vérifier que le message vient de GOFAST",
@@ -9827,12 +9848,19 @@
       "manageTitle": "Gérer les webhooks avec une clé",
       "manage": "Un administrateur les gère dans votre espace, ou avec une de ses clés : <code>GET</code> et <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. Le webhook prend le mode de la clé, et une clé ne voit que les webhooks de son mode. Le secret n'est donné qu'à la création.",
       "try": "Pour essayer : ajoutez un webhook de test, puis créez une commande avec une clé de test. Un message arrive à ce webhook.",
-      "noAnswer": "« Pas de réponse » dans la liste peut vouloir dire : aucune réponse en 7 secondes, un nom introuvable, un certificat non valide, ou une adresse qui mène à un réseau privé."
+      "noAnswer": "« Pas de réponse » dans la liste peut vouloir dire : aucune réponse en 7 secondes, un nom introuvable, un certificat non valide, ou une adresse qui mène à un réseau privé.",
+      "weighed": "Le message <code>order.weight_price_changed</code> part vers les webhooks réels seulement, quand un prix après pesée est demandé, redemandé, accepté, refusé, retiré ou baissé. Il ne donne ni statut ni prix : lisez la commande, elle fait foi. Deux messages peuvent se suivre pour un même changement."
+    },
+    "weighed": {
+      "title": "Le prix après la pesée",
+      "text": "Si un colis pèse plus que déclaré, GOFAST peut demander un nouveau prix. La commande le donne dans <code>weight_price</code> : <code>status</code> (<code>pending</code>, <code>refused</code> ou <code>accepted</code>), <code>previous_total_millimes</code> et <code>total_millimes</code>.",
+      "answer": "Tant que la question est ouverte, la livraison attend. Répondez <code>accept</code> ou <code>refuse</code> avec le <code>total_millimes</code> que vous avez lu. Après un refus, rien de plus n'est facturé, le colis reste chez GOFAST et GOFAST vous appelle ; vous pouvez encore accepter tant que la question est ouverte.",
+      "refusals": "Refus possibles : 422 <code>quoteChanged</code>, le total a changé, relisez la commande ; 409 <code>notWaiting</code>, aucun prix n'attend de réponse (aussi avec une commande de test) ; 409 <code>deliveryRunning</code>, un livreur est en route avec la commande, acceptez après son passage."
     }
   },
   "webhooks": {
     "heading": "Webhooks",
-    "text": "Votre logiciel est prévenu à chaque changement de statut d'une commande. La documentation explique comment.",
+    "text": "Votre logiciel est prévenu à chaque changement de statut d'une commande, et quand le prix change après la pesée. La documentation explique comment.",
     "add": "Ajouter",
     "addLabel": "Ajouter un webhook",
     "adminOnly": "Les webhooks sont gérés par un administrateur de l'entreprise.",
@@ -9850,7 +9878,8 @@
       "actions": "Actions"
     },
     "events": {
-      "statusChanged": "Changement de statut d'une commande"
+      "statusChanged": "Changement de statut d'une commande",
+      "weightPriceChanged": "Changement de prix après la pesée"
     },
     "lastSend": {
       "never": "Aucun envoi",

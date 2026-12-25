@@ -16,34 +16,42 @@ export type PartnerOrderIn = components["schemas"]["PartnerOrderCreate"];
 export type PartnerOrderOut = components["schemas"]["PartnerOrder"];
 export type PartnerOrderList = components["schemas"]["PartnerOrderList"];
 
+export type WeightPriceAnswerIn = components["schemas"]["WeightPriceAnswer"];
+export type WeightPriceOut = components["schemas"]["WeightPrice"];
+export type ListPartnerQuery = { cursor?: string; limit: number; reference?: string };
+
 export type TestOrdersPort = {
   byScope(actor: Actor, scope: string): Promise<PartnerOrderOut | null>;
   get(actor: Actor, id: string): Promise<PartnerOrderOut | null>;
   /** Stores the answer of a scope once; answers what is stored. */
   record(actor: Actor, scope: string, order: PartnerOrderOut, at: Date): Promise<PartnerOrderOut>;
-  list(
-    actor: Actor,
-    q: { cursor?: string; limit: number },
-  ): Promise<PartnerOrderList | "badCursor">;
+  list(actor: Actor, q: ListPartnerQuery): Promise<PartnerOrderList | "badCursor">;
 };
 
 /** What the merchant is told of a price beside its total: the surcharges inside it (R207) and the fees that may follow (R504, R505). */
 export type Announced = Pick<PartnerOrderOut, "surcharges" | "announced_fees">;
+/** What a real order keeps and `Order` does not give: what was announced, and the shop's reference. */
+export type Kept = Announced & Pick<PartnerOrderOut, "reference">;
 const FEES = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"] as const;
 
 type Deps = {
   /** Who sends the order, and the pin of its pickup point: `OrderImportsRepo`. */
   senders: Pick<ImportsPort, "sender" | "pickupPin">;
-  orders: Pick<OrdersService, "check" | "create" | "findCreated" | "list" | "get">;
+  orders: Pick<
+    OrdersService,
+    "check" | "create" | "findCreated" | "list" | "get" | "answerWeightPrice"
+  >;
   pricing: Pick<PricingService, "quote" | "listServices">;
   tests: TestOrdersPort;
   /** Read on real orders of the company, which keep them from their quote; by order id. */
-  announced(actor: Actor, orderIds: string[]): Promise<Map<string, Announced>>;
+  announced(actor: Actor, orderIds: string[]): Promise<Map<string, Kept>>;
+  /** The public origin of the site, for `tracking_url`. */
+  webUrl?: string;
   now?: () => Date;
 };
 
 /** A real order as the merchant's software reads it. */
-export const partnerOrderOf = (o: OrderOut, announced: Announced): PartnerOrderOut => ({
+export const partnerOrderOf = (o: OrderOut, kept: Kept, webUrl?: string): PartnerOrderOut => ({
   id: o.id,
   test: false,
   tracking_number: o.tracking_number,
@@ -51,8 +59,8 @@ export const partnerOrderOf = (o: OrderOut, announced: Announced): PartnerOrderO
   service: o.service,
   payment_mode: o.payment_mode,
   total_millimes: o.total_millimes,
-  surcharges: announced.surcharges,
-  announced_fees: announced.announced_fees,
+  surcharges: kept.surcharges,
+  announced_fees: kept.announced_fees,
   cod_total_millimes: o.cod_total_millimes,
   recipient_name: o.recipient.name,
   created_at: o.created_at,
@@ -64,6 +72,10 @@ export const partnerOrderOf = (o: OrderOut, announced: Announced): PartnerOrderO
     status: p.status,
     cod_millimes: p.cod_millimes,
   })),
+  reference: kept.reference,
+  // the public page by number, never the recipient's personal link
+  tracking_url: webUrl ? `${webUrl}/fr/suivi?n=${o.tracking_number}` : null,
+  weight_price: o.weight_price ?? null,
 });
 
 /** The names `createQuote` and `createOrder` give a field, as the names of the partner body; null: the sender's phone. */
@@ -151,6 +163,7 @@ export class PartnerOrdersService {
     // A test order is kept as `jsonb` (`addTestOrder`): the check is the same for a live key, so that both modes answer the same.
     const bad = (
       [
+        ["reference", body.reference],
         ["content", body.content],
         ["pickup.address", pickup.address],
         ["pickup.landmark", pickup.landmark],
@@ -230,7 +243,8 @@ export class PartnerOrdersService {
         changed.map(([name]) => ({ name, reason: "quoteChanged" })),
       );
 
-    if (mode === "live") return this.real(actor, await this.createOnce(actor, order, scope));
+    if (mode === "live")
+      return this.real(actor, await this.createOnce(actor, order, scope, body.reference));
     await named(() => this.d.orders.check(actor, order));
     const at = this.now();
     const told = { surcharges: announced.surcharges, announced_fees: announced.fees };
@@ -243,7 +257,7 @@ export class PartnerOrdersService {
       actor,
       orders.map((o) => o.id),
     );
-    return orders.map((o) => partnerOrderOf(o, announced.get(o.id)!));
+    return orders.map((o) => partnerOrderOf(o, announced.get(o.id)!, this.d.webUrl));
   }
 
   private async real(actor: Actor, order: OrderOut): Promise<PartnerOrderOut> {
@@ -251,10 +265,15 @@ export class PartnerOrdersService {
   }
 
   /** No confirmation e-mail, as in the import (provisional). */
-  private async createOnce(actor: Actor, order: OrderCreate, scope: string): Promise<OrderOut> {
+  private async createOnce(
+    actor: Actor,
+    order: OrderCreate,
+    scope: string,
+    shopReference?: string,
+  ): Promise<OrderOut> {
     try {
       return await named(() =>
-        this.d.orders.create(actor, order, { scope, confirmationEmail: false }),
+        this.d.orders.create(actor, order, { scope, confirmationEmail: false, shopReference }),
       );
     } catch (error) {
       // The scope is this very call's: an order found on it with "another body" is the same call that ran twice (a lost lease),
@@ -294,11 +313,17 @@ export class PartnerOrdersService {
         status: "to_collect",
         cod_millimes: cod[i]!,
       })),
+      reference: body.reference ?? null,
+      tracking_url: null,
+      weight_price: null,
     };
   }
 
   /** A live key lists the real orders of the company, a test key its test orders: never both. */
-  async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<PartnerOrderList> {
+  async list(actor: Actor, q: ListPartnerQuery): Promise<PartnerOrderList> {
+    // RV-22: PostgreSQL text cannot hold a NUL (22021): a 400 here, not a 500 from the query.
+    if (q.reference !== undefined && jsonbRefuses(q.reference))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "reference", reason: "invalid" }]);
     if (keyModeOf(actor) === "live") {
       const page = await this.d.orders.list(actor, q);
       return { items: await this.realAll(actor, page.items), next_cursor: page.next_cursor };
@@ -314,5 +339,20 @@ export class PartnerOrdersService {
     const order = await this.d.tests.get(actor, id);
     if (!order) throw new ApiError("NOT_FOUND");
     return order;
+  }
+
+  /** R208: as on the website. A test order is never weighed, so no price waits on it. */
+  async answerWeightPrice(
+    actor: Actor,
+    id: string,
+    body: WeightPriceAnswerIn,
+  ): Promise<WeightPriceOut> {
+    if (keyModeOf(actor) === "live") {
+      // Read as the key's company first (RLS): the definer asks only that the person be a member of the order's company.
+      await this.d.orders.get(actor, id);
+      return this.d.orders.answerWeightPrice(actor, id, body);
+    }
+    if (!(await this.d.tests.get(actor, id))) throw new ApiError("NOT_FOUND");
+    throw new ApiError("STATE_CONFLICT", [{ name: "decision", reason: "notWaiting" }]);
   }
 }

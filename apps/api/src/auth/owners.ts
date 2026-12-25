@@ -545,6 +545,7 @@ const PARTNER = new Set([
   "revokeApiKey",
   "listTestOrders",
   "createPartnerOrder",
+  "answerPartnerWeightPrice",
   "listPartnerOrders",
   "getPartnerOrder",
   "listWebhooks",

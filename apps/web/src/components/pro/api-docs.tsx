@@ -14,6 +14,7 @@ const FIELDS = [
   ["parcels[].cod_millimes", false, "cod"],
   ["content", true, "content"],
   ["fragile", false, "fragile"],
+  ["reference", false, "reference"],
   ["payment_mode", true, "paymentMode"],
   ["pickup.address", true, "pickupAddress"],
   ["pickup.landmark", false, "landmark"],
@@ -103,6 +104,7 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
           {sample("create")}
           <p className="text-sm text-muted">{t("create.note")}</p>
           <p>{t.rich("create.fees", { code })}</p>
+          <p>{t.rich("create.answer", { code })}</p>
         </>,
       )}
       {section(
@@ -137,7 +139,17 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
         t("read.title"),
         <>
           <p>{t.rich("read.text", { code })}</p>
+          <p>{t.rich("read.reference", { code })}</p>
           {sample("read")}
+        </>,
+      )}
+      {section(
+        t("weighed.title"),
+        <>
+          <p>{t.rich("weighed.text", { code })}</p>
+          <p>{t.rich("weighed.answer", { code })}</p>
+          {sample("weightPrice")}
+          <p>{t.rich("weighed.refusals", { code })}</p>
         </>,
       )}
       {section(
@@ -180,6 +192,8 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
           <p>{t("webhooks.intro")}</p>
           <p>{t.rich("webhooks.body", { code })}</p>
           {sample("webhookBody")}
+          <p>{t.rich("webhooks.weighed", { code })}</p>
+          {sample("webhookPriceBody")}
           <p>{t.rich("webhooks.headers", { code })}</p>
           <h3 className="font-semibold">{t("webhooks.verifyTitle")}</h3>
           <p>{t.rich("webhooks.verify", { code })}</p>

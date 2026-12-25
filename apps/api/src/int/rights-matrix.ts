@@ -643,6 +643,8 @@ export const ROWS: Row[] = [
       write("createPartnerOrder"),
       read("listPartnerOrders"),
       read("getPartnerOrder"),
+      // QA5 (R208): the price after weighing, answered with the key.
+      write("answerPartnerWeightPrice"),
       // XA4: the notifications of EX13, the signed webhooks, in the merchant space and on the partner routes.
       read("listWebhooks"),
       write("createWebhook"),

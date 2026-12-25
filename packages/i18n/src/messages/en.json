@@ -9425,6 +9425,22 @@
     "sentNote": "Sent to GOFAST: {tracking}. Price of the delivery: {price}.",
     "statusNote": "GOFAST: {status}.",
     "notSentNote": "Not sent to GOFAST. {reason}",
+    "newPrice": "New price after weighing",
+    "newPriceTitle": "New price to accept",
+    "howToAnswer": "The delivery waits for your answer. Choose it in the order actions.",
+    "acceptPrice": "Accept the new GOFAST price",
+    "refusePrice": "Refuse the new GOFAST price",
+    "priceWaitsNote": "GOFAST weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.",
+    "priceRefusedNote": "The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will call you.",
+    "priceAcceptedNote": "The new GOFAST price is accepted: {new}.",
+    "priceFinalNote": "Price of the delivery after weighing: {new}. No answer is expected.",
+    "answerNotWaiting": "GOFAST no longer waits for an answer on this price.",
+    "answerRunning": "A driver is on the way with this order. Accept the new price once this delivery is over.",
+    "answerChanged": "The price changed since you opened the order. Your answer was not taken: check the new price, then choose again.",
+    "answerTooMany": "GOFAST received too many requests. Your answer was not taken: try again in a few minutes.",
+    "answerNone": "GOFAST did not answer. Check the price on the order before you answer again.",
+    "answerFailed": "Your answer could not be sent to GOFAST. Try again in a few minutes.",
+    "answerUnseen": "Your answer was not sent: the new price was not on the page. Open the order again.",
     "settings": "Settings",
     "notAllowed": "You are not allowed to do this.",
     "connected": "The shop is connected to GOFAST.",
@@ -9739,7 +9755,8 @@
       "title": "Create an order",
       "text": "The 201 answer gives the tracking number, the price and the parcels. Amounts are in millimes (48500 = 48.500 TND). Times are in UTC.",
       "note": "Replace the dates of the example with an upcoming slot.",
-      "fees": "The answer also gives <code>surcharges</code>, the surcharges inside the price with their ceiling, and <code>announced_fees</code>, the fees that may be added later: a new delivery attempt, a return, a pickup made impossible. Create the order with a test key first to see them before a real order."
+      "fees": "The answer also gives <code>surcharges</code>, the surcharges inside the price with their ceiling, and <code>announced_fees</code>, the fees that may be added later: a new delivery attempt, a return, a pickup made impossible. Create the order with a test key first to see them before a real order.",
+      "answer": "It also gives <code>reference</code>, <code>tracking_url</code> (the public tracking page; <code>null</code> for a test order) and <code>weight_price</code>, the price after weighing (<code>null</code> while no new price is asked)."
     },
     "fields": {
       "title": "The fields",
@@ -9767,7 +9784,8 @@
       "acceptedTotal": "Expected price in millimes. If it differs, no order is created (<code>quoteChanged</code>).",
       "acceptedRetryFee": "Expected fee of a new delivery attempt, in millimes, as in <code>announced_fees</code>. If it differs, no order is created (<code>quoteChanged</code>).",
       "acceptedReturnFee": "Expected fee of a parcel return, with the same rule.",
-      "acceptedTravelFee": "Expected fee of a pickup made impossible, with the same rule."
+      "acceptedTravelFee": "Expected fee of a pickup made impossible, with the same rule.",
+      "reference": "Your own order number, 100 characters at most. It comes back in the answers and the webhook messages. Put no personal data in it."
     },
     "idempotency": {
       "title": "Idempotency-Key",
@@ -9775,7 +9793,8 @@
     },
     "read": {
       "title": "Read the orders",
-      "text": "Read one order by its <code>id</code>, or the list, newest first. <code>limit</code> is 20 by default and 100 at most. For the next page, pass <code>next_cursor</code> as <code>cursor</code>; it is <code>null</code> on the last page. A live key lists every real order of the company, a test key lists the test orders."
+      "text": "Read one order by its <code>id</code>, or the list, newest first. <code>limit</code> is 20 by default and 100 at most. For the next page, pass <code>next_cursor</code> as <code>cursor</code>; it is <code>null</code> on the last page. A live key lists every real order of the company, a test key lists the test orders.",
+      "reference": "To find an order by your own number, add <code>reference</code>: the list keeps only the orders with exactly that number. Several orders may have the same one."
     },
     "errors": {
       "title": "Errors",
@@ -9804,11 +9823,13 @@
       "webhookBody": "Example of a received message",
       "verifyNode": "Check in Node.js",
       "verifyPhp": "Check in PHP",
-      "webhookManage": "Webhook management examples"
+      "webhookManage": "Webhook management examples",
+      "weightPrice": "Example of an answer to the new price",
+      "webhookPriceBody": "Example of a price message"
     },
     "webhooks": {
       "title": "Webhooks",
-      "intro": "A webhook is an address of your server that GOFAST calls each time the status of an order changes, its creation included. You do not have to ask for your orders one by one.",
+      "intro": "A webhook is an address of your server that GOFAST calls each time the status of an order changes, its creation included, and when its price changes after weighing. You do not have to ask for your orders one by one.",
       "body": "GOFAST sends a POST request with this content. It holds no name, phone or address: read the order by its <code>order_id</code> to know more. <code>previous_status</code> is <code>null</code> for a new order.",
       "headers": "Three headers come with each send: <code>webhook-id</code> (the same at every try of one message), <code>webhook-timestamp</code> (the time of this try, in seconds) and <code>webhook-signature</code>.",
       "verifyTitle": "Check that a message comes from GOFAST",
@@ -9827,12 +9848,19 @@
       "manageTitle": "Manage webhooks with a key",
       "manage": "An administrator manages them in your space, or with one of their keys: <code>GET</code> and <code>POST /v1/partner/webhooks</code>, <code>DELETE /v1/partner/webhooks/'{id}'</code>. The webhook takes the mode of the key, and a key only sees the webhooks of its mode. The secret is given at creation only.",
       "try": "To try it: add a test webhook, then create an order with a test key. One message arrives at that webhook.",
-      "noAnswer": "“No answer” in the list can mean: no answer within 7 seconds, a name that is not found, a certificate that is not valid, or an address that leads to a private network."
+      "noAnswer": "“No answer” in the list can mean: no answer within 7 seconds, a name that is not found, a certificate that is not valid, or an address that leads to a private network.",
+      "weighed": "The <code>order.weight_price_changed</code> message goes to live webhooks only, when a price after weighing is asked, asked again, accepted, refused, withdrawn or lowered. It gives no status and no price: read the order, which is the truth. Two messages can follow each other for one change."
+    },
+    "weighed": {
+      "title": "The price after weighing",
+      "text": "If a parcel weighs more than declared, GOFAST may ask for a new price. The order gives it in <code>weight_price</code>: <code>status</code> (<code>pending</code>, <code>refused</code> or <code>accepted</code>), <code>previous_total_millimes</code> and <code>total_millimes</code>.",
+      "answer": "While the question is open, the delivery waits. Answer <code>accept</code> or <code>refuse</code> with the <code>total_millimes</code> you read. After a refusal nothing more is charged, the parcel stays at GOFAST and GOFAST calls you; you can still accept while the question is open.",
+      "refusals": "Possible refusals: 422 <code>quoteChanged</code>, the total changed, read the order again; 409 <code>notWaiting</code>, no price waits for an answer (also with a test order); 409 <code>deliveryRunning</code>, a driver is on the way with the order, accept once that delivery is over."
     }
   },
   "webhooks": {
     "heading": "Webhooks",
-    "text": "Your software is told each time the status of an order changes. The documentation explains how.",
+    "text": "Your software is told each time the status of an order changes, and when the price changes after weighing. The documentation explains how.",
     "add": "Add",
     "addLabel": "Add a webhook",
     "adminOnly": "A company administrator manages the webhooks.",
@@ -9850,7 +9878,8 @@
       "actions": "Actions"
     },
     "events": {
-      "statusChanged": "Change of an order's status"
+      "statusChanged": "Change of an order's status",
+      "weightPriceChanged": "Change of price after weighing"
     },
     "lastSend": {
       "never": "Nothing sent",

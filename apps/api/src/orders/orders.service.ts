@@ -283,6 +283,8 @@ export type OrderPlan = {
   nullLines: string[];
   /** CLX1 (CMD-06): write the confirmation e-mail to the outbox. False for the merchant file import. */
   confirmationEmail: boolean;
+  /** QA5 (PRO-07): the shop's own order number, on a partner order only. */
+  shopReference: string | null;
   /** The account phone was proved by this order: mark it verified in the same transaction. */
   markPhoneVerified: boolean;
   /**
@@ -317,6 +319,8 @@ export type ListQuery = {
   tracking?: string;
   /** R208 (RA9): only the orders whose price waits for the merchant. */
   weight_price?: "pending";
+  /** QA5 (PRO-07): the partner list only, the shop's own order number, exactly. */
+  reference?: string;
   cursor?: string;
   limit: number;
   /** Set for staff only, and only when a staff filter was sent. */
@@ -514,7 +518,12 @@ export class OrdersService {
   async create(
     actor: Actor,
     body: OrderCreate,
-    ctx: { scope: string | null; guestScope?: string | null; confirmationEmail?: boolean },
+    ctx: {
+      scope: string | null;
+      guestScope?: string | null;
+      confirmationEmail?: boolean;
+      shopReference?: string;
+    },
   ): Promise<OrderOut> {
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
     const phone = PHONE_ORDER_ROLES.includes(actor.role);
@@ -554,6 +563,7 @@ export class OrdersService {
       returnFeeApplies,
       customer,
       confirmationEmail: ctx.confirmationEmail ?? true,
+      shopReference: ctx.shopReference ?? null,
     });
   }
 
@@ -691,6 +701,7 @@ export class OrdersService {
       returnFeeApplies: boolean;
       customer: PhoneCustomer | null;
       confirmationEmail: boolean;
+      shopReference: string | null;
     },
   ): Promise<OrderOut> {
     const { port } = this.d;
@@ -702,6 +713,7 @@ export class OrdersService {
       markPhoneVerified: phone.markPhoneVerified,
       returnFeeApplies: phone.returnFeeApplies,
       confirmationEmail: phone.confirmationEmail,
+      shopReference: phone.shopReference,
       autoConfirm: this.autoConfirmWith(phone.verifiedBefore),
     };
     try {
@@ -728,6 +740,7 @@ export class OrdersService {
     return {
       customer: null,
       confirmationEmail: true,
+      shopReference: null,
       scope,
       at,
       quote,

@@ -12,6 +12,7 @@ post:
     phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and
     the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`;
     `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`).
+    `reference` (QA5 addition) is the shop's own order number: stored, given back and never checked as unique; with a NUL or half a surrogate pair, 400.
     401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company
     (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a
     working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
@@ -56,6 +57,7 @@ get:
   parameters:
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
+    - $ref: "../parameters.yaml#/ShopReference"
   responses:
     "200":
       description: A page of orders.

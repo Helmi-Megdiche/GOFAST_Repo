@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { c, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
+import { apiKeyHash } from "../merchants/partner/partner-keys.ts";
+import { c, contractUrl, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
 
 startContractApi();
 
@@ -14,6 +15,68 @@ const IMPLEMENTED = [
   "getRecipientLink",
   "getRecipientLinkDriver",
 ];
+
+/** A company of its own with a live key and an order whose price after weighing waits (7000, asked 10000). `hex` sets them apart. */
+async function weighedOrder(hex: string): Promise<{ key: string; order: string }> {
+  const q = (text: string, values: unknown[] = []) => c.testDb.superClient.query(text, values);
+  // a company and a key of its own: the runs above used up the minute of the other key
+  const company = (
+    await q("insert into core.companies (legal_name) values ('Boutique Pesée') returning id")
+  ).rows[0].id as string;
+  const by = (
+    await q(
+      "insert into core.accounts (kind, role, full_name) values ('customer', 'merchant', 'Commerçant Pesée') returning id",
+    )
+  ).rows[0].id as string;
+  await q(
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
+    [company, by],
+  );
+  const key = `fg_live_${hex.repeat(32)}`;
+  await q(
+    `insert into core.api_keys (company_id, created_by, name, mode, key_hash, last4, created_at)
+     values ($1, $2, 'Pesee', 'live', $3, $4, now())`,
+    [company, by, apiKeyHash(key), hex.repeat(2)],
+  );
+  const zone = (await q("select id from core.zones limit 1")).rows[0].id;
+  // an order keeps total = the sum of its lines
+  const line = (millimes: number) =>
+    JSON.stringify([{ kind: "base", unit_millimes: millimes, count: 1, millimes }]);
+  const address = (
+    await q(
+      "insert into core.addresses (owner_company_id, line, zone_id) values ($1, 'Rue', $2) returning id",
+      [company, zone],
+    )
+  ).rows[0].id;
+  const recipient = (
+    await q(
+      "insert into core.recipients (owner_company_id, name, phone_e164, address_id) values ($1, 'Test', '+21620999103', $2) returning id",
+      [company, address],
+    )
+  ).rows[0].id;
+  const order = (
+    await q(
+      `insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer, total_millimes,
+         lines, null_lines, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+       values ($6, $1, $2, 'standard', 'cashPickup', 'sender', 7000, $5::jsonb, '{}', $3, $4, 'picked_up', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
+      [company, by, address, recipient, line(7000), `FG-WGHT-00${hex.toUpperCase()}`],
+    )
+  ).rows[0].id as string;
+  const parcel = (
+    await q(
+      `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, status)
+       values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, 'taken') returning id`,
+      [order],
+    )
+  ).rows[0].id;
+  await q(
+    `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+       total_millimes, lines, null_lines, parcel_ids, asked_at)
+     values ($1, 'pending', 7000, $2::jsonb, '{}', 7000, 10000, $3::jsonb, '{}', array[$4::uuid], now())`,
+    [order, line(7000), line(10000), parcel],
+  );
+  return { key, order };
+}
 
 describe("Schemathesis against the contract: the public site and the customer", () => {
   it("finds no difference on the implemented operations", async () => {
@@ -197,6 +260,43 @@ describe("Schemathesis against the contract: the public site and the customer", 
       ["listPartnerWebhooks", "createPartnerWebhook", "deletePartnerWebhook"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Authorization: Bearer ${c.partnerKey}`],
+    );
+  });
+
+  // QA5 (R208): Schemathesis cannot guess the total that waits, so the 200 is asked for with a real one and read against the contract.
+  // The run that follows sends its own bodies to the same order: 422 `quoteChanged`, 409 and 400.
+  it("finds no difference on answerPartnerWeightPrice", async () => {
+    const { key, order } = await weighedOrder("c1");
+    const res = await fetch(contractUrl(`/v1/partner/orders/${order}/weight-price`), {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ decision: "accept", total_millimes: 10000 }),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect([res.status, body.status, body.total_millimes]).toEqual([200, "accepted", 10000]);
+    expect(Object.keys(body).sort()).toEqual([
+      "answered_at",
+      "asked_at",
+      "previous_total_millimes",
+      "status",
+      "total_millimes",
+    ]);
+    await schemathesis(
+      ["answerPartnerWeightPrice"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Authorization: Bearer ${key}`],
+      order,
+    );
+  });
+
+  // QA5: `reference`, `tracking_url` and `weight_price` of an order, read by id and in the list, with the `reference` filter.
+  it("finds no difference on the partner reads of an order", async () => {
+    const { key, order } = await weighedOrder("c2");
+    await schemathesis(
+      ["getPartnerOrder", "listPartnerOrders"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Authorization: Bearer ${key}`],
+      order,
     );
   });
 });

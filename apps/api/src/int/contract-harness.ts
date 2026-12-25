@@ -544,6 +544,9 @@ export function startContractApi(): void {
   });
 }
 
+/** The address of the listening app, for a success answer Schemathesis cannot make up. */
+export const contractUrl = (path: string) => `http://127.0.0.1:${port}${path}`;
+
 /** What `GET /v1/driver/session` answers to this bearer: 200 while its driver is signed in. */
 export async function driverSessionStatus(bearer: string): Promise<number> {
   const res = await fetch(`http://127.0.0.1:${port}/v1/driver/session`, {

@@ -15,6 +15,7 @@ import {
 } from "./partner-orders.service.ts";
 
 const PARTNER_OPERATIONS = [
+  "answerPartnerWeightPrice",
   "createPartnerOrder",
   "createPartnerWebhook",
   "deletePartnerWebhook",
@@ -215,6 +216,7 @@ const service = (create: () => Promise<never>) => {
     findCreated: vi.fn(async () => (made ? (ORDER as never) : null)),
     list: vi.fn(),
     get: vi.fn(),
+    answerWeightPrice: vi.fn(),
   };
   const subject = new PartnerOrdersService({
     senders: {
@@ -234,7 +236,9 @@ const service = (create: () => Promise<never>) => {
     },
     tests: { byScope: vi.fn(), get: vi.fn(), record: vi.fn(), list: vi.fn() },
     announced: async (_, ids) =>
-      new Map(ids.map((id) => [id, { surcharges: [], announced_fees: {} as never }])),
+      new Map(
+        ids.map((id) => [id, { surcharges: [], announced_fees: {} as never, reference: null }]),
+      ),
   });
   return { subject, orders };
 };

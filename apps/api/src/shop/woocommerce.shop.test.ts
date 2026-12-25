@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import https from "node:https";
 import type { AddressInfo } from "node:net";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -75,6 +76,7 @@ beforeAll(async () => {
       redis,
       imports: { redis, authSecret: SECRET },
       webhookSecretKey: KEY,
+      webUrl: ORIGIN,
     }),
   );
   app = await createApp(
@@ -339,6 +341,45 @@ const signed = (body: string, over: { secret?: string; at?: number; id?: string 
 };
 const secretInShop = () => shop.php("echo get_option('gofast_connection')['webhook_secret'];");
 const EVENTS = "/wp-json/gofast/v1/events";
+
+// ---- the price after weighing (R208) -------------------------------------------------------------------------------------------------------
+/** An agent weighs the parcel heavier than declared: the database asks the merchant for a new price, or asks again. */
+async function weigh(gofastId: string, extra: number) {
+  const [{ id: parcel }] = await q(
+    "update core.parcels set status = 'taken', weight_measured_g = 5000 where order_id = $1 returning id",
+    [gofastId],
+  );
+  const agent = await account(testDb, "agent");
+  await appDb.withActor({ userId: agent, accountId: agent, role: "agent" }, (tx) =>
+    tx.execute(sql`select core.price_parcel_weight(${parcel}::uuid, ${extra}::bigint, now())`),
+  );
+}
+const totalAtGofast = async (id: string) =>
+  Number((await q("select total_millimes as n from core.orders where id = $1", [id]))[0].n);
+const priceAtGofast = async (id: string) =>
+  (
+    await q(
+      "select status from core.order_weight_prices where order_id = $1 order by seq desc limit 1",
+      [id],
+    )
+  )[0]?.status as string | undefined;
+const tnd = (millimes: number) =>
+  `${Math.floor(millimes / 1000)},${String(millimes % 1000).padStart(3, "0")} TND`;
+const orderPage = async (id: number) =>
+  (await admin.get(`/wp-admin/admin.php?page=wc-orders&action=edit&id=${id}`)).body;
+/** An order picked up by the driver, then weighed; the webhook tells the shop, whose queue reads the order. */
+async function weighedOrder(extra: number) {
+  const id = await buy();
+  await shop.runQueue();
+  const { id: gofastId } = await inShop(id);
+  await move(gofastId, "picked_up");
+  await tell();
+  const before = await totalAtGofast(gofastId);
+  await weigh(gofastId, extra);
+  await tell();
+  await shop.runQueue();
+  return { id, gofastId, before };
+}
 
 // ---- the tests, in the order a merchant lives them -----------------------------------------------------------------------------------------
 describe("PRO-08 a WooCommerce shop", () => {
@@ -694,6 +735,67 @@ describe("PRO-08 a WooCommerce shop", () => {
     await q("update core.orders set status = 'confirmed' where id = $1", [gofastId]);
     await orderAction(id, "gofast_refresh");
     expect((await inShop(id)).gofast).toBe("confirmed");
+  });
+
+  it("PRO-08: the order number of the shop goes to GOFAST, and the tracking number is a link", async () => {
+    const id = await buy();
+    await shop.runQueue();
+    const { id: gofastId, tracking } = await inShop(id);
+    expect(await q("select shop_reference from core.orders where id = $1", [gofastId])).toEqual([
+      { shop_reference: String(id) },
+    ]);
+    const link = `<a href="${ORIGIN}/fr/suivi?n=${tracking}" target="_blank" rel="noopener">`;
+    expect(await orderPage(id)).toContain(link);
+    expect((await admin.get("/wp-admin/admin.php?page=wc-orders")).body).toContain(link);
+  });
+
+  it("PRO-08 R208: a price after weighing waits for the merchant, who accepts it from the order", async () => {
+    const { id, gofastId, before } = await weighedOrder(3000);
+    const total = before + 3000;
+    const waits = `the price of the delivery changes from ${tnd(before)} to ${tnd(total)}`;
+    expect((await inShop(id)).notes.filter((n) => n.includes(waits))).toHaveLength(1);
+    expect((await inShop(id)).status).toBe("processing");
+    const page = await orderPage(id);
+    for (const text of ["New price to accept", tnd(before), tnd(total)])
+      expect(words(page)).toContain(text);
+    expect(page).toContain('value="gofast_accept_price"');
+    expect(page).toContain('value="gofast_refuse_price"');
+    expect(await totalAtGofast(gofastId)).toBe(before);
+
+    const after = await orderAction(id, "gofast_accept_price");
+    expect(await totalAtGofast(gofastId)).toBe(total);
+    expect(await priceAtGofast(gofastId)).toBe("accepted");
+    expect((await inShop(id)).notes.join()).toContain(
+      `The new GOFAST price is accepted: ${tnd(total)}.`,
+    );
+    expect((await inShop(id)).status).toBe("processing");
+    expect(after).not.toContain('value="gofast_accept_price"');
+    expect(words(after)).toContain(tnd(total));
+  });
+
+  it("PRO-08 R208: a refused price charges nothing more, and can still be accepted", async () => {
+    const { id, gofastId, before } = await weighedOrder(3000);
+    const page = await orderAction(id, "gofast_refuse_price");
+    expect(await priceAtGofast(gofastId)).toBe("refused");
+    expect(await totalAtGofast(gofastId)).toBe(before);
+    expect((await inShop(id)).notes.join()).toContain("The new price is refused.");
+    expect(page).toContain('value="gofast_accept_price"');
+    expect(page).not.toContain('value="gofast_refuse_price"');
+  });
+
+  it("PRO-08 R208: a price that moved since the page was opened, or was not on it, changes nothing", async () => {
+    const { id, gofastId, before } = await weighedOrder(3000);
+    // the page was opened at the first price, then the parcel was weighed again
+    await weigh(gofastId, 4000);
+    await orderAction(id, "gofast_accept_price", { gofast_price_seen: String(before + 3000) });
+    expect(await totalAtGofast(gofastId)).toBe(before);
+    expect(await priceAtGofast(gofastId)).toBe("pending");
+    const { notes } = await inShop(id);
+    expect(notes.join()).toContain("The price changed since you opened the order.");
+    expect(notes.join()).toContain(`to ${tnd(before + 4000)}`);
+    await orderAction(id, "gofast_accept_price", { gofast_price_seen: "" });
+    expect(await totalAtGofast(gofastId)).toBe(before);
+    expect((await inShop(id)).notes.join()).toContain("the new price was not on the page");
   });
 
   it("PRO-08: works the same when WooCommerce keeps its orders as posts", async () => {

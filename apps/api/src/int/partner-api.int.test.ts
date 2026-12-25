@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -68,7 +69,7 @@ beforeAll(async () => {
       proofs: { files: new MemoryFileStore() },
     }),
     meOptions(deps),
-    merchantsOptions({ db: appDb, redis, imports: { redis, authSecret: SECRET } }),
+    merchantsOptions({ db: appDb, redis, webUrl: ORIGIN, imports: { redis, authSecret: SECRET } }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -236,12 +237,15 @@ const PARTNER_ORDER_FIELDS = [
   "parcels",
   "payment_mode",
   "recipient_name",
+  "reference",
   "service",
   "status",
   "surcharges",
   "test",
   "total_millimes",
   "tracking_number",
+  "tracking_url",
+  "weight_price",
 ];
 
 describe("PRO-07 EX13 the API keys", () => {
@@ -884,6 +888,237 @@ describe("PRO-07 EX13 the test environment", () => {
     await fill(other.company, 1, "29 days");
     expect(await purgeTestOrders(workerDb)).toBe(3);
     expect([await testsOf(m), await testsOf(other)]).toEqual([200, 1]);
+  });
+});
+
+describe("PRO-07 the shop's reference and the tracking page (QA5)", () => {
+  it("PRO-07: the reference is stored, given back, listed and filtered, with a live key and with a test key; it is not unique", async () => {
+    for (const mode of ["live", "test"] as const) {
+      const m = await merchant();
+      const k = await newKey(m, mode);
+      const made: any[] = [];
+      for (const reference of ["CMD 1001", "CMD 1001", "CMD 1002", undefined]) {
+        const res = await send(k.secret, order(reference === undefined ? {} : { reference }));
+        expect(res.statusCode, res.body).toBe(201);
+        made.push(res.json());
+      }
+      expect(made.map((o) => o.reference)).toEqual(["CMD 1001", "CMD 1001", "CMD 1002", null]);
+      expect((await partner(k.secret, "GET", `/v1/partner/orders/${made[0].id}`)).json()).toEqual(
+        made[0],
+      );
+      const list = async (query: string) =>
+        (await partner(k.secret, "GET", `/v1/partner/orders?${query}`)).json();
+      expect((await list("limit=10")).items.map((o: any) => o.id)).toEqual(
+        made.map((o) => o.id).reverse(),
+      );
+      const first = await list("reference=CMD%201001&limit=1");
+      const rest = await list(`reference=CMD%201001&limit=1&cursor=${first.next_cursor}`);
+      expect([...first.items, ...rest.items]).toEqual([made[1], made[0]]);
+      expect(rest.next_cursor).toBeNull();
+      for (const none of ["cmd%201001", "CMD", "CMD%201003"])
+        expect((await list(`reference=${none}`)).items, none).toEqual([]);
+      // another company with the same reference sees nothing of this one
+      const other = await newKey(await merchant(), mode);
+      const theirs = await partner(other.secret, "GET", "/v1/partner/orders?reference=CMD%201001");
+      expect(theirs.json().items).toEqual([]);
+    }
+  });
+
+  it("PRO-07: a blank, too long or unstorable reference is 400 on reference in both modes, in the body and in the query; nothing is made", async () => {
+    const m = await merchant();
+    for (const mode of ["live", "test"] as const) {
+      const k = await newKey(m, mode);
+      for (const reference of ["", "   ", "a".repeat(101), "a\u0000b", "a\ud83d", 12, null]) {
+        const res = await send(k.secret, order({ reference }));
+        expect([res.statusCode, res.json().error?.fields?.[0]?.name], String(reference)).toEqual([
+          400,
+          "reference",
+        ]);
+      }
+      for (const query of ["", "%20", "a".repeat(101), "a%00b"]) {
+        const res = await partner(k.secret, "GET", `/v1/partner/orders?reference=${query}`);
+        expect([res.statusCode, res.json().error?.fields?.[0]?.name], query).toEqual([
+          400,
+          "reference",
+        ]);
+      }
+      expect((await send(k.secret, order({ reference: "a".repeat(100) }))).statusCode).toBe(201);
+    }
+    expect([await ordersOf(m), await testsOf(m)]).toEqual([1, 1]);
+  });
+
+  it("PRO-07 R202: the same Idempotency-Key with another reference is 409", async () => {
+    const m = await merchant();
+    for (const mode of ["live", "test"] as const) {
+      const k = await newKey(m, mode);
+      const idem = randomUUID();
+      const made = await send(k.secret, order({ reference: "A-1" }), idem);
+      expect((await send(k.secret, order({ reference: "A-1" }), idem)).json()).toEqual(made.json());
+      expect(code(await send(k.secret, order({ reference: "A-2" }), idem))).toEqual([
+        409,
+        "KEY_REUSED",
+      ]);
+    }
+    expect([await ordersOf(m), await testsOf(m)]).toEqual([1, 1]);
+  });
+
+  it("PRO-07: tracking_url is the public page of the number, never the recipient's link; null for a test order", async () => {
+    const m = await merchant();
+    const live = await newKey(m, "live");
+    const trial = await newKey(m, "test");
+    const real = (await send(live.secret)).json();
+    expect(real.tracking_url).toBe(`${ORIGIN}/fr/suivi?n=${real.tracking_number}`);
+    expect(real.tracking_url).not.toContain("/d/");
+    expect(real.weight_price).toBeNull();
+    const test = (await send(trial.secret)).json();
+    expect([test.tracking_url, test.weight_price, test.reference]).toEqual([null, null, null]);
+  });
+
+  it("PRO-07: a test order stored before these fields reads them as null", async () => {
+    const m = await merchant();
+    const k = await newKey(m, "test");
+    const made = (await send(k.secret, order({ reference: "B-1" }))).json();
+    await q(
+      "update core.partner_test_orders set answer = answer - 'reference' - 'tracking_url' - 'weight_price' where company_id = $1",
+      [m.company],
+    );
+    const old = { ...made, reference: null };
+    expect((await partner(k.secret, "GET", `/v1/partner/orders/${made.id}`)).json()).toEqual(old);
+    expect((await partner(k.secret, "GET", "/v1/partner/orders")).json().items).toEqual([old]);
+    expect((await web(m, "GET", "/v1/me/test-orders")).json()).toEqual([old]);
+  });
+});
+
+/** The parcel is taken and weighed heavier than declared, by an agent: a price waits for the merchant (R208). */
+async function weighed(orderId: string, extra = 3000) {
+  await q(
+    "update core.parcels set status = 'taken', weight_measured_g = 5000 where order_id = $1",
+    [orderId],
+  );
+  await q("update core.orders set status = 'picked_up' where id = $1", [orderId]);
+  const parcel = (await q("select id from core.parcels where order_id = $1", [orderId])).rows[0]
+    .id as string;
+  const agent = await account(testDb, "agent");
+  await appDb.withActor({ userId: agent, accountId: agent, role: "agent" }, (tx) =>
+    tx.execute(sql`select core.price_parcel_weight(${parcel}::uuid, ${extra}::bigint, now())`),
+  );
+}
+const answer = (key: string, id: string, decision: "accept" | "refuse", total_millimes: number) =>
+  partner(key, "POST", `/v1/partner/orders/${id}/weight-price`, {
+    body: { decision, total_millimes },
+  });
+const pricesOf = async (orderId: string) =>
+  (
+    await q("select status from core.order_weight_prices where order_id = $1 order by seq", [
+      orderId,
+    ])
+  ).rows.map((r) => r.status as string);
+
+describe("R208 PRO-07 EX13 the price after weighing, by API (QA5)", () => {
+  it("R208: the order says the price that waits; refused then accepted, each replayed by state", async () => {
+    const m = await merchant();
+    const k = await newKey(m, "live");
+    const made = (await send(k.secret, order({ reference: "W-1" }))).json();
+    const old = made.total_millimes as number;
+    await weighed(made.id);
+    const read = async () =>
+      (await partner(k.secret, "GET", `/v1/partner/orders/${made.id}`)).json();
+    const waiting = await read();
+    expect(waiting).toMatchObject({
+      total_millimes: old,
+      weight_price: {
+        status: "pending",
+        previous_total_millimes: old,
+        total_millimes: old + 3000,
+        answered_at: null,
+      },
+    });
+    expect(
+      (await partner(k.secret, "GET", "/v1/partner/orders?reference=W-1")).json().items,
+    ).toEqual([waiting]);
+
+    expect(problem(await answer(k.secret, made.id, "accept", old))).toEqual([
+      422,
+      ["total_millimes:quoteChanged"],
+    ]);
+    const refused = await answer(k.secret, made.id, "refuse", old + 3000);
+    expect(refused.statusCode, refused.body).toBe(200);
+    expect(refused.json().status).toBe("refused");
+    expect((await answer(k.secret, made.id, "refuse", old + 3000)).json()).toEqual(refused.json());
+
+    const accepted = await answer(k.secret, made.id, "accept", old + 3000);
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    expect(accepted.json().status).toBe("accepted");
+    expect((await answer(k.secret, made.id, "accept", old + 3000)).json()).toEqual(accepted.json());
+    expect(await read()).toMatchObject({
+      total_millimes: old + 3000,
+      weight_price: accepted.json(),
+    });
+    expect(await pricesOf(made.id)).toEqual(["accepted"]);
+    expect(problem(await answer(k.secret, made.id, "refuse", old + 3000))).toEqual([
+      409,
+      ["decision:notWaiting"],
+    ]);
+  });
+
+  it("R208: no price waits is 409 notWaiting, for a live order and for a test order", async () => {
+    const m = await merchant();
+    for (const mode of ["live", "test"] as const) {
+      const k = await newKey(m, mode);
+      const made = (await send(k.secret)).json();
+      expect(problem(await answer(k.secret, made.id, "accept", made.total_millimes))).toEqual([
+        409,
+        ["decision:notWaiting"],
+      ]);
+    }
+  });
+
+  it("R208: a driver on the delivery: accept is 409 deliveryRunning, nothing written", async () => {
+    const m = await merchant();
+    const k = await newKey(m, "live");
+    const made = (await send(k.secret)).json();
+    await weighed(made.id);
+    await q(
+      "insert into core.missions (order_id, kind, status, accepted_at) values ($1, 'delivery', 'accepted', now())",
+      [made.id],
+    );
+    expect(problem(await answer(k.secret, made.id, "accept", made.total_millimes + 3000))).toEqual([
+      409,
+      ["decision:deliveryRunning"],
+    ]);
+    expect(await pricesOf(made.id)).toEqual(["pending"]);
+  });
+
+  it("EX13: another company, the other mode, an unknown id or a revoked key answers no price; nothing is written", async () => {
+    const m = await merchant();
+    const other = await merchant();
+    // the person who made the other key is also a member of the company of the order: the key's company decides
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
+      [m.company, other.id],
+    );
+    const live = await newKey(m, "live");
+    const trial = await newKey(m, "test");
+    const theirs = (await newKey(other, "live")).secret;
+    const made = (await send(live.secret)).json();
+    const test = (await send(trial.secret)).json();
+    await weighed(made.id);
+    const total = (made.total_millimes as number) + 3000;
+    for (const [key, id] of [
+      [theirs, made.id],
+      [trial.secret, made.id],
+      [live.secret, test.id],
+      [live.secret, randomUUID()],
+    ] as const)
+      expect(code(await answer(key, id, "accept", total))).toEqual([404, "NOT_FOUND"]);
+    await web(m, "DELETE", `/v1/me/api-keys/${live.id}`);
+    expect(code(await answer(live.secret, made.id, "accept", total))).toEqual([
+      401,
+      "AUTH_REQUIRED",
+    ]);
+    expect(await pricesOf(made.id)).toEqual(["pending"]);
+    const answered = "entity_id = $1 and action in ('weightPriceAccepted', 'weightPriceRefused')";
+    expect(await count("gestion.audit_events", answered, [made.id])).toBe(0);
   });
 });
 

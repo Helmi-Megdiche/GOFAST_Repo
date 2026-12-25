@@ -108,6 +108,7 @@ const merchants = merchantsOptions({
   db,
   redis,
   imports: { redis, authSecret },
+  webUrl: config.publicWebUrl,
   webhookSecretKey: config.webhookSecretKey,
 });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.

@@ -218,6 +218,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "acceptStaffInvitation",
       "addDriverApplicationDocument",
       "addVehicleMileage",
+      "answerPartnerWeightPrice",
       "answerWeightPrice",
       "approveContract",
       "approveCreditNote",
