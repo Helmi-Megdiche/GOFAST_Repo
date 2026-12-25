@@ -30,6 +30,7 @@ import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { OrderStatusBadge } from "./order-status";
+import { OrderAgain } from "@/components/order/order-again";
 import { PromoCodeText } from "@/components/order/promo-code";
 import { WeightPriceCard } from "./weight-price";
 import { useLoader, type Loaded } from "./use-loader";
@@ -199,6 +200,7 @@ function Found({
             guarded
             onChanged={onChanged}
           />
+          <OrderAgain order={order} />
         </div>
       </div>
 

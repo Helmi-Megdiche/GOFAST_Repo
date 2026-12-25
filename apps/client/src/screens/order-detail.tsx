@@ -20,6 +20,7 @@ import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { DriverBlock } from "@/components/map/driver-block";
 import { DateTime } from "@/components/money";
 import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-placed-order";
+import { OrderAgain } from "@/components/order/order-again";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { Link } from "@/i18n/navigation";
 import { profilePort } from "@/lib/data";
@@ -195,6 +196,7 @@ function Finished({ order, onChanged }: Props) {
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       <Parcels order={order} onChanged={onChanged} proofFirst />
       <PriceCard order={order} merchant={false} />
+      <OrderAgain order={order} inApp />
       <SenderCashReceipt order={order} onRetry={onChanged} />
       <Button as={Link} href={INVOICES_PATH} variant="secondary" size="lg" fullWidth>
         {app("invoice")}

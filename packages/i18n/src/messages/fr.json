@@ -1658,6 +1658,16 @@
       "freeApartFromTravel": "Aucuns frais d'annulation : le livreur n'est pas encore arrivé.",
       "travelFees": "À part des frais d'annulation, des frais de déplacement peuvent rester à payer pour une collecte impossible : <fee></fee>.",
       "travelUnknown": "Des frais de déplacement peuvent rester dus selon les CGV."
+    },
+    "again": {
+      "button": "Commander à nouveau",
+      "busy": "Préparation…",
+      "failed": "Impossible de reprendre cette commande. Réessayez.",
+      "title": "Commander à nouveau",
+      "replace": "La commande que vous avez commencée sera remplacée.",
+      "cod": "Le contre-remboursement n'est pas repris : ce formulaire ne le propose pas.",
+      "continue": "Continuer",
+      "cancel": "Annuler"
     }
   },
   "parcels": {

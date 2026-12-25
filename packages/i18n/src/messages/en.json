@@ -1658,6 +1658,16 @@
       "freeApartFromTravel": "No cancellation fee: the driver has not arrived yet.",
       "travelFees": "Apart from any cancellation fee, a travel fee may remain to be paid for a failed pickup: <fee></fee>.",
       "travelUnknown": "A travel fee may still be due under the terms of sale."
+    },
+    "again": {
+      "button": "Order again",
+      "busy": "Preparing…",
+      "failed": "We could not reuse this order. Try again.",
+      "title": "Order again",
+      "replace": "The order you started will be replaced.",
+      "cod": "The cash on delivery is not carried over: this form does not offer it.",
+      "continue": "Continue",
+      "cancel": "Cancel"
     }
   },
   "parcels": {

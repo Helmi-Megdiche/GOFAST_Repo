@@ -1485,6 +1485,13 @@
    "prs": [597]
   },
   {
+   "id": "YC1",
+   "group": "clientextras",
+   "title": "Order again from a past order, at today's price (CMD-11)",
+   "state": "done",
+   "prs": []
+  },
+  {
    "id": "XA3",
    "group": "merchants",
    "title": "API keys for merchants, a test environment and orders sent by a shop's own software",

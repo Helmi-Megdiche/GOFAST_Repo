@@ -16,7 +16,7 @@ import {
   type CancelOffer,
   type CancelRecord,
 } from "../data/cancel-option";
-import type { OrdersPort } from "../data/ports";
+import type { OrderCopyView, OrdersPort } from "../data/ports";
 import { buildOrdersPage, periodOf, trackingSearched, type OrderRow } from "../data/orders-page";
 import type {
   RecipientLinkResult,
@@ -320,12 +320,42 @@ function detailOf(
   };
 }
 
+type ApiCopy = components["schemas"]["OrderCopy"];
+
+const copyAddress = ({ zone_id, ...address }: ApiCopy["sender"]["address"]) => ({
+  ...address,
+  zoneId: zone_id,
+});
+
+/** CMD-11: the API's copy as the order form's view. */
+const copyOf = ({ sender, recipient, parcel, service }: ApiCopy): OrderCopyView => ({
+  sender: { name: sender.name, phone: sender.phone, address: copyAddress(sender.address) },
+  recipient: {
+    name: recipient.name,
+    phone: recipient.phone,
+    address: copyAddress(recipient.address),
+    instructions: recipient.instructions,
+    smsLanguage: recipient.sms_locale,
+  },
+  parcel: {
+    type: parcel.type,
+    weightsG: parcel.parcels.map((p) => p.weight_g),
+    content: parcel.content,
+    declaredValueMillimes: parcel.declared_value_millimes,
+    fragile: parcel.fragile,
+    packaging: parcel.packaging,
+    codMillimes: parcel.cod_millimes,
+  },
+  service,
+});
+
 type OrdersRead = Pick<
   OrdersPort,
   | "listOrders"
   | "listNews"
   | "getConfirmation"
   | "getOrderDetail"
+  | "getOrderCopy"
   | "getOrderDriver"
   | "getOrderChat"
   | "sendOrderChatMessage"
@@ -540,6 +570,17 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         readCashReceipts(client, id),
       ]);
       return { status: "found", order: detailOf(order, history, proofs, rating, cashReceipts) };
+    },
+
+    async getOrderCopy(_session, code) {
+      const id = await idOf(client, code);
+      if (!id) return { status: "notFound" };
+      const { data, error, response } = await client.GET("/v1/orders/{id}/copy", {
+        params: { path: { id } },
+      });
+      if (response.status === 404) return { status: "notFound" };
+      if (!response.ok || !data) fail(response.status, error);
+      return { status: "found", copy: copyOf(data) };
     },
 
     async getOrderDriver(_session, code) {
