@@ -1,0 +1,32 @@
+post:
+  operationId: verifyCustomerPhoneCode
+  summary: Check the code the caller reads, and get their account
+  description: >-
+    QH1 (BO-04, R101, R102, DR04). With the right code, answers the account to use as `customer_id` of `createQuote` and `createOrder`: the
+    one of this phone, now verified, or a new light account (no password, as for a guest order, CMD-03). A new account has no name (`name` is
+    empty) until its first order gives it the sender's. The person can sign up later with the same phone and keeps the orders. An account whose
+    phone is verified already is answered unchanged. Written in the audit log (R805), with no phone and no name.
+    A wrong code answers 422 RULE_REFUSED on `code`, with the reason `wrong`, `expired` or `noCode` and `details.attempts_left`; too many
+    wrong codes answer 429 TOO_MANY_ATTEMPTS with `Retry-After`. 422 `phoneTaken` on `phone` when the phone became the one of a staff or driver account
+    since the code was sent. After an answer that never came, `findCustomer` says whether the account is there.
+  tags: [orders]
+  x-roles: [agent, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/account.yaml#/CustomerPhoneCodeVerify" }
+  responses:
+    "200":
+      description: The code is right.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/CustomerLookup" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -10,7 +10,7 @@ import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
 import type { OrderDetailResult, WeightPriceDecision, WeightPriceResult } from "./account-orders";
 import type { LabelOrder, PrintResult } from "./labels";
-import type { InvoiceResult, InvoicesPage } from "./invoices";
+import type { InvoiceResult, InvoicesPage, InvoicesSlice, InvoicesSliceQuery } from "./invoices";
 import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
@@ -760,6 +760,10 @@ export interface InvoicesPort {
   readonly kind: "mock" | "api";
   /** Throws NetworkError, AuthRequiredError or ServerError. */
   list(session: Session): Promise<InvoicesPage>;
+  /** A company's invoices, one page of 25, newest first (/pro/factures). */
+  page(session: Session, query: InvoicesSliceQuery): Promise<InvoicesSlice>;
+  /** The sum still due on every unpaid or partly paid invoice; never a partial sum. */
+  companyDue(session: Session): Promise<number>;
   /** By invoice number or credit note number; another account's answers like a missing one. */
   get(session: Session, number: string): Promise<InvoiceResult>;
 }

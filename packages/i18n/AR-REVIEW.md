@@ -30,6 +30,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.seeAll` | عرض الكل | Tout voir | [ ] |
 | `account.home.seeDetail` | عرض التفاصيل | Voir le détail | [ ] |
 | `account.home.seeDetailOf` | عرض تفاصيل الطلب {code} | Voir le détail de la commande {code} | [ ] |
+| `account.home.seeInvoices` | عرض فواتيري | Voir mes factures | [ ] |
 | `account.home.settled` | لا مبالغ مستحقة عليك. | Vous êtes à jour. | [ ] |
 | `account.home.slots.frequentRecipients` | المستلمون المتكررون | Destinataires fréquents | [ ] |
 | `account.home.slots.inProgress` | الطلبات الجارية | Commandes en cours | [ ] |
@@ -413,6 +414,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.departure` | GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}. | GOFAST : le livreur est en route avec votre colis {tracking_number}. | [ ] |
 | `apiSms.invoiceReminderDueToday` | GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}. | [ ] |
 | `apiSms.invoiceReminderOverdue` | GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}. | [ ] |
+| `apiSms.phoneOrderCode` | GOFAST: رمزك هو {code}، صالح لمدة {minutes} دقائق. أعطه فقط لوكيل GOFAST الذي يسجل طلبك على الهاتف. | GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone. | [ ] |
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
@@ -719,6 +721,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
+| `backoffice.audit.actions.customer_phoneCode` | طلب رمز لمتصل | Code demandé pour un appelant | [ ] |
+| `backoffice.audit.actions.customer_phoneVerified` | تأكيد هاتف عميل مع وكيل | Téléphone d'un client vérifié avec un agent | [ ] |
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
@@ -3715,12 +3719,28 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.checkOrders` | عرض قائمة الطلبات | Voir la liste des commandes | [ ] |
 | `backoffice.orders.phoneOrder.create` | إنشاء الطلب وإرسال الرسالة | Créer et envoyer le SMS | [ ] |
 | `backoffice.orders.phoneOrder.creating` | جارٍ الإنشاء… | Création… | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.check` | التحقق من الرمز | Vérifier le code | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.checking` | جارٍ التحقق… | Vérification… | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.expired` | لم يعد هذا الرمز صالحًا. أرسل رمزًا آخر. | Ce code n'est plus valable. Envoyez-en un autre. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.label` | الرمز الذي يقرؤه المتصل | Code lu par l'appelant | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.language` | لغة الرسالة القصيرة | Langue du SMS | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.limited` | محاولات أو رسائل كثيرة. أعد المحاولة على الساعة <time></time>. | Trop d'essais ou d'envois. Réessayez à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.phoneTaken` | هذا الهاتف لأحد الموظفين أو السائقين: لا يمكن استعماله لطلب. | Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.required` | أدخل الرمز المكوّن من 6 أرقام. | Saisissez le code à 6 chiffres. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.resend` | إرسال رمز آخر | Renvoyer un code | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.resendAt` | يمكن الإرسال من جديد على الساعة <time></time>. | Nouvel envoi possible à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.send` | إرسال الرمز | Envoyer le code | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.sent` | أُرسل الرمز إلى <phone></phone>. اطلب من المتصل أن يقرأه لك. | Code envoyé au <phone></phone>. Demandez à l'appelant de vous le lire. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.wrong` | رمز غير صحيح. {left, plural, zero {لم تبق أي محاولة.} one {بقيت محاولة واحدة.} two {بقيت محاولتان.} few {بقيت # محاولات.} many {بقيت # محاولة.} other {بقيت # محاولة.}} | Code incorrect. {left, plural, one {Il reste # essai.} other {Il reste # essais.}} | [ ] |
 | `backoffice.orders.phoneOrder.customer.found` | عميل معروف: <name></name>، {kind}. | Client connu : <name></name>, {kind}. | [ ] |
+| `backoffice.orders.phoneOrder.customer.foundNoName` | تم تأكيد الهاتف. سيكون اسم المرسل، في قسم الاستلام، هو اسم الحساب. | Téléphone vérifié. Le nom de l'expéditeur, dans la collecte, sera celui du compte. | [ ] |
 | `backoffice.orders.phoneOrder.customer.kinds.customer` | فرد | particulier | [ ] |
 | `backoffice.orders.phoneOrder.customer.kinds.merchant` | تاجر | commerçant | [ ] |
 | `backoffice.orders.phoneOrder.customer.limited` | عمليات بحث كثيرة. أعد المحاولة بعد قليل. | Trop de recherches. Réessayez dans un moment. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب عميل بهذا الهاتف. الحسابات التي ينشئها الموظفون ستأتي لاحقًا. | Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا الزبون غير مؤكَّد. على الزبون أن يؤكده بنفسه أولًا: لا يمكن للموظفين القيام بذلك نيابةً عنه. | Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place. | [ ] |
+| `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب عميل بهذا الهاتف. أرسل رمزًا إلى المتصل لتسجيل طلبه. | Aucun compte client avec ce téléphone. Envoyez un code à l'appelant pour prendre sa commande. | [ ] |
+| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا العميل غير مؤكد بعد. أرسل إليه رمزًا لتسجيل طلبه. | Le téléphone de ce client n'est pas encore vérifié. Envoyez-lui un code pour prendre sa commande. | [ ] |
 | `backoffice.orders.phoneOrder.customer.phone` | هاتف المتصل | Téléphone de l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.search` | بحث | Rechercher | [ ] |
 | `backoffice.orders.phoneOrder.customer.searching` | جارٍ البحث… | Recherche… | [ ] |
@@ -5536,6 +5556,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
 | `claims.new.errors.network` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
 | `claims.new.errors.notInCompany` | هذا الطلب غير موجود ضمن طلبات مؤسستكم. | Cette commande n'existe pas dans votre entreprise. | [ ] |
+| `claims.new.errors.notOnInvoice` | هذا الرقم غير وارد في هذه الفاتورة. | Ce numéro ne figure pas sur cette facture. | [ ] |
 | `claims.new.errors.numberInvalid` | هذا الرقم ليس بالصيغة FG-XXXX-XXXX. | Ce numéro n'est pas au format FG-XXXX-XXXX. | [ ] |
 | `claims.new.errors.numberRequired` | أدخل رقم التتبع. | Saisissez le numéro de suivi. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
@@ -5548,6 +5569,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.message` | رسالتك | Votre message | [ ] |
 | `claims.new.notFound.text` | هذا الطلب أو هذه الفاتورة غير موجودة في حسابك. | Cette commande ou cette facture n'existe pas dans votre compte. | [ ] |
 | `claims.new.notFound.textCompany` | هذا الطلب غير موجود ضمن طلبات مؤسستكم. | Cette commande n'existe pas dans votre entreprise. | [ ] |
+| `claims.new.notFound.textCompanyInvoice` | هذا الطلب أو هذه الفاتورة غير موجودة في مؤسستكم. | Cette commande ou cette facture n'existe pas dans votre entreprise. | [ ] |
 | `claims.new.notFound.title` | الطلب أو الفاتورة غير موجودة | Commande ou facture introuvable | [ ] |
 | `claims.new.notFound.titleCompany` | الطلب غير موجود | Commande introuvable | [ ] |
 | `claims.new.number` | رقم تتبع الطلب | Numéro de suivi de la commande | [ ] |
@@ -6579,7 +6601,7 @@ native-speaker review before release (CLAUDE.md).
 | `help.questions.deliveryCode.a` | يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لطرد يُدفع ثمنه عند الاستلام، يجب أيضًا أن يوافق موظف من GOFAST على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر. | Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour un colis payé à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais. | [ ] |
 | `help.questions.deliveryCode.q` | ما فائدة رمز التسليم؟ | À quoi sert le code de remise ? | [ ] |
 | `help.questions.invoice.a` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. | [ ] |
-| `help.questions.invoice.aWithSpace` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. يجد الأفراد فواتيرهم بصيغة PDF في مساحتهم، ضمن قسم الفواتير. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures. | [ ] |
+| `help.questions.invoice.aWithSpace` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. يجد الأفراد فواتيرهم بصيغة PDF في مساحتهم، ضمن قسم الفواتير؛ ويجدها مسؤول المؤسسة في مساحة التاجر، ضمن قسم الفواتير. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures ; l'administrateur d'une entreprise, dans son espace commerçant, rubrique Factures. | [ ] |
 | `help.questions.invoice.q` | كيف أحصل على فاتورتي؟ | Comment obtenir ma facture ? | [ ] |
 | `help.questions.price.a` | حسب العرض والمنطقة والمسافة والوزن. تظهر التفاصيل قبل التأكيد، والسعر مضمون لمدة 15 دقيقة. | Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti 15 minutes. | [ ] |
 | `help.questions.price.q` | كيف يُحسب السعر؟ | Comment le prix est-il calculé ? | [ ] |
@@ -6660,6 +6682,21 @@ native-speaker review before release (CLAUDE.md).
 | `install.lead` | ستفتحه بعد ذلك مثل أي تطبيق، دون المرور عبر متجر التطبيقات. | Vous l'ouvrez ensuite comme une application, sans passer par un magasin d'applications. | [ ] |
 | `install.smsNote` | حتى دون إشعارات، ستصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
 | `install.title` | أضف GOFAST إلى هاتفك | Ajoutez GOFAST à votre téléphone | [ ] |
+| `invoices.company.adminOnly` | الفواتير مخصصة لمسؤول في مؤسستكم. | Les factures sont réservées à un administrateur de votre entreprise. | [ ] |
+| `invoices.company.allMonths` | كل الفواتير | Toutes les factures | [ ] |
+| `invoices.company.dueError` | تعذّر حساب المبلغ المستحق. | La somme à régler n'a pas pu être calculée. | [ ] |
+| `invoices.company.dueLabel` | فواتير واجبة الدفع | Factures à régler | [ ] |
+| `invoices.company.dueLoading` | جارٍ حساب المبلغ المستحق… | Calcul de la somme à régler… | [ ] |
+| `invoices.company.dueNone` | لا توجد فاتورة واجبة الدفع | Aucune facture à régler | [ ] |
+| `invoices.company.dueSome` | المبلغ المتبقي على فواتيركم | Somme restant due sur vos factures | [ ] |
+| `invoices.company.emptyMonthText` | تصدر فاتورة الشهر بعد نهايته. اختاروا شهرًا آخر أو كل الفواتير. | La facture d'un mois est émise après la fin de ce mois. Choisissez un autre mois ou toutes les factures. | [ ] |
+| `invoices.company.emptyMonthTitle` | لم تصدر أي فاتورة في هذا الشهر | Aucune facture émise ce mois-là | [ ] |
+| `invoices.company.emptyText` | تظهر هنا فواتير مؤسستكم. | Les factures de votre entreprise apparaissent ici. | [ ] |
+| `invoices.company.loadingMore` | جارٍ التحميل… | Chargement… | [ ] |
+| `invoices.company.month` | شهر الإصدار | Émises en | [ ] |
+| `invoices.company.more` | عرض المزيد | Afficher plus | [ ] |
+| `invoices.company.moreError` | تعذّر تحميل بقية الفواتير. | La suite n'a pas pu être chargée. | [ ] |
+| `invoices.company.shown` | {count, plural, one {فاتورة واحدة معروضة} two {فاتورتان معروضتان} few {# فواتير معروضة} many {# فاتورة معروضة} other {# فاتورة معروضة}} | {count, plural, one {# facture affichée} other {# factures affichées}} | [ ] |
 | `invoices.creditNote.amount` | مبلغ إشعار الدائن | Montant de l'avoir | [ ] |
 | `invoices.creditNote.download` | تنزيل إشعار الدائن | Télécharger l'avoir | [ ] |
 | `invoices.creditNote.heading` | إشعار الدائن <num></num> | Avoir <num></num> | [ ] |
@@ -6675,6 +6712,7 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.detail.downloadInvoice` | تنزيل الفاتورة | Télécharger la facture | [ ] |
 | `invoices.detail.downloadReceipt` | تنزيل الإيصال | Télécharger le reçu | [ ] |
 | `invoices.detail.due` | المتبقي للسداد | Reste à régler | [ ] |
+| `invoices.detail.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
 | `invoices.detail.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `invoices.detail.error.title` | تعذّر تحميل الفاتورة. | La facture n'a pas pu être chargée. | [ ] |
 | `invoices.detail.exampleFiles` | ملفات PDF أمثلة توضيحية تحمل علامة EXEMPLE. | Les fichiers PDF sont des exemples, marqués EXEMPLE. | [ ] |
@@ -6695,9 +6733,13 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.detail.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
 | `invoices.detail.loading` | جارٍ تحميل الفاتورة… | Chargement de la facture… | [ ] |
 | `invoices.detail.notFound.text` | هذه الفاتورة غير موجودة في حسابك. | Cette facture n'existe pas dans votre compte. | [ ] |
+| `invoices.detail.notFound.textCompany` | هذه الفاتورة غير موجودة في مؤسستكم. | Cette facture n'existe pas dans votre entreprise. | [ ] |
 | `invoices.detail.notFound.title` | الفاتورة غير موجودة | Facture introuvable | [ ] |
 | `invoices.detail.orders` | الطلبات المفوترة | Commandes facturées | [ ] |
+| `invoices.detail.ordersCount` | {count, plural, one {طلب واحد} two {طلبان} few {# طلبات} many {# طلبًا} other {# طلب}} | {count, plural, one {# commande} other {# commandes}} | [ ] |
+| `invoices.detail.overdue` | متأخرة | En retard | [ ] |
 | `invoices.detail.paidOn` | تاريخ السداد | Réglée le | [ ] |
+| `invoices.detail.period` | الشهر المفوتر | Mois facturé | [ ] |
 | `invoices.detail.receipt` | الإيصال متوفر. | Reçu disponible. | [ ] |
 | `invoices.detail.status` | الحالة | Statut | [ ] |
 | `invoices.detail.title` | فاتورة | Facture | [ ] |
@@ -6710,9 +6752,11 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.detail.ttn.registered` | الفاتورة مسجّلة على منصة الفاتورة الإلكترونية (El Fatoora). | Facture enregistrée sur El Fatoora. | [ ] |
 | `invoices.example` | مبالغ توضيحية. | Montants d'exemple. | [ ] |
 | `invoices.list.caption` | فواتيرك وإشعارات الدائن الخاصة بك | Vos factures et vos avoirs | [ ] |
+| `invoices.list.captionCompany` | فواتير مؤسستكم وإشعاراتها الدائنة | Les factures et les avoirs de votre entreprise | [ ] |
 | `invoices.list.columns.action` | إجراء | Action | [ ] |
 | `invoices.list.columns.amount` | المبلغ | Montant | [ ] |
 | `invoices.list.columns.date` | التاريخ | Date | [ ] |
+| `invoices.list.columns.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
 | `invoices.list.columns.number` | الرقم | Numéro | [ ] |
 | `invoices.list.columns.orders` | الطلبات | Commandes | [ ] |
 | `invoices.list.columns.status` | الحالة | Statut | [ ] |
@@ -6726,6 +6770,8 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.list.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `invoices.list.error.title` | تعذّر تحميل الفواتير. | Les factures n'ont pas pu être chargées. | [ ] |
 | `invoices.list.loading` | جارٍ تحميل الفواتير… | Chargement des factures… | [ ] |
+| `invoices.list.monthly` | فاتورة شهرية، {month} | Facture mensuelle, {month} | [ ] |
+| `invoices.list.overdue` | متأخرة | En retard | [ ] |
 | `invoices.list.title` | الفواتير والإيصالات | Factures et reçus | [ ] |
 | `invoices.list.view` | عرض | Voir | [ ] |
 | `invoices.list.viewOf` | عرض {number} | Voir {number} | [ ] |
@@ -7023,7 +7069,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantStatements.empty` | لا توجد كشوفات شهرية بعد. | Aucun relevé mensuel pour le moment. | [ ] |
 | `merchantStatements.errorBalance` | تعذّر تحميل الرصيد المستحق. | Impossible de charger l'encours. | [ ] |
 | `merchantStatements.errorList` | تعذّر تحميل الكشوفات. | Impossible de charger les relevés. | [ ] |
-| `merchantStatements.invoicedDue` | فواتير للسداد | Factures à régler | [ ] |
+| `merchantStatements.invoicedDue` | الفواتير الشهرية الواجبة الدفع | Factures mensuelles à régler | [ ] |
 | `merchantStatements.limit` | السقف | Plafond | [ ] |
 | `merchantStatements.listTitle` | الكشوفات الشهرية | Relevés mensuels | [ ] |
 | `merchantStatements.loading` | جارٍ التحميل… | Chargement… | [ ] |
@@ -7165,6 +7211,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proCompany.title` | مؤسستي \| GOFAST | Mon entreprise \| GOFAST | [ ] |
 | `meta.pages.proImport.description` | استورد طلباتك من ملف CSV أو Excel. | Importez vos commandes depuis un fichier CSV ou Excel. | [ ] |
 | `meta.pages.proImport.title` | استيراد الطلبات \| GOFAST | Importer des commandes \| GOFAST | [ ] |
+| `meta.pages.proInvoice.description` | تفاصيل إحدى فواتير مؤسستكم. | Le détail d'une facture de votre entreprise. | [ ] |
+| `meta.pages.proInvoice.title` | الفاتورة \| GOFAST | Facture \| GOFAST | [ ] |
+| `meta.pages.proInvoices.description` | فواتير مؤسستكم وإشعاراتها الدائنة. | Les factures et les avoirs de votre entreprise. | [ ] |
+| `meta.pages.proInvoices.title` | الفواتير \| GOFAST | Factures \| GOFAST | [ ] |
 | `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
 | `meta.pages.proLabels.title` | الملصقات \| GOFAST | Étiquettes \| GOFAST | [ ] |
 | `meta.pages.proOrder.description` | تفاصيل طلب GOFAST: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم. | Le détail d'une commande GOFAST : suivi, colis, COD et preuve de remise. | [ ] |
@@ -7738,7 +7788,6 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.refused.seeClaims` | عرض شكاواي | Voir mes réclamations | [ ] |
 | `profile.close.refused.seeInvoices` | عرض فواتيري | Voir mes factures | [ ] |
 | `profile.close.refused.seeOrders` | عرض طلباتي | Voir mes commandes | [ ] |
-| `profile.close.refused.seeOwed` | عرض المبلغ المستحق | Voir ce que je dois | [ ] |
 | `profile.close.refused.seeTeam` | عرض فريقي | Voir mon équipe | [ ] |
 | `profile.close.refused.title` | لا يمكنك إغلاق حسابك حاليًا | Vous ne pouvez pas fermer votre compte pour le moment | [ ] |
 | `profile.close.text` | سيُمحى اسمك وهاتفك وبريدك الإلكتروني ولن تتمكن من تسجيل الدخول بها. تبقى فواتيرك محفوظة. لا يمكن التراجع عن هذا الإجراء. | Votre nom, votre téléphone et votre e-mail seront effacés, et vous ne pourrez plus vous connecter avec. Vos factures restent conservées. Cette action est définitive. | [ ] |

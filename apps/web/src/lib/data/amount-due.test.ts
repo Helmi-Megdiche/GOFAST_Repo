@@ -68,6 +68,6 @@ describe("amountDueMillimes (RV-15)", () => {
 
   it("another account's invoices are not counted", () => {
     expect(amountDueMillimes("acc-customer-other")).toBe(0);
-    expect(amountDueMillimes("acc-merchant-validated")).toBe(13_000);
+    expect(amountDueMillimes("acc-merchant-validated")).toBe(13_000 + 24_000);
   });
 });

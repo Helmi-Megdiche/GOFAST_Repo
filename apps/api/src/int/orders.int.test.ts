@@ -523,7 +523,9 @@ describe("definer functions", () => {
       "parcel_tab_members",
       "parcel_weight_price_moved", // RA9 (0126): a trigger
       "partner_key_actor", // XA3 (0152)
+      "phone_order_caller", // BO-04 (0171): owned by fastgo_account_writer
       "phone_order_customer",
+      "phone_order_phone_state", // BO-04 (0171): the same
       "photo_file",
       "pickup_arrivals",
       "price_grid_at", // ADM2 (0083): the one place that picks the price grid
@@ -980,6 +982,8 @@ describe("definer functions", () => {
           "order_phone_account",
           "name_customer_from_order", // APP-01 (0158): the first order names a nameless private account of the sender's phone
           "app_customer_account", // APP-01 (0158): finds or makes the private account of a proved phone
+          "phone_order_caller", // BO-04 (0171): the account of a phone order's new caller, after the SMS code
+          "phone_order_phone_state", // BO-04 (0171): what the phone is, before the code is sent
           // MER6 (0076, PRO-01, EX12): the team definers, called by the app.
           "invite_member",
           "remove_member",

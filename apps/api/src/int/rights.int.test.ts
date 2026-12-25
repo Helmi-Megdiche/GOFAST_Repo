@@ -745,6 +745,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "kind",
         "locale",
         "phone_e164",
+        "phone_proved_to_staff", // 0171 (R209)
         "phone_verified_at",
         "role",
         "terms_accepted_at", // 0158
@@ -759,6 +760,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "notify_offers", // BO-18 (0172): the way out
         "password_hash",
         "phone_e164",
+        "phone_proved_to_staff", // 0171 (R209)
         "phone_verified_at",
         "sessions_valid_from",
         "status",

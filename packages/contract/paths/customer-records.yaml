@@ -45,7 +45,7 @@ post:
     BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person
     (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and
     chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them
-    by this call, and there is no staff bypass of R102: a phone order still needs a verified phone. Payment on account needs a contract (R104, `createContract`).
+    by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`).
     `contact_name` is required for a merchant (400 `required`); `contact_name` and `tax_number` are refused for a private customer (400 `invalid`).
     Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and
     `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).

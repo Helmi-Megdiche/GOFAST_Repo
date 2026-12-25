@@ -226,6 +226,14 @@
       "proApiWooCommerce": {
         "title": "WooCommerce extension | GOFAST",
         "description": "Download the GOFAST extension for your WooCommerce shop."
+      },
+      "proInvoices": {
+        "title": "Invoices | GOFAST",
+        "description": "Your company's invoices and credit notes."
+      },
+      "proInvoice": {
+        "title": "Invoice | GOFAST",
+        "description": "The details of one of your company's invoices."
       }
     },
     "cityPage": {
@@ -706,7 +714,7 @@
       "invoice": {
         "q": "How do I get my invoice?",
         "a": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month.",
-        "aWithSpace": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month. Private customers find their invoices as PDFs in their account, under Invoices."
+        "aWithSpace": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month. Private customers find their invoices as PDFs in their account, under Invoices; a company's administrator, in the merchant space, under Invoices."
       }
     },
     "noResult": "No question matches your search.",
@@ -1720,7 +1728,8 @@
         "title": "Add GOFAST to your phone",
         "text": "Open it like an app from your home screen.",
         "link": "See how"
-      }
+      },
+      "seeInvoices": "See my invoices"
     },
     "pro": {
       "title": "Merchant space",
@@ -1765,12 +1774,16 @@
         "orders": "Orders",
         "status": "Status",
         "amount": "Amount",
-        "action": "Action"
+        "action": "Action",
+        "dueOn": "Due date"
       },
       "creditNote": "Credit note",
       "creditNoteOf": "On invoice <num></num>",
       "view": "View",
-      "viewOf": "View {number}"
+      "viewOf": "View {number}",
+      "captionCompany": "Your company's invoices and credit notes",
+      "monthly": "Monthly invoice, {month}",
+      "overdue": "Overdue"
     },
     "detail": {
       "title": "Invoice",
@@ -1782,7 +1795,8 @@
       },
       "notFound": {
         "title": "Invoice not found",
-        "text": "This invoice does not exist in your account."
+        "text": "This invoice does not exist in your account.",
+        "textCompany": "This invoice does not exist in your company."
       },
       "heading": "Invoice <num></num>",
       "issuedOn": "Issue date",
@@ -1827,7 +1841,11 @@
       "downloadInvoice": "Download the invoice",
       "downloadReceipt": "Download the receipt",
       "exampleFiles": "The PDF files are examples, marked EXEMPLE.",
-      "contest": "Dispute this invoice"
+      "contest": "Dispute this invoice",
+      "period": "Month billed",
+      "dueOn": "Due date",
+      "overdue": "Overdue",
+      "ordersCount": "{count, plural, one {# order} other {# orders}}"
     },
     "creditNote": {
       "heading": "Credit note <num></num>",
@@ -1835,6 +1853,23 @@
       "amount": "Credit note amount",
       "issuedOn": "Issue date",
       "download": "Download the credit note"
+    },
+    "company": {
+      "adminOnly": "Only an administrator of your company can see the invoices.",
+      "dueLabel": "Invoices to pay",
+      "dueSome": "Amount still due on your invoices",
+      "dueNone": "No invoice to pay",
+      "dueLoading": "Adding up the amount due…",
+      "dueError": "The amount due could not be added up.",
+      "month": "Issued in",
+      "allMonths": "All invoices",
+      "shown": "{count, plural, one {# invoice shown} other {# invoices shown}}",
+      "more": "Show more",
+      "loadingMore": "Loading…",
+      "moreError": "The next invoices could not be loaded.",
+      "emptyText": "Your company's invoices appear here.",
+      "emptyMonthTitle": "No invoice issued in this month",
+      "emptyMonthText": "The invoice of a month is issued once that month is over. Choose another month or all invoices."
     }
   },
   "claims": {
@@ -1888,7 +1923,8 @@
         "title": "Order or invoice not found",
         "text": "This order or invoice does not exist in your account.",
         "titleCompany": "Order not found",
-        "textCompany": "This order does not exist in your company."
+        "textCompany": "This order does not exist in your company.",
+        "textCompanyInvoice": "This order or invoice does not exist in your company."
       },
       "contesting": "You are disputing invoice <num></num>.",
       "pick": {
@@ -1931,7 +1967,8 @@
         "foundOnInvalid": "This date or time is not valid.",
         "foundInFuture": "The date or time entered is in the future.",
         "foundBeforePickup": "This date is before GOFAST collected the parcel.",
-        "reportedLate": "The {hours} h limit has passed."
+        "reportedLate": "The {hours} h limit has passed.",
+        "notOnInvoice": "This number is not on this invoice."
       },
       "categoryPlaceholder": "Choose a subject",
       "number": "Order tracking number",
@@ -2121,8 +2158,7 @@
         "lastAdmin": "You are the only administrator of your company. Make someone else an administrator or remove the other members before you close your account.",
         "seeTeam": "See my team",
         "openClaim": "A claim is still open. You will be able to close your account once it is resolved.",
-        "seeClaims": "See my claims",
-        "seeOwed": "See what I owe"
+        "seeClaims": "See my claims"
       },
       "unknown": "We do not know whether your account was closed. Sign in to check."
     },
@@ -2191,7 +2227,8 @@
     "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
     "delivered": "GOFAST: your parcel {tracking_number} has been delivered.",
     "invoiceReminderDueToday": "GOFAST: invoice {number} is due today. Amount left to pay: {amount}.",
-    "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}."
+    "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}.",
+    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone."
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",
@@ -2602,13 +2639,31 @@
           "search": "Search",
           "searching": "Searching…",
           "found": "Known customer: <name></name>, {kind}.",
-          "notFound": "No customer account with this phone. Accounts created by staff come later.",
-          "notVerified": "This customer's phone is not verified. The customer must verify it first: staff cannot do it for them.",
+          "notFound": "No customer account with this phone. Send the caller a code to take their order.",
+          "notVerified": "This customer's phone is not verified yet. Send them a code to take their order.",
           "limited": "Too many searches. Try again in a moment.",
           "unavailable": "The service does not answer. Try again.",
           "kinds": {
             "customer": "individual",
             "merchant": "merchant"
+          },
+          "foundNoName": "Phone verified. The sender's name, under pickup, will be the name of the account.",
+          "code": {
+            "language": "SMS language",
+            "send": "Send the code",
+            "sending": "Sending…",
+            "sent": "Code sent to <phone></phone>. Ask the caller to read it to you.",
+            "label": "Code read by the caller",
+            "check": "Check the code",
+            "checking": "Checking…",
+            "resend": "Send another code",
+            "resendAt": "You can send another one at <time></time>.",
+            "required": "Enter the 6-digit code.",
+            "wrong": "Wrong code. {left, plural, one {# try left.} other {# tries left.}}",
+            "expired": "This code is no longer valid. Send another one.",
+            "limited": "Too many tries or sends. Try again at <time></time>.",
+            "phoneTaken": "This phone belongs to a staff member or a driver: it cannot be used for an order.",
+            "unavailable": "The service is not answering. Try again."
           }
         },
         "pickup": {
@@ -5186,7 +5241,9 @@
         "staffShift_removed": "Clocking removed",
         "campaignPrepared": "Campaign prepared",
         "campaignApproved": "Campaign approved",
-        "campaignStopped": "Campaign stopped"
+        "campaignStopped": "Campaign stopped",
+        "customer_phoneVerified": "Customer's phone verified with an agent",
+        "customer_phoneCode": "Code requested for a caller"
       },
       "entities": {
         "account": "Account",
@@ -9514,7 +9571,7 @@
     "available": "Available",
     "openOrders": "Open orders",
     "unbilled": "Not yet invoiced",
-    "invoicedDue": "Invoices to pay",
+    "invoicedDue": "Monthly invoices to pay",
     "progress": "Share of the limit used",
     "percent": "{percent}% of the limit used",
     "blocked": {

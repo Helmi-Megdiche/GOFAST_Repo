@@ -20,17 +20,21 @@ export async function runSmsOutbox(
   now: () => Date = () => new Date(),
   warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
-  return runOutboxPass<{ phone?: string; code?: string; locale?: string; skip?: boolean }>(
-    db,
-    { topics: [SMS_TOPIC], job: "sms", now, warn },
-    async (row) => {
-      const { phone, code, locale, skip } = row.payload;
-      // Nothing to send (a reset code for a phone with no account): the row is closed and emptied.
-      if (skip === true) return null;
-      return async () => {
-        if (!phone || !code) throw new Error("incomplete payload");
-        await sender.send(phone, codeText(locale ?? "fr", code, CODE_VALIDITY_MS / 60_000));
-      };
-    },
-  );
+  type Payload = {
+    phone?: string;
+    code?: string;
+    locale?: string;
+    purpose?: string;
+    skip?: boolean;
+  };
+  return runOutboxPass<Payload>(db, { topics: [SMS_TOPIC], job: "sms", now, warn }, async (row) => {
+    const { phone, code, locale, purpose, skip } = row.payload;
+    // Nothing to send (a reset code for a phone with no account): the row is closed and emptied.
+    if (skip === true) return null;
+    return async () => {
+      if (!phone || !code) throw new Error("incomplete payload");
+      const minutes = CODE_VALIDITY_MS / 60_000;
+      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose));
+    };
+  });
 }

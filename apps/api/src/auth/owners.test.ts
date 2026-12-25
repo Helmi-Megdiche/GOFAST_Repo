@@ -208,7 +208,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 280 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 282 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -479,6 +479,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "retryParcel",
       "returnParcel",
       "revokeApiKey",
+      "sendCustomerPhoneCode",
       "sendMissionChatMessage",
       "sendOrderChatMessage",
       "setDriverDuty",
@@ -517,6 +518,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "uploadPaymentProof",
       "validateDelivery",
       "validateLoss",
+      "verifyCustomerPhoneCode",
       "weighParcel",
     ]);
   });

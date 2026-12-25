@@ -265,8 +265,8 @@ test("ESP-06: a typed number is checked and normalised, and no order list is rea
     }),
     "GET /v1/tickets/T-3001": () => ok(detail()),
   });
-  // ?facture is for a customer's invoice: a company has no invoice page, so it is ignored.
-  await page.goto("/fr/pro/reclamations/nouvelle?facture=FAC-2026-0000001");
+  // With ?facture (RC4): see invoices-api.spec.ts.
+  await page.goto("/fr/pro/reclamations/nouvelle");
   await expect(numberField(page)).toHaveAttribute("dir", "ltr");
   await expect(main(page).getByRole("link", { name: "Voir les commandes" })).toHaveAttribute(
     "href",
@@ -311,7 +311,8 @@ test("EX10: a link with a number that is not the company's says so, with no word
   await fakeApi(page, { "GET /v1/orders": () => ok({ items: [], next_cursor: null }) });
   await page.goto("/fr/pro/reclamations/nouvelle?commande=FG-9Z9Z-9Z9Z");
   await expect(main(page).getByText("Commande introuvable")).toBeVisible();
-  await expect(main(page).getByText(/facture/i)).toHaveCount(0);
+  // Not the space nav's "Factures" entry: the wording about an invoice.
+  await expect(main(page).getByText(/(ou|cette|la) facture/i)).toHaveCount(0);
 });
 
 test("T30 C07: only the company's and GOFAST's messages, and a reply", async ({ page }) => {

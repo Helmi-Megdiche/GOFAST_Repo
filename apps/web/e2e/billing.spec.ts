@@ -3,6 +3,7 @@ import { LOCALES, VIEWPORTS, checkPage, openForm } from "./helpers";
 
 const PASSWORD = "fastgo-demo-2026";
 const CUSTOMER = "+216 98 000 001";
+const MERCHANT = "+216 71 000 001";
 const MB = 1024 * 1024;
 
 async function signInAs(page: Page, phone: string) {
@@ -43,6 +44,27 @@ test.describe("C04 to C07 pages (ESP-05, ESP-06)", () => {
           await expect(main(page).getByText(marker).first()).toBeVisible();
           await loaded(page);
           await checkPage(page, locale, `${name}-${locale.code}-${viewport.width}`);
+        });
+      }
+    }
+  }
+});
+
+test.describe("/pro/factures in mock mode (EX09)", () => {
+  const PAGES: [string, string, string][] = [
+    ["pro-factures", "pro/factures", "FAC-2026-0000006"],
+    ["pro-facture", "pro/factures/FAC-2026-0000006", "FG-5C3B-0002"],
+  ];
+  for (const locale of LOCALES) {
+    for (const viewport of VIEWPORTS) {
+      for (const [name, path, marker] of PAGES) {
+        test(`EX09 ${name} mock ${locale.code} ${viewport.width}px`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await signInAs(page, MERCHANT);
+          await page.goto(`/${locale.code}/${path}`);
+          await expect(main(page).getByText(marker).first()).toBeVisible();
+          await loaded(page);
+          await checkPage(page, locale, `${name}-mock-${locale.code}-${viewport.width}`);
         });
       }
     }
@@ -91,8 +113,8 @@ test.describe("C04 and C05 invoices", () => {
   test("a multi-order invoice lists its orders", async ({ page }) => {
     await signInAs(page, CUSTOMER);
     await page.goto("/fr/compte/factures/FAC-2026-0000002");
-    await expect(main(page).getByRole("link", { name: "FG-5A1D-0008" })).toBeVisible();
-    await expect(main(page).getByRole("link", { name: "FG-5A1W-0013" })).toBeVisible();
+    await expect(main(page).getByRole("link", { name: "FG-5A1D-0008" }).first()).toBeVisible();
+    await expect(main(page).getByRole("link", { name: "FG-5A1W-0013" }).first()).toBeVisible();
     await expect(main(page).getByText("À régler").first()).toBeVisible();
   });
 

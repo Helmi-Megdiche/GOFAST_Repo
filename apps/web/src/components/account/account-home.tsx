@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
+import { ORDER_SPACES } from "@/lib/account/order-space";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { homePort } from "@/lib/data";
 import type { HomeDashboard } from "@/lib/data/ports";
@@ -187,6 +188,12 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
           <p className="text-sm text-muted">
             {dashboard.amountDueMillimes > 0 ? t("owed") : t("settled")}
           </p>
+          <Link
+            href={ORDER_SPACES.customer.invoices}
+            className="self-start text-sm font-semibold text-orange-dark underline"
+          >
+            {t("seeInvoices")}
+          </Link>
         </Card>
         <section data-slot="frequentRecipients" aria-label={t("slots.frequentRecipients")} />
         <InstallBanner />

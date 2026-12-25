@@ -17,7 +17,7 @@ import {
   Textarea,
 } from "@fastgo/ui";
 import type { components } from "@fastgo/contract";
-import { formatKg, normalizePromoCode } from "@fastgo/domain";
+import { formatKg, normalizePhone, normalizePromoCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -47,6 +47,7 @@ import {
 } from "@/lib/phone-order";
 import { DateTime, Money, Name } from "../format";
 import { useSession } from "../session";
+import { CallerCode } from "./caller-code";
 import { useRole } from "./order-actions";
 import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
@@ -54,8 +55,8 @@ import { useSurchargeRows } from "./surcharge-rows";
 import { useRead } from "./use-read";
 
 /**
- * A04 (BO-04, DR04): an order taken by phone, on one page. Find the customer account by phone (existing accounts only: staff-created
- * accounts are phase 2), fill the form, calculate the price (POST /v1/quotes), read it to the customer, then create the order for the
+ * A04 (BO-04, DR04): an order taken by phone, on one page. Find the customer account by phone (a caller with no verified account reads an
+ * SMS code to the agent, QH1), fill the form, calculate the price (POST /v1/quotes), read it to the customer, then create the order for the
  * account (POST /v1/orders with `customer_id`). The customer's phone is the query of the lookup only, never in the address of the page.
  * Not drawn, because the API does not answer it: the customer's saved addresses and their unpaid balance (mockup).
  */
@@ -186,28 +187,65 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     setForm((f) => ({ ...f, recipient: { ...f.recipient, ...patch } }));
   const patch = (next: Partial<PhoneOrderForm>) => setForm((f) => ({ ...f, ...next }));
 
+  /**
+   * The account of a lookup or of a checked code: its merchant offers, then the form. `turn` changes with the phone and with each search:
+   * an answer of an older turn is dropped.
+   */
+  const turn = useRef(0);
+  const take = async (answer: CustomerAnswer) => {
+    const asked = turn.current;
+    const own =
+      answer.status === "found" && answer.customer.kind === "merchant"
+        ? await fetchCatalog(client, answer.customer.id)
+        : null;
+    if (asked !== turn.current) return;
+    // A cut leaves the general offers: the quote still decides.
+    const next = own?.status === "ok" ? own.catalog.offers : null;
+    setOwnOffers(next);
+    setOffersMissing(own !== null && next === null);
+    setForm((f) =>
+      (next ?? catalog.offers).some((o) => o.code === f.service) ? f : { ...f, service: "" },
+    );
+    setLookup(answer);
+    if (answer.status === "found") setSender({ name: answer.customer.name });
+  };
+
+  // After the code, the next thing to type is the sender's name.
+  const senderNameRef = useRef<HTMLInputElement>(null);
+  const focusSender = useRef(false);
+  const find = (thenSender: boolean) => {
+    focusSender.current = thenSender;
+    const asked = ++turn.current;
+    setNow(Date.now());
+    setLookup({ status: "busy" });
+    void findCustomer(client, phone).then((answer) => {
+      if (answer.status === "unauthorized") return reloadSession();
+      if (asked === turn.current) return take(answer);
+    });
+  };
+
   const search = (event: FormEvent) => {
     event.preventDefault();
     if (lookup.status === "busy") return;
-    setNow(Date.now());
-    setLookup({ status: "busy" });
-    void findCustomer(client, phone).then(async (answer) => {
-      if (answer.status === "unauthorized") return reloadSession();
-      const own =
-        answer.status === "found" && answer.customer.kind === "merchant"
-          ? await fetchCatalog(client, answer.customer.id)
-          : null;
-      // A cut leaves the general offers: the quote still decides.
-      const next = own?.status === "ok" ? own.catalog.offers : null;
-      setOwnOffers(next);
-      setOffersMissing(own !== null && next === null);
-      setForm((f) =>
-        (next ?? catalog.offers).some((o) => o.code === f.service) ? f : { ...f, service: "" },
-      );
-      setLookup(answer);
-      if (answer.status === "found") setSender({ name: answer.customer.name });
-    });
+    find(false);
   };
+
+  const takeProved = async (answer: Parameters<typeof take>[0]) => {
+    setNow(Date.now());
+    focusSender.current = true;
+    await take(answer);
+  };
+  useEffect(() => {
+    if (!focusSender.current || customer === null) return;
+    focusSender.current = false;
+    senderNameRef.current?.focus();
+  }, [customer]);
+
+  // The phone to send a code to: no account, or one whose phone was never verified.
+  const codePhone =
+    lookup.status === "notFound" || (lookup.status === "found" && !lookup.customer.phoneVerified)
+      ? normalizePhone(phone)
+      : null;
 
   /**
    * Asks the price of `asked`, with its promo code if it has one. A code that is refused (422 `promoInvalid`), limited (429) or not named
@@ -343,6 +381,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                   readOnly={lookup.status === "busy"}
                   disabled={frozen}
                   onChange={(e) => {
+                    turn.current++;
                     setPhone(e.target.value);
                     setLookup({ status: "idle" });
                     setPromoProblem(null);
@@ -359,6 +398,13 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
             </div>
             <CustomerNote lookup={lookup} refusal={refused.customer} />
           </form>
+          {codePhone !== null ? (
+            <CallerCode
+              phone={codePhone}
+              onFound={takeProved}
+              onAlreadyVerified={() => find(true)}
+            />
+          ) : null}
           {locked ? <p className="text-sm text-muted">{t("locked")}</p> : null}
         </Card>
 
@@ -374,6 +420,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                 </h2>
                 <Field label={t("pickup.name")} required error={err("senderName")}>
                   <Input
+                    ref={senderNameRef}
                     autoComplete="off"
                     value={form.sender.name}
                     onChange={(e) => setSender({ name: e.target.value })}
@@ -890,10 +937,12 @@ function CustomerNote({ lookup, refusal }: { lookup: Lookup; refusal?: string })
   if (lookup.status === "found")
     return lookup.customer.phoneVerified ? (
       <Alert tone="success">
-        {t.rich("customer.found", {
-          name: () => <Name>{lookup.customer.name}</Name>,
-          kind: t(`customer.kinds.${lookup.customer.kind}`),
-        })}
+        {lookup.customer.name === ""
+          ? t("customer.foundNoName")
+          : t.rich("customer.found", {
+              name: () => <Name>{lookup.customer.name}</Name>,
+              kind: t(`customer.kinds.${lookup.customer.kind}`),
+            })}
       </Alert>
     ) : (
       <Alert tone="warning">{t("customer.notVerified")}</Alert>

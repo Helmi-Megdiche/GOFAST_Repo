@@ -283,6 +283,8 @@ export const accounts = core.table("accounts", {
   ),
   phoneE164: text("phone_e164").unique(),
   phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
+  // 0171 (R209): the phone was proved by a code read to an agent, so the first phone order waits for an agent.
+  phoneProvedToStaff: boolean("phone_proved_to_staff").notNull().default(false),
   sessionsValidFrom: timestamp("sessions_valid_from", { withTimezone: true })
     .notNull()
     .default(sql`'epoch'`),
