@@ -246,6 +246,7 @@ describe("LIV-01 BO-11: the driver's first launch", () => {
       papers: { licence: "missing", insurance: "missing", inspection: "missing" },
       renewals: [],
       phone_registration_until: null,
+      access_closed_at: null,
     });
     const r = await open(staff, id, number);
     expect(r.statusCode, r.body).toBe(200);
@@ -702,7 +703,7 @@ describe("BO-11 DR19: the two staff writes", () => {
       for (const work of [
         sql`select core.create_driver('Ali Test', ${phone()})`,
         sql`select core.open_driver_registration(${d.id}::uuid, ${d.number}, ${at}::timestamptz, ${at}::timestamptz + interval '1 hour')`,
-        sql`select * from core.driver_list_rows(null, null, null, 10, ${at}::timestamptz, 30)`,
+        sql`select * from core.driver_list_rows(null, null, null, 10, ${at}::timestamptz, 30, false)`,
       ]) {
         // The session says logistics; the stored account says otherwise.
         const error = await db

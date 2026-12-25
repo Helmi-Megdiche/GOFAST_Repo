@@ -20,6 +20,7 @@ import { DateTime } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
+import { AccessCard } from "./access-card";
 import { ActivityTiles } from "./activity-tiles";
 import { CashCard } from "./cash-card";
 import { DevicesCard } from "./devices-card";
@@ -27,9 +28,33 @@ import { DocumentsCard } from "./documents-card";
 import { EditForm } from "./edit-form";
 import { PlanningCard } from "./planning-card";
 import { RatingsCard } from "./ratings-card";
+import { RenameForm } from "./rename-form";
 
 /** What a write left to say after the screen has read the driver again. */
-type Notice = "saved" | "revoked" | "registrationOpened" | "activePhone" | null;
+type Notice =
+  | "saved"
+  | "revoked"
+  | "registrationOpened"
+  | "registrationCancelled"
+  | "activePhone"
+  | "renamed"
+  | "closed"
+  | "reopened"
+  /** A write was refused because the access had been closed by someone else. */
+  | "accessClosed"
+  | null;
+
+const NOTICES = {
+  saved: "saved",
+  revoked: "devices.revoked",
+  registrationOpened: "devices.register.opened",
+  registrationCancelled: "devices.register.stopped",
+  activePhone: "devices.register.errors.activePhone",
+  renamed: "rename.saved",
+  closed: "access.done",
+  reopened: "access.reopened",
+  accessClosed: "closed.stale",
+} as const;
 
 /** The cahier's matrix says who writes (DR19 "G": the form) and who sees the phones (DR20 "G": list and revoke). The API checks again on every call. */
 const canManage = (role: string | null, row: "DR19" | "DR20") =>
@@ -130,6 +155,11 @@ function Found({
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
+  // ZB3: a closed access keeps its history, and nothing on the page changes it but reopening.
+  const closedAt = item.access_closed_at;
+  const open = closedAt === null;
+  const canChange = canEdit && open;
+  const accessClosed = () => onChanged("accessClosed");
 
   return (
     <>
@@ -138,25 +168,31 @@ function Found({
         // A Latin name keeps its own order (its final dot) on the Arabic page.
         className="[&_h1]:[unicode-bidi:plaintext]"
         actions={
-          <Badge tone={item.on_duty ? "success" : "neutral"}>
-            {item.on_duty ? list("onDuty") : list("offDuty")}
-          </Badge>
+          open ? (
+            <Badge tone={item.on_duty ? "success" : "neutral"}>
+              {item.on_duty ? list("onDuty") : list("offDuty")}
+            </Badge>
+          ) : (
+            <Badge tone="neutral">{t("closed.badge")}</Badge>
+          )
         }
       />
       {notice ? (
         <div ref={noticeRef} tabIndex={-1}>
-          <Alert tone={notice === "activePhone" ? "warning" : "success"}>
-            {notice === "saved"
-              ? t("saved")
-              : notice === "revoked"
-                ? t("devices.revoked")
-                : notice === "activePhone"
-                  ? t("devices.register.errors.activePhone")
-                  : t("devices.register.opened")}
+          <Alert
+            tone={notice === "activePhone" || notice === "accessClosed" ? "warning" : "success"}
+          >
+            {t(NOTICES[notice])}
           </Alert>
         </div>
       ) : null}
-      {isBlocked(item) ? <Alert tone="warning">{t("blocked")}</Alert> : null}
+      {closedAt !== null ? (
+        <Alert tone="info">
+          {t.rich("closed.since", { date: () => <DateTime value={closedAt} /> })}
+        </Alert>
+      ) : isBlocked(item) ? (
+        <Alert tone="warning">{t("blocked")}</Alert>
+      ) : null}
 
       <ActivityTiles driverId={item.driver_id} />
 
@@ -165,12 +201,15 @@ function Found({
         {canCash ? <CashCard driverId={item.driver_id} /> : null}
       </div>
 
-      <PlanningCard
-        driverId={item.driver_id}
-        profileZones={profile.zones}
-        zones={zoneList}
-        canEdit={canEdit}
-      />
+      {open ? (
+        <PlanningCard
+          driverId={item.driver_id}
+          profileZones={profile.zones}
+          zones={zoneList}
+          canEdit={canEdit}
+          onAccessClosed={accessClosed}
+        />
+      ) : null}
 
       <RatingsCard driverId={item.driver_id} />
 
@@ -200,6 +239,14 @@ function Found({
               },
             ]}
           />
+          {canChange ? (
+            <RenameForm
+              driverId={item.driver_id}
+              name={item.name}
+              onDone={onChanged}
+              onActivity={() => onChanged(null)}
+            />
+          ) : null}
         </Card>
 
         <Card as="section" aria-labelledby="zones-title" className="flex flex-col gap-3">
@@ -228,7 +275,7 @@ function Found({
           )}
         </Card>
 
-        {canPhones ? (
+        {canPhones && open ? (
           <div className="grid lg:col-span-2">
             <DevicesCard
               driverId={item.driver_id}
@@ -242,7 +289,7 @@ function Found({
         ) : null}
       </div>
 
-      {canEdit ? (
+      {canChange ? (
         zones.answer === null ? (
           <Loading>{t("edit.zonesLoading")}</Loading>
         ) : zoneList === null ? (
@@ -252,9 +299,21 @@ function Found({
             profile={profile}
             zones={zoneList}
             onSaved={() => onChanged("saved")}
+            onAccessClosed={accessClosed}
             onActivity={() => onChanged(null)}
           />
         )
+      ) : null}
+
+      {canEdit ? (
+        // A new card when the access changes under it (a colleague, or a close whose answer was lost): "try again" must never do the opposite.
+        <AccessCard
+          key={open ? "open" : "closed"}
+          driverId={item.driver_id}
+          closed={!open}
+          onDone={onChanged}
+          onActivity={() => onChanged(null)}
+        />
       ) : null}
     </>
   );

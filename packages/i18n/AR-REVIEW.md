@@ -775,10 +775,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driverApplication_erased` | حذف طلب ترشح سائق | Candidature de livreur effacée | [ ] |
 | `backoffice.audit.actions.driverApplication_received` | استلام طلب ترشح سائق | Candidature de livreur reçue | [ ] |
 | `backoffice.audit.actions.driverApplication_refused` | رفض طلب ترشح سائق | Candidature de livreur refusée | [ ] |
+| `backoffice.audit.actions.driver_access_closed` | إغلاق دخول سائق | Accès d'un livreur fermé | [ ] |
+| `backoffice.audit.actions.driver_access_reopened` | إعادة فتح دخول سائق | Accès d'un livreur rouvert | [ ] |
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
 | `backoffice.audit.actions.driver_hours_updated` | تعديل أوقات عمل سائق | Horaires d'un livreur modifiés | [ ] |
+| `backoffice.audit.actions.driver_name_changed` | تصحيح اسم سائق | Nom d'un livreur corrigé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
 | `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
@@ -2541,6 +2544,31 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.create.sending` | جارٍ الإنشاء… | Création… | [ ] |
 | `backoffice.drivers.create.submit` | إنشاء الحساب | Créer le compte | [ ] |
 | `backoffice.drivers.create.title` | إضافة سائق | Ajouter un livreur | [ ] |
+| `backoffice.drivers.detail.access.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.drivers.detail.access.close` | إغلاق الدخول | Fermer l'accès | [ ] |
+| `backoffice.drivers.detail.access.closedText` | عند إعادة فتح الدخول، يجب تسجيل الهاتف من جديد وإسناد مركبة من جديد. | Si vous rouvrez l'accès, il faudra enregistrer le téléphone à nouveau et redonner un véhicule. | [ ] |
+| `backoffice.drivers.detail.access.closing` | جارٍ الإغلاق… | Fermeture… | [ ] |
+| `backoffice.drivers.detail.access.confirm` | نعم، أغلق الدخول | Oui, fermer l'accès | [ ] |
+| `backoffice.drivers.detail.access.confirmText` | يُزال هاتف السائق ويُسجَّل خروجه فورًا. لن تصله عروض جديدة وتصبح المركبة متاحة. تبقى المعدات باسمه ويبقى السجل. يمكنك إعادة فتح الدخول لاحقًا. | Son téléphone est retiré et il est déconnecté tout de suite. Il ne reçoit plus de proposition et son véhicule redevient libre. L'équipement reste à son nom, l'historique aussi. Vous pourrez rouvrir l'accès plus tard. | [ ] |
+| `backoffice.drivers.detail.access.confirmTitle` | إغلاق دخول هذا السائق؟ | Fermer l'accès de ce livreur ? | [ ] |
+| `backoffice.drivers.detail.access.done` | أُغلق الدخول. | Accès fermé. | [ ] |
+| `backoffice.drivers.detail.access.errors.busy` | الخادم مشغول: لم يتغير شيء. أعد المحاولة. | Le serveur est occupé : rien n'a changé. Réessayez. | [ ] |
+| `backoffice.drivers.detail.access.errors.forbidden` | دورك لا يسمح بتغيير هذا الدخول. | Votre rôle ne permet pas de changer cet accès. | [ ] |
+| `backoffice.drivers.detail.access.errors.notFound` | هذا السائق لم يعد موجودًا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.access.errors.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.access.errors.unavailable` | الخدمة لا تستجيب: لم يتغير شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
+| `backoffice.drivers.detail.access.errors.unsure` | انقطع الاتصال: قد يكون الطلب قد نُفّذ. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : la demande a peut-être abouti. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.access.links.cash` | عرض الصناديق | Voir les caisses | [ ] |
+| `backoffice.drivers.detail.access.links.dispatch` | فتح التوزيع | Ouvrir le dispatch | [ ] |
+| `backoffice.drivers.detail.access.links.parcels` | فتح الطرود | Ouvrir les colis | [ ] |
+| `backoffice.drivers.detail.access.openText` | عندما يتوقف سائق عن العمل معنا، أغلق دخوله. | Quand un livreur ne travaille plus avec nous, fermez son accès. | [ ] |
+| `backoffice.drivers.detail.access.refused.openCashSession` | الصندوق لم تتم تسويته. | La caisse n'est pas soldée. | [ ] |
+| `backoffice.drivers.detail.access.refused.openMission` | ما زالت هناك مهمة أو عرض مفتوح: يجب أن تنتهي أولًا. يمكن سحب العرض. | Une mission ou une proposition est encore ouverte : elle doit d'abord se terminer. Une proposition peut être retirée. | [ ] |
+| `backoffice.drivers.detail.access.refused.parcelsHeld` | ما زالت هناك طرود لدى السائق: سجّلها في المستودع أو سجّل إرجاعها إلى المرسل. | Des colis sont encore chez le livreur : enregistrez-les au dépôt, ou leur remise à l'expéditeur. | [ ] |
+| `backoffice.drivers.detail.access.reopen` | إعادة فتح الدخول | Rouvrir l'accès | [ ] |
+| `backoffice.drivers.detail.access.reopened` | أُعيد فتح الدخول. | Accès rouvert. | [ ] |
+| `backoffice.drivers.detail.access.reopening` | جارٍ إعادة الفتح… | Réouverture… | [ ] |
+| `backoffice.drivers.detail.access.title` | دخول السائق | Accès du livreur | [ ] |
 | `backoffice.drivers.detail.activity.error` | تعذّر تحميل نشاط هذا السائق. | Impossible de charger l'activité de ce livreur. | [ ] |
 | `backoffice.drivers.detail.activity.loading` | جارٍ تحميل النشاط… | Chargement de l'activité… | [ ] |
 | `backoffice.drivers.detail.activity.missions` | المهام خلال 30 يومًا | Courses 30 j | [ ] |
@@ -2573,6 +2601,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.cash.of` | <held></held> من <ceiling></ceiling> | <held></held> sur <ceiling></ceiling> | [ ] |
 | `backoffice.drivers.detail.cash.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.cash.title` | الصندوق | Caisse | [ ] |
+| `backoffice.drivers.detail.closed.badge` | الدخول مغلق | Accès fermé | [ ] |
+| `backoffice.drivers.detail.closed.since` | الدخول مغلق منذ <date></date>. يبقى السجل متاحًا للاطلاع. | Accès fermé depuis le <date></date>. L'historique reste consultable. | [ ] |
+| `backoffice.drivers.detail.closed.stale` | أُغلق دخول هذا السائق في هذه الأثناء: لم يُسجَّل أي شيء. | L'accès de ce livreur a été fermé entre-temps : rien n'a été enregistré. | [ ] |
 | `backoffice.drivers.detail.devices.cancel` | تراجع | Annuler | [ ] |
 | `backoffice.drivers.detail.devices.confirm` | نعم، إلغاء | Oui, révoquer | [ ] |
 | `backoffice.drivers.detail.devices.confirmText` | لن يتمكن الهاتف من تسجيل الدخول وسيصبح السائق خارج الخدمة. يتم تسجيل هذا الإجراء. | Le téléphone ne pourra plus se connecter et le livreur passera hors service. Cette action est enregistrée. | [ ] |
@@ -2606,7 +2637,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.register.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
 | `backoffice.drivers.detail.devices.register.phoneRefused` | هذا الرقم غير مقبول. | Ce numéro n'est pas accepté. | [ ] |
 | `backoffice.drivers.detail.devices.register.restart` | إعادة بدء التسجيل | Recommencer l'enregistrement | [ ] |
+| `backoffice.drivers.detail.devices.register.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.devices.register.sending` | جارٍ الفتح… | Ouverture… | [ ] |
+| `backoffice.drivers.detail.devices.register.stop` | إلغاء التسجيل | Annuler l'enregistrement | [ ] |
+| `backoffice.drivers.detail.devices.register.stopUnsure` | انقطع الاتصال: قد يكون التسجيل ما زال مفتوحًا. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : l'enregistrement est peut-être encore ouvert. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.devices.register.stopped` | أُلغي التسجيل. | Enregistrement annulé. | [ ] |
+| `backoffice.drivers.detail.devices.register.stopping` | جارٍ الإلغاء… | Annulation… | [ ] |
 | `backoffice.drivers.detail.devices.register.submit` | فتح التسجيل | Ouvrir l'enregistrement | [ ] |
 | `backoffice.drivers.detail.devices.register.waiting` | في انتظار أول تشغيل للتطبيق من طرف السائق، إلى غاية <date></date>. | En attente du premier lancement de l'application par le livreur, jusqu'au <date></date>. | [ ] |
 | `backoffice.drivers.detail.devices.revoke` | إلغاء هذا الهاتف | Révoquer ce téléphone | [ ] |
@@ -2702,6 +2738,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.ratings.tags.fast` | سريع | Rapide | [ ] |
 | `backoffice.drivers.detail.ratings.tags.late` | تأخير | Retard | [ ] |
 | `backoffice.drivers.detail.ratings.title` | آخر التقييمات | Dernières notes | [ ] |
+| `backoffice.drivers.detail.rename.action` | تصحيح الاسم | Corriger le nom | [ ] |
+| `backoffice.drivers.detail.rename.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.drivers.detail.rename.errors.busy` | الخادم مشغول: لم يُسجَّل أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.drivers.detail.rename.errors.forbidden` | دورك لا يسمح بتعديل هذا الاسم. | Votre rôle ne permet pas de modifier ce nom. | [ ] |
+| `backoffice.drivers.detail.rename.errors.notFound` | هذا السائق لم يعد موجودًا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.rename.errors.unavailable` | الخدمة لا تستجيب: لم يُسجَّل أي شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
+| `backoffice.drivers.detail.rename.errors.unsure` | انقطع الاتصال: قد لا يكون الاسم قد حُفظ. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : le nom n'est peut-être pas enregistré. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.rename.invalid` | أدخل اسمًا من حرف واحد إلى 120 حرفًا. | Indiquez un nom de 1 à 120 caractères. | [ ] |
+| `backoffice.drivers.detail.rename.label` | اسم السائق | Nom du livreur | [ ] |
+| `backoffice.drivers.detail.rename.saved` | صُحِّح الاسم. | Nom corrigé. | [ ] |
+| `backoffice.drivers.detail.rename.sending` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.drivers.detail.rename.submit` | حفظ الاسم | Enregistrer le nom | [ ] |
 | `backoffice.drivers.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
 | `backoffice.drivers.detail.until` | تاريخ الانتهاء: <date></date> | Valable jusqu'au <date></date> | [ ] |
@@ -2710,6 +2758,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.vehicleUnnamed` | مركبة | Véhicule | [ ] |
 | `backoffice.drivers.detail.zonesNone` | لا توجد منطقة: لا يمكن إسناد أي مهمة إلى هذا السائق. | Aucune zone : ce livreur ne peut recevoir aucune mission. | [ ] |
 | `backoffice.drivers.detail.zonesTitle` | المناطق المغطاة | Zones couvertes | [ ] |
+| `backoffice.drivers.list.accessClosed` | الدخول مغلق | Accès fermé | [ ] |
 | `backoffice.drivers.list.caption` | قائمة السائقين | Liste des livreurs | [ ] |
 | `backoffice.drivers.list.columns.inspection` | الفحص الفني | Visite | [ ] |
 | `backoffice.drivers.list.columns.insurance` | التأمين | Assurance | [ ] |
@@ -2720,7 +2769,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.list.columns.vehicle` | المركبة | Véhicule | [ ] |
 | `backoffice.drivers.list.columns.zones` | المناطق | Zones | [ ] |
 | `backoffice.drivers.list.empty` | لا يوجد سائقون حتى الآن. | Aucun livreur pour le moment. | [ ] |
+| `backoffice.drivers.list.emptyClosed` | لا يوجد دخول مغلق. | Aucun accès fermé. | [ ] |
 | `backoffice.drivers.list.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.drivers.list.filterLabel` | دخول السائقين | Accès des livreurs | [ ] |
+| `backoffice.drivers.list.filters.active` | النشطون | Actifs | [ ] |
+| `backoffice.drivers.list.filters.closed` | الدخول المغلق | Accès fermés | [ ] |
 | `backoffice.drivers.list.lastSeen` | آخر ظهور <date></date> | Vu le <date></date> | [ ] |
 | `backoffice.drivers.list.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
 | `backoffice.drivers.list.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |

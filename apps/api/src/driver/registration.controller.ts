@@ -1,4 +1,16 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from "@nestjs/common";
 import type { components } from "@fastgo/contract";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
@@ -32,13 +44,17 @@ export class RegistrationController {
   @Operation("listDrivers")
   listDrivers(
     @Req() req: FastifyRequest,
-    @Query() query: { cursor?: string; limit?: number | string },
+    @Query() query: { cursor?: string; limit?: number | string; closed?: boolean | string },
   ): Promise<Schemas["DriverList"]> {
     const limit = Math.min(
       Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
       PROVISIONAL.maxPageSize,
     );
-    return this.registration.list(req.actor as Signed, { cursor: query.cursor, limit });
+    return this.registration.list(req.actor as Signed, {
+      cursor: query.cursor,
+      limit,
+      closed: String(query.closed) === "true",
+    });
   }
 
   @Get("drivers/:id")
@@ -100,6 +116,47 @@ export class RegistrationController {
     @Req() req: FastifyRequest,
   ): Promise<Schemas["DriverListItem"]> {
     return this.registration.openRegistration(req.actor as Signed, id, body);
+  }
+
+  @Delete("drivers/:id/phone-registration")
+  @HttpCode(200)
+  @Operation("cancelDriverPhoneRegistration")
+  cancelDriverPhoneRegistration(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.cancelRegistration(req.actor as Signed, id);
+  }
+
+  @Patch("drivers/:id")
+  @HttpCode(200)
+  @Operation("updateDriver")
+  updateDriver(
+    @Param("id") id: string,
+    @Body() body: Schemas["DriverChange"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.rename(req.actor as Signed, id, body);
+  }
+
+  @Post("drivers/:id/close")
+  @HttpCode(200)
+  @Operation("closeDriverAccess")
+  closeDriverAccess(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.close(req.actor as Signed, id);
+  }
+
+  @Post("drivers/:id/reopen")
+  @HttpCode(200)
+  @Operation("reopenDriverAccess")
+  reopenDriverAccess(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.reopen(req.actor as Signed, id);
   }
 
   @Post("driver/registrations/code")

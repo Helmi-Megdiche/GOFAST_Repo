@@ -324,6 +324,11 @@ export const ROWS: Row[] = [
       read("getDriverProfile"),
       write("createDriver"),
       write("openDriverPhoneRegistration"),
+      // ZB3: the end of a driver
+      write("cancelDriverPhoneRegistration"),
+      write("updateDriver"),
+      write("closeDriverAccess"),
+      write("reopenDriverAccess"),
       write("updateDriverProfile"),
       read("listVehicles"),
       read("getVehicle"),

@@ -881,10 +881,27 @@ const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
     c: {
       // 0106 (BO-11): the list reads the name and the phone; the opening of a registration moves a driver's number.
-      SELECT: ["full_name", "id", "phone_e164", "role", "status"],
+      // 0185 (ZB3): the day the access was closed, and the end of the driver's sessions.
+      SELECT: [
+        "closed_at",
+        "full_name",
+        "id",
+        "phone_e164",
+        "role",
+        "sessions_valid_from",
+        "status",
+      ],
       INSERT: ["full_name", "kind", "phone_e164", "role"],
       // The lock of the account row (0033), and since 0106 the number of a driver: the policy lets it through on driver rows, for Logistique and Admin only.
-      UPDATE: ["phone_e164", "updated_at"],
+      // 0185 (ZB3): the name, and the access closed or opened again, under the same policy.
+      UPDATE: [
+        "closed_at",
+        "full_name",
+        "phone_e164",
+        "sessions_valid_from",
+        "status",
+        "updated_at",
+      ],
     },
   },
   "core.driver_phone_registrations": {

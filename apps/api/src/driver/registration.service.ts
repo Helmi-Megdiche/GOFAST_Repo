@@ -23,12 +23,16 @@ type Item = Schemas["DriverListItem"];
 const PURPOSE: Purpose = "driverRegistration";
 const HOUR = 3_600_000;
 
-type Row = Omit<Item, "papers" | "last_seen_at" | "phone_registration_until"> & {
+type Row = Omit<
+  Item,
+  "papers" | "last_seen_at" | "phone_registration_until" | "access_closed_at"
+> & {
   licence: Item["papers"]["licence"];
   insurance: Item["papers"]["insurance"];
   inspection: Item["papers"]["inspection"];
   last_seen_at: string | Date | null;
   phone_registration_until: string | Date | null;
+  access_closed_at: string | Date | null;
 };
 
 const stamp = (v: string | Date | null) => (v === null ? null : new Date(v).toISOString());
@@ -50,7 +54,22 @@ const toItem = (r: Row): Item => ({
   papers: { licence: r.licence, insurance: r.insurance, inspection: r.inspection },
   renewals: r.renewals,
   phone_registration_until: stamp(r.phone_registration_until),
+  access_closed_at: stamp(r.access_closed_at),
 });
+
+const DRIVER_REFUSALS = ["openMission", "parcelsHeld", "openCashSession", "accessClosed"];
+
+/** ZB3: what the definers of 0185 refuse on the driver, every reason at once (the hint, comma-separated). */
+export function driverRefusal(error: unknown): ApiError | undefined {
+  if (pgCode(error) !== "55000") return undefined;
+  const reasons = (pgHint(error) ?? "").split(",");
+  return reasons.every((r) => DRIVER_REFUSALS.includes(r))
+    ? new ApiError(
+        "STATE_CONFLICT",
+        reasons.map((reason) => ({ name: "driver", reason })),
+      )
+    : undefined;
+}
 
 /** The list's cursor: `[name, id]` of the last row. A NUL or a lone surrogate cannot reach the database (RV-22). */
 function cursorOf(cursor: string): [string, string] {
@@ -106,10 +125,13 @@ export class RegistrationService {
 
   // ---- staff (DR19) --------------------------------------------------------------------------------
 
-  async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<Schemas["DriverList"]> {
+  async list(
+    actor: Actor,
+    q: { cursor?: string; limit: number; closed: boolean },
+  ): Promise<Schemas["DriverList"]> {
     const after = q.cursor ? cursorOf(q.cursor) : null;
     const { rows, total } = await this.staff(actor, async (tx) => ({
-      rows: await this.rows(tx, { after, limit: q.limit + 1 }),
+      rows: await this.rows(tx, { after, limit: q.limit + 1, closed: q.closed }),
       total: (
         await tx.execute(
           sql`select core.driver_renewals_total(${PROVISIONAL.paperRenewalDays}::integer, ${this.now().toISOString()}::timestamptz) as n`,
@@ -133,9 +155,7 @@ export class RegistrationService {
   }
 
   async create(actor: Actor, body: Schemas["DriverCreate"]): Promise<Item> {
-    check(bad("name", body.name, false));
-    const name = body.name.trim();
-    if (!name) throw new ApiError("VALIDATION_FAILED", [{ name: "name", reason: "required" }]);
+    const name = this.nameOf(body.name);
     const phone = this.phoneOf(body.phone);
     // Counted before anything tells whether the phone has an account (the route cannot be used to probe many numbers).
     await this.countStaffWrite(actor);
@@ -163,17 +183,66 @@ export class RegistrationService {
     });
   }
 
+  /** ZB3 (DR19): the four below replay by state and answer the driver as they are now. */
+  cancelRegistration(actor: Actor, id: string): Promise<Item> {
+    return this.write(
+      actor,
+      id,
+      sql`select core.cancel_driver_registration(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+    );
+  }
+
+  rename(actor: Actor, id: string, body: Schemas["DriverChange"]): Promise<Item> {
+    const name = this.nameOf(body.name);
+    return this.write(
+      actor,
+      id,
+      sql`select core.rename_driver(${id}::uuid, ${name}, ${this.now().toISOString()}::timestamptz)`,
+    );
+  }
+
+  /** The definer removes the phone, which ends its sessions, and refuses while work or cash is open (R702). */
+  close(actor: Actor, id: string): Promise<Item> {
+    return this.write(
+      actor,
+      id,
+      sql`select core.close_driver(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+    );
+  }
+
+  reopen(actor: Actor, id: string): Promise<Item> {
+    return this.write(
+      actor,
+      id,
+      sql`select core.reopen_driver(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+    );
+  }
+
+  private write(actor: Actor, id: string, work: SQL): Promise<Item> {
+    return this.staff(actor, async (tx) => {
+      await tx.execute(work);
+      return this.one(tx, id);
+    });
+  }
+
+  private nameOf(raw: string): string {
+    check(bad("name", raw, false));
+    const name = raw.trim();
+    if (!name) throw new ApiError("VALIDATION_FAILED", [{ name: "name", reason: "required" }]);
+    return name;
+  }
+
   private countStaffWrite(actor: Actor): Promise<void> {
     return countDriverStaffWrite(this.d.limiter, actor, this.now());
   }
 
   private async rows(
     tx: Tx,
-    q: { id?: string; after?: [string, string] | null; limit: number },
+    q: { id?: string; after?: [string, string] | null; limit: number; closed?: boolean },
   ): Promise<Row[]> {
     const work: SQL = sql`select * from core.driver_list_rows(${q.id ?? null}::uuid, ${q.after?.[0] ?? null}::text,
       ${q.after?.[1] ?? null}::uuid, ${q.limit}::integer, ${this.now().toISOString()}::timestamptz,
-      ${PROVISIONAL.paperRenewalDays}::integer)`;
+      ${PROVISIONAL.paperRenewalDays}::integer, ${q.closed ?? false}::boolean)`;
     return (await tx.execute(work)).rows as Row[];
   }
 
@@ -195,7 +264,7 @@ export class RegistrationService {
         throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
       if (code === "55000" && pgHint(error) === "activePhone")
         throw new ApiError("STATE_CONFLICT", [{ name: "phone", reason: "activePhone" }]);
-      throw error;
+      throw driverRefusal(error) ?? error;
     }
   }
 

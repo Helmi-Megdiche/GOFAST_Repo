@@ -375,6 +375,7 @@ describe("the whole path", () => {
       phone: number,
       device_platform: null,
       phone_registration_until: null,
+      access_closed_at: null,
     });
     const opened = await call("POST", `/v1/drivers/${driverId}/phone-registration`, {
       who: staff,
