@@ -22,7 +22,7 @@ describe("BO-17 T31 the lines of the satisfaction report", () => {
     const rows = satisfactionRows(SATISFACTION, "fr", labels);
     // 14 / 3 is 4,67.
     expect(rows.total.average).toBe("4,6");
-    expect(rows.period[0]!.label).toBe("1 décembre 2026 – 6 décembre 2026");
+    expect(rows.period[0]!.label).toBe("1er décembre 2026 – 6 décembre 2026");
     expect(rows.period[1]).toMatchObject({ ratings: 0, average: null, claims: 1 });
     expect(rows.stars[0]!.share).toMatch(/^66\s%$/);
     expect(rows.tag.map((r) => r.share)).toEqual([null, null, null, null]);

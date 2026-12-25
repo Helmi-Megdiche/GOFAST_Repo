@@ -38,6 +38,7 @@ describe("LIV-11 calendar days", () => {
 
   it("LIV-11 formats a calendar day, a month, a time, a percentage and a note", () => {
     expect(formatDay("2026-11-02", "fr")).toBe("Lundi 2 nov.");
+    expect(formatDay("2026-12-01", "fr")).toBe("Mardi 1er déc.");
     expect(formatMonth("2026-11", "fr")).toBe("Novembre 2026");
     expect(formatMonth("2026-11", "fr", "short")).toBe("Nov. 2026");
     expect(formatDay("2026-11-02", "ar")).toMatch(/2/);

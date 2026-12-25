@@ -72,7 +72,7 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     expect(files.sheets.map((s) => s.name)).toEqual(["Total", "Par client"]);
     expect(files.sheets[0]!.heading.slice(0, 2)).toEqual([
       "Clients",
-      "Du 1 décembre 2026 au 15 décembre 2026",
+      "Du 1er décembre 2026 au 15 décembre 2026",
     ]);
 
     await page.getByRole("button", { name: "Tout afficher" }).click();

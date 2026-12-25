@@ -144,7 +144,7 @@ test("PRO-01: the legal information, the validated contract, the team and the pi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mon entreprise");
   await expect(card(page, "legal")).toContainText("Boutique Test SARL");
   await expect(card(page, "legal")).toContainText("1234567A/M/000");
-  await expect(card(page, "legal")).toContainText("1 mars 2025");
+  await expect(card(page, "legal")).toContainText("1er mars 2025");
   await expect(card(page, "legal").getByRole("link", { name: /GOFAST/ })).toHaveAttribute(
     "href",
     "/fr/contact",

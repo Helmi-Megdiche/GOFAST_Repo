@@ -350,6 +350,26 @@ test("CMD-11 R205: a waiting day shows old and new price, and a yes orders at th
   expect(api.calls("POST /v1/quotes")).toHaveLength(0);
   await button(page, "Voir le prix du jour").click();
   await expect(main(page).getByTestId("price-before")).toContainText("11,500 TND");
+  // Side by side at the normal size; one under the other, no number cut, at the phone's largest text size.
+  const amounts = main(page).locator("[data-testid=price-before], [data-testid=price-now]");
+  await expect(amounts.nth(1)).toContainText("TND");
+  const look = () =>
+    amounts.evaluateAll((all) =>
+      all.map((amount) => ({
+        top: Math.round(amount.getBoundingClientRect().top),
+        lines: amount.querySelector("[dir=ltr]")!.getClientRects().length,
+      })),
+    );
+  const [before, now] = await look();
+  expect(before!.top).toBe(now!.top);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const large = await page.addStyleTag({
+    content: "html{overflow-wrap:break-word} [data-testid^=price-]{font-size:32px}",
+  });
+  const [largeBefore, largeNow] = await look();
+  expect([largeBefore!.lines, largeNow!.lines]).toEqual([1, 1]);
+  expect(largeNow!.top).toBeGreaterThan(largeBefore!.top);
+  await large.evaluate((style) => (style as HTMLElement).remove());
   await expect(main(page).getByTestId("price-now")).toContainText("12,750 TND");
   await expect(total(page)).toContainText("12,750 TND");
   // only the return fee moved: 4,800 agreed, 5,300 today

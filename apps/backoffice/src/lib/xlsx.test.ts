@@ -20,7 +20,7 @@ const TABLE: ReportTable = {
       rateCell("45,3 %"),
       moneyCell(999, "fr"),
       { text: "4,8", value: 4.8, decimals: 1 },
-      { text: "1 décembre 2026", value: "2026-12-01" },
+      { text: "1er décembre 2026", value: "2026-12-01" },
     ],
     [
       textCell('A<&>"B\u0001\uD800'),
