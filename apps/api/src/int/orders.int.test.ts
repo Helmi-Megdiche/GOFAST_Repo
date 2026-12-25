@@ -632,6 +632,7 @@ describe("definer functions", () => {
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
       "sms_weight_payload",
+      "sole_member_companies", // #416 (0169): owned by fastgo_account_writer, called by close_account's owner only
       "staff_alert_items", // RA7 (0113): internal, the contract's StaffAlert
       "staff_alert_page", // RA7 (0113): GET /v1/alerts
       "staff_delivery_code_targets", // #437 (0097): the codes of a delivery assigned by phone
@@ -970,8 +971,9 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
-      // MER6 (0076): the team lock of close_account, owned by fastgo_account_writer; only close_account's owner may call it.
-      if (f.proname === "team_close_lock") {
+      // MER6 (0076), #416 (0169): the team lock and the sole-member companies of close_account, owned by fastgo_account_writer; only
+      // close_account's owner may call them.
+      if (f.proname === "team_close_lock" || f.proname === "sole_member_companies") {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",
           app: false,

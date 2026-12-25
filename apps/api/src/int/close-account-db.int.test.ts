@@ -768,3 +768,78 @@ describe("GH-23 B1: the account row is always locked first (two connections, bot
     }
   });
 });
+
+describe("#416 R105 PRO-01: the last active member of a company and the claims on its orders", () => {
+  /** A company of its own, with `closer` as admin; `others` as it says (an ended membership, a closed account, an active one). */
+  async function company(others: ("removed" | "closed" | "active")[] = []) {
+    const id = (
+      await one("insert into core.companies (legal_name) values ('Boutique Test') returning id")
+    ).id as string;
+    const join = async (role: string) => {
+      const user = await person({ kind: "merchant", role: "merchant" });
+      await q(
+        "insert into core.company_members (company_id, account_id, role) values ($1, $2, $3)",
+        [id, user, role],
+      );
+      return user;
+    };
+    const closer = await join("admin");
+    const rest: string[] = [];
+    for (const kind of others) {
+      const user = await join("user");
+      if (kind === "removed")
+        await q("update core.company_members set removed_at = now() where account_id = $1", [user]);
+      if (kind === "closed")
+        await q(
+          `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null,
+                  google_sub = null, password_hash = null, phone_verified_at = null where id = $1`,
+          [user],
+        );
+      rest.push(user);
+    }
+    return { id, closer, others: rest };
+  }
+  /** A claim on a finished order of the company, opened by `by` (who created the order). */
+  async function claim(companyId: string, by: string, status = "open", category = "delay") {
+    const o = await order({ company: companyId, creator: by }, "delivered");
+    await q(
+      `insert into core.tickets (order_id, opened_by, category, status, closed_at, first_closed_at)
+       values ($1, $2, $3, $4, case when $4 = 'resolved' then now() end, case when $4 = 'resolved' then now() end)`,
+      [o.id, category === "contact" ? null : by, category, status],
+    );
+  }
+
+  it("the last active member is refused for an unresolved claim that another, gone, member opened", async () => {
+    for (const status of ["open", "to_complete"]) {
+      const c = await company(["removed", "closed"]);
+      await claim(c.id, c.others[0]!, status);
+      expect(await closeAs(member(c.closer, c.id)), status).toBe("openClaim");
+    }
+  });
+
+  it("a resolved claim and a contact request do not block", async () => {
+    const c = await company(["removed"]);
+    await claim(c.id, c.others[0]!, "resolved");
+    await claim(c.id, c.others[0]!, "open", "contact");
+    expect(await closeAs(member(c.closer, c.id))).toBe("closed");
+  });
+
+  it("with another active member left, the company's claim does not block", async () => {
+    const c = await company(["active"]);
+    await claim(c.id, c.others[0]!);
+    // the closer is not the only admin: the one left takes the company
+    await q("update core.company_members set role = 'admin' where account_id = $1", [c.others[0]]);
+    expect(await closeAs(member(c.closer, c.id))).toBe("closed");
+  });
+
+  it("another company's claim does not block, also one the person left", async () => {
+    const mine = await company();
+    const theirs = await company(["removed"]);
+    await claim(theirs.id, theirs.others[0]!);
+    await q(
+      "insert into core.company_members (company_id, account_id, role, removed_at) values ($1, $2, 'user', now())",
+      [theirs.id, mine.closer],
+    );
+    expect(await closeAs(member(mine.closer, mine.id))).toBe("closed");
+  });
+});
