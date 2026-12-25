@@ -426,6 +426,8 @@ paths:
     $ref: paths/me-team-member.yaml
   /v1/me/merchant-dashboard:
     $ref: paths/me-merchant-dashboard.yaml
+  /v1/me/returns-analysis:
+    $ref: paths/me-returns-analysis.yaml
   /v1/me/api-keys:
     $ref: paths/me-api-keys.yaml
   /v1/me/api-keys/{id}:

@@ -9,6 +9,30 @@ export function deliveryRate(results: { delivered: number; returned: number }): 
   return total === 0 ? null : Math.round((results.delivered * 100) / total);
 }
 
+/** Returned / (delivered + returned) as a whole percent (PRO-09); null when there is nothing to rate. */
+export function returnRate(results: { delivered: number; returned: number }): number | null {
+  const total = results.delivered + results.returned;
+  return total === 0 ? null : Math.round((results.returned * 100) / total);
+}
+
+/**
+ * PRO-09: each reason as a whole percent of ALL the returns, then the parcels sent back with no
+ * failed delivery (`reason_code` null) when there are any.
+ */
+export function returnShares<T extends { count: number }>(
+  reasons: readonly T[],
+  withoutReason: number,
+  returned: number,
+): { reason: T | null; count: number; percent: number }[] {
+  if (returned <= 0) return [];
+  const rows: { reason: T | null; count: number }[] = reasons.map((reason) => ({
+    reason,
+    count: reason.count,
+  }));
+  if (withoutReason > 0) rows.push({ reason: null, count: withoutReason });
+  return rows.map((row) => ({ ...row, percent: Math.round((row.count * 100) / returned) }));
+}
+
 /** Each reason as a whole percent of the sum of the reasons given (not of `returned`). */
 export function reasonShares<T extends { count: number }>(
   reasons: readonly T[],

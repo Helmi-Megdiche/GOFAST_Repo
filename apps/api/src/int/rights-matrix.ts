@@ -646,6 +646,7 @@ export const ROWS: Row[] = [
       read("getCodPayout"),
       read("getCodPayoutPdf"),
       read("getMerchantDashboard"),
+      read("getReturnsAnalysis"),
     ],
   },
   {

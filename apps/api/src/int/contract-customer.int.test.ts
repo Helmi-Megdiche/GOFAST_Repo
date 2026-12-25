@@ -189,6 +189,16 @@ describe("Schemathesis against the contract: the public site and the customer", 
     );
   });
 
+  // PRO-09: the returns of the merchant's company. A made-up pair of days is mostly reversed or too long: 400, documented, so
+  // `positive_data_acceptance` is off; `negative_data_rejection` as for the other signed-in runs.
+  it("finds no difference on getReturnsAnalysis, signed in as a merchant", async () => {
+    await schemathesis(
+      ["getReturnsAnalysis"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.merchantCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
   // account that has none: 204, then 401 (the session is gone), both in the contract.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {
