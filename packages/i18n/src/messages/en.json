@@ -3367,7 +3367,14 @@
         "pagination": "Driver pages",
         "previous": "Previous",
         "next": "Next",
-        "summary": "{count, plural, one {# driver on this page} other {# drivers on this page}} · Page {page}"
+        "summary": "{count, plural, one {# driver on this page} other {# drivers on this page}} · Page {page}",
+        "filterLabel": "Driver access",
+        "filters": {
+          "active": "Active",
+          "closed": "Closed access"
+        },
+        "accessClosed": "Access closed",
+        "emptyClosed": "No closed access."
       },
       "platform": {
         "android": "Android",
@@ -3490,7 +3497,12 @@
               "busy": "The server is busy: nothing changed. Try again.",
               "unavailable": "The service does not answer: nothing changed.",
               "unsure": "The connection dropped: the registration may be open. Try again, it is safe."
-            }
+            },
+            "stop": "Cancel the registration",
+            "stopping": "Cancelling…",
+            "stopped": "Registration cancelled.",
+            "stopUnsure": "The connection dropped: the registration may still be open. Try again, it is safe.",
+            "retry": "Try again"
           }
         },
         "documentsTitle": "Documents",
@@ -3599,6 +3611,60 @@
               "confirm": "Leave",
               "keep": "Keep editing"
             }
+          }
+        },
+        "closed": {
+          "badge": "Access closed",
+          "since": "Access closed since <date></date>. The history can still be read.",
+          "stale": "This driver's access was closed in the meantime: nothing was saved."
+        },
+        "rename": {
+          "action": "Correct the name",
+          "label": "Driver's name",
+          "invalid": "Enter a name of 1 to 120 characters.",
+          "cancel": "Cancel",
+          "submit": "Save the name",
+          "sending": "Saving…",
+          "saved": "Name corrected.",
+          "errors": {
+            "forbidden": "Your role cannot change this name.",
+            "notFound": "This driver no longer exists.",
+            "busy": "The server is busy: nothing was saved. Try again.",
+            "unavailable": "The service is not responding: nothing was saved.",
+            "unsure": "The connection dropped: the name may not be saved. Try again, it is safe."
+          }
+        },
+        "access": {
+          "title": "Driver access",
+          "openText": "When a driver no longer works with us, close their access.",
+          "close": "Close access",
+          "confirmTitle": "Close this driver's access?",
+          "confirmText": "The phone is removed and the driver is signed out at once. No more offers, and the vehicle becomes free. The equipment stays in their name, and the history stays. You can reopen the access later.",
+          "cancel": "Cancel",
+          "confirm": "Yes, close access",
+          "closing": "Closing…",
+          "done": "Access closed.",
+          "closedText": "If you reopen the access, the phone must be registered again and a vehicle given again.",
+          "reopen": "Reopen access",
+          "reopening": "Reopening…",
+          "reopened": "Access reopened.",
+          "refused": {
+            "openMission": "A mission or an offer is still open: it has to end first. An offer can be withdrawn.",
+            "parcelsHeld": "The driver still has parcels: record them at the depot, or handed back to the sender.",
+            "openCashSession": "The cash is not settled."
+          },
+          "links": {
+            "dispatch": "Open dispatch",
+            "parcels": "Open parcels",
+            "cash": "See the cash sessions"
+          },
+          "errors": {
+            "forbidden": "Your role cannot change this access.",
+            "notFound": "This driver no longer exists.",
+            "busy": "The server is busy: nothing changed. Try again.",
+            "unavailable": "The service is not responding: nothing changed.",
+            "unsure": "The connection dropped: the request may have gone through. Try again, it is safe.",
+            "retry": "Try again"
           }
         }
       },
@@ -5301,6 +5367,8 @@
         "contact_created": "Contact message received",
         "customerLookup": "Customer lookup",
         "deliveryValidated": "Delivery validated by phone",
+        "driver_access_closed": "Driver access closed",
+        "driver_access_reopened": "Driver access reopened",
         "driver_account_created": "Driver account created",
         "driverApplication_received": "Driver application received",
         "driverApplication_accepted": "Driver application accepted",
@@ -5310,6 +5378,7 @@
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
         "driver_phone_registrationOpened": "Driver phone registration opened",
+        "driver_name_changed": "Driver name corrected",
         "driver_phone_registrationClosed": "Driver phone registration closed",
         "lossDeclared": "Loss declared",
         "lossValidated": "Loss approved",

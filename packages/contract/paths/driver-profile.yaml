@@ -28,6 +28,7 @@ patch:
     Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and
     answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The end of
     the licence is typed by staff. The vehicle and its papers change with `updateVehicle` (GES-03). Unknown driver: 404.
+    409 STATE_CONFLICT with the field `driver` and the reason `accessClosed` while the access is closed.
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: state
@@ -49,4 +50,5 @@ patch:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

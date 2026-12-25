@@ -320,6 +320,23 @@ const quoteBody = (over: Record<string, unknown> = {}) => ({
   arrival: { text: "34 Avenue du Test", pin: { x: 10.15, y: 36.05 } },
   ...over,
 });
+/** A driver with nothing open and no phone enrolled, and what a refused call must leave as it is. */
+async function loneDriver() {
+  const id = (
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Livreur Test', $1) returning id",
+      [`+2169${String(randomInt(1_000_000, 9_999_999))}`],
+    )
+  ).rows[0].id as string;
+  return {
+    id,
+    state: async () =>
+      JSON.stringify(
+        (await q("select status, full_name from core.accounts where id = $1", [id])).rows,
+      ),
+  };
+}
+
 const newQuote = async (over: Record<string, unknown> = {}) => {
   const res = await call("POST", "/v1/quotes", { body: quoteBody(over) });
   expect(res.statusCode).toBe(201);
@@ -2103,6 +2120,60 @@ const DEFS: Record<string, Def> = {
             ).rows,
           ),
       };
+    },
+  },
+  // ZB3: the end of a driver
+  cancelDriverPhoneRegistration: {
+    success: 200,
+    prepare: async () => {
+      const d = await loneDriver();
+      await q(
+        `insert into core.driver_phone_registrations (driver_id, opened_by, opened_at, expires_at)
+         values ($1, $2, now(), now() + interval '3 days')`,
+        [d.id, actors.admin!.id],
+      );
+      return {
+        method: "DELETE",
+        url: `/v1/drivers/${d.id}/phone-registration`,
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q(
+                "select driver_id from core.driver_phone_registrations where driver_id = $1",
+                [d.id],
+              )
+            ).rows,
+          ),
+      };
+    },
+  },
+  updateDriver: {
+    success: 200,
+    prepare: async () => {
+      const d = await loneDriver();
+      return {
+        method: "PATCH",
+        url: `/v1/drivers/${d.id}`,
+        body: { name: "Livreur Corrigé" },
+        snapshot: d.state,
+      };
+    },
+  },
+  closeDriverAccess: {
+    success: 200,
+    prepare: async () => {
+      const d = await loneDriver();
+      return { method: "POST", url: `/v1/drivers/${d.id}/close`, snapshot: d.state };
+    },
+  },
+  reopenDriverAccess: {
+    success: 200,
+    prepare: async () => {
+      const d = await loneDriver();
+      await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
+        d.id,
+      ]);
+      return { method: "POST", url: `/v1/drivers/${d.id}/reopen`, snapshot: d.state };
     },
   },
   updateDriverProfile: {

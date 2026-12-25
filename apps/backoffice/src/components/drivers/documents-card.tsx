@@ -37,14 +37,14 @@ export function DocumentsCard({
             <VehicleName vehicle={item.vehicle} />
           </Link>
         </p>
-      ) : (
+      ) : item.access_closed_at === null ? (
         <Alert tone="warning">
           {t("noVehicle")}{" "}
           <Link href="/flotte" className="font-semibold underline">
             {t("fleetLink")}
           </Link>
         </Alert>
-      )}
+      ) : null}
       <ul
         className={
           wide

@@ -79,8 +79,8 @@ export const isEmptySearch = (s: Search): boolean =>
 export type EventActor = { kind: "system" | "customer" | "staff" | "driver"; name: string | null };
 
 /**
- * Who made a change, for staff (A03). No account is the system. The name is null once the account is closed (R105, RV-18): the closed
- * account holds no name already (`accounts_closed_erased`), and the status is checked again so a join that ever returned one is not shown.
+ * Who made a change, for staff (A03). No account is the system. The name is null once the account is closed (R105, RV-18), even
+ * where the account still holds one (staff); a driver whose access is closed keeps theirs on the work they did (ZB3).
  */
 export function eventActorOf(a: {
   hasActor: boolean;
@@ -95,5 +95,5 @@ export function eventActorOf(a: {
       : a.role === "driver"
         ? "driver"
         : "staff";
-  return { kind, name: a.status === "closed" ? null : (a.name ?? null) };
+  return { kind, name: a.status === "closed" && a.role !== "driver" ? null : (a.name ?? null) };
 }

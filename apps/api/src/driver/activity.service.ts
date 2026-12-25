@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { first, invalid, roundErrorOf } from "../dispatch/rounds.ts";
 import type { Actor } from "../http/session.ts";
+import { driverRefusal } from "./registration.service.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
 type Schemas = components["schemas"];
@@ -108,7 +109,7 @@ export class DriverActivityService {
     try {
       return await this.db.withActor(actor, work);
     } catch (error) {
-      throw roundErrorOf(error) ?? error;
+      throw driverRefusal(error) ?? roundErrorOf(error) ?? error;
     }
   }
 }

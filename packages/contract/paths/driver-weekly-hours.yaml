@@ -4,7 +4,8 @@ put:
   description: >-
     Addition to the cahier (LIV-11, screen A13). DR19: Logistique and Admin only. The whole week, replacing the previous one. Replay by state. The hours
     are information for the driver: they open or close no right to a mission (R302 reads `on_duty`). The same weekday twice, or an end that is not after
-    the start, is a 400. Unknown driver: 404. Refusal: 422 RULE_REFUSED on `shifts.<n>.zone_ids` with `notADriverZone`.
+    the start, is a 400. Unknown driver: 404.
+    409 STATE_CONFLICT with the field `driver` and the reason `accessClosed` while the access is closed. Refusal: 422 RULE_REFUSED on `shifts.<n>.zone_ids` with `notADriverZone`.
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: state
@@ -26,5 +27,6 @@ put:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
