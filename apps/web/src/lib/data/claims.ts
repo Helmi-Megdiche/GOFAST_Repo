@@ -73,22 +73,32 @@ export type ClaimRow = {
   updatedAt: string;
 };
 
-/** Mock of GET /v1/tickets: the account's claims, most recently updated first. */
-export async function listClaims(session: Session): Promise<ClaimRow[]> {
+export type ClaimsPage = { items: ClaimRow[]; nextCursor: string | null };
+
+/** The API's default page size (PROVISIONAL), so the mock pages as the API does. */
+const PAGE = 20;
+
+/** Mock of GET /v1/tickets: the account's claims, most recently updated first. The cursor is the last row's reference. */
+export async function listClaims(session: Session, cursor?: string): Promise<ClaimsPage> {
   await mockDelay();
   if (consumeFailNext("listClaims")) throw new NetworkError();
   seedBillingFixtures();
   const at = now();
-  return Object.values(readTable<Ticket>(TICKETS))
+  const all = Object.values(readTable<Ticket>(TICKETS))
     .filter((ticket) => ticket.ownerAccountId === session.accountId)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.ref.localeCompare(a.ref))
-    .map((ticket) => ({
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.ref.localeCompare(a.ref));
+  const start = cursor ? all.findIndex((ticket) => ticket.ref === cursor) + 1 : 0;
+  const items = all.slice(start, start + PAGE);
+  return {
+    items: items.map((ticket) => ({
       ref: ticket.ref,
       category: ticket.category,
       orderCode: ticket.orderCode,
       state: claimStateOf(ticket, at),
       updatedAt: ticket.updatedAt,
-    }));
+    })),
+    nextCursor: start + PAGE < all.length ? items[items.length - 1]!.ref : null,
+  };
 }
 
 export type ClaimOrderInfo = {

@@ -35,7 +35,7 @@ function fakePort(over: Partial<ClaimsPort> = {}) {
   const port: ClaimsPort = {
     readAccount: async () => (calls.push("readAccount"), { status: "active" }),
     create: async () => (calls.push("create"), { outcome: "created", ref: "T-0001" }),
-    list: async () => (calls.push("list"), []),
+    list: async () => (calls.push("list"), { rows: [], nextCursor: null }),
     get: async () => (calls.push("get"), { row: row(), messages: [] }),
     reply: async () => (
       calls.push("reply"),
@@ -153,8 +153,12 @@ describe("GH-24 R804: state in the answers, reply and reopen", () => {
     });
     const resolved = row({ ref: "T-0003", status: "resolved", closedAt });
     const waiting = row({ ref: "T-0004", status: "to_complete" });
-    const { port } = fakePort({ list: async () => [archived, resolved, waiting] });
-    expect((await service(port).list(actor)).map((t) => [t.ref, t.state])).toEqual([
+    const { port } = fakePort({
+      list: async () => ({ rows: [archived, resolved, waiting], nextCursor: null }),
+    });
+    expect(
+      (await service(port).list(actor, { limit: 20 })).items.map((t) => [t.ref, t.state]),
+    ).toEqual([
       ["T-0002", "archived"],
       ["T-0003", "resolved"],
       ["T-0004", "to_complete"],

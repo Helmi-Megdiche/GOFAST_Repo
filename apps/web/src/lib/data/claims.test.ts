@@ -285,7 +285,7 @@ describe("scope (EX06 to EX12)", () => {
   });
 
   it("the list holds only the account's claims, most recently updated first", async () => {
-    const rows = await listClaims(customer);
+    const rows = (await listClaims(customer)).items;
     expect(rows.map((r) => r.ref)).toEqual(["T-2041", "T-1988"]);
     expect(rows.map((r) => r.state)).toEqual(["toComplete", "resolved"]);
   });
