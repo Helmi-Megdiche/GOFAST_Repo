@@ -104,4 +104,7 @@ const loops = startWorkerLoops(db, {
       }
     : {}),
 });
-onShutdown("worker", workerShutdownSteps({ loops, health, db, appDb, ...(redis ? { redis } : {}) }));
+onShutdown(
+  "worker",
+  workerShutdownSteps({ loops, health, db, appDb, ...(redis ? { redis } : {}) }),
+);

@@ -73,9 +73,7 @@ export async function runRecurringOrders(
     } catch (error) {
       // the message is not logged: it could hold a phone or an address
       const code = pgCode(error) ?? (error instanceof ApiError ? error.code : "unknown");
-      warn(
-        JSON.stringify({ event: "worker_row_error", job: "recurring_orders", row: d.id, code }),
-      );
+      warn(JSON.stringify({ event: "worker_row_error", job: "recurring_orders", row: d.id, code }));
     }
   }
 }

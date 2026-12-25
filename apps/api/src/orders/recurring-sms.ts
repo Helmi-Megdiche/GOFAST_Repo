@@ -50,11 +50,8 @@ export async function runRecurringSms(
     if (!id || !day || !startAt || !kind) return null;
     const found = await db.withWorker(
       async (own) =>
-        (
-          await own.execute(
-            sql`select core.sms_recurring_payload(${id}::uuid, ${day}::date) as p`,
-          )
-        ).rows[0] as { p: { phone: string; locale: string; merchant: boolean } | null },
+        (await own.execute(sql`select core.sms_recurring_payload(${id}::uuid, ${day}::date) as p`))
+          .rows[0] as { p: { phone: string; locale: string; merchant: boolean } | null },
     );
     const { p } = found;
     if (!p) return null;

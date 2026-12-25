@@ -171,7 +171,16 @@ RecurringOrderCreate:
   type: object
   x-cahier: addition
   required:
-    [source_order_id, weekdays, pickup_start, pickup_end, payment_mode, quote_id, accepted_total_millimes, terms_accepted]
+    [
+      source_order_id,
+      weekdays,
+      pickup_start,
+      pickup_end,
+      payment_mode,
+      quote_id,
+      accepted_total_millimes,
+      terms_accepted,
+    ]
   additionalProperties: false
   properties:
     source_order_id: { $ref: "common.yaml#/ResourceId" }

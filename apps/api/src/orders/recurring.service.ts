@@ -52,8 +52,7 @@ export class RecurringService {
   /** Every refusal of `createOrder` for the first day; no order is made here. */
   async create(actor: Actor, body: RecurringCreateIn): Promise<RecurringOut> {
     const source = await this.d.port.copySource(actor, body.source_order_id);
-    if (!FINAL_ORDER_STATES.includes(source.status))
-      throw refuse("source_order_id", "notFinished");
+    if (!FINAL_ORDER_STATES.includes(source.status)) throw refuse("source_order_id", "notFinished");
     if (source.service === "scheduled") throw refuse("service", "notRepeatable");
     if (body.pickup_end <= body.pickup_start) throw refuse("pickup_end", "slotInvalid");
     const tooMany = () => refuse("recurring_orders", "tooMany");
@@ -111,12 +110,7 @@ export class RecurringService {
   }
 
   /** The customer's yes to a waiting day, on a fresh quote. A day already ordered answers its order, whatever the quote sent. */
-  async order(
-    actor: Actor,
-    id: string,
-    day: string,
-    body: RecurringDayOrderIn,
-  ): Promise<OrderOut> {
+  async order(actor: Actor, id: string, day: string, body: RecurringDayOrderIn): Promise<OrderOut> {
     const r = await this.d.repo.row(actor, id);
     if (!r) throw new ApiError("NOT_FOUND");
     const scope = recurringScope(id, known(day));
