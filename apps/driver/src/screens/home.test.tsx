@@ -26,6 +26,7 @@ const missions = {
 vi.mock("@/lib/data", () => ({
   DutyRefused: Refused,
   dutyPort: () => duty,
+  offlineMissions: () => null,
   missionPort: () => missions,
 }));
 vi.mock("@/components/require-session", () => ({

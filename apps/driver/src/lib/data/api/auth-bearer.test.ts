@@ -2,6 +2,7 @@ import type { HttpOptions, HttpResponse } from "@capacitor/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEVICE_ID_KEY } from "../device-id";
 import { createApiAuth } from "./auth";
+import { OFFLINE_OPEN_MS, createOfflineCopy } from "./offline-copy";
 import { createNativeFetch as createSharedFetch } from "@fastgo/native/native-fetch";
 import { createSessionToken } from "@fastgo/native/session-token";
 import { memoryVault } from "@fastgo/native/testing";
@@ -36,7 +37,7 @@ function deferred<T>() {
 }
 
 /** A phone: the adapter on the native fetch, a fake native HTTP and the given vault. */
-function phone(handler: Handler, kept = memoryVault()) {
+function phone(handler: Handler, kept = memoryVault(), offline = memoryVault()) {
   const request = vi.fn(async (options: HttpOptions): Promise<HttpResponse> => {
     const answer = await handler(`${options.method} ${new URL(options.url).pathname}`, options);
     return {
@@ -54,13 +55,18 @@ function phone(handler: Handler, kept = memoryVault()) {
     serverNow: () => Date.now(),
     transport: () => "bearer",
     tokens,
+    copy: createOfflineCopy({
+      vault: offline.vault,
+      deviceId: () => DEVICE,
+      now: () => Date.now(),
+    }),
   });
   const calls = () =>
     request.mock.calls.map(([o]) => ({
       route: `${o.method} ${new URL(o.url).pathname}`,
       bearer: (o.headers as Record<string, string>).Authorization,
     }));
-  return { auth, tokens, request, calls, state: kept.state, kept };
+  return { auth, tokens, request, calls, state: kept.state, kept, offline };
 }
 const held = (token = "tok-1") => memoryVault({ token, deviceId: DEVICE });
 
@@ -326,5 +332,91 @@ describe("#575 bearer signOut when the session is over before its answer", () =>
     answer.resolve({ status: 204 });
     expect(await out).toEqual({ ok: true });
     expect(p.tokens.current()).toBeNull();
+  });
+});
+
+describe("LIV-10 #612 closed and reopened without network", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function reopened(handler: Handler) {
+    const first = phone(() => created("tok-1"));
+    await first.auth.signIn(PIN);
+    return phone(handler, first.kept, first.offline);
+  }
+
+  it("LIV-10 #612 the session comes back when the server cannot be reached", async () => {
+    const p = await reopened(() => lost());
+    expect(await p.auth.restore()).toEqual(session);
+    expect(p.auth.currentSession()).toEqual(session);
+  });
+
+  it("LIV-10 #612 a 503 is like a lost answer", async () => {
+    const p = await reopened(() => ({ status: 503 }));
+    expect(await p.auth.restore()).toEqual(session);
+  });
+
+  it("LIV-10 #612 a later 401 ends it and empties both vaults", async () => {
+    let online = false;
+    const p = await reopened(() => (online ? { status: 401 } : lost()));
+    await p.auth.restore();
+    online = true;
+    expect(await p.auth.restore()).toBeNull();
+    expect(p.state.stored).toBeNull();
+    expect(p.offline.state.stored).toBeNull();
+  });
+
+  it("LIV-10 #612 a sign-out empties the copy", async () => {
+    const p = await reopened((route) =>
+      route.startsWith("DELETE") ? { status: 204 } : { status: 200, data: me },
+    );
+    await p.auth.restore();
+    expect(p.offline.state.stored).not.toBeNull();
+    expect(await p.auth.signOut()).toEqual({ ok: true });
+    expect(p.offline.state.stored).toBeNull();
+  });
+
+  it("LIV-10 #612 a removed phone (404) empties the copy", async () => {
+    const p = await reopened(() => ({ status: 404 }));
+    expect(await p.auth.deviceStatus()).toEqual({ known: false });
+    expect(p.offline.state.stored).toBeNull();
+  });
+
+  it("LIV-10 #612 the copy of another token opens nothing", async () => {
+    const first = phone(() => created("tok-1"));
+    await first.auth.signIn(PIN);
+    const p = phone(() => lost(), held("tok-9"), first.offline);
+    expect(await p.auth.restore()).toBeNull();
+  });
+
+  it("LIV-10 #612 after 12 h the server has to be asked", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T08:00:00Z"));
+    const p = await reopened(() => lost());
+    vi.setSystemTime(Date.now() + OFFLINE_OPEN_MS);
+    expect(await p.auth.restore()).toBeNull();
+  });
+
+  it("LIV-10 #612 a sign-out while the copy is read does not bring the session back", async () => {
+    const first = phone(() => created("tok-1"));
+    await first.auth.signIn(PIN);
+    const gate = deferred<void>();
+    const read = first.offline.vault.read;
+    const reading = vi.fn(async () => {
+      await gate.promise;
+      return read();
+    });
+    first.offline.vault.read = reading;
+    const p = phone(
+      (route) => (route.startsWith("DELETE") ? { status: 204 } : lost()),
+      first.kept,
+      first.offline,
+    );
+    const restoring = p.auth.restore();
+    await vi.waitFor(() => expect(reading).toHaveBeenCalled());
+    const out = p.auth.signOut();
+    gate.resolve();
+    expect(await out).toEqual({ ok: true });
+    expect(await restoring).toBeNull();
+    expect(p.auth.currentSession()).toBeNull();
   });
 });

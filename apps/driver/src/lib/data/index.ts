@@ -27,7 +27,9 @@ import { createMockPositionPort } from "./mock/positions";
 import { buildApiOrigin } from "./api/origin";
 import { createNativeWiring } from "./api/native-wiring";
 import { createSessionToken } from "@fastgo/native/session-token";
-import { createDriverVault } from "./api/vault";
+import { createOfflineCopy } from "./api/offline-copy";
+import { createDriverVault, createOfflineVault } from "./api/vault";
+import { serverClock } from "../server-clock";
 import { setLiveChannel } from "./live-channel";
 import { getDeviceId } from "./device-id";
 
@@ -46,12 +48,24 @@ const tokens =
   native && usesApi("auth")
     ? createSessionToken({ vault: createDriverVault(), deviceId: getDeviceId })
     : null;
+// #612: the Android app on the API keeps what opens it without network, next to its token.
+const copy = tokens
+  ? createOfflineCopy({
+      vault: createOfflineVault(),
+      deviceId: getDeviceId,
+      now: () => serverClock.nowMs(),
+    })
+  : null;
 const wiring = native ? createNativeWiring({ origin: buildApiOrigin(), tokens }) : null;
 if (wiring) setLiveChannel(wiring.live);
 const auth: DriverAuthPort =
   __FG_MOCK_AUTH__ && !usesApi("auth")
     ? createMockAuthPort()
-    : createApiAuth({ ...wiring?.client, ...(tokens ? { tokens } : {}) });
+    : createApiAuth({
+        ...wiring?.client,
+        ...(tokens ? { tokens } : {}),
+        ...(copy ? { copy } : {}),
+      });
 const onUnauthorized = () => void auth.restore();
 const duty: DutyPort = usesApi("missions")
   ? createApiDuty(auth, { ...wiring?.client, onUnauthorized })
@@ -88,6 +102,11 @@ const positions: PositionPort = usesApi("missions") ? apiPositions() : createMoc
 
 export function driverAuthPort(): DriverAuthPort {
   return auth;
+}
+
+/** #612: the missions kept for an app reopened without network. Null in the browser and on the mock. */
+export function offlineMissions() {
+  return copy && { save: copy.saveMissions, read: copy.missions };
 }
 
 export function dutyPort(): DutyPort {

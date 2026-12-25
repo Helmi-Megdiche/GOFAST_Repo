@@ -17,6 +17,7 @@ import {
   driverAuthPort,
   dutyPort,
   missionPort,
+  offlineMissions,
   type DutyState,
   type Mission,
 } from "@/lib/data";
@@ -124,7 +125,15 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       setFailed(null);
       setDutyFailed(null);
     } catch (error) {
-      if (mine > applied.current) setFailed(failureOf(error));
+      if (mine <= applied.current) return;
+      setFailed(failureOf(error));
+      if (applied.current !== 0) return;
+      // #612: nothing read since the app opened: what was kept for this driver, until an answer comes.
+      const kept = await offlineMissions()?.read(driverId);
+      if (kept && applied.current === 0) {
+        setDuty(kept.duty);
+        setMissions(kept.missions);
+      }
     }
   }, [driverId, clock]);
 
@@ -195,6 +204,15 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   );
 
   const delivery = useDeliveryMemory({ driverId, noteServerTime, refresh });
+
+  // #612: kept for a reopen without network. `moved` is memory only, so a mission the server already ended is saved as ended.
+  useEffect(() => {
+    if (duty === null) return;
+    void offlineMissions()?.save(driverId, {
+      duty,
+      missions: missionView(missions, [], delivery.moved),
+    });
+  }, [driverId, duty, missions, delivery.moved]);
 
   const shown = useMemo(
     () => missionView(missions, delivery.items, delivery.moved),
