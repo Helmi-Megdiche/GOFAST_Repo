@@ -158,12 +158,14 @@ test("DR03 a malformed tracking number says why and changes nothing", async ({ p
   const api = await fakeApi(page, { me: me("agent"), orders: pages });
   await page.goto("/fr/commandes");
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
-  const before = api.calls.length;
+  // The lists only: the page also asks /v1/me again on its own, at any moment.
+  const lists = () => api.calls.filter((c) => c.path === "/v1/orders").length;
+  const before = lists();
   await page.getByLabel("Numéro de suivi").fill("FG-12");
   await page.getByRole("button", { name: "Filtrer", exact: true }).click();
   await expect(page.getByText("Format attendu : FG-XXXX-XXXX.")).toBeVisible();
   await expect(page).toHaveURL(/\/fr\/commandes$/);
-  expect(api.calls.length).toBe(before);
+  expect(lists()).toBe(before);
 });
 
 test("DR03 a malformed tracking number in the address stays in the field, says why and asks for no list", async ({
