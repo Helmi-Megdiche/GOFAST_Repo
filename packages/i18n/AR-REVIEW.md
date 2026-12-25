@@ -1090,15 +1090,197 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.status_draft` | مسودة | Brouillon | [ ] |
 | `backoffice.audit.words.status_stopped` | موقوف | Arrêté | [ ] |
 | `backoffice.audit.yes` | نعم | Oui | [ ] |
+| `backoffice.bankStatements.aside.cancel` | إغلاق | Fermer | [ ] |
+| `backoffice.bankStatements.aside.hint` | مثلًا: فوائد بنكية، إيداع نقدي، خطأ. | Par exemple : intérêts de la banque, espèces déposées, erreur. | [ ] |
+| `backoffice.bankStatements.aside.missing` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
+| `backoffice.bankStatements.aside.reason` | السبب | Motif | [ ] |
+| `backoffice.bankStatements.aside.submit` | وضع جانبًا | Mettre de côté | [ ] |
+| `backoffice.bankStatements.aside.title` | وضع هذا السطر جانبًا؟ | Mettre la ligne de côté ? | [ ] |
+| `backoffice.bankStatements.back` | الرجوع إلى التسويات | Retour aux règlements | [ ] |
+| `backoffice.bankStatements.done.matched` | تمت مطابقة السطر. | La ligne est rapprochée. | [ ] |
+| `backoffice.bankStatements.done.removed` | حُذف الكشف. يمكن استيراد ملفه من جديد. | Le relevé est retiré. Son fichier peut être importé de nouveau. | [ ] |
+| `backoffice.bankStatements.done.reopened` | عاد السطر إلى انتظار المطابقة. | La ligne est de nouveau à rapprocher. | [ ] |
+| `backoffice.bankStatements.done.setAside` | وُضع السطر جانبًا. | La ligne est mise de côté. | [ ] |
+| `backoffice.bankStatements.empty.filtered` | لا يوجد سطر يطابق هذه المرشّحات. | Aucune ligne ne correspond à ces filtres. | [ ] |
+| `backoffice.bankStatements.empty.matched` | لا يوجد سطر مطابق. | Aucune ligne rapprochée. | [ ] |
+| `backoffice.bankStatements.empty.none` | لم يُستورد أي كشف بعد. استورد الملف الذي يصدّره بنكك للبدء. | Aucun relevé importé. Importez le fichier exporté par votre banque pour commencer. | [ ] |
+| `backoffice.bankStatements.empty.outgoing` | لا يوجد مبلغ خارج. | Aucune sortie d'argent. | [ ] |
+| `backoffice.bankStatements.empty.setAside` | لا يوجد سطر موضوع جانبًا. | Aucune ligne mise de côté. | [ ] |
+| `backoffice.bankStatements.empty.toMatch` | لا يوجد سطر في انتظار المطابقة. | Aucune ligne à rapprocher. | [ ] |
+| `backoffice.bankStatements.error` | تعذّر تحميل الكشوف. | Impossible de charger les relevés. | [ ] |
 | `backoffice.bankStatements.errors.alreadyImported` | سبق استيراد هذا الملف. | Ce fichier a déjà été importé. | [ ] |
+| `backoffice.bankStatements.errors.busy` | تعذّر تنفيذ الطلب. أعد المحاولة. | La demande n'a pas pu passer. Réessayez. | [ ] |
 | `backoffice.bankStatements.errors.empty` | تعذّرت قراءة أي سطر من هذا الملف. تحقّق من الأعمدة المختارة. | Aucune ligne de ce fichier ne peut être lue. Vérifiez les colonnes choisies. | [ ] |
+| `backoffice.bankStatements.errors.forbidden` | هذا الإجراء خاص بالمحاسب. | Cette action est réservée au comptable. | [ ] |
+| `backoffice.bankStatements.errors.invalid` | رفض الخادم هذه البيانات. تحقّق من اختياراتك. | Le serveur refuse ces données. Vérifiez vos choix. | [ ] |
+| `backoffice.bankStatements.errors.keyReused` | سبق إرسال هذا الطلب بشكل مختلف. حدّث الصفحة. | Cette demande a déjà été envoyée autrement. Actualisez la page. | [ ] |
 | `backoffice.bankStatements.errors.linesDecided` | تمت مطابقة أسطر من هذا الكشف أو وضعها جانبًا. ألغِ ذلك أولًا. | Des lignes de ce relevé ont été rapprochées ou mises de côté. Annulez d’abord ces actions. | [ ] |
 | `backoffice.bankStatements.errors.notDecided` | هذا السطر في انتظار المطابقة من قبل. حدّث القائمة. | Cette ligne est déjà à rapprocher. Actualisez la liste. | [ ] |
+| `backoffice.bankStatements.errors.notFound` | غير موجود. حدّث الصفحة. | Introuvable. Actualisez la page. | [ ] |
 | `backoffice.bankStatements.errors.notLast` | لا يمكن حذف سوى آخر كشف مستورد لهذا الحساب. | Seul le dernier relevé importé de ce compte peut être retiré. | [ ] |
 | `backoffice.bankStatements.errors.notMatchable` | لم يعد من الممكن مطابقة إحدى الدفعات المختارة. حدّث القائمة. | Un des règlements choisis ne peut plus être rapproché. Actualisez la liste. | [ ] |
 | `backoffice.bankStatements.errors.notToMatch` | لم يعد هذا السطر في انتظار المطابقة. حدّث القائمة. | Cette ligne n’est plus à rapprocher. Actualisez la liste. | [ ] |
 | `backoffice.bankStatements.errors.sumDiffers` | مجموع الدفعات المختارة لا يساوي مبلغ السطر. | Le total des règlements choisis n’est pas égal au montant de la ligne. | [ ] |
 | `backoffice.bankStatements.errors.tooManyLines` | عدد أسطر هذا الملف كبير جدًا. صدّر فترة أقصر. | Ce fichier a trop de lignes. Exportez une période plus courte. | [ ] |
+| `backoffice.bankStatements.errors.unavailable` | لا رد من الخدمة. ربما تم التسجيل: أعد المحاولة، ولن يتكرر أي شيء. | Pas de réponse. C'est peut-être enregistré : réessayez, rien ne sera fait deux fois. | [ ] |
+| `backoffice.bankStatements.files.account` | الحساب | Compte | [ ] |
+| `backoffice.bankStatements.files.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.bankStatements.files.added` | {count, plural, zero {المضافة: <n>#</n>} one {المضافة: <n>#</n>} two {المضافة: <n>#</n>} few {المضافة: <n>#</n>} many {المضافة: <n>#</n>} other {المضافة: <n>#</n>}} | {count, plural, one {<n>#</n> ajoutée} other {<n>#</n> ajoutées}} | [ ] |
+| `backoffice.bankStatements.files.by` | بواسطة <name></name> | par <name></name> | [ ] |
+| `backoffice.bankStatements.files.caption` | الملفات المستوردة | Fichiers importés | [ ] |
+| `backoffice.bankStatements.files.file` | الملف | Fichier | [ ] |
+| `backoffice.bankStatements.files.imported` | تاريخ الاستيراد | Importé | [ ] |
+| `backoffice.bankStatements.files.keep` | الإبقاء عليه | Le garder | [ ] |
+| `backoffice.bankStatements.files.known` | {count, plural, zero {المعروفة من قبل: <n>#</n>} one {المعروفة من قبل: <n>#</n>} two {المعروفة من قبل: <n>#</n>} few {المعروفة من قبل: <n>#</n>} many {المعروفة من قبل: <n>#</n>} other {المعروفة من قبل: <n>#</n>}} | {count, plural, one {<n>#</n> déjà connue} other {<n>#</n> déjà connues}} | [ ] |
+| `backoffice.bankStatements.files.lines` | الأسطر | Lignes | [ ] |
+| `backoffice.bankStatements.files.none` | لا يوجد ملف مستورد. | Aucun fichier importé. | [ ] |
+| `backoffice.bankStatements.files.period` | الفترة | Période | [ ] |
+| `backoffice.bankStatements.files.range` | من <from></from> إلى <to></to> | <from></from> au <to></to> | [ ] |
+| `backoffice.bankStatements.files.remove` | حذف | Retirer | [ ] |
+| `backoffice.bankStatements.files.removeOf` | حذف الملف {name} | Retirer le fichier {name} | [ ] |
+| `backoffice.bankStatements.files.removeSubmit` | حذف الكشف | Retirer le relevé | [ ] |
+| `backoffice.bankStatements.files.removeText` | <file></file>: تُحذف أسطره ومطابقاتها الآلية. تبقى الدفعات مسجّلة. | <file></file> : ses lignes et leurs rapprochements automatiques sont retirés. Les règlements restent enregistrés. | [ ] |
+| `backoffice.bankStatements.files.removeTitle` | حذف هذا الكشف؟ | Retirer ce relevé ? | [ ] |
+| `backoffice.bankStatements.files.sending` | جارٍ الحذف… | Retrait… | [ ] |
+| `backoffice.bankStatements.files.skipped` | {count, plural, zero {المتروكة: <n>#</n>} one {المتروكة: <n>#</n>} two {المتروكة: <n>#</n>} few {المتروكة: <n>#</n>} many {المتروكة: <n>#</n>} other {المتروكة: <n>#</n>}} | {count, plural, one {<n>#</n> ignorée} other {<n>#</n> ignorées}} | [ ] |
+| `backoffice.bankStatements.files.title` | الملفات المستوردة | Fichiers importés | [ ] |
+| `backoffice.bankStatements.filters.account` | الحساب | Compte | [ ] |
+| `backoffice.bankStatements.filters.allAccounts` | كل الحسابات | Tous les comptes | [ ] |
+| `backoffice.bankStatements.filters.from` | من | Du | [ ] |
+| `backoffice.bankStatements.filters.to` | إلى | Au | [ ] |
+| `backoffice.bankStatements.import` | استيراد كشف | Importer un relevé | [ ] |
+| `backoffice.bankStatements.importPage.account` | الحساب البنكي | Compte bancaire | [ ] |
+| `backoffice.bankStatements.importPage.accountChoose` | اختر حسابًا | Choisir un compte | [ ] |
+| `backoffice.bankStatements.importPage.accountHint` | الاسم الذي تختاره لهذا الحساب، مثل «الحساب الجاري». | Votre nom pour ce compte, par exemple « Compte courant ». | [ ] |
+| `backoffice.bankStatements.importPage.accountMissing` | حدّد الحساب. | Indiquez le compte. | [ ] |
+| `backoffice.bankStatements.importPage.accountName` | اسم الحساب الجديد | Nom du nouveau compte | [ ] |
+| `backoffice.bankStatements.importPage.accountNew` | حساب آخر… | Un autre compte… | [ ] |
+| `backoffice.bankStatements.importPage.amount` | عمود المبلغ | Colonne du montant | [ ] |
+| `backoffice.bankStatements.importPage.back` | الرجوع إلى الكشوف | Retour aux relevés | [ ] |
+| `backoffice.bankStatements.importPage.blank` | {count, plural, zero {أسطر فارغة: <n>#</n>} one {أسطر فارغة: <n>#</n>} two {أسطر فارغة: <n>#</n>} few {أسطر فارغة: <n>#</n>} many {أسطر فارغة: <n>#</n>} other {أسطر فارغة: <n>#</n>}} | {count, plural, one {<n>#</n> ligne vide ou sans date ni montant} other {<n>#</n> lignes vides ou sans date ni montant}} | [ ] |
+| `backoffice.bankStatements.importPage.column` | العمود {number} | Colonne {number} | [ ] |
+| `backoffice.bankStatements.importPage.columnNamed` | العمود {number}: {name} | {number}. {name} | [ ] |
+| `backoffice.bankStatements.importPage.credit` | عمود الدائن | Colonne du crédit | [ ] |
+| `backoffice.bankStatements.importPage.date` | عمود التاريخ | Colonne de la date | [ ] |
+| `backoffice.bankStatements.importPage.dateFormat` | ترتيب التاريخ | Ordre de la date | [ ] |
+| `backoffice.bankStatements.importPage.dateFormats.dmy` | يوم، شهر، سنة | Jour, mois, année | [ ] |
+| `backoffice.bankStatements.importPage.dateFormats.mdy` | شهر، يوم، سنة | Mois, jour, année | [ ] |
+| `backoffice.bankStatements.importPage.dateFormats.ymd` | سنة، شهر، يوم | Année, mois, jour | [ ] |
+| `backoffice.bankStatements.importPage.debit` | عمود المدين | Colonne du débit | [ ] |
+| `backoffice.bankStatements.importPage.decimal` | الفاصلة العشرية | Séparateur décimal | [ ] |
+| `backoffice.bankStatements.importPage.decimals.comma` | فاصلة (12,500) | Virgule (12,500) | [ ] |
+| `backoffice.bankStatements.importPage.decimals.dot` | نقطة (12.500) | Point (12.500) | [ ] |
+| `backoffice.bankStatements.importPage.delimiter` | الفاصل | Séparateur | [ ] |
+| `backoffice.bankStatements.importPage.delimiters.comma` | فاصلة | Virgule | [ ] |
+| `backoffice.bankStatements.importPage.delimiters.pipe` | خط عمودي | Barre verticale | [ ] |
+| `backoffice.bankStatements.importPage.delimiters.semicolon` | فاصلة منقوطة | Point-virgule | [ ] |
+| `backoffice.bankStatements.importPage.delimiters.tab` | علامة جدولة | Tabulation | [ ] |
+| `backoffice.bankStatements.importPage.direction` | عمود الاتجاه | Colonne du sens | [ ] |
+| `backoffice.bankStatements.importPage.file` | اختيار الملف | Choisir le fichier | [ ] |
+| `backoffice.bankStatements.importPage.fileEmpty` | هذا الملف فارغ. | Ce fichier est vide. | [ ] |
+| `backoffice.bankStatements.importPage.fileName` | اسم الملف طويل جدًا (200 حرف على الأكثر). | Le nom du fichier est trop long (200 caractères au plus). | [ ] |
+| `backoffice.bankStatements.importPage.fileNotText` | هذا ليس ملفًا نصيًا. صدّره بصيغة CSV أو TXT. | Ce fichier n'est pas un fichier texte. Exportez-le en CSV ou TXT. | [ ] |
+| `backoffice.bankStatements.importPage.fileRemove` | إزالة الملف | Retirer le fichier | [ ] |
+| `backoffice.bankStatements.importPage.fileTooBig` | هذا الملف كبير جدًا. صدّر فترة أقصر. | Ce fichier est trop gros. Exportez une période plus courte. | [ ] |
+| `backoffice.bankStatements.importPage.fileUnreadable` | تعذّرت قراءة هذا الملف. | Ce fichier n'a pas pu être lu. | [ ] |
+| `backoffice.bankStatements.importPage.firstLines` | أول الأسطر المقروءة | Premières lignes lues | [ ] |
+| `backoffice.bankStatements.importPage.firstRow` | أول سطر للبيانات | Première ligne de données | [ ] |
+| `backoffice.bankStatements.importPage.guess` | خُمّنت الأعمدة من الملف. تحقّق منها. | Colonnes devinées d'après le fichier. Vérifiez-les. | [ ] |
+| `backoffice.bankStatements.importPage.header` | العناوين | Titres | [ ] |
+| `backoffice.bankStatements.importPage.intro` | ملف CSV أو TXT يصدّره البنك. لا يُرسل أي شيء قبل الضغط على زر الاستيراد. | Un fichier CSV ou TXT exporté par la banque. Rien n'est envoyé avant le bouton Importer. | [ ] |
+| `backoffice.bankStatements.importPage.label` | عمود البيان | Colonne du libellé | [ ] |
+| `backoffice.bankStatements.importPage.layout` | المبالغ | Montants | [ ] |
+| `backoffice.bankStatements.importPage.layouts.direction` | مبلغ واتجاه (C أو D) | Un montant et un sens (C ou D) | [ ] |
+| `backoffice.bankStatements.importPage.layouts.signed` | عمود واحد بالإشارة | Une colonne avec le signe | [ ] |
+| `backoffice.bankStatements.importPage.layouts.split` | عمودان، مدين ودائن | Deux colonnes, débit et crédit | [ ] |
+| `backoffice.bankStatements.importPage.noReference` | لا يوجد | Aucune | [ ] |
+| `backoffice.bankStatements.importPage.nothing` | لا يمكن قراءة أي سطر بهذه الأعمدة. | Aucune ligne ne peut être lue avec ces colonnes. | [ ] |
+| `backoffice.bankStatements.importPage.period` | الفترة | Période | [ ] |
+| `backoffice.bankStatements.importPage.preset` | أُخذت الأعمدة من آخر كشف لهذا الحساب. تحقّق منها. | Colonnes reprises du dernier relevé de ce compte. Vérifiez-les. | [ ] |
+| `backoffice.bankStatements.importPage.rawCaption` | الأسطر الأولى من الملف | Premières lignes du fichier | [ ] |
+| `backoffice.bankStatements.importPage.read` | الأسطر المقروءة | Lignes lues | [ ] |
+| `backoffice.bankStatements.importPage.reference` | عمود المرجع | Colonne de la référence | [ ] |
+| `backoffice.bankStatements.importPage.row` | السطر | Ligne | [ ] |
+| `backoffice.bankStatements.importPage.sending` | جارٍ الاستيراد… | Import en cours… | [ ] |
+| `backoffice.bankStatements.importPage.skippedMore` | {count, plural, zero {أسطر أخرى: <n>#</n>} one {أسطر أخرى: <n>#</n>} two {أسطر أخرى: <n>#</n>} few {أسطر أخرى: <n>#</n>} many {أسطر أخرى: <n>#</n>} other {أسطر أخرى: <n>#</n>}} | {count, plural, one {Et <n>#</n> autre ligne.} other {Et <n>#</n> autres lignes.}} | [ ] |
+| `backoffice.bankStatements.importPage.skippedRow` | السطر <n></n>: {reason, select, date {تاريخ غير مقروء} amount {مبلغ غير مقروء أو منعدم} future {تاريخ في المستقبل} other {بيان فارغ}} | Ligne <n></n> : {reason, select, date {date illisible} amount {montant illisible ou nul} future {date dans le futur} other {libellé vide}} | [ ] |
+| `backoffice.bankStatements.importPage.skippedTitle` | {count, plural, zero {أسطر متروكة: <n>#</n>} one {أسطر متروكة: <n>#</n>} two {أسطر متروكة: <n>#</n>} few {أسطر متروكة: <n>#</n>} many {أسطر متروكة: <n>#</n>} other {أسطر متروكة: <n>#</n>}} | {count, plural, one {<n>#</n> ligne ignorée} other {<n>#</n> lignes ignorées}} | [ ] |
+| `backoffice.bankStatements.importPage.step1` | 1. الملف والحساب | 1. Le fichier et le compte | [ ] |
+| `backoffice.bankStatements.importPage.step2` | 2. الأعمدة | 2. Les colonnes | [ ] |
+| `backoffice.bankStatements.importPage.step3` | 3. التحقّق ثم الاستيراد | 3. Vérifier puis importer | [ ] |
+| `backoffice.bankStatements.importPage.submit` | {count, plural, zero {استيراد الأسطر (<n>#</n>)} one {استيراد سطر واحد (<n>#</n>)} two {استيراد سطرين (<n>#</n>)} few {استيراد <n>#</n> أسطر} many {استيراد <n>#</n> سطرًا} other {استيراد <n>#</n> سطر}} | {count, plural, one {Importer <n>#</n> ligne} other {Importer <n>#</n> lignes}} | [ ] |
+| `backoffice.bankStatements.importPage.title` | استيراد كشف | Importer un relevé | [ ] |
+| `backoffice.bankStatements.importPage.totalIn` | مجموع الوارد | Total des entrées | [ ] |
+| `backoffice.bankStatements.importPage.totalOut` | مجموع الصادر | Total des sorties | [ ] |
+| `backoffice.bankStatements.importPage.waiting` | اختر ملفًا أولًا. | Choisissez d'abord un fichier. | [ ] |
+| `backoffice.bankStatements.lines.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.bankStatements.lines.amount` | المبلغ | Montant | [ ] |
+| `backoffice.bankStatements.lines.automatic` | آليًا | Automatique | [ ] |
+| `backoffice.bankStatements.lines.caption` | أسطر الكشوف | Lignes des relevés | [ ] |
+| `backoffice.bankStatements.lines.choose` | اختيار دفعات | Choisir des règlements | [ ] |
+| `backoffice.bankStatements.lines.chooseOf` | اختيار دفعات، السطر {line} | Choisir des règlements, ligne {line} | [ ] |
+| `backoffice.bankStatements.lines.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.bankStatements.lines.confirmOf` | تأكيد الدفعة المقترحة، السطر {line} | Confirmer le règlement proposé, ligne {line} | [ ] |
+| `backoffice.bankStatements.lines.day` | التاريخ | Date | [ ] |
+| `backoffice.bankStatements.lines.in` | وارد | Entrée | [ ] |
+| `backoffice.bankStatements.lines.label` | البيان | Libellé | [ ] |
+| `backoffice.bankStatements.lines.noSuggestion` | لا يوجد اقتراح | Aucune proposition | [ ] |
+| `backoffice.bankStatements.lines.out` | صادر | Sortie | [ ] |
+| `backoffice.bankStatements.lines.payment` | الدفعة | Règlement | [ ] |
+| `backoffice.bankStatements.lines.reason` | السبب | Motif | [ ] |
+| `backoffice.bankStatements.lines.refresh` | تحديث القائمة | Actualiser la liste | [ ] |
+| `backoffice.bankStatements.lines.reopen` | إرجاع إلى المطابقة | Remettre à rapprocher | [ ] |
+| `backoffice.bankStatements.lines.reopenOf` | إرجاع إلى المطابقة: السطر {line} | Remettre à rapprocher la ligne {line} | [ ] |
+| `backoffice.bankStatements.lines.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.bankStatements.lines.setAside` | وضع جانبًا | Mettre de côté | [ ] |
+| `backoffice.bankStatements.lines.setAsideOf` | وضع جانبًا: السطر {line} | Mettre de côté la ligne {line} | [ ] |
+| `backoffice.bankStatements.lines.suggested` | مقترحة | Proposé | [ ] |
+| `backoffice.bankStatements.lines.unmatch` | إلغاء المطابقة | Annuler le rapprochement | [ ] |
+| `backoffice.bankStatements.lines.unmatchOf` | إلغاء المطابقة، السطر {line} | Annuler le rapprochement, ligne {line} | [ ] |
+| `backoffice.bankStatements.loading` | جارٍ تحميل الكشوف… | Chargement des relevés… | [ ] |
+| `backoffice.bankStatements.match.cancel` | إغلاق | Fermer | [ ] |
+| `backoffice.bankStatements.match.equal` | المجموع يساوي مبلغ السطر. | Le total est égal à la ligne. | [ ] |
+| `backoffice.bankStatements.match.error` | تعذّر تحميل الدفعات. | Impossible de charger les règlements. | [ ] |
+| `backoffice.bankStatements.match.line` | سطر يوم <date></date>: <amount></amount> | Ligne du <date></date> : <amount></amount> | [ ] |
+| `backoffice.bankStatements.match.list` | الدفعات المتاحة للاختيار | Règlements à choisir | [ ] |
+| `backoffice.bankStatements.match.loading` | جارٍ البحث عن الدفعات… | Recherche des règlements… | [ ] |
+| `backoffice.bankStatements.match.missing` | ينقص <amount></amount>. | Il manque <amount></amount>. | [ ] |
+| `backoffice.bankStatements.match.none` | لم يُعثر على دفعة متاحة. سجّلها من <link>الفواتير</link>. | Aucun règlement libre trouvé. Saisissez-le depuis <link>les factures</link>. | [ ] |
+| `backoffice.bankStatements.match.over` | زيادة قدرها <amount></amount>. | <amount></amount> en trop. | [ ] |
+| `backoffice.bankStatements.match.results` | نتائج البحث في كل التواريخ. | Résultats de la recherche, toutes dates. | [ ] |
+| `backoffice.bankStatements.match.search` | البحث | Chercher | [ ] |
+| `backoffice.bankStatements.match.searchHint` | رقم الفاتورة أو العميل أو المرجع (حرفان على الأقل). | Numéro de facture, client ou référence (2 caractères au moins). | [ ] |
+| `backoffice.bankStatements.match.searchRun` | تنفيذ البحث | Lancer la recherche | [ ] |
+| `backoffice.bankStatements.match.submit` | مطابقة | Rapprocher | [ ] |
+| `backoffice.bankStatements.match.title` | اختيار دفعات | Choisir des règlements | [ ] |
+| `backoffice.bankStatements.match.tooMany` | 50 دفعة على الأكثر لكل سطر. | 50 règlements au plus par ligne. | [ ] |
+| `backoffice.bankStatements.match.total` | المحدَّد: <sum></sum> من <target></target> | Sélection : <sum></sum> sur <target></target> | [ ] |
+| `backoffice.bankStatements.match.truncated` | القائمة محدودة بـ 100. دقّق البحث. | La liste est coupée à 100. Affinez la recherche. | [ ] |
+| `backoffice.bankStatements.match.window` | الدفعات القريبة من تاريخ السطر. | Règlements proches de la date de la ligne. | [ ] |
+| `backoffice.bankStatements.noPayment` | لا توجد دفعة لسطر ما؟ سجّلها أولًا من <link>الفواتير</link>، ثم عُد لمطابقته. | Pas de règlement pour une ligne ? Saisissez-le d'abord depuis <link>les factures</link>, puis revenez la rapprocher. | [ ] |
+| `backoffice.bankStatements.open` | كشوف الحساب البنكي | Relevés bancaires | [ ] |
+| `backoffice.bankStatements.outgoingHint` | تُعرض المبالغ الخارجة للعلم فقط ولا تتم مطابقتها. | Les sorties d'argent sont listées à titre d'information, elles ne se rapprochent pas. | [ ] |
+| `backoffice.bankStatements.result.added` | الأسطر المضافة | Lignes ajoutées | [ ] |
+| `backoffice.bankStatements.result.again` | استيراد ملف آخر | Importer un autre fichier | [ ] |
+| `backoffice.bankStatements.result.known` | المعروفة من قبل | Déjà connues | [ ] |
+| `backoffice.bankStatements.result.lookAlike` | {count, plural, zero {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} one {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} two {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} few {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} many {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} other {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.}} ربما اختيرت أعمدة غير التي اختيرت من قبل. | {count, plural, one {<n>#</n> ligne ressemble à une ligne déjà importée, avec un autre texte.} other {<n>#</n> lignes ressemblent à des lignes déjà importées, avec un autre texte.}} Les colonnes choisies ne sont peut-être pas les mêmes qu'avant. | [ ] |
+| `backoffice.bankStatements.result.matched` | المطابقة آليًا | Rapprochées toutes seules | [ ] |
+| `backoffice.bankStatements.result.remove` | حذف هذا الاستيراد | Retirer cet import | [ ] |
+| `backoffice.bankStatements.result.skipped` | المتروكة | Ignorées | [ ] |
+| `backoffice.bankStatements.result.title` | تم استيراد الكشف | Relevé importé | [ ] |
+| `backoffice.bankStatements.result.view` | عرض الأسطر | Voir les lignes | [ ] |
+| `backoffice.bankStatements.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.bankStatements.states.label` | حالة الأسطر | État des lignes | [ ] |
+| `backoffice.bankStatements.states.matched` | المطابقة | Rapprochées | [ ] |
+| `backoffice.bankStatements.states.outgoing` | المبالغ الخارجة | Sorties | [ ] |
+| `backoffice.bankStatements.states.setAside` | الموضوعة جانبًا | Mises de côté | [ ] |
+| `backoffice.bankStatements.states.toMatch` | في انتظار المطابقة | À rapprocher | [ ] |
+| `backoffice.bankStatements.subtitle` | مطابقة أسطر البنك مع الدفعات المسجّلة. المطابقة لا تغيّر أي دفعة. | Rapprocher les lignes de la banque avec les règlements saisis. Un rapprochement ne modifie aucun règlement. | [ ] |
+| `backoffice.bankStatements.title` | كشوف الحساب البنكي | Relevés bancaires | [ ] |
+| `backoffice.bankStatements.unmatch.keep` | الإبقاء عليها | Le garder | [ ] |
+| `backoffice.bankStatements.unmatch.submit` | إلغاء المطابقة | Annuler le rapprochement | [ ] |
+| `backoffice.bankStatements.unmatch.text` | يعود السطر إلى انتظار المطابقة. تبقى الدفعات نفسها مسجّلة دون أي تغيير. | La ligne redevient à rapprocher. Les règlements eux-mêmes restent enregistrés, sans changement. | [ ] |
+| `backoffice.bankStatements.unmatch.title` | إلغاء هذه المطابقة؟ | Annuler ce rapprochement ? | [ ] |
 | `backoffice.campaigns.approve` | مصادقة | Valider | [ ] |
 | `backoffice.campaigns.approveConfirm` | المصادقة على الحملة | Valider la campagne | [ ] |
 | `backoffice.campaigns.approveEmail` | {count, plural, =0 {لن يتلقى أي شخص رسالة إلكترونية.} one {سيتلقى شخص واحد (<n>#</n>) رسالة إلكترونية.} two {سيتلقى شخصان (<n>#</n>) رسالة إلكترونية.} few {سيتلقى <n>#</n> أشخاص رسالة إلكترونية.} many {سيتلقى <n>#</n> شخصًا رسالة إلكترونية.} other {سيتلقى <n>#</n> شخص رسالة إلكترونية.}} | {count, plural, =0 {Personne ne recevra d'e-mail.} one {<n>#</n> personne recevra un e-mail.} other {<n>#</n> personnes recevront un e-mail.}} | [ ] |

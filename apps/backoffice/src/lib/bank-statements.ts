@@ -1,0 +1,413 @@
+import type { components, paths } from "@fastgo/contract";
+import {
+  BANK_LIMITS,
+  detectDelimiter,
+  parseBankDay,
+  parseDelimited,
+  readBankLines,
+  type BankColumns,
+  type BankDateFormat,
+  type BankDecimal,
+  type BankDelimiter,
+  type BankRead,
+} from "@fastgo/domain";
+import {
+  failureOf,
+  listAnswer,
+  readOne,
+  sendStep,
+  type ListAnswer,
+  type OneAnswer,
+  type StepAnswerOf,
+} from "./answers";
+import type { ApiClient } from "./api";
+
+// FIN-11 (YB2): the bank statements of the accountant (`/reglements/releves`). The file is decoded and previewed here with the reader the
+// API also uses (`readBankLines`); the API decides. A match never creates or changes a payment.
+
+export type BankStatement = components["schemas"]["BankStatement"];
+export type BankStatementImported = components["schemas"]["BankStatementImported"];
+export type BankLine = components["schemas"]["BankLine"];
+export type BankLineState = components["schemas"]["BankLineState"];
+export type BankLineCounts = components["schemas"]["BankLineCounts"];
+export type BankPayment = components["schemas"]["BankPayment"];
+export type BankImport = components["schemas"]["BankStatementImportRequest"];
+export type BankCandidates = components["schemas"]["BankCandidateList"];
+
+// ---- The file -------------------------------------------------------------------------------------------------------------------
+
+/** UTF-16 when a byte order mark says so, else UTF-8 if every byte is, else windows-1252 (the usual export of an older tool). */
+export function decodeStatement(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+// ---- The columns ----------------------------------------------------------------------------------------------------------------
+
+type Role = "date" | "label" | "reference" | "debit" | "credit" | "amount" | "direction";
+
+const fold = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+// Words of a header, in French, English and Arabic, written as `fold` leaves them. PROVISIONAL: no bank is assumed.
+const HEADERS: Record<Role, RegExp> = {
+  date: /\bdate\b|تاريخ/,
+  label:
+    /libelle|\blabel\b|description|designation|operation|motif|details?\b|narrative|البيان|بيان|الوصف|العملية|التفاصيل/,
+  reference: /\bref|numero|\bn°|cheque number|المرجع|مرجع/,
+  debit: /debit|withdrawal|مدين|سحب/,
+  credit: /credit|deposit|دائن|ايداع/,
+  amount: /montant|amount|المبلغ|مبلغ/,
+  direction: /\bsens\b|\bdc\b|d\/c|c\/d|direction|\bsign\b|الاتجاه/,
+};
+/** The order the roles take their column in: a "Date opération" is a date before it is an operation. */
+const ORDER: Role[] = ["date", "debit", "credit", "direction", "amount", "reference", "label"];
+const VALUE_DATE = /valeur|value|القيمة/;
+
+function headerRoles(cells: string[]): Partial<Record<Role, number>> {
+  const found: Partial<Record<Role, number>> = {};
+  const taken = new Set<number>();
+  const names = cells.map(fold);
+  for (const role of ORDER) {
+    const fits = names
+      .map((name, column) => ({ name, column }))
+      .filter((c) => !taken.has(c.column) && c.column < BANK_LIMITS.columns)
+      .filter((c) => HEADERS[role].test(c.name));
+    // The day of the operation, not the value date.
+    const hit = fits.find((c) => !VALUE_DATE.test(c.name)) ?? fits[0];
+    if (!hit) continue;
+    found[role] = hit.column;
+    taken.add(hit.column);
+  }
+  return found;
+}
+
+const FORMATS: BankDateFormat[] = ["dmy", "ymd", "mdy"];
+const isDay = (cell: string) => FORMATS.some((f) => parseBankDay(cell, f) !== null);
+const DIRECTION_WORDS = /^(C|CR|CREDIT|CRÉDIT|D|DR|DB|DEBIT|DÉBIT|\+|-)$/i;
+
+/** The decimal mark the amounts use: the last "," or "." of a cell followed by 1 to 3 digits. A comma when nothing says. */
+function guessDecimal(cells: string[]): BankDecimal {
+  let comma = 0;
+  let dot = 0;
+  for (const cell of cells) {
+    const mark = /([.,])\d{1,3}\D*$/.exec(cell.trim())?.[1];
+    if (mark === ",") comma++;
+    else if (mark === ".") dot++;
+  }
+  return dot > comma ? "." : ",";
+}
+
+/** The columns as the header words suggest them, else as the cells do. The person sees every choice and can change it. */
+export function guessColumns(
+  text: string,
+  delimiter: BankDelimiter = detectDelimiter(text),
+): BankColumns {
+  const rows = parseDelimited(text.slice(0, 40_000), delimiter).slice(0, 60);
+  let header = -1;
+  let roles: Partial<Record<Role, number>> = {};
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const found = headerRoles(rows[i]!);
+    const count = Object.keys(found).length;
+    if (count >= 2 && count > Object.keys(roles).length) {
+      header = i;
+      roles = found;
+    }
+  }
+  const first =
+    header >= 0
+      ? header + 1
+      : Math.max(
+          rows.findIndex((r) => r.some(isDay)),
+          0,
+        );
+  const data = rows.slice(first, first + 20);
+  const width = Math.min(Math.max(1, ...data.map((r) => r.length)), BANK_LIMITS.columns);
+  const columns = [...Array(width).keys()];
+  const cellsOf = (column: number) =>
+    data.map((r) => (r[column] ?? "").trim()).filter((c) => c !== "");
+  const share = (column: number, test: (cell: string) => boolean) => {
+    const cells = cellsOf(column);
+    return cells.length > 0 && cells.filter(test).length / cells.length >= 0.8;
+  };
+
+  const date = roles.date ?? columns.find((c) => share(c, isDay)) ?? 0;
+  const dates = cellsOf(date);
+  const read = (format: BankDateFormat) => dates.filter((c) => parseBankDay(c, format)).length;
+  const date_format = FORMATS.reduce((best, f) => (read(f) > read(best) ? f : best));
+
+  const direction =
+    roles.direction ?? columns.find((c) => share(c, (cell) => DIRECTION_WORDS.test(cell)));
+  const numbers = columns.filter(
+    (c) =>
+      c !== date &&
+      c !== roles.reference &&
+      share(c, (cell) => /^[^\p{L}]*\d[^\p{L}]*$/u.test(cell) && !isDay(cell)),
+  );
+  const amountColumn = roles.amount ?? numbers.at(-1) ?? width - 1;
+  const length = (column: number) => cellsOf(column).join("").length;
+  const label =
+    roles.label ??
+    columns
+      .filter((c) => c !== date && c !== amountColumn && c !== direction)
+      .sort((a, b) => length(b) - length(a))[0] ??
+    0;
+
+  const amount: BankColumns["amount"] =
+    roles.debit !== undefined && roles.credit !== undefined
+      ? { kind: "split", debit: roles.debit, credit: roles.credit }
+      : direction !== undefined && direction !== amountColumn
+        ? { kind: "direction", column: amountColumn, direction }
+        : { kind: "signed", column: amountColumn };
+  const amountCells = (
+    amount.kind === "split" ? [amount.debit, amount.credit] : [amount.column]
+  ).flatMap(cellsOf);
+  return {
+    delimiter,
+    first_row: first + 1,
+    date,
+    date_format,
+    decimal: guessDecimal(amountCells),
+    label,
+    reference: roles.reference ?? null,
+    amount,
+  };
+}
+
+/** The columns a statement was read with, when every one of them exists under this file's header and reads something; else null. */
+export function presetColumns(text: string, last: BankColumns | undefined): BankColumns | null {
+  if (!last) return null;
+  const rows = parseDelimited(text.slice(0, 40_000), last.delimiter);
+  const header = rows[Math.max(last.first_row - 2, 0)];
+  const { amount } = last;
+  const used = [
+    last.date,
+    last.label,
+    last.reference ?? 0,
+    ...(amount.kind === "split"
+      ? [amount.debit, amount.credit]
+      : [amount.column, amount.kind === "direction" ? amount.direction : 0]),
+  ];
+  if (!header || Math.max(...used) >= header.length) return null;
+  // Any day passes: only "can these columns be read at all" is asked here.
+  return readBankLines(text.slice(0, 40_000), last, "9999-12-31").lines.length > 0 ? last : null;
+}
+
+export const sumMillimes = (items: readonly { amount_millimes: number }[]): number =>
+  items.reduce((sum, item) => sum + item.amount_millimes, 0);
+
+/** What the preview says of a read file. `rows` counts what the limit of the file counts: the lines read and the rows skipped. */
+export function summarize(read: BankRead) {
+  const days = read.lines.map((l) => l.day).sort();
+  const money = read.lines.map((l) => l.amount_millimes);
+  return {
+    lines: read.lines.length,
+    rows: read.lines.length + read.skipped.length,
+    inMillimes: money.filter((m) => m > 0).reduce((a, b) => a + b, 0),
+    outMillimes: money.filter((m) => m < 0).reduce((a, b) => a - b, 0),
+    firstDay: days[0] ?? null,
+    lastDay: days.at(-1) ?? null,
+  };
+}
+
+// ---- The address of the page ----------------------------------------------------------------------------------------------------
+
+/** The chips, with their word in the address. */
+export const BANK_STATES: readonly {
+  state: BankLineState;
+  slug: string;
+  count: keyof BankLineCounts;
+}[] = [
+  { state: "toMatch", slug: "a-rapprocher", count: "to_match" },
+  { state: "matched", slug: "rapprochees", count: "matched" },
+  { state: "setAside", slug: "mises-de-cote", count: "set_aside" },
+  { state: "outgoing", slug: "sorties", count: "outgoing" },
+];
+
+/** `etat`, `compte`, `du`, `au`. Never a label, a reference or a customer: those are bank data. */
+export type BankFilters = { state: BankLineState; account: string; from: string; to: string };
+
+const day = (value: string | null) => (value && parseBankDay(value, "ymd") === value ? value : "");
+
+export function parseBankFilters(params: URLSearchParams): BankFilters {
+  return {
+    state: BANK_STATES.find((s) => s.slug === params.get("etat"))?.state ?? "toMatch",
+    account: (params.get("compte") ?? "").slice(0, BANK_LIMITS.account),
+    from: day(params.get("du")),
+    to: day(params.get("au")),
+  };
+}
+
+export function bankFiltersToSearch(f: BankFilters): string {
+  const params = new URLSearchParams();
+  if (f.state !== "toMatch") params.set("etat", BANK_STATES.find((s) => s.state === f.state)!.slug);
+  if (f.account) params.set("compte", f.account);
+  if (f.from) params.set("du", f.from);
+  if (f.to) params.set("au", f.to);
+  return params.toString();
+}
+
+export type BankLineQuery = NonNullable<paths["/v1/bank-lines"]["get"]["parameters"]["query"]>;
+
+export const bankLineQuery = (f: BankFilters): BankLineQuery => ({
+  state: f.state,
+  ...(f.account ? { account: f.account } : {}),
+  ...(f.from ? { from: f.from } : {}),
+  ...(f.to ? { to: f.to } : {}),
+});
+
+/** One name per account, as the API compares them: whatever the case and the spaces. */
+export function accountKey(name: string): string {
+  return name.replace(/\s+/g, " ").trim().toLowerCase();
+}
+export function accountNames(statements: readonly { account: string }[]): string[] {
+  const names = new Map<string, string>();
+  for (const { account } of statements)
+    if (!names.has(accountKey(account))) names.set(accountKey(account), account);
+  return [...names.values()];
+}
+
+// ---- Refusals -------------------------------------------------------------------------------------------------------------------
+
+const REASONS = [
+  "alreadyImported",
+  "empty",
+  "tooManyLines",
+  "notLast",
+  "linesDecided",
+  "notToMatch",
+  "notMatchable",
+  "sumDiffers",
+  "notDecided",
+] as const;
+/** A key of `backoffice.bankStatements.errors`. */
+export type BankRefusal =
+  (typeof REASONS)[number] | "forbidden" | "notFound" | "keyReused" | "busy" | "invalid";
+
+export function bankRefusalOf(status: number, body: unknown): BankRefusal | null {
+  const error = (body as { error?: { code?: string; fields?: { reason?: string }[] } } | undefined)
+    ?.error;
+  if (status === 403) return "forbidden";
+  if (status === 404) return "notFound";
+  if (status === 409 && error?.code === "KEY_REUSED") return "keyReused";
+  if (status !== 400 && status !== 409 && status !== 422) return null;
+  const reason = REASONS.find((r) => error?.fields?.some((f) => f.reason === r));
+  return reason ?? (status === 409 ? "busy" : "invalid");
+}
+
+// ---- Reads and steps ------------------------------------------------------------------------------------------------------------
+
+/** 100 is the most a page holds: the accounts and the files of the page come from it, more on demand. */
+export async function fetchStatements(
+  client: ApiClient,
+  cursor?: string,
+): Promise<ListAnswer<BankStatement>> {
+  try {
+    const { data, response } = await client.GET("/v1/bank-statements", {
+      params: { query: cursor ? { limit: 100, cursor } : { limit: 100 } },
+    });
+    return listAnswer(response, data);
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export type BankLinesAnswer =
+  | (Extract<ListAnswer<BankLine>, { status: "ok" }> & { counts: BankLineCounts })
+  | Exclude<ListAnswer<BankLine>, { status: "ok" }>;
+
+export async function fetchBankLines(
+  client: ApiClient,
+  query: BankLineQuery,
+  cursor?: string,
+): Promise<BankLinesAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/bank-lines", {
+      params: { query: cursor ? { ...query, cursor } : query },
+    });
+    if (response.ok && data)
+      return {
+        status: "ok",
+        items: data.items,
+        nextCursor: data.next_cursor,
+        counts: data.counts,
+      };
+    return { status: response.status === 400 ? "rejected" : failureOf(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export const fetchCandidates = (
+  client: ApiClient,
+  id: string,
+  q: string,
+): Promise<OneAnswer<BankCandidates>> =>
+  readOne<BankCandidates>(() =>
+    client.GET("/v1/bank-lines/{id}/candidates", {
+      params: { path: { id }, query: q ? { q } : {} },
+    }),
+  );
+
+export const importStatement = (
+  client: ApiClient,
+  body: BankImport,
+  key: string,
+): Promise<StepAnswerOf<BankStatementImported, BankRefusal>> =>
+  sendStep(
+    () =>
+      client.POST("/v1/bank-statements", { params: { header: { "Idempotency-Key": key } }, body }),
+    bankRefusalOf,
+  );
+
+/** No key: removing a removed statement answers 204 again. */
+export async function removeStatement(
+  client: ApiClient,
+  id: string,
+): Promise<StepAnswerOf<true, BankRefusal>> {
+  try {
+    const { error, response } = await client.DELETE("/v1/bank-statements/{id}", {
+      params: { path: { id } },
+    });
+    if (response.ok) return { status: "ok", item: true };
+    if (response.status === 401) return { status: "unauthorized" };
+    const refusal = bankRefusalOf(response.status, error);
+    return refusal ? { status: "refused", refusal } : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export const matchLine = (client: ApiClient, id: string, paymentIds: string[], key: string) =>
+  sendStep<BankLine, BankRefusal>(
+    () =>
+      client.POST("/v1/bank-lines/{id}/match", {
+        params: { path: { id }, header: { "Idempotency-Key": key } },
+        body: { payment_ids: paymentIds },
+      }),
+    bankRefusalOf,
+  );
+
+export const setAsideLine = (client: ApiClient, id: string, reason: string, key: string) =>
+  sendStep<BankLine, BankRefusal>(
+    () =>
+      client.POST("/v1/bank-lines/{id}/set-aside", {
+        params: { path: { id }, header: { "Idempotency-Key": key } },
+        body: { reason },
+      }),
+    bankRefusalOf,
+  );
+
+export const reopenLine = (client: ApiClient, id: string, key: string) =>
+  sendStep<BankLine, BankRefusal>(
+    () =>
+      client.POST("/v1/bank-lines/{id}/reopen", {
+        params: { path: { id }, header: { "Idempotency-Key": key } },
+      }),
+    bankRefusalOf,
+  );
