@@ -3004,6 +3004,27 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     }
   });
 
+  it("LIV-08: the receipt of the cash paid is read by the two customer roles or on the recipient's link, never by the tracking nor the staff", () => {
+    const o = find("getOrderCashReceipts");
+    expect([o.method, o.path]).toEqual(["GET", "/v1/orders/{id}/cash-receipts"]);
+    expect(rolesOf("getOrderCashReceipts")).toEqual(["individual", "merchant"]);
+    expect([o.op["x-cahier"], o.op["x-replay"]]).toEqual(["addition", "none"]);
+    // Neither the driver, nor the expected amount, nor the reason of a difference.
+    expect(Object.keys(props("PaidCashReceipt"))).toEqual([
+      "paid_by",
+      "amount_millimes",
+      "freight_millimes",
+      "cod_millimes",
+      "paid_at",
+    ]);
+    expect(Object.keys(props("RecipientLink"))).toContain("cash_receipts");
+    for (const n of ["PublicTracking", "Order"])
+      expect(
+        Object.keys(props(n)).filter((k) => k.includes("receipt")),
+        n,
+      ).toEqual([]);
+  });
+
   it("BO-11 DR27: the cash of a driver is an addition read by the five cash readers, never Admin or the driver, no replay, 404", () => {
     const o = find("getDriverCash");
     expect([o.method, o.path]).toEqual(["GET", "/v1/drivers/{id}/cash"]);

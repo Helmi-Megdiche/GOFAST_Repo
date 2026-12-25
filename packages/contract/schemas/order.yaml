@@ -730,6 +730,48 @@ RecipientLink:
         ESP-07 (level 2, mockup D5). Null until the order has ended with a parcel handed over. `open`: the recipient may send `rating`.
         `rated`: the delivery has its one rating; `stars` is what the recipient gave, null when the sender rated first.
       oneOf: [{ $ref: "#/RecipientRating" }, { type: "null" }]
+    cash_receipts:
+      type: array
+      description: >-
+        LIV-08 "reçu au client" (mockup D5, "Montant payé"). The cash this recipient gave the driver, oldest first: `paid_by` is always
+        `recipient`. Empty until the driver has entered the amount (`enterMissionCash`). What the sender paid at the pickup is never here.
+        Like the rest of the link, it stops 24 h after the order ended (R406). Optional in this version of the contract.
+      items: { $ref: "#/PaidCashReceipt" }
+OrderCashReceipts:
+  type: object
+  description: LIV-08, `getOrderCashReceipts`. One item per mission whose cash the driver entered, oldest first.
+  x-cahier: addition
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/PaidCashReceipt" }
+PaidCashReceipt:
+  type: object
+  description: >-
+    LIV-08 "reçu au client". Cash a driver received on one mission, as the driver entered it. It never names the driver, the expected amount
+    or the reason of a difference: those stay with the staff (R703).
+  x-cahier: addition
+  required: [paid_by, amount_millimes, freight_millimes, cod_millimes, paid_at]
+  additionalProperties: false
+  properties:
+    paid_by:
+      description: Who gave the cash, `sender` at the pickup or `recipient` at the delivery.
+      type: string
+      enum: [sender, recipient]
+    amount_millimes:
+      description: The amount the driver entered. Always `freight_millimes` plus `cod_millimes`.
+      $ref: "common.yaml#/Money"
+    freight_millimes:
+      description: The part for the delivery itself.
+      $ref: "common.yaml#/Money"
+    cod_millimes:
+      description: The part collected for the sender's goods (COD).
+      $ref: "common.yaml#/Money"
+    paid_at:
+      description: When the cash was received, the end of the driver's mission, which can be before the server heard of it (LIV-10).
+      $ref: "common.yaml#/UtcTimestamp"
 RecipientRating:
   type: object
   required: [state, stars]
