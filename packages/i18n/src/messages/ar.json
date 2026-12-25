@@ -4635,7 +4635,10 @@
         "conditions": "الشروط",
         "reversements": "التحويلات",
         "adresses": "العناوين",
-        "adressesUsers": "العناوين والمستخدمون"
+        "adressesUsers": "العناوين والمستخدمون",
+        "factures": "الفواتير والتسويات",
+        "reclamations": "الشكاوى",
+        "reclamationsCounted": "الشكاوى (<n>{count}</n>)"
       },
       "orders": {
         "caption": "طلبات العميل",
@@ -4685,6 +4688,18 @@
         "sending": "جارٍ الإرسال…",
         "done": "تم إغلاق الحساب.",
         "alreadyClosed": "هذا الحساب مغلق بالفعل. تم تحديث البطاقة."
+      },
+      "invoices": {
+        "empty": "لا توجد فواتير."
+      },
+      "payments": {
+        "caption": "مدفوعات العميل",
+        "invoice": "الفاتورة",
+        "empty": "لا توجد مدفوعات.",
+        "all": "كل التسويات"
+      },
+      "claims": {
+        "openedOn": "فُتحت في"
       }
     },
     "payouts": {

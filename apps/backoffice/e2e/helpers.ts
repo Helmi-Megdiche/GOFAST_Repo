@@ -308,6 +308,20 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
     }
+    // A11: the claims count of a customer record (BO-10): no claim unless a handler of the spec says otherwise.
+    if (
+      request.method() === "GET" &&
+      path === "/v1/tickets/queue" &&
+      url.searchParams.has("customer_record_id")
+    )
+      return json({
+        status: 200,
+        body: {
+          items: [],
+          next_cursor: null,
+          counts: { open: 0, mine: 0, due_soon: 0, resolved: 0 },
+        },
+      });
     // A02: the zone list of the orders filter: empty unless a handler of the spec says otherwise.
     if (request.method() === "GET" && path === "/v1/services")
       return json({ status: 200, body: NO_SERVICES });

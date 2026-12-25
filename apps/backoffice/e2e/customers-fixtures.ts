@@ -1,6 +1,7 @@
 import { normalizePhone } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { Call } from "./helpers";
+import { INV_PAID, INV_PARTIAL, INV_UNPAID, invoice, payment } from "./invoices-fixtures";
 
 // BOR7: a small stateful /v1/customer-records (A10, A11), typed on the contract. Fake names and Tunisian-format fake phones only.
 
@@ -146,6 +147,100 @@ const error = (status: number, code: string, name?: string, reason?: string): Re
   },
 });
 
+// BO-10: the claims, invoices and payments of the records. `record` is what `customer_record_id` keeps; the answers do not carry it.
+
+type QueueItem = components["schemas"]["TicketQueueItem"];
+type Of<T> = T & { record: string };
+
+const claim = (ref: string, record: string, over: Partial<QueueItem> = {}): Of<QueueItem> => ({
+  record,
+  ref,
+  state: "open",
+  category: "delay",
+  priority: "normal",
+  customer_name: "Boutique Yasmine",
+  assignee: null,
+  order_code: "FG-R9XT-4MLA",
+  declared_value_millimes: null,
+  answer_due_at: "2026-12-23T09:00:00Z",
+  created_at: "2026-12-21T09:00:00Z",
+  updated_at: "2026-12-21T09:00:00Z",
+  ...over,
+});
+
+export const claimsOfRecords = (): Of<QueueItem>[] => [
+  claim("T-2041", YASMINE_ID, {
+    category: "loss",
+    priority: "critical",
+    declared_value_millimes: 250_000,
+    assignee: { id: "acc-agent", name: "Nadia B." },
+  }),
+  claim("T-1990", YASMINE_ID, {
+    state: "resolved",
+    answer_due_at: null,
+    created_at: "2026-11-30T09:00:00Z",
+  }),
+  claim("T-2050", AMEL_ID, { customer_name: "Amel B." }),
+];
+
+export const invoicesOfRecords = () => [
+  {
+    record: YASMINE_ID,
+    ...invoice({ id: INV_UNPAID, number: "FAC-2026-0000012", status: "unpaid" }),
+  },
+  {
+    record: YASMINE_ID,
+    ...invoice({
+      id: INV_PAID,
+      number: "FAC-2026-0000010",
+      status: "paid",
+      total_millimes: 9520,
+      due_millimes: 0,
+    }),
+  },
+  {
+    record: RIM_ID,
+    ...invoice({ id: INV_PARTIAL, number: "FAC-2026-0000011", status: "partial" }),
+  },
+];
+
+export const paymentsOfRecords = () => [
+  {
+    record: YASMINE_ID,
+    ...payment({
+      id: "pay-1",
+      method: "transfer",
+      invoice_id: INV_PAID,
+      invoice_number: "FAC-2026-0000010",
+    }),
+  },
+  {
+    record: YASMINE_ID,
+    ...payment({
+      id: "pay-2",
+      method: "check",
+      reference: "CH-004512",
+      status: "canceled",
+      cancel_reason: "Chèque impayé",
+      invoice_id: INV_UNPAID,
+      invoice_number: "FAC-2026-0000012",
+    }),
+  },
+  { record: RIM_ID, ...payment({ id: "pay-3", method: "cash", reference: "ESP-1" }) },
+];
+
+/** The rows of one record (every row without the parameter), a page at a time, as the API would. */
+function pageOf<T extends { record: string }>(rows: T[], query: URLSearchParams, size: number) {
+  const id = query.get("customer_record_id");
+  const found = id === null ? rows : rows.filter((r) => r.record === id);
+  const from = Number(query.get("cursor") ?? 0);
+  const to = from + Math.min(size, Number(query.get("limit") ?? size));
+  return {
+    items: found.slice(from, to).map(({ record: _record, ...row }) => row),
+    next_cursor: to < found.length ? String(to) : null,
+  };
+}
+
 export function customersApi(
   init: { records?: CustomerRecord[]; pageSize?: number; money?: boolean } = {},
 ) {
@@ -158,6 +253,11 @@ export function customersApi(
     admin: false,
     /** What the next PATCH, suspend, reopen or account closing answers instead of doing it. */
     refuse: null as Reply | null,
+    claims: claimsOfRecords(),
+    invoices: invoicesOfRecords(),
+    payments: paymentsOfRecords(),
+    /** While set, the queue, the invoices and the payments answer this instead. */
+    listReply: null as Reply | null,
   };
   const masked = (r: CustomerRecord): CustomerRecord => {
     const seen = state.admin ? r : { ...r, former_members: null };
@@ -185,6 +285,29 @@ export function customersApi(
   const handler = (call: Call): Reply | undefined => {
     const { method, path } = call;
     const query = new URLSearchParams(call.search);
+    if (method === "GET" && /^\/v1\/(tickets\/queue|invoices|payments)$/.test(path)) {
+      if (state.listReply) return state.listReply;
+      if (path === "/v1/invoices")
+        return { status: 200, body: pageOf(state.invoices, query, state.pageSize) };
+      if (path === "/v1/payments")
+        return { status: 200, body: pageOf(state.payments, query, state.pageSize) };
+      const id = query.get("customer_record_id");
+      const mine = state.claims.filter((c) => id === null || c.record === id);
+      const resolved = mine.filter((c) => c.state === "resolved");
+      const open = mine.filter((c) => c.state !== "resolved");
+      const view = query.get("view") ?? "open";
+      return {
+        status: 200,
+        body: {
+          ...pageOf(
+            view === "open" ? open : view === "resolved" ? resolved : [],
+            query,
+            state.pageSize,
+          ),
+          counts: { open: open.length, mine: 0, due_soon: 0, resolved: resolved.length },
+        },
+      };
+    }
     if (path === "/v1/customer-records" && method === "GET") {
       const view = query.get("view");
       const q = (query.get("q") ?? "").toLowerCase();

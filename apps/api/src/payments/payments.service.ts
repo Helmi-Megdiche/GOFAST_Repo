@@ -18,6 +18,8 @@ export type PaymentMethodOut = components["schemas"]["PaymentMethod"];
 export type PaymentListQuery = {
   invoiceId?: string;
   customerId?: string;
+  /** BO-10: a company id, or a private customer's account id. */
+  customerRecordId?: string;
   status?: PaymentStatusOut;
   method?: PaymentMethodOut;
   /** Days in Africa/Tunis, `YYYY-MM-DD`. */

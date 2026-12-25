@@ -111,6 +111,11 @@ export class InvoicesRepo implements InvoicesPort {
       conds.push(sql`i.issued_at < ((${q.to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
     if (q.number) conds.push(sql`i.number = ${q.number}`);
     if (q.customerId) conds.push(sql`i.customer_id = ${q.customerId}::uuid`);
+    // BO-10: a company's invoices whoever ordered, or those an account holds in its own name (as `gestion.list_payments`).
+    if (q.customerRecordId)
+      conds.push(
+        sql`(i.company_id = ${q.customerRecordId}::uuid or (i.company_id is null and i.customer_id = ${q.customerRecordId}::uuid))`,
+      );
     if (q.overdue !== undefined) conds.push(q.overdue ? late(at) : sql`not ${late(at)}`);
     if (q.elFatooraStatus?.length)
       conds.push(

@@ -127,7 +127,25 @@ async function account(role: string): Promise<Who> {
     "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
     [id],
   );
-  const cookie = await new SessionStore(redis).create(id as string, kind === "staff", v as string);
+  // a driver's session holds its device
+  const driver =
+    role === "driver"
+      ? {
+          deviceId: (
+            await one(
+              "insert into core.driver_devices (driver_id, device_hash, pin_hash) values ($1, $2, 'x') returning id",
+              [id, randomUUID().replace(/-/g, "").padEnd(43, "A")],
+            )
+          ).id as string,
+          bearer: false,
+        }
+      : undefined;
+  const cookie = await new SessionStore(redis).create(
+    id as string,
+    kind === "staff",
+    v as string,
+    driver,
+  );
   return { id: id as string, cookie, name, phone, company };
 }
 
@@ -495,7 +513,7 @@ describe("BO-12 R804: the writes and their refusals", () => {
     ).id as string;
     const now = at();
     const reads = [
-      sql`select core.claim_queue('open', null, null, ${now}::timestamptz, null, 10, ${now}::timestamptz)`,
+      sql`select core.claim_queue('open', null, null, ${now}::timestamptz, null, 10, ${now}::timestamptz, null)`,
       sql`select core.claim_staff_view(${ref}, ${now}::timestamptz)`,
     ];
     const rest = [
@@ -971,6 +989,98 @@ describe("BO-12: the queue", () => {
         "VALIDATION_FAILED",
         field("cursor", "invalid"),
       ]);
+  });
+});
+
+describe("BO-10: the claims of one customer record", () => {
+  it("BO-10 BO-12: customer_record_id keeps a private customer's or a company's claims, their counts and pages", async () => {
+    const [agent, ops] = [await account("agent"), await account("operations")];
+    const me = await account("individual");
+    const other = await account("individual");
+    const boss = await account("merchant");
+    // a second member of the same company
+    const member = await account("merchant");
+    await q(
+      "update core.company_members set company_id = $1, role = 'user' where account_id = $2",
+      [boss.company, member.id],
+    );
+    member.company = boss.company;
+    const mine = (await order(me)).code;
+    const theirs = [(await order(boss)).code, (await order(member)).code];
+
+    const a = await open(me, mine);
+    // opened by staff on the phone, on the customer's order
+    const byStaff = await open(agent, mine);
+    const b = await open(boss, theirs[0]!);
+    const c = await open(member, theirs[1]!);
+    const late = await call(
+      "POST",
+      "/v1/tickets",
+      member,
+      { order_code: theirs[0], category: "delay", message: "x" },
+      randomUUID(),
+    );
+    expect(late.statusCode, JSON.stringify(late.json())).toBe(201);
+    const d = late.json().ref as string;
+    await open(other, (await order(other)).code);
+    await contactRequest();
+    const closed = [await open(me, mine), await open(member, theirs[1]!)];
+    for (const ref of closed)
+      expect((await patch(ops, ref, { state: "resolved" })).statusCode).toBe(200);
+
+    const records: [string, string[], string][] = [
+      [me.id, [a, byStaff], closed[0]!],
+      [boss.company!, [b, c, d], closed[1]!],
+    ];
+    for (const [record, openRefs, resolved] of records) {
+      const counts = { open: openRefs.length, mine: 0, due_soon: 0, resolved: 1 };
+      const base = `?customer_record_id=${record}`;
+      const all = await queue(agent, base);
+      expect([all.items.map((i: Json) => i.ref), all.counts]).toEqual([openRefs, counts]);
+      const done = await queue(agent, `${base}&view=resolved`);
+      expect([done.items.map((i: Json) => i.ref), done.counts]).toEqual([[resolved], counts]);
+      const got: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: Json = await queue(
+          agent,
+          `${base}&limit=1${cursor ? `&cursor=${cursor}` : ""}`,
+        );
+        expect(page.counts).toEqual(counts);
+        got.push(...page.items.map((i: Json) => i.ref));
+        cursor = page.next_cursor;
+      } while (cursor && got.length <= openRefs.length);
+      expect(got).toEqual(openRefs);
+    }
+    // category still combines, and leaves the counts alone
+    const delay = await queue(agent, `?customer_record_id=${boss.company}&category=delay`);
+    expect([delay.items.map((i: Json) => i.ref), delay.counts.open]).toEqual([[d], 3]);
+    // a member's account is not the company's record
+    for (const unknown of [randomUUID(), member.id]) {
+      const none = await queue(agent, `?customer_record_id=${unknown}`);
+      expect([none.items, none.counts]).toEqual([
+        [],
+        { open: 0, mine: 0, due_soon: 0, resolved: 0 },
+      ]);
+    }
+    expect((await call("GET", "/v1/tickets/queue?customer_record_id=nope", agent)).statusCode).toBe(
+      400,
+    );
+
+    const url = `/v1/tickets/queue?customer_record_id=${me.id}`;
+    for (const role of [
+      "management",
+      "operations",
+      "agent",
+      "logistics",
+      "customer_service",
+      "accountant",
+      "admin",
+    ])
+      expect([role, (await call("GET", url, await account(role))).statusCode]).toEqual([role, 200]);
+    for (const role of ["cashier", "driver", "individual", "merchant"])
+      expect([role, (await call("GET", url, await account(role))).statusCode]).toEqual([role, 403]);
+    expect((await call("GET", url)).statusCode).toBe(401);
   });
 });
 

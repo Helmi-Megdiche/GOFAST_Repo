@@ -17,6 +17,7 @@ type ListParams = {
   to?: string;
   number?: string;
   customer_id?: string;
+  customer_record_id?: string;
   overdue?: boolean | string;
   el_fatoora_status?: ElFatooraStatusOut | ElFatooraStatusOut[];
   cursor?: string;
@@ -42,6 +43,7 @@ export class InvoicesController {
       to: query.to,
       number: query.number,
       customerId: query.customer_id,
+      customerRecordId: query.customer_record_id,
       overdue: query.overdue === undefined ? undefined : String(query.overdue) === "true",
       elFatooraStatus:
         query.el_fatoora_status === undefined ? undefined : [query.el_fatoora_status].flat(),

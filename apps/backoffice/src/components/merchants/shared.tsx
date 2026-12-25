@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { isBackofficeRole, type BackofficeRole } from "@fastgo/domain";
-import { Badge, Chip, Ltr } from "@fastgo/ui";
+import { Badge, Card, Chip, Ltr } from "@fastgo/ui";
 import type { CodPayout } from "@/lib/cod";
 import type { ContractStatus, MerchantRefusal } from "@/lib/merchants";
 import { useSession } from "../session";
@@ -74,3 +74,28 @@ export function PayoutStatusBadge({
 export const HIDE_EMPTY = "group-data-stacked/table:@max-[600px]:empty:hidden";
 
 export const LINK = "font-semibold text-orange-dark underline";
+
+/** A card of a customer record: its title, what can be done beside it, and a list to its edges. */
+export function SectionCard({
+  id,
+  title,
+  actions,
+  children,
+}: {
+  id: string;
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card as="section" flush aria-labelledby={id} className="flex min-w-0 flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3">
+        <h2 id={id} className="text-h4">
+          {title}
+        </h2>
+        {actions}
+      </div>
+      {children}
+    </Card>
+  );
+}
