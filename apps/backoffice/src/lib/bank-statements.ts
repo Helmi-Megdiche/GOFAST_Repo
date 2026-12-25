@@ -60,9 +60,9 @@ const HEADERS: Record<Role, RegExp> = {
   label:
     /libelle|\blabel\b|description|designation|operation|motif|details?\b|narrative|البيان|بيان|الوصف|العملية|التفاصيل/,
   reference: /\bref|numero|\bn°|cheque number|المرجع|مرجع/,
-  debit: /debit|retrait|withdrawal|\bpaid out|مدين|سحب/,
+  debit: /debit|مدين/,
   // دائن folds to داين: the hamza is a mark once the text is decomposed.
-  credit: /credit|depot|versement|deposit|\bpaid in|داين|ايداع/,
+  credit: /credit|داين/,
   amount: /montant|amount|مبلغ/,
   direction: /\bsens\b|\bdc\b|d\/c|c\/d|direction|\bsign\b|الاتجاه/,
 };
@@ -71,9 +71,22 @@ const ORDER: Role[] = ["date", "debit", "credit", "direction", "amount", "refere
 const VALUE_DATE = /valeur|value|القيمة/;
 /** A running balance: never an amount. */
 const BALANCE = /solde|balance|رصيد/;
-/** Named "mouvement", a column is the amount only when no other is. */
-const MOVEMENT = /^mouvements?\b/;
 const MONEY: Role[] = ["debit", "credit", "amount"];
+/** Words that name money only when no better one does: they also name slips, fees and operations. */
+const WEAK = {
+  debit: /retrait|withdrawal|\bpaid out|سحب/,
+  credit: /depot|versement|deposit|\bpaid in|ايداع/,
+  amount: /^mouvements?\b/,
+};
+const notMoney = (name: string) =>
+  BALANCE.test(name) || HEADERS.date.test(name) || HEADERS.reference.test(name);
+
+/** Whether a header cell names a role. "Débit/Crédit" names neither side: it is a direction or a signed amount, as its cells say. */
+function says(role: Role, name: string): boolean {
+  if (!HEADERS[role].test(name) || (MONEY.includes(role) && notMoney(name))) return false;
+  const both = HEADERS.debit.test(name) && HEADERS.credit.test(name);
+  return !both || role === "amount" || role === "direction";
+}
 
 function headerRoles(cells: string[]): Partial<Record<Role, number>> {
   const found: Partial<Record<Role, number>> = {};
@@ -83,16 +96,24 @@ function headerRoles(cells: string[]): Partial<Record<Role, number>> {
     const fits = names
       .map((name, column) => ({ name, column }))
       .filter((c) => !taken.has(c.column) && c.column < BANK_LIMITS.columns)
-      .filter((c) => HEADERS[role].test(c.name) && !(MONEY.includes(role) && BALANCE.test(c.name)));
+      .filter((c) => says(role, c.name));
     // The day of the operation, not the value date.
     const hit = fits.find((c) => !VALUE_DATE.test(c.name)) ?? fits[0];
     if (!hit) continue;
     found[role] = hit.column;
     taken.add(hit.column);
   }
-  const movement = names.findIndex((name, column) => !taken.has(column) && MOVEMENT.test(name));
-  if (MONEY.every((role) => found[role] === undefined) && movement >= 0) found.amount = movement;
-  return found;
+  if (found.amount !== undefined) return found;
+  const weak = (role: keyof typeof WEAK) => {
+    const at = names.findIndex((n, c) => !taken.has(c) && WEAK[role].test(n) && !notMoney(n));
+    return at >= 0 ? at : undefined;
+  };
+  const debit = found.debit ?? weak("debit");
+  const credit = found.credit ?? weak("credit");
+  if (debit !== undefined && credit !== undefined) return { ...found, debit, credit };
+  if (found.debit !== undefined || found.credit !== undefined) return found;
+  const amount = weak("amount");
+  return amount === undefined ? found : { ...found, amount };
 }
 
 const FORMATS: BankDateFormat[] = ["dmy", "ymd", "mdy"];
@@ -129,9 +150,9 @@ function guessFormats(
     ),
   };
 }
-/** More than one column of the header is named for the amount. */
-const severalAmounts = (names: string[]) =>
-  names.filter((name) => HEADERS.amount.test(name) && !BALANCE.test(name)).length > 1;
+/** More than one column of the header is named for one of these roles. */
+const several = (names: string[], ...roles: Role[]) =>
+  roles.some((role) => names.filter((name) => says(role, name)).length > 1);
 
 /** The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. */
 function findHeader(rows: string[][]): { header: number; roles: Partial<Record<Role, number>> } {
@@ -186,7 +207,7 @@ export function guessStatement(
   // Found by its cells alone, a direction needs a letter or both signs: a column of "-" is an empty one. Never a column named otherwise.
   const saysDirection = (c: number) => {
     const cells = cellsOf(c);
-    const known = ORDER.some((role) => HEADERS[role].test(names[c] ?? ""));
+    const known = ORDER.some((role) => says(role, names[c] ?? ""));
     return (
       !known &&
       share(c, (cell) => DIRECTION_WORDS.test(cell)) &&
@@ -223,7 +244,11 @@ export function guessStatement(
       reference: roles.reference ?? null,
       amount,
     },
-    uncertain: header < 0 || (!split && (roles.amount === undefined || severalAmounts(names))),
+    uncertain:
+      header < 0 ||
+      (split
+        ? several(names, "debit", "credit")
+        : roles.amount === undefined || several(names, "amount")),
   };
 }
 
@@ -262,8 +287,8 @@ export function presetColumns(
   const fits = (role: Role, column: number) => {
     const name = names[column];
     if (name === undefined || (MONEY.includes(role) && BALANCE.test(name))) return false;
-    if (HEADERS[role].test(name)) return true;
-    return roles[role] === undefined && ORDER.every((other) => !HEADERS[other].test(name));
+    if (says(role, name) || roles[role] === column) return true;
+    return roles[role] === undefined && ORDER.every((other) => !says(other, name));
   };
   if (used.some(([role, column]) => column !== null && !fits(role, column))) return null;
   const formats = guessFormats(rows.slice(header + 1), last.date, amount, last);
@@ -276,7 +301,9 @@ export function presetColumns(
     !guess.uncertain && JSON.stringify(guess.columns.amount) !== JSON.stringify(amount);
   return {
     columns,
-    uncertain: differs || (amount.kind !== "split" && severalAmounts(names)),
+    uncertain:
+      differs ||
+      (amount.kind === "split" ? several(names, "debit", "credit") : several(names, "amount")),
     changed: formats.date_format !== last.date_format || formats.decimal !== last.decimal,
   };
 }
@@ -326,9 +353,13 @@ export function previewWarnings(text: string, columns: BankColumns, today: strin
   const money = amount.kind === "split" ? [amount.debit, amount.credit] : [amount.column];
   // "25,500" cut in two by a comma separator: digits follow the amount, and the row has more cells than the header.
   const spilled = (r: string[]) =>
-    columns.delimiter === "," && money.some((c) => /^\d{1,3}$/.test((r[c + 1] ?? "").trim()));
-  const named = Math.max(width, header.length);
-  const wider = data.filter((r) => filled(r) > named || (r.length > named && spilled(r))).length;
+    columns.delimiter === "," &&
+    money.some((c) => /^\d{1,3}(\.\d{1,3})?(\s*\p{L}+)?$/u.test((r[c + 1] ?? "").trim()));
+  const wider = data.filter(
+    (r) =>
+      filled(r) > Math.max(width, header.length) ||
+      ((filled(r) > width || r.length > header.length) && spilled(r)),
+  ).length;
 
   // The digits after the last mark of each amount; an amount without a mark has none.
   const written = data

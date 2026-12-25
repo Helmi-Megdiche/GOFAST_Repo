@@ -264,6 +264,53 @@ describe("FIN-11 the sign of the amounts", () => {
     });
     expect(millimes(text)).toEqual([-200_000, -12_500]);
   });
+  it.each(["Débit/Crédit", "Debit/Credit Indicator", "Credit Debit Indicator", "مدين/دائن"])(
+    "reads a direction column named %s, also when the last statement had it",
+    (name) => {
+      const text = `Date;Libellé;Montant;${name}\n02/12/2026;A;5,000;D\n03/12/2026;B;-2,000;C`;
+      const guessed = guessStatement(text);
+      expect(guessed).toMatchObject({
+        columns: { amount: { kind: "direction", column: 2, direction: 3 } },
+        uncertain: false,
+      });
+      expect(millimes(text)).toEqual([-5000, 2000]);
+      expect(presetColumns(text, guessed.columns)).toEqual({
+        columns: guessed.columns,
+        uncertain: false,
+        changed: false,
+      });
+    },
+  );
+  it("reads one signed column named Débit/Crédit, and doubts it", () => {
+    const text = "Date;Libellé;Débit/Crédit\n02/12/2026;A;-5,000\n03/12/2026;B;2,000";
+    expect(guessStatement(text).uncertain).toBe(true);
+    expect(millimes(text)).toEqual([-5000, 2000]);
+  });
+  it("never takes a number of slip, a fee or a day for money when the real columns are there", () => {
+    for (const name of ["N° versement", "N° dépôt", "Bordereau de versement", "Référence retrait"])
+      expect([
+        name,
+        ...millimes(
+          `Date;Libellé;${name};Débit;Crédit\n01/12/2026;VIR;4521;;25,00\n02/12/2026;FRAIS;;5,50;`,
+        ),
+      ]).toEqual([name, 25_000, -5500]);
+    expect(
+      millimes(
+        "Date;Libellé;Montant;Frais de retrait;Versement\n01/12/2026;VIR;25,000;1,000;\n02/12/2026;B;-2,000;;",
+      ),
+    ).toEqual([25_000, -2000]);
+    expect(
+      millimes(
+        "Date opération;Date versement;Libellé;Débit;Crédit\n01/12/2026;02/12/2026;VIR;;25,000",
+      ),
+    ).toEqual([25_000]);
+  });
+  it("keeps the pair Retrait and Dépôt of the last statement, and doubts two debit columns", () => {
+    const text = "Date;Libellé;Retrait;Dépôt\n01/12/2026;A;200,000;\n03/12/2026;B;;12,500";
+    expect(presetColumns(text, guessColumns(text))).toMatchObject({ uncertain: false });
+    const two = "Date;Libellé;Débit devise;Débit;Crédit\n01/12/2026;A;60,000;200,000;";
+    expect(guessStatement(two).uncertain).toBe(true);
+  });
   it("doubts the columns of the last statement when this file says another amount layout", () => {
     const last: BankColumns = {
       ...guessColumns("Date;Libellé;Montant\n01/12/2026;A;1,000"),
@@ -309,6 +356,10 @@ describe("FIN-11 previewWarnings", () => {
     const spilled =
       "Date,Libellé,Montant,Référence\n01/12/2026,VIR A,25,500,\n02/12/2026,VIR B,30,250,";
     expect(warnings(spilled).wider).toBe(2);
+    const ended = "Date,Libellé,Montant,\n01/12/2026,A,25,500\n02/12/2026,B,-30,250";
+    expect(warnings(ended).wider).toBe(2);
+    const grouped = "Date,Description,Amount,Reference\n01/12/2026,A,25,500.000,";
+    expect(warnings(grouped).wider).toBe(1);
     expect(warnings("Date;Libellé;Montant;\n01/12/2026;VIR;25,000;TND").wider).toBe(0);
     expect(warnings("Date,Libellé,Montant\n01/12/2026,VIR,25.000,").wider).toBe(0);
   });

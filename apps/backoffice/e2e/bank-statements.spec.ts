@@ -32,6 +32,7 @@ const choose = (page: Page, value: ReturnType<typeof file>) =>
 const select = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
 const importButton = (page: Page) =>
   page.getByRole("button", { name: /^Importer (\d+|une) lignes?$/ });
+const compared = (page: Page) => page.getByRole("checkbox", { name: /^J’ai comparé/ });
 const picture = (page: Page) => page.locator("main [data-preview]");
 
 const SIGNED = [
@@ -148,6 +149,16 @@ test("FIN-11 import a signed comma file; the same file is refused and nothing ch
   expect(posts(fake)).toHaveLength(0);
   await account.fill("Compte courant");
   await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  // Nor before the person says what was read is right; another choice of columns asks again.
+  await importButton(page).click();
+  await expect(compared(page)).toBeFocused();
+  await expect(page.getByText("Comparez d’abord les totaux")).toBeVisible();
+  await compared(page).check();
+  await select(page, "Colonne de la référence").selectOption({ label: "Aucune" });
+  await expect(compared(page)).not.toBeChecked();
+  await select(page, "Colonne de la référence").selectOption("3");
+  await compared(page).check();
+  expect(posts(fake)).toHaveLength(0);
   await importButton(page).click();
   await expect(page.getByRole("heading", { name: "Relevé importé" })).toBeFocused();
   await expect(page.locator('main [data-figure="added"] dd')).toHaveText("2");
@@ -164,6 +175,8 @@ test("FIN-11 import a signed comma file; the same file is refused and nothing ch
   await select(page, "Compte bancaire").selectOption("Compte courant");
   await expect(page.getByText("Colonnes reprises du dernier relevé")).toBeVisible();
   await select(page, "Colonne de la référence").selectOption({ label: "Aucune" });
+  await expect(compared(page)).not.toBeChecked();
+  await compared(page).check();
   await importButton(page).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("déjà été importé");
   await expect(page.locator("main")).toContainText("releve-a.csv");
@@ -189,6 +202,7 @@ test("FIN-11 a debit and credit file under a title block; a look-alike import ca
   await expect(picture(page)).toContainText("400,000");
   await expect(picture(page)).toContainText("-3,250");
   await page.getByRole("textbox", { name: "Compte bancaire" }).fill("Compte B");
+  await compared(page).check();
   await importButton(page).click();
   await expect(page.locator("main")).toContainText("ressemble à une ligne déjà importée");
   await page.getByRole("button", { name: "Retirer cet import" }).click();
@@ -213,6 +227,7 @@ test("FIN-11 the lines of an earlier file are listed after the import: 20, then 
   const rows = Array.from({ length: 26 }, (_, i) => `01/12/2026;VIR CONNU ${i + 1};;${i + 1},000`);
   await choose(page, file("releve-d.csv", ["Date;Libellé;Référence;Montant", ...rows].join("\n")));
   await page.getByRole("textbox", { name: "Compte bancaire" }).fill("Compte D");
+  await compared(page).check();
   await importButton(page).click();
   const known = page.locator("main [data-known]");
   await expect(known).toContainText("n’ont pas été ajoutées");
@@ -264,6 +279,7 @@ test("FIN-11 a direction column with dots; a lost answer keeps its key and impor
   await expect(importButton(page)).toBeDisabled();
   await select(page, "Colonne de la date").selectOption("0");
   await page.getByRole("textbox", { name: "Compte bancaire" }).fill("Compte C");
+  await compared(page).check();
   api.state.loseNext = true;
   await importButton(page).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("peut-être enregistré");
@@ -482,6 +498,7 @@ test.describe("screenshots", () => {
           await shot("import-warning");
           api.state.knownRows = [6];
           await page.locator("main select").first().selectOption("Compte courant");
+          await page.locator("#bank-compared").check();
           await page.locator("main section").nth(2).locator("button").last().click();
           await expect(page.locator("main [data-figure]")).toHaveCount(4);
           await shot("result");

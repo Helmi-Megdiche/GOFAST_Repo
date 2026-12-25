@@ -9,7 +9,18 @@ import {
   type BankColumns,
   type BankReadLine,
 } from "@fastgo/domain";
-import { Alert, Button, Card, Field, FileAttach, Input, Ltr, PageHeader, Select } from "@fastgo/ui";
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Field,
+  FileAttach,
+  Input,
+  Ltr,
+  PageHeader,
+  Select,
+} from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import {
   accountKey,
@@ -81,6 +92,11 @@ export function ImportScreen() {
     known: BankReadLine[];
   } | null>(null);
   const [removed, setRemoved] = useState(false);
+  // The file and the columns the person compared with the statement.
+  const [comparedFor, setComparedFor] = useState<{ loaded: Loaded; columnsKey: string } | null>(
+    null,
+  );
+  const [notCompared, setNotCompared] = useState(false);
   const reading = useRef(0);
   const accountBox = useRef<HTMLDivElement>(null);
 
@@ -118,6 +134,11 @@ export function ImportScreen() {
     !!preset?.changed &&
     columns?.decimal === preset.columns.decimal &&
     columns.date_format === preset.columns.date_format;
+  // The guess of the columns can be wrong: nothing leaves before the person compared what was read with the statement. Another file or
+  // another choice of columns asks again.
+  const columnsKey = JSON.stringify(columns);
+  const compared =
+    loaded !== null && comparedFor?.loaded === loaded && comparedFor.columnsKey === columnsKey;
   const tooMany = read !== null && read.lines.length + read.skipped.length > BANK_LIMITS.rows;
 
   async function pick(file: File | null) {
@@ -143,6 +164,11 @@ export function ImportScreen() {
     if (!account) {
       setNoAccount(true);
       accountBox.current?.querySelector<HTMLElement>("input, select")?.focus();
+      return;
+    }
+    if (!compared) {
+      setNotCompared(true);
+      document.getElementById("bank-compared")?.focus();
       return;
     }
     const body = { account, file_name: loaded.file.name, content: loaded.text, columns };
@@ -276,6 +302,18 @@ export function ImportScreen() {
           <PreviewWarnings {...warnings} uncertain={uncertain} changed={changed} />
         ) : null}
         {read ? <Preview read={read} /> : <p className="text-muted">{p("waiting")}</p>}
+        {read && read.lines.length > 0 ? (
+          <Checkbox
+            id="bank-compared"
+            label={p("compared")}
+            error={notCompared && !compared ? p("comparedMissing") : undefined}
+            checked={compared}
+            onChange={(e) => {
+              setNotCompared(false);
+              setComparedFor(e.target.checked && loaded ? { loaded, columnsKey } : null);
+            }}
+          />
+        ) : null}
         {tooMany ? <Alert tone="error">{t("errors.tooManyLines")}</Alert> : null}
         {step.error ? <Alert tone="error">{step.error}</Alert> : null}
         {read ? (

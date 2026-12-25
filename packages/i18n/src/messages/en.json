@@ -8514,6 +8514,8 @@
         "sending": "Importing…",
         "uncertain": "The amount column is not certain: check it before importing.",
         "rowsAbove": "{count, plural, one {Row <rows></rows>, above the first data row, looks like a bank line.} other {Rows above the first data row look like bank lines: <rows></rows>.}} Check the first data row.",
+        "compared": "I compared this with the statement: the totals in and out, the direction of the amounts and the dates are right.",
+        "comparedMissing": "First compare the totals, the direction and the dates with the statement, then tick this box.",
         "oneSide": "All amounts are on the same side (in or out): check that the amount and direction columns are the right ones.",
         "decimalDoubt": "The amounts of this file do not say clearly whether the comma or the dot is the decimal mark: check the totals.",
         "formatChanged": "The decimal mark or the order of the date is no longer that of the last statement of this account: check the amounts and the dates.",

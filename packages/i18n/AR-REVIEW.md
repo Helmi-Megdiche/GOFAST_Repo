@@ -1160,6 +1160,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.blank` | {count, plural, zero {أسطر فارغة: <n>#</n>} one {أسطر فارغة: <n>#</n>} two {أسطر فارغة: <n>#</n>} few {أسطر فارغة: <n>#</n>} many {أسطر فارغة: <n>#</n>} other {أسطر فارغة: <n>#</n>}} | {count, plural, one {<n>#</n> ligne vide ou sans date ni montant} other {<n>#</n> lignes vides ou sans date ni montant}} | [ ] |
 | `backoffice.bankStatements.importPage.column` | العمود {number} | Colonne {number} | [ ] |
 | `backoffice.bankStatements.importPage.columnNamed` | العمود {number}: {name} | {number}. {name} | [ ] |
+| `backoffice.bankStatements.importPage.compared` | قارنتُ مع الكشف: مجموع المبالغ الواردة والخارجة واتجاه المبالغ والتواريخ كلها صحيحة. | J’ai comparé avec le relevé : les totaux des entrées et des sorties, le sens des montants et les dates sont justes. | [ ] |
+| `backoffice.bankStatements.importPage.comparedMissing` | قارن أولًا المجاميع والاتجاه والتواريخ مع الكشف، ثم ضع علامة في هذه الخانة. | Comparez d’abord les totaux, le sens et les dates avec le relevé, puis cochez cette case. | [ ] |
 | `backoffice.bankStatements.importPage.credit` | عمود الدائن | Colonne du crédit | [ ] |
 | `backoffice.bankStatements.importPage.date` | عمود التاريخ | Colonne de la date | [ ] |
 | `backoffice.bankStatements.importPage.dateDoubt` | التواريخ المقروءة قديمة جدًا أو متباعدة جدًا: تحقّق من ترتيب التاريخ. | Les dates lues sont très anciennes ou très éloignées les unes des autres : vérifiez l’ordre de la date. | [ ] |
