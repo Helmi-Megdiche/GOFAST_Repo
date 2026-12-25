@@ -27,6 +27,7 @@ patch:
     BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the
     others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order
     goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case).
+    PROVISIONAL (DR06): 403 ACCESS_DENIED when `logistics` edits a `received` order, preview included: it still waits for an agent.
     The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`,
     `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after
     the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204).
@@ -59,7 +60,7 @@ patch:
     the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose
     new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is
     checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also
-    with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
+    with a null total. The price and credit answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
   tags: [orders]
   x-roles: [agent, operations, logistics, admin]
   x-replay: state

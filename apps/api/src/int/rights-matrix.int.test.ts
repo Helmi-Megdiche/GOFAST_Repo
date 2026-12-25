@@ -1476,6 +1476,8 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async (actor) => {
       const order = await newOrder(ownerOf(actor));
+      // DR06 T29: logistics' "A" never reaches an order that waits for an agent; that case is tested in its own describe.
+      expect(order.status).toBe("confirmed");
       return {
         method: "POST",
         url: `/v1/orders/${order.id}/cancel`,
@@ -1517,6 +1519,7 @@ const DEFS: Record<string, Def> = {
     prepare: async (actor) => {
       // BO-04: a written edit (a new sender name at the same price), so an allowed call changes the order and a refused one does not.
       const order = await newOrder(ownerOf(actor));
+      expect(order.status).toBe("confirmed"); // DR06 T29: as for cancelOrder
       const total = Number(
         (await q("select total_millimes from core.orders where id = $1", [order.id])).rows[0]
           .total_millimes,
@@ -4196,6 +4199,79 @@ for (const [operation, { rows }] of mappedOperations()) {
     });
   });
 }
+
+// DR06 "A" (PROVISIONAL reading): a `received` order waits for an agent, so it is not logistics' work.
+describe("DR06 T29: logistics and an order that waits for an agent", () => {
+  async function waiting() {
+    const order = await newOrder(actors.individual!, true);
+    expect(order.status).toBe("received");
+    return order;
+  }
+  const written = async (id: string) =>
+    JSON.stringify(
+      (
+        await q(
+          `select (select row_to_json(o)::text from core.orders o where id = $1) as orders,
+                  (select count(*) from core.status_events where order_id = $1) as events,
+                  (select count(*) from gestion.audit_events where entity_id = $1::text) as audits`,
+          [id],
+        )
+      ).rows,
+    );
+  const totalOf = async (id: string) =>
+    Number(
+      (await q("select total_millimes from core.orders where id = $1", [id])).rows[0]
+        .total_millimes,
+    );
+  const confirm = async (id: string) =>
+    expect(
+      (await call("POST", `/v1/orders/${id}/confirm`, { cookie: actors.agent!.cookie })).statusCode,
+    ).toBe(200);
+  const cancel = (role: string, id: string) =>
+    call("POST", `/v1/orders/${id}/cancel`, {
+      body: { accepted_fee: "none" },
+      cookie: actors[role]!.cookie,
+    });
+  const edit = (role: string, id: string, total: number | null) =>
+    call("PATCH", `/v1/orders/${id}`, {
+      body: { accepted_total_millimes: total, sender: { name: "Nom modifié" } },
+      cookie: actors[role]!.cookie,
+    });
+  const refused = (res: Res) => {
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe("ACCESS_DENIED");
+    expect(res.json().error.fields).toEqual([]);
+  };
+
+  it("DR06 T29 cancelOrder: logistics gets 403 on an order that waits for an agent and nothing is written", async () => {
+    const { id } = await waiting();
+    const before = await written(id);
+    refused(await cancel("logistics", id));
+    expect(await written(id), "nothing was written").toBe(before);
+    await confirm(id);
+    expect((await cancel("logistics", id)).statusCode).toBe(200);
+    expect((await cancel("logistics", id)).statusCode, "a replay stays 200").toBe(200);
+  });
+
+  it("DR06 T29 editOrder: logistics gets 403 on the preview and the apply, then 200 once confirmed", async () => {
+    const { id } = await waiting();
+    const before = await written(id);
+    const total = await totalOf(id);
+    refused(await edit("logistics", id, null));
+    refused(await edit("logistics", id, total));
+    expect(await written(id), "nothing was written").toBe(before);
+    await confirm(id);
+    expect((await edit("logistics", id, null)).statusCode).toBe(200);
+    expect((await edit("logistics", id, await totalOf(id))).statusCode).toBe(200);
+    expect(await written(id), "the write happened").not.toBe(before);
+  });
+
+  it("DR06 T29 an agent edits and cancels an order that waits for an agent", async () => {
+    const { id } = await waiting();
+    expect((await edit("agent", id, await totalOf(id))).statusCode).toBe(200);
+    expect((await cancel("agent", id)).statusCode).toBe(200);
+  });
+});
 
 // ---- EX: own data only, another's is a 404 identical to an unknown id ---------------------------------------------------------------------
 
