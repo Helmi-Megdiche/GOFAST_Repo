@@ -509,6 +509,29 @@ describe("R202 GH-438: answerLost", () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
+  it("is not told to somebody else who signed in while the body was read", async () => {
+    const person = (id: string) =>
+      ({ accountId: id, userId: id, kind: "customer", role: null }) as Session;
+    freshStorage();
+    setSession(person("a"));
+    const heard = vi.fn();
+    const stop = onAnswerLost(heard);
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          adoptSession(person("b"));
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(lostBody("answerLost"))));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    ); // No `pull` before the body is read.
+    const asked = postClaim(async () => new Response(body, { status: 409 }));
+    await expect(asked).rejects.toBeInstanceOf(PersonLeftError);
+    stop();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
   it("leaves a 409 that is not JSON readable", async () => {
     const { error, response } = await postClaim(async () => new Response("x", { status: 409 }));
     expect(response.status).toBe(409);
