@@ -527,6 +527,38 @@ test("PRO-03 CMD-02: with no tile file the point is saved without a pin", async 
   expect(api.calls("POST", "/v1/me/pickup-points")[0]!.body).toMatchObject({ pin: null });
 });
 
+for (const present of [true, false]) {
+  test(`PRO-03 CMD-02: the map ${present ? "opening" : "missing"} during a click on Enregistrer does not lose it`, async ({
+    page,
+  }) => {
+    await routeTiles(page, present);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/tiles/tunisia.pmtiles", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const api = await fakeApi(page);
+    await openPoints(page);
+    await main(page).getByRole("button", { name: "Ajouter un point" }).click();
+    await main(page).getByLabel("Nom du point").fill("Boutique");
+    const asked = page.waitForRequest("**/tiles/tunisia.pmtiles");
+    await addressBox(page, "Adresse").fill("1 Rue Autre");
+    await asked;
+    const button = main(page).getByRole("button", { name: "Enregistrer" });
+    await button.hover();
+    const before = (await button.boundingBox())!;
+    await page.mouse.down();
+    answer();
+    if (present) await expect(map(page)).toHaveAttribute("data-ready", "");
+    else await expect(main(page).getByText(/^La carte n.est pas disponible/)).toBeVisible();
+    expect((await button.boundingBox())!.y).toBeCloseTo(before.y, 0);
+    await page.mouse.up();
+    await expect(card(page, "Boutique")).toBeVisible();
+    expect(api.calls("POST", "/v1/me/pickup-points")).toHaveLength(1);
+  });
+}
+
 test("PRO-03 CMD-02 EX12: a user reads which points have a pin, without any button", async ({
   page,
 }) => {

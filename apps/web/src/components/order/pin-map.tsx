@@ -7,6 +7,7 @@ import { pricingPort } from "@/lib/data";
 import type { ZoneOutline } from "@/lib/data/ports";
 import type { Pin } from "@/lib/order/map-pin";
 import { boundsOf } from "@/lib/zones/outline-map";
+import { PinMapFrame } from "./pin-map-frame";
 import StreetMap, { type StreetMapHandle } from "../map/street-map";
 
 /**
@@ -80,40 +81,41 @@ export default function PinMap({
 
   if (unavailable) {
     // A pin placed before is still sent: said, and it can be taken off without the map.
-    return pin ? (
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-xs text-muted">{toCheck ? t("checkPin") : address("pinText")}</p>
-        <Button type="button" variant="secondary" size="sm" onClick={() => onPin(null)}>
-          {t("remove")}
-        </Button>
-      </div>
-    ) : (
-      <p className="text-xs text-muted">{t("unavailable")}</p>
+    return (
+      <PinMapFrame>
+        <p className="text-xs text-ink">
+          {pin ? (toCheck ? t("checkPin") : address("pinText")) : t("unavailable")}
+        </p>
+        {pin ? (
+          <Button type="button" variant="secondary" size="sm" onClick={() => onPin(null)}>
+            {t("remove")}
+          </Button>
+        ) : null}
+      </PinMapFrame>
     );
   }
+
+  // The map's code or the zones are still on their way.
+  if (outlines === undefined) return <PinMapFrame />;
 
   return (
     <div className="flex flex-col gap-2">
       <p className="text-2xs text-muted">{t("help")}</p>
-      {outlines === undefined ? (
-        <div className="h-55 w-full animate-pulse rounded-lg bg-fill sm:h-65" />
-      ) : (
-        <StreetMap
-          label={t("label", { field: label })}
-          outline={outline}
-          bounds={bounds}
-          marker={pin ? { position: pin, label: t("pin", { field: label }) } : null}
-          onPin={move}
-          onReady={(ready) => {
-            setHandle(ready);
-            onMap?.(true);
-          }}
-          onUnavailable={() => {
-            setUnavailable(true);
-            onMap?.(false);
-          }}
-        />
-      )}
+      <StreetMap
+        label={t("label", { field: label })}
+        outline={outline}
+        bounds={bounds}
+        marker={pin ? { position: pin, label: t("pin", { field: label }) } : null}
+        onPin={move}
+        onReady={(ready) => {
+          setHandle(ready);
+          onMap?.(true);
+        }}
+        onUnavailable={() => {
+          setUnavailable(true);
+          onMap?.(false);
+        }}
+      />
       {handle ? (
         <Button
           type="button"
@@ -124,11 +126,13 @@ export default function PinMap({
         >
           {pin ? t("remove") : t("placeAtCentre")}
         </Button>
-      ) : null}
+      ) : (
+        <div className="h-9" />
+      )}
       <p
         role="status"
         data-testid="pin-placed"
-        className={`text-xs ${toCheck || (pin && suggested) ? "font-medium text-ink" : "text-muted"}`}
+        className={`min-h-lh text-xs ${toCheck || (pin && suggested) ? "font-medium text-ink" : "text-muted"}`}
       >
         {toCheck ? t("checkPin") : pin ? (suggested ? t("moveToDoor") : placed) : ""}
       </p>
