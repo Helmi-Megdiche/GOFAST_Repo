@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { requireMoneyReader, type CompanyMoneyPort } from "./company-money.ts";
 
 // MER3 (PRO-05, R211): the outstanding balance of a merchant company. The sums and who may read them are `core.credit_balance` (0074); this file
 // derives what the contract adds to them, once, for the read route and the order import. The stop of an order is `core.account_credit_check`.
@@ -49,11 +50,12 @@ export function balanceOf(companyId: string, f: CreditFacts): CreditBalanceOut {
 
 export class CreditService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: CreditPort; now?: () => Date }) {
+  constructor(private readonly d: { port: CreditPort; money: CompanyMoneyPort; now?: () => Date }) {
     this.now = d.now ?? (() => new Date());
   }
 
   async get(actor: Actor, companyId?: string): Promise<CreditBalanceOut> {
+    await requireMoneyReader(this.d.money, actor);
     // As for the contracts: `company_id` is a staff filter, a merchant who sends it (even its own company) is refused.
     const merchant = actor.role === "merchant";
     if (merchant && companyId !== undefined)

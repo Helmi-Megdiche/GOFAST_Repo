@@ -16,7 +16,7 @@ function setup() {
       return { id: "p1" };
     },
   } as unknown as CodPayoutsPort;
-  return { svc: new CodPayoutsService({ port }), calls };
+  return { svc: new CodPayoutsService({ port, money: { isMoneyAdmin: async () => true } }), calls };
 }
 
 describe("FIN-08 createCodPayout", () => {

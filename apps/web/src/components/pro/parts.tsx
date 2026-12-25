@@ -24,7 +24,7 @@ export function dayTag(value: string) {
 }
 
 /** When the COD to come arrives: what is already in a transfer has no date, only the rest waits for the Tuesday. */
-export function CodDue({ cod }: { cod: MerchantDashboard["cod"] }) {
+export function CodDue({ cod }: { cod: NonNullable<MerchantDashboard["cod"]> }) {
   const t = useTranslations("merchantCod");
   const values = {
     date: dayTag(cod.next_payout_on),

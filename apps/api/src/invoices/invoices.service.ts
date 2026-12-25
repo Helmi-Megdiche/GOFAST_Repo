@@ -2,6 +2,7 @@ import type { components } from "@fastgo/contract";
 import { isStorableTimestamp } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { requireMoneyReader, type CompanyMoneyPort } from "../merchants/company-money.ts";
 
 // INV1 (FIN-01, R601 R602 R603, ESP-05): reading the invoices. An invoice is made by the database when an order ends (migration 0063) and never
 // changes; this service only reads. The scope (own account, the company, or all for staff) is the RLS of 0063 and is written in the query too.
@@ -54,11 +55,14 @@ const FIGURE_READERS: ReadonlySet<Actor["role"]> = new Set<Actor["role"]>([
 
 export class InvoicesService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: InvoicesPort; now?: () => Date }) {
+  constructor(
+    private readonly d: { port: InvoicesPort; money: CompanyMoneyPort; now?: () => Date },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
   async list(actor: Actor, q: InvoiceListQuery): Promise<InvoiceListOut> {
+    await requireMoneyReader(this.d.money, actor);
     // `customer_id` is a staff filter: a customer who sends it (even their own id) is refused.
     if (q.customerId !== undefined && isCustomer(actor))
       throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "staffOnly" }]);
@@ -79,6 +83,7 @@ export class InvoicesService {
 
   /** Another account's invoice answers like an unknown one (EX09). */
   async get(actor: Actor, id: string): Promise<InvoiceDetailOut> {
+    await requireMoneyReader(this.d.money, actor);
     const invoice = await this.d.port.get(actor, id, this.now().toISOString());
     if (!invoice) throw new ApiError("NOT_FOUND");
     return invoice;

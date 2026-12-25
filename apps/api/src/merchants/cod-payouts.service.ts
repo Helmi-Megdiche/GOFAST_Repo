@@ -4,6 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import { pdfFile, type Lang, type PdfFile } from "../invoices/documents.service.ts";
 import { codPayoutModel } from "./cod-payout-document.ts";
 import type { Actor } from "../http/session.ts";
+import { requireMoneyReader, type CompanyMoneyPort } from "./company-money.ts";
 
 // MER4 (PRO-04, FIN-08, R707, R708, D10, EX11, DR30): the weekly COD payouts. The accountant prepares one per company and Tuesday, then records
 // the transfer. What needs the rows (the parcels, the overdue invoices, the state) is the definers' of migration 0075, under their locks; this class
@@ -38,11 +39,14 @@ const isDay = (day: string): boolean => isStorableTimestamp(`${day}T00:00:00Z`);
 
 export class CodPayoutsService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: CodPayoutsPort; now?: () => Date }) {
+  constructor(
+    private readonly d: { port: CodPayoutsPort; money: CompanyMoneyPort; now?: () => Date },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
   async list(actor: Actor, q: CodPayoutListQuery): Promise<CodPayoutListOut> {
+    await requireMoneyReader(this.d.money, actor);
     // `company_id` is a staff filter: a merchant who sends it (even its own company) is refused.
     if (q.companyId !== undefined && actor.role === "merchant")
       throw new ApiError("VALIDATION_FAILED", [{ name: "company_id", reason: "staffOnly" }]);
@@ -53,6 +57,7 @@ export class CodPayoutsService {
   }
 
   async get(actor: Actor, id: string): Promise<CodPayoutOut> {
+    await requireMoneyReader(this.d.money, actor);
     const payout = await this.d.port.get(actor, id);
     if (!payout) throw new ApiError("NOT_FOUND");
     return payout;

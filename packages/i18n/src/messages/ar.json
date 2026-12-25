@@ -9523,7 +9523,8 @@
       "planned": "التحويل مقرّر يوم الثلاثاء <date></date>",
       "moving": "التحويل قيد التجهيز",
       "both": "منها <amount></amount> قيد التحويل، والباقي مقرّر يوم الثلاثاء <date></date>"
-    }
+    },
+    "adminOnly": "مبالغ الدفع عند الاستلام مخصصة لمسؤول في مؤسستكم."
   },
   "merchantPayout": {
     "back": "الدفع عند الاستلام",
@@ -9591,7 +9592,8 @@
       "pdf": "PDF"
     },
     "download": "PDF",
-    "downloadOf": "تنزيل الكشف {number} بصيغة PDF"
+    "downloadOf": "تنزيل الكشف {number} بصيغة PDF",
+    "adminOnly": "الرصيد المستحق والكشوفات مخصصة لمسؤول في مؤسستكم."
   },
   "merchantOrders": {
     "title": "الطلبات",

@@ -8,6 +8,7 @@ import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { merchantPort } from "@/lib/data";
 import type { CompanyContract, CompanyProfile } from "@/lib/data/company";
+import { useSession } from "@/lib/data/use-session";
 import { LoadError, Loading } from "./load-state";
 
 /**
@@ -129,6 +130,8 @@ const BADGES = { approved: "success", pending: "warning", none: "neutral" } as c
 
 function Contract({ contract }: { contract: CompanyContract }) {
   const t = useTranslations("merchantCompany.contract");
+  // H5: the statements are the admins'.
+  const admin = useSession()?.role === "admin";
   return (
     <>
       <Badge tone={BADGES[contract.state]} className="self-start">
@@ -153,9 +156,11 @@ function Contract({ contract }: { contract: CompanyContract }) {
       ) : (
         <p className="text-sm text-muted">{t("closed")}</p>
       )}
-      <div className="mt-auto">
-        <More href="/pro/releves">{t("link")}</More>
-      </div>
+      {admin ? (
+        <div className="mt-auto">
+          <More href="/pro/releves">{t("link")}</More>
+        </div>
+      ) : null}
     </>
   );
 }

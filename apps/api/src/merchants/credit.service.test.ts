@@ -36,7 +36,11 @@ describe("T41 R211: the balance derived from its parts", () => {
   it("T41 R211: the merchant reads its own company without company_id; staff name one", async () => {
     const port = { facts: vi.fn(async () => facts()) };
     const at = new Date("2026-12-21T10:00:00Z");
-    const service = new CreditService({ port, now: () => at });
+    const service = new CreditService({
+      port,
+      money: { isMoneyAdmin: async () => true },
+      now: () => at,
+    });
     const merchant = { userId: "u", accountId: "co", role: "merchant" as const };
     const ops = { userId: "o", accountId: "o", role: "operations" as const };
     await service.get(merchant);

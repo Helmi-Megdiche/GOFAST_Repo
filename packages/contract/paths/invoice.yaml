@@ -4,6 +4,7 @@ get:
   description: >-
     Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another
     account's invoice answers 404 like an unknown one (EX09).
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
   tags: [invoices]
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none

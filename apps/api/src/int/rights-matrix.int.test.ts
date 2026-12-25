@@ -254,7 +254,7 @@ async function invitedStaff(): Promise<string> {
     )
   ).rows[0].id as string;
 }
-async function account(role: string, company?: string): Promise<Actor> {
+async function account(role: string, company?: string, companyRole = "admin"): Promise<Actor> {
   seq += 1;
   const phone = `+2162054${String(1000 + seq)}`;
   const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
@@ -270,10 +270,11 @@ async function account(role: string, company?: string): Promise<Actor> {
     companyId ??= (
       await q(`insert into core.companies (legal_name) values ('Boutique Test') returning id`)
     ).rows[0].id as string;
-    await q(
-      `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')`,
-      [companyId, id],
-    );
+    await q(`insert into core.company_members (company_id, account_id, role) values ($1, $2, $3)`, [
+      companyId,
+      id,
+      companyRole,
+    ]);
   }
   const fixed = kind === "staff";
   const cookie = await new SessionStore(redis).create(id, fixed, await validFromOf(id));
@@ -4480,7 +4481,7 @@ describe("EX09: a customer sees their own invoices, another's is a 404 like an u
       expect(x).toEqual(y);
     }
   });
-  it("EX09: a member of the company reads the company's invoice whoever ordered; another company's member gets 404", async () => {
+  it("EX09: an admin of the company reads the company's invoice whoever ordered; another company's member gets 404", async () => {
     const owner = await account("merchant");
     const colleague = await account("merchant", owner.company);
     const stranger = await account("merchant");
@@ -4494,6 +4495,118 @@ describe("EX09: a customer sees their own invoices, another's is a 404 like an u
     expect(
       (await call("GET", `/v1/invoices/${invoice}`, { cookie: stranger.cookie })).statusCode,
     ).toBe(404);
+  });
+});
+
+// GH-600, ruling H5: the invoices, statements and COD of a company are for its admins. A `user` creates, tracks and cancels orders.
+describe("EX09 EX11 GH-600: a company's money is read by its admins only", () => {
+  /** A company's admin, and one of each money row: invoice with a payment, issued credit note, prepared COD payout. */
+  async function companyMoney() {
+    const admin = await account("merchant");
+    const invoice = await newInvoice(admin);
+    await q(
+      `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+       values ($1, 1, 'cash', 'R-FAKE-600', current_date, 'manual', $2, now())`,
+      [invoice, actors.accountant!.id],
+    );
+    const note = (
+      await q(
+        `insert into gestion.credit_notes (invoice_id, total_millimes, reason, proposed_by, proposed_at)
+         values ($1, 1, 'erreur de tarif', $2, now()) returning id`,
+        [invoice, actors.customer_service!.id],
+      )
+    ).rows[0].id as string;
+    await q(
+      "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+      [note, actors.operations!.id],
+    );
+    const issued = await call("POST", `/v1/credit-notes/${note}/issue`, {
+      cookie: actors.accountant!.cookie,
+      key: randomUUID(),
+    });
+    expect(issued.statusCode).toBe(200);
+    return { admin, invoice, note, payout: await newPayout(admin.company) };
+  }
+  type Money = Awaited<ReturnType<typeof companyMoney>>;
+  /** Every money read, for the ids given. */
+  const reads = (m: { invoice: string; note: string; payout: string }) => [
+    "/v1/invoices",
+    `/v1/invoices/${m.invoice}`,
+    `/v1/invoices/${m.invoice}/pdf`,
+    `/v1/invoices/${m.invoice}/receipt`,
+    `/v1/credit-notes/${m.note}/pdf`,
+    "/v1/cod-payouts",
+    `/v1/cod-payouts/${m.payout}`,
+    `/v1/cod-payouts/${m.payout}/pdf`,
+    "/v1/credit-balance",
+  ];
+  const unknown = () => ({ invoice: randomUUID(), note: randomUUID(), payout: randomUUID() });
+  const statuses = async (who: Actor, m: Money) => {
+    const out: [string, number][] = [];
+    for (const url of reads(m)) {
+      const r = await call("GET", url, { cookie: who.cookie });
+      out.push([url, r.statusCode]);
+    }
+    return out;
+  };
+  const all = (m: Money, status: number) => reads(m).map((url) => [url, status]);
+  const dashboard = async (who: Actor) => {
+    const r = await call("GET", "/v1/me/merchant-dashboard", { cookie: who.cookie });
+    expect(r.statusCode).toBe(200);
+    return r.json() as { cod: unknown; parcels: unknown };
+  };
+
+  it("EX09 EX11: a colleague `admin` reads all of it; a colleague `user` gets 403 ACCESS_DENIED, for a known id and an unknown one alike", async () => {
+    const m = await companyMoney();
+    const admin = await account("merchant", m.admin.company);
+    const user = await account("merchant", m.admin.company, "user");
+    expect(await statuses(admin, m)).toEqual(all(m, 200));
+    const none = unknown();
+    for (const [i, url] of reads(m).entries()) {
+      const [x, y] = sameError(
+        await call("GET", url, { cookie: user.cookie }),
+        await call("GET", reads(none)[i]!, { cookie: user.cookie }),
+      );
+      expect([x.status, x.error.code], url).toEqual([403, "ACCESS_DENIED"]);
+      expect(y, url).toEqual(x);
+    }
+    // Nor does a filter's validation answer anything about the data.
+    for (const url of [
+      `/v1/invoices?customer_id=${user.id}`,
+      "/v1/invoices?cursor=abc",
+      `/v1/cod-payouts?company_id=${user.company}`,
+      "/v1/cod-payouts?cursor=abc",
+      `/v1/credit-balance?company_id=${user.company}`,
+    ])
+      expect((await call("GET", url, { cookie: user.cookie })).statusCode, url).toBe(403);
+  });
+
+  it("EX11: the home dashboard answers a `user` with `cod: null` and the parcels; an `admin` has the COD figures", async () => {
+    const m = await companyMoney();
+    const user = await account("merchant", m.admin.company, "user");
+    const theirs = await dashboard(user);
+    expect(theirs.cod).toBeNull();
+    expect(theirs.parcels).toEqual((await dashboard(m.admin)).parcels);
+    expect((await dashboard(m.admin)).cod).toMatchObject({ to_transfer_millimes: 1000 });
+  });
+
+  it("EX09 EX12: an admin lowered to `user` is refused on the next call with the same cookie", async () => {
+    const m = await companyMoney();
+    const colleague = await account("merchant", m.admin.company);
+    expect(await statuses(colleague, m)).toEqual(all(m, 200));
+    await q("update core.company_members set role = 'user' where account_id = $1", [colleague.id]);
+    expect(await statuses(colleague, m)).toEqual(all(m, 403));
+    expect((await dashboard(colleague)).cod).toBeNull();
+  });
+
+  it("EX09 EX12: a removed member is refused on the next call with the same cookie", async () => {
+    const m = await companyMoney();
+    const colleague = await account("merchant", m.admin.company);
+    await q("update core.company_members set removed_at = now() where account_id = $1", [
+      colleague.id,
+    ]);
+    for (const url of [...reads(m), "/v1/me/merchant-dashboard"])
+      expect((await call("GET", url, { cookie: colleague.cookie })).statusCode, url).toBe(401);
   });
 });
 

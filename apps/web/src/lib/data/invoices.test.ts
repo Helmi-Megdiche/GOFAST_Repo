@@ -226,7 +226,22 @@ describe("detail", () => {
 });
 
 describe("EX09 a company's mock invoices (/pro/factures)", () => {
-  const merchant = { ...customer, accountId: "acc-merchant-validated", kind: "merchant" as const };
+  const merchant = {
+    ...customer,
+    accountId: "acc-merchant-validated",
+    kind: "merchant" as const,
+    role: "admin" as const,
+  };
+
+  it("H5: a company `user` is refused by every mock read, as by the API", async () => {
+    const user = { ...merchant, role: "user" as const };
+    await expect(invoicesModule.listInvoices(user)).rejects.toThrow();
+    await expect(
+      invoicesModule.pageInvoices(user, { month: null, cursor: null }, 25),
+    ).rejects.toThrow();
+    await expect(invoicesModule.companyDue(user)).rejects.toThrow();
+    await expect(invoicesModule.getInvoice(user, "FAC-2026-0000006")).rejects.toThrow();
+  });
 
   it("pages them newest first, filtered by the Tunis month, with the monthly invoice late", async () => {
     // "Late" is read against today: a fixed day, after the fixture's due date.

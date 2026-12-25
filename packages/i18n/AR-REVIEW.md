@@ -6793,6 +6793,7 @@ native-speaker review before release (CLAUDE.md).
 | `legal.titles.cookies` | ملفات تعريف الارتباط | Cookies | [ ] |
 | `legal.titles.notice` | البيانات القانونية | Mentions légales | [ ] |
 | `legal.titles.privacy` | سياسة الخصوصية | Politique de confidentialité | [ ] |
+| `merchantCod.adminOnly` | مبالغ الدفع عند الاستلام مخصصة لمسؤول في مؤسستكم. | Les montants du contre-remboursement sont réservés à un administrateur de votre entreprise. | [ ] |
 | `merchantCod.columns.action` | إجراء | Action | [ ] |
 | `merchantCod.columns.collected` | المحصّل | Collecté | [ ] |
 | `merchantCod.columns.deducted` | المخصوم | Déduit | [ ] |
@@ -7052,6 +7053,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantPayout.summary.title` | الملخص | Résumé | [ ] |
 | `merchantPayout.title` | كشف من <from></from> إلى <to></to> | Relevé du <from></from> au <to></to> | [ ] |
 | `merchantPayout.titlePlain` | الكشف | Relevé | [ ] |
+| `merchantStatements.adminOnly` | الرصيد المستحق والكشوفات مخصصة لمسؤول في مؤسستكم. | L'encours et les relevés sont réservés à un administrateur de votre entreprise. | [ ] |
 | `merchantStatements.available` | المتاح | Disponible | [ ] |
 | `merchantStatements.balanceTitle` | الرصيد المستحق | Encours | [ ] |
 | `merchantStatements.blocked.contractRequired` | لا يوجد عقد معتمد: الدفع على الحساب غير متاح. | Pas de contrat validé : le paiement sur compte n'est pas disponible. | [ ] |

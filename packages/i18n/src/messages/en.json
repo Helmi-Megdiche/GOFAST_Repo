@@ -9523,7 +9523,8 @@
       "planned": "Transfer due on Tuesday <date></date>",
       "moving": "Transfer being prepared",
       "both": "<amount></amount> of it is being transferred, the rest is due on Tuesday <date></date>"
-    }
+    },
+    "adminOnly": "Only an administrator of your company can see the cash on delivery amounts."
   },
   "merchantPayout": {
     "back": "Cash on delivery",
@@ -9591,7 +9592,8 @@
       "pdf": "PDF"
     },
     "download": "PDF",
-    "downloadOf": "Download statement {number} as PDF"
+    "downloadOf": "Download statement {number} as PDF",
+    "adminOnly": "Only an administrator of your company can see the balance and the statements."
   },
   "merchantOrders": {
     "title": "Orders",

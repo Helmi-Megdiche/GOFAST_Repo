@@ -16,6 +16,7 @@ import {
 import { consumeFailNext, readTable } from "./mock-db";
 import { NetworkError } from "./orders";
 import { monthOf, todayTunis } from "./orders-page";
+import { requireMoneyReader } from "./company-money";
 import type { Session } from "./session";
 
 /**
@@ -123,6 +124,7 @@ const newestFirst = (a: { issuedAt: string; number: string }, b: typeof a) =>
 
 /** Mock of GET /v1/invoices: the account's invoices and issued credit notes, newest first. */
 export async function listInvoices(session: Session): Promise<InvoicesPage> {
+  requireMoneyReader(session);
   await mockDelay();
   if (consumeFailNext("listInvoices")) throw new NetworkError();
   seedBillingFixtures();
@@ -145,6 +147,7 @@ export async function pageInvoices(
   { month, cursor }: InvoicesSliceQuery,
   size: number,
 ): Promise<InvoicesSlice> {
+  requireMoneyReader(session);
   await mockDelay();
   if (consumeFailNext("listInvoices")) throw new NetworkError();
   seedBillingFixtures();
@@ -163,6 +166,7 @@ export async function pageInvoices(
 
 /** Mock of the sum still due on a company's invoices (no return balance: it is about invoices). */
 export async function companyDue(session: Session): Promise<number> {
+  requireMoneyReader(session);
   await mockDelay();
   if (consumeFailNext("companyDue")) throw new NetworkError();
   seedBillingFixtures();
@@ -224,6 +228,7 @@ export type InvoiceResult =
 
 /** Mock of GET /v1/invoices/{number}, for an invoice number or a credit note number. */
 export async function getInvoice(session: Session, number: string): Promise<InvoiceResult> {
+  requireMoneyReader(session);
   await mockDelay();
   if (consumeFailNext("getInvoice")) throw new NetworkError();
   seedBillingFixtures();

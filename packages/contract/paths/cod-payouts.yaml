@@ -6,6 +6,7 @@ get:
     company's (DR30: Direction, Opérations, Comptable, Admin). Newest `payout_on` first, then company name; cursor pagination.
     `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The statement per parcel is
     `getCodPayout`.
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED.
   tags: [merchants]
   x-roles: [accountant, merchant, management, operations, admin]
   x-replay: none

@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { merchantMoneyPort, ordersPort } from "@/lib/data";
 import { deliveryRate, reasonShares } from "@/lib/data/merchant-math";
 import type { CreditBalance, MerchantDashboard } from "@/lib/data/merchant-money";
+import { useSession } from "@/lib/data/use-session";
 import { DeliveriesChart } from "./home-chart";
 import { LoadError, Loading } from "./load-state";
 import { CodDue, amountTag } from "./parts";
@@ -18,12 +19,15 @@ import { CodDue, amountTag } from "./parts";
  */
 export function HomeView() {
   const t = useTranslations("merchantHome");
+  // H5: the money tiles are the admins'. A `user` asks for no balance.
+  const admin = useSession()?.role === "admin";
   const figures = useLoader(
     (session) => merchantMoneyPort().dashboard(session),
     "merchant-dashboard",
   );
   const balance = useLoader(
-    (session) => merchantMoneyPort().creditBalance(session),
+    (session) =>
+      session.role === "admin" ? merchantMoneyPort().creditBalance(session) : Promise.resolve(null),
     "merchant-balance",
   );
   // R208: the notice is an extra read; when it fails, the page stands without it.
@@ -32,6 +36,8 @@ export function HomeView() {
     "merchant-prices",
   );
   const data = figures.state.status === "ready" ? figures.state.data : null;
+  // An admin lowered while signed in: `cod` comes back null and the balance is refused. No money tile then.
+  const money = admin && data?.cod !== null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -48,10 +54,12 @@ export function HomeView() {
         <LoadError title={t("error.figures")} retry={t("error.retry")} onRetry={figures.reload} />
       ) : null}
       {figures.state.status === "loading" ? <Loading>{t("loading")}</Loading> : null}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${money ? "xl:grid-cols-4" : ""}`}>
         {data ? <FigureTiles data={data} /> : null}
-        {balance.state.status === "ready" ? <BalanceTile balance={balance.state.data} /> : null}
-        {balance.state.status === "error" ? (
+        {money && balance.state.status === "ready" && balance.state.data ? (
+          <BalanceTile balance={balance.state.data} />
+        ) : null}
+        {money && balance.state.status === "error" ? (
           <div className="min-w-0">
             <LoadError
               title={t("error.balance")}
@@ -125,11 +133,13 @@ function FigureTiles({ data }: { data: MerchantDashboard }) {
         }
         detail={t("rateDetail")}
       />
-      <KpiTile
-        label={t("codToCome")}
-        value={<Money millimes={cod.to_prepare_millimes + cod.to_transfer_millimes} />}
-        detail={<CodDue cod={cod} />}
-      />
+      {cod ? (
+        <KpiTile
+          label={t("codToCome")}
+          value={<Money millimes={cod.to_prepare_millimes + cod.to_transfer_millimes} />}
+          detail={<CodDue cod={cod} />}
+        />
+      ) : null}
     </>
   );
 }

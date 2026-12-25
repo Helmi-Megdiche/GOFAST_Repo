@@ -9,6 +9,7 @@ get:
     It is a statement, not an invoice (R708). The seller's legal mentions are visible placeholders until GOFAST gives them. `lang` picks
     the language of the labels (R901, French by default); Arabic is written right to left, numbers, amounts and codes left to right.
     PROVISIONAL (MER7, the cahier gives no layout): the layout of the invoice PDF, on as many pages as the parcels need; file name `cod-<payout_on>.pdf`.
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
   tags: [merchants]
   x-roles: [accountant, merchant, management, operations, admin]
   x-replay: none

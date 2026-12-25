@@ -9,14 +9,18 @@ import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { merchantMoneyPort } from "@/lib/data";
 import type { CodPayoutDetail } from "@/lib/data/merchant-money";
+import { AdminOnly } from "./admin-only";
 import { LoadError, Loading } from "./load-state";
 import { amountTag, dayTag } from "./parts";
 
 /** P05 (MER7, PRO-04, R707): one payout, parcel by parcel. The h1 is here: it names the week. */
 export function PayoutView({ id }: { id: string }) {
   const t = useTranslations("merchantPayout");
+  const tCod = useTranslations("merchantCod");
   const { state, reload } = useLoader(
-    (session) => merchantMoneyPort().payout(session, id),
+    // H5: a `user` asks for nothing; the notice below says why.
+    (session) =>
+      session.role === "admin" ? merchantMoneyPort().payout(session, id) : Promise.resolve(null),
     `merchant-payout-${id}`,
   );
   const payout = state.status === "ready" ? state.data : null;
@@ -49,20 +53,26 @@ export function PayoutView({ id }: { id: string }) {
         ) : null}
       </div>
       <RequireSession kind="merchant">
-        {state.status === "loading" ? <Loading>{t("loading")}</Loading> : null}
-        {state.status === "error" ? (
-          <LoadError title={t("error")} retry={t("retry")} onRetry={reload} />
-        ) : null}
-        {state.status === "ready" && !state.data ? (
-          <Card className="flex flex-col items-start gap-3">
-            <h2 className="text-h4">{t("notFound.title")}</h2>
-            <p className="text-muted">{t("notFound.text")}</p>
-            <Button as={Link} href="/pro/cod" variant="secondary">
-              {t("back")}
-            </Button>
-          </Card>
-        ) : null}
-        {payout ? <Detail payout={payout} /> : null}
+        <AdminOnly message={tCod("adminOnly")}>
+          {() => (
+            <>
+              {state.status === "loading" ? <Loading>{t("loading")}</Loading> : null}
+              {state.status === "error" ? (
+                <LoadError title={t("error")} retry={t("retry")} onRetry={reload} />
+              ) : null}
+              {state.status === "ready" && !state.data ? (
+                <Card className="flex flex-col items-start gap-3">
+                  <h2 className="text-h4">{t("notFound.title")}</h2>
+                  <p className="text-muted">{t("notFound.text")}</p>
+                  <Button as={Link} href="/pro/cod" variant="secondary">
+                    {t("back")}
+                  </Button>
+                </Card>
+              ) : null}
+              {payout ? <Detail payout={payout} /> : null}
+            </>
+          )}
+        </AdminOnly>
       </RequireSession>
     </div>
   );

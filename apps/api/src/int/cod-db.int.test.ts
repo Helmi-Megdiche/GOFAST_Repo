@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CASH_CEILING_B2B_MILLIMES } from "@fastgo/domain";
 import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
+import { asApp } from "./cash-seed.ts";
+import { codMerchant, codParcel, monthlyInvoice } from "./cod-seed.ts";
 import { expectDbError, seedMerchants, seedQuote, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-187 (PRO-04): migration 0023 at the database level. The trigger that refuses COD on an order with no company or on an order
@@ -280,5 +282,96 @@ describe("GH-187 B1: the B2B cash ceiling is an admin setting in core.pricing_se
       ),
       /permission denied/,
     );
+  });
+});
+
+// GH-600 (ruling H5): the second line behind the service. A `user` of a company reads none of its money rows.
+describe("EX09 EX11 GH-600: the money tables show a company's rows to its admins only", () => {
+  const TABLES = [
+    "invoices",
+    "invoice_lines",
+    "payments",
+    "credit_notes",
+    "cod_payouts",
+    "cod_payout_lines",
+    "cod_payout_deductions",
+  ] as const;
+
+  it("EX09 EX11: as fastgo_app, an `admin` sees the company's rows in every money table; a `user`, a lowered and a removed admin see none", async () => {
+    const m = await codMerchant(db, { offsets: true });
+    const sold = await codParcel(db, m, { cod: 50_000 });
+    const due = await monthlyInvoice(db, m, { total: 1000, dueOn: "2025-12-31" });
+    const id = (r: { rows: unknown[] }) => (r.rows[0] as { id: string }).id;
+    const staff = async (role: string) =>
+      id(
+        await q(
+          "insert into core.accounts (kind, role, full_name) values ('staff', $1, 'Agent Test') returning id",
+          [role],
+        ),
+      );
+    const accountant = await staff("accountant");
+    await asApp(
+      db,
+      { user: accountant, role: "accountant" },
+      "select gestion.create_cod_payout($1, date '2026-12-22', timestamptz '2026-12-22T09:00:00Z')",
+      [m.company],
+    );
+    await q(
+      `insert into gestion.invoice_lines (invoice_id, order_id, tracking_number, kind, service, net_millimes)
+       values ($1, $2, $3, 'freight', 'standard', 1000)`,
+      [due.id, sold.order, sold.tracking],
+    );
+    await q(
+      `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+       values ($1, 1, 'cash', 'R-FAKE-600', '2026-12-22', 'manual', $2, '2026-12-22T10:00:00Z')`,
+      [due.id, accountant],
+    );
+    const other = await staff("admin");
+    const issuer = await staff("management");
+    await db.superClient.query("begin");
+    await q("set local session_replication_role = replica");
+    await q(
+      `insert into gestion.credit_notes (invoice_id, total_millimes, reason, status, proposed_by, proposed_at,
+         approved_by, approved_at, issued_by, issued_at, number)
+       values ($1, 1, 'motif', 'issued', $2, now(), $3, now(), $4, now(), 'AV-2026-0000600')`,
+      [due.id, other, accountant, issuer],
+    );
+    await db.superClient.query("commit");
+
+    const colleague = async (role: "admin" | "user") => {
+      const account = id(
+        await q(
+          "insert into core.accounts (kind, role, full_name) values ('merchant', 'merchant', 'Membre Test') returning id",
+        ),
+      );
+      await q(
+        "insert into core.company_members (company_id, account_id, role) values ($1, $2, $3)",
+        [m.company, account, role],
+      );
+      return account;
+    };
+    const seen = async (user: string) => {
+      const out: Record<string, number> = {};
+      for (const table of TABLES)
+        out[table] = (
+          await asApp(
+            db,
+            { user, company: m.company, role: "merchant" },
+            `select 1 from gestion.${table}`,
+          )
+        ).length;
+      return out;
+    };
+    const none = Object.fromEntries(TABLES.map((t) => [t, 0]));
+    const some = await seen(m.member);
+    for (const table of TABLES) expect(some[table], table).toBeGreaterThan(0);
+    expect(await seen(await colleague("admin"))).toEqual(some);
+    expect(await seen(await colleague("user"))).toEqual(none);
+    const lowered = await colleague("admin");
+    await q("update core.company_members set role = 'user' where account_id = $1", [lowered]);
+    expect(await seen(lowered)).toEqual(none);
+    const removed = await colleague("admin");
+    await q("update core.company_members set removed_at = now() where account_id = $1", [removed]);
+    expect(await seen(removed)).toEqual(none);
   });
 });
