@@ -95,6 +95,13 @@ export function OrdersScreen() {
             </Button>
           </form>
         ) : null}
+        <Link
+          href={`${BASE}/recurrentes`}
+          className="inline-flex min-h-12 items-center gap-2 self-start text-sm font-semibold text-orange-dark"
+        >
+          <Icon name="cal" />
+          {words("recurring.listLink")}
+        </Link>
         <ChipNav label={t("filtersLabel")} className="flex-row flex-wrap items-center gap-2">
           {FILTERS.map((filter) => (
             <Chip
