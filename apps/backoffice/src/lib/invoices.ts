@@ -277,6 +277,8 @@ export async function createRefund(
       params: { header: { "Idempotency-Key": key } },
       body,
     });
+    // This route scans no file: a 503 comes from a proxy and says nothing about an earlier try, so it is no refusal (the key is kept).
+    if (response.status === 503) return { status: "unavailable" };
     return step(response, data, error);
   } catch {
     return { status: "unavailable" };

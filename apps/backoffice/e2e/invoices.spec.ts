@@ -1440,7 +1440,8 @@ test("R606 R202 A20: the answer of a saved refund is lost, the dialog stays and 
   await page.route("**/v1/refunds", async (route) => {
     const request = route.request();
     keys.push(request.headers()["idempotency-key"]!);
-    if (keys.length > 1) return route.fallback();
+    if (keys.length === 2) return route.fulfill({ status: 503, body: "" });
+    if (keys.length > 2) return route.fallback();
     // The fake saves the refund, and the answer never arrives.
     api.handler({
       method: "POST",
@@ -1465,6 +1466,12 @@ test("R606 R202 A20: the answer of a saved refund is lost, the dialog stays and 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Montant (TND)")).toHaveValue("3,000");
   await expect(dialog.getByLabel("Référence")).toHaveValue("VIR-700");
+  // A proxy without its API answers 503: still nothing known, the key and the values stay.
+  await saveRefund(page);
+  await expect.poll(() => keys.length).toBe(2);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "le remboursement est peut-être enregistré",
+  );
   // A refund cannot be canceled: nothing can be changed into a second one, and the figure is still the one of the opening.
   for (const label of ["Montant (TND)", "Mode", "Date du remboursement", "Référence"])
     await expect(dialog.getByLabel(label)).toBeDisabled();
@@ -1476,8 +1483,8 @@ test("R606 R202 A20: the answer of a saved refund is lost, the dialog stays and 
     "Le remboursement est enregistré.",
   );
   await expect(refundsCard(page).locator("[data-refund]")).toHaveCount(1);
-  expect(keys).toHaveLength(2);
-  expect(keys[1]).toBe(keys[0]);
+  expect(keys).toHaveLength(3);
+  expect(new Set(keys).size).toBe(1);
   expect(api.state.refunds).toHaveLength(1);
   // Only the retry reached the recorded fake: the first one was answered here.
   expect(refundPosts(fake)).toHaveLength(1);
@@ -1497,6 +1504,7 @@ test("R606 R202 A20: after a cut answer, closing reads the refunds again, and a 
   await expect(dialog.getByRole("alert")).toContainText("peut-être enregistré");
   await dialog.getByRole("button", { name: "Annuler" }).click();
   await expect(refundsCard(page)).toContainText("Les remboursements n'ont pas pu être chargés.");
+  await expect(refundsCard(page).getByRole("heading", { name: "Remboursements" })).toBeFocused();
   await expect(page.locator("[data-refundable]")).toHaveCount(0);
   down = false;
   await refundsCard(page).getByRole("button", { name: "Réessayer" }).click();

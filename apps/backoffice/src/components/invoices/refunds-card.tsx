@@ -74,6 +74,12 @@ export function RefundsCard({
   useEffect(() => {
     if (saved) notice.current?.focus();
   }, [saved]);
+  // Closed while unsure: the card stays while it reads again, and its title takes the focus.
+  const [checking, setChecking] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (checking) title.current?.focus();
+  }, [checking]);
 
   const data = answer?.status === "ok" ? answer.item : null;
   const available = data?.refundable.filter((n) => n.refundable_millimes > 0) ?? [];
@@ -90,6 +96,7 @@ export function RefundsCard({
     setProblem(null);
     setSaved(false);
     setUnsure(false);
+    setChecking(false);
     step.setError(null);
     setOpen(true);
   }
@@ -97,7 +104,9 @@ export function RefundsCard({
   function close() {
     setOpen(false);
     // Not the quiet read: if it fails too, the card says so instead of offering the same refund again.
-    if (unsure) reload();
+    if (!unsure) return;
+    setChecking(true);
+    reload();
   }
 
   async function confirm() {
@@ -143,13 +152,18 @@ export function RefundsCard({
 
   const failed = answer !== null && answer.status !== "ok" && answer.status !== "forbidden";
   const shown =
-    saved || failed || (data !== null && data.refundable.length + data.items.length > 0);
+    saved ||
+    checking ||
+    failed ||
+    (data !== null && data.refundable.length + data.items.length > 0);
 
   return (
     <>
       {shown ? (
         <Card className="flex flex-col gap-3" data-refunds>
-          <h2 className="text-h4">{t("title")}</h2>
+          <h2 ref={title} tabIndex={-1} className="text-h4">
+            {t("title")}
+          </h2>
           {saved ? (
             <div ref={notice} tabIndex={-1}>
               <Alert tone="success">{t("done")}</Alert>
