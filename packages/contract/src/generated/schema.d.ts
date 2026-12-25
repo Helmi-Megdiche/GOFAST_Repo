@@ -11000,7 +11000,7 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
         };
-        /** @description Fleet expenses (GES-07). */
+        /** @description Fleet expenses (GES-07). The limit is of one call, not of the purchase. */
         PurchaseExpenseIds: components["schemas"]["ResourceId"][];
         /** @description The number written on the supplier's invoice, trimmed. The audit log says only that it changed. */
         PurchaseReference: string;

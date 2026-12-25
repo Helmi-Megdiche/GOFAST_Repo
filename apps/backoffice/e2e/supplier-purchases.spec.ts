@@ -194,6 +194,107 @@ for (const reason of ["expenseTaken", "expenseNotFound"] as const) {
   });
 }
 
+/** The purchase of the first row covers this expense, or no longer does, by a colleague's hand. */
+function colleague(state: Awaited<ReturnType<typeof open>>["state"], expense: string, on: boolean) {
+  const mine = state.purchases.find((p) => p.id === P_GARAGE)!;
+  const e = state.expenses.find((one) => one.id === expense)!;
+  e.purchase = on ? { id: mine.id, supplier: mine.supplier, reference: mine.reference } : null;
+  const { id, category, amount_millimes, spent_on, vehicle, supplier } = e;
+  mine.expenses = mine.expenses.filter((one) => one.id !== expense);
+  if (on) mine.expenses.push({ id, category, amount_millimes, spent_on, vehicle, supplier });
+}
+const refuseTicks = () =>
+  errorReply(422, "RULE_REFUSED", [{ name: "add_expense_ids", reason: "expenseNotFound" }]);
+const edit = (page: Page) =>
+  row(page, "Papeterie")
+    .getByRole("button", { name: /^Modifier/ })
+    .click();
+
+test("GES-10 an expense a colleague let go is unticked after a refusal, and only one's own tick is sent", async ({
+  page,
+}) => {
+  const { state } = await open(page, "accountant");
+  colleague(state, E_FUEL, true);
+  await page.reload();
+  await edit(page);
+  await expect(box(page, "60,000")).toBeChecked();
+  await box(page, "85,500").check();
+  colleague(state, E_FUEL, false);
+  state.answers.push(refuseTicks());
+  await inDialog(page, "Enregistrer").click();
+  await expect(box(page, "60,000")).not.toBeChecked();
+  await expect(box(page, "85,500")).toBeChecked();
+  await inDialog(page, "Enregistrer").click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(state.writes.at(-1)!.body).toEqual({ add_expense_ids: [E_OIL] });
+});
+
+test("GES-10 an expense a colleague added, seen after a refusal, can be unticked", async ({
+  page,
+}) => {
+  const { state } = await open(page, "accountant");
+  await edit(page);
+  await box(page, "85,500").check();
+  colleague(state, E_FUEL, true);
+  state.answers.push(refuseTicks());
+  await inDialog(page, "Enregistrer").click();
+  await expect(box(page, "60,000")).toBeChecked();
+  await box(page, "60,000").uncheck();
+  await inDialog(page, "Enregistrer").click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(state.writes.at(-1)!.body).toEqual({
+    add_expense_ids: [E_OIL],
+    remove_expense_ids: [E_FUEL],
+  });
+});
+
+for (const covered of [false, true]) {
+  test(`GES-10 a lost answer, then ${covered ? "an unticked expense ticked back" : "a ticked expense unticked"}: the last choice wins`, async ({
+    page,
+  }) => {
+    const { state } = await open(page, "accountant");
+    if (covered) {
+      colleague(state, E_FUEL, true);
+      await page.reload();
+    }
+    await edit(page);
+    await box(page, "60,000").setChecked(!covered);
+    state.answers.push("abort");
+    await inDialog(page, "Enregistrer").click();
+    await expect(dialog(page)).toContainText("l'enregistrement n'est pas confirmé");
+    await box(page, "60,000").setChecked(covered);
+    await inDialog(page, "Enregistrer").click();
+    await expect(dialog(page)).toHaveCount(0);
+    const mine = state.purchases.find((p) => p.id === P_GARAGE)!;
+    expect(mine.expenses.map((e) => e.id)).toEqual(covered ? [E_FUEL] : []);
+  });
+}
+
+test("GES-10 an expense ticked while the list is read again stays ticked", async ({ page }) => {
+  const { state } = await open(page, "accountant");
+  state.expensePage = 2;
+  await fill(page);
+  await box(page, "320,000").check();
+  await inDialog(page, "Afficher plus de dépenses").click();
+  await expect(boxes(page)).toHaveCount(3);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/v1/fleet-expenses?*", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  state.answers.push(
+    errorReply(422, "RULE_REFUSED", [{ name: "expense_ids", reason: "expenseTaken" }]),
+  );
+  await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toContainText("Chargement des dépenses");
+  await box(page, "60,000").check();
+  release();
+  await expect(dialog(page)).not.toContainText("Chargement des dépenses");
+  await expect(box(page, "60,000")).toBeChecked();
+  await expect(page.getByTestId("ticked")).toContainText("380,000 TND");
+});
+
 test("GES-10 a removal in a month closed meanwhile says so", async ({ page }) => {
   const { state } = await open(page, "accountant");
   await row(page, "Papeterie")

@@ -29,7 +29,7 @@ export const readsPurchases = (role: BackofficeRole): boolean =>
 export const writesPurchases = (role: BackofficeRole): boolean =>
   (PURCHASE_WRITERS as readonly string[]).includes(role);
 
-/** The largest list of expenses of one purchase (the contract's PurchaseExpenseIds). */
+/** The most expenses added in one save (the contract's PurchaseExpenseIds). */
 export const PURCHASE_MAX_EXPENSES = 100;
 export const PURCHASE_SEARCH_MAX = 80;
 

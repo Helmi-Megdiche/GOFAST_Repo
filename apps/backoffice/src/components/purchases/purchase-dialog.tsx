@@ -34,12 +34,16 @@ function useUncovered() {
   const [offered, setOffered] = useState<Offered | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The last read asked: the answer of an earlier one is dropped. */
+  const last = useRef(0);
 
   const read = useCallback(
     async (from: Offered): Promise<Offered | null> => {
+      const asked = ++last.current;
       setBusy(true);
       setFailed(false);
       const page = await fetchExpenses(client, { purchase: "missing" }, from.next ?? undefined);
+      if (asked !== last.current) return null;
       setBusy(false);
       if (page.status !== "ok") {
         if (page.status === "unauthorized") reloadSession();
@@ -129,13 +133,13 @@ export function PurchaseDialog({
     const doubtful = [...ticked.keys()].filter((id) => !own.has(id) && !free.has(id));
     const answers = await Promise.all(doubtful.map((id) => expenseIsFree(write.client, id)));
     if (answers.includes(null)) return setChecking("failed");
-    doubtful.forEach((id, i) => answers[i] && free.add(id));
     const was = new Set(covered.map((e) => e.id));
+    // Only what is known to be gone, or let go by a colleague: a tick made during this read stays.
+    const gone = new Set(doubtful.filter((_, i) => !answers[i]));
+    for (const id of was) if (!own.has(id) && !toggled.current.has(id)) gone.add(id);
     setCovered(now);
     setTicked((before) => {
-      const next = new Map(
-        [...before].filter(([id]) => own.has(id) || (free.has(id) && toggled.current.has(id))),
-      );
+      const next = new Map([...before].filter(([id]) => !gone.has(id)));
       // A colleague's
       for (const e of now) if (!was.has(e.id) && !toggled.current.has(e.id)) next.set(e.id, e);
       return next;

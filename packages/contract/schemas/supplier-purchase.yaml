@@ -13,7 +13,7 @@ PurchaseExpenseIds:
   maxItems: 100
   uniqueItems: true
   items: { $ref: "common.yaml#/ResourceId" }
-  description: Fleet expenses (GES-07).
+  description: Fleet expenses (GES-07). The limit is of one call, not of the purchase.
 SupplierPurchaseRef:
   type: object
   required: [id, supplier, reference]
