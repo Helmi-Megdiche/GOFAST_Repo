@@ -493,6 +493,192 @@ describe("BO-15 R302 R304: giving a round", () => {
   });
 });
 
+describe("BO-15 R304 #537: the cash of the drivers of a round, read once per driver", () => {
+  const ceilingOf = async (segment: "b2b" | "b2c") =>
+    Number(
+      (await env.q(`select cash_ceiling_${segment}_millimes as c from core.pricing_settings`))
+        .rows[0].c,
+    );
+
+  /** A live accepted mission of the driver on an order: what `cash_committed` counts. */
+  const commits = (driverId: string, orderId: string, kind: "pickup" | "delivery") =>
+    env.q(
+      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at)
+       values ($1, $2, $3, 'accepted', $4, $4)`,
+      [orderId, driverId, kind, new Date(env.clock.now - HOUR).toISOString()],
+    );
+
+  /** `millimes` of cash in the driver's open session, collected at `at`. */
+  async function holds(driverId: string, segment: "b2b" | "b2c", millimes: number, at: number) {
+    const old = await env.delivery(holder, { n: 1, missionStatus: "proposed" });
+    await env.q("delete from core.missions where id = $1", [old.mission]);
+    const time = new Date(at).toISOString();
+    const mission = (
+      await env.q(
+        `insert into core.missions (order_id, driver_id, kind, status, end_reason, offered_at, accepted_at, finished_at)
+         values ($1, $2, 'pickup', 'finished', 'driverRemoved', $3, $3, $3) returning id`,
+        [old.order, driverId, time],
+      )
+    ).rows[0].id as string;
+    const session = (
+      await env.q(
+        `insert into gestion.cash_sessions (driver_id, status, opened_at) values ($1, 'open', $2) returning id`,
+        [driverId, time],
+      )
+    ).rows[0].id as string;
+    await env.q(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, segment, kind, expected_millimes, collected_millimes, collected_at)
+       values ($1, $2, $3, $4, $5, 'freight', $6, $6, $7)`,
+      [session, driverId, mission, old.order, segment, millimes, time],
+    );
+  }
+
+  /** A waiting pickup of a merchant (B2B), its freight paid in cash when `cash` > 0. */
+  async function merchantPickup(cash: number): Promise<string> {
+    const d = await env.delivery(holder, {
+      n: 1,
+      merchant: true,
+      parcelStatus: "to_collect",
+      orderStatus: "confirmed",
+      missionStatus: "proposed",
+    });
+    await env.q("delete from core.missions where id = $1", [d.mission]);
+    await env.q(
+      `update core.orders set departure_zone_id = z.a, arrival_zone_id = z.b, payment_mode = 'cashPickup', total_millimes = $2
+         from (select (select id from core.zones order by name limit 1) as a, (select id from core.zones order by name desc limit 1) as b) z
+        where core.orders.id = $1`,
+      [d.order, cash],
+    );
+    return d.order;
+  }
+
+  it("BO-15 R304: the refusals of each driver are those of cash_offer for each pair", async () => {
+    const b2b = await ceilingOf("b2b");
+    const b2c = await ceilingOf("b2c");
+    const cod = async () => {
+      const d = await env.delivery(holder, {
+        n: 2,
+        merchant: true,
+        cods: [Math.floor(b2b * 0.2), Math.floor(b2b * 0.1)],
+        parcelStatus: "at_depot",
+      });
+      await env.q("delete from core.missions where id = $1", [d.mission]);
+      return d.order;
+    };
+    const stops: Stop[] = [
+      pick(await waitingPickup({ cash: Math.floor(b2c * 0.6) })),
+      pick(await waitingPickup({ cash: Math.floor(b2c * 0.3) })),
+      pick(await waitingPickup()),
+      pick(await merchantPickup(Math.floor(b2b * 0.5))),
+      drop(await cod()),
+      drop(await cod()),
+      drop((await waitingDelivery()).order),
+    ];
+    const clean = await driver();
+    const full = await driver();
+    await holds(full.id, "b2c", Math.floor(b2c * 0.6), env.clock.now);
+    const merchantCash = await driver();
+    await holds(merchantCash.id, "b2b", Math.floor(b2b * 0.6), env.clock.now);
+    const late = await driver();
+    await holds(late.id, "b2c", 1000, env.clock.now - 4 * DAY);
+    const busy = await driver();
+    await commits(busy.id, await waitingPickup({ cash: Math.floor(b2c * 0.5) }), "pickup");
+    await commits(busy.id, await merchantPickup(Math.floor(b2b * 0.4)), "pickup");
+    // the committed mission is a stop's own order: the other leg counts, the same leg is left out
+    const own = await driver();
+    const round = await made(stops);
+    await commits(own.id, stops[4]!.order_id, "pickup");
+    await commits(own.id, stops[1]!.order_id, "pickup");
+    const drivers = [clean, full, merchantCash, late, busy, own];
+
+    const at = new Date(env.clock.now).toISOString();
+    const orderIds = stops.map((s) => s.order_id);
+    const legs = stops.map((s) => s.leg);
+    const seen = new Set<string>();
+    for (const d of drivers) {
+      const pairs = (
+        await env.q(
+          `select t.ord::int as ord, gestion.cash_offer($1, t.order_id, t.leg, $4) ->> 'blocked' as blocked
+             from unnest($2::uuid[], $3::text[]) with ordinality as t (order_id, leg, ord) order by t.ord`,
+          [d.id, orderIds, legs, at],
+        )
+      ).rows as { ord: number; blocked: string | null }[];
+      const together = (
+        await env.q(
+          `select ord::int as ord, blocked from gestion.cash_round_blocked($1, $2, $3, $4) order by ord`,
+          [d.id, orderIds, legs, at],
+        )
+      ).rows as { ord: number; blocked: string | null }[];
+      expect(together.filter((r) => r.blocked)).toEqual(pairs.filter((r) => r.blocked));
+      for (const p of pairs) if (p.blocked) seen.add(p.blocked);
+    }
+    // the seed really reaches both refusals
+    expect([...seen].sort()).toEqual(["cashCeiling", "cashNotRemitted"]);
+
+    // and the list says the same, stop for stop (the stops still waiting)
+    const res = await call("GET", `/v1/rounds/${round.id}/drivers`, logistics.cookie);
+    expect(res.statusCode).toBe(200);
+    for (const d of drivers) {
+      const expected = (
+        await env.q(
+          `select blocked as reason, count(*)::int as stop_count
+             from (select gestion.cash_offer($1, s.order_id, s.leg, $2) ->> 'blocked' as blocked
+                     from core.round_stops s where s.round_id = $3 and core.round_stop_state(s.mission_id, s.order_id, s.leg) = 'waiting') x
+            where blocked is not null group by blocked order by blocked`,
+          [d.id, at, round.id],
+        )
+      ).rows as Json[];
+      const item = (res.json().items as Json[]).find((i) => i.driver_id === d.id)!;
+      const cashOnly = (item.refusals as Json[])
+        .filter((r) => String(r.reason).startsWith("cash"))
+        .sort((x, y) => String(x.reason).localeCompare(String(y.reason)));
+      expect(cashOnly).toEqual(expected);
+    }
+  });
+
+  it(
+    "BO-15 R304: 41 drivers and 50 cash stops call cash_offer and cash_committed at most once per stop",
+    { timeout: 240_000 },
+    async () => {
+      const stops: Stop[] = [];
+      for (let i = 0; i < 50; i++) stops.push(pick(await waitingPickup({ cash: 20_000 })));
+      for (let i = 0; i < 41; i++) await driver();
+      const round = await made(stops);
+      const c = new pg.Client({ connectionString: env.testDb.url("postgres") });
+      await c.connect();
+      try {
+        await c.query("begin");
+        await c.query("set local track_functions = 'all'");
+        await c.query(
+          "select set_config('app.user_id', $1, true), set_config('app.role', 'logistics', true)",
+          [logistics.id],
+        );
+        const from = Date.now();
+        const list = (
+          await c.query("select core.round_drivers($1, $2) as j", [
+            round.id,
+            new Date(env.clock.now).toISOString(),
+          ])
+        ).rows[0].j as Json[];
+        console.log(`round_drivers: ${list.length} drivers, ${Date.now() - from} ms`);
+        const calls = Number(
+          (
+            await c.query(
+              `select coalesce(sum(calls), 0)::int as n from pg_stat_xact_user_functions
+                where schemaname = 'gestion' and funcname in ('cash_offer', 'cash_committed')`,
+            )
+          ).rows[0].n,
+        );
+        expect(list.length).toBeGreaterThanOrEqual(41);
+        expect(calls).toBeLessThanOrEqual(stops.length);
+      } finally {
+        await c.query("rollback").catch(() => undefined);
+        await c.end();
+      }
+    },
+  );
+});
+
 describe("BO-15: the day of a round and a stop moved to another round", () => {
   it("BO-15 LIV-07: a round is given only on its own Tunis day", async () => {
     const x = await waitingDelivery();
