@@ -210,7 +210,13 @@ const accountCount = () => count("select count(*) as n from core.accounts");
 const smsRows = () => count("select count(*) as n from core.outbox where topic = 'sms.code'");
 
 /** An order taken by phone for `customerId`; without it, `who` orders for themself. */
-async function placeFor(who: Staff, customerId: string | undefined, phone: string, name: string) {
+async function placeFor(
+  who: Staff,
+  customerId: string | undefined,
+  phone: string,
+  name: string,
+  proofId?: string,
+) {
   const quote = await call("POST", "/v1/quotes", {
     body: {
       service: "standard",
@@ -229,6 +235,7 @@ async function placeFor(who: Staff, customerId: string | undefined, phone: strin
       quote_id: quote.json().id,
       accepted_total_millimes: quote.json().total_millimes,
       customer_id: customerId,
+      phone_check_id: proofId,
       sender: {
         name,
         phone,
@@ -685,6 +692,27 @@ describe("R101 R105 DR04: who and what is refused", () => {
     const byPhone = await placeFor(agent, customer.id, customer.phone, "Appelant Test");
     expect(byPhone.statusCode, byPhone.body).toBe(201);
     expect(byPhone.json().status).toBe("confirmed");
+  });
+
+  it("R209 R102: an order the customer placed before the agent's check, with another phone's code, does not count", async () => {
+    const agent = await staff("agent");
+    const customer = await staff("individual");
+    const other = nextPhone();
+    const purpose = "order";
+    const sent = await call("POST", "/v1/phone-checks", { body: { phone: other, purpose } });
+    expect(sent.statusCode, sent.body).toBe(202);
+    await drain();
+    const proof = await call("POST", "/v1/phone-checks/verify", {
+      body: { phone: other, purpose, code: sms.codeFor(other) },
+    });
+    expect(proof.statusCode, proof.body).toBe(200);
+    const proofId = proof.json().phone_check_id as string;
+    const web = await placeFor(customer, undefined, other, "Appelant Test", proofId);
+    expect(web.statusCode, web.body).toBe(201);
+    await verify(agent, customer.phone, await codeSent(agent, customer.phone));
+    const byPhone = await placeFor(agent, customer.id, customer.phone, "Appelant Test");
+    expect(byPhone.statusCode, byPhone.body).toBe(201);
+    expect(byPhone.json().status).toBe("received");
   });
 
   it("R805: the audit rows of this flow hold no phone and no name", async () => {
