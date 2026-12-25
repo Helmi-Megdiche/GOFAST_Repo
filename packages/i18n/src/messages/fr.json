@@ -5277,7 +5277,11 @@
         "campaignStopped": "Campagne arrêtée",
         "customer_phoneVerified": "Téléphone d'un client vérifié avec un agent",
         "customer_phoneCode": "Code demandé pour un appelant",
-        "customer_member_account_closed": "Compte d'un ancien membre fermé"
+        "customer_member_account_closed": "Compte d'un ancien membre fermé",
+        "merchantQuoteApproved": "Devis validé",
+        "merchantQuoteClosed": "Devis clos",
+        "merchantQuoteContracted": "Contrat préparé depuis un devis",
+        "merchantQuotePrepared": "Devis préparé"
       },
       "entities": {
         "account": "Compte",
@@ -5315,7 +5319,8 @@
         "recurringRound": "Tournée récurrente",
         "webhook": "Webhook",
         "staffFile": "Dossier RH",
-        "campaign": "Campagne"
+        "campaign": "Campagne",
+        "merchantQuote": "Devis commerçant"
       },
       "fields": {
         "name": "Nom",
@@ -5882,7 +5887,8 @@
         "grids": "Grilles tarifaires",
         "contracts": "Contrats clients",
         "surcharges": "Frais et majorations",
-        "promos": "Codes promo"
+        "promos": "Codes promo",
+        "quotes": "Devis"
       },
       "newGrid": "Nouvelle grille",
       "scopeLabel": "Portée des grilles",
@@ -8546,6 +8552,184 @@
         "knownTitle": "Ces lignes figuraient dans un fichier déjà importé et n’ont pas été ajoutées. Si l’une d’elles est une seconde opération, distincte, vérifiez auprès de la banque.",
         "knownMore": "{count, plural, one {Et <n>#</n> autre ligne} other {Et <n>#</n> autres lignes}}"
       }
+    },
+    "quotes": {
+      "new": "Nouveau devis",
+      "back": "Retour aux devis",
+      "retry": "Réessayer",
+      "expired": "Expiré",
+      "status": {
+        "draft": "Brouillon",
+        "approved": "Validé",
+        "accepted": "Accepté",
+        "refused": "Refusé",
+        "withdrawn": "Retiré",
+        "contracted": "Contrat préparé"
+      },
+      "views": {
+        "draft": "Brouillons",
+        "approved": "Validés",
+        "accepted": "Acceptés",
+        "refused": "Refusés",
+        "withdrawn": "Retirés",
+        "contracted": "Contrats préparés"
+      },
+      "list": {
+        "title": "Devis commerçants",
+        "viewsLabel": "Filtrer les devis par état",
+        "all": "Tous",
+        "loading": "Chargement des devis…",
+        "error": "Impossible de charger les devis.",
+        "empty": "Aucun devis.",
+        "number": "Numéro",
+        "shop": "Boutique",
+        "state": "État",
+        "validUntil": "Valable jusqu'au",
+        "preparedBy": "Préparé par",
+        "nameMissing": "Nom effacé",
+        "open": "Ouvrir le devis {number}"
+      },
+      "form": {
+        "subtitle": "Un devis ne se modifie pas : pour corriger, faites-en un nouveau.",
+        "loading": "Chargement du formulaire…",
+        "error": "Impossible de préparer le formulaire.",
+        "noModel": "Le devis à reprendre est introuvable. Le formulaire part de la grille générale.",
+        "noRequest": "Cette demande n'est pas une demande de devis ou ne peut pas être lue. Le devis ne lui sera pas lié.",
+        "request": "Demande du commerçant",
+        "requestLink": "Ouvrir la demande <ref></ref>",
+        "who": "Destinataire",
+        "shop": "Boutique ou société",
+        "shopRequired": "Saisissez le nom de la boutique.",
+        "shopTooLong": "120 caractères au maximum.",
+        "phone": "Téléphone",
+        "phoneInvalid": "Saisissez un numéro tunisien à 8 chiffres.",
+        "email": "E-mail (facultatif)",
+        "emailInvalid": "Saisissez une adresse e-mail valide.",
+        "validUntil": "Valable jusqu'au",
+        "validRequired": "Choisissez le dernier jour de validité.",
+        "validPast": "Cette date est passée.",
+        "companyOptional": "Facultatif : à choisir si le commerçant a déjà un compte.",
+        "terms": "Conditions du contrat",
+        "submit": "Préparer le devis",
+        "sending": "Envoi…"
+      },
+      "detail": {
+        "title": "Devis {number}",
+        "loading": "Chargement du devis…",
+        "error": "Impossible de charger ce devis.",
+        "notFound": "Devis introuvable",
+        "expired": "La date de validité est passée : ce devis peut seulement être retiré ou, s'il était validé, noté comme refusé.",
+        "shop": "Boutique",
+        "company": "Société",
+        "noCompany": "Pas encore de compte",
+        "phone": "Téléphone",
+        "email": "E-mail",
+        "noEmail": "Non renseigné",
+        "validUntil": "Valable jusqu'au",
+        "request": "Demande d'origine",
+        "limit": "Plafond d'encours",
+        "taxes": "Taxes",
+        "vat": "TVA",
+        "stamp": "Timbre fiscal",
+        "prices": "Prix proposés"
+      },
+      "history": {
+        "title": "Historique",
+        "prepared": "Préparé",
+        "approved": "Validé",
+        "accepted": "Accepté par le commerçant",
+        "refused": "Refusé par le commerçant",
+        "withdrawn": "Retiré",
+        "contracted": "Contrat préparé",
+        "byOn": "<name></name>, le <date></date>"
+      },
+      "actions": {
+        "title": "Actions",
+        "approve": "Valider le devis",
+        "own": "Vous avez préparé ce devis : une autre personne doit le valider.",
+        "waitsApproval": "En attente de la validation de la Direction.",
+        "withdrawn": "Ce devis a été retiré.",
+        "accept": "Noter « accepté »",
+        "refuse": "Noter « refusé »",
+        "withdraw": "Retirer le devis",
+        "contract": "Préparer le contrat",
+        "contracted": "Le contrat est à valider par les Opérations et sa grille de prix par la Direction.",
+        "toContracts": "Voir les contrats clients",
+        "toGrid": "Voir la grille de prix",
+        "again": "Refaire un devis",
+        "done": {
+          "approve": "Devis validé. Vous pouvez remettre le PDF au commerçant.",
+          "accept": "Réponse enregistrée : devis accepté.",
+          "refuse": "Réponse enregistrée : devis refusé.",
+          "withdraw": "Devis retiré.",
+          "contract": "Contrat et grille préparés. Ils restent à valider."
+        }
+      },
+      "pdf": {
+        "title": "Télécharger le PDF",
+        "lang": {
+          "fr": "Français",
+          "ar": "العربية",
+          "en": "English"
+        }
+      },
+      "dialog": {
+        "cancel": "Annuler",
+        "sending": "Envoi…",
+        "approve": {
+          "title": "Valider le devis",
+          "text": "Après validation, le devis pourra être remis à <shop></shop>.",
+          "confirm": "Valider"
+        },
+        "accept": {
+          "title": "Noter la réponse : accepté",
+          "text": "<shop></shop> accepte le devis. Cette réponse est définitive.",
+          "confirm": "Enregistrer « accepté »"
+        },
+        "refuse": {
+          "title": "Noter la réponse : refusé",
+          "text": "<shop></shop> refuse le devis. Cette réponse est définitive.",
+          "confirm": "Enregistrer « refusé »"
+        },
+        "withdraw": {
+          "title": "Retirer le devis",
+          "text": "Le devis proposé à <shop></shop> sera retiré. C'est définitif.",
+          "confirm": "Retirer"
+        },
+        "contract": {
+          "title": "Préparer le contrat",
+          "text": "Un contrat et sa grille de prix sont créés en brouillon. Rien ne change avant leur validation.",
+          "locked": "Société nommée sur le devis.",
+          "confirm": "Préparer le contrat"
+        }
+      },
+      "ticket": {
+        "title": "Devis de cette demande",
+        "none": "Aucun devis pour l'instant.",
+        "prepare": "Préparer un devis"
+      },
+      "errors": {
+        "notDraft": "Ce devis n'est plus un brouillon.",
+        "expired": "La date de validité du devis est passée.",
+        "notApproved": "Ce devis n'est pas validé.",
+        "alreadyClosed": "Ce devis a déjà une réponse ou a été retiré.",
+        "notAccepted": "Ce devis n'est pas noté comme accepté.",
+        "alreadyContracted": "Le contrat de ce devis est déjà préparé.",
+        "otherCompany": "Le devis nomme une autre société.",
+        "unknownZone": "Une zone du devis n'existe plus. Choisissez-en une autre.",
+        "duplicate": "Deux lignes ont la même offre et la même zone.",
+        "notQuoteRequest": "La demande liée n'est pas une demande de devis.",
+        "unknownCompany": "Cette société est introuvable ou son compte est fermé.",
+        "pastValidity": "La date de validité est passée.",
+        "pastStart": "La date de départ de la grille est passée.",
+        "sameActor": "Vous avez préparé ce devis : une autre personne doit le valider.",
+        "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+        "notFound": "Devis ou société introuvable, ou compte de la société fermé. Actualisez la page.",
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+        "busy": "La demande est encore en cours. Réessayez dans un instant.",
+        "invalid": "Les informations envoyées ne sont pas valides.",
+        "unavailable": "Le service ne répond pas. Réessayez."
+      }
     }
   },
   "driverApp": {
@@ -9330,6 +9514,41 @@
     "manage": "Gérer les cookies"
   },
   "apiPdf": {
+    "merchantQuote": {
+      "title": "Devis commerçant",
+      "number": "Devis n°",
+      "date": "Date",
+      "issuer": "Émis par",
+      "merchant": "Commerçant",
+      "columns": {
+        "offer": "Offre",
+        "zone": "Zone d’arrivée",
+        "base": "Prix de base",
+        "packaging": "Emballage"
+      },
+      "everyOtherZone": "Toute autre zone",
+      "notOffered": "Non proposé",
+      "settingOfTheDay": "selon le tarif en vigueur le jour de la commande",
+      "fees": {
+        "distance": "Frais de distance, par commande",
+        "weightIncluded": "Poids inclus par colis",
+        "weightPerKg": "Par kilo supplémentaire entamé",
+        "fragile": "Option fragile, par colis"
+      },
+      "kilograms": "{kg} kg",
+      "terms": {
+        "creditLimit": "Plafond d’encours",
+        "paymentTerms": "Délai de paiement (en jours)",
+        "codCycle": "Reversement du COD",
+        "codOffset": "Factures en retard déduites du COD"
+      },
+      "weekly": "Chaque semaine",
+      "yes": "Oui",
+      "no": "Non",
+      "validUntil": "Valable jusqu’au",
+      "vat": "TVA",
+      "stamp": "Timbre"
+    },
     "report": {
       "period": "Du {from} au {to}",
       "readAt": "Chiffres lus le {time}",

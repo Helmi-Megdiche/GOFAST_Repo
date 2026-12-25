@@ -232,8 +232,10 @@ export function CompanyPicker({
   value,
   onPick,
   error,
+  optional = false,
 }: {
-  value: Company | null;
+  value: Pick<Company, "legal_name"> | null;
+  optional?: boolean;
   onPick: (company: Company | null) => void;
   error?: string;
 }) {
@@ -270,7 +272,7 @@ export function CompanyPicker({
   const answer = search?.for === q ? search.answer : null;
   return (
     <div className="flex flex-col gap-2">
-      <Field label={t("company")} hint={t("companyHint")} error={error} required>
+      <Field label={t("company")} hint={t("companyHint")} error={error} required={!optional}>
         <Input
           autoComplete="off"
           maxLength={100}

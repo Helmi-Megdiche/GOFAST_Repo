@@ -344,6 +344,33 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `apiPdf.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
+| `apiPdf.merchantQuote.columns.base` | السعر الأساسي | Prix de base | [ ] |
+| `apiPdf.merchantQuote.columns.offer` | الخدمة | Offre | [ ] |
+| `apiPdf.merchantQuote.columns.packaging` | التغليف | Emballage | [ ] |
+| `apiPdf.merchantQuote.columns.zone` | منطقة الوصول | Zone d’arrivée | [ ] |
+| `apiPdf.merchantQuote.date` | التاريخ | Date | [ ] |
+| `apiPdf.merchantQuote.everyOtherZone` | كل منطقة أخرى | Toute autre zone | [ ] |
+| `apiPdf.merchantQuote.fees.distance` | رسوم المسافة، لكل طلب | Frais de distance, par commande | [ ] |
+| `apiPdf.merchantQuote.fees.fragile` | خيار القابل للكسر، لكل طرد | Option fragile, par colis | [ ] |
+| `apiPdf.merchantQuote.fees.weightIncluded` | الوزن المشمول لكل طرد | Poids inclus par colis | [ ] |
+| `apiPdf.merchantQuote.fees.weightPerKg` | عن كل كيلوغرام إضافي بدأ | Par kilo supplémentaire entamé | [ ] |
+| `apiPdf.merchantQuote.issuer` | صادر عن | Émis par | [ ] |
+| `apiPdf.merchantQuote.kilograms` | {kg} كغ | {kg} kg | [ ] |
+| `apiPdf.merchantQuote.merchant` | التاجر | Commerçant | [ ] |
+| `apiPdf.merchantQuote.no` | لا | Non | [ ] |
+| `apiPdf.merchantQuote.notOffered` | غير متوفر | Non proposé | [ ] |
+| `apiPdf.merchantQuote.number` | رقم العرض | Devis n° | [ ] |
+| `apiPdf.merchantQuote.settingOfTheDay` | حسب التعريفة المعمول بها يوم الطلب | selon le tarif en vigueur le jour de la commande | [ ] |
+| `apiPdf.merchantQuote.stamp` | الطابع الجبائي | Timbre | [ ] |
+| `apiPdf.merchantQuote.terms.codCycle` | تحويل مبالغ الدفع عند الاستلام | Reversement du COD | [ ] |
+| `apiPdf.merchantQuote.terms.codOffset` | خصم الفواتير المتأخرة من مبالغ الدفع عند الاستلام | Factures en retard déduites du COD | [ ] |
+| `apiPdf.merchantQuote.terms.creditLimit` | سقف المبالغ المستحقة | Plafond d’encours | [ ] |
+| `apiPdf.merchantQuote.terms.paymentTerms` | أجل الدفع (بالأيام) | Délai de paiement (en jours) | [ ] |
+| `apiPdf.merchantQuote.title` | عرض أسعار للتاجر | Devis commerçant | [ ] |
+| `apiPdf.merchantQuote.validUntil` | صالح إلى غاية | Valable jusqu’au | [ ] |
+| `apiPdf.merchantQuote.vat` | الأداء على القيمة المضافة | TVA | [ ] |
+| `apiPdf.merchantQuote.weekly` | كل أسبوع | Chaque semaine | [ ] |
+| `apiPdf.merchantQuote.yes` | نعم | Oui | [ ] |
 | `apiPdf.method.cash` | نقدًا | Espèces | [ ] |
 | `apiPdf.method.check` | صك | Chèque | [ ] |
 | `apiPdf.method.codOffset` | مقاصة من مبالغ الدفع عند الاستلام | Compensation COD | [ ] |
@@ -755,6 +782,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.fleetExpense_removed` | حذف مصروف | Dépense retirée | [ ] |
 | `backoffice.audit.actions.lossDeclared` | التصريح بضياع | Déclaration de perte | [ ] |
 | `backoffice.audit.actions.lossValidated` | المصادقة على ضياع | Validation de perte | [ ] |
+| `backoffice.audit.actions.merchantQuoteApproved` | المصادقة على عرض أسعار | Devis validé | [ ] |
+| `backoffice.audit.actions.merchantQuoteClosed` | إغلاق عرض أسعار | Devis clos | [ ] |
+| `backoffice.audit.actions.merchantQuoteContracted` | إعداد عقد من عرض أسعار | Contrat préparé depuis un devis | [ ] |
+| `backoffice.audit.actions.merchantQuotePrepared` | إعداد عرض أسعار | Devis préparé | [ ] |
 | `backoffice.audit.actions.order_edit` | تعديل طلبية | Commande modifiée | [ ] |
 | `backoffice.audit.actions.order_phone_created` | إنشاء طلبية بالهاتف | Commande créée par téléphone | [ ] |
 | `backoffice.audit.actions.parcelWeighed` | وزن طرد | Pesée d'un colis | [ ] |
@@ -865,6 +896,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.equipment` | معدّة | Matériel | [ ] |
 | `backoffice.audit.entities.fleetExpense` | مصروف | Dépense | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
+| `backoffice.audit.entities.merchantQuote` | عرض أسعار تاجر | Devis commerçant | [ ] |
 | `backoffice.audit.entities.mission` | مهمة | Mission | [ ] |
 | `backoffice.audit.entities.order` | طلبية | Commande | [ ] |
 | `backoffice.audit.entities.parcel` | طرد | Colis | [ ] |
@@ -4707,9 +4739,150 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.tabs.contracts` | عقود العملاء | Contrats clients | [ ] |
 | `backoffice.pricing.tabs.grids` | جداول الأسعار | Grilles tarifaires | [ ] |
 | `backoffice.pricing.tabs.promos` | الرموز الترويجية | Codes promo | [ ] |
+| `backoffice.pricing.tabs.quotes` | عروض الأسعار | Devis | [ ] |
 | `backoffice.pricing.tabs.surcharges` | الرسوم والزيادات | Frais et majorations | [ ] |
 | `backoffice.pricing.tabsLabel` | أقسام التعريفات | Sections des tarifs | [ ] |
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
+| `backoffice.quotes.actions.accept` | تسجيل «مقبول» | Noter « accepté » | [ ] |
+| `backoffice.quotes.actions.again` | إعداد عرض جديد انطلاقًا من هذا | Refaire un devis | [ ] |
+| `backoffice.quotes.actions.approve` | المصادقة على العرض | Valider le devis | [ ] |
+| `backoffice.quotes.actions.contract` | إعداد العقد | Préparer le contrat | [ ] |
+| `backoffice.quotes.actions.contracted` | يصادق مسؤول العمليات على العقد، وتصادق الإدارة العليا على جدول أسعاره. | Le contrat est à valider par les Opérations et sa grille de prix par la Direction. | [ ] |
+| `backoffice.quotes.actions.done.accept` | سُجّل الرد: العرض مقبول. | Réponse enregistrée : devis accepté. | [ ] |
+| `backoffice.quotes.actions.done.approve` | تمت المصادقة على العرض. يمكنك تسليم ملف PDF إلى التاجر. | Devis validé. Vous pouvez remettre le PDF au commerçant. | [ ] |
+| `backoffice.quotes.actions.done.contract` | تم إعداد العقد وجدول الأسعار، وهما في انتظار المصادقة. | Contrat et grille préparés. Ils restent à valider. | [ ] |
+| `backoffice.quotes.actions.done.refuse` | سُجّل الرد: العرض مرفوض. | Réponse enregistrée : devis refusé. | [ ] |
+| `backoffice.quotes.actions.done.withdraw` | تم سحب العرض. | Devis retiré. | [ ] |
+| `backoffice.quotes.actions.own` | أنت من أعدّ هذا العرض: يجب أن يصادق عليه شخص آخر. | Vous avez préparé ce devis : une autre personne doit le valider. | [ ] |
+| `backoffice.quotes.actions.refuse` | تسجيل «مرفوض» | Noter « refusé » | [ ] |
+| `backoffice.quotes.actions.title` | الإجراءات | Actions | [ ] |
+| `backoffice.quotes.actions.toContracts` | عرض عقود العملاء | Voir les contrats clients | [ ] |
+| `backoffice.quotes.actions.toGrid` | عرض جدول الأسعار | Voir la grille de prix | [ ] |
+| `backoffice.quotes.actions.waitsApproval` | في انتظار مصادقة الإدارة العليا. | En attente de la validation de la Direction. | [ ] |
+| `backoffice.quotes.actions.withdraw` | سحب العرض | Retirer le devis | [ ] |
+| `backoffice.quotes.actions.withdrawn` | تم سحب هذا العرض. | Ce devis a été retiré. | [ ] |
+| `backoffice.quotes.back` | العودة إلى عروض الأسعار | Retour aux devis | [ ] |
+| `backoffice.quotes.detail.company` | الشركة | Société | [ ] |
+| `backoffice.quotes.detail.email` | البريد الإلكتروني | E-mail | [ ] |
+| `backoffice.quotes.detail.error` | تعذّر تحميل عرض الأسعار هذا. | Impossible de charger ce devis. | [ ] |
+| `backoffice.quotes.detail.expired` | انقضت مدة الصلاحية: لا يمكن إلا سحب هذا العرض، أو تسجيله مرفوضًا إن كان مصادقًا عليه. | La date de validité est passée : ce devis peut seulement être retiré ou, s'il était validé, noté comme refusé. | [ ] |
+| `backoffice.quotes.detail.limit` | سقف الديون | Plafond d'encours | [ ] |
+| `backoffice.quotes.detail.loading` | جارٍ تحميل عرض الأسعار… | Chargement du devis… | [ ] |
+| `backoffice.quotes.detail.noCompany` | لا يوجد حساب بعد | Pas encore de compte | [ ] |
+| `backoffice.quotes.detail.noEmail` | غير مذكور | Non renseigné | [ ] |
+| `backoffice.quotes.detail.notFound` | عرض الأسعار غير موجود | Devis introuvable | [ ] |
+| `backoffice.quotes.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.quotes.detail.prices` | الأسعار المقترحة | Prix proposés | [ ] |
+| `backoffice.quotes.detail.request` | الطلب الأصلي | Demande d'origine | [ ] |
+| `backoffice.quotes.detail.shop` | المتجر | Boutique | [ ] |
+| `backoffice.quotes.detail.stamp` | الطابع الجبائي | Timbre fiscal | [ ] |
+| `backoffice.quotes.detail.taxes` | الأداءات | Taxes | [ ] |
+| `backoffice.quotes.detail.title` | عرض الأسعار {number} | Devis {number} | [ ] |
+| `backoffice.quotes.detail.validUntil` | صالح إلى غاية | Valable jusqu'au | [ ] |
+| `backoffice.quotes.detail.vat` | الأداء على القيمة المضافة | TVA | [ ] |
+| `backoffice.quotes.dialog.accept.confirm` | تسجيل «مقبول» | Enregistrer « accepté » | [ ] |
+| `backoffice.quotes.dialog.accept.text` | <shop></shop> يقبل عرض الأسعار. هذا الرد نهائي. | <shop></shop> accepte le devis. Cette réponse est définitive. | [ ] |
+| `backoffice.quotes.dialog.accept.title` | تسجيل الرد: مقبول | Noter la réponse : accepté | [ ] |
+| `backoffice.quotes.dialog.approve.confirm` | مصادقة | Valider | [ ] |
+| `backoffice.quotes.dialog.approve.text` | بعد المصادقة يمكن تسليم العرض إلى <shop></shop>. | Après validation, le devis pourra être remis à <shop></shop>. | [ ] |
+| `backoffice.quotes.dialog.approve.title` | المصادقة على العرض | Valider le devis | [ ] |
+| `backoffice.quotes.dialog.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.quotes.dialog.contract.confirm` | إعداد العقد | Préparer le contrat | [ ] |
+| `backoffice.quotes.dialog.contract.locked` | الشركة المذكورة في العرض. | Société nommée sur le devis. | [ ] |
+| `backoffice.quotes.dialog.contract.text` | يُنشأ عقد وجدول أسعاره في شكل مسودة. لا يتغير شيء قبل المصادقة عليهما. | Un contrat et sa grille de prix sont créés en brouillon. Rien ne change avant leur validation. | [ ] |
+| `backoffice.quotes.dialog.contract.title` | إعداد العقد | Préparer le contrat | [ ] |
+| `backoffice.quotes.dialog.refuse.confirm` | تسجيل «مرفوض» | Enregistrer « refusé » | [ ] |
+| `backoffice.quotes.dialog.refuse.text` | <shop></shop> يرفض عرض الأسعار. هذا الرد نهائي. | <shop></shop> refuse le devis. Cette réponse est définitive. | [ ] |
+| `backoffice.quotes.dialog.refuse.title` | تسجيل الرد: مرفوض | Noter la réponse : refusé | [ ] |
+| `backoffice.quotes.dialog.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.quotes.dialog.withdraw.confirm` | سحب | Retirer | [ ] |
+| `backoffice.quotes.dialog.withdraw.text` | سيتم سحب العرض المقدّم إلى <shop></shop>. هذا الإجراء نهائي. | Le devis proposé à <shop></shop> sera retiré. C'est définitif. | [ ] |
+| `backoffice.quotes.dialog.withdraw.title` | سحب العرض | Retirer le devis | [ ] |
+| `backoffice.quotes.errors.alreadyClosed` | سُجّل لهذا العرض رد أو تم سحبه. | Ce devis a déjà une réponse ou a été retiré. | [ ] |
+| `backoffice.quotes.errors.alreadyContracted` | سبق إعداد العقد الخاص بهذا العرض. | Le contrat de ce devis est déjà préparé. | [ ] |
+| `backoffice.quotes.errors.busy` | الطلب قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.quotes.errors.duplicate` | سطران لهما نفس الخدمة ونفس المنطقة. | Deux lignes ont la même offre et la même zone. | [ ] |
+| `backoffice.quotes.errors.expired` | انقضت صلاحية عرض الأسعار. | La date de validité du devis est passée. | [ ] |
+| `backoffice.quotes.errors.forbidden` | لا يسمح لك دورك بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.quotes.errors.invalid` | المعلومات المرسلة غير صحيحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.quotes.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.quotes.errors.notAccepted` | لم يُسجَّل هذا العرض مقبولًا. | Ce devis n'est pas noté comme accepté. | [ ] |
+| `backoffice.quotes.errors.notApproved` | لم تتم المصادقة على هذا العرض. | Ce devis n'est pas validé. | [ ] |
+| `backoffice.quotes.errors.notDraft` | لم يعد هذا العرض مسودة. | Ce devis n'est plus un brouillon. | [ ] |
+| `backoffice.quotes.errors.notFound` | عرض الأسعار أو الشركة غير موجود، أو حساب الشركة مغلق. حدّث الصفحة. | Devis ou société introuvable, ou compte de la société fermé. Actualisez la page. | [ ] |
+| `backoffice.quotes.errors.notQuoteRequest` | الطلب المرتبط ليس طلب عرض أسعار. | La demande liée n'est pas une demande de devis. | [ ] |
+| `backoffice.quotes.errors.otherCompany` | يذكر العرض شركة أخرى. | Le devis nomme une autre société. | [ ] |
+| `backoffice.quotes.errors.pastStart` | تاريخ بدء جدول الأسعار قد مضى. | La date de départ de la grille est passée. | [ ] |
+| `backoffice.quotes.errors.pastValidity` | تاريخ الصلاحية قد مضى. | La date de validité est passée. | [ ] |
+| `backoffice.quotes.errors.sameActor` | أنت من أعدّ هذا العرض: يجب أن يصادق عليه شخص آخر. | Vous avez préparé ce devis : une autre personne doit le valider. | [ ] |
+| `backoffice.quotes.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.quotes.errors.unknownCompany` | هذه الشركة غير موجودة أو حسابها مغلق. | Cette société est introuvable ou son compte est fermé. | [ ] |
+| `backoffice.quotes.errors.unknownZone` | إحدى مناطق العرض لم تعد موجودة. اختر منطقة أخرى. | Une zone du devis n'existe plus. Choisissez-en une autre. | [ ] |
+| `backoffice.quotes.expired` | منتهي الصلاحية | Expiré | [ ] |
+| `backoffice.quotes.form.companyOptional` | اختياري: اختر الشركة إذا كان للتاجر حساب. | Facultatif : à choisir si le commerçant a déjà un compte. | [ ] |
+| `backoffice.quotes.form.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
+| `backoffice.quotes.form.emailInvalid` | أدخل عنوان بريد إلكتروني صحيحًا. | Saisissez une adresse e-mail valide. | [ ] |
+| `backoffice.quotes.form.error` | تعذّر إعداد الاستمارة. | Impossible de préparer le formulaire. | [ ] |
+| `backoffice.quotes.form.loading` | جارٍ تحميل الاستمارة… | Chargement du formulaire… | [ ] |
+| `backoffice.quotes.form.noModel` | لم يُعثر على العرض المراد استئنافه. تنطلق الاستمارة من جدول الأسعار العام. | Le devis à reprendre est introuvable. Le formulaire part de la grille générale. | [ ] |
+| `backoffice.quotes.form.noRequest` | هذا الطلب ليس طلب عرض أسعار أو تتعذّر قراءته. لن يُربط العرض به. | Cette demande n'est pas une demande de devis ou ne peut pas être lue. Le devis ne lui sera pas lié. | [ ] |
+| `backoffice.quotes.form.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.quotes.form.phoneInvalid` | أدخل رقمًا تونسيًا من 8 أرقام. | Saisissez un numéro tunisien à 8 chiffres. | [ ] |
+| `backoffice.quotes.form.request` | طلب التاجر | Demande du commerçant | [ ] |
+| `backoffice.quotes.form.requestLink` | فتح الطلب <ref></ref> | Ouvrir la demande <ref></ref> | [ ] |
+| `backoffice.quotes.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.quotes.form.shop` | المتجر أو الشركة | Boutique ou société | [ ] |
+| `backoffice.quotes.form.shopRequired` | أدخل اسم المتجر. | Saisissez le nom de la boutique. | [ ] |
+| `backoffice.quotes.form.shopTooLong` | 120 حرفًا على الأكثر. | 120 caractères au maximum. | [ ] |
+| `backoffice.quotes.form.submit` | إعداد عرض الأسعار | Préparer le devis | [ ] |
+| `backoffice.quotes.form.subtitle` | لا يمكن تعديل عرض الأسعار بعد إعداده: للتصحيح أعدّ عرضًا جديدًا. | Un devis ne se modifie pas : pour corriger, faites-en un nouveau. | [ ] |
+| `backoffice.quotes.form.terms` | شروط العقد | Conditions du contrat | [ ] |
+| `backoffice.quotes.form.validPast` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
+| `backoffice.quotes.form.validRequired` | اختر آخر يوم للصلاحية. | Choisissez le dernier jour de validité. | [ ] |
+| `backoffice.quotes.form.validUntil` | صالح إلى غاية | Valable jusqu'au | [ ] |
+| `backoffice.quotes.form.who` | المرسل إليه | Destinataire | [ ] |
+| `backoffice.quotes.history.accepted` | قبول التاجر | Accepté par le commerçant | [ ] |
+| `backoffice.quotes.history.approved` | المصادقة | Validé | [ ] |
+| `backoffice.quotes.history.byOn` | <name></name>، <date></date> | <name></name>, le <date></date> | [ ] |
+| `backoffice.quotes.history.contracted` | إعداد العقد | Contrat préparé | [ ] |
+| `backoffice.quotes.history.prepared` | الإعداد | Préparé | [ ] |
+| `backoffice.quotes.history.refused` | رفض التاجر | Refusé par le commerçant | [ ] |
+| `backoffice.quotes.history.title` | السجل | Historique | [ ] |
+| `backoffice.quotes.history.withdrawn` | السحب | Retiré | [ ] |
+| `backoffice.quotes.list.all` | الكل | Tous | [ ] |
+| `backoffice.quotes.list.empty` | لا يوجد أي عرض أسعار. | Aucun devis. | [ ] |
+| `backoffice.quotes.list.error` | تعذّر تحميل عروض الأسعار. | Impossible de charger les devis. | [ ] |
+| `backoffice.quotes.list.loading` | جارٍ تحميل عروض الأسعار… | Chargement des devis… | [ ] |
+| `backoffice.quotes.list.nameMissing` | الاسم محذوف | Nom effacé | [ ] |
+| `backoffice.quotes.list.number` | الرقم | Numéro | [ ] |
+| `backoffice.quotes.list.open` | فتح عرض الأسعار {number} | Ouvrir le devis {number} | [ ] |
+| `backoffice.quotes.list.preparedBy` | أعدّه | Préparé par | [ ] |
+| `backoffice.quotes.list.shop` | المتجر | Boutique | [ ] |
+| `backoffice.quotes.list.state` | الحالة | État | [ ] |
+| `backoffice.quotes.list.title` | عروض أسعار التجار | Devis commerçants | [ ] |
+| `backoffice.quotes.list.validUntil` | صالح إلى غاية | Valable jusqu'au | [ ] |
+| `backoffice.quotes.list.viewsLabel` | تصفية عروض الأسعار حسب الحالة | Filtrer les devis par état | [ ] |
+| `backoffice.quotes.new` | عرض أسعار جديد | Nouveau devis | [ ] |
+| `backoffice.quotes.pdf.lang.ar` | العربية | العربية | [ ] |
+| `backoffice.quotes.pdf.lang.en` | English | English | [ ] |
+| `backoffice.quotes.pdf.lang.fr` | Français | Français | [ ] |
+| `backoffice.quotes.pdf.title` | تنزيل ملف PDF | Télécharger le PDF | [ ] |
+| `backoffice.quotes.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.quotes.status.accepted` | مقبول | Accepté | [ ] |
+| `backoffice.quotes.status.approved` | مصادق عليه | Validé | [ ] |
+| `backoffice.quotes.status.contracted` | تم إعداد العقد | Contrat préparé | [ ] |
+| `backoffice.quotes.status.draft` | مسودة | Brouillon | [ ] |
+| `backoffice.quotes.status.refused` | مرفوض | Refusé | [ ] |
+| `backoffice.quotes.status.withdrawn` | مسحوب | Retiré | [ ] |
+| `backoffice.quotes.ticket.none` | لا يوجد أي عرض بعد. | Aucun devis pour l'instant. | [ ] |
+| `backoffice.quotes.ticket.prepare` | إعداد عرض أسعار | Préparer un devis | [ ] |
+| `backoffice.quotes.ticket.title` | عروض الأسعار لهذا الطلب | Devis de cette demande | [ ] |
+| `backoffice.quotes.views.accepted` | المقبولة | Acceptés | [ ] |
+| `backoffice.quotes.views.approved` | المصادق عليها | Validés | [ ] |
+| `backoffice.quotes.views.contracted` | التي أُعدّ عقدها | Contrats préparés | [ ] |
+| `backoffice.quotes.views.draft` | المسودات | Brouillons | [ ] |
+| `backoffice.quotes.views.refused` | المرفوضة | Refusés | [ ] |
+| `backoffice.quotes.views.withdrawn` | المسحوبة | Retirés | [ ] |
 | `backoffice.reports.cards.customer` | حسب العميل | Par client | [ ] |
 | `backoffice.reports.cards.service` | حسب العرض | Par offre | [ ] |
 | `backoffice.reports.cards.status` | حسب الحالة | Par statut | [ ] |

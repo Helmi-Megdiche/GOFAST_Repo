@@ -14,6 +14,7 @@ import { Link } from "@/i18n/navigation";
 import { dateOnlyToInstant } from "@/lib/dates";
 import { canActOnClaims, canReadOrderFile, reportLine, type Ticket } from "@/lib/claims";
 import { LINK } from "../merchants/shared";
+import { TicketQuotes } from "../quotes/ticket-quotes";
 import { FileTile } from "./file-tile";
 import { ProofButton } from "./proof-dialog";
 import { SideCard } from "./shared";
@@ -93,6 +94,7 @@ export function ContactCard({
           ) : null}
         </div>
       )}
+      {contact.request_type === "quote" ? <TicketQuotes ticketRef={ticketRef} /> : null}
     </SideCard>
   );
 }

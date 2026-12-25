@@ -2904,7 +2904,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a merchant quote
-         * @description GES-10 (YB3). Management approves a `draft`, never the person who prepared it (as DR17 and CC4 for a price grid); the quote can then be given to the merchant. Written in the audit log (`merchantQuoteApproved`). Idempotent by key (R202). Refusals, with nothing written: 403 SAME_ACTOR, reason `preparedBySelf`; 409 STATE_CONFLICT on `status`, reason `notDraft` or `expired`; 409 KEY_REUSED when the key was used with other content (provisional, YB3).
+         * @description GES-10 (YB3). Management approves a `draft`, never the person who prepared it (Helmi, 25 Dec 2026; as DR17 and CC4 for a price grid); the quote can then be given to the merchant. Written in the audit log (`merchantQuoteApproved`). Idempotent by key (R202). Refusals, with nothing written: 403 SAME_ACTOR, reason `preparedBySelf`; 409 STATE_CONFLICT on `status`, reason `notDraft` or `expired`; 409 KEY_REUSED when the key was used with other content (provisional, YB3).
          */
         post: operations["approveMerchantQuote"];
         delete?: never;

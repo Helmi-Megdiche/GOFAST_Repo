@@ -323,6 +323,20 @@ const PRICE_LISTS = new Set([
 ]);
 
 /**
+ * GES-10 (YB3): the merchant quotes. Staff only; the check is the RLS of `core.merchant_quotes` (0179) and, for the four steps, the definers,
+ * which read the stored role.
+ */
+const MERCHANT_QUOTES = new Set([
+  "listMerchantQuotes",
+  "getMerchantQuote",
+  "getMerchantQuotePdf",
+  "createMerchantQuote",
+  "approveMerchantQuote",
+  "closeMerchantQuote",
+  "contractMerchantQuote",
+]);
+
+/**
  * CMD-10 (XA2): the promo codes. Staff only; the check is the RLS of `core.promo_codes` (0131) and, for the three steps, the definers,
  * which read the stored role.
  */
@@ -621,6 +635,7 @@ export class AuthOwners extends OwnerCheck {
       CONTRACTS.has(id) ||
       PRICE_LISTS.has(id) ||
       PROMO_CODES.has(id) ||
+      MERCHANT_QUOTES.has(id) ||
       CAMPAIGNS.has(id) ||
       BANK.has(id) ||
       SETTINGS.has(id) ||

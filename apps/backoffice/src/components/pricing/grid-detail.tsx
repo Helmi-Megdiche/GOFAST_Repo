@@ -143,7 +143,15 @@ function Before({ children }: { children: React.ReactNode }) {
   return <span className="text-2xs text-muted">{t.rich("before", { v: () => children })}</span>;
 }
 
-function Prices({ grid, catalog, diff }: { grid: PriceList; catalog: Catalog; diff: Diff | null }) {
+export function Prices({
+  grid,
+  catalog,
+  diff,
+}: {
+  grid: Pick<PriceList, "prices">;
+  catalog: Catalog;
+  diff: Diff | null;
+}) {
   const t = useTranslations("backoffice.pricing.prices");
   const offers = useTranslations("offers");
   const zoneName = useZoneName(catalog);
@@ -211,7 +219,7 @@ function Removed({ diff, catalog }: { diff: Diff; catalog: Catalog }) {
   );
 }
 
-function Fees({ grid, diff }: { grid: PriceList; diff: Diff | null }) {
+export function Fees({ grid, diff }: { grid: Pick<PriceList, "fees">; diff: Diff | null }) {
   const t = useTranslations("backoffice.pricing.fees");
   const value = (key: FeeKey, v: number | null) => {
     if (v === null) return <span>{t("platform")}</span>;
