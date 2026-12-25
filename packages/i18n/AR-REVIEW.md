@@ -3840,6 +3840,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.by.driver` | <date></date>، <name></name> (السائق) | <date></date>, <name></name> (livreur) | [ ] |
 | `backoffice.orders.detail.by.staff` | <date></date>، <name></name> (الفريق) | <date></date>, <name></name> (équipe) | [ ] |
 | `backoffice.orders.detail.by.system` | <date></date>، النظام | <date></date>, système | [ ] |
+| `backoffice.orders.detail.byNoName.customer` | <date></date>، العميل | <date></date>, client | [ ] |
+| `backoffice.orders.detail.byNoName.driver` | <date></date>، السائق | <date></date>, livreur | [ ] |
+| `backoffice.orders.detail.byNoName.staff` | <date></date>، الفريق | <date></date>, équipe | [ ] |
 | `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
 | `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
 | `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |

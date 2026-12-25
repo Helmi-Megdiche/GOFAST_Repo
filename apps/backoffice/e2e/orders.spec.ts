@@ -81,7 +81,7 @@ for (const locale of LOCALES) {
       const history = page.getByRole("list", { name: t.history });
       for (const name of ["Yasmine B.", "Mehdi K.", "Sami T."])
         await expect(history).toContainText(name);
-      await expect(history).toContainText(messages[locale.code].account.closedName);
+      await expect(history).not.toContainText(messages[locale.code].account.closedName);
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
     });
@@ -786,7 +786,7 @@ test("BO-03 A03 no active mission says so; a final order or no staff part has no
   }
 });
 
-test("BO-03 A03 the history says who made each step, and a closed account has no name", async ({
+test("BO-03 A03 the history says who made each step, and only the kind when there is no name", async ({
   page,
 }) => {
   await fakeApi(page, {
@@ -797,7 +797,7 @@ test("BO-03 A03 the history says who made each step, and a closed account has no
   const steps = page.getByRole("list", { name: "Historique" }).getByRole("listitem");
   await expect(steps).toContainText([
     "Sami T. (livreur)",
-    "Compte fermé (livreur)",
+    ", livreur",
     "Mehdi K. (équipe)",
     ", système",
     "Yasmine B. (client)",

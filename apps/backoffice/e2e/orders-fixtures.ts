@@ -159,7 +159,7 @@ export const ORDER_A = order({
     },
     { status: "confirmed", at: "2026-12-10T07:51:00Z", actor: { kind: "system", name: null } },
     { status: "assigned", at: "2026-12-10T08:00:00Z", actor: { kind: "staff", name: "Mehdi K." } },
-    // A closed account: the kind stays, the name is gone (R105).
+    // No name: a closed account (R105), or one that never had any.
     { status: "picked_up", at: "2026-12-10T09:30:00Z", actor: { kind: "driver", name: null } },
     {
       status: "in_transit",

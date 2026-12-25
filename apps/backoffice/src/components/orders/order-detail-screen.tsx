@@ -314,16 +314,17 @@ function Found({
   );
 }
 
-/** The time of a step and who made it (mockup A03, "13 h 40, Mehdi"). A closed account has no name left (R105, RV-18). */
+/**
+ * The time of a step and who made it (mockup A03, "13 h 40, Mehdi"). With no name the kind stands alone: the account may be closed (R105,
+ * RV-18) or simply have none yet (a customer of the Android app), and the API does not say which.
+ */
 function StepBy({ at, actor }: { at: string; actor: Actor }) {
   const t = useTranslations("backoffice.orders.detail");
-  const account = useTranslations("account");
   const date = () => <DateTime value={at} />;
   if (!actor) return date();
-  return t.rich(`by.${actor.kind}`, {
-    date,
-    name: () => <bdi>{actor.name ?? account("closedName")}</bdi>,
-  });
+  if (actor.kind === "system") return t.rich("by.system", { date });
+  if (actor.name === null) return t.rich(`byNoName.${actor.kind}`, { date });
+  return t.rich(`by.${actor.kind}`, { date, name: () => <bdi>{actor.name}</bdi> });
 }
 
 /** The driver of the active mission and where that mission is. */

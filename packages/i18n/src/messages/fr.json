@@ -2608,6 +2608,11 @@
           "customer": "<date></date>, <name></name> (client)",
           "staff": "<date></date>, <name></name> (équipe)",
           "driver": "<date></date>, <name></name> (livreur)"
+        },
+        "byNoName": {
+          "customer": "<date></date>, client",
+          "staff": "<date></date>, équipe",
+          "driver": "<date></date>, livreur"
         }
       },
       "actions": {

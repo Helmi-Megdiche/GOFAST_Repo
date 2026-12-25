@@ -2608,6 +2608,11 @@
           "customer": "<date></date>، <name></name> (العميل)",
           "staff": "<date></date>، <name></name> (الفريق)",
           "driver": "<date></date>، <name></name> (السائق)"
+        },
+        "byNoName": {
+          "customer": "<date></date>، العميل",
+          "staff": "<date></date>، الفريق",
+          "driver": "<date></date>، السائق"
         }
       },
       "actions": {

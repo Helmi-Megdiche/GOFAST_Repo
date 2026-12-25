@@ -48,6 +48,10 @@ import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 import { useAddressFilters } from "../use-address-filters";
 
+const LIVE = ["order.status", "parcel.status"] as const;
+/** "Sans livreur" also changes when a mission is offered, refused or expires, and only `mission.status` says so. */
+const LIVE_UNASSIGNED = [...LIVE, "mission.status"] as const;
+
 /**
  * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status, "Sans livreur" and "En retard"
  * chips, the offer, the zone, the two dates, the exact tracking number and the cursors of the pages already seen. Not drawn: a driver
@@ -80,7 +84,7 @@ export function OrdersScreen() {
         ? Promise.resolve<OrdersAnswer>({ status: "ok", items: [], nextCursor: null })
         : fetchOrders(client, query),
     key,
-    ["order.status", "parcel.status"],
+    filters.unassigned ? LIVE_UNASSIGNED : LIVE,
   );
   // A refused page (stale or bad cursor) retries from the first page; any other failure retries as it is.
   const retry = () =>
