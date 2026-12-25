@@ -8,8 +8,8 @@ import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { merchantPort } from "@/lib/data";
 import type { CompanyContract, CompanyProfile } from "@/lib/data/company";
-import { LoadError, Loading } from "./load-state";
 import { useSession } from "@/lib/data/use-session";
+import { LoadError, Loading } from "./load-state";
 
 /**
  * PRO-01: the company account, read only (staff change it, DR13). Four reads, each in its own card:

@@ -12,7 +12,7 @@ import type {
   OrderImportReport,
 } from "@/lib/data/order-import";
 import type { Catalog } from "@/lib/data/ports";
-import type { Session } from "@/lib/data/session";
+import { canPayOnAccount, type Session } from "@/lib/data/session";
 import type { PickupPoint } from "@/lib/data/team";
 import { useSession } from "@/lib/data/use-session";
 import { ImportForm, emptyForm, type FormValues } from "./import-form";
@@ -27,7 +27,7 @@ export type ImportSetup = {
   points: PickupPoint[];
   /** Why payment on account is not offered; null when it is, or when nothing could be read. */
   accountBlock: "contractRequired" | "invoiceOverdue" | "creditLimitReached" | null;
-  /** True when the balance says the company may order on account. */
+  /** Preselects payment on account: the balance allows it, or for a `user`, who reads none, the contract is validated. */
   accountAllowed: boolean;
 };
 
@@ -42,11 +42,12 @@ function optional<T>(promise: Promise<T>, fallback: T): Promise<T> {
 export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: ImportPhase) => void }) {
   const t = useTranslations("merchantImport");
   const { state, reload } = useLoader(async (session): Promise<ImportSetup> => {
+    const admin = session.role === "admin";
     const [zones, points, balance] = await Promise.all([
       orderImportPort().zones(),
       optional(merchantPort().listPoints(session), []),
       // H5: the balance is the admins'. A `user` asks for none; the server checks R211.
-      session.role === "admin" ? optional(merchantMoneyPort().creditBalance(session), null) : null,
+      admin ? optional(merchantMoneyPort().creditBalance(session), null) : null,
     ]);
     const status = balance?.account_payment;
     return {
@@ -54,7 +55,7 @@ export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: Import
       zones,
       points,
       accountBlock: status && status !== "allowed" ? status : null,
-      accountAllowed: status === "allowed",
+      accountAllowed: admin ? status === "allowed" : canPayOnAccount(session),
     };
   }, "merchant-import");
 

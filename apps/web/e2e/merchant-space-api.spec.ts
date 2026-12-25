@@ -964,14 +964,15 @@ for (const locale of LOCALES) {
   });
 }
 
-test("EX09 H5: a company user imports, pays on account can be chosen, and no balance is asked for", async ({
+test("EX09 H5: a company user with a validated contract imports on account by default, and no balance is asked for", async ({
   page,
 }) => {
   const api = await fakeApi(page, { role: "user" });
   await fillImport(page);
-  await expect(main(page).locator('option[value="account"]')).toBeEnabled();
+  await expect(main(page).locator('select:has(option[value="account"])')).toHaveValue("account");
   await verify(page);
   await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeVisible();
+  expect(api.imports()[0]).toMatchObject({ payment_mode: "account" });
   expect(moneyCalls(api)).toEqual([]);
 });
 
