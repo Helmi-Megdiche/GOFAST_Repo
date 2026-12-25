@@ -11,7 +11,7 @@ import type { CreditBalance, MerchantDashboard } from "@/lib/data/merchant-money
 import { useSession } from "@/lib/data/use-session";
 import { DeliveriesChart } from "./home-chart";
 import { LoadError, Loading } from "./load-state";
-import { CodDue, amountTag } from "./parts";
+import { CodDue, ShareBar, amountTag } from "./parts";
 
 /**
  * P01 (MER7): the figures of the company. The figures and the outstanding balance are two reads:
@@ -171,23 +171,21 @@ function ReturnReasons({ reasons }: { reasons: MerchantDashboard["return_reasons
       ) : (
         <ul className="flex flex-col gap-2.5">
           {shares.map((share) => (
-            <li key={share.reason_code} className="flex flex-col gap-1">
-              <span className="flex justify-between gap-3 text-sm">
-                <span>{label(share.reason_code)}</span>
-                <Ltr className="shrink-0 font-semibold whitespace-nowrap">
-                  {t("percent", { percent: share.percent })}
-                </Ltr>
-              </span>
-              <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-fill">
-                <span
-                  className="block h-full rounded-full bg-bar"
-                  style={{ width: `${share.percent}%` }}
-                />
-              </span>
-            </li>
+            <ShareBar
+              key={share.reason_code}
+              label={label(share.reason_code)}
+              value={<Ltr>{t("percent", { percent: share.percent })}</Ltr>}
+              percent={share.percent}
+            />
           ))}
         </ul>
       )}
+      <Link
+        href="/pro/retours"
+        className="inline-flex min-h-11 items-center self-start font-semibold text-ink underline underline-offset-4"
+      >
+        {t("reasonsLink")}
+      </Link>
     </Card>
   );
 }

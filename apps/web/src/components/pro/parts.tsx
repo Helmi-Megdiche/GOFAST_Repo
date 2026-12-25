@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { DateTime, Money } from "@/components/money";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
@@ -37,4 +38,27 @@ export function CodDue({ cod }: { cod: NonNullable<MerchantDashboard["cod"]> }) 
 /** A 401 in an action: sign in again and come back to this page. */
 export function signInAgain(locale: string) {
   leaveForSignInOnce(locale, window.location.pathname);
+}
+
+/** One reason of the returns: its label, a figure at the end of the line and a bar of `percent`. */
+export function ShareBar({
+  label,
+  value,
+  percent,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  percent: number;
+}) {
+  return (
+    <li className="flex flex-col gap-1">
+      <span className="flex justify-between gap-3 text-sm">
+        <span>{label}</span>
+        <span className="shrink-0 font-semibold whitespace-nowrap">{value}</span>
+      </span>
+      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-fill">
+        <span className="block h-full rounded-full bg-bar" style={{ width: `${percent}%` }} />
+      </span>
+    </li>
+  );
 }
