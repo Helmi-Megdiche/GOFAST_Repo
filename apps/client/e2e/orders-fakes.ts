@@ -87,6 +87,7 @@ export async function ordersApi(page: Page, locale: Locale = "fr", orders: Order
       },
     });
     api.answers[`POST ${base}/cancel`] = () => ({ status: 200, body: { fee: "none" } });
+    api.answers[`GET ${base}/cash-receipts`] = () => ({ status: 200, body: { items: [] } });
     api.answers[`GET ${base}/proofs`] = () => ({
       status: 200,
       body: {

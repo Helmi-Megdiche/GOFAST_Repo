@@ -10,6 +10,8 @@ import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
 import { OrderChatController } from "./chat.controller.ts";
 import { OrderChatService } from "./chat.service.ts";
+import { OrderCashReceiptsController } from "./cash-receipts.controller.ts";
+import { OrderCashReceiptsService } from "./cash-receipts.service.ts";
 import { OrderDriverController } from "./driver-view.controller.ts";
 import { OrderDriverService } from "./driver-view.service.ts";
 import { GUEST_SESSIONS, guestSessions } from "./guest-sessions.ts";
@@ -85,6 +87,7 @@ export function ordersOptions(deps: {
       OrdersController,
       OrderRatingsController,
       OrderDriverController,
+      OrderCashReceiptsController,
       OrderChatController,
       ...(proofs ? [OrderProofsController] : []),
     ],
@@ -93,6 +96,7 @@ export function ordersOptions(deps: {
       { provide: OrdersService, useValue: service },
       { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
       { provide: OrderDriverService, useValue: new OrderDriverService(deps.db, deps.now) },
+      { provide: OrderCashReceiptsService, useValue: new OrderCashReceiptsService(deps.db) },
       {
         provide: OrderChatService,
         useValue: new OrderChatService(

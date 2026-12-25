@@ -2,6 +2,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
@@ -66,6 +67,7 @@ async function startApp(webhookSecretKey?: Buffer) {
       db: appDb,
       redis,
       imports: { redis, authSecret: SECRET },
+      webUrl: ORIGIN,
       webhookSecretKey,
     }),
   );
@@ -334,7 +336,7 @@ describe("PRO-07 EX13 the webhooks of a company", () => {
     expect(webhook).toMatchObject({
       mode: "live",
       url: url(),
-      events: ["order.status_changed"],
+      events: ["order.status_changed", "order.weight_price_changed"],
       last_delivery: null,
     });
     expect((await web(m, "GET", "/v1/me/webhooks")).json()).toEqual([webhook]);
@@ -493,7 +495,12 @@ describe("PRO-07 EX13 the events", () => {
     expect(s.sent.map((x) => x.url)).toEqual([h.url, h.url]);
     for (const sent of s.sent) expect(verify(h.secret, sent)).toBe(true);
     expect(new Set(s.sent.map((x) => x.headers["webhook-id"])).size).toBe(2);
-    const data = { order_id: made.id, tracking_number: made.tracking_number, test: false };
+    const data = {
+      order_id: made.id,
+      tracking_number: made.tracking_number,
+      reference: null,
+      test: false,
+    };
     expect(bodies(s)).toEqual([
       {
         type: "order.status_changed",
@@ -550,6 +557,7 @@ describe("PRO-07 EX13 the events", () => {
     expect(bodies(s)[0].data).toEqual({
       order_id: made.id,
       tracking_number: made.tracking_number,
+      reference: null,
       status: "received",
       previous_status: null,
       test: true,
@@ -590,6 +598,98 @@ describe("PRO-07 EX13 the events", () => {
       expect(s.sent).toHaveLength(sent);
     },
   );
+});
+
+// ---- the price after weighing (QA5) -------------------------------------------------------------------------------------------------------
+describe("PRO-07 R208 the price after weighing (QA5)", () => {
+  /** The parcel is taken and weighed heavier than declared, by an agent. */
+  async function weigh(orderId: string, extra: number) {
+    await q(
+      "update core.parcels set status = 'taken', weight_measured_g = 5000 where order_id = $1 and status = 'to_collect'",
+      [orderId],
+    );
+    await q("update core.orders set status = 'picked_up' where id = $1", [orderId]);
+    const parcel = (await q("select id from core.parcels where order_id = $1", [orderId])).rows[0]
+      .id as string;
+    const agent = await account(testDb, "agent");
+    await appDb.withActor({ userId: agent, accountId: agent, role: "agent" }, (tx) =>
+      tx.execute(sql`select core.price_parcel_weight(${parcel}::uuid, ${extra}::bigint, now())`),
+    );
+  }
+
+  it("PRO-07 R208: asked and answered on the website, live webhooks only, the reference in both events, no status and no price", async () => {
+    const m = await merchant();
+    const h = await hook(m);
+    await hook(m, "test", url("test"));
+    const other = await merchant();
+    await hook(other, "live", url("other"));
+    const made = await sendOrder(await newKey(m, "live"), {
+      ...order(),
+      reference: "CMD 7",
+    } as any);
+    const s = new FakeSender();
+    expect(await pass(s)).toBe(1);
+    expect(bodies(s)[0].data).toMatchObject({ reference: "CMD 7", status: "received" });
+
+    s.sent = [];
+    await weigh(made.id, 3000);
+    expect(await pass(s)).toBe(1);
+    const total = (await web(m, "GET", `/v1/orders/${made.id}`)).json().weight_price.total_millimes;
+    const res = await app.inject({
+      method: "POST",
+      url: `/v1/orders/${made.id}/weight-price`,
+      payload: { decision: "accept", total_millimes: total },
+      headers: { cookie: `session=${m.cookie}`, origin: ORIGIN },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await pass(s)).toBe(1);
+    const event = {
+      type: "order.weight_price_changed",
+      timestamp: expect.stringMatching(/Z$/),
+      data: {
+        order_id: made.id,
+        tracking_number: made.tracking_number,
+        reference: "CMD 7",
+        test: false,
+      },
+    };
+    expect(bodies(s)).toEqual([event, event]);
+    expect(s.sent.map((x) => x.url)).toEqual([h.url, h.url]);
+    for (const sent of s.sent) expect(verify(h.secret, sent)).toBe(true);
+    expect((await web(m, "GET", "/v1/me/webhooks")).json().map((w: any) => w.events)).toEqual([
+      ["order.status_changed", "order.weight_price_changed"],
+      ["order.status_changed", "order.weight_price_changed"],
+    ]);
+  });
+
+  it("PRO-07 R208: asked again and withdrawn send it too; a retry has the same bytes", async () => {
+    const m = await merchant();
+    await hook(m);
+    const made = await sendOrder(await newKey(m, "live"), {
+      ...order(),
+      reference: "CMD 8",
+    } as any);
+    await pass(new FakeSender());
+    const events = async () =>
+      (await rows("type = 'order.weight_price_changed' and order_id = $1", [made.id])).length;
+    await weigh(made.id, 3000);
+    expect(await events()).toBe(1);
+    // weighed again: the first question goes and another is asked
+    await weigh(made.id, 4000);
+    expect(await events()).toBe(3);
+    // the parcel goes back: the question is withdrawn
+    await q("update core.parcels set status = 'returning' where order_id = $1", [made.id]);
+    expect(await events()).toBe(4);
+    const s = new FakeSender(() => KO);
+    await pass(s);
+    clock += 60_000;
+    s.answer = () => OK;
+    await pass(s);
+    const [a, b] = s.sent as [Sent, Sent];
+    expect(b.headers["webhook-id"]).toBe(a.headers["webhook-id"]);
+    expect(b.body).toBe(a.body);
+    expect(JSON.parse(a.body).data.reference).toBe("CMD 8");
+  });
 });
 
 // ---- at least once, in order --------------------------------------------------------------------------------------------------------------

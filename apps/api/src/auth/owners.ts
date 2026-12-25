@@ -52,6 +52,7 @@ const ORDERS = new Set([
   "getOrderRating", // ESP-07: the sender only, checked by the definers of 0145
   "rateOrder",
   "getOrderDriver", // SUI-06: the sender only, checked by the definer of 0151
+  "getOrderCashReceipts", // LIV-08: the sender only, checked by the definer of 0166
   "getOrderChat", // ESP-07: the sender only, checked by the definers of 0157
   "readOrderChat",
   "sendOrderChatMessage",
@@ -545,6 +546,7 @@ const PARTNER = new Set([
   "revokeApiKey",
   "listTestOrders",
   "createPartnerOrder",
+  "answerPartnerWeightPrice",
   "listPartnerOrders",
   "getPartnerOrder",
   "listWebhooks",

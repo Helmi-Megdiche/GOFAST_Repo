@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
 import { useMemoryStorage } from "../storage";
 import { readTable, writeRow } from "./mock-db";
-import { ACCOUNT_ORDERS, PARCELS, RECIPIENT_LINKS, type AccountOrder } from "./order-model";
+import {
+  ACCOUNT_ORDERS,
+  PARCELS,
+  RECIPIENT_LINKS,
+  STATUS_EVENTS,
+  type AccountOrder,
+  type Parcel,
+} from "./order-model";
 import {
   FIXTURE_CHOSEN_TOKEN,
   FIXTURE_ENDED_TOKEN,
@@ -72,6 +79,7 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
       [
         "address",
         "amountDueMillimes",
+        "cashReceipts",
         "etaUtc",
         "history",
         "chosenSlot",
@@ -111,6 +119,7 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
     ).filter((p) => p.orderCode === order.code);
     writeRow(ACCOUNT_ORDERS, order.code, {
       ...order,
+      paymentMode: "cashDelivery",
       freightPayer: "recipient",
       totalMillimes: 8000,
     });
@@ -129,10 +138,47 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
     writeRow(ACCOUNT_ORDERS, order.code, {
       ...order,
       status: "delivered",
+      paymentMode: "cashDelivery",
       freightPayer: "recipient",
       totalMillimes: 8000,
     });
     expect((await open()).amountDueMillimes).toBe(0);
+  });
+});
+
+describe("LIV-08 R607 the freight already received is not asked again", () => {
+  beforeEach(() => useMemoryStorage());
+
+  it("after a partial delivery only the COD of the parcel left is due", async () => {
+    await lookupRecipientLink(FIXTURE_RECIPIENT_TOKEN); // seeds
+    const order = readTable<AccountOrder>(ACCOUNT_ORDERS)["FG-7K4M-2QXP"]!;
+    const first = Object.values(readTable<Parcel>(PARCELS)).find(
+      (p) => p.orderCode === order.code,
+    )!;
+    writeRow(ACCOUNT_ORDERS, order.code, {
+      ...order,
+      paymentMode: "cashDelivery",
+      freightPayer: "recipient",
+      totalMillimes: 8000,
+    });
+    writeRow(PARCELS, first.id, { ...first, status: "handed_over", codMillimes: 5000 });
+    writeRow(PARCELS, `${first.id}-2`, {
+      ...first,
+      id: `${first.id}-2`,
+      index: first.index + 1,
+      status: "delivery_failed",
+      codMillimes: 3000,
+    });
+    writeRow(STATUS_EVENTS, "handed", {
+      id: "handed",
+      subjectType: "parcel",
+      subjectId: first.id,
+      toStatus: "handed_over",
+      occurredAt: "2026-11-04T10:00:00Z",
+    });
+    const link = await open(FIXTURE_RECIPIENT_TOKEN);
+    expect(link.cashReceipts.map((r) => r.freightMillimes)).toEqual([8000]);
+    expect(link.amountDueMillimes).toBe(3000);
   });
 });
 

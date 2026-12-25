@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Badge, Card, Container, Timeline, TimelineItem } from "@fastgo/ui";
+import { Alert, Badge, Card, cn, Container, Timeline, TimelineItem } from "@fastgo/ui";
+import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
+import { CashReceiptCard } from "@/components/cash-receipt";
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { RecipientRatingCard } from "@/components/rating/recipient-rating-card";
 import { RecipientFailure } from "./recipient-failure";
 import { RecipientLanguage } from "./recipient-language";
 import { RecipientShare } from "./recipient-share";
+import { useReceiptWatch } from "./use-receipt-watch";
 import { isTunisToday } from "./tunis-day";
 import { DriverBlock } from "@/components/map/driver-block";
 import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
@@ -94,6 +97,15 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       return true;
     },
   });
+  useReceiptWatch(link, {
+    read: () => ordersPort().lookupRecipientLink(token),
+    publish: setLink,
+    onDead,
+  });
+  const receipts = link.cashReceipts;
+  const ended = FINAL_ORDER_STATES.includes(link.status);
+  // With a receipt and nothing left to pay, "nothing to pay" would repeat it.
+  const showToPay = link.amountDueMillimes > 0 || receipts.length === 0;
   const driverName = driver?.state === "onTheWay" ? driver.firstName : null;
   const codes = link.parcels.filter((x) => x.deliveryCode !== null);
   const client =
@@ -134,36 +146,52 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
 
       <DriverBlock driver={driver} card />
 
+      {/* Always there, so a receipt that shows by itself is announced; out of the flow while empty. */}
+      <div aria-live="polite" className="empty:absolute">
+        <CashReceiptCard
+          audience="recipient"
+          receipts={receipts}
+          code={link.trackingNumber}
+          note={
+            ended ? t("keepCopy", { hours: RECIPIENT_LINK_AFTER_DELIVERY_MS / 3_600_000 }) : null
+          }
+        />
+      </div>
+
       <RecipientRatingCard token={token} link={link} onLink={setLink} />
 
       {link.lastFailure ? <RecipientFailure token={token} link={link} onLink={setLink} /> : null}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="flex flex-col gap-1">
-          <p className="text-sm text-muted">{t("toPay")}</p>
-          <p className="text-h4 font-bold" dir="ltr">
-            {link.amountDueMillimes > 0 ? <Money millimes={link.amountDueMillimes} /> : null}
-          </p>
-          {link.amountDueMillimes === 0 ? (
-            <p className="font-semibold">{t("nothingToPay")}</p>
-          ) : null}
-        </Card>
-        {codes.length > 0 ? (
-          <Card className="flex flex-col gap-1">
-            <p className="text-sm text-muted">{t("code")}</p>
-            {codes.map((c) => (
-              <p key={c.position} className="text-code text-h4 font-bold">
-                {codes.length > 1
-                  ? t.rich("codeParcel", { n: () => <span dir="ltr">{c.position}</span> })
-                  : null}{" "}
-                <span dir="ltr" data-testid="delivery-code">
-                  {c.deliveryCode}
-                </span>
+      {showToPay || codes.length > 0 ? (
+        <div className={cn("grid gap-3", showToPay ? "grid-cols-2" : "grid-cols-1")}>
+          {showToPay ? (
+            <Card className="flex flex-col gap-1">
+              <p className="text-sm text-muted">{t("toPay")}</p>
+              <p className="text-h4 font-bold" dir="ltr">
+                {link.amountDueMillimes > 0 ? <Money millimes={link.amountDueMillimes} /> : null}
               </p>
-            ))}
-          </Card>
-        ) : null}
-      </div>
+              {link.amountDueMillimes === 0 ? (
+                <p className="font-semibold">{t("nothingToPay")}</p>
+              ) : null}
+            </Card>
+          ) : null}
+          {codes.length > 0 ? (
+            <Card className="flex flex-col gap-1">
+              <p className="text-sm text-muted">{t("code")}</p>
+              {codes.map((c) => (
+                <p key={c.position} className="text-code text-h4 font-bold">
+                  {codes.length > 1
+                    ? t.rich("codeParcel", { n: () => <span dir="ltr">{c.position}</span> })
+                    : null}{" "}
+                  <span dir="ltr" data-testid="delivery-code">
+                    {c.deliveryCode}
+                  </span>
+                </p>
+              ))}
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
       {codes.length > 0 ? <p className="text-sm text-muted">{t("codeNote")}</p> : null}
 
       <Card className="flex flex-col gap-1">
@@ -174,9 +202,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
         </p>
       </Card>
 
-      {FINAL_ORDER_STATES.includes(link.status) ? null : (
-        <RecipientShare token={token} link={link} onLink={setLink} />
-      )}
+      {ended ? null : <RecipientShare token={token} link={link} onLink={setLink} />}
 
       {link.instructions ? (
         <Card className="flex flex-col gap-1">

@@ -235,6 +235,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial
     } else if (key === `GET /v1/orders/${ORDER_ID}/chat`) {
       // ESP-07: asked by C03 for every order.
       reply = { status: 200, body: CLOSED_CHAT };
+    } else if (key === `GET /v1/orders/${ORDER_ID}/cash-receipts`) {
+      // LIV-08: asked by C03 for every order.
+      reply = { status: 200, body: { items: [] } };
     } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
       if (state.cancelStatus === 401) state.me = null;
       if (state.afterCancel) state.order = state.afterCancel;

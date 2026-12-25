@@ -13,8 +13,11 @@ type Row = {
   id: string;
   webhook_id: string;
   order_id: string;
+  type: "order.status_changed" | "order.weight_price_changed";
   tracking_number: string;
-  status: string;
+  reference: string | null;
+  /** Null for `order.weight_price_changed`. */
+  status: string | null;
   previous_status: string | null;
   occurred_at: string;
   attempts: number;
@@ -28,18 +31,29 @@ type Row = {
 const logger = new Logger("worker");
 
 /** The same bytes at every try: everything comes from the stored row. */
-const bodyOf = (row: Row): string =>
-  JSON.stringify({
-    type: "order.status_changed",
-    timestamp: new Date(row.occurred_at).toISOString(),
-    data: {
-      order_id: row.order_id,
-      tracking_number: row.tracking_number,
-      status: row.status as components["schemas"]["OrderStatus"],
-      previous_status: row.previous_status as components["schemas"]["OrderStatus"] | null,
-      test: row.mode === "test",
-    },
-  } satisfies components["schemas"]["WebhookEvent"]);
+const bodyOf = (row: Row): string => {
+  const timestamp = new Date(row.occurred_at).toISOString();
+  const order = {
+    order_id: row.order_id,
+    tracking_number: row.tracking_number,
+    reference: row.reference,
+  };
+  const test = row.mode === "test";
+  return JSON.stringify(
+    (row.type === "order.weight_price_changed"
+      ? { type: row.type, timestamp, data: { ...order, test } }
+      : {
+          type: row.type,
+          timestamp,
+          data: {
+            ...order,
+            status: row.status as components["schemas"]["OrderStatus"],
+            previous_status: row.previous_status as components["schemas"]["OrderStatus"] | null,
+            test,
+          },
+        }) satisfies components["schemas"]["WebhookEvent"],
+  );
+};
 
 export type WebhookRunner = {
   /** Claims what is due and starts sending it. Ends when the claim does, not the sends: a slow shop delays nobody's next claim. */
@@ -111,7 +125,7 @@ export function webhookRunner(
                  + make_interval(secs => coalesce((${sql.param(delays)}::integer[])[d.attempts + 1], ${delays[0]!}))
           from due, core.webhooks w
          where d.id = due.id and w.id = d.webhook_id
-        returning d.id, d.webhook_id, d.order_id, d.tracking_number, d.status, d.previous_status, d.occurred_at::text as occurred_at,
+        returning d.id, d.webhook_id, d.order_id, d.type, d.tracking_number, d.reference, d.status, d.previous_status, d.occurred_at::text as occurred_at,
                   d.attempts, w.url, w.mode, w.secret_sealed, w.last_ok is false as failing`);
       return r.rows as Row[];
     });

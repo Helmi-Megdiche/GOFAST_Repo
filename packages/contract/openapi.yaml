@@ -176,6 +176,8 @@ paths:
     $ref: paths/order-chat-read.yaml
   /v1/orders/{id}/proofs:
     $ref: paths/order-proofs.yaml
+  /v1/orders/{id}/cash-receipts:
+    $ref: paths/order-cash-receipts.yaml
   /v1/proofs/{id}/image:
     $ref: paths/proof-image.yaml
   /v1/customers:
@@ -542,6 +544,8 @@ paths:
     $ref: paths/partner-orders.yaml
   /v1/partner/orders/{id}:
     $ref: paths/partner-order.yaml
+  /v1/partner/orders/{id}/weight-price:
+    $ref: paths/partner-order-weight-price.yaml
   /v1/partner/webhooks:
     $ref: paths/partner-webhooks.yaml
   /v1/partner/webhooks/{id}:

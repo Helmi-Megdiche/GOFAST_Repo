@@ -24,7 +24,7 @@ const webhook = (over: Row = {}): Row => ({
   id: uuid(901),
   mode: "live",
   url: SHOP,
-  events: ["order.status_changed"],
+  events: ["order.status_changed", "order.weight_price_changed"],
   created_at: "2026-10-12T09:00:00Z",
   last_delivery: { at: "2026-11-03T16:20:00Z", ok: true, status: 200 },
   ...over,
@@ -186,6 +186,8 @@ test("PRO-07 EX13: the list says where, which mode, what and how the last send w
   await expect(row(page, SHOP)).toContainText("Réelle");
   await expect(row(page, SHOP)).toContainText("Changement de statut d'une commande");
   await expect(row(page, SHOP)).toContainText("order.status_changed");
+  await expect(row(page, SHOP)).toContainText("Changement de prix après la pesée");
+  await expect(row(page, SHOP)).toContainText("order.weight_price_changed");
   await expect(row(page, SHOP)).toContainText("Reçu (200)");
   await expect(row(page, STOCK)).toContainText("Échec (500)");
   await expect(row(page, TRIAL)).toContainText("Test");

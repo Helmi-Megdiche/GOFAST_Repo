@@ -48,6 +48,10 @@ const TEST_ORDER = {
   recipient_name: "Amel Ben Salah",
   created_at: "2026-11-03T14:05:00Z",
   eta_at: null,
+  // A test order: no public tracking page, never weighed.
+  reference: null,
+  tracking_url: null,
+  weight_price: null,
   parcels: [
     { index: 1, barcode: "TEST-9QK2M4XA-1", weight_g: 1500, status: "to_collect", cod_millimes: 0 },
   ],

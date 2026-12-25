@@ -1,0 +1,36 @@
+post:
+  operationId: answerPartnerWeightPrice
+  summary: Accept or refuse the price of a heavier parcel with an API key
+  description: >-
+    QA5 addition (R208, PRO-07, EX13). `answerWeightPrice` for the merchant's software: the same body, answer, rules and refusals, on an order of the
+    key's company. Replay by state: the answer already given to the same total answers 200 again, with nothing written. 422 RULE_REFUSED `quoteChanged`
+    on `total_millimes` (read the order again); 409 STATE_CONFLICT on `decision`, reason `notWaiting` or `deliveryRunning`.
+    Another company's order is a 404 like an unknown id, and so is a real order with a `test` key or a test order with a `live` key. A test order is
+    never weighed: 409 `notWaiting`. Same key and limits as `createPartnerOrder`.
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order.yaml#/WeightPriceAnswer" }
+  responses:
+    "200":
+      description: The answer is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/WeightPrice" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

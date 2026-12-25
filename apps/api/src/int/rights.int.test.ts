@@ -183,6 +183,7 @@ const EXPECTED: Record<string, Expect> = {
         "sender_name",
         "sender_phone",
         "service",
+        "shop_reference", // QA5 (0167): the shop's own order number, set once
         "surcharges", // ADM4 (0092): the surcharges by name
         "terms_accepted_at",
         "total_millimes",
@@ -1430,6 +1431,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "sender_name", // BOR5 (0094): the list of failed pickups
         "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
+        "shop_reference", // QA5 (0167): the webhooks
         "status",
         "surcharges", // XB5 (0140): the surcharges a past order keeps in a price simulation
         "total_millimes",
@@ -2244,10 +2246,20 @@ const CASH_WRITER: Record<string, Rights> = {
   },
   "core.orders": {
     c: {
-      SELECT: ["id", "owner_company_id", "payment_mode", "total_millimes", "tracking_number"],
+      SELECT: [
+        "ended_at", // LIV-08 (0166): the live rule of a recipient link
+        "id",
+        "owner_account_id", // LIV-08 (0166): the owner of the order reads its receipts
+        "owner_company_id",
+        "payment_mode",
+        "total_millimes",
+        "tracking_number",
+      ],
       UPDATE: ["updated_at"],
     },
   },
+  // LIV-08 (0166): the receipts of a live link, by its hash
+  "core.recipient_links": { c: { SELECT: ["expires_at", "order_id", "token_hash"] } },
   "core.missions": {
     c: {
       // RA14 (0118): `expires_at`, an offer past its end no longer counts in the committed cash (R304)

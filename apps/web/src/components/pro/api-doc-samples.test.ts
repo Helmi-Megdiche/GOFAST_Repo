@@ -100,7 +100,7 @@ describe("webhook Node.js sample", () => {
     expect(server.post(signed(BODY), BODY)).toBe(200);
     expect(server.post(signed(BODY), BODY)).toBe(200);
     expect(server.steps).toEqual(["save msg-1", "answer 200", "answer 200"]);
-    expect(server.logged).toEqual(["TEST-1 received"]);
+    expect(server.logged).toEqual(["order.status_changed TEST-1"]);
   });
 
   it("PRO-07 EX13: a message that could not be saved is not answered, and comes again", () => {
@@ -110,7 +110,7 @@ describe("webhook Node.js sample", () => {
     expect(server.steps).toEqual([]);
     server.breakDatabase(false);
     expect(server.post(signed(BODY), BODY)).toBe(200);
-    expect(server.logged).toEqual(["TEST-1 received"]);
+    expect(server.logged).toEqual(["order.status_changed TEST-1"]);
   });
 
   it("PRO-07 EX13: one good signature among several is enough", () => {

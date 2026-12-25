@@ -2612,7 +2612,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the cash received on a mission
-         * @description LIV-08, R703, AL12 (T27). Not in the cahier's table (addition). The driver says how much cash they received on a mission that collects cash, once the mission is `finished` with no end reason (the proof of the last parcel, the pickup of a `cashPickup` order, a delivery failed after some parcels were handed over). The finish has already recorded the mission's cash lines on the driver's `open` session as collected as expected (0052); this entry confirms them or corrects them, so it may arrive later from the phone's offline queue (LIV-10). `collected_millimes` null means "I received this amount" (AL12, the main button): nothing changes and the answer says what was recorded; it is still the one entry of the mission. A number (1 millime or more, 0 answers 400) is the whole amount received for the mission: the server spreads it over the mission's lines in this order, the freight first, then the COD of each parcel by parcel id, each line up to its expected amount, and adds what is left to the last line. The correction changes the collected amount and the reason of those lines only, while the session is `open` (the cash lines are otherwise append-only; only the cash definer may make this one change, 0054); the expected amounts never change (R705). Each line that then differs from its expected amount carries the reason (the code, or `other: <note>`) and raises a `cashCollectionGap` alert for the accountant (R703); the R701 and R304 alerts follow the new total held, when it crosses a level upward. A number equal to the expected total is the same as null. A `reason` or `reason_note` sent with null or with the expected total is ignored, and so is a `reason_note` with a reason other than `other`. A mission finished by someone other than its driver recorded no cash (0052): its entry answers 422 `noCash`, and the cash shows as a gap at the count. This route records the driver's amount only: the receipt to the client (LIV-08) is not part of it.
+         * @description LIV-08, R703, AL12 (T27). Not in the cahier's table (addition). The driver says how much cash they received on a mission that collects cash, once the mission is `finished` with no end reason (the proof of the last parcel, the pickup of a `cashPickup` order, a delivery failed after some parcels were handed over). The finish has already recorded the mission's cash lines on the driver's `open` session as collected as expected (0052); this entry confirms them or corrects them, so it may arrive later from the phone's offline queue (LIV-10). `collected_millimes` null means "I received this amount" (AL12, the main button): nothing changes and the answer says what was recorded; it is still the one entry of the mission. A number (1 millime or more, 0 answers 400) is the whole amount received for the mission: the server spreads it over the mission's lines in this order, the freight first, then the COD of each parcel by parcel id, each line up to its expected amount, and adds what is left to the last line. The correction changes the collected amount and the reason of those lines only, while the session is `open` (the cash lines are otherwise append-only; only the cash definer may make this one change, 0054); the expected amounts never change (R705). Each line that then differs from its expected amount carries the reason (the code, or `other: <note>`) and raises a `cashCollectionGap` alert for the accountant (R703); the R701 and R304 alerts follow the new total held, when it crosses a level upward. A number equal to the expected total is the same as null. A `reason` or `reason_note` sent with null or with the expected total is ignored, and so is a `reason_note` with a reason other than `other`. A mission finished by someone other than its driver recorded no cash (0052): its entry answers 422 `noCash`, and the cash shows as a gap at the count. From this entry on, the payer can read their receipt (LIV-08): `getOrderCashReceipts` for the sender, `cash_receipts` of `getRecipientLink` for the recipient.
          *     The order of the answers, the first that applies, with nothing written on a refusal: the Idempotency-Key replay (same key and content: the first answer; other content: 409 KEY_REUSED); 400 VALIDATION_FAILED on the body's shape; 404 (another driver's mission or an unknown one, the same answer); 409 STATE_CONFLICT `notFinished` (the mission is not `finished`, or it finished with an end reason); 422 RULE_REFUSED `noCash` (the mission recorded no cash); 409 STATE_CONFLICT `alreadyEntered` (an entry, null or a number, was made with another key); 409 STATE_CONFLICT `notOpen` (the session holding the mission's lines is no longer `open`: the handover was declared, so a gap shows at the count); 422 RULE_REFUSED `reasonRequired` on `reason` (the amount differs from the expected total and no reason is given); 400 VALIDATION_FAILED `required` on `reason_note` (the reason is `other` and the note is blank after trimming).
          */
         post: operations["enterMissionCash"];
@@ -2848,6 +2848,26 @@ export interface paths {
          * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`, sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state). PROVISIONAL (DR06): 403 ACCESS_DENIED when `logistics` cancels a `received` order, which still waits for an agent.
          */
         post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/cash-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the receipts of the cash paid to the driver for an order (sender)
+         * @description LIV-08 "reçu au client" (mockups C03 "Règlement" and AC14 "Espèces, reçu"). Addition to the cahier (its route table names no such route). One receipt per mission of the order whose cash the driver has entered (`enterMissionCash`): the pickup when the sender pays the freight in cash, a delivery when the recipient pays the COD or the freight. A mission that collected no cash, or whose cash is not entered yet, has none. Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. The staff read the cash on the driver's session (`getCashSession`), not here. The recipient reads only their own payments, on their link (`RecipientLink.cash_receipts`); the public tracking by number never gives any of this (R405). The answer carries `Cache-Control: no-store`.
+         */
+        get: operations["getOrderCashReceipts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3338,7 +3358,7 @@ export interface paths {
         put?: never;
         /**
          * Create an order with an API key
-         * @description XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules): the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due. Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409 KEY_REUSED. The live and the test orders have their own keys. 422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`; `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`). 401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
+         * @description XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules): the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due. Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409 KEY_REUSED. The live and the test orders have their own keys. 422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`; `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`). `reference` (QA5 addition) is the shop's own order number: stored, given back and never checked as unique; with a NUL or half a surrogate pair, 400. 401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
          */
         post: operations["createPartnerOrder"];
         delete?: never;
@@ -3361,6 +3381,26 @@ export interface paths {
         get: operations["getPartnerOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/orders/{id}/weight-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or refuse the price of a heavier parcel with an API key
+         * @description QA5 addition (R208, PRO-07, EX13). `answerWeightPrice` for the merchant's software: the same body, answer, rules and refusals, on an order of the key's company. Replay by state: the answer already given to the same total answers 200 again, with nothing written. 422 RULE_REFUSED `quoteChanged` on `total_millimes` (read the order again); 409 STATE_CONFLICT on `decision`, reason `notWaiting` or `deliveryRunning`. Another company's order is a 404 like an unknown id, and so is a real order with a `test` key or a test order with a `live` key. A test order is never weighed: 409 `notWaiting`. Same key and limits as `createPartnerOrder`.
+         */
+        post: operations["answerPartnerWeightPrice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8683,6 +8723,10 @@ export interface components {
             /** @description The amount charged, as stored when the order was canceled. Set exactly when `fee` is `applies`, otherwise null. */
             fee_millimes: components["schemas"]["Money"] | null;
         };
+        /** @description LIV-08, `getOrderCashReceipts`. One item per mission whose cash the driver entered, oldest first. */
+        OrderCashReceipts: {
+            items: components["schemas"]["PaidCashReceipt"][];
+        };
         /** @description The chat as the customer reads it. Never the driver's full name, phone or id. */
         OrderChat: {
             /** @description While `open`, as `DeliveryDriver.first_name`; null otherwise. */
@@ -9151,6 +9195,22 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /** @description LIV-08 "reçu au client". Cash a driver received on one mission, as the driver entered it. It never names the driver, the expected amount or the reason of a difference: those stay with the staff (R703). */
+        PaidCashReceipt: {
+            /** @description The amount the driver entered. Always `freight_millimes` plus `cod_millimes`. */
+            amount_millimes: components["schemas"]["Money"];
+            /** @description The part collected for the sender's goods (COD). */
+            cod_millimes: components["schemas"]["Money"];
+            /** @description The part for the delivery itself. */
+            freight_millimes: components["schemas"]["Money"];
+            /** @description When the cash was received, the end of the driver's mission, which can be before the server heard of it (LIV-10). */
+            paid_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description Who gave the cash, `sender` at the pickup or `recipient` at the delivery.
+             * @enum {string}
+             */
+            paid_by: "sender" | "recipient";
+        };
         /**
          * @description The state of one paper on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. For the insurance and the inspection, `expired` and `missing` block assignment (R302); the licence never does.
          * @enum {string}
@@ -9342,6 +9402,8 @@ export interface components {
             parcels: components["schemas"]["PartnerParcel"][];
             payment_mode: components["schemas"]["PaymentMode"];
             recipient_name: string | null;
+            /** @description QA5 addition (PRO-07). The shop's own order number, as sent. Null when none was sent, and for an order made on the website. */
+            reference: components["schemas"]["ShopReference"] | null;
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["OrderStatus"];
             /** @description R207. Name, amount and ceiling of each surcharge inside `total_millimes`. A test key gives them before a real order. */
@@ -9351,6 +9413,10 @@ export interface components {
             total_millimes: components["schemas"]["Money"];
             /** @description The tracking number of a real order (`TrackingNumber`), or `TEST-` and 8 characters for a test order, which the public tracking does not know. */
             tracking_number: string;
+            /** @description QA5 addition (PRO-07). The public tracking page of the tracking number, never the recipient's personal link. Null for a test order, which the public tracking does not know, and when the server has no public address. */
+            tracking_url: string | null;
+            /** @description QA5 addition (R208). As `Order.weight_price`: the price after weighing that waits or was accepted, answered with `answerPartnerWeightPrice`. Null for a test order, which is never weighed. */
+            weight_price: components["schemas"]["WeightPrice"] | null;
         };
         /** @description XA3 (PRO-07). One order sent by the merchant's own software. The sender is the company, with the verified phone of the person who created the key. There is no quote to ask for first: the server prices the order as `createQuote` does. */
         PartnerOrderCreate: {
@@ -9393,6 +9459,8 @@ export interface components {
                 name: string;
                 phone: components["schemas"]["PhoneE164"];
             };
+            /** @description Optional (QA5 addition, PRO-07). The shop's own order number, stored and given back as sent. Not unique: an order canceled at GOFAST is sent again with the same reference. It must hold no personal data (no name, phone or address): the webhooks carry it. */
+            reference?: components["schemas"]["ShopReference"];
             /**
              * @description `scheduled` is not offered here, as in the import (provisional).
              * @enum {string}
@@ -10092,8 +10160,10 @@ export interface components {
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
-            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order has not ended. 0 when nothing is due. */
+            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient`, the order has not ended and no earlier mission collected it. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
+            /** @description LIV-08 "reçu au client" (mockup D5, "Montant payé"). The cash this recipient gave the driver, oldest first: `paid_by` is always `recipient`. Empty until the driver has entered the amount (`enterMissionCash`). What the sender paid at the pickup is never here. Like the rest of the link, it stops 24 h after the order ended (R406). Optional in this version of the contract. */
+            cash_receipts?: components["schemas"]["PaidCashReceipt"][];
             /** @description SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch moves those parcels on (a new try or a return). Null when none. The same value as `ParcelQueueItem.recipient_slot`. Optional in this version of the contract; the API sends it from SUI-03 on. */
             chosen_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
@@ -10862,6 +10932,7 @@ export interface components {
         SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "texts";
         /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
         SettingValue: number | null;
+        ShopReference: string;
         SignInRequest: {
             /** @description A phone number or an e-mail address. */
             identifier: string;
@@ -11828,32 +11899,50 @@ export interface components {
             /** @description The HTTP status of the answer. Null when there was none (no connection, too slow, an address that is not allowed). */
             status: number | null;
         };
-        /** @description XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body, refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success; no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped. */
-        WebhookEvent: {
+        /** @description XA4 (PRO-07). The JSON body the server POSTs to a webhook. It is signed as the Standard Webhooks specification says: `webhook-id` (the same at every try of one event), `webhook-timestamp` (seconds, the moment of this try) and `webhook-signature` (`v1,` then the base64 of the HMAC-SHA256 of `id.timestamp.body`, keyed with the bytes the secret holds after `whsec_`). The receiver checks the signature on the raw body, refuses a timestamp more than 5 minutes away, and ignores a `webhook-id` it has already handled. Any 2xx answer within 7 seconds is a success; no redirect is followed. Otherwise the event is sent again after at least 1 min, 5 min, 30 min, 2 h, 5 h, 10 h and 24 h, 8 tries in all, then dropped (PROVISIONAL, cahier silent). After a failure the events of a webhook are sent one at a time until one is received. The events of one order arrive in order: the next one waits until the one before it is received or dropped. Two `order.weight_price_changed` events can follow each other for one change (QA5 addition): read the order, which is the truth. */
+        WebhookEvent: components["schemas"]["WebhookStatusEvent"] | components["schemas"]["WebhookWeightPriceEvent"];
+        /**
+         * @description XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). `order.weight_price_changed` (QA5 addition, R208; live webhooks only): the price after weighing was asked, asked again, answered (here or on the website), withdrawn or lowered. PROVISIONAL: named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
+         * @enum {string}
+         */
+        WebhookEventType: "order.status_changed" | "order.weight_price_changed";
+        WebhookInput: {
+            mode: components["schemas"]["ApiKeyMode"];
+            url: components["schemas"]["WebhookUrl"];
+        };
+        WebhookStatusEvent: {
             /** @description No name, phone or address. `getPartnerOrder` gives the order. */
             data: {
                 order_id: components["schemas"]["ResourceId"];
                 /** @description Null for a new order. */
                 previous_status: components["schemas"]["OrderStatus"] | null;
+                /** @description QA5 addition. The shop's own order number, as `PartnerOrder.reference`. */
+                reference: components["schemas"]["ShopReference"] | null;
                 status: components["schemas"]["OrderStatus"];
                 test: boolean;
                 tracking_number: string;
             };
             /** @description When the status changed. */
             timestamp: components["schemas"]["UtcTimestamp"];
-            type: components["schemas"]["WebhookEventType"];
-        };
-        /**
-         * @description XA4 (PRO-07). `order.status_changed`: an order of the company took a new status, its creation included (`received`). PROVISIONAL: the only event, named in English like the rest of the API (mockup P08 writes `commande.statut_change`).
-         * @enum {string}
-         */
-        WebhookEventType: "order.status_changed";
-        WebhookInput: {
-            mode: components["schemas"]["ApiKeyMode"];
-            url: components["schemas"]["WebhookUrl"];
+            /** @constant */
+            type: "order.status_changed";
         };
         /** @description Where the events are sent, for example `https://boutique.example/gofast`. */
         WebhookUrl: string;
+        /** @description QA5 addition (R208). Live webhooks only. */
+        WebhookWeightPriceEvent: {
+            /** @description No status and no price. `getPartnerOrder` gives the order, with its `weight_price`. */
+            data: {
+                order_id: components["schemas"]["ResourceId"];
+                reference: components["schemas"]["ShopReference"] | null;
+                test: boolean;
+                tracking_number: string;
+            };
+            /** @description When the price changed. */
+            timestamp: components["schemas"]["UtcTimestamp"];
+            /** @constant */
+            type: "order.weight_price_changed";
+        };
         /** @description 1 for Monday to 7 for Sunday. */
         Weekday: number;
         /** @description The days of the week, 1 for Monday to 7 for Sunday, each once. Answered in order. */
@@ -12316,6 +12405,8 @@ export interface components {
         /** @description The round. */
         RoundId: string;
         SettingChangeId: string;
+        /** @description QA5 addition (PRO-07). Only the orders with exactly this `reference`: how a shop finds an order whose answer was lost. */
+        ShopReference: string;
         /** @description The id of an HR file. */
         StaffFileId: string;
         /** @description The id of a leave. */
@@ -17387,6 +17478,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getOrderCashReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipts, `items` empty while the driver has entered no cash. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCashReceipts"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getOrderChat: {
         parameters: {
             query?: never;
@@ -18155,6 +18275,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description QA5 addition (PRO-07). Only the orders with exactly this `reference`: how a shop finds an order whose answer was lost. */
+                reference?: components["parameters"]["ShopReference"];
             };
             header?: never;
             path?: never;
@@ -18236,6 +18358,40 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    answerPartnerWeightPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightPriceAnswer"];
+            };
+        };
+        responses: {
+            /** @description The answer is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPrice"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

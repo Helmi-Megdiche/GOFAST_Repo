@@ -225,6 +225,21 @@ describe("T27 LIV-08 AL12 cash entry", () => {
     expect(state).toEqual({ notice: "pickedUpKept" });
   });
 
+  it.each([
+    ["delivery", t.cashEntry.recipientSees, t.cashEntry.senderSees],
+    ["pickup", t.cashEntry.senderSees, t.cashEntry.recipientSees],
+  ])("LIV-08 a %s says who will see the amount as a receipt", async (kind, shown, hidden) => {
+    delivery.finished.mockReturnValue({
+      trackingCode: "FG-X",
+      at: "2026-12-16T09:00:00.000Z",
+      cashMillimes: 48_500,
+      kind,
+    });
+    await render("/fr/missions/m1/especes", "/:locale/missions/:id/especes", <CashEntryScreen />);
+    expect(host.textContent).toContain(shown);
+    expect(host.textContent).not.toContain(hidden);
+  });
+
   it("T27 a different amount needs an amount and a reason, and nothing is queued before", async () => {
     await open();
     await click(button(t.cashEntry.submitDifferent));

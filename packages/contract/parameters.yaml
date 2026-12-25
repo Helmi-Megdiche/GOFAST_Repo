@@ -383,3 +383,13 @@ FleetExpenseId:
   schema:
     type: string
     format: uuid
+ShopReference:
+  name: reference
+  in: query
+  description: >-
+    QA5 addition (PRO-07). Only the orders with exactly this `reference`: how a shop finds an order whose answer was lost.
+  schema:
+    type: string
+    minLength: 1
+    maxLength: 100
+    pattern: '\S'

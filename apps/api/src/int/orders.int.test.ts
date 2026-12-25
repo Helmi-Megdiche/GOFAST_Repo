@@ -489,6 +489,7 @@ describe("definer functions", () => {
       "order_chat", // ESP-07 (0157): the customer's side
       "order_driver", // SUI-06 (0151)
       "order_event_actors",
+      "order_freight_recorded", // LIV-08 (0166): owned by fastgo_cash_writer, for core.recipient_link_view
       "order_phone_account",
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
@@ -675,6 +676,7 @@ describe("definer functions", () => {
       "vehicle_rows",
       "webhook_enqueue_status", // XA4 (0156)
       "webhook_enqueue_test", // XA4 (0156)
+      "webhook_enqueue_weight_price", // QA5 (0167)
       "webhook_forget_deliveries", // XA4 (0156)
       "webhooks_forget_company", // XA4 (0156)
       "webhooks_of", // XA4 (0156)
@@ -1055,8 +1057,8 @@ describe("definer functions", () => {
         "save_fleet_expense",
         "remove_fleet_expense",
       ];
-      // 0097: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
-      if (f.proname === "mission_cash_recorded_elsewhere") {
+      // The definers of the cash writer in `core`, for other definers: driver_missions (0097) and recipient_link_view (0166).
+      if (["mission_cash_recorded_elsewhere", "order_freight_recorded"].includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_cash_writer",
           app: false,
@@ -1175,6 +1177,7 @@ describe("definer functions", () => {
         "push_payload",
         "webhook_enqueue_status", // XA4 (0156): the trigger functions
         "webhook_enqueue_test",
+        "webhook_enqueue_weight_price",
         "save_push_device", // APP-04 (0160)
         "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)
@@ -1370,6 +1373,7 @@ describe("definer functions", () => {
           "push_forget_closed",
           "webhook_enqueue_status", // XA4: the trigger functions, nobody calls them
           "webhook_enqueue_test",
+          "webhook_enqueue_weight_price",
           "sms_slot_payload", // GH-38 SUI-03: the worker only
           "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only
@@ -1762,6 +1766,8 @@ describe("RV-21: protected columns", () => {
       ["hold_reasons", "'{}'", false],
       // CMD-10 (0131): set at creation, frozen.
       ["promo_code_id", "null::uuid", false],
+      // QA5 (0167): the shop's own order number, set at creation.
+      ["shop_reference", "'X'", false],
     ];
     it("lists every column of the table, so a new column cannot be forgotten", async () => {
       const r = await q(

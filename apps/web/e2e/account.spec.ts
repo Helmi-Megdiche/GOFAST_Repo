@@ -688,6 +688,24 @@ test.describe("W15: R504, R605, R607 and R903", () => {
   });
 });
 
+test("LIV-08: the order shows who paid in cash, at the pickup or at the delivery", async ({
+  page,
+}) => {
+  await signInAs(page, CUSTOMER);
+  await page.goto("/fr/compte/commandes/FG-5A1D-0008");
+  const receipt = page.getByTestId("cash-receipt");
+  await expect(receipt).toContainText("Payé à l'enlèvement");
+  await expect(receipt).toContainText(/12,000\sTND/);
+});
+
+test("LIV-08: the merchant sees the COD the recipient paid", async ({ page }) => {
+  await signInAs(page, MERCHANT);
+  await page.goto("/fr/pro/commandes/FG-5C3A-0001");
+  const receipt = page.getByTestId("cash-receipt");
+  await expect(receipt).toContainText("Payé à la livraison par le destinataire");
+  await expect(receipt).toContainText(/75,000\sTND/);
+});
+
 const CANCEL_BUTTON = /^(Annuler la commande|Cancel the order|إلغاء الطلب)$/;
 
 for (const locale of LOCALES) {
@@ -699,6 +717,7 @@ for (const locale of LOCALES) {
       ["c03-failures", "compte/commandes/FG-5A1Z-0012"],
       ["c03-free-cancel", "compte/commandes/FG-5A1C-0002"],
       ["c03-claim", "compte/commandes/FG-5A1P-0006"],
+      ["c03-receipt", "compte/commandes/FG-5A1D-0008"],
       ["c03-not-found", "compte/commandes/FG-5B2A-0001"],
     ] as const) {
       test(`/${locale.code}/${path} at ${viewport.width}px (signed in)`, async ({ page }) => {

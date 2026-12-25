@@ -264,7 +264,8 @@
   },
   "LIV-08": {
    "state": "done",
-   "name": "Cash entry and receipt"
+   "name": "Cash entry and receipt",
+   "note": "The recipient reads their receipt on the link, the sender theirs on the order page (QA2). On screen, no PDF. No receipt when the driver never enters the cash"
   },
   "LIV-09": {
    "state": "done",
@@ -1442,6 +1443,13 @@
    "prs": [581]
   },
   {
+   "id": "QA2",
+   "group": "borest",
+   "title": "Receipt for the cash paid to the driver, on the recipient link and on the order page",
+   "state": "done",
+   "prs": [590]
+  },
+  {
    "id": "QC5",
    "group": "borest",
    "title": "Two people on one phone: an answer about the session older than a sign-in is dropped; slow requests stop in time and a slow photo upload is given 90 s",
@@ -1552,6 +1560,13 @@
    "title": "WooCommerce plugin: the shop's orders come in, their status goes back",
    "state": "done",
    "prs": [564]
+  },
+  {
+   "id": "QA5",
+   "group": "merchants",
+   "title": "The shop's own order number, the tracking link and the answer to a new price for a shop's software and the WooCommerce module",
+   "state": "done",
+   "prs": [594]
   },
   {
    "id": "XC6",

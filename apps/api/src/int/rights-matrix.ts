@@ -565,6 +565,8 @@ export const ROWS: Row[] = [
       write("rateOrder"),
       // SUI-06: where the driver of their own order is.
       read("getOrderDriver"),
+      // LIV-08: the receipts of the cash paid for their own order.
+      read("getOrderCashReceipts"),
       // ESP-07: the chat with the driver of their own order.
       read("getOrderChat"),
       write("readOrderChat"),
@@ -644,6 +646,8 @@ export const ROWS: Row[] = [
       write("createPartnerOrder"),
       read("listPartnerOrders"),
       read("getPartnerOrder"),
+      // QA5 (R208): the price after weighing, answered with the key.
+      write("answerPartnerWeightPrice"),
       // XA4: the notifications of EX13, the signed webhooks, in the merchant space and on the partner routes.
       read("listWebhooks"),
       write("createWebhook"),
