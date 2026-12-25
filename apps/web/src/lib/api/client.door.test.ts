@@ -15,13 +15,17 @@ const ALLOWED: Record<string, string> = {
   "packages/ui/src/lib/live.ts": "the live channel, closed with the screen that opened it",
   "apps/web/src/lib/map/tiles.ts": "the public map file",
 };
-// Any use of the name `fetch` itself (called, aliased, `window.fetch`, `globalThis["fetch"]`), but not a
-// property or a parameter called so, nor the word in a text.
+// The name `fetch` itself, wherever it stands (called, aliased, given as an argument, put in an object),
+// except as the name of a property, `fetch: x`, or behind a dot. A parameter called so is refused too: name
+// it `send`, or nobody can tell it from the global one.
 const OUT = [
-  /(?<![.\w"'`-])fetch\b(?!\s*[?:,)]|["'`-])/,
-  /\b(window|globalThis|self)\s*(\.\s*fetch\b|\[)/,
+  /(?<![.\w"'`-])fetch\b(?!\s*\??\s*:|["'`-])/,
+  // The first choice of a ternary.
+  /(?<=\?\s*)fetch\b(?=\s*:)/,
+  /\b(window|globalThis|self)(\s+as\s+\w+\s*\))?\s*(?:[?!]\s*)?(\.\s*fetch\b|\[)/,
   /["']openapi-fetch["']|\bcreateNativeFetch\b|\bCapacitorHttp\b/,
-  /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew (WebSocket|EventSource)\b/,
+  /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew\s+(\w+\.)?(WebSocket|EventSource)\b/,
+  /=\s*(window|globalThis|self)\b(?!\s*\.)/,
 ];
 const FOLDERS = ["apps/web/src", "apps/client/src", "packages/native/src", "packages/ui/src"];
 const ROOT = path.resolve(__dirname, "../../../../..");
@@ -31,13 +35,54 @@ function files(folder: string): string[] {
     .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
 }
-/** Without the comments. */
+/** Without the comments (`image/*` opens none). */
 const code = (file: string) =>
   readFileSync(path.join(ROOT, file), "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(?<!\w)\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|\s)\/\/.*$/gm, "");
 
 describe("GH-143: one door to the API", () => {
+  const caught = (line: string) => OUT.some((way) => way.test(line));
+
+  it.each([
+    "fetch(url);",
+    "const f = fetch;",
+    "send(fetch)",
+    "run(a, fetch)",
+    "run(fetch, a)",
+    "run(fetch, () => 1)",
+    "run(a, fetch, b)",
+    "run({ a }, fetch)",
+    "run(\n  a,\n  fetch,\n)",
+    "const f = x ? fetch : y;",
+    "run(x ? y : fetch)",
+    "run(options.send ?? fetch)",
+    "run(url(), fetch, opts)",
+    "run(x && fetch)",
+    "[fetch, x]",
+    "make({ locale, fetch, timeoutMs })",
+    "fetch?.(url)",
+    "(fetch) => 1",
+    "const { fetch: f } = window;",
+    "new window.WebSocket(url)",
+    "window?.fetch(url)",
+    "window!.fetch(url)",
+    "(window as any).fetch(url)",
+  ])("sees %s", (line) => {
+    expect(caught(line)).toBe(true);
+  });
+
+  it.each([
+    "const o = { fetch: x };",
+    "fetch?: (input: Request) => Promise<Response>;",
+    "const f = options.fetch;",
+    "send(options.fetch)",
+    'const kind = "fetch";',
+    'throw new Error("could not fetch");',
+  ])("lets %s be", (line) => {
+    expect(caught(line)).toBe(false);
+  });
+
   it("nothing in the website or the client app calls the network beside the client", () => {
     const beside = [...FOLDERS.flatMap(files)].filter((file) =>
       OUT.some((way) => way.test(code(file))),

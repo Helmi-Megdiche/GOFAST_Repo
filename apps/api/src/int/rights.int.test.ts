@@ -2244,10 +2244,20 @@ const CASH_WRITER: Record<string, Rights> = {
   },
   "core.orders": {
     c: {
-      SELECT: ["id", "owner_company_id", "payment_mode", "total_millimes", "tracking_number"],
+      SELECT: [
+        "ended_at", // LIV-08 (0166): the live rule of a recipient link
+        "id",
+        "owner_account_id", // LIV-08 (0166): the owner of the order reads its receipts
+        "owner_company_id",
+        "payment_mode",
+        "total_millimes",
+        "tracking_number",
+      ],
       UPDATE: ["updated_at"],
     },
   },
+  // LIV-08 (0166): the receipts of a live link, by its hash
+  "core.recipient_links": { c: { SELECT: ["expires_at", "order_id", "token_hash"] } },
   "core.missions": {
     c: {
       // RA14 (0118): `expires_at`, an offer past its end no longer counts in the committed cash (R304)

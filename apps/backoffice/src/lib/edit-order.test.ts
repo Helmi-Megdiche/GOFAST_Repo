@@ -86,7 +86,8 @@ describe("canEdit (BO-04 DR06)", () => {
   it.each([
     ["agent", "received", true],
     ["operations", "confirmed", true],
-    ["logistics", "received", true],
+    ["logistics", "received", false], // DR06 T29 (PROVISIONAL): it waits for an agent
+    ["logistics", "confirmed", true],
     ["admin", "confirmed", true],
     ["customer_service", "received", false],
     ["agent", "picked_up", false],

@@ -125,6 +125,7 @@ async function fakeApi(page: Page) {
     "GET /v1/me": me,
     "GET /v1/orders": { items: [order], next_cursor: null },
     [`GET /v1/orders/${ID}/proofs`]: { items: [] },
+    [`GET /v1/orders/${ID}/cash-receipts`]: { items: [] },
     [`GET /v1/orders/${ID}/chat`]: CLOSED_CHAT,
     [`GET /v1/tracking/${CODE}`]: {
       status: "delivered",

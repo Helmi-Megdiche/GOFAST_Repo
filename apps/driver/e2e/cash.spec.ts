@@ -58,6 +58,7 @@ for (const locale of LOCALES) {
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-cod/especes$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.cashEntry.title);
       await expect(page.getByTestId("expected")).toContainText("48");
+      await expect(page.getByText(t.cashEntry.recipientSees)).toBeVisible();
       await checkScreen(page, locale, "al12");
 
       // The network goes away. A different amount needs an amount and a reason; "other" needs a comment.

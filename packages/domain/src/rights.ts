@@ -3,6 +3,8 @@
 // D = décide ou valide, G = gère, A = agit dans son travail, V = voit, "–" = aucun accès (the server answers 403). The server checks the
 // rights on every action; this file is for the screens (what a role is offered) and for T29, which calls the API for each cell.
 
+import type { OrderStatus } from "./states";
+
 export type Right = "D" | "G" | "A" | "V" | "–";
 
 /** The columns, in the order of the cahier. RH (gestionnaire RH) arrives with L2: it is in the matrix for T29, not a back-office role. */
@@ -94,4 +96,10 @@ export function rightOf(role: BackofficeRole, row: RightRow): Right {
 /** True when the role has anything but a dash on at least one of the rows. */
 export function hasAccess(role: BackofficeRole, rows: readonly RightRow[]): boolean {
   return rows.some((row) => rightOf(role, row) !== "–");
+}
+
+/** DR06 "A" (logistics acts in its own work). PROVISIONAL, the cahier does not define it: a `received` order still waits for an agent
+ * (logistics has no right to confirm, DR05), so logistics neither edits nor cancels it. The API, the back office and the database apply it. */
+export function inOwnWork(role: string, status: OrderStatus): boolean {
+  return role !== "logistics" || status !== "received";
 }

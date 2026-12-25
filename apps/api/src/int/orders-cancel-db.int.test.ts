@@ -431,6 +431,56 @@ describe("GH-22 R212 RV-05 RV-19: core.cancel_order", () => {
   });
 });
 
+describe("DR06 T29: core.cancel_order and logistics, by the stored role (PROVISIONAL)", () => {
+  it("raises 42501 on a received order and writes nothing; a confirmed one is canceled", async () => {
+    const logisticsId = randomUUID();
+    await q(
+      "insert into core.accounts (id, kind, role, full_name) values ($1, 'staff', 'logistics', 'Logistique Test')",
+      [logisticsId],
+    );
+    const logistics = (role: Actor["role"]): Actor => ({
+      userId: logisticsId,
+      accountId: logisticsId,
+      role,
+    });
+    const id = await newOrder();
+    const written = () =>
+      one(
+        `select (select row_to_json(o)::text from core.orders o where id = $1) as orders,
+                (select count(*) from core.status_events where order_id = $1) as events,
+                (select count(*) from gestion.audit_events where entity_id = $1::text) as audits`,
+        [id],
+      );
+    const before = await written();
+    // A session that claims agent for a logistics account is refused too.
+    for (const role of ["logistics", "agent"] as const)
+      expect(
+        await cancel(logistics(role), id, "received", "none", null).then(
+          () => "ok",
+          (e: { cause?: { code?: string } }) => e.cause?.code,
+        ),
+        role,
+      ).toBe("42501");
+    expect(await written()).toEqual(before);
+    await q("update core.orders set status = 'confirmed' where id = $1", [id]);
+    await cancel(logistics("logistics"), id, "confirmed", "none", null);
+    expect((await one("select status from core.orders where id = $1", [id])).status).toBe(
+      "canceled",
+    );
+  });
+
+  it("the helper belongs to the order writer; neither the app nor the public calls it", async () => {
+    expect(
+      await one(
+        `select pg_get_userbyid(p.proowner) as owner, p.prosecdef as definer,
+                has_function_privilege('fastgo_app', p.oid, 'execute') as app,
+                exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0) as public
+           from pg_proc p where p.oid = 'core.assert_own_work(text)'::regprocedure`,
+      ),
+    ).toEqual({ owner: "fastgo_order_writer", definer: false, app: false, public: false });
+  });
+});
+
 describe("GH-22 R406: the time of a change is never before the last event of the order", () => {
   const LAST = "2026-12-30T10:00:00.000Z";
   const BEFORE = "2026-12-30T09:00:00.000Z";

@@ -241,6 +241,7 @@ async function fakeApi(
     const found = state.orders.find((o) => path.startsWith(`/v1/orders/${o.id}`));
     if (found && path === `/v1/orders/${found.id}`) return ok({ ...found, events: [] });
     if (found && path.endsWith("/proofs")) return ok({ items: state.proofs ?? [] });
+    if (found && path.endsWith("/cash-receipts")) return ok({ items: [] });
     // ESP-07: asked for every order.
     if (found && method === "GET" && path.endsWith("/chat")) return ok(CLOSED_CHAT);
     // SUI-06: asked while an order is in transit.

@@ -9,6 +9,7 @@ import {
 } from "../data/account-orders";
 import { CLOSED_ACCOUNT_NAME } from "../data/order-model";
 import type { CancelResult } from "../data/cancel";
+import type { CashReceipt } from "../data/cash-receipts";
 import {
   acceptanceOf,
   sameAcceptance,
@@ -183,6 +184,32 @@ function proofOf(proof: ApiProof): NonNullable<OrderDetail["parcels"][number]["p
   };
 }
 
+type ApiCashReceipt = components["schemas"]["PaidCashReceipt"];
+
+function cashReceiptOf(receipt: ApiCashReceipt): CashReceipt {
+  return {
+    paidBy: receipt.paid_by,
+    amountMillimes: receipt.amount_millimes,
+    freightMillimes: receipt.freight_millimes,
+    codMillimes: receipt.cod_millimes,
+    paidAtUtc: receipt.paid_at,
+  };
+}
+
+/** LIV-08: like the proofs; null when they could not be read, and the order then offers to retry. */
+async function readCashReceipts(client: Client, id: string): Promise<CashReceipt[] | null> {
+  try {
+    const { data, error, response } = await client.GET("/v1/orders/{id}/cash-receipts", {
+      params: { path: { id } },
+    });
+    if (response.status === 401) fail(response.status, error);
+    return response.ok && data ? data.items.map(cashReceiptOf) : null;
+  } catch (e) {
+    if (e instanceof AuthRequiredError) throw e;
+    return null;
+  }
+}
+
 type ApiRating = components["schemas"]["OrderRating"];
 
 function ratingViewOf(data: ApiRating): OrderRatingView {
@@ -238,6 +265,7 @@ function detailOf(
   history: ApiTracking,
   proofs: ApiProof[] | null,
   rating: OrderRatingView | null,
+  cashReceipts: CashReceipt[] | null,
 ): OrderDetail {
   const proofByParcel = new Map((proofs ?? []).map((p) => [p.parcel_id, proofOf(p)]));
   const timeline: TimelineEntry[] = history.history.map((e) => ({
@@ -287,6 +315,7 @@ function detailOf(
     })),
     timeline,
     rating,
+    cashReceipts,
     slipHref: slipOf(order.id),
   };
 }
@@ -349,6 +378,7 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
       : null,
     positionSharedAtUtc: data.position_shared_at ?? null,
     rating: data.rating ?? null,
+    cashReceipts: (data.cash_receipts ?? []).map(cashReceiptOf),
   };
 }
 
@@ -503,12 +533,13 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       const delivered = order.parcels.some((p) => p.status === "handed_over");
       // ESP-07: the rating is asked only once the order has ended with a parcel handed over.
       const rated = order.status === "delivered" || order.status === "partially_delivered";
-      const [history, proofs, rating] = await Promise.all([
+      const [history, proofs, rating, cashReceipts] = await Promise.all([
         readHistory(client, order.tracking_number),
         delivered ? readProofs(client, id) : [],
         rated ? readRating(client, id) : null,
+        readCashReceipts(client, id),
       ]);
-      return { status: "found", order: detailOf(order, history, proofs, rating) };
+      return { status: "found", order: detailOf(order, history, proofs, rating, cashReceipts) };
     },
 
     async getOrderDriver(_session, code) {

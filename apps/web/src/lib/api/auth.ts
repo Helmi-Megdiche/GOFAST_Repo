@@ -81,7 +81,7 @@ export function createApiAuth(
           clearSessionCopy();
           return null;
         }
-        adoptSession(session);
+        adoptSession(session, "read");
         return session;
       }
       if (response.status === 401) return null; // the client already dropped the copy

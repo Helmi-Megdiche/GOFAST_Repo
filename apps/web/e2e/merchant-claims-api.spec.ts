@@ -176,6 +176,7 @@ const orderRoutes: Record<string, Handler> = {
   "GET /v1/orders": () => ok({ items: [ORDER], next_cursor: null } satisfies S["OrderList"]),
   [`GET /v1/orders/${ORDER.id}`]: () => ok({ ...ORDER, events: [] }),
   [`GET /v1/orders/${ORDER.id}/proofs`]: () => ok({ items: [] }),
+  [`GET /v1/orders/${ORDER.id}/cash-receipts`]: () => ok({ items: [] }),
   [`GET /v1/orders/${ORDER.id}/chat`]: () => ok(CLOSED_CHAT),
   [`GET /v1/tracking/${CODE}`]: () =>
     ok({

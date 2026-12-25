@@ -15,7 +15,7 @@ import type {
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
 import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
-import { endTurn } from "./session-turn";
+import { endTurn, whoAsked } from "./session-turn";
 import { createDriverVault } from "./vault";
 
 type DriverMe = components["schemas"]["DriverMe"];
@@ -244,6 +244,8 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
                 .catch(() => {});
             }
           }
+          // #575: every read asked before this sign-in is about an older session, the same driver's too.
+          endTurn();
           setSession(toSession(data));
           return { ok: true, session: toSession(data) };
         }
@@ -270,6 +272,8 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         // With a token, it was lost with the answer: a restore would answer with an older session.
         if (bearer) return unavailable;
         // The answer was lost, but the server may have created the session and the browser may hold the cookie: ask it (RV-35).
+        // #575: it may be a new session, so older reads are void here too.
+        endTurn();
         const found = await restore();
         return found === null ? unavailable : { ok: true, session: found };
       }
@@ -289,14 +293,20 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         }
       }
       const used = usedToken();
+      const left = whoAsked();
       try {
         const { response } = await client.DELETE("/v1/sessions");
         // Only the server ends a session: 204, or 401 (already over). Anything else leaves the session possibly valid (RV-31).
         if (response.status !== 204 && response.status !== 401) return { ok: false };
-        if (usedToken() === used) await forget();
+        if (usedToken() === used) {
+          // #575: also with nothing in memory, so a read still in flight cannot bring the session back.
+          endTurn();
+          await forget();
+        }
         return { ok: true };
       } catch {
-        return { ok: false };
+        // #575: another request's 401 ended the session first, so the client dropped this answer: it is over all the same.
+        return { ok: left() && session === null };
       }
     },
 

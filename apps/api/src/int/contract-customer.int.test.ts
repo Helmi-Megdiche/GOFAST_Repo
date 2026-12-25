@@ -124,10 +124,10 @@ describe("Schemathesis against the contract: the public site and the customer", 
     );
   });
 
-  // ESP-07: the seeded order is not delivered, so rateOrder answers 409 (documented). SUI-06: getOrderDriver answers 200, `none`. A run of its own, for the time of one test.
+  // ESP-07: the seeded order is not delivered, so rateOrder answers 409 (documented). SUI-06: getOrderDriver answers 200, `none`; LIV-08: getOrderCashReceipts 200, empty. A run of its own, for the time of one test.
   it("finds no difference on the rating of an order, signed in", async () => {
     await schemathesis(
-      ["getOrderRating", "rateOrder", "getOrderDriver"],
+      ["getOrderRating", "rateOrder", "getOrderDriver", "getOrderCashReceipts"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${c.sessionCookie}`, `Origin: ${ORIGIN}`],
     );

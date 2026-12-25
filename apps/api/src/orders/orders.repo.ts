@@ -1229,7 +1229,7 @@ export class OrdersRepo implements OrdersPort {
 
   private async linkFacts(tx: Tx, tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
     const r = await tx.execute(
-      sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v, core.recipient_link_extra(${tokenHash}, ${at}::timestamptz) as x, core.recipient_rating(${tokenHash}, ${at}::timestamptz) as g`,
+      sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v, core.recipient_link_extra(${tokenHash}, ${at}::timestamptz) as x, core.recipient_rating(${tokenHash}, ${at}::timestamptz) as g, gestion.recipient_cash_receipts(${tokenHash}, ${at}::timestamptz) as c`,
     );
     const row = (r.rows as Raw[])[0];
     const view = (row?.v as RecipientLinkRaw | null) ?? null;
@@ -1238,6 +1238,7 @@ export class OrdersRepo implements OrdersPort {
       ...view,
       extra: (row?.x as RecipientLinkRaw["extra"]) ?? undefined,
       rating: (row?.g as RecipientLinkRaw["rating"]) ?? null,
+      cash_receipts: (row?.c as RecipientLinkRaw["cash_receipts"]) ?? [],
     };
   }
 

@@ -16,7 +16,8 @@
  *
  * "A" is tested here as the ROLE only: the role gets in, with a fixture that is its own work. The scope rule itself (an agent
  * changes only their own orders, a logistics user only their own drivers' vehicles) belongs to the PR of the route that has it
- * (supervisor answer 2 of #54).
+ * (supervisor answer 2 of #54). DR06 is held to its scope: "DR06 T29: logistics and an order that waits for an agent" in
+ * rights-matrix.int.test.ts.
  *
  * A letter is kept exactly as recette.md gives it, RH included (`hr`, ADM5). A row that gives RH a letter stays blocked until its route
  * exists.
@@ -564,6 +565,8 @@ export const ROWS: Row[] = [
       write("rateOrder"),
       // SUI-06: where the driver of their own order is.
       read("getOrderDriver"),
+      // LIV-08: the receipts of the cash paid for their own order.
+      read("getOrderCashReceipts"),
       // ESP-07: the chat with the driver of their own order.
       read("getOrderChat"),
       write("readOrderChat"),

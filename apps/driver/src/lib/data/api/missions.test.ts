@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApiMissions, toMission } from "./missions";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiMissions, toMission, UPLOAD_TIMEOUT_MS } from "./missions";
 
 const DRIVER = "22222222-2222-4222-8222-222222222222";
 const MISSION = "33333333-3333-4333-8333-333333333333";
@@ -1082,5 +1082,36 @@ describe("LIV-06 #480 MissionParcel.outcome to the screens", () => {
       "failed",
       null,
     ]);
+  });
+});
+
+describe("#575 R502 the photo upload waits longer than the server takes to receive it", () => {
+  const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" });
+  const KEY = "99999999-9999-4999-8999-999999999999";
+  const PHOTO_ID = "88888888-8888-4888-8888-888888888888";
+  const after = (ms: number, answer: () => Response) =>
+    new Promise<Response>((resolve) => setTimeout(() => resolve(answer()), ms));
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => vi.useRealTimers());
+
+  it("#575 an upload answered after 70 s succeeds with its photo id", async () => {
+    expect(UPLOAD_TIMEOUT_MS).toBe(90_000);
+    const { port, fetchImpl } = setup(() => after(70_000, () => json(201, { photo_id: PHOTO_ID })));
+    const sent = port.uploadPhoto(MISSION, file, KEY);
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(await sent).toEqual({ ok: true, photoId: PHOTO_ID });
+  });
+
+  it("#575 the other routes still give up at 10 s", async () => {
+    const { port, fetchImpl } = setup(() => after(70_000, () => json(200, {})));
+    let out: unknown = null;
+    void port
+      .pickedUp(MISSION, { eventId: EVENT, occurredAt: NOW, barcodes: ["a"] })
+      .then((r) => (out = r));
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(out).toMatchObject({ ok: false, reason: "offline" });
   });
 });

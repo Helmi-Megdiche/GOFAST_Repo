@@ -142,6 +142,7 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
       },
     }),
     [`GET /v1/orders/${ID}/chat`]: () => ({ status: 200, body: CLOSED_CHAT }),
+    [`GET /v1/orders/${ID}/cash-receipts`]: () => ({ status: 200, body: { items: [] } }),
     [`GET /v1/tracking/${CODE}`]: () => ({
       status: 200,
       body: tracking({ status: state.order.status }),

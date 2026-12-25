@@ -19,6 +19,7 @@ import {
   proofLevelFor,
   randomTrackingCode,
   recipientSlotOffer,
+  inOwnWork,
 } from "@fastgo/domain";
 import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
 import { createHash } from "node:crypto";
@@ -1113,6 +1114,7 @@ export class OrdersService {
       (f) => {
         // Already canceled: the stored fee, whatever `accepted_fee` says, no new event.
         if (f.status === "canceled" && f.cancelFee) return { kind: "replay", fee: f.cancelFee };
+        if (!inOwnWork(actor.role, f.status)) throw new ApiError("ACCESS_DENIED"); // DR06, PROVISIONAL
         const option = cancelOption(
           { status: f.status },
           f.pickupArrivedAt ? { arrivedAt: f.pickupArrivedAt } : null,
@@ -1187,17 +1189,20 @@ export class OrdersService {
     const bad = withNul(texts, jsonbRefuses);
     if (bad.length > 0) throw new ApiError("VALIDATION_FAILED", bad);
     return this.d.port.edit(actor, id, (stored, pricing, credit) =>
-      this.decideEdit(body, stored, pricing, credit),
+      this.decideEdit(actor.role, body, stored, pricing, credit),
     );
   }
 
   private async decideEdit(
+    role: Actor["role"],
     body: OrderEditIn,
     s: EditStored,
     pricing: EditPricing,
     credit: EditCredit,
   ): Promise<EditPlan> {
     const at = this.now();
+    // 0. DR06 (PROVISIONAL): whose work the order is, on the status read under the lock, before any state check.
+    if (!inOwnWork(role, s.status)) throw new ApiError("ACCESS_DENIED");
     // 1. The state (RV-01: read under the lock, whatever the body is).
     if (!EDITABLE_ORDER_STATUSES.includes(s.status))
       throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "notEditable" }]);

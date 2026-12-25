@@ -3509,6 +3509,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.edit.no` | لا | Non | [ ] |
 | `backoffice.orders.edit.notEditable.text` | لا يمكن تعديل الطلب إلا ما دام مستلَمًا أو مؤكَّدًا، قبل الاستلام من المرسل. | Une commande ne se modifie que tant qu'elle est reçue ou confirmée, avant l'enlèvement. | [ ] |
 | `backoffice.orders.edit.notEditable.title` | لم يعد بالإمكان تعديل هذا الطلب | Cette commande ne peut plus être modifiée | [ ] |
+| `backoffice.orders.edit.notYours.text` | يمكن لفريق اللوجستيك تعديله أو إلغاؤه بعد تأكيده. | La logistique peut la modifier ou l'annuler une fois qu'elle est confirmée. | [ ] |
+| `backoffice.orders.edit.notYours.title` | هذا الطلب في انتظار موافقة أحد الأعوان | Cette commande attend un agent | [ ] |
 | `backoffice.orders.edit.open` | تعديل | Modifier | [ ] |
 | `backoffice.orders.edit.phoneHint` | الرقم الجديد يُبطل روابط التتبع القديمة ويرسل رسالة نصية جديدة إلى المستلم. | Un nouveau numéro met fin aux anciens liens de suivi et envoie un nouveau SMS au destinataire. | [ ] |
 | `backoffice.orders.edit.price.changes` | ما سيتغيّر | Ce qui change | [ ] |
@@ -5303,6 +5305,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.zones.switchOff.text` | ستُرفض الطلبات الجديدة في هذه المنطقة. أما الطلبات المسجلة من قبل فتتواصل. | Les nouvelles commandes dans cette zone seront refusées. Les commandes déjà passées continuent. | [ ] |
 | `backoffice.zones.switchOff.title` | تعطيل {name}؟ | Désactiver {name} ? | [ ] |
 | `backoffice.zones.title` | المناطق | Zones | [ ] |
+| `cashReceipt.atDelivery` | دفعه المستلم عند التسليم | Payé à la livraison par le destinataire | [ ] |
+| `cashReceipt.atPickup` | دُفع عند استلام الطرد من المرسل | Payé à l'enlèvement | [ ] |
+| `cashReceipt.cod` | الدفع عند الاستلام (COD) | Contre remboursement (COD) | [ ] |
+| `cashReceipt.failed` | تعذّر تحميل الإيصال. | Le reçu n'a pas pu être chargé. | [ ] |
+| `cashReceipt.freight` | التوصيل | Livraison | [ ] |
+| `cashReceipt.title` | الإيصال | Reçu | [ ] |
+| `cashReceipt.youPaid` | المبلغ المدفوع نقدًا | Vous avez payé en espèces | [ ] |
 | `claims.category.billing` | اعتراض على فاتورة | Contestation de facture | [ ] |
 | `claims.category.damage` | طرد متضرر | Colis endommagé | [ ] |
 | `claims.category.delay` | تأخر في التسليم | Retard de livraison | [ ] |
@@ -5819,6 +5828,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cashEntry.reasonLabel` | السبب | Raison | [ ] |
 | `driverApp.cashEntry.reasonMissing` | اختر سببًا. | Choisissez une raison. | [ ] |
 | `driverApp.cashEntry.reasonPlaceholder` | اختر سببًا | Choisir une raison | [ ] |
+| `driverApp.cashEntry.recipientSees` | سيظهر هذا المبلغ للمستلم كإيصال على رابط التتبع. | Le destinataire verra ce montant comme reçu sur son lien de suivi. | [ ] |
+| `driverApp.cashEntry.senderSees` | سيظهر هذا المبلغ للمرسل كإيصال في طلبه، إن كان لديه حساب. | L'expéditeur verra ce montant comme reçu dans sa commande, s'il a un compte. | [ ] |
 | `driverApp.cashEntry.submitDifferent` | تأكيد مبلغ مختلف | Valider un montant différent | [ ] |
 | `driverApp.cashEntry.title` | الأموال المستلمة | Espèces reçues | [ ] |
 | `driverApp.cashEntry.toCollect` | المبلغ المطلوب تحصيله | Montant à encaisser | [ ] |
@@ -7665,6 +7676,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.failure.reason` | السبب: {reason}، <time></time>. | Motif : {reason}, <time></time>. | [ ] |
 | `recipientLink.failure.title` | لم نتمكن من تسليم طردك. | Nous n'avons pas pu livrer votre colis. | [ ] |
 | `recipientLink.instructions` | تعليمات التسليم | Consignes de livraison | [ ] |
+| `recipientLink.keepCopy` | يُنصح بأخذ لقطة شاشة: يتوقف هذا الرابط بعد {hours} ساعة من انتهاء التسليم. | Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison. | [ ] |
 | `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |

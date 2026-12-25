@@ -1308,6 +1308,8 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       "read_cash_session",
       "enter_mission_cash",
       "driver_cash", // 0119: the cash card of A13, checks the role itself (DR27)
+      "order_cash_receipts", // LIV-08 (0166): the sender's own order
+      "recipient_cash_receipts", // LIV-08 (0166): the live link
     ]);
     expect(r.map((x) => x.proname)).toEqual(
       expect.arrayContaining([
@@ -1317,6 +1319,7 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
         "cash_lock_driver",
         "cash_offer",
         "approve_cash_ceiling", // 0117: fastgo_order_writer only, never the app
+        "cash_receipts_paid", // LIV-08 (0166): internal, never the app
       ]),
     );
     for (const f of r) {

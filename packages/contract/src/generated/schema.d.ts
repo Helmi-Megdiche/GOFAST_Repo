@@ -2612,7 +2612,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the cash received on a mission
-         * @description LIV-08, R703, AL12 (T27). Not in the cahier's table (addition). The driver says how much cash they received on a mission that collects cash, once the mission is `finished` with no end reason (the proof of the last parcel, the pickup of a `cashPickup` order, a delivery failed after some parcels were handed over). The finish has already recorded the mission's cash lines on the driver's `open` session as collected as expected (0052); this entry confirms them or corrects them, so it may arrive later from the phone's offline queue (LIV-10). `collected_millimes` null means "I received this amount" (AL12, the main button): nothing changes and the answer says what was recorded; it is still the one entry of the mission. A number (1 millime or more, 0 answers 400) is the whole amount received for the mission: the server spreads it over the mission's lines in this order, the freight first, then the COD of each parcel by parcel id, each line up to its expected amount, and adds what is left to the last line. The correction changes the collected amount and the reason of those lines only, while the session is `open` (the cash lines are otherwise append-only; only the cash definer may make this one change, 0054); the expected amounts never change (R705). Each line that then differs from its expected amount carries the reason (the code, or `other: <note>`) and raises a `cashCollectionGap` alert for the accountant (R703); the R701 and R304 alerts follow the new total held, when it crosses a level upward. A number equal to the expected total is the same as null. A `reason` or `reason_note` sent with null or with the expected total is ignored, and so is a `reason_note` with a reason other than `other`. A mission finished by someone other than its driver recorded no cash (0052): its entry answers 422 `noCash`, and the cash shows as a gap at the count. This route records the driver's amount only: the receipt to the client (LIV-08) is not part of it.
+         * @description LIV-08, R703, AL12 (T27). Not in the cahier's table (addition). The driver says how much cash they received on a mission that collects cash, once the mission is `finished` with no end reason (the proof of the last parcel, the pickup of a `cashPickup` order, a delivery failed after some parcels were handed over). The finish has already recorded the mission's cash lines on the driver's `open` session as collected as expected (0052); this entry confirms them or corrects them, so it may arrive later from the phone's offline queue (LIV-10). `collected_millimes` null means "I received this amount" (AL12, the main button): nothing changes and the answer says what was recorded; it is still the one entry of the mission. A number (1 millime or more, 0 answers 400) is the whole amount received for the mission: the server spreads it over the mission's lines in this order, the freight first, then the COD of each parcel by parcel id, each line up to its expected amount, and adds what is left to the last line. The correction changes the collected amount and the reason of those lines only, while the session is `open` (the cash lines are otherwise append-only; only the cash definer may make this one change, 0054); the expected amounts never change (R705). Each line that then differs from its expected amount carries the reason (the code, or `other: <note>`) and raises a `cashCollectionGap` alert for the accountant (R703); the R701 and R304 alerts follow the new total held, when it crosses a level upward. A number equal to the expected total is the same as null. A `reason` or `reason_note` sent with null or with the expected total is ignored, and so is a `reason_note` with a reason other than `other`. A mission finished by someone other than its driver recorded no cash (0052): its entry answers 422 `noCash`, and the cash shows as a gap at the count. From this entry on, the payer can read their receipt (LIV-08): `getOrderCashReceipts` for the sender, `cash_receipts` of `getRecipientLink` for the recipient.
          *     The order of the answers, the first that applies, with nothing written on a refusal: the Idempotency-Key replay (same key and content: the first answer; other content: 409 KEY_REUSED); 400 VALIDATION_FAILED on the body's shape; 404 (another driver's mission or an unknown one, the same answer); 409 STATE_CONFLICT `notFinished` (the mission is not `finished`, or it finished with an end reason); 422 RULE_REFUSED `noCash` (the mission recorded no cash); 409 STATE_CONFLICT `alreadyEntered` (an entry, null or a number, was made with another key); 409 STATE_CONFLICT `notOpen` (the session holding the mission's lines is no longer `open`: the handover was declared, so a gap shows at the count); 422 RULE_REFUSED `reasonRequired` on `reason` (the amount differs from the expected total and no reason is given); 400 VALIDATION_FAILED `required` on `reason_note` (the reason is `other` and the note is blank after trimming).
          */
         post: operations["enterMissionCash"];
@@ -2829,7 +2829,7 @@ export interface paths {
         head?: never;
         /**
          * Change an order before pickup, with a new price
-         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are, but for the night surcharge below. The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the `surcharge` line and the total then move. `surcharges` names them all before the change is accepted. CMD-10 (provisional, XA2): the order keeps its promo code. When the price is computed again, so is the discount, with the terms of that code, even when it has ended or was stopped since. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
+         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). PROVISIONAL (DR06): 403 ACCESS_DENIED when `logistics` edits a `received` order, preview included: it still waits for an agent. The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are, but for the night surcharge below. The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the `surcharge` line and the total then move. `surcharges` names them all before the change is accepted. CMD-10 (provisional, XA2): the order keeps its promo code. When the price is computed again, so is the discount, with the terms of that code, even when it has ended or was stopped since. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The price and credit answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
          */
         patch: operations["editOrder"];
         trace?: never;
@@ -2845,9 +2845,29 @@ export interface paths {
         put?: never;
         /**
          * Cancel an order
-         * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`, sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state).
+         * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`, sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state). PROVISIONAL (DR06): 403 ACCESS_DENIED when `logistics` cancels a `received` order, which still waits for an agent.
          */
         post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/cash-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the receipts of the cash paid to the driver for an order (sender)
+         * @description LIV-08 "reçu au client" (mockups C03 "Règlement" and AC14 "Espèces, reçu"). Addition to the cahier (its route table names no such route). One receipt per mission of the order whose cash the driver has entered (`enterMissionCash`): the pickup when the sender pays the freight in cash, a delivery when the recipient pays the COD or the freight. A mission that collected no cash, or whose cash is not entered yet, has none. Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. The staff read the cash on the driver's session (`getCashSession`), not here. The recipient reads only their own payments, on their link (`RecipientLink.cash_receipts`); the public tracking by number never gives any of this (R405). The answer carries `Cache-Control: no-store`.
+         */
+        get: operations["getOrderCashReceipts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8689,7 +8709,7 @@ export interface components {
         };
         /** @description An order as the list, the create and the confirm return it. */
         Order: components["schemas"]["OrderFields"];
-        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
+        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). It follows the state of the order, not the rights of the reader (DR06, `cancelOrder`). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
         OrderCancelOption: {
             /** @description The fee of a `withFee` cancel. Null for every other option. */
             fee_millimes: components["schemas"]["Money"] | null;
@@ -8702,6 +8722,10 @@ export interface components {
             fee: components["schemas"]["CancelFee"];
             /** @description The amount charged, as stored when the order was canceled. Set exactly when `fee` is `applies`, otherwise null. */
             fee_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description LIV-08, `getOrderCashReceipts`. One item per mission whose cash the driver entered, oldest first. */
+        OrderCashReceipts: {
+            items: components["schemas"]["PaidCashReceipt"][];
         };
         /** @description The chat as the customer reads it. Never the driver's full name, phone or id. */
         OrderChat: {
@@ -9171,6 +9195,22 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
+        /** @description LIV-08 "reçu au client". Cash a driver received on one mission, as the driver entered it. It never names the driver, the expected amount or the reason of a difference: those stay with the staff (R703). */
+        PaidCashReceipt: {
+            /** @description The amount the driver entered. Always `freight_millimes` plus `cod_millimes`. */
+            amount_millimes: components["schemas"]["Money"];
+            /** @description The part collected for the sender's goods (COD). */
+            cod_millimes: components["schemas"]["Money"];
+            /** @description The part for the delivery itself. */
+            freight_millimes: components["schemas"]["Money"];
+            /** @description When the cash was received, the end of the driver's mission, which can be before the server heard of it (LIV-10). */
+            paid_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description Who gave the cash, `sender` at the pickup or `recipient` at the delivery.
+             * @enum {string}
+             */
+            paid_by: "sender" | "recipient";
+        };
         /**
          * @description The state of one paper on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. For the insurance and the inspection, `expired` and `missing` block assignment (R302); the licence never does.
          * @enum {string}
@@ -10120,8 +10160,10 @@ export interface components {
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
-            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient` and the order has not ended. 0 when nothing is due. */
+            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient`, the order has not ended and no earlier mission collected it. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
+            /** @description LIV-08 "reçu au client" (mockup D5, "Montant payé"). The cash this recipient gave the driver, oldest first: `paid_by` is always `recipient`. Empty until the driver has entered the amount (`enterMissionCash`). What the sender paid at the pickup is never here. Like the rest of the link, it stops 24 h after the order ended (R406). Optional in this version of the contract. */
+            cash_receipts?: components["schemas"]["PaidCashReceipt"][];
             /** @description SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch moves those parcels on (a new try or a return). Null when none. The same value as `ParcelQueueItem.recipient_slot`. Optional in this version of the contract; the API sends it from SUI-03 on. */
             chosen_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
@@ -17429,6 +17471,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderCashReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipts, `items` empty while the driver has entered no cash. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCashReceipts"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

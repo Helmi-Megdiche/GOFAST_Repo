@@ -26,9 +26,15 @@ type ContractStop = components["schemas"]["MissionStop"];
 export type ApiMissionsOptions = ApiClientOptions & {
   /** The server's time as ISO UTC, for the answers that carry none in their body. Default: the shared server clock (fed by `Date`). */
   serverNow?: () => string;
-  /** The photo upload waits for the server's ClamAV scan: longer than the 10 s default. */
+  /** Default `UPLOAD_TIMEOUT_MS`: longer than the 10 s of the other routes. */
   uploadTimeoutMs?: number;
 };
+
+/**
+ * The API gives a photo 60 s to arrive (PROVISIONAL.multipartReadDeadlineMs, apps/api) before the virus scan: the phone waits that long
+ * plus 30 s for the answer. A shorter wait gives up on a photo the server still stores, and the replay meets 409 `busy`.
+ */
+export const UPLOAD_TIMEOUT_MS = 90_000;
 
 /** Pages are 100 at most; a driver has a handful of live missions. The cap only stops a server that never ends its cursor. */
 const MAX_PAGES = 10;
@@ -158,10 +164,9 @@ export function createApiMissions(
   options: ApiMissionsOptions = {},
 ): MissionPort {
   const client = createApiClient(options);
-  // The server answers a photo only after the ClamAV scan: a longer timeout than the other routes, or a slow network gives `unavailable` and 409 `busy` on the replay.
   const uploadClient = createApiClient({
     ...options,
-    timeoutMs: options.uploadTimeoutMs ?? 60_000,
+    timeoutMs: options.uploadTimeoutMs ?? UPLOAD_TIMEOUT_MS,
   });
   const serverNow = options.serverNow ?? (() => new Date(serverClock.nowMs()).toISOString());
   const signedIn = () => auth.currentSession()?.driverId ?? null;

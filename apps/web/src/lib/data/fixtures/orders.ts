@@ -23,6 +23,7 @@ import {
   FIXTURE_CHOSEN_TOKEN,
   FIXTURE_ENDED_TOKEN,
   FIXTURE_FAILED_TOKEN,
+  FIXTURE_PAID_TOKEN,
   FIXTURE_RECIPIENT_TOKEN,
   FOUND_TRACKING_CODE,
 } from "./tracking";
@@ -517,11 +518,17 @@ function buildFixtureOrders(): void {
 }
 
 /**
- * SUI-03: three extra recipient links on existing fixture orders (see tracking.ts). Written once per device, after the orders
+ * LIV-08: the link of a paid delivery. SUI-03: three more recipient links on existing fixture orders (see tracking.ts). Written once per device, after the orders
  * exist; the failure time is "2 h ago" at that moment, so the offer is open when a test opens the page.
  */
 function seedRecipientScenarios(now: number = Date.now()): void {
   const links = readTable<RecipientLinkRow>(RECIPIENT_LINKS);
+  if (!links[FIXTURE_PAID_TOKEN])
+    writeRow<RecipientLinkRow>(RECIPIENT_LINKS, FIXTURE_PAID_TOKEN, {
+      orderCode: "FG-5C3A-0001",
+      locale: "fr",
+      expiresAt: null,
+    });
   if (links[FIXTURE_FAILED_TOKEN]) return;
   const failureAt = iso(now - 120 * MINUTE);
   const window = computeSlotOffer([now - 120 * MINUTE], now)!.windows[3]!;
