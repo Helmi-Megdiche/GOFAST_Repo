@@ -864,11 +864,11 @@ describe("FIN-11: rights, audit and the books", () => {
 
 // A guard against a hang, never a measure of speed: a comparison pair by pair took 58 to 70 s on a quiet machine (1.7 to 4.2 s now), and
 // more on GitHub (5.6 s now).
-const HANG_MS = 50_000;
+const HANG_MS = 35_000;
 const LIST_HANG_MS = 10_000;
 
 describe("FIN-11: size", () => {
-  it("FIN-11 5 000 lines import in seconds, not minutes, with 50 000 payments and 50 000 lines kept; lists stay quick", async () => {
+  it("FIN-11 5 000 lines import in seconds, not minutes, with 50 000 payments and 50 000 lines kept; no list hangs", async () => {
     const invoice = await invoiceDue(1000);
     await q(
       `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)

@@ -209,24 +209,36 @@ describe("BO-17 T31: the PDF of a report", () => {
     const rows = Array.from({ length: 36 }, (_, r) =>
       Array.from({ length: 14 }, (_, c) => word(r * 14 + c + 1)),
     );
-    // The characters measured are counted, not the time: in all, and between two turns of the other requests.
+    // The characters measured are counted, not the time: in all, and between two turns of the other requests. The report gives a turn
+    // every 20 ms of work, so its clock is driven by the count too: 1 ms for each 1 000 characters, on every machine.
     let longest = 0;
     let last = measured.characters;
-    let done = false;
-    const tick = () => {
+    const turn = () => {
       longest = Math.max(longest, measured.characters - last);
       last = measured.characters;
+    };
+    let done = false;
+    const tick = () => {
+      turn();
       if (!done) setImmediate(tick);
     };
-    setImmediate(tick);
-    const all = await charactersOf(() =>
-      renderReport(request({ tables: [{ title: "t", columns: columns(14), rows }] })),
-    );
-    longest = Math.max(longest, measured.characters - last);
-    done = true;
-    // 406 077 and 18 874 on 25 Dec 2026; before the caps this took minutes.
+    const clock = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => measured.characters / 1_000);
+    let all: number;
+    try {
+      setImmediate(tick);
+      all = await charactersOf(() =>
+        renderReport(request({ tables: [{ title: "t", columns: columns(14), rows }] })),
+      );
+    } finally {
+      done = true;
+      clock.mockRestore();
+    }
+    turn();
+    // 406 077 and 28 674 on 25 Dec 2026; before the caps this took minutes.
     expect(all).toBeLessThan(600_000);
-    expect(longest).toBeLessThan(30_000);
+    expect(longest).toBeLessThan(40_000);
   }, 60_000);
 
   it("BO-17: other requests run while a long report is drawn", async () => {

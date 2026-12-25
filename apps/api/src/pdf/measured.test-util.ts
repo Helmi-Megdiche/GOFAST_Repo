@@ -5,7 +5,7 @@ import type * as bidiModule from "./bidi.ts";
  * them with `vi.mock("<path>/bidi.ts", countMeasured)`, since every text to measure or draw goes through `visualRuns` first.
  */
 export const measured = { characters: 0 };
-/** Far above any page of these tests (0.9 million at most): slow code is stopped here, not after minutes. */
+/** Far above any page of these tests (1.6 million at most): slow code is stopped here, not after minutes. */
 const MOST = 5_000_000;
 
 let stopAt = Infinity;
