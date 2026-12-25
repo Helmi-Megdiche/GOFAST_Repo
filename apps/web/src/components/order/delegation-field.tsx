@@ -22,10 +22,14 @@ import { samePin, type Pin } from "@/lib/order/map-pin";
 import { AddressCombobox } from "./address-combobox";
 import { DelegationSelect } from "./delegation-select";
 import { useCatalog } from "./use-catalog";
+import { PinMapFrame } from "./pin-map-frame";
 import { useSuggestionPick } from "./use-suggestion-pick";
 
 // MapLibre needs the browser, and the home form that shares the hook below has no map.
-const PinMap = dynamic(() => import("./pin-map"), { ssr: false });
+const PinMap = dynamic(() => import("./pin-map"), {
+  ssr: false,
+  loading: () => <PinMapFrame />,
+});
 
 /**
  * What an address on the API needs (GH-158): the catalog's délégations, the pick and its zone check.
