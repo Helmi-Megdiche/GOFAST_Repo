@@ -143,3 +143,22 @@ describe("mock pickup points", () => {
     expect(archivePickupPoint(other, "pup-centre")).toEqual({ status: "notFound" });
   });
 });
+
+describe("mock pickup point pin", () => {
+  it("PRO-03 CMD-02: keeps an omitted pin while the address text is the same, drops it otherwise", () => {
+    const admin = sessionOf(ADMIN);
+    const pin = { x: 10.1805, y: 36.7988 };
+    const created = savePickupPoint(admin, null, { ...POINT, pin });
+    const id = created.status === "ok" ? created.value.id : "";
+    const stored = () => listPickupPoints(admin).find((p) => p.id === id)?.pin;
+    expect(stored()).toEqual(pin);
+    savePickupPoint(admin, id, { ...POINT, label: "Lac", text: ` ${POINT.text} ` });
+    expect(stored()).toEqual(pin);
+    savePickupPoint(admin, id, { ...POINT, text: "1 Rue Autre" });
+    expect(stored()).toBeNull();
+    savePickupPoint(admin, id, { ...POINT, pin });
+    savePickupPoint(admin, id, { ...POINT, pin: null });
+    expect(stored()).toBeNull();
+    expect(listPickupPoints(admin).find((p) => p.id === "pup-centre")?.pin).toBeNull();
+  });
+});

@@ -23,7 +23,8 @@ post:
   operationId: createPickupPoint
   summary: Add a pickup point
   description: >-
-    MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. Only the text is kept, never a zone (R201).
+    MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. The text and its map pin (CMD-02) are kept,
+    never a zone (R201).
   tags: [merchants]
   x-roles: [merchant]
   x-replay: none

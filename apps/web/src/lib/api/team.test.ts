@@ -25,7 +25,13 @@ const member = {
   password_set: false,
   joined_at: "2026-12-01T10:00:00Z",
 };
-const point = { id: ID, label: "Dépôt", text: "5 Rue des Entrepreneurs", landmark: "Portail" };
+const point = {
+  id: ID,
+  label: "Dépôt",
+  text: "5 Rue des Entrepreneurs",
+  landmark: "Portail",
+  pin: null,
+};
 const INVITE = {
   name: "Malek R.",
   phone: "+21620111222",
@@ -241,5 +247,21 @@ describe("company", () => {
     await expect(out.port.getCompany(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
     const broken = setup(() => json(500, err("INTERNAL")));
     await expect(broken.port.getContract(SESSION)).rejects.toBeInstanceOf(ServerError);
+  });
+});
+
+describe("pickup point pin", () => {
+  it("PRO-03 CMD-02: sends the pin on create and update, null to drop it, nothing when omitted", async () => {
+    const pin = { x: 10.1805, y: 36.7988 };
+    const { calls, port } = setup(() => json(200, { ...point, pin }));
+    await port.createPoint(SESSION, { ...INPUT, pin });
+    await port.updatePoint(SESSION, ID, { ...INPUT, pin: null });
+    await port.updatePoint(SESSION, ID, INPUT);
+    expect(calls.map((call) => JSON.parse(call.body))).toEqual([
+      { ...INPUT, pin },
+      { ...INPUT, pin: null },
+      INPUT,
+    ]);
+    expect((await port.createPoint(SESSION, INPUT)).status).toBe("ok");
   });
 });

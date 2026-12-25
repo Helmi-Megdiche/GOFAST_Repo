@@ -3,8 +3,9 @@ import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { newLocation, PIN_COLUMNS, pinOut, pointOf } from "../me/me.repo.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
-import type { PickupPoint, TeamMember, TeamPort, TeamRole } from "./team.service.ts";
+import type { PickupPoint, PointValue, TeamMember, TeamPort, TeamRole } from "./team.service.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -37,6 +38,7 @@ const point = (r: Raw): PickupPoint => ({
   label: (r.label as string | null) ?? "",
   text: r.line as string,
   landmark: r.landmark as string,
+  pin: pinOut(r),
 });
 
 const members = async (tx: Tx, accountId: string | null): Promise<TeamMember[]> =>
@@ -45,7 +47,7 @@ const members = async (tx: Tx, accountId: string | null): Promise<TeamMember[]> 
   );
 
 /** A pickup point of the actor's company that is not deleted (the RLS is the second line). */
-const ownPoint = (actor: Actor) =>
+export const ownPoint = (actor: Actor) =>
   sql`a.owner_company_id = ${actor.accountId}::uuid and a.is_pickup_point`;
 
 export class TeamRepo implements TeamPort {
@@ -122,38 +124,31 @@ export class TeamRepo implements TeamPort {
     return this.run(actor, async (tx) => {
       await tx.execute(sql`select core.team_actor(false)`);
       const r = await tx.execute(
-        sql`select a.id, a.label, a.line, a.landmark from core.addresses a
+        sql`select a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS} from core.addresses a
              where ${ownPoint(actor)} and a.archived_at is null order by a.created_at, a.id`,
       );
       return r.rows.map((x) => point(x as Raw));
     });
   }
 
-  createPoint(
-    actor: Actor,
-    v: { label: string; text: string; landmark: string },
-    at: Date,
-  ): Promise<PickupPoint> {
+  createPoint(actor: Actor, v: PointValue, at: Date): Promise<PickupPoint> {
     return this.asAdmin(actor, async (tx) => {
       const r = await tx.execute(
-        sql`insert into core.addresses (owner_company_id, label, line, landmark, is_pickup_point, created_at)
-            values (${actor.accountId}::uuid, ${v.label}, ${v.text}, ${v.landmark}, true, ${at.toISOString()}::timestamptz)
-            returning id, label, line, landmark`,
+        sql`insert into core.addresses as a (owner_company_id, label, line, landmark, location, is_pickup_point, created_at)
+            values (${actor.accountId}::uuid, ${v.label}, ${v.text}, ${v.landmark}, ${pointOf(v.pin)}, true, ${at.toISOString()}::timestamptz)
+            returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
       );
       return point(r.rows[0] as Raw);
     });
   }
 
-  updatePoint(
-    actor: Actor,
-    id: string,
-    v: { label: string; text: string; landmark: string },
-  ): Promise<PickupPoint | null> {
+  updatePoint(actor: Actor, id: string, v: PointValue): Promise<PickupPoint | null> {
     return this.asAdmin(actor, async (tx) => {
       const r = await tx.execute(
-        sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark}
+        sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark},
+                   location = ${newLocation(v.pin, v.text)}
              where a.id = ${id}::uuid and ${ownPoint(actor)} and a.archived_at is null
-             returning a.id, a.label, a.line, a.landmark`,
+             returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
       );
       return r.rows[0] ? point(r.rows[0] as Raw) : null;
     });

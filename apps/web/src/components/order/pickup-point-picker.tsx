@@ -8,6 +8,7 @@ import { merchantPort } from "@/lib/data";
 import type { PickupPoint } from "@/lib/data/team";
 import { useSession } from "@/lib/data/use-session";
 import type { AddressDraft } from "@/lib/order/draft";
+import { samePin } from "@/lib/order/map-pin";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 
 const OTHER = "other";
@@ -37,8 +38,9 @@ export function PickupPointPicker(props: Props) {
 }
 
 /**
- * The draft gets a text copy, never the point id (RV-24). So which point is chosen is read from the
- * address itself: the point with the same text and landmark.
+ * The draft gets a copy of the text and the pin, never the point id (RV-24). So which point is chosen
+ * is read from the address itself: the points with the same text and landmark, the one with the same
+ * pin first.
  */
 function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
   const t = useTranslations("order.pickupPoints");
@@ -46,7 +48,7 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
     (session) => merchantPort().listPoints(session),
     "order-pickup-points",
   );
-  /** Tells apart two points with the same text and landmark. */
+  /** Tells apart two points with the same address. */
   const [lastPicked, setLastPicked] = useState<string | null>(null);
   /** A pick whose zone check has not answered yet. */
   const [pending, setPending] = useState<string | null>(null);
@@ -72,13 +74,18 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
     const before = latest.current;
     setLastPicked(point.id);
     setChoseOther(false);
-    // Already the address: a délégation chosen for it stays.
-    if (before.address.text === point.text && before.landmark === point.landmark) {
+    // Already the address, pin included: its délégation stays.
+    if (
+      before.address.text === point.text &&
+      before.landmark === point.landmark &&
+      samePin(before.address.pin, point.pin)
+    ) {
       setPending(null);
       return;
     }
     setPending(point.id);
-    void addressDraftFromSaved(point.text, point.landmark).then((next) => {
+    // A pin decides the délégation (R201): the address field checks it.
+    void addressDraftFromSaved(point.text, point.landmark, point.pin).then((next) => {
       // A later pick wins.
       if (run !== picks.current) return;
       setPending(null);
@@ -121,7 +128,11 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
   const typed = address.text !== "" || landmark !== "" || address.pin != null;
   const selected =
     pending ??
-    (matches.find((p) => p.id === lastPicked) ?? matches[0])?.id ??
+    (
+      matches.find((p) => p.id === lastPicked) ??
+      matches.find((p) => samePin(p.pin, address.pin)) ??
+      matches[0]
+    )?.id ??
     (typed || choseOther ? OTHER : null);
 
   function choose(value: string) {

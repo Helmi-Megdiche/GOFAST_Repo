@@ -6,7 +6,7 @@ import { type ZoneResult } from "@fastgo/domain";
 import { isDraftLocked, loadDraft, updateDraft, type AddressDraft } from "./draft";
 
 /**
- * A saved address used on W11 or W12 (CMD-02). Only its text was saved, so the zone is checked now:
+ * A saved address used on W11 or W12 (CMD-02). No zone was saved with it, so it is checked now:
  * an address that left the zone arrives out of zone and the step goes to W17 (R201). It counts as
  * confirmed: the person chose it themselves.
  */

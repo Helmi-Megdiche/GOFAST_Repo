@@ -218,6 +218,7 @@ const service = (create: () => Promise<never>) => {
   };
   const subject = new PartnerOrdersService({
     senders: {
+      pickupPin: async () => null,
       sender: async () => ({
         active: true,
         suspended: false,

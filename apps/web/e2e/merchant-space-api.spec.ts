@@ -6,7 +6,7 @@ import frMessages from "@fastgo/i18n/messages/fr.json";
 import type { components } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { catalog, ZONES } from "./funnel-api";
+import { catalog, ZONES, funnelReply } from "./funnel-api";
 import { LOCALES, MORNING, VIEWPORTS, checkPage, leavesOnce } from "./helpers";
 
 /**
@@ -217,6 +217,17 @@ async function fakeApi(page: Page) {
     calls: [] as Call[],
     next: new Map<string, Reply[]>(),
     delayImport: 0,
+    points: [
+      {
+        id: uuid(501),
+        label: "Dépôt Test",
+        text: "5 Rue des Essais",
+        landmark: "Portail",
+        pin: null,
+      },
+    ] as S["PickupPoint"][],
+    /** Holds the zone checks back until it resolves. */
+    holdZone: null as null | Promise<void>,
   };
   await page.clock.setFixedTime(MORNING);
   await page.addInitScript((accountId) => {
@@ -250,6 +261,7 @@ async function fakeApi(page: Page) {
     const reply =
       state.next.get(`${method} ${url.pathname}`)?.shift() ??
       answer(method, url, request.postData());
+    if (url.pathname === "/v1/zone-checks") await state.holdZone;
     if (url.pathname === "/v1/order-imports" && state.delayImport) {
       await new Promise((resolve) => setTimeout(resolve, state.delayImport));
     }
@@ -295,11 +307,8 @@ async function fakeApi(page: Page) {
     if (path === "/v1/credit-balance") return ok(state.balance);
     // P01 (R208): no price waits for an answer.
     if (method === "GET" && path === "/v1/orders") return ok({ items: [], next_cursor: null });
-    if (path === "/v1/me/pickup-points") {
-      return ok([
-        { id: uuid(501), label: "Dépôt Test", text: "5 Rue des Essais", landmark: "Portail" },
-      ]);
-    }
+    if (path === "/v1/me/pickup-points") return ok(state.points);
+    if (path === "/v1/zone-checks") return funnelReply("POST /v1/zone-checks", JSON.parse(body!))!;
     if (path === "/v1/cod-payouts") {
       return url.searchParams.get("cursor")
         ? ok({ items: [OLD], next_cursor: null })
@@ -351,6 +360,48 @@ async function checked(page: Page) {
   await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeVisible();
 }
 const CREATE = "Créer les 2 commandes valides";
+
+const EAST = { x: 10.1855, y: 36.8001 };
+const zoneSelect = (page: Page) => main(page).locator('[data-field="zoneId"]');
+const fromSelect = (page: Page) => main(page).getByLabel("Tous les colis partent de");
+const twoPoints = (): S["PickupPoint"][] => [
+  { id: uuid(501), label: "Dépôt Test", text: "5 Rue des Essais", landmark: "Portail", pin: EAST },
+  { id: uuid(502), label: "Boutique Test", text: "8 Rue Inventée", landmark: "", pin: null },
+];
+
+test("PRO-02 PRO-03 CMD-02 R201: a pinned pickup point fills the import's délégation", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.points = twoPoints();
+  await page.goto("/fr/pro/import");
+  await expect(zoneSelect(page)).toHaveValue(ZONES.marsa);
+  // A délégation that only came from the pin goes with its point.
+  await fromSelect(page).selectOption(uuid(502));
+  await expect(zoneSelect(page)).toHaveValue("");
+  await fromSelect(page).selectOption(uuid(501));
+  await expect(zoneSelect(page)).toHaveValue(ZONES.marsa);
+  // The merchant's pick stays on the next point.
+  await zoneSelect(page).selectOption(ZONES.tunis);
+  await fromSelect(page).selectOption(uuid(502));
+  await expect(zoneSelect(page)).toHaveValue(ZONES.tunis);
+});
+
+test("PRO-02 PRO-03 R201: a délégation picked by hand wins over a late zone answer", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.points = twoPoints();
+  let release!: () => void;
+  api.state.holdZone = new Promise<void>((resolve) => (release = resolve));
+  await page.goto("/fr/pro/import");
+  await zoneSelect(page).selectOption(ZONES.tunis);
+  const answered = page.waitForResponse("**/v1/zone-checks");
+  release();
+  await answered;
+  await page.waitForLoadState("networkidle");
+  await expect(zoneSelect(page)).toHaveValue(ZONES.tunis);
+});
 
 test("T08 PRO-02: each error is explained, the good lines go with a new key and the accepted total", async ({
   page,

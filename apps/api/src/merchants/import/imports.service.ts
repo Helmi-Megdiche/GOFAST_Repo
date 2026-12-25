@@ -6,6 +6,7 @@ import { ApiError, type FieldError } from "../../http/errors.ts";
 import { canonical } from "../../http/idempotency.ts";
 import type { Upload } from "../../http/multipart.ts";
 import type { Actor } from "../../http/session.ts";
+import type { Pin } from "../../me/me.repo.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
 import type {
@@ -13,7 +14,7 @@ import type {
   AppliedSurchargeOut,
   PricingService,
 } from "../../pricing/pricing.service.ts";
-import { priceCompanyOrder } from "../company-order.ts";
+import { type CompanyOrder, priceCompanyOrder } from "../company-order.ts";
 import { balanceOf, type CreditFacts } from "../credit.service.ts";
 import { parseCsv } from "./csv.ts";
 import { columnsOf, type LineValue, readLine, zoneIndex } from "./lines.ts";
@@ -35,6 +36,11 @@ export type Sender = {
 };
 export type ImportsPort = {
   sender(actor: Actor): Promise<Sender | null>;
+  /** CMD-02: `pickupPin` (pickup-pin.ts). */
+  pickupPin(
+    actor: Actor,
+    from: { text: string; landmark: string; zoneId: string },
+  ): Promise<Pin | null>;
   /** R211: the facts of `core.credit_balance` for the merchant's own company; null when it has none to read. */
   credit(actor: Actor, at: Date): Promise<CreditFacts | null>;
   /**
@@ -267,6 +273,11 @@ export class OrderImportsService {
       (made.length > 0 ? await this.d.port.feesOfOrders(actor, made) : null) ??
       (await this.d.pricing.announcedFees());
 
+    const pickupPin = await this.d.port.pickupPin(actor, {
+      text: fields.pickup_address,
+      landmark,
+      zoneId: fields.pickup_zone_id,
+    });
     // Every line is checked and priced first: nothing is created before the total is compared.
     const lines: Line[] = [];
     // The prices of the valid lines so far (an order already created is in the balance read above, not here).
@@ -298,7 +309,14 @@ export class OrderImportsService {
         continue;
       }
       try {
-        const priced = await this.price(actor, value, fields, sender, slot, landmark, surcharges);
+        const pickup = {
+          text: fields.pickup_address,
+          landmark,
+          zoneId: fields.pickup_zone_id,
+          slot,
+          pin: pickupPin,
+        };
+        const priced = await this.price(actor, value, fields, sender, pickup, surcharges);
         const { body } = priced;
         await this.d.orders.check(actor, body);
         // R211: a line that would pass what is left is refused; a later, cheaper line may still fit.
@@ -386,8 +404,7 @@ export class OrderImportsService {
     v: LineValue,
     fields: ImportFields,
     sender: Sender,
-    slot: { start_at: string; end_at: string },
-    landmark: string,
+    pickup: CompanyOrder["pickup"],
     surcharges: AppliedSurchargeOut[],
   ): Promise<{ body: OrderCreate; fees: AnnouncedFees }> {
     return priceCompanyOrder(
@@ -399,7 +416,7 @@ export class OrderImportsService {
         parcelType: fields.parcel_type,
         paymentMode: fields.payment_mode,
         fragile: false,
-        pickup: { text: fields.pickup_address, landmark, zoneId: fields.pickup_zone_id, slot },
+        pickup,
         recipient: {
           name: v.name,
           phone: v.phone,
