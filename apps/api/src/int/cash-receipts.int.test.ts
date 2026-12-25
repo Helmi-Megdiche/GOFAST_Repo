@@ -316,9 +316,9 @@ describe("LIV-08 getOrderCashReceipts and RecipientLink.cash_receipts", () => {
     }
   });
 
-  it("LIV-08 the app role cannot run the internal reader gestion.cash_receipts", async () => {
+  it("LIV-08 the app role cannot run the internal reader gestion.cash_receipts_paid", async () => {
     const r = await env.one(
-      `select has_function_privilege('fastgo_app', 'gestion.cash_receipts(uuid, boolean)', 'execute') as app,
+      `select has_function_privilege('fastgo_app', 'gestion.cash_receipts_paid(uuid, boolean)', 'execute') as app,
               has_function_privilege('fastgo_app', 'gestion.order_cash_receipts(uuid)', 'execute') as own,
               has_function_privilege('fastgo_app', 'gestion.recipient_cash_receipts(text, timestamptz)', 'execute') as link`,
     );
