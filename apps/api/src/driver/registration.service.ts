@@ -59,7 +59,7 @@ const toItem = (r: Row): Item => ({
 
 const DRIVER_REFUSALS = ["openMission", "parcelsHeld", "openCashSession", "accessClosed"];
 
-/** ZB3: what the definers of 0184 refuse on the driver, every reason at once (the hint, comma-separated). */
+/** ZB3: what the definers of 0185 refuse on the driver, every reason at once (the hint, comma-separated). */
 export function driverRefusal(error: unknown): ApiError | undefined {
   if (pgCode(error) !== "55000") return undefined;
   const reasons = (pgHint(error) ?? "").split(",");
