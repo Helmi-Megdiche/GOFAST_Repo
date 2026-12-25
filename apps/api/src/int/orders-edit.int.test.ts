@@ -1025,6 +1025,20 @@ describe("BO-04 DR06 editOrder: the definer re-checks the state and the missions
     }
   });
 
+  it("DR06 T29: core.edit_order as logistics on a received order raises 42501 and writes nothing; confirmed, it writes", async () => {
+    const { id, staff } = await newOrder();
+    await q("update core.orders set status = 'received' where id = $1", [id]);
+    const logistics = await person("logistics");
+    const before = await snapshot(id);
+    expect(await codeOfEdit({ id: logistics.id, role: "logistics" }, id)).toBe("42501");
+    // The STORED role decides: a session that claims agent for a logistics account is refused too.
+    expect(await codeOfEdit({ id: logistics.id, role: "agent" }, id)).toBe("42501");
+    expect(await snapshot(id)).toBe(before);
+    expect(await codeOfEdit({ id: staff.id, role: "agent" }, id)).toBe("ok");
+    await q("update core.orders set status = 'confirmed' where id = $1", [id]);
+    expect(await codeOfEdit({ id: logistics.id, role: "logistics" }, id)).toBe("ok");
+  });
+
   it.each([
     "assigned",
     "pickup_failed",

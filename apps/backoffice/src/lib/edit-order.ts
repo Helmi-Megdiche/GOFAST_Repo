@@ -1,5 +1,6 @@
 import {
   hasAccess,
+  inOwnWork,
   normalizePhone,
   parseMillimes,
   type BackofficeRole,
@@ -26,9 +27,12 @@ type SmsLocale = "fr" | "ar" | "en";
 /** The body of a PATCH without its total, which the two steps add. */
 export type EditBody = Omit<OrderEdit, "accepted_total_millimes">;
 
-/** DR06: agent, operations, logistics and admin (the API's x-roles for editOrder), while the order is `received` or `confirmed`. */
+/** DR06: agent, operations, logistics and admin (the API's x-roles for editOrder), while the order is `received` or `confirmed`;
+ * logistics only in its own work (`inOwnWork`, the API's rule). */
 export const canEdit = (role: BackofficeRole, status: Order["status"]): boolean =>
-  (status === "received" || status === "confirmed") && hasAccess(role, ["DR06"]);
+  (status === "received" || status === "confirmed") &&
+  hasAccess(role, ["DR06"]) &&
+  inOwnWork(role, status);
 
 type Party = { name: string; address: string; landmark: string; zoneId: string };
 export type EditForm = {
