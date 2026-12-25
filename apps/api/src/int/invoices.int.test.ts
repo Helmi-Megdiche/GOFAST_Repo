@@ -486,3 +486,50 @@ describe("ESP-05 R803: the credit notes on a customer's invoices", () => {
     }
   });
 });
+
+describe("BO-10: the invoices of one customer record", () => {
+  it("BO-10 DR25: customer_record_id brings a company's invoices of every member, or a private customer's", async () => {
+    const c = await customer();
+    const boss = await merchant();
+    const member = await merchant(boss.company);
+    // the same member, buying in their own name
+    const own = { ...(await customer()), id: member.id };
+    await q("update core.addresses set owner_account_id = $2 where id = $1", [own.address, own.id]);
+    await q("update core.recipients set owner_account_id = $2 where id = $1", [
+      own.recipient,
+      own.id,
+    ]);
+    const mine = await invoice(c, "2026-12-03T09:00:00Z");
+    const first = await invoice(boss, "2026-12-03T10:00:00Z");
+    const second = await invoice(member, "2026-12-03T11:00:00Z");
+    const alone = await invoice(own, "2026-12-03T12:00:00Z");
+    const record = (id: string) => `/v1/invoices?customer_record_id=${id}`;
+
+    const staff = await person("accountant");
+    for (const [id, want] of [
+      [boss.company!, [second, first]],
+      [c.id, [mine]],
+      [member.id, [alone]],
+      [boss.id, []],
+      [randomUUID(), []],
+    ] as const)
+      expect(ids(await get(record(id), staff.cookie))).toEqual(want);
+    for (const role of STAFF) {
+      const res = await get(record(c.id), (await person(role)).cookie);
+      expect([role, res.statusCode]).toEqual([role, 200]);
+    }
+    for (const role of ["agent", "logistics", "cashier"]) {
+      const res = await get(record(c.id), (await person(role)).cookie);
+      expect([role, res.statusCode]).toEqual([role, 403]);
+    }
+    for (const w of [c, boss]) {
+      const refused = await get(record(w.company ?? w.id), w.cookie);
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json().error).toMatchObject({
+        code: "VALIDATION_FAILED",
+        fields: [{ name: "customer_record_id", reason: "staffOnly" }],
+      });
+    }
+    expect((await get("/v1/invoices?customer_record_id=nope", staff.cookie)).statusCode).toBe(400);
+  });
+});

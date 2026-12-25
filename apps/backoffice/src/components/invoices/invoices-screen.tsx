@@ -264,26 +264,29 @@ function InvoiceList({
   return <InvoiceTable answer={answer} query={query} />;
 }
 
-function InvoiceTable({
+export function InvoiceTable({
   answer,
   query,
+  ofCustomer,
 }: {
   answer: { status: "ok"; items: InvoiceSummary[]; nextCursor: string | null };
   query: ReturnType<typeof invoiceQuery>;
+  /** The list of one customer (A11), inside the caller's card: no customer column, and its own empty text. */
+  ofCustomer?: { empty: string };
 }) {
   const t = useTranslations("backoffice.invoices");
   const paged = usePagedList(answer, (client, cursor) => fetchInvoices(client, query, cursor));
   const today = todayTunis();
-  return (
-    <Card flush className="flex min-w-0 flex-col">
+  const list = (
+    <>
       {paged.items.length === 0 ? (
-        <p className="p-5 text-muted">{t("empty")}</p>
+        <p className="p-5 text-muted">{ofCustomer?.empty ?? t("empty")}</p>
       ) : (
         <Table label={t("caption")} caption={t("caption")} stacked>
           <THead>
             <Tr>
               <Th className={CELL}>{t("columns.number")}</Th>
-              <Th className={CELL}>{t("columns.customer")}</Th>
+              {ofCustomer ? null : <Th className={CELL}>{t("columns.customer")}</Th>}
               <Th className={CELL}>{t("columns.date")}</Th>
               <Th className={CELL}>{t("columns.dueOn")}</Th>
               <Th className={CELL} alignEnd>
@@ -301,7 +304,11 @@ function InvoiceTable({
           </THead>
           <TBody>
             {paged.items.map((invoice) => (
-              <InvoiceLineRow key={invoice.id} row={invoiceRow(invoice, today)} />
+              <InvoiceLineRow
+                key={invoice.id}
+                row={invoiceRow(invoice, today)}
+                showCustomer={!ofCustomer}
+              />
             ))}
           </TBody>
         </Table>
@@ -313,6 +320,13 @@ function InvoiceTable({
         failed={paged.failed}
         onMore={() => void paged.more()}
       />
+    </>
+  );
+  return ofCustomer ? (
+    list
+  ) : (
+    <Card flush className="flex min-w-0 flex-col">
+      {list}
     </Card>
   );
 }
@@ -322,7 +336,7 @@ const CELL = "px-2.5";
 
 const NONE = <span className="text-muted">–</span>;
 
-function InvoiceLineRow({ row }: { row: InvoiceRow }) {
+function InvoiceLineRow({ row, showCustomer }: { row: InvoiceRow; showCustomer: boolean }) {
   const t = useTranslations("backoffice.invoices");
   return (
     <Tr tone={row.late ? "error" : "default"}>
@@ -331,23 +345,25 @@ function InvoiceLineRow({ row }: { row: InvoiceRow }) {
           {row.number}
         </Ltr>
       </Td>
-      <Td className={CELL} label={t("columns.customer")}>
-        {row.customer === null ? (
-          NONE
-        ) : (
-          // Each name in its own direction, so the ellipsis falls at its end; its box is only as wide as the name, so names line up with
-          // their header in Arabic too, and with the other values on a phone (the stacked table, below 600 px).
-          <div className="@min-[600px]:min-w-28">
-            <bdi
-              dir="auto"
-              className="line-clamp-2 w-fit max-w-52 break-words"
-              title={row.customer}
-            >
-              {row.customer}
-            </bdi>
-          </div>
-        )}
-      </Td>
+      {showCustomer ? (
+        <Td className={CELL} label={t("columns.customer")}>
+          {row.customer === null ? (
+            NONE
+          ) : (
+            // Each name in its own direction, so the ellipsis falls at its end; its box is only as wide as the name, so names line up with
+            // their header in Arabic too, and with the other values on a phone (the stacked table, below 600 px).
+            <div className="@min-[600px]:min-w-28">
+              <bdi
+                dir="auto"
+                className="line-clamp-2 w-fit max-w-52 break-words"
+                title={row.customer}
+              >
+                {row.customer}
+              </bdi>
+            </div>
+          )}
+        </Td>
+      ) : null}
       <Td className={`${CELL} whitespace-nowrap`} label={t("columns.date")}>
         <DateTime value={row.issuedAt} style="mediumDate" />
       </Td>

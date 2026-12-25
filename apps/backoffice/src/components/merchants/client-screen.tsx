@@ -18,10 +18,12 @@ import {
   Tabs,
   type TabItem,
 } from "@fastgo/ui";
-import { DateOnly, DateTime, Money, Name } from "@/components/format";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { DateOnly, DateTime, Money, Name, ltrNumber } from "@/components/format";
+import { Link } from "@/i18n/navigation";
+import { canReadClaims, fetchQueue } from "@/lib/claims";
 import { canReadPayouts, fetchCodBalance, fetchPayouts, nextTuesday, payoutQuery } from "@/lib/cod";
 import { todayTunis } from "@/lib/dates";
+import { formatNumber } from "@/lib/indicators";
 import {
   canApproveContract,
   canPrepareContract,
@@ -35,25 +37,30 @@ import {
 } from "@/lib/merchants";
 import {
   canEditCustomers,
+  customerAddressToSearch,
   customerTabs,
   fetchCustomerRecord,
-  parseCustomerTab,
+  parseCustomerAddress,
   type CustomerRecord,
   type CustomerTab,
 } from "@/lib/customers";
+import { CustomerClaims } from "../customers/customer-claims";
 import { EditCustomer } from "../customers/customer-form-dialog";
+import { CustomerInvoices } from "../customers/customer-invoices";
 import { CustomerSuspension } from "../customers/customer-suspension";
 import { CustomerOrders, CustomerPlaces } from "../customers/record-tabs";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useAddressFilters } from "../use-address-filters";
 import { ApproveDialog, ContractTable, NewContract } from "./contracts";
 import { PayoutTable } from "./payout-table";
-import { LINK, useRole } from "./shared";
+import { LINK, SectionCard, useRole } from "./shared";
 
 /**
- * A11 (BO-10, DR12): one customer, merchant or private. The head (call, "Modifier" DR13), the key figures, then by role the tabs: orders
- * (DR03), the contracts (DR14 to DR16) and COD payouts (DR30) of a company, the addresses and people. A role reads only what it may, so
- * none of its calls is refused. Invoices and claims have their own screens. "Suspendre" and "Rouvrir" are BOR8.
+ * A11 (BO-10, DR12): one customer, merchant or private. The head (call, "Modifier" DR13), the key figures, then by role the tabs, in the
+ * order of the mockup: orders (DR03), invoices (DR25) and, for the accountant, their payments (DR26), claims (DR21) with the open ones
+ * counted on the tab, the addresses and people, then the contracts (DR14 to DR16) and COD payouts (DR30) of a company. The tab and the
+ * view of the claims are in the address. A role reads only what it may, so none of its calls is refused.
  */
 export function ClientScreen({ id }: { id: string }) {
   const role = useRole();
@@ -106,8 +113,6 @@ function ClientView({
   const customers = useTranslations("backoffice.customers");
   const locale = useLocale() as Locale;
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   // A step on a contract changes the outstanding too: both reads start over.
   const [round, setRound] = useState(0);
   // What the last step of the head has to say; a new step clears it.
@@ -132,9 +137,23 @@ function ClientView({
         }
       : null;
   const name = record.name ?? customers("noName");
-  const current = parseCustomerTab(params.get("onglet"), role, record.kind);
+  const [address, go] = useAddressFilters(
+    parseCustomerAddress(new URLSearchParams(params.toString()), role, record.kind),
+    customerAddressToSearch,
+  );
+  const current = address.tab;
+  const openClaims = useOpenClaims(record.id, role, current);
   const content: Record<CustomerTab, () => ReactNode> = {
     commandes: () => <CustomerOrders id={record.id} />,
+    factures: () => <CustomerInvoices id={record.id} role={role} />,
+    reclamations: () => (
+      <CustomerClaims
+        id={record.id}
+        view={address.view}
+        onView={(view) => go({ tab: "reclamations", view })}
+        onOpenCount={openClaims.report}
+      />
+    ),
     conditions: () =>
       company ? (
         <Conditions company={company} round={round} onStep={() => setRound((n) => n + 1)} />
@@ -156,9 +175,16 @@ function ClientView({
       />
     ),
   };
+  const label = (tab: CustomerTab) =>
+    tab === "reclamations" && openClaims.count !== null
+      ? t.rich("tabs.reclamationsCounted", {
+          count: formatNumber(openClaims.count, locale),
+          n: ltrNumber,
+        })
+      : t(tab === "adresses" && company ? "tabs.adressesUsers" : `tabs.${tab}`);
   const items: TabItem[] = customerTabs(role, record.kind).map((tab) => ({
     value: tab,
-    label: t(tab === "adresses" && company ? "tabs.adressesUsers" : `tabs.${tab}`),
+    label: label(tab),
     // Only the open tab reads.
     content: tab === current ? <div className="flex flex-col gap-4">{content[tab]()}</div> : null,
   }));
@@ -280,11 +306,30 @@ function ClientView({
         items={items}
         label={t("tabsLabel")}
         value={current}
-        onChange={(tab) => router.push(`${pathname}?onglet=${tab}`, { scroll: false })}
+        // `items` holds these values only. Another tab starts on the default view of the claims.
+        onChange={(tab) => go({ tab: tab as CustomerTab, view: "open" })}
         className="min-w-0"
       />
     </>
   );
+}
+
+/**
+ * The open claims counted on the tab: one read of a single claim, unless the claims tab is open, whose own reads give the count. A person who
+ * leaves that tab before it could count gets the read then.
+ */
+function useOpenClaims(id: string, role: BackofficeRole, current: CustomerTab) {
+  const [count, report] = useState<number | null>(null);
+  const asked = canReadClaims(role) && count === null && current !== "reclamations";
+  const { answer } = useRead(
+    async (client) =>
+      asked
+        ? fetchQueue(client, { view: "open", customer_record_id: id, limit: 1 })
+        : { status: "skipped" as const },
+    `claim count ${id} ${asked}`,
+  );
+  if (count === null && answer?.status === "ok") report(answer.counts.open);
+  return { count, report };
 }
 
 function OutstandingTile({ company, round }: { company: Company; round: number }) {
@@ -361,30 +406,6 @@ function CodTile({ companyId }: { companyId: string }) {
         )
       }
     />
-  );
-}
-
-function SectionCard({
-  id,
-  title,
-  actions,
-  children,
-}: {
-  id: string;
-  title: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Card as="section" flush aria-labelledby={id} className="flex min-w-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3">
-        <h2 id={id} className="text-h4">
-          {title}
-        </h2>
-        {actions}
-      </div>
-      {children}
-    </Card>
   );
 }
 

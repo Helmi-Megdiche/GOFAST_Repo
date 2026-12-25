@@ -210,7 +210,7 @@
   "BO-10": {
    "state": "done",
    "name": "Customers: record, history, suspension",
-   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit (MER9, BOR7), suspend and reopen with a reason (BOR8), filter of the suspended customers (RB2), the customer is told before the order form (RC11), an admin closes the account of a person removed from a company (QH2)"
+   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit (MER9, BOR7), suspend and reopen with a reason (BOR8), filter of the suspended customers (RB2), the customer is told before the order form (RC11), an admin closes the account of a person removed from a company (QH2), the invoices, payments and claims of the customer in their own tabs (ZB2)"
   },
   "BO-11": {
    "state": "partial",
@@ -1281,6 +1281,13 @@
    "title": "Orders: filters by offer, zone and no driver on the list; the driver and who made each step on the order page (BO-03)",
    "state": "done",
    "prs": [633]
+  },
+  {
+   "id": "ZB2",
+   "group": "borest",
+   "title": "Customer page: tabs for the customer's invoices and payments, and for their claims (BO-10)",
+   "state": "done",
+   "prs": [638]
   },
   {
    "id": "YB3",

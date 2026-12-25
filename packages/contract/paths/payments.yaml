@@ -53,6 +53,13 @@ get:
       description: Keeps the payments of one customer account's invoices.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: customer_record_id
+      in: query
+      description: >-
+        The `id` of a customer record (BO-10, A11): keeps the payments of the invoices of this company, whichever member ordered, or of this
+        private customer. An unknown id answers an empty page.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - name: method
       in: query
       description: Keeps the payments of one mode (A21 "Mode").

@@ -58,7 +58,8 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     return this.out<{ items: QueueRow[]; counts: TicketQueuePage["counts"] }>(
       actor,
       sql`select core.claim_queue(${q.view}, ${category}, ${q.priority ?? null}, ${q.dueBefore.toISOString()}::timestamptz,
-                                  ${q.after && JSON.stringify(q.after)}::jsonb, ${q.limit}, ${at.toISOString()}::timestamptz) as out`,
+                                  ${q.after && JSON.stringify(q.after)}::jsonb, ${q.limit}, ${at.toISOString()}::timestamptz,
+                                  ${q.customer_record_id ?? null}::uuid) as out`,
     );
   }
 

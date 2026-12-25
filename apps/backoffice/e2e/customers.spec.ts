@@ -347,7 +347,7 @@ test("DR03 DR12 A11: the tabs live in the address, the orders are the customer's
   const { fake } = await signIn(page, "agent");
   await page.goto(`/fr/clients/${YASMINE_ID}`);
   const tabs = page.getByRole("tablist", { name: "Rubriques de la fiche" }).getByRole("tab");
-  await expect(tabs).toHaveText(["Commandes", "Adresses et utilisateurs"]);
+  await expect(tabs).toHaveText(["Commandes", "Réclamations (1)", "Adresses et utilisateurs"]);
   const table = page.getByRole("table", { name: "Commandes du client" });
   await expect(table.getByRole("link", { name: "FG-R9XT-4MLA" })).toHaveAttribute(
     "href",
@@ -359,7 +359,7 @@ test("DR03 DR12 A11: the tabs live in the address, the orders are the customer's
   // An agent reads no money: no tile of it and no such read.
   await expect(page.locator("main").getByText("Encours", { exact: true })).toHaveCount(0);
   await expect(page.locator("main").getByText("Chiffre d'affaires 30 j")).toHaveCount(0);
-  await tabs.nth(1).click();
+  await tabs.nth(2).click();
   await expect(page).toHaveURL(/onglet=adresses$/);
   await expect(page.getByRole("heading", { name: "Utilisateurs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "+216 20 123 456" })).toBeVisible();
@@ -367,7 +367,7 @@ test("DR03 DR12 A11: the tabs live in the address, the orders are the customer's
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   await page.goForward();
   await page.reload();
-  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
   expect(fake.calls.filter((c) => /contracts|credit-balance|cod-/.test(c.path))).toEqual([]);
   expect(fake.unexpected).toEqual([]);
 });
@@ -381,8 +381,13 @@ test("DR12 A11: the figures of a private customer", async ({ page }) => {
   await expect(tiles).toContainText("TTC, hors annulées");
   await expect(tiles).toContainText("Solde impayé des retours");
   await expect(tiles).not.toContainText("COD");
-  // No DR03: the addresses are the only tab.
-  await expect(page.getByRole("tab")).toHaveText(["Adresses"]);
+  // No DR03: no orders, the invoices come first.
+  await expect(page.getByRole("tab")).toHaveText([
+    "Factures et règlements",
+    "Réclamations (1)",
+    "Adresses",
+  ]);
+  await page.getByRole("tab", { name: "Adresses" }).click();
   await expect(page.getByText("Lac 2, immeuble Omega")).toBeVisible();
 });
 
@@ -411,7 +416,7 @@ for (const locale of LOCALES) {
       await expect(page.locator("main tbody tr")).toHaveCount(ITEMS.length);
       await settled(page);
       await checkPage(page, locale);
-      // A company: four tiles and four tabs.
+      // A company: four tiles and six tabs.
       await page.goto(`/${locale.code}/clients/${YASMINE_ID}`);
       await expect(page.locator("main tbody tr")).toHaveCount(ITEMS.length);
       await settled(page);
@@ -892,5 +897,235 @@ for (const locale of LOCALES) {
       await checkPage(page, locale);
       await shot("dialog");
     });
+  }
+}
+
+// BO-10: the tabs "Factures et règlements" and "Réclamations" of A11.
+const NOW = new Date("2026-12-22T11:00:00Z");
+const tabsOf = (page: Page) => page.getByRole("tablist").getByRole("tab");
+const listReads = (calls: { path: string; search: string }[], path: string) =>
+  calls.filter((c) => c.path === path).map((c) => new URLSearchParams(c.search));
+const invoiceTable = (page: Page) => page.getByRole("table", { name: "Liste des factures" });
+const paymentTable = (page: Page) => page.getByRole("table", { name: "Règlements du client" });
+const claimRows = (page: Page) => page.locator("main tr[data-ticket]");
+const claimChips = (page: Page) =>
+  page.getByRole("group", { name: "Vues des réclamations" }).getByRole("button");
+
+test("BO-10 DR25 DR26 A11: which tabs each role has, and which lists it reads", async ({
+  browser,
+}) => {
+  const all = [
+    "Commandes",
+    "Factures et règlements",
+    "Réclamations (1)",
+    "Adresses et utilisateurs",
+    "Conditions",
+    "Reversements",
+  ];
+  const cases = [
+    { role: "management", tabs: all.slice(1), invoices: true, payments: false },
+    { role: "operations", tabs: all, invoices: true, payments: false },
+    {
+      role: "agent",
+      tabs: ["Commandes", "Réclamations (1)", "Adresses et utilisateurs"],
+      invoices: false,
+      payments: false,
+    },
+    { role: "customer_service", tabs: all.slice(0, 4), invoices: true, payments: false },
+    { role: "accountant", tabs: all.slice(1), invoices: true, payments: true },
+    { role: "admin", tabs: all, invoices: true, payments: false },
+  ];
+  for (const c of cases) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.clock.setFixedTime(NOW);
+    const { fake } = await signIn(page, c.role, customersApi(), [merchantApi().handler]);
+    await page.goto(`/fr/clients/${YASMINE_ID}`);
+    await expect(tabsOf(page).filter({ hasText: "Réclamations (1)" })).toHaveCount(1);
+    await expect(tabsOf(page), c.role).toHaveText(c.tabs);
+    await expect(tabsOf(page).filter({ hasText: "Factures" })).toHaveCount(c.invoices ? 1 : 0);
+    // An asked tab the role does not have opens its first one.
+    await page.goto(`/fr/clients/${YASMINE_ID}?onglet=factures`);
+    if (c.invoices) {
+      await expect(invoiceTable(page)).toContainText("FAC-2026-0000012");
+      await expect(paymentTable(page)).toHaveCount(c.payments ? 1 : 0);
+    } else await expect(tabsOf(page).first()).toHaveAttribute("aria-selected", "true");
+    await settled(page);
+    expect(listReads(fake.calls, "/v1/invoices").length > 0, c.role).toBe(c.invoices);
+    expect(listReads(fake.calls, "/v1/payments").length > 0, c.role).toBe(c.payments);
+    // The count: a read of one claim each time the page opens.
+    expect(listReads(fake.calls, "/v1/tickets/queue").map(String), c.role).toEqual(
+      Array(2).fill(`view=open&customer_record_id=${YASMINE_ID}&limit=1`),
+    );
+    for (const query of [
+      ...listReads(fake.calls, "/v1/invoices"),
+      ...listReads(fake.calls, "/v1/payments"),
+    ])
+      expect(query.get("customer_record_id")).toBe(YASMINE_ID);
+    expect(fake.unexpected, c.role).toEqual([]);
+    await context.close();
+  }
+});
+
+test("BO-10 DR25 DR26 A11: the customer's invoices and payments, with their links, no total", async ({
+  page,
+}) => {
+  const api = customersApi({ pageSize: 1 });
+  await signIn(page, "accountant", api, [merchantApi().handler]);
+  await page.goto(`/fr/clients/${YASMINE_ID}`);
+  const invoices = page.getByRole("region", { name: "Factures", exact: true });
+  await expect(invoices.locator("tbody tr")).toHaveCount(1);
+  await expect(invoiceTable(page).getByRole("columnheader", { name: "Client" })).toHaveCount(0);
+  await expect(invoices.getByRole("link", { name: /FAC-2026-0000012/ }).first()).toHaveAttribute(
+    "href",
+    `/fr/factures/${api.state.invoices[0]!.id}`,
+  );
+  await invoices.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(invoices.locator("tbody tr")).toHaveCount(2);
+  await expect(invoices).not.toContainText("FAC-2026-0000011");
+
+  const payments = page.getByRole("region", { name: "Règlements", exact: true });
+  await payments.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(payments.locator("tbody tr")).toHaveCount(2);
+  await expect(payments.getByRole("link", { name: /FAC-2026-0000010/ })).toHaveAttribute(
+    "href",
+    `/fr/factures/${api.state.payments[0]!.invoice_id}`,
+  );
+  await expect(payments).toContainText("Motif : Chèque impayé");
+  await expect(payments).not.toContainText("ESP-1");
+  await expect(payments.getByRole("button", { name: /Annuler/ })).toHaveCount(0);
+  await expect(payments.getByRole("link", { name: "Tous les règlements" })).toHaveAttribute(
+    "href",
+    "/fr/reglements",
+  );
+  // DR02: no figure of the company.
+  await expect(page.getByRole("tabpanel")).not.toContainText("Total des");
+});
+
+test("BO-10 DR21 A11: the claims views, their counts, the address, Back and reload", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+  await page.goto(`/fr/clients/${YASMINE_ID}`);
+  await tabsOf(page).filter({ hasText: "Réclamations" }).click();
+  await expect(page).toHaveURL(/\?onglet=reclamations$/);
+  await expect(claimChips(page)).toHaveText(["Ouvertes (1)", "Résolues (1)", "Archivées"]);
+  await expect(claimRows(page)).toHaveCount(1);
+  await expect(claimRows(page)).toContainText("T-2041");
+  await expect(claimRows(page)).toContainText("21 décembre 2026");
+  await expect(page.getByRole("columnheader", { name: "Ouverte le" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Client" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /T-2041/ })).toHaveAttribute(
+    "href",
+    "/fr/reclamations/T-2041",
+  );
+  await claimChips(page).nth(1).click();
+  await expect(page).toHaveURL(/\?onglet=reclamations&vue=resolved$/);
+  await expect(claimRows(page)).toContainText("T-1990");
+  await claimChips(page).nth(2).click();
+  await expect(page).toHaveURL(/vue=archived$/);
+  await expect(page.getByText("Aucune réclamation dans cette vue.")).toBeVisible();
+  await expect(claimChips(page).nth(0)).toHaveText("Ouvertes (1)");
+  await page.goBack();
+  await expect(claimChips(page).nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(claimRows(page)).toContainText("T-1990");
+  await page.reload();
+  await expect(claimChips(page).nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(tabsOf(page).filter({ hasText: "Réclamations (1)" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  // Leaving the tab drops the view; the count stays.
+  await tabsOf(page).filter({ hasText: "Commandes" }).click();
+  await expect(page).toHaveURL(/\?onglet=commandes$/);
+  await expect(tabsOf(page).filter({ hasText: "Réclamations (1)" })).toBeVisible();
+  // Opened on the claims tab: its own reads give the count, none of one claim.
+  expect(listReads(fake.calls, "/v1/tickets/queue").filter((q) => q.has("limit"))).toHaveLength(1);
+  for (const query of listReads(fake.calls, "/v1/tickets/queue"))
+    expect(query.get("customer_record_id")).toBe(YASMINE_ID);
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("BO-10 A11: a list that fails or is refused offers a retry; empty lists say so", async ({
+  page,
+}) => {
+  const api = customersApi();
+  api.state.listReply = apiError(500, "INTERNAL_ERROR");
+  await signIn(page, "accountant", api, [merchantApi().handler]);
+  await page.goto(`/fr/clients/${YASMINE_ID}`);
+  await expect(page.getByText("Impossible de charger les factures.")).toBeVisible();
+  await expect(page.getByText("Impossible de charger les règlements.")).toBeVisible();
+  // No count while the read failed.
+  await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations");
+  api.state.listReply = apiError(403, "FORBIDDEN");
+  await page.getByRole("button", { name: "Réessayer" }).first().click();
+  await expect(page.getByText("Impossible de charger les factures.")).toBeVisible();
+  await expect(page.locator("main h1")).toHaveText("Boutique Yasmine");
+  await tabsOf(page).filter({ hasText: "Réclamations" }).click();
+  await expect(page.getByText("Impossible de charger les réclamations.")).toBeVisible();
+  api.state.listReply = null;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(claimRows(page)).toHaveCount(1);
+  await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations (1)");
+
+  api.state.invoices = [];
+  api.state.payments = [];
+  api.state.claims = [];
+  await page.goto(`/fr/clients/${YASMINE_ID}?onglet=factures`);
+  await expect(page.getByText("Aucune facture.")).toBeVisible();
+  await expect(page.getByText("Aucun règlement.")).toBeVisible();
+  await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations (0)");
+  await tabsOf(page).filter({ hasText: "Réclamations" }).click();
+  await expect(page.getByText("Aucune réclamation dans cette vue.")).toBeVisible();
+});
+
+test("BO-10 A11: the claims tab left before it could count: the count is read then", async ({
+  page,
+}) => {
+  const api = customersApi();
+  api.state.listReply = apiError(500, "INTERNAL_ERROR");
+  await signIn(page, "operations", api, [merchantApi().handler]);
+  await page.goto(`/fr/clients/${YASMINE_ID}?onglet=reclamations`);
+  await expect(page.getByText("Impossible de charger les réclamations.")).toBeVisible();
+  api.state.listReply = null;
+  await tabsOf(page).filter({ hasText: "Commandes" }).click();
+  await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations (1)");
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    for (const tab of ["factures", "reclamations"]) {
+      test(`BO-10 A11 ${tab} in ${locale.code} at ${viewport.width}px: no horizontal scroll, no cut column, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.clock.setFixedTime(NOW);
+        // The accountant sees both cards of the invoices tab.
+        const role = tab === "factures" ? "accountant" : "operations";
+        const { fake } = await signIn(page, role, customersApi(), [merchantApi().handler]);
+        await page.goto(`/${locale.code}/clients/${YASMINE_ID}?onglet=${tab}`);
+        await expect(page.locator("main tbody tr").first()).toBeVisible();
+        await settled(page);
+        for (const theme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await checkPage(page, locale);
+          // No table is wider than its box.
+          const cut = await page
+            .locator("main table")
+            .evaluateAll((tables) =>
+              tables.map((table) => table.scrollWidth - table.parentElement!.clientWidth),
+            );
+          expect(Math.max(...cut), "table wider than its box, in px").toBeLessThanOrEqual(0);
+          if (SHOTS)
+            await page.screenshot({
+              path: `${SHOTS}/zb2-${tab}-${locale.code}-${viewport.width}-${theme}.png`,
+              fullPage: true,
+            });
+        }
+        expect(fake.unexpected).toEqual([]);
+      });
+    }
   }
 }

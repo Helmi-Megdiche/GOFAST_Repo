@@ -22,6 +22,8 @@ export type InvoiceListQuery = {
   to?: string;
   number?: string;
   customerId?: string;
+  /** BO-10: a company id, or a private customer's account id. */
+  customerRecordId?: string;
   /** RA17 (FIN-07): true keeps the late ones, false the others. */
   overdue?: boolean;
   elFatooraStatus?: ElFatooraStatusOut[];
@@ -63,9 +65,18 @@ export class InvoicesService {
 
   async list(actor: Actor, q: InvoiceListQuery): Promise<InvoiceListOut> {
     await requireMoneyReader(this.d.money, actor);
-    // `customer_id` is a staff filter: a customer who sends it (even their own id) is refused.
-    if (q.customerId !== undefined && isCustomer(actor))
-      throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "staffOnly" }]);
+    // `customer_id` and `customer_record_id` are staff filters: a customer who sends one (even their own id) is refused.
+    const staffOnly = (
+      [
+        ["customer_id", q.customerId],
+        ["customer_record_id", q.customerRecordId],
+      ] as const
+    ).filter(([, v]) => v !== undefined);
+    if (staffOnly.length > 0 && isCustomer(actor))
+      throw new ApiError(
+        "VALIDATION_FAILED",
+        staffOnly.map(([name]) => ({ name, reason: "staffOnly" })),
+      );
     // RV-22: a date the database cannot read (year 0000) is a 400 here, not a 500 from the cast.
     const bad = (["from", "to"] as const).filter(
       (k) => q[k] !== undefined && !isStorableTimestamp(`${q[k]}T00:00:00Z`),
