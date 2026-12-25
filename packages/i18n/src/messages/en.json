@@ -2158,7 +2158,9 @@
         "lastAdmin": "You are the only administrator of your company. Make someone else an administrator or remove the other members before you close your account.",
         "seeTeam": "See my team",
         "openClaim": "A claim is still open. You will be able to close your account once it is resolved.",
-        "seeClaims": "See my claims"
+        "seeClaims": "See my claims",
+        "companyActiveOrder": "Your company still has a delivery in progress. Complete the deliveries before closing your account.",
+        "companyAmountDue": "Your company still has an invoice to pay. Pay the invoices before closing your account."
       },
       "unknown": "We do not know whether your account was closed. Sign in to check."
     },
@@ -4581,6 +4583,22 @@
         "suspendedDone": "Customer suspended.",
         "reopenedDone": "Customer reopened.",
         "since": "Suspended on <date></date>. Reason: <reason></reason>"
+      },
+      "formerMembers": {
+        "title": "Former members",
+        "text": "Removed from the company, they can no longer sign in. Close the account when the person asks.",
+        "removed": "removed on <date></date>",
+        "close": "Close the account",
+        "closeName": "Close the account of {name}",
+        "dialogTitle": "Close the account of <name></name>?",
+        "dialogText": "Name, phone, e-mail and sign-in are erased for good. The orders and invoices stay.",
+        "asked": "The person asked for their account to be closed.",
+        "askedMissing": "Tick this box to close the account.",
+        "cancel": "Cancel",
+        "confirm": "Close for good",
+        "sending": "Sending…",
+        "done": "Account closed.",
+        "alreadyClosed": "This account is already closed. The record has been reloaded."
       }
     },
     "payouts": {
@@ -5243,7 +5261,8 @@
         "campaignApproved": "Campaign approved",
         "campaignStopped": "Campaign stopped",
         "customer_phoneVerified": "Customer's phone verified with an agent",
-        "customer_phoneCode": "Code requested for a caller"
+        "customer_phoneCode": "Code requested for a caller",
+        "customer_member_account_closed": "Former member's account closed"
       },
       "entities": {
         "account": "Account",
@@ -5833,7 +5852,11 @@
         "invalid": "The information sent is not valid.",
         "unavailable": "The service is not responding. Try again.",
         "alreadySuspended": "This customer is already suspended. The record has been reloaded.",
-        "notSuspended": "This customer is no longer suspended. The record has been reloaded."
+        "notSuspended": "This customer is no longer suspended. The record has been reloaded.",
+        "activeOrder": "A delivery this person ordered is still running. The account can be closed once it is over.",
+        "amountDue": "This person still owes an amount. It must be paid before the account is closed.",
+        "openClaim": "A claim this person opened is not resolved. Resolve it before closing the account.",
+        "stillMember": "This person is a member of a company again. Remove them before closing their account."
       }
     },
     "pricing": {

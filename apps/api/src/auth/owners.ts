@@ -534,6 +534,7 @@ const CUSTOMER_RECORDS = new Set([
   "getCustomerRecord",
   "updateCustomerRecord",
   "suspendCustomerRecord",
+  "closeFormerMember",
   "reopenCustomerRecord",
 ]);
 

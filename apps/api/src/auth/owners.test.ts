@@ -234,6 +234,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "cancelRound",
       "checkWeeklyControl",
       "closeAccountingMonth",
+      "closeFormerMember",
       "closeMe",
       "confirmCashCount",
       "confirmOrder",

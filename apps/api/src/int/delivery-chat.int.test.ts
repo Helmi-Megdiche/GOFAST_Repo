@@ -127,6 +127,8 @@ async function customer(role: "individual" | "merchant", company?: string) {
       "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'user')",
       [c, id],
     );
+    // QA7: a member who signs in; else a colleague who closes is the last one, held by the company's running order
+    await env.q("update core.accounts set password_hash = 'x' where id = $1", [id]);
   }
   return env.session(id);
 }

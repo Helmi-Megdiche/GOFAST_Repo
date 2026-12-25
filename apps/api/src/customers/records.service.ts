@@ -70,6 +70,13 @@ export interface RecordsPort {
     reason: string,
     at: Date,
   ): Promise<CustomerRecordOut>;
+  /** QH2: closes the account of a person removed from the company; the database checks the role and the rules, and writes the audit line. */
+  closeFormerMember(
+    actor: Actor,
+    id: string,
+    accountId: string,
+    at: Date,
+  ): Promise<CustomerRecordOut>;
 }
 
 /** Rows DR02 and DR14: they read no money. */
@@ -83,7 +90,14 @@ const trimmed = <T extends string | null | undefined>(v: T): T =>
 
 export class RecordsService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: RecordsPort; now?: () => Date }) {
+  constructor(
+    private readonly d: {
+      port: RecordsPort;
+      sessions?: { destroyAll(accountId: string): Promise<unknown> };
+      warn?: (message: string) => void;
+      now?: () => Date;
+    },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
@@ -163,6 +177,19 @@ export class RecordsService {
 
   reopen(actor: Actor, id: string, reason: string): Promise<CustomerRecordOut> {
     return this.setSuspension(actor, id, false, reason);
+  }
+
+  async closeFormerMember(actor: Actor, id: string, accountId: string): Promise<CustomerRecordOut> {
+    const record = await this.d.port.closeFormerMember(actor, id, accountId, this.now());
+    // After the commit, as when the person closes alone: best effort, the stored status refuses the sessions.
+    try {
+      await this.d.sessions?.destroyAll(accountId);
+    } catch {
+      this.d.warn?.(
+        "close: the sessions of the closed account could not be destroyed; the stored status refuses them",
+      );
+    }
+    return record;
   }
 
   private async setSuspension(

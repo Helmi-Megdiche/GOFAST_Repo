@@ -2158,7 +2158,9 @@
         "lastAdmin": "Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte.",
         "seeTeam": "Voir mon équipe",
         "openClaim": "Une réclamation est encore en cours. Vous pourrez fermer votre compte quand elle sera résolue.",
-        "seeClaims": "Voir mes réclamations"
+        "seeClaims": "Voir mes réclamations",
+        "companyActiveOrder": "Votre entreprise a encore une livraison en cours. Terminez les livraisons avant de fermer votre compte.",
+        "companyAmountDue": "Votre entreprise a encore une facture à payer. Payez les factures avant de fermer votre compte."
       },
       "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
     },
@@ -4581,6 +4583,22 @@
         "suspendedDone": "Client suspendu.",
         "reopenedDone": "Client rouvert.",
         "since": "Suspendu le <date></date>. Motif : <reason></reason>"
+      },
+      "formerMembers": {
+        "title": "Anciens membres",
+        "text": "Retirés de l'entreprise, ils ne peuvent plus se connecter. Fermez le compte quand la personne le demande.",
+        "removed": "retiré le <date></date>",
+        "close": "Fermer le compte",
+        "closeName": "Fermer le compte de {name}",
+        "dialogTitle": "Fermer le compte de <name></name> ?",
+        "dialogText": "Le nom, le téléphone, l'e-mail et la connexion sont effacés définitivement. Les commandes et les factures restent.",
+        "asked": "La personne a demandé la fermeture de son compte.",
+        "askedMissing": "Cochez cette case pour fermer le compte.",
+        "cancel": "Annuler",
+        "confirm": "Fermer définitivement",
+        "sending": "Envoi…",
+        "done": "Compte fermé.",
+        "alreadyClosed": "Ce compte est déjà fermé. La fiche a été actualisée."
       }
     },
     "payouts": {
@@ -5243,7 +5261,8 @@
         "campaignApproved": "Campagne validée",
         "campaignStopped": "Campagne arrêtée",
         "customer_phoneVerified": "Téléphone d'un client vérifié avec un agent",
-        "customer_phoneCode": "Code demandé pour un appelant"
+        "customer_phoneCode": "Code demandé pour un appelant",
+        "customer_member_account_closed": "Compte d'un ancien membre fermé"
       },
       "entities": {
         "account": "Compte",
@@ -5833,7 +5852,11 @@
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez.",
         "alreadySuspended": "Ce client est déjà suspendu. La fiche a été actualisée.",
-        "notSuspended": "Ce client n'est plus suspendu. La fiche a été actualisée."
+        "notSuspended": "Ce client n'est plus suspendu. La fiche a été actualisée.",
+        "activeOrder": "Une livraison commandée par cette personne est encore en cours. Le compte pourra être fermé quand elle sera terminée.",
+        "amountDue": "Cette personne doit encore un montant. Il doit être réglé avant de fermer le compte.",
+        "openClaim": "Une réclamation ouverte par cette personne n'est pas résolue. Résolvez-la avant de fermer le compte.",
+        "stillMember": "Cette personne est de nouveau membre d'une entreprise. Retirez-la avant de fermer son compte."
       }
     },
     "pricing": {

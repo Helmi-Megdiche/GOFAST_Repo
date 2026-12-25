@@ -721,6 +721,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
+| `backoffice.audit.actions.customer_member_account_closed` | إغلاق حساب عضو سابق | Compte d'un ancien membre fermé | [ ] |
 | `backoffice.audit.actions.customer_phoneCode` | طلب رمز لمتصل | Code demandé pour un appelant | [ ] |
 | `backoffice.audit.actions.customer_phoneVerified` | تأكيد هاتف عميل مع وكيل | Téléphone d'un client vérifié avec un agent | [ ] |
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
@@ -1556,6 +1557,20 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.codOn` | الثلاثاء <date></date> | Mardi <date></date> | [ ] |
 | `backoffice.client.conditions` | الشروط | Conditions | [ ] |
 | `backoffice.client.error` | تعذر تحميل العميل. | Impossible de charger le client. | [ ] |
+| `backoffice.client.formerMembers.alreadyClosed` | هذا الحساب مغلق بالفعل. تم تحديث البطاقة. | Ce compte est déjà fermé. La fiche a été actualisée. | [ ] |
+| `backoffice.client.formerMembers.asked` | طلب الشخص إغلاق حسابه. | La personne a demandé la fermeture de son compte. | [ ] |
+| `backoffice.client.formerMembers.askedMissing` | ضع علامة في هذه الخانة لإغلاق الحساب. | Cochez cette case pour fermer le compte. | [ ] |
+| `backoffice.client.formerMembers.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.client.formerMembers.close` | إغلاق الحساب | Fermer le compte | [ ] |
+| `backoffice.client.formerMembers.closeName` | إغلاق الحساب: {name} | Fermer le compte de {name} | [ ] |
+| `backoffice.client.formerMembers.confirm` | إغلاق نهائي | Fermer définitivement | [ ] |
+| `backoffice.client.formerMembers.dialogText` | يُمحى الاسم والهاتف والبريد الإلكتروني وتسجيل الدخول نهائيًا. تبقى الطلبات والفواتير. | Le nom, le téléphone, l'e-mail et la connexion sont effacés définitivement. Les commandes et les factures restent. | [ ] |
+| `backoffice.client.formerMembers.dialogTitle` | إغلاق حساب <name></name>؟ | Fermer le compte de <name></name> ? | [ ] |
+| `backoffice.client.formerMembers.done` | تم إغلاق الحساب. | Compte fermé. | [ ] |
+| `backoffice.client.formerMembers.removed` | حُذف في <date></date> | retiré le <date></date> | [ ] |
+| `backoffice.client.formerMembers.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.client.formerMembers.text` | تم حذفهم من الشركة ولم يعد بإمكانهم تسجيل الدخول. أغلق الحساب عندما يطلب الشخص ذلك. | Retirés de l'entreprise, ils ne peuvent plus se connecter. Fermez le compte quand la personne le demande. | [ ] |
+| `backoffice.client.formerMembers.title` | الأعضاء السابقون | Anciens membres | [ ] |
 | `backoffice.client.individual` | فرد | Particulier | [ ] |
 | `backoffice.client.limit` | السقف <amount></amount> | Plafond <amount></amount> | [ ] |
 | `backoffice.client.limitReached` | الدفع على الحساب موقوف: تم بلوغ السقف | Paiement en compte suspendu : plafond atteint | [ ] |
@@ -1692,7 +1707,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.empty` | لا يوجد عملاء. | Aucun client. | [ ] |
 | `backoffice.customers.error` | تعذر تحميل العملاء. | Impossible de charger les clients. | [ ] |
 | `backoffice.customers.errors.accountActive` | أصبح العميل يستعمل حسابه: لم يعد بالإمكان تغيير هذا الحقل هنا. | Le client utilise désormais son compte : ce champ ne peut plus être modifié ici. | [ ] |
+| `backoffice.customers.errors.activeOrder` | هناك توصيل طلبه هذا الشخص لا يزال قيد التنفيذ. يمكن إغلاق الحساب عند انتهائه. | Une livraison commandée par cette personne est encore en cours. Le compte pourra être fermé quand elle sera terminée. | [ ] |
 | `backoffice.customers.errors.alreadySuspended` | هذا العميل موقوف بالفعل. تم تحديث بطاقته. | Ce client est déjà suspendu. La fiche a été actualisée. | [ ] |
+| `backoffice.customers.errors.amountDue` | لا يزال على هذا الشخص مبلغ مستحق. يجب تسديده قبل إغلاق الحساب. | Cette personne doit encore un montant. Il doit être réglé avant de fermer le compte. | [ ] |
 | `backoffice.customers.errors.busy` | الطلب قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.customers.errors.closed` | هذا الحساب مغلق. | Ce compte est fermé. | [ ] |
 | `backoffice.customers.errors.emailTaken` | يوجد حساب يستعمل هذا البريد الإلكتروني. | Un compte utilise déjà cet e-mail. | [ ] |
@@ -1701,7 +1718,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.errors.noContact` | ليس لهذه الشركة أي مسؤول نشط: لا يمكن تغيير هذه الحقول. | Cette société n'a aucun administrateur actif : ces champs ne peuvent pas être modifiés. | [ ] |
 | `backoffice.customers.errors.notFound` | العميل غير موجود. حدّث الصفحة. | Client introuvable. Actualisez la page. | [ ] |
 | `backoffice.customers.errors.notSuspended` | هذا العميل لم يعد موقوفا. تم تحديث بطاقته. | Ce client n'est plus suspendu. La fiche a été actualisée. | [ ] |
+| `backoffice.customers.errors.openClaim` | هناك شكوى فتحها هذا الشخص لم تُحل بعد. حلّها قبل إغلاق الحساب. | Une réclamation ouverte par cette personne n'est pas résolue. Résolvez-la avant de fermer le compte. | [ ] |
 | `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
+| `backoffice.customers.errors.stillMember` | عاد هذا الشخص عضوًا في شركة. احذفه منها قبل إغلاق حسابه. | Cette personne est de nouveau membre d'une entreprise. Retirez-la avant de fermer son compte. | [ ] |
 | `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.customers.form.companyName` | الاسم الاجتماعي | Raison sociale | [ ] |
@@ -7784,6 +7803,8 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.network` | فشل الإغلاق. أعد المحاولة. | La fermeture a échoué. Réessayez. | [ ] |
 | `profile.close.refused.activeOrder` | هناك طلب لا يزال قيد التنفيذ. يمكنك إغلاق حسابك عند انتهائه. | Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée. | [ ] |
 | `profile.close.refused.amountDue` | هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك. | Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte. | [ ] |
+| `profile.close.refused.companyActiveOrder` | لا يزال لدى شركتك توصيل قيد التنفيذ. أنهوا عمليات التوصيل قبل إغلاق حسابك. | Votre entreprise a encore une livraison en cours. Terminez les livraisons avant de fermer votre compte. | [ ] |
+| `profile.close.refused.companyAmountDue` | لا تزال على شركتك فاتورة غير مدفوعة. سدّدوا الفواتير قبل إغلاق حسابك. | Votre entreprise a encore une facture à payer. Payez les factures avant de fermer votre compte. | [ ] |
 | `profile.close.refused.dismiss` | إغلاق | Fermer | [ ] |
 | `profile.close.refused.lastAdmin` | أنت المسؤول الوحيد في شركتك. عيّن مسؤولاً آخر أو احذف بقية الأعضاء قبل إغلاق حسابك. | Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte. | [ ] |
 | `profile.close.refused.openClaim` | لا تزال هناك شكوى قيد المعالجة. يمكنك إغلاق حسابك بعد حلها. | Une réclamation est encore en cours. Vous pourrez fermer votre compte quand elle sera résolue. | [ ] |

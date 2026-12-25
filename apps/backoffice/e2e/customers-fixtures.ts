@@ -61,6 +61,7 @@ export const customerRecord = (
           ]
         : [],
     addresses: [],
+    former_members: [],
     ...over,
   };
 };
@@ -153,11 +154,15 @@ export function customersApi(
     pageSize: init.pageSize ?? 50,
     /** False for Agent and Service client: no money, no counts. */
     money: init.money ?? true,
-    /** What the next PATCH, suspend or reopen answers instead of doing it. */
+    /** Only Admin reads the former members: null for every other role. */
+    admin: false,
+    /** What the next PATCH, suspend, reopen or account closing answers instead of doing it. */
     refuse: null as Reply | null,
   };
-  const masked = (r: CustomerRecord): CustomerRecord =>
-    state.money ? r : { ...r, finance: null, revenue_30d_millimes: null };
+  const masked = (r: CustomerRecord): CustomerRecord => {
+    const seen = state.admin ? r : { ...r, former_members: null };
+    return state.money ? seen : { ...seen, finance: null, revenue_30d_millimes: null };
+  };
   const summary = (r: CustomerRecord): Summary => ({
     id: r.id,
     kind: r.kind,
@@ -237,6 +242,15 @@ export function customersApi(
       if (state.refuse) return state.refuse;
       const { reason } = call.body as components["schemas"]["CustomerSuspensionReason"];
       record.suspension = suspend ? { reason, suspended_at: "2026-12-20T23:30:00Z" } : null;
+      return { status: 200, body: masked(record) };
+    }
+    const close = /^\/v1\/customer-records\/([^/]+)\/former-members\/([^/]+)\/close$/.exec(path);
+    if (close && method === "POST") {
+      const record = state.records.find((r) => r.id === close[1]);
+      const person = record?.former_members?.find((p) => p.account_id === close[2]);
+      if (!record || !person) return error(404, "NOT_FOUND");
+      if (state.refuse) return state.refuse;
+      record.former_members = record.former_members!.filter((p) => p !== person);
       return { status: 200, body: masked(record) };
     }
     const one = /^\/v1\/customer-records\/([^/]+)$/.exec(path);
