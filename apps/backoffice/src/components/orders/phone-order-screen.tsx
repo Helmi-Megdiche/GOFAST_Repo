@@ -210,7 +210,11 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     if (answer.status === "found") setSender({ name: answer.customer.name });
   };
 
-  const find = () => {
+  // After the code, the next thing to type is the sender's name.
+  const senderNameRef = useRef<HTMLInputElement>(null);
+  const focusSender = useRef(false);
+  const find = (thenSender: boolean) => {
+    focusSender.current = thenSender;
     const asked = ++turn.current;
     setNow(Date.now());
     setLookup({ status: "busy" });
@@ -222,12 +226,15 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
 
   const search = (event: FormEvent) => {
     event.preventDefault();
-    if (lookup.status !== "busy") find();
+    if (lookup.status === "busy") return;
+    find(false);
   };
 
-  // After the code, the next thing to type is the sender's name.
-  const senderNameRef = useRef<HTMLInputElement>(null);
-  const focusSender = useRef(false);
+  const takeProved = async (answer: Parameters<typeof take>[0]) => {
+    setNow(Date.now());
+    focusSender.current = true;
+    await take(answer);
+  };
   useEffect(() => {
     if (!focusSender.current || customer === null) return;
     focusSender.current = false;
@@ -394,12 +401,8 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
           {codePhone !== null ? (
             <CallerCode
               phone={codePhone}
-              onFound={async (answer) => {
-                setNow(Date.now());
-                focusSender.current = true;
-                await take(answer);
-              }}
-              onAlreadyVerified={find}
+              onFound={takeProved}
+              onAlreadyVerified={() => find(true)}
             />
           ) : null}
           {locked ? <p className="text-sm text-muted">{t("locked")}</p> : null}

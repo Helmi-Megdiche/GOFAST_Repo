@@ -1256,6 +1256,25 @@ test("BO-04 R102 too many sends or tries say when to come back; a resend once it
   expect(calls(api, "POST", SENDS)).toHaveLength(3);
 });
 
+test("BO-04 R102 the phone typed again within the minute: the first SMS can still be entered", async ({
+  page,
+}) => {
+  await codeSetup(page, {
+    send: () => ({
+      status: 429,
+      body: { error: { code: "TOO_MANY_ATTEMPTS", message: "x", fields: [], trace_id: "t" } },
+      headers: { "Retry-After": "40" },
+    }),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await button(page, "Envoyer le code").click();
+  await expect(card(page).getByText(/Trop d'essais ou d'envois/)).toBeVisible();
+  await codeInput(page).fill("123456");
+  await button(page, "Vérifier le code").click();
+  await expect(senderName(page)).toBeFocused();
+});
+
 test("BO-04 R102 a customer whose phone was never verified: code, then the known customer", async ({
   page,
 }) => {
@@ -1288,6 +1307,7 @@ test("BO-04 R102 a phone already verified on send is looked up again; a staff ph
   reason = "phoneVerified";
   await button(page, "Envoyer le code").click();
   await expect(card(page).getByText(/Client connu/)).toBeVisible();
+  await expect(senderName(page)).toBeFocused();
   expect(calls(api, "GET", "/v1/customers")).toHaveLength(2);
 });
 

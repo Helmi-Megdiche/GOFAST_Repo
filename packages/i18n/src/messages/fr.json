@@ -5200,7 +5200,8 @@
         "staffShift_added": "Pointage ajouté",
         "staffShift_ended": "Pointage terminé",
         "staffShift_removed": "Pointage retiré",
-        "customer_phoneVerified": "Téléphone d'un client vérifié avec un agent"
+        "customer_phoneVerified": "Téléphone d'un client vérifié avec un agent",
+        "customer_phoneCode": "Code demandé pour un appelant"
       },
       "entities": {
         "account": "Compte",

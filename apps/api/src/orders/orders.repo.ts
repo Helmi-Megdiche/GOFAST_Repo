@@ -462,6 +462,17 @@ export class OrdersRepo implements OrdersPort {
       const refusal = await creditRefusal(tx, owner.company, quote.totalMillimes, at);
       if (refusal) throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: refusal }]);
     }
+    // R209: the code a caller read to the agent is the proof of the order of that call, and an order never confirms itself with its own proof.
+    // The first order of a customer whose phone was proved that way waits for an agent, as a guest's first order does.
+    const ownProof =
+      plan.customer !== null &&
+      (
+        await tx.execute(
+          sql`select a.phone_proved_to_staff and not exists (select 1 from core.orders o
+                where o.owner_account_id = ${owner.account}::uuid or o.owner_company_id = ${owner.company}::uuid) as own_proof
+                from core.accounts a where a.id = ${plan.customer.id}::uuid`,
+        )
+      ).rows[0]?.own_proof === true;
     const address = async (
       a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
       zoneId: string,
@@ -553,7 +564,7 @@ export class OrdersRepo implements OrdersPort {
     const locked = await this.lock(tx, orderId, "creator");
     // R209, BO-05: the reasons are kept whatever else keeps the order waiting (an unpinned address).
     const holdReasons = await this.holdReasons(tx, orderId, at);
-    if (plan.autoConfirm(locked, holdReasons)) {
+    if (!ownProof && plan.autoConfirm(locked, holdReasons)) {
       await tx.execute(
         sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
       );

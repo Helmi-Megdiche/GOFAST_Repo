@@ -5200,7 +5200,8 @@
         "staffShift_added": "إضافة تسجيل حضور",
         "staffShift_ended": "إنهاء تسجيل حضور",
         "staffShift_removed": "سحب تسجيل حضور",
-        "customer_phoneVerified": "تأكيد هاتف عميل مع وكيل"
+        "customer_phoneVerified": "تأكيد هاتف عميل مع وكيل",
+        "customer_phoneCode": "طلب رمز لمتصل"
       },
       "entities": {
         "account": "حساب",

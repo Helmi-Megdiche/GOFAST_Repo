@@ -2,7 +2,7 @@
 -- the API then finds or makes the light account with a proved phone; POST /v1/orders with `customer_id` is unchanged (0041).
 --
 -- Two definers owned by fastgo_account_writer, EXECUTE for the app only. The STORED role of the caller is read (RV-19): Agent, Operations,
--- Admin (DR04), as core.find_customer (0039). No new grant: the columns and policies of 0034, 0076, 0095, 0103 and 0158 are enough.
+-- Admin (DR04), as core.find_customer (0039). The grants are those of 0034, 0076, 0095, 0103 and 0158, plus the new column below.
 -- 0171 and 0172 belong to other work: the gap is intended.
 
 do $$
@@ -12,22 +12,37 @@ begin
   end if;
 end $$;
 
--- What the phone is, read before a code is sent: 'none', 'unverified', 'verified' or 'notCustomer' (staff, driver).
+-- R209: the code a caller read to an agent is the proof of the order taken in that call, and an order never confirms itself with its own proof.
+-- The API reads this mark: the first order of such an account, taken by phone, waits for an agent. Never set back: once an order exists it has
+-- no effect.
+alter table core.accounts add column phone_proved_to_staff boolean not null default false;
+grant select (phone_proved_to_staff) on core.accounts to fastgo_app, fastgo_readonly;
+grant insert (phone_proved_to_staff), update (phone_proved_to_staff) on core.accounts to fastgo_account_writer;
+
+-- What the phone is, read before a code is sent: 'none', 'unverified', 'verified' or 'notCustomer' (staff, driver). Every call is written to the
+-- audit log, sent or refused, as core.find_customer does (R805): the last four digits of the phone only (RV-18).
 create function core.phone_order_phone_state(p_phone text) returns text
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+  v_id uuid;
   v_state text;
 begin
-  perform 1 from core.accounts a
-    where a.id = core.app_user_id() and a.status = 'active' and a.role in ('agent', 'operations', 'admin') for share;
+  select a.role into v_role from core.accounts a
+    where a.id = v_actor and a.status = 'active' and a.role in ('agent', 'operations', 'admin') for share;
   if not found then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
-  select case
+  select a.id, case
            when not (a.status = 'active' and a.kind in ('customer', 'merchant') and a.role in ('individual', 'merchant')) then 'notCustomer'
            when a.phone_verified_at is null then 'unverified'
            else 'verified'
-         end into v_state
+         end into v_id, v_state
     from core.accounts a where a.phone_e164 = p_phone;
-  return coalesce(v_state, 'none');
+  v_state := coalesce(v_state, 'none');
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (v_actor, v_role, 'customer.phoneCode', 'customer', v_id::text,
+            jsonb_build_object('state', v_state, 'phone_tail', right(coalesce(p_phone, ''), 4)));
+  return v_state;
 end $$;
 
 -- Called only after the code is spent. The CustomerLookup of the phone's account, now verified, or of a new light account (no password, no
@@ -61,14 +76,14 @@ begin
       v_kind := v_found.kind;
       v_name := coalesce(v_found.full_name, '');
       if v_found.phone_verified_at is null then
-        update core.accounts a set phone_verified_at = p_at, updated_at = p_at where a.id = v_id;
+        update core.accounts a set phone_verified_at = p_at, phone_proved_to_staff = true, updated_at = p_at where a.id = v_id;
         v_action := 'customer.phoneVerified';
       end if;
       exit;
     end if;
     begin
-      insert into core.accounts (kind, role, phone_e164, phone_verified_at, locale)
-        values ('customer', 'individual', p_phone, p_at, coalesce(p_locale, 'fr'))
+      insert into core.accounts (kind, role, phone_e164, phone_verified_at, phone_proved_to_staff, locale)
+        values ('customer', 'individual', p_phone, p_at, true, coalesce(p_locale, 'fr'))
         returning core.accounts.id into v_id;
       v_action := 'account.createLight';
       exit;

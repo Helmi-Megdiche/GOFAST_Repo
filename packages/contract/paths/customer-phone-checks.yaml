@@ -5,6 +5,7 @@ post:
     QH1 (BO-04, R102, DR04). For a caller with no customer account, or whose account has a phone never verified: sends an SMS code that the
     caller reads to the agent, then `verifyCustomerPhoneCode`. There is no staff bypass of R102: without the code nothing is made. The code has
     its own purpose, so it opens no session and resets no password, and its own SMS, which says to give it to the GOFAST agent on the phone.
+    Every call is written in the audit log (R805), with the last four digits of the phone only.
     Refused with nothing sent: 422 RULE_REFUSED on `phone`, `phoneVerified` when the customer's phone is verified already (`findCustomer`
     gives the account) and `phoneTaken` when the phone is of an account that is no customer (staff, driver). 429 TOO_MANY_ATTEMPTS with
     `Retry-After` for a resend that comes too soon, too many sends to a phone, or too many by one staff member (provisional value).

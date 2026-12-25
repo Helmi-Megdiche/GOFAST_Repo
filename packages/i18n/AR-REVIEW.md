@@ -715,6 +715,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
+| `backoffice.audit.actions.customer_phoneCode` | طلب رمز لمتصل | Code demandé pour un appelant | [ ] |
 | `backoffice.audit.actions.customer_phoneVerified` | تأكيد هاتف عميل مع وكيل | Téléphone d'un client vérifié avec un agent | [ ] |
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |

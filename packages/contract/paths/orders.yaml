@@ -47,7 +47,7 @@ post:
     before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order
     is refused `accountExists` with the proof already spent, and the client asks for a new code.
 
-    Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id`
+    Phone order (BO-04, DR04). The first order of a customer whose phone was proved by a code read to staff is never confirmed automatically (R209), as a guest's first. Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id`
     is required for them (found with `findCustomer`, or made with `verifyCustomerPhoneCode` for a caller who has none) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly`
     on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events.
     An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies

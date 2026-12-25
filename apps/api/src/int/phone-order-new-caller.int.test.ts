@@ -392,8 +392,10 @@ describe("BO-04 CMD-03 R102: the caller with no account", () => {
       expect({ ...after[0], phone_verified_at: null }).toEqual(before);
       expect(after[0].phone_verified_at).not.toBeNull();
       expect(
-        (await auditOf(before.id)).map((r) => r.action).filter((a) => a !== "customer.created"),
-      ).toEqual(["customer.phoneVerified"]);
+        (await auditOf(before.id))
+          .map((r) => r.action)
+          .filter((a) => a.startsWith("customer.phone")),
+      ).toEqual(["customer.phoneCode", "customer.phoneVerified"]);
       const order = await placeFor(agent, before.id, phone, "Autre Expéditeur");
       expect(order.statusCode, order.body).toBe(201);
     },
@@ -582,10 +584,52 @@ describe("R101 R105 DR04: who and what is refused", () => {
     ).toBe(0);
   });
 
+  it("R805: every send is journaled, sent or refused, with the last four digits only", async () => {
+    const agent = await staff("agent");
+    const driver = await staff("driver");
+    const unknown = nextPhone();
+    expect((await send(agent, unknown)).statusCode).toBe(202);
+    expect((await send(agent, driver.phone)).statusCode).toBe(422);
+    const rows = (
+      await q(
+        `select actor_role, entity, entity_id, details from gestion.audit_events
+           where actor_id = $1 and action = 'customer.phoneCode' order by at, id`,
+        [agent.id],
+      )
+    ).rows;
+    expect(rows).toEqual([
+      {
+        actor_role: "agent",
+        entity: "customer",
+        entity_id: null,
+        details: { state: "none", phone_tail: unknown.slice(-4) },
+      },
+      {
+        actor_role: "agent",
+        entity: "customer",
+        entity_id: driver.id,
+        details: { state: "notCustomer", phone_tail: driver.phone.slice(-4) },
+      },
+    ]);
+  });
+
+  it("R209: the first order taken by phone waits for an agent, the next one confirms itself", async () => {
+    const agent = await staff("agent");
+    const phone = nextPhone();
+    const code = await codeSent(agent, phone);
+    const id = (await verify(agent, phone, code)).json().id as string;
+    const first = await placeFor(agent, id, phone, "Appelant Test");
+    expect(first.statusCode, first.body).toBe(201);
+    expect(first.json().status).toBe("received");
+    const second = await placeFor(agent, id, phone, "Appelant Test");
+    expect(second.statusCode, second.body).toBe(201);
+    expect(second.json().status).toBe("confirmed");
+  });
+
   it("R805: the audit rows of this flow hold no phone and no name", async () => {
     const rows = (
       await q(
-        `select to_jsonb(e)::text as t from gestion.audit_events e where action in ('account.createLight', 'customer.phoneVerified')`,
+        `select to_jsonb(e)::text as t from gestion.audit_events e where action in ('account.createLight', 'customer.phoneVerified', 'customer.phoneCode')`,
       )
     ).rows.map((r) => r.t as string);
     expect(rows.length).toBeGreaterThan(0);

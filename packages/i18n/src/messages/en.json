@@ -5200,7 +5200,8 @@
         "staffShift_added": "Clocking added",
         "staffShift_ended": "Clocking ended",
         "staffShift_removed": "Clocking removed",
-        "customer_phoneVerified": "Customer's phone verified with an agent"
+        "customer_phoneVerified": "Customer's phone verified with an agent",
+        "customer_phoneCode": "Code requested for a caller"
       },
       "entities": {
         "account": "Account",
