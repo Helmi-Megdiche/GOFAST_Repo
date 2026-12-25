@@ -1489,7 +1489,9 @@
    "group": "clientextras",
    "title": "Order again from a past order, at today's price (CMD-11)",
    "state": "done",
-   "prs": []
+   "prs": [
+    605
+   ]
   },
   {
    "id": "XA3",
