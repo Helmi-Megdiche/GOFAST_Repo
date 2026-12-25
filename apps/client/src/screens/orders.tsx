@@ -7,11 +7,13 @@ import { Alert, Button, Chip, ChipNav, cn, Icon, Input, type BadgeTone } from "@
 import { ORDER_STATUS_LOOK, OrderStatusBadge } from "@/components/account/order-status";
 import { monthLabel, OrdersPagination, useOrdersList } from "@/components/account/orders-list";
 import { DateTime, Money } from "@/components/money";
+import { arrivalOf } from "@/lib/order/arrival";
 import { Link } from "@/i18n/navigation";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { monthOf, type OrderFilter, type OrderRow } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { Heading } from "~/components/heading";
+import { UNDER_CLOCK } from "~/components/screen-header";
 import { APP_ORDERS_URL, signEntry } from "~/lib/orders-url";
 
 const BASE = "/compte/commandes";
@@ -61,9 +63,16 @@ export function OrdersScreen() {
 
   return (
     <div className="flex flex-1 flex-col" data-app-orders="">
-      <header className="flex flex-col gap-3 bg-surface px-4 pt-[calc(0.5rem+var(--inset-top))] pb-3">
-        <div className="flex min-h-12 items-center justify-between gap-3">
-          <Heading className="text-xl font-semibold">{words("account.nav.orders")}</Heading>
+      <header
+        className={cn(
+          "flex flex-col gap-3 bg-surface px-4 pt-[calc(0.5rem+var(--inset-top))] pb-3",
+          UNDER_CLOCK,
+        )}
+      >
+        <div className="flex min-h-12 items-center justify-between gap-1">
+          <Heading className="min-w-0 text-xl font-semibold wrap-anywhere">
+            {words("account.nav.orders")}
+          </Heading>
           <button
             type="button"
             aria-label={open ? words("claims.detail.close") : t("searchSubmit")}
@@ -209,7 +218,6 @@ function Group({ rows }: { rows: OrderRow[] }) {
 }
 
 function Row({ row }: { row: OrderRow }) {
-  const t = useTranslations("clientApp.orders");
   const offers = useTranslations("offers");
   const account = useTranslations("account");
   const look = ORDER_STATUS_LOOK[row.status];
@@ -233,9 +241,7 @@ function Row({ row }: { row: OrderRow }) {
           <span className="flex flex-wrap gap-x-3 text-sm text-muted">
             {row.status === "in_transit" && row.etaUtc ? (
               <span>
-                {t.rich("arrives", {
-                  time: () => <DateTime value={row.etaUtc!} style="time" />,
-                })}
+                <Arrives at={row.etaUtc} />
               </span>
             ) : (
               <>
@@ -250,4 +256,15 @@ function Row({ row }: { row: OrderRow }) {
       </Link>
     </li>
   );
+}
+
+/** GH-617: "Arrive vers 14 h 20", or before the end of a day (Standard's midnight). */
+function Arrives({ at }: { at: string }) {
+  const t = useTranslations("clientApp.orders");
+  const arrival = arrivalOf(at);
+  if (arrival.kind === "endOfToday") return t("arrivesToday");
+  if (arrival.kind === "endOfDay") {
+    return t.rich("arrivesDay", { date: () => <DateTime value={arrival.day} style="date" /> });
+  }
+  return t.rich("arrives", { time: () => <DateTime value={at} style={arrival.style} /> });
 }

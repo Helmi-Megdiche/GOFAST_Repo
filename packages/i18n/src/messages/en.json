@@ -9554,6 +9554,7 @@
   "recipientLink": {
     "metaTitle": "Your delivery | GOFAST",
     "arrival": "Your parcel arrives around",
+    "arrivalEndOfDay": "Your parcel arrives",
     "sender": "Sent by {name}.",
     "toPay": "To pay in cash",
     "nothingToPay": "Nothing to pay",
@@ -10851,6 +10852,8 @@
     "orders": {
       "new": "New delivery",
       "arrives": "Arrives around <time></time>",
+      "arrivesToday": "Arrives by the end of the day",
+      "arrivesDay": "Arrives by the end of <date></date>",
       "over": "Delivery finished",
       "rate": "Rate the delivery",
       "rateTitle": "How was it?",
@@ -10937,6 +10940,10 @@
     "productHint": "A product is the content written on the order. Write it the same way each time to see it on one line.",
     "emptyTitle": "No return in the period",
     "emptyText": "No parcel was sent back. Choose another period to compare."
+  },
+  "arrivalTime": {
+    "today": "By the end of the day",
+    "day": "By the end of <date></date>"
   },
   "recurring": {
     "button": "Repeat this order",

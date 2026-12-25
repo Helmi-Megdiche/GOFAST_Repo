@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Card, KeyValue } from "@fastgo/ui";
+import { Card, cn, KeyValue } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { EXAMPLE_PRICE_ROWS } from "@/lib/data/fixtures/pricing";
 import { type LineAmount, type PriceLine } from "@fastgo/domain";
@@ -92,14 +92,28 @@ export function PriceProvisional({ zone }: { zone: string }) {
   );
 }
 
+/** The total at the end of the price lines. Smaller in the app: at the phone's largest text size it must fit in any font. */
+export function TotalAmount({ millimes, app }: { millimes: number; app: boolean }) {
+  return (
+    <span
+      className={cn(
+        "font-display leading-tight font-bold",
+        app ? "ms-auto min-w-0 text-end text-xl wrap-anywhere" : "text-[30px]",
+      )}
+    >
+      <Money millimes={millimes} breakable={app} />
+    </span>
+  );
+}
+
 export function PriceTotal({ quote }: { quote: DraftQuote }) {
   const t = useTranslations("order.price");
   if (useAppChrome())
     return (
-      <p className="flex items-baseline justify-between gap-3">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm text-muted">{t(totalLabel(quote))}</span>
-        <span className="font-display text-2xl font-bold">
-          <Money millimes={quote.totalMillimes} />
+        <span className="ms-auto min-w-0 text-end font-display text-2xl font-bold wrap-anywhere">
+          <Money millimes={quote.totalMillimes} breakable />
         </span>
       </p>
     );

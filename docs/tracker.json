@@ -1585,6 +1585,13 @@
    "prs": [577]
   },
   {
+   "id": "FIX12",
+   "group": "clientextras",
+   "title": "Android client app: six faults found on a real phone, clock, largest text size, Back, arrival time (APP-01, SUI-01)",
+   "state": "done",
+   "prs": [628]
+  },
+  {
    "id": "XC9",
    "group": "borest",
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",

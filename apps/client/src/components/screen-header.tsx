@@ -29,7 +29,8 @@ export function ScreenHeader({
   return (
     <header
       className={cn(
-        "flex min-h-16 flex-none items-center gap-2 px-2",
+        // With a large text size, what stands at the end goes on its own line before a word of the title is cut.
+        "flex min-h-16 flex-none flex-wrap items-center gap-2 px-2",
         overlay && "absolute start-0 top-[var(--inset-top)] z-10",
       )}
     >
@@ -50,16 +51,27 @@ export function ScreenHeader({
       </button>
       {heading ??
         (title ? (
-          <Heading className={cn("text-xl font-semibold", overlay && "sr-only")}>{title}</Heading>
+          <Heading className={cn("flex-1 basis-0 text-xl font-semibold", overlay && "sr-only")}>
+            {title}
+          </Heading>
         ) : null)}
       {end ? <div className="ms-auto flex-none ps-2 pe-4 text-sm text-muted">{end}</div> : null}
     </header>
   );
 }
 
+/**
+ * A scrolled screen must not show under the phone's clock: a strip as high as the inset stays at the top, over the page. It takes
+ * the background of its element, so put it on the one that has the screen's top colour.
+ */
+export const UNDER_CLOCK =
+  "before:fixed before:inset-x-0 before:top-0 before:z-30 before:h-[var(--inset-top)] before:bg-inherit before:content-['']";
+
 /** A full screen on the surface colour, with the insets. */
-export const SCREEN =
-  "mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-surface pt-[var(--inset-top)]";
+export const SCREEN = cn(
+  "mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-surface pt-[var(--inset-top)]",
+  UNDER_CLOCK,
+);
 
 /** The bar that keeps the main button at the bottom. */
 export const FOOTER =

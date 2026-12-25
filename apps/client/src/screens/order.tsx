@@ -76,7 +76,7 @@ export function OrderScreen({ screen }: { screen: ScreenId }) {
   };
   const title = suspended ? null : titles[screen];
   const heading = title ? (
-    <StepHeading className="text-xl font-semibold outline-none">{title}</StepHeading>
+    <StepHeading className="flex-1 basis-0 text-xl font-semibold outline-none">{title}</StepHeading>
   ) : null;
   return (
     <div className={SCREEN} data-app-order="">

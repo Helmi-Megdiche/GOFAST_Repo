@@ -338,7 +338,7 @@ function Form({
             <p className="text-sm" data-testid="first-pickup">
               {t.rich("new.firstPickup", { day: () => <DayAt startAt={first.startAt} /> })}
             </p>
-            <DayPrice quote={quote} />
+            <DayPrice quote={quote} inApp={inApp} />
             <ChangedPrice quote={quote} />
           </>
         ) : (

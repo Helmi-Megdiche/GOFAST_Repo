@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Alert, Button, Card, Checkbox, RadioCard } from "@fastgo/ui";
+import { Alert, Button, Card, Checkbox, cn, RadioCard } from "@fastgo/ui";
 import { AccountExists } from "@/components/auth/code-verification";
 import { Money } from "@/components/money";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -45,7 +45,7 @@ import {
   submitOrder,
 } from "@/lib/order/submit";
 import { StepBusy } from "./busy";
-import { PriceLines } from "./price-aside";
+import { PriceLines, TotalAmount } from "./price-aside";
 import { PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
 import { StepActions, useAppChrome } from "./step-chrome";
@@ -661,11 +661,9 @@ function Review({
     <>
       <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
       <hr className="border-line" />
-      <div className="flex items-center justify-between gap-3">
+      <div className={cn("flex items-center justify-between gap-3", app && "flex-wrap")}>
         <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
-        <span className="font-display text-[30px] leading-tight font-bold">
-          <Money millimes={shownQuote.totalMillimes} />
-        </span>
+        <TotalAmount millimes={shownQuote.totalMillimes} app={app !== null} />
       </div>
     </>
   ) : null;
