@@ -567,6 +567,13 @@ export const ROWS: Row[] = [
       read("getOrderSlip"),
       // CMD-11: what a past order gives to a new one.
       read("getOrderCopy"),
+      // CMD-11, R205: the recurring orders of the customer (the day's order is an order of EX06).
+      read("listRecurringOrders"),
+      read("getRecurringOrder"),
+      write("createRecurringOrder"),
+      write("stopRecurringOrder"),
+      write("orderRecurringDay"),
+      write("skipRecurringDay"),
       // SUI-05: the proofs of delivery, the sender's own only.
       read("getOrderProofs"),
       read("getProofImage"),

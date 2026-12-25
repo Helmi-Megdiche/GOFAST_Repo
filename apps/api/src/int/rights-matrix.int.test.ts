@@ -528,6 +528,59 @@ const recurringState = async (name: string) =>
       )
     ).rows,
   );
+// CMD-11: the recurring orders are the owner's; a refused role is tried on the individual's.
+const recurringOwner = (actor: Actor) =>
+  actor.role === "merchant" ? actors.merchant! : actors.individual!;
+const recurringOrderState = async () =>
+  JSON.stringify(
+    (
+      await q(
+        `select id, stopped_at, next_day, (select count(*) from core.recurring_order_days d where d.recurring_order_id = r.id) as days,
+                (select count(*) from core.recurring_order_days d where d.recurring_order_id = r.id and d.state = 'ordered') as ordered
+           from core.recurring_orders r order by id`,
+      )
+    ).rows,
+  );
+/** A quote for the parcels and addresses of `newOrder`, as its owner, at this pickup start. */
+async function dayQuote(owner: Actor, startAt: string) {
+  const res = await call("POST", "/v1/quotes", {
+    body: quoteBody({ pickup_start_at: startAt }),
+    cookie: owner.cookie,
+  });
+  expect(res.statusCode).toBe(201);
+  return res.json();
+}
+/** The body that repeats a new finished order of `owner` every day; the live ones before it are stopped (20 at most). */
+async function recurringOrderBody(owner: Actor) {
+  await q("update core.recurring_orders set stopped_at = now() where stopped_at is null");
+  const order = await newOrder(owner);
+  await q("update core.orders set status = 'delivered' where id = $1", [order.id]);
+  // 10:00 in Tunis (UTC+1) of tomorrow, or of the day after when that is past
+  const start = new Date();
+  start.setUTCHours(9, 0, 0, 0);
+  if (start.getTime() <= Date.now()) start.setUTCDate(start.getUTCDate() + 1);
+  const quote = await dayQuote(owner, start.toISOString());
+  return {
+    source_order_id: order.id,
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    pickup_start: "10:00",
+    pickup_end: "12:00",
+    payment_mode: "cashPickup",
+    quote_id: quote.id as string,
+    accepted_total_millimes: quote.total_millimes as number,
+    terms_accepted: true,
+  };
+}
+async function aRecurringOrder(owner: Actor) {
+  const body = await recurringOrderBody(owner);
+  const res = await call("POST", "/v1/recurring-orders", {
+    body,
+    cookie: owner.cookie,
+    key: randomUUID(),
+  });
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  return res.json() as { id: string; next_day: { day: string; start_at: string } };
+}
 const FROM_ROAD = { from: "in_transit" };
 const FAILED = { from: "delivery_failed" };
 
@@ -1368,6 +1421,71 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/copy`,
     }),
+  },
+  listRecurringOrders: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/recurring-orders" }),
+  },
+  getRecurringOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      const made = await aRecurringOrder(recurringOwner(actor));
+      return { method: "GET", url: `/v1/recurring-orders/${made.id}` };
+    },
+  },
+  createRecurringOrder: {
+    success: 201,
+    prepare: async (actor) => ({
+      method: "POST",
+      url: "/v1/recurring-orders",
+      body: await recurringOrderBody(recurringOwner(actor)),
+      key: randomUUID(),
+      snapshot: recurringOrderState,
+    }),
+  },
+  stopRecurringOrder: {
+    success: 200,
+    prepare: async (actor) => {
+      const made = await aRecurringOrder(recurringOwner(actor));
+      return {
+        method: "POST",
+        url: `/v1/recurring-orders/${made.id}/stop`,
+        snapshot: recurringOrderState,
+      };
+    },
+  },
+  skipRecurringDay: {
+    success: 200,
+    prepare: async (actor) => {
+      const made = await aRecurringOrder(recurringOwner(actor));
+      return {
+        method: "POST",
+        url: `/v1/recurring-orders/${made.id}/days/${made.next_day.day}/skip`,
+        snapshot: recurringOrderState,
+      };
+    },
+  },
+  orderRecurringDay: {
+    success: 201,
+    prepare: async (actor) => {
+      const owner = recurringOwner(actor);
+      const made = await aRecurringOrder(owner);
+      const { day, start_at } = made.next_day;
+      // the day waits, as the worker leaves it when the price moved
+      await q(
+        `insert into core.recurring_order_days (recurring_order_id, day, start_at, end_at, state, reason, created_at)
+           values ($1, $2, $3, $3::timestamptz + interval '2 hours', 'waiting', 'priceChanged', now())`,
+        [made.id, day, start_at],
+      );
+      const quote = await dayQuote(owner, start_at);
+      return {
+        method: "POST",
+        url: `/v1/recurring-orders/${made.id}/days/${day}/order`,
+        body: { quote_id: quote.id, accepted_total_millimes: quote.total_millimes },
+        key: randomUUID(),
+        snapshot: recurringOrderState,
+      };
+    },
   },
   getParcelLabels: {
     success: 200,
