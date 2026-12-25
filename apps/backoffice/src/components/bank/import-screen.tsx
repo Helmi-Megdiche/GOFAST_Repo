@@ -312,7 +312,8 @@ export function ImportScreen() {
             error={notCompared && !compared ? p("comparedMissing") : undefined}
             checked={compared}
             onChange={(e) => {
-              setNotCompared(false);
+              // After midnight the file is read again first: the box stays empty, and says why.
+              setNotCompared(todayTunis() !== today);
               setComparedFor(e.target.checked && loaded ? { loaded, readKey } : null);
             }}
           />

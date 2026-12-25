@@ -39,7 +39,8 @@ function walk(text: string): number {
   }
   return cells.push(cell);
 }
-/** The readers take 6 times a plain walk at most (measured 25 Dec 2026). Not a time: a slow machine slows both. */
+/** The readers take 6 times a plain walk at most (measured 25 Dec 2026). Not a time: a slow machine slows both.
+ * Says little of `detectDelimiter`, which reads only the start, and of a text in one cell. */
 const WALKS = 25;
 /**
  * One long text must take about as long as the same amount in fifty short ones, whatever the machine; a reader that goes back over

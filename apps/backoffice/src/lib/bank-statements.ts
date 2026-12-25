@@ -80,9 +80,9 @@ const WEAK = {
 };
 /** Beside a column of amounts, two of these are no pair of amounts. */
 const COUNTED = /frais|commission|\bfees?\b|nombre|\bnb|number|عمولة|عدد/;
-/** The paper of an operation: its number, never its amount, unless the name says so ("Montant du bordereau"). */
+/** Words for the paper of an operation. A name says little ("Versement par bordereau" is an amount): its cells decide, see `slipsOf`. */
 const SLIP =
-  /bordereau|\bbons? de\b|\brecus? d[eu]\b|\bslips?\b|\breceipts?\b|\bvouchers?\b|وصل|ايصال|قسيمة/;
+  /bordereau|\bbons?\b|\brecus?\b|\bavis\b|ticket|piece|quittance|cheque|\bslips?\b|receipt|voucher|advice|وصل|وصولات|ايصال|قسيمة|قسايم|اشعار/;
 const notMoney = (name: string) =>
   BALANCE.test(name) || HEADERS.date.test(name) || HEADERS.reference.test(name);
 
@@ -93,7 +93,18 @@ function says(role: Role, name: string): boolean {
   return !both || role === "amount" || role === "direction";
 }
 
-function headerRoles(cells: string[]): Partial<Record<Role, number>> {
+/** The columns named for a side and for a paper that hold numbers with no decimal mark or space: slip numbers, not amounts. */
+function slipsOf(cells: string[], data: string[][]): Set<number> {
+  const slips = cells.map((cell, column) => {
+    const name = fold(cell);
+    const side = [HEADERS.debit, HEADERS.credit, WEAK.debit, WEAK.credit].some((w) => w.test(name));
+    if (!side || !SLIP.test(name) || HEADERS.amount.test(name) || notMoney(name)) return -1;
+    return data.every((r) => /^[^\s.,٫٬]*$/.test((r[column] ?? "").trim())) ? column : -1;
+  });
+  return new Set(slips.filter((column) => column >= 0));
+}
+
+function headerRoles(cells: string[], slips = new Set<number>()): Partial<Record<Role, number>> {
   const found: Partial<Record<Role, number>> = {};
   const taken = new Set<number>();
   const names = cells.map(fold);
@@ -101,7 +112,7 @@ function headerRoles(cells: string[]): Partial<Record<Role, number>> {
     const fits = names
       .map((name, column) => ({ name, column }))
       .filter((c) => !taken.has(c.column) && c.column < BANK_LIMITS.columns)
-      .filter((c) => says(role, c.name));
+      .filter((c) => says(role, c.name) && !(MONEY.includes(role) && slips.has(c.column)));
     // The day of the operation, not the value date.
     const hit = fits.find((c) => !VALUE_DATE.test(c.name)) ?? fits[0];
     if (!hit) continue;
@@ -114,7 +125,7 @@ function headerRoles(cells: string[]): Partial<Record<Role, number>> {
         (!taken.has(c) || c === found.amount) &&
         WEAK[role].test(n) &&
         !notMoney(n) &&
-        !(SLIP.test(n) && !HEADERS.amount.test(n)) &&
+        !slips.has(c) &&
         (found.amount === undefined || !COUNTED.test(n)),
     );
     return at >= 0 ? at : undefined;
@@ -174,19 +185,36 @@ function guessFormats(
 const several = (names: string[], ...roles: Role[]) =>
   roles.some((role) => names.filter((name) => says(role, name)).length > 1);
 
-/** The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. */
-function findHeader(rows: string[][]): { header: number; roles: Partial<Record<Role, number>> } {
+/**
+ * The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. `slips`: some of its columns were
+ * taken for slip numbers, which is a guess.
+ */
+function findHeader(rows: string[][]): {
+  header: number;
+  roles: Partial<Record<Role, number>>;
+  slips: boolean;
+} {
   let header = -1;
+  let slips = false;
   let roles: Partial<Record<Role, number>> = {};
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
-    const found = headerRoles(rows[i]!);
+    const papers = slipsOf(rows[i]!, rows.slice(i + 1, i + 21));
+    let found = headerRoles(rows[i]!, papers);
+    // One side alone and no amount: the other side is the column that looked like slip numbers.
+    if (
+      papers.size === 1 &&
+      found.amount === undefined &&
+      (found.debit === undefined || found.credit === undefined)
+    )
+      found = headerRoles(rows[i]!);
     const count = Object.keys(found).length;
     if (count >= 2 && count > Object.keys(roles).length) {
       header = i;
       roles = found;
+      slips = papers.size > 0;
     }
   }
-  return { header, roles };
+  return { header, roles, slips };
 }
 
 const NUMBER = /^[^\p{L}]*\d[^\p{L}]*$/u;
@@ -201,7 +229,7 @@ export function guessStatement(
 ): { columns: BankColumns; uncertain: boolean } {
   const all = parseDelimited(text.slice(0, 40_000), delimiter);
   const rows = all.slice(0, 60);
-  const { header, roles } = findHeader(rows);
+  const { header, roles, slips } = findHeader(rows);
   const first =
     header >= 0
       ? header + 1
@@ -266,6 +294,7 @@ export function guessStatement(
     },
     uncertain:
       header < 0 ||
+      slips ||
       (split
         ? several(names, "debit", "credit")
         : roles.amount === undefined || several(names, "amount")),
@@ -287,7 +316,7 @@ export function presetColumns(
   if (!last) return null;
   const head = text.slice(0, 40_000);
   const rows = parseDelimited(head, last.delimiter);
-  const { header, roles } = findHeader(rows);
+  const { header, roles, slips } = findHeader(rows);
   if (header < 0) return null;
   const names = rows[header]!.map(fold);
   const { amount } = last;
@@ -315,10 +344,11 @@ export function presetColumns(
   const columns = { ...last, ...formats, first_row: header + 2 };
   // Any day passes: only "can these columns be read at all" is asked here.
   if (readBankLines(head, columns, "9999-12-31").lines.length === 0) return null;
-  // The header of this file, when it is clear, may say another layout: a direction column the last file had not.
+  // The header of this file, when it is clear or only doubted for its slips, may say another layout: a direction column the last file
+  // had not, or amounts beside columns of slip numbers.
   const guess = guessStatement(text, last.delimiter);
   const differs =
-    !guess.uncertain && JSON.stringify(guess.columns.amount) !== JSON.stringify(amount);
+    (!guess.uncertain || slips) && JSON.stringify(guess.columns.amount) !== JSON.stringify(amount);
   return {
     columns,
     uncertain:

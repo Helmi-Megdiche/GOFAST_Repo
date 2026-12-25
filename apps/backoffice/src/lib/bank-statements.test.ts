@@ -336,11 +336,45 @@ describe("FIN-11 the sign of the amounts", () => {
       "Withdrawal receipt;Deposit receipt",
       "وصل سحب;وصل إيداع",
       "قسيمة السحب;قسيمة الإيداع",
+      "Bordereau débit;Bordereau crédit",
+      "Avis de débit;Avis de crédit",
+      "Reçu retrait;Reçu versement",
+      "Debit slip;Credit slip",
+      "Credit advice;Debit advice",
+      "قسائم السحب;قسائم الإيداع",
+      "إشعار مدين;إشعار دائن",
     ]) {
       const text = `Date;Libellé;Montant;${names}\n01/12/2026;A;-25,000;4521;\n02/12/2026;B;40,000;;4522`;
       expect([names, ...millimes(text)]).toEqual([names, -25_000, 40_000]);
-      expect([names, guessStatement(text).uncertain]).toEqual([names, false]);
+      // Slip numbers are a guess: said on the page, and silent once the account's last statement had these columns.
+      const { columns, uncertain } = guessStatement(text);
+      expect([names, uncertain]).toEqual([names, true]);
+      expect([names, presetColumns(text, columns)?.uncertain]).toEqual([names, false]);
+      const slips: BankColumns = { ...columns, amount: { kind: "split", debit: 3, credit: 4 } };
+      expect([names, presetColumns(text, slips)?.uncertain ?? true]).toEqual([names, true]);
     }
+  });
+  it.each([
+    "Retrait;Versement par bordereau",
+    "Retraits par bons de caisse;Versements",
+    "Retrait (bon de caisse);Dépôt (bordereau)",
+    "Withdrawals / vouchers;Deposits / receipts",
+    "Paid out;Paid in (receipts)",
+    "Retraits;Versements reçus de tiers",
+    "سحب;إيداع بوصل",
+    "Débit;Versement par bordereau",
+    "Total bordereau retrait;Total bordereau versement",
+  ])("reads the amounts of %s, whose names only mention a paper", (names) => {
+    for (const total of ["", ";Montant total"]) {
+      const text = `Date;Libellé;${names}${total}\n01/12/2026;A;25,000;;25,000\n02/12/2026;B;;40,000;40,000`;
+      expect(millimes(text)).toEqual([-25_000, 40_000]);
+      expect(guessStatement(text).uncertain).toBe(false);
+    }
+  });
+  it("keeps the pair when one side alone looks like slip numbers and nothing else names the amounts", () => {
+    const text = "Date;Libellé;Retraits;Versements reçus\n01/12/2026;A;25;\n02/12/2026;B;;40";
+    expect(millimes(text)).toEqual([-25_000, 40_000]);
+    expect(guessStatement(text).uncertain).toBe(true);
   });
   it("doubts two columns of slip numbers when nothing else names the amounts", () => {
     const text =

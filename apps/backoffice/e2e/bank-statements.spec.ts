@@ -172,6 +172,22 @@ test("FIN-11 one tick is enough after midnight, also when the page already asked
   expect(posts(fake)).toHaveLength(1);
 });
 
+test("FIN-11 a tick given after midnight, before the file is read again, stays empty and says why", async ({
+  page,
+}) => {
+  await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(`${HOME}/import`);
+  await page.clock.setFixedTime("2026-12-10T22:55:00Z");
+  const text = "Date;Libellé;Montant\n09/12/2026;A;1,000\n11/12/2026;DEMAIN;500,000";
+  await choose(page, file("releve-minuit.csv", text));
+  await expect(importButton(page)).toHaveText("Importer 1 ligne");
+  await page.clock.setFixedTime("2026-12-10T23:05:00Z");
+  await compared(page).click();
+  await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  await expect(compared(page)).not.toBeChecked();
+  await expect(compared(page)).toHaveAttribute("aria-invalid", "true");
+});
+
 test("FIN-11 import a signed comma file; the same file is refused and nothing chosen is lost", async ({
   page,
 }) => {
