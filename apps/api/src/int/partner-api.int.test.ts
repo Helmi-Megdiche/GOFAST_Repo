@@ -619,6 +619,64 @@ describe("PRO-07 EX13 a live order", () => {
   });
 });
 
+describe("PRO-07 PRO-03 CMD-02: the pin of the pickup point a partner order leaves from", () => {
+  const PIN = { x: 10.05, y: 36.05 };
+  type Point = { pin?: { x: number; y: number }; landmark?: string; archived?: boolean };
+  const addPoint = (company: string, o: Point) =>
+    q(
+      `insert into core.addresses (owner_company_id, label, line, landmark, location, is_pickup_point, archived_at)
+         values ($1, 'Depot', '12 Rue de la Boutique Fictive', $2,
+                 ST_SetSRID(ST_MakePoint($3::float8, $4::float8), 4326)::geography, true, $5)`,
+      [
+        company,
+        o.landmark ?? "",
+        o.pin?.x ?? null,
+        o.pin?.y ?? null,
+        o.archived ? new Date().toISOString() : null,
+      ],
+    );
+  const placed = async (setup: (m: Who) => Promise<unknown>) => {
+    const m = await merchant();
+    await setup(m);
+    const k = await newKey(m, "live");
+    const res = await send(k.secret);
+    expect(res.statusCode, res.body).toBe(201);
+    const a = (
+      await q(
+        `select ST_X(a.location::geometry) as x, ST_Y(a.location::geometry) as y
+           from core.orders o join core.addresses a on a.id = o.pickup_address_id where o.id = $1`,
+        [res.json().id],
+      )
+    ).rows[0] as { x: number | null; y: number | null };
+    return { m, pin: a.x === null ? null : a, total: res.json().total_millimes as number };
+  };
+
+  it("carries the point's pin at the same price, with a live key and with a test key", async () => {
+    const without = await placed(async () => undefined);
+    const withPin = await placed((m) => addPoint(m.company, { pin: PIN }));
+    expect([without.pin, withPin.pin]).toEqual([null, PIN]);
+    expect(withPin.total).toBe(without.total);
+    const test = await send((await newKey(withPin.m, "test")).secret);
+    expect([test.statusCode, test.json().total_millimes], test.body).toEqual([201, without.total]);
+  });
+
+  it.each<[string, (m: Who) => Promise<unknown>]>([
+    ["the pin lies in another zone", (m) => addPoint(m.company, { pin: { x: 10.15, y: 36.05 } })],
+    ["another landmark", (m) => addPoint(m.company, { pin: PIN, landmark: "Porte bleue" })],
+    [
+      "twins with different pins",
+      async (m) => {
+        await addPoint(m.company, { pin: PIN });
+        await addPoint(m.company, { pin: { x: 10.06, y: 36.05 } });
+      },
+    ],
+    ["an archived point", (m) => addPoint(m.company, { pin: PIN, archived: true })],
+    ["another company's point", async () => addPoint((await merchant()).company, { pin: PIN })],
+  ])("no pin: %s", async (_, setup) => {
+    expect((await placed(setup)).pin).toBeNull();
+  });
+});
+
 const generalBase = async () =>
   (
     await q(

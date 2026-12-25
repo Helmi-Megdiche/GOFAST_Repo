@@ -16,7 +16,13 @@ export type TeamInviteIn = Omit<components["schemas"]["TeamInvite"], "email"> & 
 export type PickupPointIn = Omit<components["schemas"]["PickupPointInput"], "landmark"> & {
   landmark?: string;
 };
-type PointValue = { label: string; text: string; landmark: string };
+/** `pin` undefined: see `newLocation` (me.repo.ts). */
+export type PointValue = {
+  label: string;
+  text: string;
+  landmark: string;
+  pin?: PickupPoint["pin"];
+};
 
 /** Every call runs under the actor; `null` and `false` mean "not found". */
 export interface TeamPort {
@@ -106,6 +112,7 @@ export class TeamService {
       label: body.label.trim(),
       text: body.text.trim(),
       landmark: (body.landmark ?? "").trim(),
+      pin: body.pin,
     };
   }
 
