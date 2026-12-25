@@ -362,7 +362,8 @@ export function createMockContact(): ContactPort {
           : null,
         captchaToken: input.captcha,
       });
-      if (result.status === "created") return result;
+      // the mock sends no e-mail
+      if (result.status === "created") return { ...result, receiptEmail: false };
       if (result.code === "captcha-failed") return { status: "captchaFailed" };
       return {
         status: "invalid",

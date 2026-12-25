@@ -731,7 +731,8 @@
       "ticket": "Ticket",
       "text": "An acknowledgement is sent to you automatically.",
       "again": "Send another request",
-      "textApi": "This reference is your acknowledgement. Keep it for any question about your request."
+      "textApi": "This reference is your acknowledgement. Keep it for any question about your request.",
+      "textEmail": "This reference is also sent to you by e-mail. Keep it for any question about your request."
     },
     "captcha": {
       "group": "Anti-robot check",
@@ -2203,6 +2204,10 @@
     "test": {
       "subject": "GOFAST: test e-mail",
       "text": "This is a test e-mail from GOFAST.\n\nIf you receive it, sending works.\n\nGOFAST"
+    },
+    "contactReceipt": {
+      "subject": "GOFAST: your request {reference} is registered",
+      "text": "Your request is registered.\n\nReference: {reference}\n\nKeep this reference for any question about your request.\n\nIf you did not ask for this, ignore this message.\n\nGOFAST"
     }
   },
   "backoffice": {

@@ -265,13 +265,14 @@ describe("the mock contact port (FE-06, GH-33)", () => {
     message: "Bonjour",
     attachment: null,
     captcha: "",
+    locale: "fr",
     ...over,
   });
 
   it("opens a ticket, and gives the same answers as the model for each refusal", async () => {
     const port = createMockContact();
     const ok = await port.submit(submission({ captcha: await requestCaptchaToken() }), "k");
-    expect(ok.status).toBe("created");
+    expect(ok).toMatchObject({ status: "created", receiptEmail: false });
     expect(await port.submit(submission(), "k")).toEqual({ status: "captchaFailed" });
     expect(
       await port.submit(
