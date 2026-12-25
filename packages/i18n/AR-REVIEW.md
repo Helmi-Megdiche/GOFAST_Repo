@@ -6684,6 +6684,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.logoAlt` | GOFAST | GOFAST | [ ] |
 | `driverApp.missions.address` | {street}، {delegation} | {street}, {delegation} | [ ] |
 | `driverApp.missions.before` | قبل <time></time> | Avant <time></time> | [ ] |
+| `driverApp.missions.beforeDay` | {day}، قبل <time></time> | {day}, avant <time></time> | [ ] |
+| `driverApp.missions.beforeTomorrow` | غدًا، قبل <time></time> | Demain, avant <time></time> | [ ] |
 | `driverApp.missions.cash` | المبلغ المطلوب تحصيله <amount></amount> | À encaisser <amount></amount> | [ ] |
 | `driverApp.missions.current` | قيد التنفيذ | En cours | [ ] |
 | `driverApp.missions.emptyBody` | تظهر المهام الجديدة هنا بمجرد عرضها عليك. | Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées. | [ ] |

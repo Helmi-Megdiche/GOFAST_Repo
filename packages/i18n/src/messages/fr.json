@@ -8880,7 +8880,9 @@
       "emptyTitle": "Aucune mission pour le moment",
       "emptyBody": "Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées.",
       "noCash": "Sans encaissement",
-      "roundStop": "Arrêt {position} sur {total}, <name></name>"
+      "roundStop": "Arrêt {position} sur {total}, <name></name>",
+      "beforeTomorrow": "Demain, avant <time></time>",
+      "beforeDay": "{day}, avant <time></time>"
     },
     "alert": {
       "title": "Nouvelle mission",

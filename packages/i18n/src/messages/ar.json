@@ -8880,7 +8880,9 @@
       "emptyTitle": "لا توجد مهام حالياً",
       "emptyBody": "تظهر المهام الجديدة هنا بمجرد عرضها عليك.",
       "noCash": "بدون تحصيل",
-      "roundStop": "المحطة {position} من {total}، <name></name>"
+      "roundStop": "المحطة {position} من {total}، <name></name>",
+      "beforeTomorrow": "غدًا، قبل <time></time>",
+      "beforeDay": "{day}، قبل <time></time>"
     },
     "alert": {
       "title": "مهمة جديدة",

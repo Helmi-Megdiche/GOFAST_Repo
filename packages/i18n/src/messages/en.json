@@ -8880,7 +8880,9 @@
       "emptyTitle": "No missions right now",
       "emptyBody": "New missions appear here as soon as they are offered to you.",
       "noCash": "No cash to collect",
-      "roundStop": "Stop {position} of {total}, <name></name>"
+      "roundStop": "Stop {position} of {total}, <name></name>",
+      "beforeTomorrow": "Tomorrow, before <time></time>",
+      "beforeDay": "{day}, before <time></time>"
     },
     "alert": {
       "title": "New mission",
