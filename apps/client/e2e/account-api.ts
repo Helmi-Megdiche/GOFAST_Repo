@@ -185,7 +185,7 @@ export async function accountApi(page: Page, locale: Locale = "fr") {
     "GET /v1/captcha-challenges": () => ({ status: 200, body: challenge() }),
     "POST /v1/contact-requests": () => ({
       status: 201,
-      body: { reference: "C-1001", received_at: "2026-10-22T09:00:00Z" },
+      body: { reference: "C-1001", received_at: "2026-10-22T09:00:00Z", receipt_email: true },
     }),
   } satisfies typeof api.answers);
 

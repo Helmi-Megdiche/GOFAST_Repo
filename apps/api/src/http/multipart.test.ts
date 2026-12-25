@@ -1,8 +1,11 @@
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import type { IncomingMessage } from "node:http";
 import Fastify, { type FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fileOf, multipartForm } from "../contact/multipart-form.ts";
 import { ApiError } from "./errors.ts";
-import { registerMultipart } from "./multipart.ts";
+import { dropBody, registerMultipart } from "./multipart.ts";
 import type { Operation } from "./spec.ts";
 
 // GH-27: the parser alone, on a bare Fastify route with no service behind it, so the limits it enforces are its own (RV-12: the
@@ -202,5 +205,31 @@ describe("GH-27: the multipart parser enforces its own limits while reading", ()
       400,
       { fields: [{ name: "file", reason: "tooLarge" }] },
     ]);
+  });
+});
+
+describe("#241: the deadline of a dropped body", () => {
+  const drop = () => {
+    const destroy = vi.fn();
+    const raw = Object.assign(new EventEmitter(), { destroy, closed: false });
+    dropBody(new PassThrough(), raw as unknown as IncomingMessage, 1_000);
+    return { raw, destroy };
+  };
+
+  it("cuts a request still open at the deadline, and is cleared when the request closes first", () => {
+    vi.useFakeTimers();
+    try {
+      const open = drop();
+      vi.advanceTimersByTime(1_000);
+      expect(open.destroy).toHaveBeenCalledTimes(1);
+
+      const ended = drop();
+      ended.raw.emit("close");
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(5_000);
+      expect(ended.destroy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

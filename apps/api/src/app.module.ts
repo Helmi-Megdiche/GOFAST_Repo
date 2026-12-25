@@ -26,7 +26,12 @@ export type AppOptions = {
   /** Same-origin write check; runs before the API guard. */
   csrf?: CsrfOptions;
   /** GH-27 review S1: the caps on reading a multipart body; the tests set small ones (the defaults are in `PROVISIONAL`). */
-  multipart?: { maxInFlight?: number; claimUploadsMaxInFlight?: number; readDeadlineMs?: number };
+  multipart?: {
+    maxInFlight?: number;
+    claimUploadsMaxInFlight?: number;
+    contactReadsMaxInFlightPerIp?: number;
+    readDeadlineMs?: number;
+  };
 };
 
 @Module({})

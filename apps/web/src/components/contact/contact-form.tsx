@@ -59,7 +59,7 @@ export function ContactForm() {
     },
   });
 
-  const { port, ticketId, serverError, send, startOver } = useContactSubmission({
+  const { port, ticket, serverError, send, startOver } = useContactSubmission({
     onInvalid: (fields) => {
       let focus = true;
       for (const [field, code] of fields) {
@@ -85,10 +85,11 @@ export function ContactForm() {
     }),
   );
 
-  if (ticketId) {
+  if (ticket) {
     return (
       <RequestSent
-        ticketId={ticketId}
+        ticketId={ticket.id}
+        receiptEmail={ticket.receiptEmail}
         kind={port.kind}
         className="md:basis-[460px]"
         onAgain={() => {

@@ -313,7 +313,7 @@ export interface paths {
         };
         /**
          * A captcha challenge for a public form
-         * @description Addition to the cahier (GH-27, FE-06). A new ALTCHA challenge (self-hosted proof of work, no third party, no cookie) for the contact form. Nothing is stored when it is made; the answer is checked by POST /v1/contact-requests. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`). Never cached (`Cache-Control: no-store`).
+         * @description Addition to the cahier (GH-27, FE-06). A new ALTCHA challenge (self-hosted proof of work, no third party, no cookie) for the contact form. Nothing is stored when it is made; the answer is checked by POST /v1/contact-requests. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`), and 503 PROVIDER_UNAVAILABLE when that count cannot be read. Never cached (`Cache-Control: no-store`).
          */
         get: operations["getCaptchaChallenge"];
         put?: never;
@@ -599,7 +599,7 @@ export interface paths {
         put?: never;
         /**
          * Send the contact form (opens a ticket)
-         * @description Addition to the cahier (GH-27, FE-06). Opens a ticket of category `contact` with the request text as its first message, and the file if one is sent. The answer's `reference` (T-NNNN) is the acknowledgement on screen; no SMS is sent. Checks, in this order, all before anything is stored: 400 VALIDATION_FAILED for the form and the file (the size limit is enforced while reading the upload); 429 TOO_MANY_ATTEMPTS, limited per IP (a first, wider count is made before the body is read, and the same answer comes at once when the api is already reading too many uploads: send again after `Retry-After`); 422 RULE_REFUSED (`captcha`, `failed`) for a captcha answer that is wrong, expired or used; 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`); then, for a form with a file only, 503 PROVIDER_UNAVAILABLE with `file` `storageFull` when the files received in the last 24 hours reached their ceiling (PROVISIONAL; nothing written, the captcha answer can be sent again, and a form without a file is never refused). Then the file is stored and the ticket is written in one transaction; 503 PROVIDER_UNAVAILABLE when the file store is down (nothing written, the captcha answer can be sent again). The route is public: it never links the ticket to a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no second ticket.
+         * @description Addition to the cahier (GH-27, FE-06). Opens a ticket of category `contact` with the request text as its first message, and the file if one is sent. The answer's `reference` (T-NNNN) is the acknowledgement on screen and it is also e-mailed to the address given (R904, in `locale`): one e-mail per ticket, holding the reference only (nothing the person typed, the address is not verified), and none on a replay. At most 3 receipts a day go to one address (PROVISIONAL); past it the ticket opens with `receipt_email: false`. No SMS is sent. Checks, in this order, all before anything is stored: 400 VALIDATION_FAILED for the form and the file (the size limit is enforced while reading the upload); 429 TOO_MANY_ATTEMPTS, limited per IP (a first, wider count is made before the body is read, and the same answer comes at once when the api is already reading too many uploads, or one address holds its share of those reading slots: send again after `Retry-After`); 422 RULE_REFUSED (`captcha`, `failed`) for a captcha answer that is wrong, expired or used; 422 RULE_REFUSED (`tracking_code`, `trackingInvalid`); then, for a form with a file only, 503 PROVIDER_UNAVAILABLE with `file` `storageFull` when the files received in the last 24 hours reached their ceiling (PROVISIONAL; nothing written, the captcha answer can be sent again, and a form without a file is never refused). Then the file is stored and the ticket is written in one transaction; 503 PROVIDER_UNAVAILABLE when the file store is down (nothing written, the captcha answer can be sent again). 503 PROVIDER_UNAVAILABLE also when the request counters cannot be read (nothing written). The route is public: it never links the ticket to a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no second ticket.
          */
         post: operations["createContactRequest"];
         delete?: never;
@@ -6101,6 +6101,8 @@ export interface components {
          */
         CompanyStatus: "active" | "closed";
         ContactRequestCreated: {
+            /** @description True when the acknowledgement e-mail was queued: it leaves when the day's e-mail limit allows, and is dropped after 24 hours of waiting (PROVISIONAL). False past the PROVISIONAL limit of receipts per address: the ticket is open all the same. */
+            receipt_email: boolean;
             /** Format: date-time */
             received_at: string;
             /** @description The ticket's reference, the acknowledgement shown on screen. */
@@ -6120,6 +6122,8 @@ export interface components {
              * @description Optional, one file. JPEG, PNG, WebP or PDF, read from its first bytes (the file name and the declared type are not trusted): another content answers 400 (`file`, `badType`). At most 5 MB (5 242 880 bytes, MAX_ATTACHMENT_BYTES): exactly 5 MB passes, one byte more answers 400 (`file`, `tooLarge`). A second file answers 400 (`file`, `tooMany`). The file is stored unscanned and is served to nobody until a virus scan says it is clean (#215).
              */
             file?: string;
+            /** @description The language of the page the form is sent from: the receipt is written in it (R904). Absent: fr. */
+            locale?: components["schemas"]["Locale"];
             /** @description The request text, the first message of the ticket. Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 2 000 characters (code points, CLAIM_MESSAGE_MAX_CHARS). */
             message: string;
             /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. At most 100 characters (code points), a technical limit with no source in the cahier (CONTACT_NAME_MAX_CHARS). */
@@ -12813,6 +12817,7 @@ export interface operations {
             };
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     listCashSessions: {

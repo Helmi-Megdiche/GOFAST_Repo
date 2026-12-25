@@ -731,7 +731,8 @@
       "ticket": "Ticket",
       "text": "Un accusé de réception vous est envoyé automatiquement.",
       "again": "Envoyer une autre demande",
-      "textApi": "Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande."
+      "textApi": "Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande.",
+      "textEmail": "Cette référence vous est aussi envoyée par e-mail. Gardez-la pour toute question sur votre demande."
     },
     "captcha": {
       "group": "Vérification anti-robot",
@@ -2203,6 +2204,10 @@
     "test": {
       "subject": "GOFAST : e-mail de test",
       "text": "Ceci est un e-mail de test de GOFAST.\n\nSi vous le recevez, l'envoi fonctionne.\n\nGOFAST"
+    },
+    "contactReceipt": {
+      "subject": "GOFAST : votre demande {reference} est enregistrée",
+      "text": "Votre demande est enregistrée.\n\nRéférence : {reference}\n\nGardez cette référence pour toute question sur votre demande.\n\nSi vous n'avez rien demandé, ignorez ce message.\n\nGOFAST"
     }
   },
   "backoffice": {

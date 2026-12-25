@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { createContactKey } from "@/lib/contact-key";
 import { contactPort } from "@/lib/data";
 import type { ContactField, ContactResult, ContactSubmission } from "@/lib/data/ports";
@@ -21,10 +21,12 @@ export function useContactSubmission({
 }) {
   const serverErrors = useTranslations("forms.serverErrors");
   const errorText = useTranslations("contact.errors");
+  // R904: the receipt e-mail is written in the language of the page.
+  const locale = useLocale() as ContactSubmission["locale"];
   const [port] = useState(() => contactPort());
   // One Idempotency-Key per attempt: kept for a retry (a cut, a refusal), dropped once the ticket is open.
   const [attempt] = useState(() => createContactKey());
-  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<{ id: string; receiptEmail: boolean } | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
   /** The text of an answer that is not a ticket. Null when the answer shows on the fields only. */
@@ -50,16 +52,16 @@ export function useContactSubmission({
     }
   };
 
-  async function send(input: ContactSubmission) {
+  async function send(input: Omit<ContactSubmission, "locale">) {
     setServerError(null);
-    const result = await port.submit(input, attempt.current());
+    const result = await port.submit({ ...input, locale }, attempt.current());
     if (result.status === "created") {
       attempt.forget();
-      setTicketId(result.ticketId);
+      setTicket({ id: result.ticketId, receiptEmail: result.receiptEmail });
       return;
     }
     setServerError(refusal(result));
   }
 
-  return { port, ticketId, serverError, send, startOver: () => setTicketId(null) };
+  return { port, ticket, serverError, send, startOver: () => setTicket(null) };
 }
