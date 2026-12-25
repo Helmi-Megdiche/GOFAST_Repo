@@ -661,16 +661,16 @@ function Review({
     <>
       <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
       <hr className="border-line" />
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <div className={cn("flex items-center justify-between gap-3", app && "flex-wrap")}>
         <span className="font-semibold">{price(totalLabel(shownQuote))}</span>
         {/* Smaller in the app: at the largest text size the total must fit the phone in any font. */}
         <span
           className={cn(
-            "ms-auto min-w-0 text-end font-display leading-tight font-bold",
-            app ? "text-xl wrap-anywhere" : "text-[30px]",
+            "font-display leading-tight font-bold",
+            app ? "ms-auto min-w-0 text-end text-xl wrap-anywhere" : "text-[30px]",
           )}
         >
-          <Money millimes={shownQuote.totalMillimes} />
+          <Money millimes={shownQuote.totalMillimes} breakable={app !== null} />
         </span>
       </div>
     </>

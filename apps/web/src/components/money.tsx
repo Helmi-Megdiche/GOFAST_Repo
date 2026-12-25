@@ -2,10 +2,14 @@ import { useLocale } from "next-intl";
 import { formatDateParts, formatMillimes, type DateStyle } from "@fastgo/i18n";
 import { Ltr } from "@fastgo/ui";
 
-/** An amount in millimes, formatted for the current language, always left-to-right. */
-export function Money({ millimes }: { millimes: number }) {
+/**
+ * An amount in millimes, formatted for the current language, always left-to-right. `breakable`: where it is too wide for one line
+ * (the app at the phone's largest text size), the currency may go under the number.
+ */
+export function Money({ millimes, breakable }: { millimes: number; breakable?: boolean }) {
   const locale = useLocale();
-  return <Ltr>{formatMillimes(millimes, locale)}</Ltr>;
+  const text = formatMillimes(millimes, locale);
+  return <Ltr>{breakable ? text.replace(/\u00a0(?=\D+$)/, " ") : text}</Ltr>;
 }
 
 /**

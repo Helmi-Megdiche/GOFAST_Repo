@@ -99,7 +99,7 @@ export function PriceTotal({ quote }: { quote: DraftQuote }) {
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm text-muted">{t(totalLabel(quote))}</span>
         <span className="ms-auto min-w-0 text-end font-display text-2xl font-bold wrap-anywhere">
-          <Money millimes={quote.totalMillimes} />
+          <Money millimes={quote.totalMillimes} breakable />
         </span>
       </p>
     );
