@@ -79,6 +79,10 @@ export type FleetError =
   | "notUsable"
   | "referenceTaken"
   | "monthClosed"
+  | "supplierRequired"
+  | "expenseNotFound"
+  | "expenseTaken"
+  | "tooManyExpenses"
   | "invalid"
   | "form";
 
@@ -109,6 +113,8 @@ const REASONS: readonly FleetError[] = [
   "outOfService",
   "notUsable",
   "referenceTaken",
+  "expenseNotFound",
+  "expenseTaken",
 ];
 
 /** What a 400 says on each field. */
@@ -123,6 +129,7 @@ const INVALID: Record<string, FleetError> = {
   due_on: "dateInvalid",
   done_on: "dateInvalid",
   spent_on: "dateInvalid",
+  bought_on: "dateInvalid",
 };
 
 /** The 400 reasons that say more than "invalid". */

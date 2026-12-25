@@ -68,6 +68,16 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
   );
 
   it.each([
+    "listSupplierPurchases",
+    "createSupplierPurchase",
+    "getSupplierPurchase",
+    "updateSupplierPurchase",
+    "removeSupplierPurchase",
+  ])("GES-10: %s is on the allow-list (the contract roles and the definers decide)", async (id) => {
+    expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+  });
+
+  it.each([
     "listVehicleMileage",
     "addVehicleMileage",
     "removeVehicleMileage",
@@ -216,7 +226,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 291 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 296 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -289,6 +299,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createStaffLeave",
       "createStaffShift",
       "createStaffUser",
+      "createSupplierPurchase",
       "createTicket",
       "createTicketAttachment",
       "createTicketMessage",
@@ -388,6 +399,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getStaffFile",
       "getStaffHours",
       "getStaffTicket",
+      "getSupplierPurchase",
       "getTicket",
       "getTicketAttachment",
       "getTicketProofImage",
@@ -455,6 +467,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listStaffLeaves",
       "listStaffShifts",
       "listStaffUsers",
+      "listSupplierPurchases",
       "listSurcharges",
       "listTeamMembers",
       "listTestOrders",
@@ -483,6 +496,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "removeDocument",
       "removeFleetExpense",
       "removeStaffShift",
+      "removeSupplierPurchase",
       "removeTeamMember",
       "removeVehicleMaintenance",
       "removeVehicleMileage",
@@ -527,6 +541,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateStaffLeave",
       "updateStaffShift",
       "updateStaffUser",
+      "updateSupplierPurchase",
       "updateSurcharge",
       "updateTeamMember",
       "updateTicket",

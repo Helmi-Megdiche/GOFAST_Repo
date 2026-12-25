@@ -1158,6 +1158,12 @@ const newExpense = () =>
      values ('other', 1000, '2025-01-01', 'cash', $1, now())`,
     [actors.admin!.id],
   );
+const newPurchase = () =>
+  fleetRow(
+    `insert into gestion.supplier_purchases (supplier, bought_on, amount_millimes, created_by, created_at)
+     values ('Garage Test', '2025-01-01', 1000, $1, now())`,
+    [actors.admin!.id],
+  );
 /** The rows of a table matching `where`, as a snapshot. */
 const rowsOf =
   (from: string, values: unknown[] = []) =>
@@ -2264,6 +2270,51 @@ const DEFS: Record<string, Def> = {
         method: "DELETE",
         url: `/v1/fleet-expenses/${id}`,
         snapshot: rowsOf("gestion.fleet_expenses where id = $1", [id]),
+      };
+    },
+  },
+  // GES-10: the supplier purchases.
+  listSupplierPurchases: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/supplier-purchases" }),
+  },
+  getSupplierPurchase: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/supplier-purchases/${await newPurchase()}` }),
+  },
+  createSupplierPurchase: {
+    success: 201,
+    prepare: async () => {
+      const amount = randomInt(1, 1_000_000_000);
+      return {
+        method: "POST",
+        url: "/v1/supplier-purchases",
+        body: { supplier: "Garage Test", bought_on: "2025-01-01", amount_millimes: amount },
+        key: randomUUID(),
+        snapshot: rowsOf("gestion.supplier_purchases where amount_millimes = $1", [amount]),
+      };
+    },
+  },
+  updateSupplierPurchase: {
+    success: 200,
+    prepare: async () => {
+      const id = await newPurchase();
+      return {
+        method: "PATCH",
+        url: `/v1/supplier-purchases/${id}`,
+        body: { amount_millimes: 2000 },
+        snapshot: rowsOf("gestion.supplier_purchases where id = $1", [id]),
+      };
+    },
+  },
+  removeSupplierPurchase: {
+    success: 204,
+    prepare: async () => {
+      const id = await newPurchase();
+      return {
+        method: "DELETE",
+        url: `/v1/supplier-purchases/${id}`,
+        snapshot: rowsOf("gestion.supplier_purchases where id = $1", [id]),
       };
     },
   },

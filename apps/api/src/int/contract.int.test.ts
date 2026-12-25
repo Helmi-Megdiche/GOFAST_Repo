@@ -93,4 +93,20 @@ describe("Schemathesis against the contract: cash, invoices and the fleet", () =
       [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
     );
   });
+
+  // GES-10: the supplier purchases, signed in as the accountant, who alone writes them. A made-up id is 404 and a rule across stored data
+  // is a documented 422; the rules are in supplier-purchases.int.test.ts.
+  it("GES-10 finds no difference on the supplier purchase operations, signed in as the accountant", async () => {
+    await schemathesis(
+      [
+        "listSupplierPurchases",
+        "createSupplierPurchase",
+        "getSupplierPurchase",
+        "updateSupplierPurchase",
+        "removeSupplierPurchase",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.accountantCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
 });

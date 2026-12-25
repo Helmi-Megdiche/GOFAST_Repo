@@ -18,7 +18,7 @@ test("the accountant lands on Factures, sees Finance and not Dispatch", async ({
   await expect(nav.getByRole("link", { name: "Règlements" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Dispatch" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Factures" })).toHaveAttribute("aria-current", "page");
-  await expect(links(page)).toHaveCount(12);
+  await expect(links(page)).toHaveCount(13);
 });
 
 test("the cashier lands on Caisses and sees only that", async ({ page }) => {
@@ -44,22 +44,22 @@ test("the admin is not a superuser: 'no access' on /fr/caisses and /fr/reglement
       "/fr/tableau-de-bord",
     );
   }
-  await expect(links(page)).toHaveCount(23);
+  await expect(links(page)).toHaveCount(24);
 });
 
-test("each role sees exactly its items in the sidebar (19, 21, 11, 13, 9, 12, 1, 23)", async ({
+test("each role sees exactly its items in the sidebar (20, 22, 11, 13, 9, 13, 1, 24)", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me("management") });
   for (const [role, count] of [
-    ["management", 19],
-    ["operations", 21],
+    ["management", 20],
+    ["operations", 22],
     ["agent", 11],
     ["logistics", 13],
     ["customer_service", 9],
-    ["accountant", 12],
+    ["accountant", 13],
     ["cashier", 1],
-    ["admin", 23],
+    ["admin", 24],
   ] as const) {
     api.me = me(role);
     await page.goto("/fr");

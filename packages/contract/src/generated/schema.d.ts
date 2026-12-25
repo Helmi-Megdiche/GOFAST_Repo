@@ -10763,8 +10763,6 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             to_city: string | null;
         };
-        /** @description The whole purchase, tax included. */
-        PurchaseAmount: components["schemas"]["Money"];
         /** @description The fleet expenses (GES-07) this purchase covers, all of them. An empty list covers none. */
         PurchaseExpenseIds: components["schemas"]["ResourceId"][];
         /** @description The number written on the supplier's invoice, trimmed. The audit log says only that it changed. */
@@ -12241,7 +12239,8 @@ export interface components {
         /** @description Of `missions`, those that succeeded, counted as `DriverPerformance.succeeded`. */
         SucceededCount: number;
         SupplierPurchase: {
-            amount_millimes: components["schemas"]["PurchaseAmount"];
+            /** @description The whole purchase, tax included. */
+            amount_millimes: components["schemas"]["Money"];
             /**
              * Format: date
              * @description In Africa/Tunis.
@@ -12262,7 +12261,8 @@ export interface components {
         };
         /** @description Only the fields sent change. At least one is required. `expense_ids` replaces the whole list. Replay by state: values it already has change nothing and answer 200. */
         SupplierPurchaseChange: {
-            amount_millimes?: components["schemas"]["PurchaseAmount"];
+            /** @description The whole purchase, tax included. */
+            amount_millimes?: components["schemas"]["Money"];
             /** Format: date */
             bought_on?: string;
             expense_ids?: components["schemas"]["PurchaseExpenseIds"];
@@ -12271,7 +12271,8 @@ export interface components {
             supplier?: components["schemas"]["PurchaseSupplier"];
         };
         SupplierPurchaseCreate: {
-            amount_millimes: components["schemas"]["PurchaseAmount"];
+            /** @description The whole purchase, tax included. */
+            amount_millimes: components["schemas"]["Money"];
             /**
              * Format: date
              * @description In Africa/Tunis, not in the future.

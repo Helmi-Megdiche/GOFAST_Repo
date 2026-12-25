@@ -8,11 +8,6 @@ PurchaseReference:
   minLength: 1
   maxLength: 60
   description: The number written on the supplier's invoice, trimmed. The audit log says only that it changed.
-PurchaseAmount:
-  minimum: 1
-  maximum: 100000000000
-  description: The whole purchase, tax included.
-  oneOf: [{ $ref: "common.yaml#/Money" }]
 PurchaseExpenseIds:
   type: array
   maxItems: 100
@@ -61,7 +56,11 @@ SupplierPurchase:
     supplier: { type: string }
     reference: { type: [string, "null"] }
     bought_on: { type: string, format: date, description: "In Africa/Tunis." }
-    amount_millimes: { $ref: "#/PurchaseAmount" }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: The whole purchase, tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
     note: { type: [string, "null"] }
     expenses:
       type: array
@@ -103,7 +102,11 @@ SupplierPurchaseCreate:
     supplier: { $ref: "#/PurchaseSupplier" }
     reference: { oneOf: [{ $ref: "#/PurchaseReference" }, { type: "null" }] }
     bought_on: { type: string, format: date, description: "In Africa/Tunis, not in the future." }
-    amount_millimes: { $ref: "#/PurchaseAmount" }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: The whole purchase, tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
     note: { oneOf: [{ $ref: "fleet.yaml#/FleetNote" }, { type: "null" }] }
     expense_ids: { $ref: "#/PurchaseExpenseIds" }
 SupplierPurchaseChange:
@@ -117,6 +120,10 @@ SupplierPurchaseChange:
     supplier: { $ref: "#/PurchaseSupplier" }
     reference: { oneOf: [{ $ref: "#/PurchaseReference" }, { type: "null" }] }
     bought_on: { type: string, format: date }
-    amount_millimes: { $ref: "#/PurchaseAmount" }
+    amount_millimes:
+      minimum: 1
+      maximum: 100000000000
+      description: The whole purchase, tax included.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
     note: { oneOf: [{ $ref: "fleet.yaml#/FleetNote" }, { type: "null" }] }
     expense_ids: { $ref: "#/PurchaseExpenseIds" }

@@ -1,0 +1,392 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
+import { Alert, Button, Checkbox, Dialog, Field, Input, Ltr, Textarea } from "@fastgo/ui";
+import { todayTunis } from "@/lib/dates";
+import type { createDocumentKeys } from "@/lib/documents";
+import { fetchExpenses, type FleetExpense } from "@/lib/expenses";
+import type { FleetErrors } from "@/lib/fleet-write";
+import {
+  EMPTY_PURCHASE,
+  createPurchase,
+  fetchPurchase,
+  purchaseAmount,
+  purchaseBody,
+  purchaseChanges,
+  purchaseForm,
+  updatePurchase,
+  type CoveredExpense,
+  type Purchase,
+  type PurchaseForm,
+} from "@/lib/purchases";
+import { FormDialog, useFieldError, useFleetWrite } from "../fleet/form-dialog";
+import { DateOnly, Money, Name, ltrNumber } from "../format";
+import { useSession } from "../session";
+
+type Offered = { items: FleetExpense[]; next: string | null };
+
+/**
+ * The fleet expenses no purchase covers, newest first, page by page. `reload` reads pages until every id of `keep` is seen or none is
+ * left, so that a choice made on a later page is not taken for one that is gone.
+ */
+function useUncovered() {
+  const { client, reload: reloadSession } = useSession();
+  const [offered, setOffered] = useState<Offered | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const read = useCallback(
+    async (from: Offered, keep: ReadonlySet<string>): Promise<Offered | null> => {
+      setBusy(true);
+      setFailed(false);
+      let { items, next } = from;
+      do {
+        const page = await fetchExpenses(client, { purchase: "missing" }, next ?? undefined);
+        if (page.status !== "ok") {
+          if (page.status === "unauthorized") reloadSession();
+          setBusy(false);
+          setFailed(true);
+          return null;
+        }
+        items = [...items, ...page.items];
+        next = page.nextCursor;
+      } while (next !== null && [...keep].some((id) => !items.some((e) => e.id === id)));
+      const made = { items, next };
+      setOffered(made);
+      setBusy(false);
+      return made;
+    },
+    [client, reloadSession],
+  );
+  const reload = useCallback(
+    (keep: ReadonlySet<string> = new Set()) => read({ items: [], next: null }, keep),
+    [read],
+  );
+  useEffect(() => {
+    void Promise.resolve().then(() => reload());
+  }, [reload]);
+  const more = () => (offered ? read(offered, new Set()) : reload());
+  return { offered, failed, busy, reload, more };
+}
+
+/** Add or correct a purchase (the accountant only). */
+export function PurchaseDialog({
+  item,
+  suppliers,
+  keys,
+  onClose,
+  onSaved,
+}: {
+  item: Purchase | null;
+  suppliers: string[];
+  keys: ReturnType<typeof createDocumentKeys>;
+  onClose: (stale: boolean) => void;
+  onSaved: (what: "added" | "saved") => void;
+}) {
+  const t = useTranslations("backoffice.purchases");
+  const actions = useTranslations("backoffice.fleet.actions");
+  const locale = useLocale() as Locale;
+  const [today] = useState(() => todayTunis());
+  const [form, setForm] = useState<PurchaseForm>(() =>
+    item ? purchaseForm(item, locale) : { ...EMPTY_PURCHASE, bought_on: today },
+  );
+  /** The expenses the purchase covers on the server. */
+  const [covered, setCovered] = useState<CoveredExpense[]>(item?.expenses ?? []);
+  const [ticked, setTicked] = useState<ReadonlyMap<string, CoveredExpense>>(
+    () => new Map(covered.map((e) => [e.id, e])),
+  );
+  const uncovered = useUncovered();
+  const write = useFleetWrite();
+  const said = useFieldError(write.errors);
+  const listId = useId();
+  /** A correction whose answer was lost may be saved: from then on every field is sent, one put back too. */
+  const unsure = useRef(false);
+  const change = (next: Partial<PurchaseForm>) => {
+    setForm((f) => ({ ...f, ...next }));
+    write.clear();
+  };
+  const tick = (expense: CoveredExpense, on: boolean) => {
+    setTicked((before) => {
+      const next = new Map(before);
+      if (on) next.set(expense.id, expense);
+      else next.delete(expense.id);
+      return next;
+    });
+    write.clear();
+  };
+
+  /** An expense was taken or removed since the list was read: read again and untick what is no longer offered. */
+  async function readAgain() {
+    const fresh = item ? await fetchPurchase(write.client, item.id) : null;
+    const now = fresh?.expenses ?? covered;
+    const own = new Set(now.map((e) => e.id));
+    const offered = await uncovered.reload(
+      new Set([...ticked.keys()].filter((id) => !own.has(id))),
+    );
+    if (!offered) return;
+    const free = new Set([...own, ...offered.items.map((e) => e.id)]);
+    setCovered(now);
+    setTicked((before) => new Map([...before].filter(([id]) => free.has(id))));
+  }
+
+  async function submit(incomplete: FleetErrors) {
+    const made = purchaseBody(form, [...ticked.keys()], locale, today);
+    if ("errors" in made || Object.keys(incomplete).length)
+      return write.setErrors({ ...("errors" in made ? made.errors : {}), ...incomplete });
+    const changes = !item
+      ? null
+      : unsure.current
+        ? made.body
+        : purchaseChanges(item, covered, made.body);
+    if (item && changes === null) return onClose(write.stale.current);
+    const fingerprint = JSON.stringify(made.body);
+    let refused: string | undefined;
+    const answer = await write.run(async (client) => {
+      const sent = item
+        ? await updatePurchase(client, item.id, changes!)
+        : await createPurchase(client, made.body, keys.forAttempt(fingerprint));
+      if (sent.status === "refused") refused = sent.errors.expense_ids;
+      return sent;
+    });
+    if (!answer) return;
+    if (!("failed" in answer)) {
+      keys.done(fingerprint);
+      return onSaved(item ? "saved" : "added");
+    }
+    if (answer.failed === "unsure") unsure.current = true;
+    // A refusal ends the attempt; after a lost answer the same content keeps its key.
+    if (answer.failed !== "refused") return;
+    keys.done(fingerprint);
+    if (refused === "expenseTaken" || refused === "expenseNotFound") await readAgain();
+  }
+
+  // The ones covered first, then those nobody covers.
+  const rows: CoveredExpense[] = [
+    ...[...covered].reverse(),
+    ...(uncovered.offered?.items ?? []).filter((e) => !covered.some((c) => c.id === e.id)),
+  ];
+  const sum = [...ticked.values()].reduce((total, e) => total + e.amount_millimes, 0);
+  const amount = purchaseAmount(form.amount_millimes, locale);
+  const expensesError = said("expense_ids");
+  return (
+    <FormDialog
+      title={t(item ? "editTitle" : "add")}
+      submit={actions(item ? "save" : "add")}
+      sending={actions("sending")}
+      cancel={actions("cancel")}
+      busy={write.busy}
+      errors={write.errors}
+      problem={write.problem}
+      onSubmit={(incomplete) => void submit(incomplete)}
+      onClose={() => onClose(write.stale.current)}
+    >
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <Field label={t("supplier")} required error={said("supplier")}>
+          <Input
+            dir="auto"
+            autoComplete="off"
+            maxLength={80}
+            list={listId}
+            value={form.supplier}
+            onChange={(e) => change({ supplier: e.target.value })}
+          />
+        </Field>
+        <datalist id={listId}>
+          {suppliers.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+        <Field
+          label={t("reference")}
+          error={
+            write.errors.reference === "referenceTaken" ? t("referenceTaken") : said("reference")
+          }
+        >
+          <Input
+            dir="ltr"
+            autoComplete="off"
+            maxLength={60}
+            value={form.reference}
+            onChange={(e) => change({ reference: e.target.value })}
+          />
+        </Field>
+        <Field label={t("day")} required error={said("bought_on")}>
+          <Input
+            type="date"
+            name="bought_on"
+            max={today}
+            dir="ltr"
+            value={form.bought_on}
+            onChange={(e) => change({ bought_on: e.target.value })}
+          />
+        </Field>
+        <Field label={t("amount")} required error={said("amount_millimes")}>
+          <Input
+            inputMode="decimal"
+            dir="ltr"
+            autoComplete="off"
+            value={form.amount_millimes}
+            onChange={(e) => change({ amount_millimes: e.target.value })}
+          />
+        </Field>
+        <Field label={t("note")} error={said("note")} className="sm:col-span-2">
+          <Textarea
+            rows={2}
+            dir="auto"
+            maxLength={500}
+            value={form.note}
+            onChange={(e) => change({ note: e.target.value })}
+          />
+        </Field>
+      </div>
+      <fieldset
+        tabIndex={-1}
+        aria-invalid={expensesError ? true : undefined}
+        aria-describedby={expensesError ? `${listId}-error` : undefined}
+        className="flex min-w-0 flex-col gap-2"
+      >
+        <legend className="mb-1 text-sm font-semibold text-ink">{t("expenses")}</legend>
+        {expensesError ? (
+          <p id={`${listId}-error`} className="text-2xs font-medium text-danger">
+            {expensesError}
+          </p>
+        ) : null}
+        {rows.length ? (
+          <ul className="max-h-64 overflow-y-auto rounded-lg border border-line">
+            {rows.map((e) => (
+              <li key={e.id} className="border-b border-line px-3 py-2.5 last:border-b-0">
+                <Checkbox
+                  checked={ticked.has(e.id)}
+                  onChange={(event) => tick(e, event.target.checked)}
+                  label={<ExpenseLine expense={e} />}
+                  className="[&_label>span]:min-w-0 [&_label>span]:flex-1"
+                />
+              </li>
+            ))}
+          </ul>
+        ) : uncovered.offered ? (
+          <p className="text-muted">{t("noExpenses")}</p>
+        ) : null}
+        {uncovered.failed ? (
+          <Alert tone="error">{t("expensesError")}</Alert>
+        ) : uncovered.busy ? (
+          <p className="text-muted">{t("loadingExpenses")}</p>
+        ) : null}
+        {uncovered.failed || uncovered.offered?.next ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            disabled={uncovered.busy}
+            onClick={() => void uncovered.more()}
+          >
+            {t(uncovered.failed ? "retry" : "moreExpenses")}
+          </Button>
+        ) : null}
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4" data-testid="ticked">
+          <span className="text-muted">
+            {t.rich("ticked", { count: ticked.size, n: ltrNumber })}
+          </span>
+          <span className="font-semibold text-ink tabular-nums">
+            <Money millimes={sum} />
+          </span>
+        </p>
+        {amount !== null && sum > amount ? <Alert tone="warning">{t("over")}</Alert> : null}
+      </fieldset>
+    </FormDialog>
+  );
+}
+
+/** One fleet expense: its kind and amount, then its day, vehicle and supplier. */
+function ExpenseLine({ expense }: { expense: CoveredExpense }) {
+  const t = useTranslations("backoffice.fleet.expenses");
+  const vehicle = expense.vehicle;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="font-medium text-ink">{t(`categories.${expense.category}`)}</span>
+        <span className="whitespace-nowrap text-ink tabular-nums">
+          <Money millimes={expense.amount_millimes} />
+        </span>
+      </span>
+      <span className="flex flex-wrap gap-x-2 text-2xs break-words text-muted">
+        <span className="whitespace-nowrap">
+          <DateOnly value={expense.spent_on} style="mediumDate" />
+        </span>
+        {vehicle?.plate ? (
+          <Ltr mono className="whitespace-nowrap">
+            {vehicle.plate}
+          </Ltr>
+        ) : vehicle?.name ? (
+          <Name>{vehicle.name}</Name>
+        ) : null}
+        {expense.supplier ? <Name>{expense.supplier}</Name> : null}
+      </span>
+    </span>
+  );
+}
+
+/** The same record, to read: for the other roles, and for a closed month. */
+export function PurchaseView({ item, onClose }: { item: Purchase; onClose: () => void }) {
+  const t = useTranslations("backoffice.purchases");
+  const facts = [
+    [t("supplier"), <Name key="s">{item.supplier}</Name>],
+    [t("reference"), item.reference ? <Ltr key="r">{item.reference}</Ltr> : "–"],
+    [t("day"), <DateOnly key="d" value={item.bought_on} style="mediumDate" />],
+    [t("amount"), <Money key="a" millimes={item.amount_millimes} />],
+    [t("note"), item.note ? <bdi key="n">{item.note}</bdi> : "–"],
+    [t("enteredBy"), <Name key="e">{item.entered_by.name}</Name>],
+  ] as const;
+  return (
+    <Dialog
+      open
+      wide
+      onClose={onClose}
+      title={t("viewTitle")}
+      actions={
+        <Button type="submit" variant="ghost" autoFocus>
+          {t("close")}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4 py-1 text-start">
+        {item.editable ? null : <Alert tone="info">{t("closedText")}</Alert>}
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {facts.map(([label, value]) => (
+            <div key={label} className="min-w-0 break-words">
+              <dt className="text-2xs text-muted">{label}</dt>
+              <dd className="text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-col gap-2">
+          <h3 className="font-semibold text-ink">{t("expenses")}</h3>
+          {item.expenses.length ? (
+            <ul className="rounded-lg border border-line">
+              {item.expenses.map((e) => (
+                <li key={e.id} className="border-b border-line px-3 py-2.5 last:border-b-0">
+                  <ExpenseLine expense={e} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{t("noneCovered")}</p>
+          )}
+          {item.expenses.length ? (
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span>{t("columns.fleet")}</span>
+              <span className="font-semibold text-ink tabular-nums">
+                <Money millimes={item.expenses_total_millimes} />
+              </span>
+            </p>
+          ) : null}
+          {item.expenses_total_millimes > item.amount_millimes ? (
+            <Alert tone="warning">{t("over")}</Alert>
+          ) : null}
+        </div>
+      </div>
+    </Dialog>
+  );
+}

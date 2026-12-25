@@ -997,7 +997,7 @@ describe("GES-07 the expenses", () => {
       sql`select core.save_maintenance(null, '{}'::jsonb, now())`,
       sql`select core.remove_fleet_expense(${made.id}::uuid, now())`,
       sql`select core.add_mileage(${randomUUID()}::uuid, current_date, 1, now())`,
-      sql`select core.fleet_expense_list(null, null, null, null, false, null, null, 10)`,
+      sql`select core.fleet_expense_list(null, null, null, null, false, null, null, 10, false)`,
     ])
       await expect(db.withActor(actor, (tx) => tx.execute(call_))).rejects.toMatchObject({
         cause: { code: "42501" },

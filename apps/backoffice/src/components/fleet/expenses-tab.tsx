@@ -20,6 +20,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
+import { Link } from "@/i18n/navigation";
 import { createFileClient } from "@/lib/claim-files";
 import { dateOnlyToInstant } from "@/lib/dates";
 import { createDocumentKeys, openLibraryDocument } from "@/lib/documents";
@@ -40,11 +41,13 @@ import {
   type ExpenseFilters,
 } from "@/lib/fleet-view";
 import { formatKm, parseKm } from "@/lib/fleet-write";
+import { canOpen } from "@/lib/nav";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateInput } from "../audit/filters";
 import { FileTile } from "../file-tile";
 import { DateOnly, Money, Name, ltrNumber } from "../format";
 import { MoreFooter, usePagedList } from "../list";
+import { LINK } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { ExpenseDialog } from "./expense-dialog";
@@ -376,6 +379,9 @@ function ExpenseTable({
                       {item.note ? (
                         <bdi className="text-2xs break-words text-muted">{item.note}</bdi>
                       ) : null}
+                      {item.purchase ? (
+                        <PurchaseLine purchase={item.purchase} link={canOpen(role, "achats")} />
+                      ) : null}
                     </span>
                   </Td>
                   <Td label={t("columns.amount")} alignEnd className="whitespace-nowrap">
@@ -465,6 +471,37 @@ function ExpenseTable({
         onMore={() => void paged.more()}
       />
     </>
+  );
+}
+
+/** GES-10: the supplier purchase that covers the expense; a link for those who open the purchases. */
+function PurchaseLine({
+  purchase,
+  link,
+}: {
+  purchase: NonNullable<FleetExpense["purchase"]>;
+  link: boolean;
+}) {
+  const t = useTranslations("backoffice.fleet.expenses");
+  const text = t.rich("purchase", {
+    what: () => (
+      <>
+        <Name>{purchase.supplier}</Name>
+        {purchase.reference ? (
+          <>
+            {" · "}
+            <bdi dir="ltr">{purchase.reference}</bdi>
+          </>
+        ) : null}
+      </>
+    ),
+  });
+  return link ? (
+    <Link href="/achats" className={`${LINK} text-2xs break-words`}>
+      {text}
+    </Link>
+  ) : (
+    <span className="text-2xs break-words text-muted">{text}</span>
   );
 }
 

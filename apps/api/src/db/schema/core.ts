@@ -1065,6 +1065,31 @@ export const fleetExpenses = pgSchema("gestion").table("fleet_expenses", {
   removedBy: uuid("removed_by").references(() => accounts.id),
 });
 
+/** GES-10 (0181): the supplier purchases, and the fleet expenses each covers. Written and read through definers only. */
+export const supplierPurchases = pgSchema("gestion").table("supplier_purchases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplier: text("supplier").notNull(),
+  reference: text("reference"),
+  boughtOn: date("bought_on").notNull(),
+  amountMillimes: millimes("amount_millimes").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
+});
+
+export const supplierPurchaseExpenses = pgSchema("gestion").table("supplier_purchase_expenses", {
+  expenseId: uuid("expense_id")
+    .primaryKey()
+    .references(() => fleetExpenses.id),
+  purchaseId: uuid("purchase_id")
+    .notNull()
+    .references(() => supplierPurchases.id),
+});
+
 /** ESP-07 (0145): the one rating of a delivery. Written and read through definers only, never with this view. */
 export const deliveryRatings = core.table("delivery_ratings", {
   id: uuid("id").primaryKey().defaultRandom(),

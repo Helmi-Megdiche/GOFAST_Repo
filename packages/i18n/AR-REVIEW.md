@@ -804,6 +804,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.staff_signin_refused` | رفض الدخول إلى لوحة الإدارة | Connexion au back-office refusée | [ ] |
 | `backoffice.audit.actions.staff_totp_emergency_reset` | إعادة تعيين طارئة للتحقق الثنائي | Double authentification réinitialisée d'urgence | [ ] |
 | `backoffice.audit.actions.staff_totp_enrolled` | ضبط التحقق الثنائي | Double authentification configurée | [ ] |
+| `backoffice.audit.actions.supplierPurchase_changed` | تعديل عملية شراء | Achat modifié | [ ] |
+| `backoffice.audit.actions.supplierPurchase_created` | إضافة عملية شراء | Achat ajouté | [ ] |
+| `backoffice.audit.actions.supplierPurchase_removed` | حذف عملية شراء | Achat retiré | [ ] |
 | `backoffice.audit.actions.surchargeSwitched` | تفعيل زيادة أو إيقافها | Majoration activée ou désactivée | [ ] |
 | `backoffice.audit.actions.team_api_key_created` | إنشاء مفتاح API | Clé API créée | [ ] |
 | `backoffice.audit.actions.team_api_key_revoked` | إلغاء مفتاح API | Clé API révoquée | [ ] |
@@ -877,6 +880,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.round` | جولة | Tournée | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
 | `backoffice.audit.entities.staffFile` | ملف موظف | Dossier RH | [ ] |
+| `backoffice.audit.entities.supplierPurchase` | عملية شراء | Achat | [ ] |
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
@@ -911,6 +915,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.body_ar` | النص العربي | Texte arabe | [ ] |
 | `backoffice.audit.fields.body_en` | النص الإنجليزي | Texte anglais | [ ] |
 | `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
+| `backoffice.audit.fields.bought_on` | تاريخ الشراء | Date de l'achat | [ ] |
 | `backoffice.audit.fields.category` | الصنف | Catégorie | [ ] |
 | `backoffice.audit.fields.closed_at` | تاريخ الإغلاق | Clôturée le | [ ] |
 | `backoffice.audit.fields.code` | الرمز | Code | [ ] |
@@ -924,6 +929,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.due_on` | التاريخ المقرّر | Date prévue | [ ] |
 | `backoffice.audit.fields.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.audit.fields.ends_on` | اليوم الأخير | Dernier jour | [ ] |
+| `backoffice.audit.fields.expense_ids` | المصاريف المشمولة | Dépenses couvertes | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
 | `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
 | `backoffice.audit.fields.from` | من | Du | [ ] |
@@ -943,6 +949,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.name` | الاسم | Nom | [ ] |
 | `backoffice.audit.fields.name_ar` | الاسم بالعربية | Nom arabe | [ ] |
 | `backoffice.audit.fields.name_en` | الاسم بالإنجليزية | Nom anglais | [ ] |
+| `backoffice.audit.fields.note` | ملاحظة | Note | [ ] |
 | `backoffice.audit.fields.payment_method` | طريقة الدفع | Mode de paiement | [ ] |
 | `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
 | `backoffice.audit.fields.percent` | النسبة | Pourcentage | [ ] |
@@ -951,6 +958,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.audit.fields.read_on` | يوم القراءة | Jour du relevé | [ ] |
+| `backoffice.audit.fields.reference` | رقم الفاتورة | Numéro de facture | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
 | `backoffice.audit.fields.shift_id` | تسجيل الحضور | Pointage | [ ] |
 | `backoffice.audit.fields.spent_on` | تاريخ المصروف | Date de la dépense | [ ] |
@@ -958,6 +966,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.starts_on` | اليوم الأول | Premier jour | [ ] |
 | `backoffice.audit.fields.state` | الحالة | État | [ ] |
 | `backoffice.audit.fields.status` | الحالة | État | [ ] |
+| `backoffice.audit.fields.supplier` | المزوّد | Fournisseur | [ ] |
 | `backoffice.audit.fields.tax_number` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
 | `backoffice.audit.fields.to` | إلى | Au | [ ] |
@@ -2811,6 +2820,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.errors.driverNotFound` | هذا الموزّع غير موجود أو غير نشط. | Ce livreur est introuvable ou inactif. | [ ] |
 | `backoffice.fleet.errors.driverRequired` | اختر موزّعًا. | Choisissez un livreur. | [ ] |
 | `backoffice.fleet.errors.dueRequired` | حدّد تاريخًا أو مسافة مقرّرة. | Indiquez une date ou un kilométrage prévu. | [ ] |
+| `backoffice.fleet.errors.expenseNotFound` | أحد المصاريف المحدّدة لم يعد موجودًا. حُدّثت القائمة: راجع اختيارك. | Une dépense cochée n'existe plus. La liste est actualisée : vérifiez la sélection. | [ ] |
+| `backoffice.fleet.errors.expenseTaken` | أحد المصاريف المحدّدة مشمول بعملية شراء أخرى. حُدّثت القائمة: راجع اختيارك. | Une dépense cochée est déjà couverte par un autre achat. La liste est actualisée : vérifiez la sélection. | [ ] |
 | `backoffice.fleet.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.fleet.errors.form` | رُفض الطلب. راجع البيانات المدخلة. | La demande a été refusée. Vérifiez la saisie. | [ ] |
 | `backoffice.fleet.errors.futureDate` | لا يمكن أن يكون التاريخ في المستقبل. | La date ne peut pas être dans le futur. | [ ] |
@@ -2826,6 +2837,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.errors.notUsable` | لا يمكن أن يكون للمعدّة المفقودة أو المسحوبة حائز. | Un matériel perdu ou retiré ne peut pas être détenu. | [ ] |
 | `backoffice.fleet.errors.outOfService` | هذه المركبة خارج الخدمة. | Ce véhicule est retiré du service. | [ ] |
 | `backoffice.fleet.errors.referenceTaken` | معدّة أخرى تحمل هذا المرجع. | Un autre matériel a déjà cette référence. | [ ] |
+| `backoffice.fleet.errors.supplierRequired` | أدخل المزوّد. | Indiquez le fournisseur. | [ ] |
+| `backoffice.fleet.errors.tooManyExpenses` | حدّد 100 مصروف على الأكثر. | Cochez au plus 100 dépenses. | [ ] |
 | `backoffice.fleet.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة بعد قليل. | Le service ne répond pas. Réessayez dans un instant. | [ ] |
 | `backoffice.fleet.errors.unsure` | انقطع الاتصال: لم يتأكّد الحفظ. إعادة الإرسال دون تغيير آمنة؛ وقبل تعديل البيانات راجع القائمة. | La connexion a été coupée : l'enregistrement n'est pas confirmé. Renvoyez sans rien changer, c'est sans risque ; avant de modifier la saisie, vérifiez la liste. | [ ] |
 | `backoffice.fleet.errors.vehicleNotFound` | هذه المركبة غير موجودة. | Ce véhicule est introuvable. | [ ] |
@@ -2880,6 +2893,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.expenses.note` | ملاحظة (اختيارية) | Note (facultative) | [ ] |
 | `backoffice.fleet.expenses.open` | فتح | Ouvrir | [ ] |
 | `backoffice.fleet.expenses.openOf` | فتح وثيقة الإثبات {name} | Ouvrir le justificatif {name} | [ ] |
+| `backoffice.fleet.expenses.purchase` | عملية الشراء: <what></what> | Achat : <what></what> | [ ] |
 | `backoffice.fleet.expenses.receipt` | وثيقة الإثبات | Justificatif | [ ] |
 | `backoffice.fleet.expenses.receiptAdded` | تمت إضافة وثيقة الإثبات. | Justificatif ajouté. | [ ] |
 | `backoffice.fleet.expenses.receiptTitle` | إرفاق وثيقة إثبات | Joindre un justificatif | [ ] |
@@ -3703,6 +3717,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.nav.groups.pilotage` | القيادة | Pilotage | [ ] |
 | `backoffice.nav.groups.relation` | العلاقات | Relation | [ ] |
 | `backoffice.nav.items.aConfirmer` | بانتظار التأكيد | À confirmer | [ ] |
+| `backoffice.nav.items.achats` | المشتريات | Achats | [ ] |
 | `backoffice.nav.items.caisses` | الصناديق | Caisses | [ ] |
 | `backoffice.nav.items.campagnes` | الحملات | Campagnes | [ ] |
 | `backoffice.nav.items.clients` | العملاء | Clients | [ ] |
@@ -4711,6 +4726,60 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.tabs.surcharges` | الرسوم والزيادات | Frais et majorations | [ ] |
 | `backoffice.pricing.tabsLabel` | أقسام التعريفات | Sections des tarifs | [ ] |
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
+| `backoffice.purchases.add` | إضافة عملية شراء | Ajouter un achat | [ ] |
+| `backoffice.purchases.added` | تمت إضافة عملية الشراء. | Achat ajouté. | [ ] |
+| `backoffice.purchases.amount` | المبلغ باحتساب الأداءات (TND) | Montant TTC (TND) | [ ] |
+| `backoffice.purchases.badPeriod` | تاريخ النهاية يسبق تاريخ البداية. | La date de fin est avant la date de début. | [ ] |
+| `backoffice.purchases.caption` | قائمة المشتريات | Liste des achats | [ ] |
+| `backoffice.purchases.clear` | مسح التصفية | Effacer les filtres | [ ] |
+| `backoffice.purchases.close` | إغلاق | Fermer | [ ] |
+| `backoffice.purchases.closed` | الشهر مقفل | Mois clôturé | [ ] |
+| `backoffice.purchases.closedText` | الشهر المحاسبي مقفل: لم يعد بالإمكان تعديل عملية الشراء. | Le mois est clôturé en comptabilité : cet achat ne peut plus être modifié. | [ ] |
+| `backoffice.purchases.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.purchases.columns.amount` | المبلغ | Montant | [ ] |
+| `backoffice.purchases.columns.day` | التاريخ | Date | [ ] |
+| `backoffice.purchases.columns.fleet` | منها للأسطول | Dont flotte | [ ] |
+| `backoffice.purchases.columns.note` | ملاحظة | Note | [ ] |
+| `backoffice.purchases.columns.supplier` | المزوّد | Fournisseur | [ ] |
+| `backoffice.purchases.count` | {count, plural, one {عملية شراء واحدة} two {عمليتا شراء} few {<n>#</n> عمليات شراء} many {<n>#</n> عملية شراء} other {<n>#</n> عملية شراء}} | {count, plural, one {<n>#</n> achat} other {<n>#</n> achats}} | [ ] |
+| `backoffice.purchases.covered` | {count, plural, one {مصروف واحد} two {مصروفان} few {<n>#</n> مصاريف} many {<n>#</n> مصروفًا} other {<n>#</n> مصروف}} | {count, plural, one {<n>#</n> dépense} other {<n>#</n> dépenses}} | [ ] |
+| `backoffice.purchases.day` | تاريخ الشراء | Date de l'achat | [ ] |
+| `backoffice.purchases.editOf` | تعديل عملية الشراء: {supplier} | Modifier l'achat : {supplier} | [ ] |
+| `backoffice.purchases.editTitle` | تصحيح عملية الشراء | Corriger l'achat | [ ] |
+| `backoffice.purchases.empty` | لا توجد مشتريات مسجّلة. | Aucun achat enregistré. | [ ] |
+| `backoffice.purchases.emptyFiltered` | لا توجد مشتريات مطابقة لهذه التصفية. | Aucun achat ne correspond à ces filtres. | [ ] |
+| `backoffice.purchases.enteredBy` | أدخله | Saisi par | [ ] |
+| `backoffice.purchases.error` | تعذّر تحميل المشتريات. | Impossible de charger les achats. | [ ] |
+| `backoffice.purchases.expenses` | مصاريف الأسطول المشمولة | Dépenses de flotte couvertes | [ ] |
+| `backoffice.purchases.expensesError` | تعذّر تحميل المصاريف. | Impossible de charger les dépenses. | [ ] |
+| `backoffice.purchases.filtersLabel` | تصفية المشتريات | Filtrer les achats | [ ] |
+| `backoffice.purchases.from` | من | Du | [ ] |
+| `backoffice.purchases.loading` | جارٍ تحميل المشتريات… | Chargement des achats… | [ ] |
+| `backoffice.purchases.loadingExpenses` | جارٍ تحميل المصاريف… | Chargement des dépenses… | [ ] |
+| `backoffice.purchases.moreExpenses` | عرض المزيد من المصاريف | Afficher plus de dépenses | [ ] |
+| `backoffice.purchases.noExpenses` | لا توجد مصاريف أسطول دون عملية شراء. | Aucune dépense de flotte sans achat. | [ ] |
+| `backoffice.purchases.noneCovered` | لا توجد مصاريف أسطول. | Aucune dépense de flotte. | [ ] |
+| `backoffice.purchases.note` | ما تمّ شراؤه (اختياري) | Ce qui a été acheté (facultatif) | [ ] |
+| `backoffice.purchases.over` | المصاريف تتجاوز مبلغ الشراء. راجع المبلغ؛ يبقى الحفظ ممكنًا. | Les dépenses cochées dépassent le montant de l'achat. Vérifiez le montant ; l'enregistrement reste possible. | [ ] |
+| `backoffice.purchases.overBadge` | أكبر من الشراء | Dépasse l'achat | [ ] |
+| `backoffice.purchases.reference` | رقم الفاتورة (اختياري) | Numéro de facture (facultatif) | [ ] |
+| `backoffice.purchases.referenceTaken` | لهذا المزوّد عملية شراء بنفس الرقم. | Ce fournisseur a déjà un achat avec ce numéro. | [ ] |
+| `backoffice.purchases.removeOf` | حذف عملية الشراء: {supplier} | Retirer l'achat : {supplier} | [ ] |
+| `backoffice.purchases.removeText` | تختفي من القائمة والمجموع. تبقى مصاريف الأسطول المشمولة بها دون عملية شراء. | Il quitte la liste et le total. Les dépenses de flotte qu'il couvrait restent, sans achat. | [ ] |
+| `backoffice.purchases.removeTitle` | حذف عملية الشراء هذه؟ | Retirer cet achat ? | [ ] |
+| `backoffice.purchases.removed` | تم حذف عملية الشراء. | Achat retiré. | [ ] |
+| `backoffice.purchases.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.purchases.saved` | تم حفظ عملية الشراء. | Achat enregistré. | [ ] |
+| `backoffice.purchases.search` | المزوّد أو الرقم | Fournisseur ou numéro | [ ] |
+| `backoffice.purchases.subtitle` | المشتريات من المزوّدين | Achats auprès des fournisseurs | [ ] |
+| `backoffice.purchases.supplier` | المزوّد | Fournisseur | [ ] |
+| `backoffice.purchases.ticked` | {count, plural, =0 {لم يُحدّد أيّ مصروف} one {مصروف محدّد واحد} two {مصروفان محدّدان} few {<n>#</n> مصاريف محدّدة} many {<n>#</n> مصروفًا محدّدًا} other {<n>#</n> مصروف محدّد}} | {count, plural, =0 {Aucune dépense cochée} one {<n>#</n> dépense cochée} other {<n>#</n> dépenses cochées}} | [ ] |
+| `backoffice.purchases.title` | المشتريات | Achats | [ ] |
+| `backoffice.purchases.to` | إلى | Au | [ ] |
+| `backoffice.purchases.total` | المجموع | Total | [ ] |
+| `backoffice.purchases.view` | عرض | Voir | [ ] |
+| `backoffice.purchases.viewOf` | عرض عملية الشراء: {supplier} | Voir l'achat : {supplier} | [ ] |
+| `backoffice.purchases.viewTitle` | تفاصيل عملية الشراء | Détail de l'achat | [ ] |
 | `backoffice.reports.cards.customer` | حسب العميل | Par client | [ ] |
 | `backoffice.reports.cards.service` | حسب العرض | Par offre | [ ] |
 | `backoffice.reports.cards.status` | حسب الحالة | Par statut | [ ] |
