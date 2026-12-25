@@ -1261,6 +1261,13 @@
    "prs": [607, 629]
   },
   {
+   "id": "ZA1",
+   "group": "borest",
+   "title": "Refund of a credit note entered and listed on the invoice page",
+   "state": "done",
+   "prs": [634]
+  },
+  {
    "id": "YB3",
    "group": "borest",
    "title": "Merchant quotes: from the website's request to a draft contract and its price grid, approved by Direction, with a PDF",
