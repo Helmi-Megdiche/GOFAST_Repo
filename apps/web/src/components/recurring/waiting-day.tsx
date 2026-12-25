@@ -73,6 +73,7 @@ export function WaitingDay({
   const freightId = `recurring-freight-${item.id}-${waiting.day}`;
   const reason = reasonKey(waiting.reason);
   const size = inApp ? "lg" : undefined;
+  const long = `${LONG_LABEL} ${inApp ? "min-h-[54px]" : "min-h-11"}`;
 
   /** The creation form's words name choices this card lacks: some refusals have their own here. */
   const refusalText = (refusal: string) => {
@@ -242,14 +243,19 @@ export function WaitingDay({
             {busy ? t("waiting.ordering") : lost ? t("waiting.retry") : t("waiting.order")}
           </Button>
         ) : answerable(waiting.reason) ? (
-          <Button size={size} aria-disabled={opening || undefined} onClick={() => void open()}>
+          <Button
+            size={size}
+            className={long}
+            aria-disabled={opening || undefined}
+            onClick={() => void open()}
+          >
             {t("waiting.see")}
           </Button>
         ) : null}
         <Button
           variant="secondary"
           size={size}
-          className={`${LONG_LABEL} ${inApp ? "min-h-[54px]" : "min-h-11"}`}
+          className={long}
           aria-disabled={skipping || busy || undefined}
           onClick={() => {
             if (!busyRef.current) onSkip();
