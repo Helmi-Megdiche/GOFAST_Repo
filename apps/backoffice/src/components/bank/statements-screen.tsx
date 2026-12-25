@@ -38,7 +38,10 @@ export function StatementsScreen() {
   const heading = useRef<HTMLHeadingElement>(null);
   const query = bankLineQuery(filters);
   const listKey = `lines:${bankFiltersToSearch(filters)}`;
-  const lines = useRead((client) => fetchBankLines(client, query), listKey);
+  const lines = useRead(async (client) => {
+    const askedAt = performance.now();
+    return { ...(await fetchBankLines(client, query)), askedAt };
+  }, listKey);
   const files = useRead((client) => fetchStatements(client), "bank-statements");
 
   // The counts stay on the chips while the lines of another state load; other filters have other counts.

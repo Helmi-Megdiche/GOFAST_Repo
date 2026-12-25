@@ -33,7 +33,8 @@ export function LineList({
   onDone,
   onStale,
 }: {
-  answer: Extract<BankLinesAnswer, { status: "ok" }>;
+  /** `askedAt`: when this read was asked (`performance.now()`). */
+  answer: Extract<BankLinesAnswer, { status: "ok" }> & { askedAt: number };
   query: BankLineQuery;
   empty: string;
   heading: RefObject<HTMLHeadingElement | null>;
@@ -43,13 +44,10 @@ export function LineList({
 }) {
   const t = useTranslations("backoffice.bankStatements.lines");
   const paged = usePagedList(answer, (client, cursor) => fetchBankLines(client, query, cursor));
-  // A line acted on leaves its state: it goes at once, the lines and the counts are read again behind it. That next answer decides
-  // again, since a line can come back (its payment canceled, its match undone elsewhere).
-  const [hidden, setHidden] = useState<{ of: typeof answer; ids: readonly string[] }>({
-    of: answer,
-    ids: [],
-  });
-  const items = paged.items.filter((line) => hidden.of !== answer || !hidden.ids.includes(line.id));
+  // A line acted on leaves its state: it goes at once, the lines and the counts are read again behind it. A read asked after the action
+  // decides again, since a line can come back (its payment canceled, its match undone elsewhere); one asked before knows nothing of it.
+  const [hidden, setHidden] = useState<ReadonlyMap<string, number>>(new Map());
+  const items = paged.items.filter((line) => !(answer.askedAt < (hidden.get(line.id) ?? 0)));
   const body = useRef<HTMLDivElement>(null);
   const focusAt = useRef<number | null>(null);
   useEffect(() => {
@@ -86,10 +84,8 @@ export function LineList({
                 onStale={onStale}
                 onDone={(notice) => {
                   focusAt.current = index;
-                  setHidden((now) => ({
-                    of: answer,
-                    ids: [...(now.of === answer ? now.ids : []), line.id],
-                  }));
+                  const doneAt = performance.now();
+                  setHidden((now) => new Map(now).set(line.id, doneAt));
                   onDone(notice);
                 }}
               />

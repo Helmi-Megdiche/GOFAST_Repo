@@ -1186,6 +1186,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.fileUnreadable` | تعذّرت قراءة هذا الملف. | Ce fichier n'a pas pu être lu. | [ ] |
 | `backoffice.bankStatements.importPage.firstLines` | أول الأسطر المقروءة | Premières lignes lues | [ ] |
 | `backoffice.bankStatements.importPage.firstRow` | أول سطر للبيانات | Première ligne de données | [ ] |
+| `backoffice.bankStatements.importPage.formatChanged` | علامة الكسور العشرية أو ترتيب التاريخ يختلف عن آخر كشف لهذا الحساب: تحقّق من المبالغ والتواريخ. | La marque décimale ou l’ordre de la date n’est plus celui du dernier relevé de ce compte : vérifiez les montants et les dates. | [ ] |
 | `backoffice.bankStatements.importPage.guess` | خُمّنت الأعمدة من الملف. تحقّق منها. | Colonnes devinées d'après le fichier. Vérifiez-les. | [ ] |
 | `backoffice.bankStatements.importPage.header` | العناوين | Titres | [ ] |
 | `backoffice.bankStatements.importPage.intro` | ملف CSV أو TXT يصدّره البنك. لا يُرسل أي شيء قبل الضغط على زر الاستيراد. | Un fichier CSV ou TXT exporté par la banque. Rien n'est envoyé avant le bouton Importer. | [ ] |
@@ -1194,6 +1195,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.layouts.direction` | مبلغ واتجاه (C أو D) | Un montant et un sens (C ou D) | [ ] |
 | `backoffice.bankStatements.importPage.layouts.signed` | عمود واحد بالإشارة | Une colonne avec le signe | [ ] |
 | `backoffice.bankStatements.importPage.layouts.split` | عمودان، مدين ودائن | Deux colonnes, débit et crédit | [ ] |
+| `backoffice.bankStatements.importPage.multiline` | توجد خلية تمتد على عدة أسطر من الملف (السطر <rows></rows>): ربما ابتلعت علامة اقتباس زائدة بعض العمليات. تحقّق من عدد الأسطر المقروءة. | Une cellule tient sur plusieurs lignes du fichier (ligne <rows></rows>) : un guillemet de trop a peut-être absorbé des opérations. Vérifiez le nombre de lignes lues. | [ ] |
 | `backoffice.bankStatements.importPage.noReference` | لا يوجد | Aucune | [ ] |
 | `backoffice.bankStatements.importPage.nothing` | لا يمكن قراءة أي سطر بهذه الأعمدة. | Aucune ligne ne peut être lue avec ces colonnes. | [ ] |
 | `backoffice.bankStatements.importPage.period` | الفترة | Période | [ ] |

@@ -173,8 +173,12 @@ describe("FIN-11 presetColumns", () => {
     ["longer", 5],
   ])("keeps the roles and finds the first row again under a %s title block", (_, title) => {
     const preset = presetColumns(titled(title), last);
-    expect(preset).toEqual({ ...last, first_row: title + 2 });
-    expect(readBankLines(titled(title), preset!, TODAY).lines).toHaveLength(2);
+    expect(preset).toEqual({
+      columns: { ...last, first_row: title + 2 },
+      uncertain: false,
+      changed: false,
+    });
+    expect(readBankLines(titled(title), preset!.columns, TODAY).lines).toHaveLength(2);
   });
   it("is dropped without a header, or when the header's cells do not fit the roles", () => {
     expect(presetColumns(rows.slice(1).join("\n"), last)).toBeNull();
@@ -188,14 +192,51 @@ describe("FIN-11 presetColumns", () => {
     expect(presetColumns(titled(0), { ...last, date: 2 })).toBeNull();
     expect(presetColumns(titled(0), undefined)).toBeNull();
   });
+  const plain: BankColumns = {
+    delimiter: ";",
+    first_row: 2,
+    date: 0,
+    date_format: "dmy",
+    decimal: ",",
+    label: 1,
+    reference: null,
+    amount: { kind: "signed", column: 2 },
+  };
+  const file = (...lines: string[]) => ["Date;Libellé;Montant", ...lines].join("\n");
+  it("finds the decimal mark and the order of the date again, and says when they changed", () => {
+    const dots = file("01/12/2026;VIR A;150.250", "02/12/2026;VIR B;75.500");
+    const preset = presetColumns(dots, plain)!;
+    expect(preset).toEqual({
+      columns: { ...plain, decimal: "." },
+      uncertain: false,
+      changed: true,
+    });
+    expect(sumMillimes(readBankLines(dots, preset.columns, TODAY).lines)).toBe(225_750);
+    const monthFirst = file("12/01/2026;A;1,000", "12/02/2026;B;1,000", "12/13/2026;C;1,000");
+    expect(presetColumns(monthFirst, plain)).toEqual({
+      columns: { ...plain, date_format: "mdy" },
+      uncertain: false,
+      changed: true,
+    });
+  });
+  it("keeps the last decimal mark and order of the date when the file does not say", () => {
+    const quiet = file("01/12/2026;VIR A;150", "02/12/2026;VIR B;75");
+    const last: BankColumns = { ...plain, date_format: "mdy", decimal: "." };
+    expect(presetColumns(quiet, last)).toMatchObject({ columns: last, changed: false });
+  });
+  it("is uncertain when two columns of the header are named for the amount", () => {
+    const two = "Date;Libellé;Montant devise;Montant\n01/12/2026;VIR A;10,000;34,000";
+    expect(presetColumns(two, plain)?.uncertain).toBe(true);
+    expect(guessStatement(two).uncertain).toBe(true);
+  });
 });
 
 describe("FIN-11 previewWarnings", () => {
   const warnings = (text: string, columns = guessColumns(text)) =>
     previewWarnings(text, columns, TODAY);
   it("says nothing of a plain file", () => {
-    expect(warnings(SIGNED)).toEqual({ above: [], dateOrder: false, wider: 0 });
-    expect(warnings(SPLIT)).toEqual({ above: [], dateOrder: false, wider: 0 });
+    expect(warnings(SIGNED)).toEqual({ above: [], multiline: [], dateOrder: false, wider: 0 });
+    expect(warnings(SPLIT)).toEqual({ above: [], multiline: [], dateOrder: false, wider: 0 });
     // a delimiter at the end of each data line adds no filled cell
     expect(warnings("Date;Libellé;Montant\n01/12/2026;VIR;25,000;")).toMatchObject({ wider: 0 });
   });
@@ -214,6 +255,13 @@ describe("FIN-11 previewWarnings", () => {
     expect(warnings(comma).wider).toBe(1);
     const bare = "01/12/2026,VIR,25\n02/12/2026,VIR,26\n03/12/2026,VIR,27,500";
     expect(warnings(bare).wider).toBe(1);
+    const ended = "Date,Libellé,Montant,\n01/12/2026,VIR A,25,500,\n02/12/2026,VIR B,30,250,";
+    expect(warnings(ended).wider).toBe(2);
+  });
+  it("names the rows with a cell over several lines, as when a stray quote took other rows", () => {
+    const text =
+      'Date;Libellé;Montant\n01/12/2026;"STE A;1\n02/12/2026;B;2\n03/12/2026;TUYAU 5";3\n04/12/2026;C;4';
+    expect(warnings(text).multiline).toEqual([2]);
   });
 });
 

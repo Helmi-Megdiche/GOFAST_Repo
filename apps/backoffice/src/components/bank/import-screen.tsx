@@ -95,7 +95,7 @@ export function ImportScreen() {
   const text = loaded?.text;
   const guess = useMemo(() => (text ? guessStatement(text) : null), [text]);
   const preset = useMemo(() => (text ? presetColumns(text, last) : null), [text, last]);
-  const columns = edited ?? preset ?? guess?.columns ?? null;
+  const columns = edited ?? preset?.columns ?? guess?.columns ?? null;
   const rows = useMemo(
     () => (text && columns ? parseDelimited(text, columns.delimiter) : []),
     [text, columns?.delimiter], // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,10 +110,14 @@ export function ImportScreen() {
     [text, columns, today],
   );
   // Until the person points at another amount column.
+  const offered = preset ?? guess;
   const uncertain =
-    !preset &&
-    !!guess?.uncertain &&
-    JSON.stringify(columns?.amount) === JSON.stringify(guess.columns.amount);
+    !!offered?.uncertain &&
+    JSON.stringify(columns?.amount) === JSON.stringify(offered.columns.amount);
+  const changed =
+    !!preset?.changed &&
+    columns?.decimal === preset.columns.decimal &&
+    columns.date_format === preset.columns.date_format;
   const tooMany = read !== null && read.lines.length + read.skipped.length > BANK_LIMITS.rows;
 
   async function pick(file: File | null) {
@@ -268,7 +272,9 @@ export function ImportScreen() {
       </Step>
 
       <Step title={p("step3")}>
-        {warnings ? <PreviewWarnings {...warnings} uncertain={uncertain} /> : null}
+        {warnings ? (
+          <PreviewWarnings {...warnings} uncertain={uncertain} changed={changed} />
+        ) : null}
         {read ? <Preview read={read} /> : <p className="text-muted">{p("waiting")}</p>}
         {tooMany ? <Alert tone="error">{t("errors.tooManyLines")}</Alert> : null}
         {step.error ? <Alert tone="error">{step.error}</Alert> : null}

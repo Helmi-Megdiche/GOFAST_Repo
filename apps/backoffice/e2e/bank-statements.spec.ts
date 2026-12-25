@@ -377,6 +377,58 @@ test("FIN-11 a line freed elsewhere shows again after the next read", async ({ p
   await expect(page.locator("main tr[data-line]")).toHaveCount(2);
 });
 
+test("FIN-11 a read asked before an action does not bring its line back", async ({ page }) => {
+  const { api } = await signIn(page);
+  await page.goto(HOME);
+  const rows = page.locator("main tr[data-line]");
+  await expect(rows).toHaveCount(3);
+  // The read behind the first action is answered only after the second action; the read behind that one fails.
+  const before = structuredClone(api.state.lines.slice(1, 3));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let reads = 0;
+  await page.route("**/v1/bank-lines?**", async (route) => {
+    if (++reads > 1) return route.abort();
+    const old = {
+      items: before,
+      next_cursor: null,
+      counts: { to_match: 2, matched: 2, set_aside: 1, outgoing: 1 },
+    };
+    await held;
+    return route.fulfill({ json: old, headers: { "access-control-allow-origin": "*" } });
+  });
+  await page.getByRole("button", { name: /^Confirmer le règlement proposé/ }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: /^Mettre de côté la ligne.*INTERETS/ }).click();
+  const aside = page.getByRole("dialog", { name: "Mettre la ligne de côté ?" });
+  await aside.getByRole("textbox", { name: "Motif" }).fill("Intérêts");
+  await aside.getByRole("button", { name: "Mettre de côté" }).click();
+  await expect(rows).toHaveCount(1);
+  release();
+  await expect(chip(page, "matched")).toContainText("2");
+  await expect(rows).toHaveCount(1);
+});
+
+test("FIN-11 the columns of the last statement never keep its decimal mark in silence", async ({
+  page,
+}) => {
+  const first = statement(1);
+  const columns = {
+    ...first.columns,
+    reference: null,
+    amount: { kind: "signed" as const, column: 2 },
+  };
+  await signIn(page, bankApi({ statements: [{ ...first, columns }] }));
+  await page.goto(IMPORT);
+  await choose(
+    page,
+    file("releve-h.csv", "Date;Libellé;Montant\n01/12/2026;VIR A;150.250\n02/12/2026;VIR B;75.500"),
+  );
+  await select(page, "Compte bancaire").selectOption("Compte courant");
+  await expect(page.getByText("n’est plus celui du dernier relevé")).toBeVisible();
+  await expect(picture(page)).toContainText("+225,750 TND");
+});
+
 test("FIN-11 the address keeps the account and the dates", async ({ page }) => {
   const { fake } = await signIn(page);
   await page.goto(HOME);

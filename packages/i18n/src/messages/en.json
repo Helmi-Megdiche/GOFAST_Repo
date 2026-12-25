@@ -8514,6 +8514,8 @@
         "sending": "Importing…",
         "uncertain": "The amount column is not certain: check it before importing.",
         "rowsAbove": "{count, plural, one {Row <rows></rows>, above the first data row, looks like a bank line.} other {Rows above the first data row look like bank lines: <rows></rows>.}} Check the first data row.",
+        "formatChanged": "The decimal mark or the order of the date is no longer that of the last statement of this account: check the amounts and the dates.",
+        "multiline": "A cell runs over several lines of the file (row <rows></rows>): a stray quote may have swallowed some operations. Check the number of lines read.",
         "dateDoubt": "The dates read are very old or very far apart: check the order of the date.",
         "wider": "{count, plural, one {<n>#</n> row has more cells than the others} other {<n>#</n> rows have more cells than the others}}: the separator may also be the decimal mark. Check the amounts."
       },

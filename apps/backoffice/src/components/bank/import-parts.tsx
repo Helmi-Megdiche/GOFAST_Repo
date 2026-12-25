@@ -235,31 +235,45 @@ export function ColumnChoices({
   );
 }
 
+const RowNumbers = ({ rows }: { rows: number[] }) => (
+  <Ltr>
+    {rows.slice(0, SHOWN_ABOVE).join(", ")}
+    {rows.length > SHOWN_ABOVE ? "…" : ""}
+  </Ltr>
+);
+
 /** What the choice of columns may have got wrong, before anything is sent. */
 export function PreviewWarnings({
   above,
+  multiline,
   dateOrder,
   wider,
   uncertain,
+  changed,
 }: {
   above: number[];
+  multiline: number[];
   dateOrder: boolean;
   wider: number;
   uncertain: boolean;
+  /** The decimal mark or the order of the date is not the one of the last statement. */
+  changed: boolean;
 }) {
   const t = useTranslations("backoffice.bankStatements.importPage");
-  const rows = () => (
-    <Ltr>
-      {above.slice(0, SHOWN_ABOVE).join(", ")}
-      {above.length > SHOWN_ABOVE ? "…" : ""}
-    </Ltr>
-  );
   return (
     <>
       {uncertain ? <Alert tone="warning">{t("uncertain")}</Alert> : null}
+      {changed ? <Alert tone="warning">{t("formatChanged")}</Alert> : null}
       {above.length > 0 ? (
         <Alert tone="warning">
-          <span>{t.rich("rowsAbove", { count: above.length, rows })}</span>
+          <span>
+            {t.rich("rowsAbove", { count: above.length, rows: () => <RowNumbers rows={above} /> })}
+          </span>
+        </Alert>
+      ) : null}
+      {multiline.length > 0 ? (
+        <Alert tone="warning">
+          <span>{t.rich("multiline", { rows: () => <RowNumbers rows={multiline} /> })}</span>
         </Alert>
       ) : null}
       {dateOrder ? <Alert tone="warning">{t("dateDoubt")}</Alert> : null}

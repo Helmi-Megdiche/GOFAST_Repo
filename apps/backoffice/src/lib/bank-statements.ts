@@ -94,8 +94,8 @@ const FORMATS: BankDateFormat[] = ["dmy", "ymd", "mdy"];
 const isDay = (cell: string) => FORMATS.some((f) => parseBankDay(cell, f) !== null);
 const DIRECTION_WORDS = /^(C|CR|CREDIT|CRÉDIT|D|DR|DB|DEBIT|DÉBIT|\+|-)$/i;
 
-/** The decimal mark the amounts use: the last "," or "." of a cell followed by 1 to 3 digits. A comma when nothing says. */
-function guessDecimal(cells: string[]): BankDecimal {
+/** The decimal mark the amounts use: the last "," or "." of a cell followed by 1 to 3 digits. `otherwise` when nothing says. */
+function guessDecimal(cells: string[], otherwise: BankDecimal): BankDecimal {
   let comma = 0;
   let dot = 0;
   for (const cell of cells) {
@@ -103,8 +103,30 @@ function guessDecimal(cells: string[]): BankDecimal {
     if (mark === ",") comma++;
     else if (mark === ".") dot++;
   }
-  return dot > comma ? "." : ",";
+  return dot === comma ? otherwise : dot > comma ? "." : ",";
 }
+
+/** How the days and the amounts of these data rows are written; what they do not say is as in `last`. */
+function guessFormats(
+  data: string[][],
+  date: number,
+  amount: BankColumns["amount"],
+  last: Pick<BankColumns, "date_format" | "decimal"> = { date_format: "dmy", decimal: "," },
+): Pick<BankColumns, "date_format" | "decimal"> {
+  const read = (format: BankDateFormat) =>
+    data.filter((r) => parseBankDay(r[date] ?? "", format) !== null).length;
+  const money = amount.kind === "split" ? [amount.debit, amount.credit] : [amount.column];
+  return {
+    date_format: FORMATS.reduce((best, f) => (read(f) > read(best) ? f : best), last.date_format),
+    decimal: guessDecimal(
+      data.flatMap((r) => money.map((column) => r[column] ?? "")),
+      last.decimal,
+    ),
+  };
+}
+/** More than one column of the header is named for the amount. */
+const severalAmounts = (names: string[]) =>
+  names.filter((name) => HEADERS.amount.test(name) && !BALANCE.test(name)).length > 1;
 
 /** The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. */
 function findHeader(rows: string[][]): { header: number; roles: Partial<Record<Role, number>> } {
@@ -125,13 +147,14 @@ const NUMBER = /^[^\p{L}]*\d[^\p{L}]*$/u;
 
 /**
  * The columns as the header words suggest them, else as the cells do. The person sees every choice and can change it. `uncertain`:
- * the amount column is not to be trusted without a look (no header, or several numeric columns and no known word).
+ * the amount column is not to be trusted without a look (no header, several numeric columns and no known word, or several named so).
  */
 export function guessStatement(
   text: string,
   delimiter: BankDelimiter = detectDelimiter(text),
 ): { columns: BankColumns; uncertain: boolean } {
-  const rows = parseDelimited(text.slice(0, 40_000), delimiter).slice(0, 60);
+  const all = parseDelimited(text.slice(0, 40_000), delimiter);
+  const rows = all.slice(0, 60);
   const { header, roles } = findHeader(rows);
   const first =
     header >= 0
@@ -151,9 +174,6 @@ export function guessStatement(
   };
 
   const date = roles.date ?? columns.find((c) => share(c, isDay)) ?? 0;
-  const dates = cellsOf(date);
-  const read = (format: BankDateFormat) => dates.filter((c) => parseBankDay(c, format)).length;
-  const date_format = FORMATS.reduce((best, f) => (read(f) > read(best) ? f : best));
 
   const direction =
     roles.direction ?? columns.find((c) => share(c, (cell) => DIRECTION_WORDS.test(cell)));
@@ -179,22 +199,20 @@ export function guessStatement(
     : direction !== undefined && direction !== amountColumn
       ? { kind: "direction", column: amountColumn, direction }
       : { kind: "signed", column: amountColumn };
-  const amountCells = (
-    amount.kind === "split" ? [amount.debit, amount.credit] : [amount.column]
-  ).flatMap(cellsOf);
   const severalNumbers = numeric.filter((c) => c !== date && c !== roles.reference).length > 1;
   return {
     columns: {
       delimiter,
       first_row: first + 1,
       date,
-      date_format,
-      decimal: guessDecimal(amountCells),
+      ...guessFormats(all.slice(first), date, amount),
       label,
       reference: roles.reference ?? null,
       amount,
     },
-    uncertain: header < 0 || (!split && roles.amount === undefined && severalNumbers),
+    uncertain:
+      header < 0 ||
+      (!split && ((roles.amount === undefined && severalNumbers) || severalAmounts(names))),
   };
 }
 
@@ -203,9 +221,13 @@ export const guessColumns = (text: string, delimiter?: BankDelimiter): BankColum
 
 /**
  * The column ROLES of the last statement of the account, with the header and the first data row found again in this file (title
- * blocks differ from one export to the next). Null when there is no header, its cells do not fit the roles, or nothing can be read.
+ * blocks differ from one export to the next), and so are the decimal mark and the order of the date: `changed` when they are no longer
+ * those of the last statement. Null when there is no header, its cells do not fit the roles, or nothing can be read.
  */
-export function presetColumns(text: string, last: BankColumns | undefined): BankColumns | null {
+export function presetColumns(
+  text: string,
+  last: BankColumns | undefined,
+): { columns: BankColumns; uncertain: boolean; changed: boolean } | null {
   if (!last) return null;
   const head = text.slice(0, 40_000);
   const rows = parseDelimited(head, last.delimiter);
@@ -233,9 +255,15 @@ export function presetColumns(text: string, last: BankColumns | undefined): Bank
     return roles[role] === undefined && ORDER.every((other) => !HEADERS[other].test(name));
   };
   if (used.some(([role, column]) => column !== null && !fits(role, column))) return null;
-  const columns = { ...last, first_row: header + 2 };
+  const formats = guessFormats(rows.slice(header + 1), last.date, amount, last);
+  const columns = { ...last, ...formats, first_row: header + 2 };
   // Any day passes: only "can these columns be read at all" is asked here.
-  return readBankLines(head, columns, "9999-12-31").lines.length > 0 ? columns : null;
+  if (readBankLines(head, columns, "9999-12-31").lines.length === 0) return null;
+  return {
+    columns,
+    uncertain: amount.kind !== "split" && severalAmounts(names),
+    changed: formats.date_format !== last.date_format || formats.decimal !== last.decimal,
+  };
 }
 
 const DAY_MS = 86_400_000;
@@ -244,7 +272,7 @@ const DOUBTFUL_DAYS = 400;
 /**
  * What the preview warns of: `above`, rows above the first data row that read as bank lines; `dateOrder`, days spread or old enough
  * that day and month may be swapped; `wider`, data rows with more cells than the header (or than most rows), as when the separator
- * is also the decimal mark.
+ * is also the decimal mark; `multiline`, rows with a cell over several lines, as when a stray quote took the rows up to the next one.
  */
 export function previewWarnings(text: string, columns: BankColumns, today: string) {
   const all = readBankLines(text, { ...columns, first_row: 1 }, today).lines;
@@ -262,17 +290,21 @@ export function previewWarnings(text: string, columns: BankColumns, today: strin
 
   const rows = parseDelimited(text, columns.delimiter);
   // Empty cells at the end say nothing: a trailing delimiter is not a column.
+  const filled = (r: string[]) => r.findLastIndex((c) => c.trim() !== "") + 1;
   const widths = rows
     .slice(columns.first_row - 1)
-    .map((r) => r.findLastIndex((c) => c.trim() !== "") + 1)
+    .map(filled)
     .filter((w) => w > 0);
-  let width = rows[columns.first_row - 2]?.length ?? 0;
+  const multiline = rows.flatMap((r, index) =>
+    index + 1 >= columns.first_row && r.some((c) => /[\r\n]/.test(c.trim())) ? [index + 1] : [],
+  );
+  let width = filled(rows[columns.first_row - 2] ?? []);
   if (width < 2) {
     const counts = new Map<number, number>();
     for (const w of widths) counts.set(w, (counts.get(w) ?? 0) + 1);
     width = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
   }
-  return { above, dateOrder, wider: widths.filter((w) => w > width).length };
+  return { above, multiline, dateOrder, wider: widths.filter((w) => w > width).length };
 }
 
 export const sumMillimes = (items: readonly { amount_millimes: number }[]): number =>
