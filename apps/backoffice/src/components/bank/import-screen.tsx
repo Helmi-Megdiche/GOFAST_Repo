@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { BANK_LIMITS, parseDelimited, readBankLines, type BankColumns } from "@fastgo/domain";
+import {
+  BANK_LIMITS,
+  parseDelimited,
+  readBankLines,
+  type BankColumns,
+  type BankReadLine,
+} from "@fastgo/domain";
 import { Alert, Button, Card, Field, FileAttach, Input, Ltr, PageHeader, Select } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import {
@@ -11,8 +17,10 @@ import {
   decodeStatement,
   fetchStatements,
   guessColumns,
+  guessStatement,
   importStatement,
   presetColumns,
+  previewWarnings,
   removeStatement,
   type BankStatementImported,
 } from "@/lib/bank-statements";
@@ -21,7 +29,7 @@ import { ConfirmDialog } from "../confirm-dialog";
 import { ltrNumber } from "../format";
 import { ForbiddenPage } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import { ColumnChoices, FirstRows, Preview } from "./import-parts";
+import { ColumnChoices, FirstRows, KnownLines, Preview, PreviewWarnings } from "./import-parts";
 import { useBankStep } from "./shared";
 
 const NEW = "\u0000new";
@@ -67,7 +75,11 @@ export function ImportScreen() {
   const [newName, setNewName] = useState("");
   const [noAccount, setNoAccount] = useState(false);
   const [edited, setEdited] = useState<BankColumns | null>(null);
-  const [result, setResult] = useState<BankStatementImported | null>(null);
+  // With the lines the import took as already known, as the preview read them.
+  const [result, setResult] = useState<{
+    statement: BankStatementImported;
+    known: BankReadLine[];
+  } | null>(null);
   const [removed, setRemoved] = useState(false);
   const reading = useRef(0);
   const accountBox = useRef<HTMLDivElement>(null);
@@ -81,9 +93,9 @@ export function ImportScreen() {
     : undefined;
 
   const text = loaded?.text;
-  const guess = useMemo(() => (text ? guessColumns(text) : null), [text]);
+  const guess = useMemo(() => (text ? guessStatement(text) : null), [text]);
   const preset = useMemo(() => (text ? presetColumns(text, last) : null), [text, last]);
-  const columns = edited ?? preset ?? guess;
+  const columns = edited ?? preset ?? guess?.columns ?? null;
   const rows = useMemo(
     () => (text && columns ? parseDelimited(text, columns.delimiter) : []),
     [text, columns?.delimiter], // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,6 +105,15 @@ export function ImportScreen() {
     () => (text && columns ? readBankLines(text, columns, today) : null),
     [text, columns, today],
   );
+  const warnings = useMemo(
+    () => (text && columns ? previewWarnings(text, columns, today) : null),
+    [text, columns, today],
+  );
+  // Until the person points at another amount column.
+  const uncertain =
+    !preset &&
+    !!guess?.uncertain &&
+    JSON.stringify(columns?.amount) === JSON.stringify(guess.columns.amount);
   const tooMany = read !== null && read.lines.length + read.skipped.length > BANK_LIMITS.rows;
 
   async function pick(file: File | null) {
@@ -124,7 +145,11 @@ export function ImportScreen() {
     const done = await step.run(JSON.stringify(body), (client, key) =>
       importStatement(client, body, key),
     );
-    if (done) setResult(done);
+    if (done && read)
+      setResult({
+        statement: done,
+        known: read.lines.filter((line) => done.known_rows.includes(line.row)),
+      });
   }
 
   if (statements.answer?.status === "forbidden") return <ForbiddenPage />;
@@ -145,7 +170,8 @@ export function ImportScreen() {
       <>
         {header}
         <Result
-          result={result}
+          result={result.statement}
+          known={result.known}
           onRemoved={() => {
             // The file and the columns are still here: fix them and import again.
             setResult(null);
@@ -242,6 +268,7 @@ export function ImportScreen() {
       </Step>
 
       <Step title={p("step3")}>
+        {warnings ? <PreviewWarnings {...warnings} uncertain={uncertain} /> : null}
         {read ? <Preview read={read} /> : <p className="text-muted">{p("waiting")}</p>}
         {tooMany ? <Alert tone="error">{t("errors.tooManyLines")}</Alert> : null}
         {step.error ? <Alert tone="error">{step.error}</Alert> : null}
@@ -267,10 +294,12 @@ export function ImportScreen() {
 
 function Result({
   result,
+  known,
   onRemoved,
   onAgain,
 }: {
   result: BankStatementImported;
+  known: BankReadLine[];
   onRemoved: () => void;
   onAgain: () => void;
 }) {
@@ -304,6 +333,7 @@ function Result({
           </div>
         ))}
       </dl>
+      {known.length > 0 ? <KnownLines lines={known} /> : null}
       {result.look_alike_count > 0 ? (
         <Alert tone="warning">
           <span className="flex flex-col items-start gap-2">

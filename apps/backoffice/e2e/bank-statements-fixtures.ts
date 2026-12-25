@@ -144,6 +144,8 @@ export function bankApi(init: { lines?: BankLine[]; statements?: BankStatement[]
     /** The next write is done, and its answer is lost. */
     loseNext: false,
     lookAlike: 0,
+    /** File rows the next import answers as already known. */
+    knownRows: [] as number[],
     done: new Map<string, unknown>(),
     writes: 0,
   };
@@ -195,17 +197,19 @@ export function bankApi(init: { lines?: BankLine[]; statements?: BankStatement[]
         const read = readBankLines(body.content, body.columns, "2026-12-31");
         const id = uuid(4, state.statements.length + 1);
         state.lines.unshift(
-          ...read.lines.map((l) =>
-            line({
-              statement_id: id,
-              account: body.account,
-              day: l.day,
-              label: l.label,
-              reference: l.reference,
-              amount_millimes: l.amount_millimes,
-              state: l.amount_millimes < 0 ? "outgoing" : "toMatch",
-            }),
-          ),
+          ...read.lines
+            .filter((l) => !state.knownRows.includes(l.row))
+            .map((l) =>
+              line({
+                statement_id: id,
+                account: body.account,
+                day: l.day,
+                label: l.label,
+                reference: l.reference,
+                amount_millimes: l.amount_millimes,
+                state: l.amount_millimes < 0 ? "outgoing" : "toMatch",
+              }),
+            ),
         );
         const days = read.lines.map((l) => l.day).sort();
         const created = statement(state.statements.length + 1, {
@@ -214,12 +218,13 @@ export function bankApi(init: { lines?: BankLine[]; statements?: BankStatement[]
           columns: body.columns,
           first_day: days[0]!,
           last_day: days.at(-1)!,
-          line_count: read.lines.length,
+          line_count: read.lines.length - state.knownRows.length,
+          known_count: state.knownRows.length,
           skipped: read.skipped,
           look_alike_count: state.lookAlike,
         });
         state.statements.unshift(created);
-        return { ...created, matched_count: 0 };
+        return { ...created, matched_count: 0, known_rows: state.knownRows };
       });
     const remove = /^\/v1\/bank-statements\/([^/]+)$/.exec(path);
     if (method === "DELETE" && remove) {

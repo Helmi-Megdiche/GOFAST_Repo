@@ -8511,7 +8511,11 @@
         "firstLines": "Premières lignes lues",
         "nothing": "Aucune ligne ne peut être lue avec ces colonnes.",
         "submit": "{count, plural, one {Importer <n>#</n> ligne} other {Importer <n>#</n> lignes}}",
-        "sending": "Import en cours…"
+        "sending": "Import en cours…",
+        "uncertain": "La colonne du montant n’est pas sûre : vérifiez-la avant d’importer.",
+        "rowsAbove": "{count, plural, one {La ligne <rows></rows>, au-dessus de la première ligne de données, ressemble à une opération.} other {Des lignes au-dessus de la première ligne de données ressemblent à des opérations : <rows></rows>.}} Vérifiez la première ligne de données.",
+        "dateDoubt": "Les dates lues sont très anciennes ou très éloignées les unes des autres : vérifiez l’ordre de la date.",
+        "wider": "{count, plural, one {<n>#</n> ligne a plus de cellules que les autres} other {<n>#</n> lignes ont plus de cellules que les autres}} : le séparateur est peut-être aussi la marque décimale. Vérifiez les montants."
       },
       "result": {
         "title": "Relevé importé",
@@ -8519,10 +8523,12 @@
         "known": "Déjà connues",
         "matched": "Rapprochées toutes seules",
         "skipped": "Ignorées",
-        "lookAlike": "{count, plural, one {<n>#</n> ligne ressemble à une ligne déjà importée, avec un autre texte.} other {<n>#</n> lignes ressemblent à des lignes déjà importées, avec un autre texte.}} Les colonnes choisies ne sont peut-être pas les mêmes qu'avant.",
+        "lookAlike": "{count, plural, one {<n>#</n> ligne ressemble à une ligne déjà importée} other {<n>#</n> lignes ressemblent à des lignes déjà importées}} : même date et même montant avec un autre texte sur ce compte, ou la même ligne sous un autre compte. Vérifiez les colonnes et le compte choisis.",
         "remove": "Retirer cet import",
         "view": "Voir les lignes",
-        "again": "Importer un autre fichier"
+        "again": "Importer un autre fichier",
+        "knownTitle": "Ces lignes figuraient dans un fichier déjà importé et n’ont pas été ajoutées. Si l’une d’elles est une seconde opération, distincte, vérifiez auprès de la banque.",
+        "knownMore": "{count, plural, one {Et <n>#</n> autre ligne} other {Et <n>#</n> autres lignes}}"
       }
     }
   },

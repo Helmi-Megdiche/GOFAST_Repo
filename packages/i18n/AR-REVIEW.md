@@ -1162,6 +1162,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.columnNamed` | العمود {number}: {name} | {number}. {name} | [ ] |
 | `backoffice.bankStatements.importPage.credit` | عمود الدائن | Colonne du crédit | [ ] |
 | `backoffice.bankStatements.importPage.date` | عمود التاريخ | Colonne de la date | [ ] |
+| `backoffice.bankStatements.importPage.dateDoubt` | التواريخ المقروءة قديمة جدًا أو متباعدة جدًا: تحقّق من ترتيب التاريخ. | Les dates lues sont très anciennes ou très éloignées les unes des autres : vérifiez l’ordre de la date. | [ ] |
 | `backoffice.bankStatements.importPage.dateFormat` | ترتيب التاريخ | Ordre de la date | [ ] |
 | `backoffice.bankStatements.importPage.dateFormats.dmy` | يوم، شهر، سنة | Jour, mois, année | [ ] |
 | `backoffice.bankStatements.importPage.dateFormats.mdy` | شهر، يوم، سنة | Mois, jour, année | [ ] |
@@ -1201,6 +1202,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.read` | الأسطر المقروءة | Lignes lues | [ ] |
 | `backoffice.bankStatements.importPage.reference` | عمود المرجع | Colonne de la référence | [ ] |
 | `backoffice.bankStatements.importPage.row` | السطر | Ligne | [ ] |
+| `backoffice.bankStatements.importPage.rowsAbove` | {count, plural, zero {أسطر فوق أول سطر للبيانات تشبه عمليات: <rows></rows>.} one {سطر فوق أول سطر للبيانات يشبه عملية: <rows></rows>.} two {سطران فوق أول سطر للبيانات يشبهان عمليتين: <rows></rows>.} few {أسطر فوق أول سطر للبيانات تشبه عمليات: <rows></rows>.} many {أسطر فوق أول سطر للبيانات تشبه عمليات: <rows></rows>.} other {أسطر فوق أول سطر للبيانات تشبه عمليات: <rows></rows>.}} تحقّق من أول سطر للبيانات. | {count, plural, one {La ligne <rows></rows>, au-dessus de la première ligne de données, ressemble à une opération.} other {Des lignes au-dessus de la première ligne de données ressemblent à des opérations : <rows></rows>.}} Vérifiez la première ligne de données. | [ ] |
 | `backoffice.bankStatements.importPage.sending` | جارٍ الاستيراد… | Import en cours… | [ ] |
 | `backoffice.bankStatements.importPage.skippedMore` | {count, plural, zero {أسطر أخرى: <n>#</n>} one {أسطر أخرى: <n>#</n>} two {أسطر أخرى: <n>#</n>} few {أسطر أخرى: <n>#</n>} many {أسطر أخرى: <n>#</n>} other {أسطر أخرى: <n>#</n>}} | {count, plural, one {Et <n>#</n> autre ligne.} other {Et <n>#</n> autres lignes.}} | [ ] |
 | `backoffice.bankStatements.importPage.skippedRow` | السطر <n></n>: {reason, select, date {تاريخ غير مقروء} amount {مبلغ غير مقروء أو منعدم} future {تاريخ في المستقبل} other {بيان فارغ}} | Ligne <n></n> : {reason, select, date {date illisible} amount {montant illisible ou nul} future {date dans le futur} other {libellé vide}} | [ ] |
@@ -1212,7 +1214,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.importPage.title` | استيراد كشف | Importer un relevé | [ ] |
 | `backoffice.bankStatements.importPage.totalIn` | مجموع الوارد | Total des entrées | [ ] |
 | `backoffice.bankStatements.importPage.totalOut` | مجموع الصادر | Total des sorties | [ ] |
+| `backoffice.bankStatements.importPage.uncertain` | عمود المبلغ غير مؤكّد: تحقّق منه قبل الاستيراد. | La colonne du montant n’est pas sûre : vérifiez-la avant d’importer. | [ ] |
 | `backoffice.bankStatements.importPage.waiting` | اختر ملفًا أولًا. | Choisissez d'abord un fichier. | [ ] |
+| `backoffice.bankStatements.importPage.wider` | {count, plural, zero {أسطر بخلايا أكثر من غيرها: <n>#</n>} one {أسطر بخلايا أكثر من غيرها: <n>#</n>} two {أسطر بخلايا أكثر من غيرها: <n>#</n>} few {أسطر بخلايا أكثر من غيرها: <n>#</n>} many {أسطر بخلايا أكثر من غيرها: <n>#</n>} other {أسطر بخلايا أكثر من غيرها: <n>#</n>}}. ربما يكون الفاصل هو نفسه الفاصلة العشرية. تحقّق من المبالغ. | {count, plural, one {<n>#</n> ligne a plus de cellules que les autres} other {<n>#</n> lignes ont plus de cellules que les autres}} : le séparateur est peut-être aussi la marque décimale. Vérifiez les montants. | [ ] |
 | `backoffice.bankStatements.lines.actions` | الإجراءات | Actions | [ ] |
 | `backoffice.bankStatements.lines.amount` | المبلغ | Montant | [ ] |
 | `backoffice.bankStatements.lines.automatic` | آليًا | Automatique | [ ] |
@@ -1263,7 +1267,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.bankStatements.result.added` | الأسطر المضافة | Lignes ajoutées | [ ] |
 | `backoffice.bankStatements.result.again` | استيراد ملف آخر | Importer un autre fichier | [ ] |
 | `backoffice.bankStatements.result.known` | المعروفة من قبل | Déjà connues | [ ] |
-| `backoffice.bankStatements.result.lookAlike` | {count, plural, zero {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} one {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} two {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} few {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} many {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.} other {أسطر تشبه أسطرًا مستوردة من قبل بنص آخر: <n>#</n>.}} ربما اختيرت أعمدة غير التي اختيرت من قبل. | {count, plural, one {<n>#</n> ligne ressemble à une ligne déjà importée, avec un autre texte.} other {<n>#</n> lignes ressemblent à des lignes déjà importées, avec un autre texte.}} Les colonnes choisies ne sont peut-être pas les mêmes qu'avant. | [ ] |
+| `backoffice.bankStatements.result.knownMore` | {count, plural, zero {أسطر أخرى: <n>#</n>} one {أسطر أخرى: <n>#</n>} two {أسطر أخرى: <n>#</n>} few {أسطر أخرى: <n>#</n>} many {أسطر أخرى: <n>#</n>} other {أسطر أخرى: <n>#</n>}} | {count, plural, one {Et <n>#</n> autre ligne} other {Et <n>#</n> autres lignes}} | [ ] |
+| `backoffice.bankStatements.result.knownTitle` | هذه الأسطر وردت في ملف سبق استيراده ولم تُضَف. إذا كان أحدها عملية ثانية منفصلة، فتحقّق منها لدى البنك. | Ces lignes figuraient dans un fichier déjà importé et n’ont pas été ajoutées. Si l’une d’elles est une seconde opération, distincte, vérifiez auprès de la banque. | [ ] |
+| `backoffice.bankStatements.result.lookAlike` | {count, plural, zero {أسطر تشبه أسطرًا مستوردة من قبل: <n>#</n>} one {أسطر تشبه أسطرًا مستوردة من قبل: <n>#</n>} two {أسطر تشبه أسطرًا مستوردة من قبل: <n>#</n>} few {أسطر تشبه أسطرًا مستوردة من قبل: <n>#</n>} many {أسطر تشبه أسطرًا مستوردة من قبل: <n>#</n>} other {أسطر تشبه أسطرًا مستوردة من قبل: <n>#</n>}}: التاريخ والمبلغ نفسهما بنص آخر في هذا الحساب، أو السطر نفسه في حساب آخر. تحقّق من الأعمدة والحساب المختار. | {count, plural, one {<n>#</n> ligne ressemble à une ligne déjà importée} other {<n>#</n> lignes ressemblent à des lignes déjà importées}} : même date et même montant avec un autre texte sur ce compte, ou la même ligne sous un autre compte. Vérifiez les colonnes et le compte choisis. | [ ] |
 | `backoffice.bankStatements.result.matched` | المطابقة آليًا | Rapprochées toutes seules | [ ] |
 | `backoffice.bankStatements.result.remove` | حذف هذا الاستيراد | Retirer cet import | [ ] |
 | `backoffice.bankStatements.result.skipped` | المتروكة | Ignorées | [ ] |

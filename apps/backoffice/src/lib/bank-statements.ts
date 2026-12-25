@@ -62,12 +62,15 @@ const HEADERS: Record<Role, RegExp> = {
   reference: /\bref|numero|\bn°|cheque number|المرجع|مرجع/,
   debit: /debit|withdrawal|مدين|سحب/,
   credit: /credit|deposit|دائن|ايداع/,
-  amount: /montant|amount|المبلغ|مبلغ/,
+  amount: /montant|amount|مبلغ|^mouvements?\b/,
   direction: /\bsens\b|\bdc\b|d\/c|c\/d|direction|\bsign\b|الاتجاه/,
 };
 /** The order the roles take their column in: a "Date opération" is a date before it is an operation. */
 const ORDER: Role[] = ["date", "debit", "credit", "direction", "amount", "reference", "label"];
 const VALUE_DATE = /valeur|value|القيمة/;
+/** A running balance: never an amount. */
+const BALANCE = /solde|balance|رصيد/;
+const MONEY: Role[] = ["debit", "credit", "amount"];
 
 function headerRoles(cells: string[]): Partial<Record<Role, number>> {
   const found: Partial<Record<Role, number>> = {};
@@ -77,7 +80,7 @@ function headerRoles(cells: string[]): Partial<Record<Role, number>> {
     const fits = names
       .map((name, column) => ({ name, column }))
       .filter((c) => !taken.has(c.column) && c.column < BANK_LIMITS.columns)
-      .filter((c) => HEADERS[role].test(c.name));
+      .filter((c) => HEADERS[role].test(c.name) && !(MONEY.includes(role) && BALANCE.test(c.name)));
     // The day of the operation, not the value date.
     const hit = fits.find((c) => !VALUE_DATE.test(c.name)) ?? fits[0];
     if (!hit) continue;
@@ -103,12 +106,8 @@ function guessDecimal(cells: string[]): BankDecimal {
   return dot > comma ? "." : ",";
 }
 
-/** The columns as the header words suggest them, else as the cells do. The person sees every choice and can change it. */
-export function guessColumns(
-  text: string,
-  delimiter: BankDelimiter = detectDelimiter(text),
-): BankColumns {
-  const rows = parseDelimited(text.slice(0, 40_000), delimiter).slice(0, 60);
+/** The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. */
+function findHeader(rows: string[][]): { header: number; roles: Partial<Record<Role, number>> } {
   let header = -1;
   let roles: Partial<Record<Role, number>> = {};
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
@@ -119,6 +118,21 @@ export function guessColumns(
       roles = found;
     }
   }
+  return { header, roles };
+}
+
+const NUMBER = /^[^\p{L}]*\d[^\p{L}]*$/u;
+
+/**
+ * The columns as the header words suggest them, else as the cells do. The person sees every choice and can change it. `uncertain`:
+ * the amount column is not to be trusted without a look (no header, or several numeric columns and no known word).
+ */
+export function guessStatement(
+  text: string,
+  delimiter: BankDelimiter = detectDelimiter(text),
+): { columns: BankColumns; uncertain: boolean } {
+  const rows = parseDelimited(text.slice(0, 40_000), delimiter).slice(0, 60);
+  const { header, roles } = findHeader(rows);
   const first =
     header >= 0
       ? header + 1
@@ -143,59 +157,122 @@ export function guessColumns(
 
   const direction =
     roles.direction ?? columns.find((c) => share(c, (cell) => DIRECTION_WORDS.test(cell)));
-  const numbers = columns.filter(
-    (c) =>
-      c !== date &&
-      c !== roles.reference &&
-      share(c, (cell) => /^[^\p{L}]*\d[^\p{L}]*$/u.test(cell) && !isDay(cell)),
+  const numeric = columns.filter((c) => share(c, (cell) => NUMBER.test(cell) && !isDay(cell)));
+  // The row that names the columns, also when too few words are known to call it a header.
+  const names = (rows[header >= 0 ? header : first - 1] ?? []).map(fold);
+  const amounts = numeric.filter(
+    (c) => c !== date && c !== roles.reference && !BALANCE.test(names[c] ?? ""),
   );
-  const amountColumn = roles.amount ?? numbers.at(-1) ?? width - 1;
+  const amountColumn = roles.amount ?? amounts.at(-1) ?? width - 1;
   const length = (column: number) => cellsOf(column).join("").length;
+  const words = (column: number) => !numeric.includes(column);
   const label =
-    roles.label ??
-    columns
-      .filter((c) => c !== date && c !== amountColumn && c !== direction)
-      .sort((a, b) => length(b) - length(a))[0] ??
-    0;
+    roles.label !== undefined && words(roles.label)
+      ? roles.label
+      : (columns
+          .filter((c) => c !== date && c !== amountColumn && c !== direction && words(c))
+          .sort((a, b) => length(b) - length(a))[0] ?? date);
 
-  const amount: BankColumns["amount"] =
-    roles.debit !== undefined && roles.credit !== undefined
-      ? { kind: "split", debit: roles.debit, credit: roles.credit }
-      : direction !== undefined && direction !== amountColumn
-        ? { kind: "direction", column: amountColumn, direction }
-        : { kind: "signed", column: amountColumn };
+  const split = roles.debit !== undefined && roles.credit !== undefined;
+  const amount: BankColumns["amount"] = split
+    ? { kind: "split", debit: roles.debit!, credit: roles.credit! }
+    : direction !== undefined && direction !== amountColumn
+      ? { kind: "direction", column: amountColumn, direction }
+      : { kind: "signed", column: amountColumn };
   const amountCells = (
     amount.kind === "split" ? [amount.debit, amount.credit] : [amount.column]
   ).flatMap(cellsOf);
+  const severalNumbers = numeric.filter((c) => c !== date && c !== roles.reference).length > 1;
   return {
-    delimiter,
-    first_row: first + 1,
-    date,
-    date_format,
-    decimal: guessDecimal(amountCells),
-    label,
-    reference: roles.reference ?? null,
-    amount,
+    columns: {
+      delimiter,
+      first_row: first + 1,
+      date,
+      date_format,
+      decimal: guessDecimal(amountCells),
+      label,
+      reference: roles.reference ?? null,
+      amount,
+    },
+    uncertain: header < 0 || (!split && roles.amount === undefined && severalNumbers),
   };
 }
 
-/** The columns a statement was read with, when every one of them exists under this file's header and reads something; else null. */
+export const guessColumns = (text: string, delimiter?: BankDelimiter): BankColumns =>
+  guessStatement(text, delimiter).columns;
+
+/**
+ * The column ROLES of the last statement of the account, with the header and the first data row found again in this file (title
+ * blocks differ from one export to the next). Null when there is no header, its cells do not fit the roles, or nothing can be read.
+ */
 export function presetColumns(text: string, last: BankColumns | undefined): BankColumns | null {
   if (!last) return null;
-  const rows = parseDelimited(text.slice(0, 40_000), last.delimiter);
-  const header = rows[Math.max(last.first_row - 2, 0)];
+  const head = text.slice(0, 40_000);
+  const rows = parseDelimited(head, last.delimiter);
+  const { header, roles } = findHeader(rows);
+  if (header < 0) return null;
+  const names = rows[header]!.map(fold);
   const { amount } = last;
-  const used = [
-    last.date,
-    last.label,
-    last.reference ?? 0,
-    ...(amount.kind === "split"
-      ? [amount.debit, amount.credit]
-      : [amount.column, amount.kind === "direction" ? amount.direction : 0]),
+  const used: [Role, number | null][] = [
+    ["date", last.date],
+    ["label", last.label],
+    ["reference", last.reference],
+    ...((amount.kind === "split"
+      ? [
+          ["debit", amount.debit],
+          ["credit", amount.credit],
+        ]
+      : [["amount", amount.column]]) as [Role, number][]),
+    ["direction", amount.kind === "direction" ? amount.direction : null],
   ];
-  if (!header || Math.max(...used) >= header.length) return null;
+  // A cell fits a role when it says so, or says nothing known while no other column of this header is named for that role.
+  const fits = (role: Role, column: number) => {
+    const name = names[column];
+    if (name === undefined || (MONEY.includes(role) && BALANCE.test(name))) return false;
+    if (HEADERS[role].test(name)) return true;
+    return roles[role] === undefined && ORDER.every((other) => !HEADERS[other].test(name));
+  };
+  if (used.some(([role, column]) => column !== null && !fits(role, column))) return null;
+  const columns = { ...last, first_row: header + 2 };
   // Any day passes: only "can these columns be read at all" is asked here.
-  return readBankLines(text.slice(0, 40_000), last, "9999-12-31").lines.length > 0 ? last : null;
+  return readBankLines(head, columns, "9999-12-31").lines.length > 0 ? columns : null;
+}
+
+const DAY_MS = 86_400_000;
+const DOUBTFUL_DAYS = 400;
+
+/**
+ * What the preview warns of: `above`, rows above the first data row that read as bank lines; `dateOrder`, days spread or old enough
+ * that day and month may be swapped; `wider`, data rows with more cells than the header (or than most rows), as when the separator
+ * is also the decimal mark.
+ */
+export function previewWarnings(text: string, columns: BankColumns, today: string) {
+  const all = readBankLines(text, { ...columns, first_row: 1 }, today).lines;
+  const above = all.filter((l) => l.row < columns.first_row).map((l) => l.row);
+  const days = all
+    .filter((l) => l.row >= columns.first_row)
+    .map((l) => l.day)
+    .sort();
+  const span = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
+  const [first, last] = [days[0], days.at(-1)];
+  const dateOrder =
+    first !== undefined &&
+    last !== undefined &&
+    (span(first, last) > DOUBTFUL_DAYS || span(first, today) > DOUBTFUL_DAYS);
+
+  const rows = parseDelimited(text, columns.delimiter);
+  // Empty cells at the end say nothing: a trailing delimiter is not a column.
+  const widths = rows
+    .slice(columns.first_row - 1)
+    .map((r) => r.findLastIndex((c) => c.trim() !== "") + 1)
+    .filter((w) => w > 0);
+  let width = rows[columns.first_row - 2]?.length ?? 0;
+  if (width < 2) {
+    const counts = new Map<number, number>();
+    for (const w of widths) counts.set(w, (counts.get(w) ?? 0) + 1);
+    width = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
+  }
+  return { above, dateOrder, wider: widths.filter((w) => w > width).length };
 }
 
 export const sumMillimes = (items: readonly { amount_millimes: number }[]): number =>

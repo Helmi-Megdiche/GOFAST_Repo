@@ -7,6 +7,8 @@ import {
   bankLineQuery,
   decodeStatement,
   guessColumns,
+  guessStatement,
+  previewWarnings,
   parseBankFilters,
   presetColumns,
   sumMillimes,
@@ -106,10 +108,58 @@ describe("FIN-11 guessColumns", () => {
   });
 });
 
+describe("FIN-11 guessStatement", () => {
+  const row = "01/12/2026;VIREMENT D'ESSAI;25,000;1 025,000";
+  it("never takes a balance column as the amount", () => {
+    for (const header of [
+      "Date;Libellé;Somme;Solde",
+      "Date;Label;Value;Balance",
+      "التاريخ;البيان;القيمة;الرصيد",
+      "Date;Texte;Somme;Solde",
+      "Date;Libellé;Somme;Solde débit",
+    ])
+      expect(guessColumns(`${header}\n${row}`).amount, header).toEqual({
+        kind: "signed",
+        column: 2,
+      });
+  });
+  it("knows mouvement, montant, amount and المبلغ", () => {
+    for (const word of ["Mouvement", "Montant", "Amount", "المبلغ"]) {
+      const guessed = guessStatement(`Date;Libellé;${word};Cumul\n${row}`);
+      expect([word, guessed.columns.amount, guessed.uncertain]).toEqual([
+        word,
+        { kind: "signed", column: 2 },
+        false,
+      ]);
+    }
+    expect(guessColumns(`Date;Libellé mouvement;Montant;Cumul\n${row}`).label).toBe(1);
+  });
+  it("is uncertain without a header, or with several numeric columns and no known word", () => {
+    expect(guessStatement(row).uncertain).toBe(true);
+    expect(guessStatement("01/12/2026;VIREMENT;25,000").uncertain).toBe(true);
+    expect(guessStatement(`Date;Libellé;Somme;Cumul\n${row}`).uncertain).toBe(true);
+    expect(guessStatement("Date;Libellé;Somme\n01/12/2026;VIR;25,000").uncertain).toBe(false);
+    expect(guessStatement(SPLIT).uncertain).toBe(false);
+  });
+  it("never takes a numeric column as the label", () => {
+    expect(guessColumns("01/12/2026;99887766554433;VIR;25,000").label).toBe(2);
+    expect(
+      guessColumns("Date;Opération;Texte;Montant\n01/12/2026;99887766554433;VIR;25,000").label,
+    ).toBe(2);
+  });
+});
+
 describe("FIN-11 presetColumns", () => {
+  const rows = [
+    "Date;Date valeur;Libellé;Référence;Montant",
+    "01/12/2026;02/12/2026;VIR TEST ONE;VIR-88213;1 638,000",
+    "03/12/2026;03/12/2026;FRAIS DE TENUE;;-12,500",
+  ];
+  const titled = (title: number) =>
+    [...Array.from({ length: title }, (_, i) => `Titre ${i}`), ...rows].join("\n");
   const last: BankColumns = {
     delimiter: ";",
-    first_row: 2,
+    first_row: 4,
     date: 1,
     date_format: "dmy",
     decimal: ",",
@@ -117,13 +167,53 @@ describe("FIN-11 presetColumns", () => {
     reference: null,
     amount: { kind: "signed", column: 4 },
   };
-  it("takes the columns of the last statement when they fit the file", () => {
-    expect(presetColumns(SIGNED, last)).toEqual(last);
+  it.each([
+    ["shorter", 0],
+    ["equal", 2],
+    ["longer", 5],
+  ])("keeps the roles and finds the first row again under a %s title block", (_, title) => {
+    const preset = presetColumns(titled(title), last);
+    expect(preset).toEqual({ ...last, first_row: title + 2 });
+    expect(readBankLines(titled(title), preset!, TODAY).lines).toHaveLength(2);
   });
-  it("does not when a column is beyond the header, or nothing can be read", () => {
+  it("is dropped without a header, or when the header's cells do not fit the roles", () => {
+    expect(presetColumns(rows.slice(1).join("\n"), last)).toBeNull();
+    // the amount column of the last file is now the reference, or a balance
+    for (const header of [
+      "Date;Date valeur;Libellé;Montant;Référence",
+      "Date;Date valeur;Libellé;Référence;Solde",
+    ])
+      expect(presetColumns([header, ...rows.slice(1)].join("\n"), last), header).toBeNull();
     expect(presetColumns(DIRECTION, last)).toBeNull();
-    expect(presetColumns(SIGNED, { ...last, date: 2 })).toBeNull();
-    expect(presetColumns(SIGNED, undefined)).toBeNull();
+    expect(presetColumns(titled(0), { ...last, date: 2 })).toBeNull();
+    expect(presetColumns(titled(0), undefined)).toBeNull();
+  });
+});
+
+describe("FIN-11 previewWarnings", () => {
+  const warnings = (text: string, columns = guessColumns(text)) =>
+    previewWarnings(text, columns, TODAY);
+  it("says nothing of a plain file", () => {
+    expect(warnings(SIGNED)).toEqual({ above: [], dateOrder: false, wider: 0 });
+    expect(warnings(SPLIT)).toEqual({ above: [], dateOrder: false, wider: 0 });
+    // a delimiter at the end of each data line adds no filled cell
+    expect(warnings("Date;Libellé;Montant\n01/12/2026;VIR;25,000;")).toMatchObject({ wider: 0 });
+  });
+  it("names the rows above the first data row that read as bank lines", () => {
+    expect(warnings(SIGNED, { ...guessColumns(SIGNED), first_row: 4 }).above).toEqual([2, 3]);
+  });
+  it("doubts the order of the date over more than 400 days, or an old first day", () => {
+    const text = (...days: string[]) =>
+      ["Date;Libellé;Montant", ...days.map((d) => `${d};VIR;1,000`)].join("\n");
+    expect(warnings(text("01/12/2026", "02/12/2026")).dateOrder).toBe(false);
+    expect(warnings(text("15/11/2025")).dateOrder).toBe(false);
+    expect(warnings(text("14/11/2025")).dateOrder).toBe(true);
+  });
+  it("counts the data rows with more cells than the header, or than most rows", () => {
+    const comma = "Date,Libellé,Montant\n01/12/2026,VIR,25,500\n02/12/2026,VIR,26";
+    expect(warnings(comma).wider).toBe(1);
+    const bare = "01/12/2026,VIR,25\n02/12/2026,VIR,26\n03/12/2026,VIR,27,500";
+    expect(warnings(bare).wider).toBe(1);
   });
 });
 

@@ -9,13 +9,29 @@ import {
   type BankDecimal,
   type BankDelimiter,
   type BankRead,
+  type BankReadLine,
 } from "@fastgo/domain";
-import { Badge, Field, Input, Ltr, Select, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
+import {
+  Alert,
+  Badge,
+  Field,
+  Input,
+  Ltr,
+  Select,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from "@fastgo/ui";
 import { summarize } from "@/lib/bank-statements";
 import { DateOnly, ltrNumber, Money, SignedMoney } from "../format";
 
 const SHOWN_ROWS = 8;
 const SHOWN_SKIPPED = 20;
+const SHOWN_ABOVE = 10;
+const SHOWN_KNOWN = 20;
 const DELIMITERS: [BankDelimiter, "semicolon" | "comma" | "tab" | "pipe"][] = [
   [";", "semicolon"],
   [",", "comma"],
@@ -215,6 +231,78 @@ export function ColumnChoices({
           <option value=".">{t("decimals.dot")}</option>
         </Select>
       </Field>
+    </div>
+  );
+}
+
+/** What the choice of columns may have got wrong, before anything is sent. */
+export function PreviewWarnings({
+  above,
+  dateOrder,
+  wider,
+  uncertain,
+}: {
+  above: number[];
+  dateOrder: boolean;
+  wider: number;
+  uncertain: boolean;
+}) {
+  const t = useTranslations("backoffice.bankStatements.importPage");
+  const rows = () => (
+    <Ltr>
+      {above.slice(0, SHOWN_ABOVE).join(", ")}
+      {above.length > SHOWN_ABOVE ? "…" : ""}
+    </Ltr>
+  );
+  return (
+    <>
+      {uncertain ? <Alert tone="warning">{t("uncertain")}</Alert> : null}
+      {above.length > 0 ? (
+        <Alert tone="warning">
+          <span>{t.rich("rowsAbove", { count: above.length, rows })}</span>
+        </Alert>
+      ) : null}
+      {dateOrder ? <Alert tone="warning">{t("dateDoubt")}</Alert> : null}
+      {wider > 0 ? (
+        <Alert tone="warning">
+          <span>{t.rich("wider", { count: wider, n: ltrNumber })}</span>
+        </Alert>
+      ) : null}
+    </>
+  );
+}
+
+/** The lines of the file an earlier one had: not added, but shown, since one may be a second operation (R-D). */
+export function KnownLines({ lines }: { lines: BankReadLine[] }) {
+  const r = useTranslations("backoffice.bankStatements.result");
+  const list = (items: BankReadLine[]) => (
+    <ul className="flex flex-col divide-y divide-line text-sm">
+      {items.map((line) => (
+        <li key={line.row} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
+          <DateOnly value={line.day} />
+          <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+            <bdi>{line.label}</bdi>
+          </span>
+          <span className="ms-auto font-semibold whitespace-nowrap">
+            <SignedMoney millimes={line.amount_millimes} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  const rest = lines.slice(SHOWN_KNOWN);
+  return (
+    <div data-known className="flex flex-col gap-2 rounded-lg border border-line px-4 py-3">
+      <p className="text-sm font-semibold">{r("knownTitle")}</p>
+      {list(lines.slice(0, SHOWN_KNOWN))}
+      {rest.length > 0 ? (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold">
+            {r.rich("knownMore", { count: rest.length, n: ltrNumber })}
+          </summary>
+          {list(rest)}
+        </details>
+      ) : null}
     </div>
   );
 }

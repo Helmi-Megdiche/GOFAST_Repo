@@ -8511,7 +8511,11 @@
         "firstLines": "First lines read",
         "nothing": "No line can be read with these columns.",
         "submit": "{count, plural, one {Import <n>#</n> line} other {Import <n>#</n> lines}}",
-        "sending": "Importing…"
+        "sending": "Importing…",
+        "uncertain": "The amount column is not certain: check it before importing.",
+        "rowsAbove": "{count, plural, one {Row <rows></rows>, above the first data row, looks like a bank line.} other {Rows above the first data row look like bank lines: <rows></rows>.}} Check the first data row.",
+        "dateDoubt": "The dates read are very old or very far apart: check the order of the date.",
+        "wider": "{count, plural, one {<n>#</n> row has more cells than the others} other {<n>#</n> rows have more cells than the others}}: the separator may also be the decimal mark. Check the amounts."
       },
       "result": {
         "title": "Statement imported",
@@ -8519,10 +8523,12 @@
         "known": "Already known",
         "matched": "Matched by themselves",
         "skipped": "Skipped",
-        "lookAlike": "{count, plural, one {<n>#</n> line looks like a line already imported, with another text.} other {<n>#</n> lines look like lines already imported, with another text.}} The columns chosen may differ from before.",
+        "lookAlike": "{count, plural, one {<n>#</n> line looks like a line already imported} other {<n>#</n> lines look like lines already imported}}: the same date and amount with another text on this account, or the same line under another account. Check the columns and the account chosen.",
         "remove": "Remove this import",
         "view": "See the lines",
-        "again": "Import another file"
+        "again": "Import another file",
+        "knownTitle": "These lines were in an earlier file and were not added. If one of them is a second, separate operation, check it with the bank.",
+        "knownMore": "{count, plural, one {And <n>#</n> more line} other {And <n>#</n> more lines}}"
       }
     }
   },

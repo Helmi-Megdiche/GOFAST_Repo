@@ -43,9 +43,13 @@ export function LineList({
 }) {
   const t = useTranslations("backoffice.bankStatements.lines");
   const paged = usePagedList(answer, (client, cursor) => fetchBankLines(client, query, cursor));
-  // A line acted on leaves its state: it goes at once, the lines and the counts are read again behind it.
-  const [hidden, setHidden] = useState<readonly string[]>([]);
-  const items = paged.items.filter((line) => !hidden.includes(line.id));
+  // A line acted on leaves its state: it goes at once, the lines and the counts are read again behind it. That next answer decides
+  // again, since a line can come back (its payment canceled, its match undone elsewhere).
+  const [hidden, setHidden] = useState<{ of: typeof answer; ids: readonly string[] }>({
+    of: answer,
+    ids: [],
+  });
+  const items = paged.items.filter((line) => hidden.of !== answer || !hidden.ids.includes(line.id));
   const body = useRef<HTMLDivElement>(null);
   const focusAt = useRef<number | null>(null);
   useEffect(() => {
@@ -82,7 +86,10 @@ export function LineList({
                 onStale={onStale}
                 onDone={(notice) => {
                   focusAt.current = index;
-                  setHidden((now) => [...now, line.id]);
+                  setHidden((now) => ({
+                    of: answer,
+                    ids: [...(now.of === answer ? now.ids : []), line.id],
+                  }));
                   onDone(notice);
                 }}
               />

@@ -202,6 +202,51 @@ test("FIN-11 a debit and credit file under a title block; a look-alike import ca
   expect(fake.unexpected).toEqual([]);
 });
 
+test("FIN-11 the lines of an earlier file are listed after the import: 20, then the rest", async ({
+  page,
+}) => {
+  const api = bankApi({ lines: [], statements: [] });
+  // Rows 2 to 26 of the file: all but the last of its 26 lines.
+  api.state.knownRows = Array.from({ length: 25 }, (_, i) => i + 2);
+  await signIn(page, api);
+  await page.goto(IMPORT);
+  const rows = Array.from({ length: 26 }, (_, i) => `01/12/2026;VIR CONNU ${i + 1};;${i + 1},000`);
+  await choose(page, file("releve-d.csv", ["Date;Libellé;Référence;Montant", ...rows].join("\n")));
+  await page.getByRole("textbox", { name: "Compte bancaire" }).fill("Compte D");
+  await importButton(page).click();
+  const known = page.locator("main [data-known]");
+  await expect(known).toContainText("n’ont pas été ajoutées");
+  await expect(known.locator("li:visible")).toHaveCount(20);
+  await expect(known.locator("li").first()).toContainText("VIR CONNU 1");
+  await expect(known.locator("li").first()).toContainText("1,000");
+  await known.getByText("Et 5 autres lignes").click();
+  await expect(known.locator("li:visible")).toHaveCount(25);
+  await expect(known).not.toContainText("VIR CONNU 26");
+  await axeClean(page);
+});
+
+test("FIN-11 the preview warns of an uncertain guess, rows left above, a doubtful date and extra cells", async ({
+  page,
+}) => {
+  await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(IMPORT);
+  const warning = (text: string) => page.locator("main section").nth(2).getByText(text);
+  await choose(page, file("releve-e.csv", "01/12/2026;VIR UN;1,000\n02/12/2026;VIR DEUX;2,000"));
+  await expect(warning("La colonne du montant n’est pas sûre")).toBeVisible();
+  await expect(warning("au-dessus de la première ligne")).toHaveCount(0);
+  await page.getByRole("spinbutton", { name: "Première ligne de données" }).fill("2");
+  await expect(warning("La ligne 1, au-dessus de la première ligne de données")).toBeVisible();
+  await choose(page, file("releve-f.csv", SPLIT));
+  await expect(picture(page)).toContainText("400,000");
+  await expect(warning("La colonne du montant n’est pas sûre")).toHaveCount(0);
+  await choose(
+    page,
+    file("releve-g.csv", "Date,Libellé,Montant\n01/12/2024,VIR,25,500\n02/12/2026,VIR,26"),
+  );
+  await expect(warning("vérifiez l’ordre de la date")).toBeVisible();
+  await expect(warning("1 ligne a plus de cellules")).toBeVisible();
+});
+
 test("FIN-11 a direction column with dots; a lost answer keeps its key and imports once", async ({
   page,
 }) => {
@@ -317,6 +362,21 @@ test("FIN-11 a line already matched by someone else is said, then the list is re
   await expect(lineRow(page, "PARTI")).toHaveCount(0);
 });
 
+test("FIN-11 a line freed elsewhere shows again after the next read", async ({ page }) => {
+  const { api } = await signIn(page);
+  await page.goto(HOME);
+  await page.getByRole("button", { name: /^Confirmer le règlement proposé/ }).click();
+  await expect(page.locator("main tr[data-line]")).toHaveCount(2);
+  // Its payment is canceled by someone else: the line is to match again.
+  Object.assign(api.state.lines[0]!, { state: "toMatch", payments: [] });
+  await page.getByRole("button", { name: /^Mettre de côté la ligne.*INTERETS/ }).click();
+  const aside = page.getByRole("dialog", { name: "Mettre la ligne de côté ?" });
+  await aside.getByRole("textbox", { name: "Motif" }).fill("Intérêts");
+  await aside.getByRole("button", { name: "Mettre de côté" }).click();
+  await expect(lineRow(page, "BOUTIQUE YASMINE")).toBeVisible();
+  await expect(page.locator("main tr[data-line]")).toHaveCount(2);
+});
+
 test("FIN-11 the address keeps the account and the dates", async ({ page }) => {
   const { fake } = await signIn(page);
   await page.goto(HOME);
@@ -365,6 +425,10 @@ test.describe("screenshots", () => {
           await choose(page, file("releve.txt", SPLIT));
           await expect(picture(page)).toBeVisible();
           await shot("import");
+          // A row left above the first data row, and the line kept is one an earlier file had.
+          await page.locator('main input[type="number"]').fill("6");
+          await shot("import-warning");
+          api.state.knownRows = [6];
           await page.locator("main select").first().selectOption("Compte courant");
           await page.locator("main section").nth(2).locator("button").last().click();
           await expect(page.locator("main [data-figure]")).toHaveCount(4);
