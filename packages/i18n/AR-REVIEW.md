@@ -715,7 +715,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
-| `backoffice.audit.actions.customer_phoneVerified` | تأكيد هاتف حريف مع وكيل | Téléphone d'un client vérifié avec un agent | [ ] |
+| `backoffice.audit.actions.customer_phoneVerified` | تأكيد هاتف عميل مع وكيل | Téléphone d'un client vérifié avec un agent | [ ] |
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
@@ -3606,8 +3606,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.customer.kinds.customer` | فرد | particulier | [ ] |
 | `backoffice.orders.phoneOrder.customer.kinds.merchant` | تاجر | commerçant | [ ] |
 | `backoffice.orders.phoneOrder.customer.limited` | عمليات بحث كثيرة. أعد المحاولة بعد قليل. | Trop de recherches. Réessayez dans un moment. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب حريف بهذا الهاتف. أرسل رمزًا إلى المتصل لتسجيل طلبه. | Aucun compte client avec ce téléphone. Envoyez un code à l'appelant pour prendre sa commande. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا الحريف غير مؤكد بعد. أرسل إليه رمزًا لتسجيل طلبه. | Le téléphone de ce client n'est pas encore vérifié. Envoyez-lui un code pour prendre sa commande. | [ ] |
+| `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب عميل بهذا الهاتف. أرسل رمزًا إلى المتصل لتسجيل طلبه. | Aucun compte client avec ce téléphone. Envoyez un code à l'appelant pour prendre sa commande. | [ ] |
+| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا العميل غير مؤكد بعد. أرسل إليه رمزًا لتسجيل طلبه. | Le téléphone de ce client n'est pas encore vérifié. Envoyez-lui un code pour prendre sa commande. | [ ] |
 | `backoffice.orders.phoneOrder.customer.phone` | هاتف المتصل | Téléphone de l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.search` | بحث | Rechercher | [ ] |
 | `backoffice.orders.phoneOrder.customer.searching` | جارٍ البحث… | Recherche… | [ ] |

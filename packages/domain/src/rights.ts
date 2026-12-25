@@ -98,7 +98,7 @@ export function hasAccess(role: BackofficeRole, rows: readonly RightRow[]): bool
   return rows.some((row) => rightOf(role, row) !== "–");
 }
 
-/** DR06 "A" (logistics acts in its own work). PROVISIONAL, the cahier does not define it: a `received` order still waits for an agent
+/** DR06 "A" (logistics acts in its own work). Every confirmed order is its work (Helmi, 25 Dec 2026): a `received` one still waits for an agent
  * (logistics has no right to confirm, DR05), so logistics neither edits nor cancels it. The API, the back office and the database apply it. */
 export function inOwnWork(role: string, status: OrderStatus): boolean {
   return role !== "logistics" || status !== "received";

@@ -4260,7 +4260,7 @@ for (const [operation, { rows }] of mappedOperations()) {
   });
 }
 
-// DR06 "A" (PROVISIONAL reading): a `received` order waits for an agent, so it is not logistics' work.
+// DR06 "A": a `received` order waits for an agent, so it is not logistics' work.
 describe("DR06 T29: logistics and an order that waits for an agent", () => {
   async function waiting() {
     const order = await newOrder(actors.individual!, true);
