@@ -472,6 +472,8 @@ for (const width of [1280, 360]) {
     await page.keyboard.press("Escape");
     await expect(notice).toHaveCount(0);
     await expect(form.getByLabel(/^Montant/)).toHaveValue("72,300");
+    // the form does not say that nothing was saved
+    await expect(form.getByText("l'enregistrement n'est pas confirmé")).toBeVisible();
     await form.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Dépense ajoutée" })).toBeVisible();
     const posts = writesTo(costs.writes, "/v1/fleet-expenses") as { key?: string }[];

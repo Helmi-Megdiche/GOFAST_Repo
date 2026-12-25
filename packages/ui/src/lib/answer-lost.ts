@@ -1,7 +1,7 @@
 /**
  * R202 GH-438: the first call of an Idempotency-Key wrote something and its answer was lost (409, field `request`, reason `answerLost`).
- * Each app's API client passes its answers through here: the screens get the known `request`/`busy`, on which every keyed write keeps its
- * key (so a second send writes nothing more), and the app's notice hears the signal and says what really happened.
+ * Each app's API client passes its answers through here. The screens see a cut connection: they say that the write may have been saved, and
+ * keep its key, so a second send writes nothing more. The app's notice hears the signal and says what really happened.
  */
 const listeners = new Set<() => void>();
 
@@ -13,20 +13,21 @@ export function onAnswerLost(listener: () => void): () => void {
   };
 }
 
-/** The body to hand to the caller: the same bytes, except for a lost answer. Only the body of a 409 is read. */
-export function answerLostAsBusy(status: number, body: ArrayBuffer): ArrayBuffer {
-  if (status !== 409) return body;
-  let parsed: { error?: { fields?: { name?: unknown; reason?: unknown }[] } } | null;
+/**
+ * Throws, like a cut connection, when the answer of a write says that the first one was lost. Only the body of a 409 is read.
+ */
+export function throwIfAnswerLost(status: number, body: ArrayBuffer): void {
+  if (status !== 409) return;
+  let fields: unknown;
   try {
-    parsed = JSON.parse(new TextDecoder().decode(body));
+    fields = (JSON.parse(new TextDecoder().decode(body)) as { error?: { fields?: unknown } } | null)
+      ?.error?.fields;
   } catch {
-    return body;
+    return;
   }
-  const fields = parsed?.error?.fields;
-  const lost =
-    Array.isArray(fields) && fields.find((f) => f?.name === "request" && f.reason === "answerLost");
-  if (!lost) return body;
-  lost.reason = "busy";
+  const isLost = (f: { name?: unknown; reason?: unknown } | null) =>
+    f?.name === "request" && f.reason === "answerLost";
+  if (!Array.isArray(fields) || !fields.some(isLost)) return;
   for (const listener of listeners) listener();
-  return new TextEncoder().encode(JSON.stringify(parsed)).buffer;
+  throw new Error("answer lost");
 }

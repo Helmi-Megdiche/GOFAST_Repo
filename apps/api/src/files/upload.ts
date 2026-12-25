@@ -2,6 +2,7 @@ import { MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import type { Logger } from "@nestjs/common";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
+import { commitUnknown } from "../db/keyed-call.ts";
 import { type FileStore, FileStoreUnavailable } from "./file-store.ts";
 import { ScanUnavailable, type VirusScanner } from "./scan.ts";
 import { type AttachmentType, sniffType } from "./sniff.ts";
@@ -33,13 +34,17 @@ export async function scanOrUnavailable(
   }
 }
 
-/** Removes an object that nothing points at. The key is random (no personal data): logged so it can be removed by hand. */
+/** Removes an object that nothing points at; kept when a row may (a lost COMMIT answer). The key is random (no personal data): logged so it can be removed by hand. */
 export async function forgetObject(
   files: Pick<FileStore, "delete">,
   key: string,
   log: Logger,
   what: string,
 ): Promise<void> {
+  if (commitUnknown()) {
+    log.warn(`object kept, the outcome of the ${what} is unknown: ${key}`);
+    return;
+  }
   await files
     .delete(key)
     .catch(() => log.error(`orphan object left after a failed ${what}: ${key}`));

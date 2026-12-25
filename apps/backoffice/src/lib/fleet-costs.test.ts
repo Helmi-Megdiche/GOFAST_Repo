@@ -356,7 +356,7 @@ describe("the calls", () => {
 
 // R202 GH-438: the expense dialog keeps its key unless the answer is `refused`; a lost answer must not read as that.
 describe("R202 GH-438: a lost answer on a new expense", () => {
-  it("is busy, not refused, so the second Save sends the same key", async () => {
+  it("is unsure, not refused, so the second Save sends the same key", async () => {
     const keys: (string | null)[] = [];
     const client = createApiClient({
       baseUrl: "http://localhost",
@@ -373,7 +373,7 @@ describe("R202 GH-438: a lost answer on a new expense", () => {
     const attempts = createDocumentKeys();
     for (let save = 0; save < 2; save += 1) {
       const answer = await createExpense(client, {} as never, attempts.forAttempt("same body"));
-      expect(answer.status).toBe("busy");
+      expect(answer.status).toBe("unsure");
       // components/fleet/expense-dialog.tsx
       if (answer.status === "refused") attempts.done("same body");
     }

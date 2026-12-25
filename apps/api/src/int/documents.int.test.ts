@@ -5,7 +5,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import addFormatsModule from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import {
   addableKinds,
@@ -17,6 +17,7 @@ import {
   type DocumentRole,
   type DocumentUploadKind,
 } from "@fastgo/domain";
+import { loseCommitAnswer } from "./flaky-store.ts";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -493,6 +494,33 @@ beforeEach(() => {
 });
 
 // ---- rights ---------------------------------------------------------------------------------------------------------------------------
+
+describe("R202 GH-438: an upload whose COMMIT answer is lost", () => {
+  it("keeps the file of the row it wrote: the retry is told to look at the list, and the document there opens", async () => {
+    const rows = async () =>
+      (await testDb.superClient.query("select id from core.documents")).rows.map((r) => r.id);
+    const before = await rows();
+    const objects = files.objects.size;
+    loseCommitAnswer("core.create_document", 1);
+    const kind = "vehicle_document";
+    try {
+      const r = await upload(adderOf(kind), { kind, link_id: targets[kind] });
+      expect(r.statusCode).toBe(500);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const id = (await rows()).find((x) => !before.includes(x))!;
+    expect(id).toBeDefined();
+    expect(files.objects.size).toBe(objects + 1);
+    const doc = (await list(adderOf(kind))).find((d) => d.id === id) as {
+      source: string;
+      id: string;
+    };
+    const opened = await call("GET", fileUrl(doc), adderOf(kind));
+    expect(opened.statusCode).toBe(200);
+    await testDb.superClient.query("delete from core.documents where id = $1", [id]);
+  });
+});
 
 describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
   it("DR31: the list holds exactly what the role reads, for every role; the others are refused", async () => {

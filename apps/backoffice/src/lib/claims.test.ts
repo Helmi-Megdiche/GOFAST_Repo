@@ -215,7 +215,7 @@ describe("reads and steps", () => {
 
 // R202 GH-438: components/use-step.ts drops the key on every refusal but busy.
 describe("R202 GH-438: a lost answer on a new claim", () => {
-  it("is the busy refusal, so the second send has the same key", async () => {
+  it("is no refusal, so the second send has the same key", async () => {
     const keys: (string | null)[] = [];
     const client = createApiClient({
       baseUrl: "http://localhost",
@@ -232,7 +232,7 @@ describe("R202 GH-438: a lost answer on a new claim", () => {
     const attempts = createAttemptKeys();
     for (let send = 0; send < 2; send += 1) {
       const answer = await createTicket(client, {} as never, attempts.forAttempt("same body"));
-      expect(answer).toEqual({ status: "refused", refusal: "busy" });
+      expect(answer).toEqual({ status: "unavailable" });
       // components/use-step.ts
       if (answer.status === "refused" && answer.refusal !== "busy") attempts.done();
     }

@@ -112,7 +112,7 @@ describe("createApiClient: the body is inside the time limit", () => {
   });
 });
 
-// R202 GH-438: a lost answer of a keyed write (409, request/answerLost) is handed to every screen as request/busy, which keeps the key.
+// R202 GH-438: a lost answer of a keyed write (409, request/answerLost) reaches every screen as a cut connection, which keeps the key and says "perhaps saved".
 const lostBody = (reason: string) => ({
   error: {
     code: "STATE_CONFLICT",
@@ -137,13 +137,11 @@ const post = (client: ReturnType<typeof createApiClient>) =>
   });
 
 describe("R202 GH-438: answerLost", () => {
-  it("reads as busy, the rest of the answer unchanged, and the signal fires once", async () => {
+  it("is a cut connection for the caller, and the signal fires once", async () => {
     const heard = vi.fn();
     const stop = onAnswerLost(heard);
-    const { error, response } = await post(conflict(lostBody("answerLost")));
+    await expect(post(conflict(lostBody("answerLost")))).rejects.toThrow("answer lost");
     stop();
-    expect(response.status).toBe(409);
-    expect(error).toEqual(lostBody("busy"));
     expect(heard).toHaveBeenCalledTimes(1);
   });
 

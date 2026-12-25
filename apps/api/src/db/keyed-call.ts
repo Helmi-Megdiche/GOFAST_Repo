@@ -8,3 +8,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export type KeyedCall = { scope: string; token: string; uncertain: boolean; open: boolean };
 
 export const keyedCall = new AsyncLocalStorage<KeyedCall>();
+
+/**
+ * The call running now lost the answer of a COMMIT: its rows may be there. What they point at (an uploaded file) must stay, since the
+ * retry is told that the first call wrote.
+ */
+export const commitUnknown = (): boolean => keyedCall.getStore()?.uncertain ?? false;

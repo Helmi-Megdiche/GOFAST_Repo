@@ -1,4 +1,6 @@
-import type pg from "pg";
+/* eslint-disable @typescript-eslint/no-explicit-any -- the driver's query has many shapes */
+import pg from "pg";
+import { vi } from "vitest";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import type { Answer } from "../http/idempotency.ts";
 
@@ -29,3 +31,23 @@ export const loseAnswer = async (client: pg.Client, key: string) => {
   if (r.rowCount !== 1)
     throw new Error("no marked key: the call wrote nothing, or the store is not the database's");
 };
+
+/**
+ * The COMMIT of the transaction that ran a statement holding `marker` reaches the server; its answer never comes back. `after`: how many such
+ * transactions pass first (an upload runs its definer dry before the scan). Undo with `vi.restoreAllMocks()`.
+ */
+export function loseCommitAnswer(marker: string, after = 0) {
+  let left = after;
+  const real = pg.Client.prototype.query;
+  const marked = new WeakSet<object>();
+  vi.spyOn(pg.Client.prototype, "query").mockImplementation(function (this: pg.Client, ...args) {
+    const text = typeof args[0] === "string" ? args[0] : (args[0] as { text?: string })?.text;
+    const run = () => (real as any).apply(this, args);
+    if (text?.includes(marker)) marked.add(this);
+    if (text === "commit" && marked.delete(this) && left-- === 0)
+      return run().then(() => {
+        throw new Error("Connection terminated unexpectedly");
+      }) as never;
+    return run() as never;
+  });
+}

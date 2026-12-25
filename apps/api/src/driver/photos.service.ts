@@ -7,6 +7,7 @@ import type { Db } from "../db/index.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import { ScanUnavailable, type VirusScanner } from "../files/scan.ts";
 import { sniffType } from "../files/sniff.ts";
+import { forgetObject } from "../files/upload.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -123,10 +124,8 @@ export class MissionPhotosService {
     }
   }
 
-  private async forget(key: string): Promise<void> {
-    await this.d.files
-      .delete(key)
-      .catch(() => this.log.error(`orphan object left after a failed photo: ${key}`));
+  private forget(key: string): Promise<void> {
+    return forgetObject(this.d.files, key, this.log, "photo");
   }
 
   private async run(

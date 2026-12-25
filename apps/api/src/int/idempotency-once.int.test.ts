@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -15,7 +14,7 @@ import { fleetOptions } from "../fleet/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { account, individual, seedOrder } from "./cash-seed.ts";
-import { FlakyStore } from "./flaky-store.ts";
+import { FlakyStore, loseCommitAnswer } from "./flaky-store.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // R202, GH-438: a keyed call whose answer could not be kept is never run twice. All data is fake.
@@ -128,22 +127,6 @@ const ticket = (code: string) => ({
   found_on: new Date(Date.now() + 3_600_000).toISOString().slice(0, 10),
   message: "Le colis est arrivé abîmé.",
 });
-
-/** The COMMIT of the transaction that ran a statement holding `marker` reaches the server; its answer never comes back. */
-function loseCommitAnswer(marker: string) {
-  const real = pg.Client.prototype.query;
-  const marked = new WeakSet<object>();
-  vi.spyOn(pg.Client.prototype, "query").mockImplementation(function (this: pg.Client, ...args) {
-    const text = typeof args[0] === "string" ? args[0] : (args[0] as { text?: string })?.text;
-    const run = () => (real as any).apply(this, args);
-    if (text?.includes(marker)) marked.add(this);
-    if (text === "commit" && marked.delete(this))
-      return run().then(() => {
-        throw new Error("Connection terminated unexpectedly");
-      }) as never;
-    return run() as never;
-  });
-}
 
 describe("R202 GH-438: a keyed call is never run twice", () => {
   it("R202 a staff create whose answer is not stored: same key after the lock is 409 answerLost and there is one row", async () => {

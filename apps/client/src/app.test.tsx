@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { answerLostAsBusy } from "@fastgo/ui/answer-lost";
+import { throwIfAnswerLost } from "@fastgo/ui/answer-lost";
 import { App } from "./app";
 import { appSession } from "~/lib/app-session";
 
@@ -279,7 +279,7 @@ describe("R202 GH-438: the app says a lost answer", () => {
     await renderAt("/fr/langue");
     const body = JSON.stringify({ error: { fields: [{ name: "request", reason: "answerLost" }] } });
     await act(async () => {
-      answerLostAsBusy(409, new TextEncoder().encode(body).buffer);
+      expect(() => throwIfAnswerLost(409, new TextEncoder().encode(body).buffer)).toThrow();
     });
     expect(document.querySelector("dialog[open]")?.textContent).toContain(
       "Votre premier envoi est bien arrivé",
