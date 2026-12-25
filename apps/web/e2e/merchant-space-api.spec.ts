@@ -892,8 +892,8 @@ test("P01 PRO-05: one read failing leaves the other, and retry brings it back", 
 });
 
 const COD_NOTICE = {
-  fr: "Le contre-remboursement est réservé à un administrateur",
-  ar: "الدفع عند الاستلام مخصص لمسؤول",
+  fr: "Les montants du contre-remboursement sont réservés",
+  ar: "مبالغ الدفع عند الاستلام مخصصة",
 };
 const STATEMENTS_NOTICE = {
   fr: "L'encours et les relevés sont réservés à un administrateur",
