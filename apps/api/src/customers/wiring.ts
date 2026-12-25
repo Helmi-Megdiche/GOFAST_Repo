@@ -1,7 +1,9 @@
+import { Logger } from "@nestjs/common";
 import type { AppOptions } from "../app.module.ts";
 import { Keys } from "../auth/crypto.ts";
 import { PhoneChecks } from "../auth/phone-check.ts";
 import { RateLimiter } from "../auth/rate-limit.ts";
+import { SessionStore } from "../auth/sessions.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import { CustomersController } from "./customers.controller.ts";
@@ -30,7 +32,11 @@ export function customersOptions(deps: {
       { provide: CustomersService, useValue: service },
       {
         provide: RecordsService,
-        useValue: new RecordsService({ port: new RecordsRepo(deps.db) }),
+        useValue: new RecordsService({
+          port: new RecordsRepo(deps.db),
+          sessions: new SessionStore(deps.redis),
+          warn: (message) => new Logger("customers").warn(message),
+        }),
       },
     ],
   };

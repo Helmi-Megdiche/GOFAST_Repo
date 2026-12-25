@@ -287,6 +287,7 @@ describe("DR13 the details of a customer change", () => {
     expect(ACTION_KEYS["customer.updated"]).toBe("customer_updated");
     expect(ACTION_KEYS["customer.suspended"]).toBe("customer_suspended"); // BOR8 R805
     expect(ACTION_KEYS["customer.reopened"]).toBe("customer_reopened");
+    expect(ACTION_KEYS["customer.member_account_closed"]).toBe("customer_member_account_closed"); // QH2
     expect(ENTITY_KEYS.company).toBe("company");
   });
 });

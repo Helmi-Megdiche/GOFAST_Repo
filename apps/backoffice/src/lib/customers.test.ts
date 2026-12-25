@@ -22,6 +22,8 @@ import {
   suspensionMoved,
   suspensionStepOf,
   type CustomerRecord,
+  closeFormerMember,
+  formerMemberMoved,
   type CustomerRecordSummary,
 } from "./customers";
 
@@ -218,6 +220,7 @@ const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
   returned_30d: 0,
   revenue_30d_millimes: null,
   finance: null,
+  former_members: [],
   contacts: [
     {
       account_id: "a2",
@@ -291,6 +294,41 @@ describe("DR13 refusals", () => {
     expect(customerRefusalOf(404, body("NOT_FOUND"))).toBe("notFound");
     expect(customerRefusalOf(400, body("VALIDATION_FAILED"))).toBe("invalid");
     expect(customerRefusalOf(500, body("INTERNAL_ERROR"))).toBeNull();
+  });
+});
+
+describe("QH2 R105 closing a former member's account", () => {
+  const call = async (status: number, body: unknown) => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json(body, { status }));
+    const client = createApiClient({ baseUrl: "http://api.test", fetch });
+    return { answer: await closeFormerMember(client, "c1", "a9"), fetch };
+  };
+  const refusal = (reason: string) => ({
+    error: { code: "STATE_CONFLICT", message: "x", fields: [{ name: "f", reason }] },
+  });
+  it("posts to the path of the person, with no body", async () => {
+    const { answer, fetch } = await call(200, record());
+    expect(answer.status).toBe("ok");
+    const request = fetch.mock.calls[0]![0] as Request;
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe("/v1/customer-records/c1/former-members/a9/close");
+    expect(await request.text()).toBe("");
+  });
+  it("names what blocks and what has moved", async () => {
+    for (const reason of ["activeOrder", "amountDue", "openClaim", "closed", "stillMember"])
+      expect((await call(409, refusal(reason))).answer).toEqual({
+        status: "refused",
+        refusal: reason,
+      });
+  });
+  it("rereads only when the account is closed or a member again", () => {
+    expect(["closed", "stillMember"].map((r) => formerMemberMoved(r as never))).toEqual([
+      true,
+      true,
+    ]);
+    expect(
+      ["activeOrder", "amountDue", "openClaim", "busy"].map((r) => formerMemberMoved(r as never)),
+    ).toEqual([false, false, false, false]);
   });
 });
 

@@ -131,7 +131,20 @@ function ClientView({
         <Conditions company={company} round={round} onStep={() => setRound((n) => n + 1)} />
       ) : null,
     reversements: () => <Payouts companyId={record.id} />,
-    adresses: () => <CustomerPlaces record={record} />,
+    adresses: () => (
+      <CustomerPlaces
+        record={record}
+        onOpen={() => setNotice(null)}
+        onDone={() => {
+          setNotice({ tone: "success", text: t("formerMembers.done") });
+          reread();
+        }}
+        onMoved={(text) => {
+          setNotice({ tone: "warning", text });
+          reread();
+        }}
+      />
+    ),
   };
   const items: TabItem[] = customerTabs(role, record.kind).map((tab) => ({
     value: tab,

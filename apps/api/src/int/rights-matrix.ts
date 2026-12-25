@@ -477,6 +477,9 @@ export const ROWS: Row[] = [
       write("createStaffUser"),
       write("updateStaffUser"),
       write("resendStaffInvitation"),
+      // QH2 (R105; Helmi, 25 Dec 2026): closing the account of a person removed from a company is Admin only, unlike the DR13 changes of
+      // the same record. The cahier names no row for it: it is tested with this Admin-only row.
+      write("closeFormerMember"),
     ],
   },
   {

@@ -48,6 +48,7 @@ const ACTIONS = [
   "codPayoutTransferred",
   "contact.created",
   "customer.created",
+  "customer.member_account_closed",
   "customer.phoneCode",
   "customer.phoneVerified",
   "customer.reopened",

@@ -26,6 +26,7 @@ async function signIn(
   more: Api["handler"][] = [],
 ) {
   api.state.money = !["agent", "customer_service"].includes(role);
+  api.state.admin = role === "admin";
   const fake = await fakeApi(page, { me: me(role), handlers: [api.handler, ...more], orders });
   return { api, fake };
 }
@@ -640,4 +641,227 @@ for (const [locale, t] of [
     await expect(dialog).toBeVisible();
     await checkPage(page, locale);
   });
+}
+
+// QH2 (R105): an admin closes the account of a person removed from a company.
+const FORMER = [
+  {
+    account_id: "bb2e8d2f-1b63-4d1f-8c7b-2d2b2a6c1b01",
+    name: "Walid H.",
+    phone: "+21620111222",
+    email: "walid.h@example.tn",
+    removed_at: "2026-12-20T23:30:00Z",
+  },
+  {
+    account_id: "bb2e8d2f-1b63-4d1f-8c7b-2d2b2a6c1b02",
+    name: null,
+    phone: "+21620333444",
+    email: null,
+    removed_at: "2026-11-02T10:00:00Z",
+  },
+];
+const PLACES = `/clients/${YASMINE_ID}?onglet=adresses`;
+function withFormer() {
+  const api = customersApi();
+  api.state.records.find((r) => r.id === YASMINE_ID)!.former_members = structuredClone(FORMER);
+  return api;
+}
+const closes = (calls: { method: string; path: string }[]) =>
+  calls.filter((c) => c.method === "POST" && c.path.endsWith("/close"));
+const reads = (calls: { method: string; path: string }[]) =>
+  calls.filter((c) => c.method === "GET" && c.path === `/v1/customer-records/${YASMINE_ID}`).length;
+const formerSection = (page: Page) => page.getByRole("region", { name: "Anciens membres" });
+const openClose = (page: Page) =>
+  page.getByRole("button", { name: "Fermer le compte de Walid H." }).click();
+
+test("QH2 A11: an admin sees the former members and closes an account, the box required", async ({
+  page,
+}) => {
+  const api = withFormer();
+  const { fake } = await signIn(page, "admin", api, [merchantApi().handler]);
+  await page.goto(`/fr${PLACES}`);
+  const section = formerSection(page);
+  await expect(section).toContainText("ils ne peuvent plus se connecter");
+  await expect(section.getByRole("listitem")).toHaveCount(2);
+  const first = section.getByRole("listitem").first();
+  await expect(first).toContainText("Walid H.");
+  await expect(first).toContainText("+216 20 111 222");
+  await expect(first).toContainText("walid.h@example.tn");
+  // 23:30 UTC is the next day in Tunis.
+  await expect(first).toContainText(/retiré le\s+21/);
+  await expect(section.getByRole("listitem").nth(1)).toContainText("–");
+
+  await openClose(page);
+  const dialog = page.getByRole("dialog", { name: "Fermer le compte de Walid H. ?" });
+  await expect(dialog).toContainText("effacés définitivement");
+  await expect(dialog).toContainText("Les commandes et les factures restent");
+  await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
+  const box = dialog.getByRole("checkbox", {
+    name: "La personne a demandé la fermeture de son compte.",
+  });
+  await expect(box).toHaveAttribute("required", "");
+  await dialog.getByRole("button", { name: "Fermer définitivement" }).click();
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  await expect(box).toHaveAccessibleDescription(/Cochez cette case/);
+  expect(closes(fake.calls)).toEqual([]);
+
+  await box.check();
+  await dialog.getByRole("button", { name: "Fermer définitivement" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Compte fermé.", { exact: true })).toBeVisible();
+  await expect(section.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("Walid H.")).toHaveCount(0);
+  expect(closes(fake.calls).map((c) => c.path)).toEqual([
+    `/v1/customer-records/${YASMINE_ID}/former-members/${FORMER[0]!.account_id}/close`,
+  ]);
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("QH2 A11: cancel sends nothing and the box starts unticked again", async ({ page }) => {
+  const { fake } = await signIn(page, "admin", withFormer(), [merchantApi().handler]);
+  await page.goto(`/fr${PLACES}`);
+  await openClose(page);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toBeHidden();
+  await openClose(page);
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  expect(closes(fake.calls)).toEqual([]);
+});
+
+test("QH2 A11: nothing for the other roles, nor with nobody removed", async ({ browser }) => {
+  for (const role of ["operations", "agent", "accountant", "customer_service", "management"]) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await signIn(page, role, withFormer(), [merchantApi().handler]);
+    await page.goto(`/fr${PLACES}`);
+    await expect(page.getByRole("heading", { name: "Utilisateurs" })).toBeVisible();
+    await expect(formerSection(page), role).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Fermer le compte/ }), role).toHaveCount(0);
+    await context.close();
+  }
+  const page = await browser.newPage();
+  await signIn(page, "admin", customersApi(), [merchantApi().handler]);
+  await page.goto(`/fr${PLACES}`);
+  await expect(page.getByRole("heading", { name: "Utilisateurs" })).toBeVisible();
+  await expect(formerSection(page)).toHaveCount(0);
+  await page.close();
+});
+
+const conflict = (field: string, reason: string) => ({
+  status: 409,
+  body: {
+    error: {
+      code: "STATE_CONFLICT",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name: field, reason }],
+      trace_id: "tr-e2e",
+    },
+  },
+});
+async function confirmClose(page: Page) {
+  await openClose(page);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Fermer définitivement" }).click();
+  return dialog;
+}
+
+for (const [field, reason, text] of [
+  ["orders", "activeOrder", "Une livraison commandée par cette personne est encore en cours."],
+  ["amount_due", "amountDue", "Cette personne doit encore un montant."],
+  ["claims", "openClaim", "Une réclamation ouverte par cette personne n'est pas résolue."],
+] as const) {
+  test(`QH2 A11: the ${reason} refusal keeps the dialog and says why`, async ({ page }) => {
+    const api = withFormer();
+    api.state.refuse = conflict(field, reason);
+    await signIn(page, "admin", api, [merchantApi().handler]);
+    await page.goto(`/fr${PLACES}`);
+    const dialog = await confirmClose(page);
+    await expect(dialog.getByRole("alert")).toContainText(text);
+    await expect(dialog.getByRole("checkbox")).toBeChecked();
+  });
+}
+
+for (const [reason, text] of [
+  ["closed", "Ce compte est déjà fermé."],
+  ["stillMember", "Cette personne est de nouveau membre d'une entreprise."],
+] as const) {
+  test(`QH2 A11: ${reason} closes the dialog with a warning and rereads`, async ({ page }) => {
+    const api = withFormer();
+    api.state.refuse = conflict("account_id", reason);
+    const { fake } = await signIn(page, "admin", api, [merchantApi().handler]);
+    await page.goto(`/fr${PLACES}`);
+    const dialog = await confirmClose(page);
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(text)).toBeVisible();
+    // The record is read again.
+    await expect.poll(() => reads(fake.calls)).toBe(2);
+  });
+}
+
+test("QH2 A11: a lost answer keeps the dialog; the retry finds the account closed", async ({
+  page,
+}) => {
+  const api = withFormer();
+  api.state.refuse = "abort";
+  const { fake } = await signIn(page, "admin", api, [merchantApi().handler]);
+  await page.goto(`/fr${PLACES}`);
+  const dialog = await confirmClose(page);
+  await expect(dialog.getByRole("alert")).toContainText("Le service ne répond pas");
+  await expect(dialog.getByRole("checkbox")).toBeChecked();
+  api.state.refuse = conflict("account_id", "closed");
+  await dialog.getByRole("button", { name: "Fermer définitivement" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Ce compte est déjà fermé.")).toBeVisible();
+  expect(closes(fake.calls)).toHaveLength(2);
+});
+
+const CLOSING = {
+  fr: {
+    title: "Anciens membres",
+    close: "Fermer le compte de Walid H.",
+    confirm: "Fermer définitivement",
+  },
+  ar: { title: "الأعضاء السابقون", close: "إغلاق الحساب: Walid H.", confirm: "إغلاق نهائي" },
+  en: {
+    title: "Former members",
+    close: "Close the account of Walid H.",
+    confirm: "Close for good",
+  },
+};
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`QH2 A11 in ${locale.code} at ${viewport.width}px: the section and the dialog, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      const t = CLOSING[locale.code];
+      await page.setViewportSize(viewport);
+      await signIn(page, "admin", withFormer(), [merchantApi().handler]);
+      const shot = async (name: string) => {
+        if (!SHOTS || locale.code === "en") return;
+        for (const theme of locale.code === "fr" ? ["light", "dark"] : ["light"]) {
+          await page.emulateMedia({ colorScheme: theme as "light" | "dark" });
+          await page.screenshot({
+            path: `${SHOTS}/a11-${name}-${locale.code}-${viewport.width}${theme === "dark" ? "-dark" : ""}.png`,
+            fullPage: true,
+          });
+        }
+        await page.emulateMedia({ colorScheme: "light" });
+      };
+      await page.goto(`/${locale.code}${PLACES}`);
+      await expect(page.getByRole("region", { name: t.title })).toBeVisible();
+      await settled(page);
+      await checkPage(page, locale);
+      await shot("tab");
+      await page.getByRole("button", { name: t.close }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: t.confirm }).click();
+      await checkPage(page, locale);
+      await dialog.getByRole("checkbox").check();
+      await checkPage(page, locale);
+      await shot("dialog");
+    });
+  }
 }
