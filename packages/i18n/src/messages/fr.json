@@ -8779,7 +8779,8 @@
       "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
       "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable.",
       "greetingNoName": "Bonjour, saisissez votre code",
-      "alreadyRegistered": "Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement."
+      "alreadyRegistered": "Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement.",
+      "offline": "Pas de réseau. GOFAST réessaie tout seul dès son retour."
     },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",

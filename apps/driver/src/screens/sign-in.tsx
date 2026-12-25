@@ -5,9 +5,12 @@ import { Alert, Button, Ltr } from "@fastgo/ui";
 import { formatDate } from "@fastgo/i18n";
 import { PinPad, usePinEntry } from "@/components/pin-pad";
 import { driverAuthPort, type DeviceStatus } from "@/lib/data";
+import { NetworkError } from "@/lib/data/api/errors";
+import { RETRY_MS } from "@/lib/delivery-sender";
 import { nextAfterSignIn } from "@/lib/guard";
 import { serverClock } from "@/lib/server-clock";
 import { restoreSession, useSessionChanges } from "@/lib/session-restore";
+import { useOnline } from "@/lib/use-online";
 import { DarkFrame } from "./dark-frame";
 
 type Problem = { kind: "wrong" } | { kind: "error" } | null;
@@ -28,8 +31,10 @@ export function SignInScreen() {
 
   const [device, setDevice] = useState<DeviceStatus | null>(null);
   // The lookup was lost or refused: never shown as "unknown device" (RV-28). `attempt` runs it again.
-  const [lookupFailed, setLookupFailed] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState<"offline" | "error" | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const trying = useRef(true);
+  const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
@@ -38,20 +43,51 @@ export function SignInScreen() {
 
   useEffect(() => {
     let current = true;
-    void driverAuthPort()
+    // A lost start-up restore left "signed out": a retry asks who is signed in again too (RV-31).
+    const restored = attempt === 0 ? null : restoreSession();
+    const looked = driverAuthPort()
       .deviceStatus()
       .then((status) => {
         if (!current) return;
         setDevice(status);
+        setLookupFailed(null);
         if (status.known) setLockedUntil(status.lockedUntil);
       })
-      .catch(() => {
-        if (current) setLookupFailed(true);
+      .catch((error: unknown) => {
+        if (current) setLookupFailed(error instanceof NetworkError ? "offline" : "error");
       });
+    void Promise.all([restored, looked]).then(() => {
+      if (current) trying.current = false;
+    });
     return () => {
       current = false;
     };
   }, [attempt]);
+
+  const tryAgain = useCallback(() => {
+    if (trying.current) return;
+    trying.current = true;
+    setAttempt((n) => n + 1);
+  }, []);
+
+  // #612: the message leaves by itself when the network is back. It stays on screen while a try runs.
+  const waiting = device === null && lookupFailed !== null;
+  useEffect(() => {
+    if (!waiting) return;
+    const whenVisible = () => {
+      if (document.visibilityState === "visible") tryAgain();
+    };
+    window.addEventListener("online", whenVisible);
+    window.addEventListener("focus", whenVisible);
+    document.addEventListener("visibilitychange", whenVisible);
+    const timer = setInterval(whenVisible, RETRY_MS);
+    return () => {
+      window.removeEventListener("online", whenVisible);
+      window.removeEventListener("focus", whenVisible);
+      document.removeEventListener("visibilitychange", whenVisible);
+      clearInterval(timer);
+    };
+  }, [waiting, tryAgain]);
 
   useEffect(() => {
     lockedRef.current = lockedUntil !== null;
@@ -111,20 +147,15 @@ export function SignInScreen() {
   if (driverAuthPort().currentSession() !== null)
     return <Navigate replace to={nextAfterSignIn(search, locale)} />;
 
-  if (device === null && lookupFailed) {
+  if (waiting) {
+    const offline = lookupFailed === "offline" || !online;
     return (
       <DarkFrame>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <Alert tone="error">{t("genericError")}</Alert>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setLookupFailed(false);
-              // A lost start-up restore left "signed out": ask who is signed in again too (RV-31).
-              void restoreSession();
-              setAttempt((n) => n + 1);
-            }}
-          >
+          <Alert tone={offline ? "warning" : "error"}>
+            {offline ? t("signIn.offline") : t("genericError")}
+          </Alert>
+          <Button variant="secondary" onClick={tryAgain}>
             {t("retry")}
           </Button>
         </div>

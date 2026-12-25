@@ -8779,7 +8779,8 @@
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
       "footer": "Device recognised. Forgot your code? Call your manager.",
       "greetingNoName": "Hello, enter your code",
-      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration."
+      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration.",
+      "offline": "No network. GOFAST tries again by itself when it is back."
     },
     "unknownDevice": {
       "title": "This device is not recognised.",

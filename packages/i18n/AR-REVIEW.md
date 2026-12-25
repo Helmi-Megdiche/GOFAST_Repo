@@ -6895,6 +6895,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.signIn.greetingNoName` | مرحبًا، أدخل رمزك | Bonjour, saisissez votre code | [ ] |
 | `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
 | `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
+| `driverApp.signIn.offline` | لا توجد شبكة. يعيد GOFAST المحاولة تلقائيًا عند عودتها. | Pas de réseau. GOFAST réessaie tout seul dès son retour. | [ ] |
 | `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
 | `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
 | `driverApp.signIn.submit` | تأكيد | Valider | [ ] |
