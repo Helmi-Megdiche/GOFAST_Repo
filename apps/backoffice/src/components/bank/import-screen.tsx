@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   BANK_LIMITS,
@@ -95,6 +95,7 @@ export function ImportScreen() {
   // The file, the columns and the day of what the person compared with the statement.
   const [comparedFor, setComparedFor] = useState<{ loaded: Loaded; readKey: string } | null>(null);
   const [notCompared, setNotCompared] = useState(false);
+  const [, readAgain] = useReducer((n: number) => n + 1, 0);
   const reading = useRef(0);
   const accountBox = useRef<HTMLDivElement>(null);
 
@@ -165,8 +166,9 @@ export function ImportScreen() {
       accountBox.current?.querySelector<HTMLElement>("input, select")?.focus();
       return;
     }
-    // The page does not draw itself again at midnight.
+    // The page does not draw itself again at midnight, and the two states below may already be so: draw it, for the new day.
     if (!compared || todayTunis() !== today) {
+      readAgain();
       setComparedFor(null);
       setNotCompared(true);
       document.getElementById("bank-compared")?.focus();

@@ -26,10 +26,25 @@ const signed: BankColumns = {
 const HEADER = "Date;Libellé;Référence;Montant";
 
 const PARTS = 50;
+/** A plain walk over the text that cuts it at ";" and at line ends: the measure of this machine's speed. */
+function walk(text: string): number {
+  const cells: string[] = [];
+  let cell = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === ";" || c === "\n") {
+      cells.push(cell);
+      cell = "";
+    } else cell += c;
+  }
+  return cells.push(cell);
+}
+/** The readers take 6 times a plain walk at most (measured 25 Dec 2026). Not a time: a slow machine slows both. */
+const WALKS = 25;
 /**
  * One long text must take about as long as the same amount in fifty short ones, whatever the machine; a reader that goes back over
  * the text takes up to fifty times as long. Both sides last about as long and run in turns, so a busy machine slows both; the best
- * of a few turns is kept.
+ * of a few turns is kept. Against the plain walk, it also finds a reader that became many times slower at every size.
  */
 function expectLinear(text: (characters: number) => string, read: (text: string) => unknown) {
   const long = text(BANK_LIMITS.characters);
@@ -41,6 +56,7 @@ function expectLinear(text: (characters: number) => string, read: (text: string)
   };
   let whole = Infinity;
   let parts = Infinity;
+  let walked = Infinity;
   for (let turn = 0; turn < 5; turn++) {
     parts = Math.min(
       parts,
@@ -52,9 +68,14 @@ function expectLinear(text: (characters: number) => string, read: (text: string)
       whole,
       time(() => read(long)),
     );
+    walked = Math.min(
+      walked,
+      time(() => walk(long)),
+    );
   }
   // Under a millisecond the clock says little.
   expect(whole / Math.max(parts, 1)).toBeLessThan(8);
+  expect(whole / Math.max(walked, 1)).toBeLessThan(WALKS);
 }
 const SLOW_MACHINE_MS = 60_000;
 
@@ -141,7 +162,7 @@ describe("FIN-11 parseDelimited", () => {
     "stays linear on 700 000 characters of %s",
     (_, shape) => {
       expectLinear(
-        (n) => shape.repeat(Math.ceil(n / shape.length)).slice(0, n),
+        (n) => shape.repeat(Math.floor(n / shape.length)),
         (text) => parseDelimited(text, ";"),
       );
     },

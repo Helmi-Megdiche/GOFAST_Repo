@@ -326,6 +326,28 @@ describe("FIN-11 the sign of the amounts", () => {
         -25_000,
       ]);
   });
+  it("keeps the amount column beside two columns of slip numbers", () => {
+    for (const names of [
+      "Bordereau de retrait;Bordereau de versement",
+      "Bordereaux retraits;Bordereaux versements",
+      "Bon de retrait;Bon de versement",
+      "Reçu de retrait;Reçu de versement",
+      "Withdrawal slip;Deposit slip",
+      "Withdrawal receipt;Deposit receipt",
+      "وصل سحب;وصل إيداع",
+      "قسيمة السحب;قسيمة الإيداع",
+    ]) {
+      const text = `Date;Libellé;Montant;${names}\n01/12/2026;A;-25,000;4521;\n02/12/2026;B;40,000;;4522`;
+      expect([names, ...millimes(text)]).toEqual([names, -25_000, 40_000]);
+      expect([names, guessStatement(text).uncertain]).toEqual([names, false]);
+    }
+  });
+  it("doubts two columns of slip numbers when nothing else names the amounts", () => {
+    const text =
+      "Date;Libellé;Bordereau de retrait;Bordereau de versement;Total\n01/12/2026;A;4521;;-25,000\n02/12/2026;B;;4522;40,000";
+    expect(millimes(text)).toEqual([-25_000, 40_000]);
+    expect(guessStatement(text).uncertain).toBe(true);
+  });
   it("keeps the pair Retrait and Dépôt of the last statement, and doubts two debit columns", () => {
     const text = "Date;Libellé;Retrait;Dépôt\n01/12/2026;A;200,000;\n03/12/2026;B;;12,500";
     expect(presetColumns(text, guessColumns(text))).toMatchObject({ uncertain: false });

@@ -80,6 +80,9 @@ const WEAK = {
 };
 /** Beside a column of amounts, two of these are no pair of amounts. */
 const COUNTED = /frais|commission|\bfees?\b|nombre|\bnb|number|عمولة|عدد/;
+/** The paper of an operation: its number, never its amount, unless the name says so ("Montant du bordereau"). */
+const SLIP =
+  /bordereau|\bbons? de\b|\brecus? d[eu]\b|\bslips?\b|\breceipts?\b|\bvouchers?\b|وصل|ايصال|قسيمة/;
 const notMoney = (name: string) =>
   BALANCE.test(name) || HEADERS.date.test(name) || HEADERS.reference.test(name);
 
@@ -111,6 +114,7 @@ function headerRoles(cells: string[]): Partial<Record<Role, number>> {
         (!taken.has(c) || c === found.amount) &&
         WEAK[role].test(n) &&
         !notMoney(n) &&
+        !(SLIP.test(n) && !HEADERS.amount.test(n)) &&
         (found.amount === undefined || !COUNTED.test(n)),
     );
     return at >= 0 ? at : undefined;
