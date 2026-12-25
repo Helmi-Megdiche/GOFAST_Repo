@@ -95,7 +95,8 @@ test("GES-10 the accountant adds a purchase covering two expenses: list, total a
   const line = main(page).getByRole("link", { name: "Achat : Garage Ben Salah · GB-118" });
   await expect(line).toHaveCount(2);
   await line.first().click();
-  await expect(page).toHaveURL(/\/fr\/achats$/);
+  await expect(page).toHaveURL(/\/fr\/achats\?q=GB-118$/);
+  await expect(rows(page)).toHaveCount(1);
   expect(api.unexpected).toEqual([]);
 });
 

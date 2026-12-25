@@ -355,7 +355,7 @@ describe("GES-10 supplier purchases", () => {
     const changed = await patched(made.id, {
       amount_millimes: 90_000,
       reference: null,
-      expense_ids: [a.id],
+      remove_expense_ids: [b.id],
     });
     expect([changed.amount_millimes, changed.reference, idsOf(changed)]).toEqual([
       90_000,
@@ -365,7 +365,7 @@ describe("GES-10 supplier purchases", () => {
     const before = await stored();
     for (const body of [
       { amount_millimes: 90_000 },
-      { supplier: "Secret Supplier", expense_ids: [a.id] },
+      { supplier: "Secret Supplier", add_expense_ids: [a.id] },
       { reference: null, note: "secret note\nsecond", bought_on: TODAY },
     ])
       expect((await patch(made.id, body)).statusCode).toBe(200);
