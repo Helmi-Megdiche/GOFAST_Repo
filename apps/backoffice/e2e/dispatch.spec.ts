@@ -226,7 +226,7 @@ test("R305 callOnly and positionLost show Call and the phone assignment, no offe
   await expect(ok.getByRole("link")).toHaveCount(0);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`T12 R503 #437 A06 a delivery to make again, in ${locale.code} at ${viewport.width}px: badge, recipient's window, assignment`, async ({
       page,
@@ -833,7 +833,7 @@ test("T14 R304 D8 cash not handed in has no approval, even over the ceiling", as
   await expect(ali).not.toContainText(fr.drivers.managerOnly);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   test(`T14 R304 D8 A06 ${locale.code} at 360px: card and approval step, axe, no horizontal scroll`, async ({
     page,
   }) => {
@@ -922,7 +922,7 @@ const choicesReply =
   (items: unknown[] = CHOICES) =>
   (call: { method: string; path: string }) =>
     call.path === "/v1/dispatch/choices" ? { status: 200, body: { items } } : undefined;
-const section = (page: Page, locale: "fr" | "ar" = "fr") =>
+const section = (page: Page, locale: "fr" | "ar" | "en" = "fr") =>
   page.getByRole("region", { name: messages[locale].backoffice.dispatch.choices.title });
 
 test("BO-15 the line under the counts says on with the lead, at 0 the start of the slot, else off", async ({
@@ -1105,7 +1105,7 @@ test("BO-15 DR07 the Agt sees the line and the badges, no choices and no request
   expect(gets(api, "/v1/dispatch/choices")).toEqual([]);
 });
 
-for (const code of ["fr", "ar"] as const) {
+for (const code of ["fr", "ar", "en"] as const) {
   for (const viewport of VIEWPORTS) {
     test(`BO-15 A06 automatic dispatch in ${code} at ${viewport.width}px: choices, dialog, no horizontal scroll, axe`, async ({
       page,

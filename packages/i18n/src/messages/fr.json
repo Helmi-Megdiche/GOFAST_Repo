@@ -682,19 +682,25 @@
         "a": "Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti 15 minutes."
       },
       "cancel": {
-        "q": "Puis-je annuler ma commande ?"
+        "q": "Puis-je annuler ma commande ?",
+        "a": "Oui, tant que le livreur n'a pas pris le colis en charge. Avant son arrivée, l'annulation est gratuite. Après son arrivée, des frais d'annulation s'appliquent selon les CGV. Si une collecte a été impossible de votre fait, des frais de déplacement peuvent s'appliquer selon les CGV. Une fois le colis pris en charge, l'annulation n'est plus possible : ouvrez une réclamation."
       },
       "absent": {
-        "q": "Que se passe-t-il si le destinataire est absent ?"
+        "q": "Que se passe-t-il si le destinataire est absent ?",
+        "a": "Le livreur indique le motif de l'échec et prend une photo. Tant qu'il reste un essai, le destinataire peut choisir un autre créneau depuis son lien personnel. S'il ne répond pas dans le délai indiqué sur ce lien, ou après le dernier essai prévu, le colis repart chez l'expéditeur. Les frais d'un nouvel essai et du retour sont annoncés à l'expéditeur dès la commande."
       },
       "deliveryCode": {
-        "q": "À quoi sert le code de remise ?"
+        "q": "À quoi sert le code de remise ?",
+        "a": "Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour un colis payé à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais."
       },
       "damaged": {
-        "q": "Quand dois-je signaler un colis endommagé ?"
+        "q": "Quand dois-je signaler un colis endommagé ?",
+        "a": "Dans les {hours} h qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique."
       },
       "invoice": {
-        "q": "Comment obtenir ma facture ?"
+        "q": "Comment obtenir ma facture ?",
+        "a": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois.",
+        "aWithSpace": "Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures."
       }
     },
     "noResult": "Aucune question ne correspond à votre recherche.",
@@ -2211,6 +2217,11 @@
     }
   },
   "backoffice": {
+    "notFound": {
+      "title": "Page introuvable",
+      "body": "Cette page n'existe pas ou a été déplacée.",
+      "home": "Retour à l'accueil"
+    },
     "meta": {
       "title": "Espace équipes GOFAST"
     },
@@ -3014,10 +3025,10 @@
         "approve": "Approuver"
       },
       "result": {
-        "offered": "Offre envoyée à {name}. Elle reste en attente de sa réponse.",
+        "offered": "Offre envoyée à {name}, en attente de sa réponse.",
         "assigned": "Commande affectée à {name} par téléphone.",
         "assignedDelivery": "Livraison confiée à {name} par téléphone.",
-        "approvedOffered": "Mission approuvée au-dessus du plafond et proposée à {name}.",
+        "approvedOffered": "Mission approuvée au-dessus du plafond et proposée à {name}",
         "approvedAssigned": "Mission approuvée au-dessus du plafond et affectée à {name} par téléphone.",
         "approvedAssignedDelivery": "Mission approuvée au-dessus du plafond et livraison confiée à {name} par téléphone."
       },
@@ -6621,7 +6632,7 @@
         "claim": "Voir la réclamation <code></code>",
         "offer": "Offre de livraison envoyée à <name></name>, sans réponse.",
         "offerNoName": "Offre de livraison envoyée, sans réponse.",
-        "assigned": "Livraison en cours avec <name></name>.",
+        "assigned": "Livraison en cours avec <name></name>",
         "receive": "Reçu au dépôt",
         "retry": "Nouvel essai",
         "return": "Retour à l'expéditeur",
@@ -6838,10 +6849,10 @@
       "week": "Semaine",
       "chooseWeek": "Choisir une semaine",
       "options": {
-        "plain": "Du {from} au {to}",
-        "running": "Du {from} au {to} (en cours)",
-        "toCheck": "Du {from} au {to} (à contrôler)",
-        "checked": "Du {from} au {to} (contrôlée)"
+        "plain": "{week}",
+        "running": "{week} (en cours)",
+        "toCheck": "{week} (à contrôler)",
+        "checked": "{week} (contrôlée)"
       },
       "errors": {
         "invalid": "Choisissez une semaine dans la liste.",
@@ -7254,9 +7265,9 @@
         "created": "Tournée créée.",
         "saved": "Tournée enregistrée.",
         "removed": "Tournée supprimée.",
-        "given": "Tournée donnée à {name}.",
-        "givenStillWaiting": "Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau.",
-        "givenUnread": "Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore."
+        "given": "Tournée donnée à {name}",
+        "givenStillWaiting": "Tournée confiée à {name}, mais {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau.",
+        "givenUnread": "Tournée confiée à {name}, mais ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore."
       },
       "stopRefusal": "Arrêt {position}, <code></code> : <reason></reason>",
       "approveAlone": "Le responsable logistique peut approuver cette commande seule dans Dispatch.",
@@ -8338,7 +8349,7 @@
       "offline": "Hors ligne",
       "parcel": "Colis : <ltr>{barcode}</ltr>",
       "ask": "Demandez le code à 4 chiffres reçu par le destinataire.",
-      "askNamed": "Demandez le code à 4 chiffres reçu par {name}.",
+      "askNamed": "Demandez à {name} le code à 4 chiffres reçu.",
       "inputLabel": "Code de remise à 4 chiffres",
       "keypad": "Clavier numérique",
       "erase": "Effacer un chiffre",

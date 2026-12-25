@@ -251,6 +251,15 @@ test("APP-06 FE-05: signed out, help shows the questions and no claim", async ({
   await page.goto("/fr/aide");
   await expect(h1(page)).toHaveText(t.clientApp.help.title);
   await expect(main(page)).toContainText(t.help.questions.price.q);
+  for (const { a } of [
+    t.help.questions.cancel,
+    t.help.questions.absent,
+    t.help.questions.deliveryCode,
+  ])
+    await expect(main(page)).toContainText(a);
+  await expect(main(page)).toContainText(t.help.questions.damaged.a.replace("{hours}", "48"));
+  await expect(main(page)).toContainText(t.help.questions.invoice.aWithSpace);
+  await expect(main(page)).not.toContainText(t.placeholders.answer);
   await expect(main(page)).not.toContainText(t.clientApp.help.requests);
   await expect(link(page, t.auth.signIn.submit)).toBeVisible();
   expect(api.sent("GET /v1/tickets")).toEqual([]);

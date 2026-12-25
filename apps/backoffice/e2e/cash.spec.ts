@@ -727,18 +727,20 @@ test("R702 T27 a late answer is shown beside the decision taken without the driv
   await expect(panel).toContainText("J'ai tout remis");
 });
 
-for (const viewport of VIEWPORTS) {
-  test(`R702 R704 DR29 T27 the overdue gap in Arabic at ${viewport.width}px: axe, no horizontal scroll`, async ({
-    page,
-  }) => {
-    await page.clock.setFixedTime(AFTER);
-    await page.setViewportSize(viewport);
-    await fakeApi(page, { me: other(), cash: listOf(silent) });
-    await page.goto(`/ar/caisses?caisse=${SILENT}`);
-    await expect(panelOf(page)).toContainText("التسوية دون السائق");
-    await checkPage(
+for (const [locale, title] of [
+  [LOCALES[1], "التسوية دون السائق"],
+  [LOCALES[2], "Settle without the driver"],
+] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`R702 R704 DR29 T27 the overdue gap in ${locale.code} at ${viewport.width}px: axe, no horizontal scroll`, async ({
       page,
-      LOCALES.find((l) => l.code === "ar")!,
-    );
-  });
+    }) => {
+      await page.clock.setFixedTime(AFTER);
+      await page.setViewportSize(viewport);
+      await fakeApi(page, { me: other(), cash: listOf(silent) });
+      await page.goto(`/${locale.code}/caisses?caisse=${SILENT}`);
+      await expect(panelOf(page)).toContainText(title);
+      await checkPage(page, locale);
+    });
+  }
 }

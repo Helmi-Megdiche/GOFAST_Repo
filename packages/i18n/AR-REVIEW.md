@@ -1905,10 +1905,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.zoneNotCoveredDelivery` | هذا السائق لا يغطي منطقة التسليم. | Ce livreur ne couvre pas la zone de livraison. | [ ] |
 | `backoffice.dispatch.result.approvedAssigned` | تمت الموافقة على المهمة فوق السقف وإسنادها إلى {name} بالهاتف. | Mission approuvée au-dessus du plafond et affectée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.approvedAssignedDelivery` | تمت الموافقة على المهمة فوق السقف وتكليف {name} بالتوصيل بالهاتف. | Mission approuvée au-dessus du plafond et livraison confiée à {name} par téléphone. | [ ] |
-| `backoffice.dispatch.result.approvedOffered` | تمت الموافقة على المهمة فوق السقف واقتراحها على {name}. | Mission approuvée au-dessus du plafond et proposée à {name}. | [ ] |
+| `backoffice.dispatch.result.approvedOffered` | تمت الموافقة على المهمة فوق السقف واقتراحها على {name} | Mission approuvée au-dessus du plafond et proposée à {name} | [ ] |
 | `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
-| `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
+| `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}، وينتظر ردّه. | Offre envoyée à {name}, en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.documents.add` | إضافة | Ajouter | [ ] |
 | `backoffice.documents.caption` | الوثائق | Documents | [ ] |
@@ -3367,6 +3367,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
+| `backoffice.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
+| `backoffice.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
+| `backoffice.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
 | `backoffice.orders.actions.cancel` | إلغاء الطلب | Annuler la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.applies` | مع رسوم الإلغاء | Avec frais d'annulation | [ ] |
 | `backoffice.orders.actions.cancelDialog.appliesText` | الرسوم المطبَّقة على هذا الطلب الآن. | Les frais qui s'appliquent maintenant à cette commande. | [ ] |
@@ -3658,7 +3661,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
-| `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name>. | Livraison en cours avec <name></name>. | [ ] |
+| `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name> | Livraison en cours avec <name></name> | [ ] |
 | `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |
 | `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
 | `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
@@ -4745,9 +4748,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.remove.text` | تبقى الطلبيات في انتظار الإسناد في قائمة التوزيع. | Les commandes restent à affecter dans la file de Dispatch. | [ ] |
 | `backoffice.rounds.remove.title` | حذف الجولة؟ | Supprimer la tournée ? | [ ] |
 | `backoffice.rounds.result.created` | أُنشئت الجولة. | Tournée créée. | [ ] |
-| `backoffice.rounds.result.given` | أُسندت الجولة إلى {name}. | Tournée donnée à {name}. | [ ] |
-| `backoffice.rounds.result.givenStillWaiting` | أُسندت الجولة إلى {name}. {count, plural, zero {لا محطة في الانتظار} one {ما زالت محطة واحدة في الانتظار} two {ما زالت محطتان في الانتظار} few {ما زالت # محطات في الانتظار} many {ما زالت # محطة في الانتظار} other {ما زالت # محطة في الانتظار}}: أسندها من جديد. | Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau. | [ ] |
-| `backoffice.rounds.result.givenUnread` | أُسندت الجولة إلى {name}. تعذّرت إعادة قراءة محطاتها: تحقق من عدم بقاء أي محطة في الانتظار. | Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore. | [ ] |
+| `backoffice.rounds.result.given` | أُسندت الجولة إلى {name} | Tournée donnée à {name} | [ ] |
+| `backoffice.rounds.result.givenStillWaiting` | أُسندت الجولة إلى {name}، لكن {count, plural, zero {لا محطة في الانتظار} one {ما زالت محطة واحدة في الانتظار} two {ما زالت محطتان في الانتظار} few {ما زالت # محطات في الانتظار} many {ما زالت # محطة في الانتظار} other {ما زالت # محطة في الانتظار}}: أسندها من جديد. | Tournée confiée à {name}, mais {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau. | [ ] |
+| `backoffice.rounds.result.givenUnread` | أُسندت الجولة إلى {name}، لكن تعذّرت إعادة قراءة محطاتها: تحقق من عدم بقاء أي محطة في الانتظار. | Tournée confiée à {name}, mais ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore. | [ ] |
 | `backoffice.rounds.result.removed` | حُذفت الجولة. | Tournée supprimée. | [ ] |
 | `backoffice.rounds.result.saved` | حُفظت الجولة. | Tournée enregistrée. | [ ] |
 | `backoffice.rounds.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -5173,10 +5176,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.weeklyControl.gaps.status` | الحالة والقرار | Statut et décision | [ ] |
 | `backoffice.weeklyControl.gaps.title` | فروقات الصندوق | Écarts de caisse | [ ] |
 | `backoffice.weeklyControl.loading` | جارٍ تحميل المراقبة… | Chargement du contrôle… | [ ] |
-| `backoffice.weeklyControl.options.checked` | من {from} إلى {to} (تمت مراقبته) | Du {from} au {to} (contrôlée) | [ ] |
-| `backoffice.weeklyControl.options.plain` | من {from} إلى {to} | Du {from} au {to} | [ ] |
-| `backoffice.weeklyControl.options.running` | من {from} إلى {to} (جارٍ) | Du {from} au {to} (en cours) | [ ] |
-| `backoffice.weeklyControl.options.toCheck` | من {from} إلى {to} (للمراقبة) | Du {from} au {to} (à contrôler) | [ ] |
+| `backoffice.weeklyControl.options.checked` | {week} (تمت مراقبته) | {week} (contrôlée) | [ ] |
+| `backoffice.weeklyControl.options.plain` | {week} | {week} | [ ] |
+| `backoffice.weeklyControl.options.running` | {week} (جارٍ) | {week} (en cours) | [ ] |
+| `backoffice.weeklyControl.options.toCheck` | {week} (للمراقبة) | {week} (à contrôler) | [ ] |
 | `backoffice.weeklyControl.platform` | المنصة | La plateforme | [ ] |
 | `backoffice.weeklyControl.refusals.forbidden` | دورك لا يسمح بتنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.weeklyControl.refusals.invalid` | لا يمكن مراقبة هذا الأسبوع. حدّث الصفحة. | Cette semaine ne peut pas être contrôlée. Actualisez la page. | [ ] |
@@ -5843,7 +5846,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.chat.you` | أنت | Vous | [ ] |
 | `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
 | `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
-| `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name}. | Demandez le code à 4 chiffres reçu par {name}. | [ ] |
+| `driverApp.code.askNamed` | اطلب من {name} الرمز المكوّن من 4 أرقام الذي استلمه. | Demandez à {name} le code à 4 chiffres reçu. | [ ] |
 | `driverApp.code.cannotCheck` | لا يمكن التحقق من هذا الرمز دون شبكة. انتظر عودة الشبكة ثم حاول مرة أخرى. | Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez. | [ ] |
 | `driverApp.code.erase` | حذف رقم | Effacer un chiffre | [ ] |
 | `driverApp.code.inputLabel` | رمز التسليم المكوّن من 4 أرقام | Code de remise à 4 chiffres | [ ] |
@@ -6417,10 +6420,16 @@ native-speaker review before release (CLAUDE.md).
 | `help.noResult` | لا يوجد سؤال يطابق بحثك. | Aucune question ne correspond à votre recherche. | [ ] |
 | `help.notFound.cta` | اتصل بنا | Nous contacter | [ ] |
 | `help.notFound.title` | لم تجد ما تبحث عنه؟ | Vous n'avez pas trouvé ? | [ ] |
+| `help.questions.absent.a` | يسجّل السائق سبب تعذّر التسليم ويلتقط صورة. ما دامت هناك محاولة متبقية، يمكن للمستلم اختيار موعد آخر من رابطه الشخصي. إذا لم يردّ خلال المهلة المبيّنة في هذا الرابط، أو بعد آخر محاولة مقرّرة، يعود الطرد إلى المرسل. تُعلَن رسوم المحاولة الجديدة ورسوم الإرجاع للمرسل عند تقديم الطلب. | Le livreur indique le motif de l'échec et prend une photo. Tant qu'il reste un essai, le destinataire peut choisir un autre créneau depuis son lien personnel. S'il ne répond pas dans le délai indiqué sur ce lien, ou après le dernier essai prévu, le colis repart chez l'expéditeur. Les frais d'un nouvel essai et du retour sont annoncés à l'expéditeur dès la commande. | [ ] |
 | `help.questions.absent.q` | ماذا يحدث إذا كان المستلم غائبًا؟ | Que se passe-t-il si le destinataire est absent ? | [ ] |
+| `help.questions.cancel.a` | نعم، ما دام السائق لم يستلم الطرد بعد. الإلغاء مجاني قبل وصول السائق. بعد وصوله، تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع. إذا تعذّر الاستلام بسببك، فقد تُطبَّق رسوم تنقل حسب الشروط العامة للبيع. بعد استلام الطرد، لا يعود الإلغاء ممكنًا: افتح شكوى. | Oui, tant que le livreur n'a pas pris le colis en charge. Avant son arrivée, l'annulation est gratuite. Après son arrivée, des frais d'annulation s'appliquent selon les CGV. Si une collecte a été impossible de votre fait, des frais de déplacement peuvent s'appliquer selon les CGV. Une fois le colis pris en charge, l'annulation n'est plus possible : ouvrez une réclamation. | [ ] |
 | `help.questions.cancel.q` | هل يمكنني إلغاء طلبي؟ | Puis-je annuler ma commande ? | [ ] |
+| `help.questions.damaged.a` | خلال {hours} ساعة من التسليم أو من اكتشاف المشكلة، سواء كان الطرد تالفًا أو مفقودًا. افتح شكوى من صفحة طلبك. لا يتجاوز التعويض القيمة المصرّح بها. في غياب قيمة مصرّح بها، يُطبَّق المبلغ الجزافي المنصوص عليه في الشروط العامة للبيع. | Dans les {hours} h qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique. | [ ] |
 | `help.questions.damaged.q` | متى يجب أن أبلغ عن طرد تالف؟ | Quand dois-je signaler un colis endommagé ? | [ ] |
+| `help.questions.deliveryCode.a` | يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لطرد يُدفع ثمنه عند الاستلام، يجب أيضًا أن يوافق موظف من GOFAST على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر. | Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour un colis payé à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais. | [ ] |
 | `help.questions.deliveryCode.q` | ما فائدة رمز التسليم؟ | À quoi sert le code de remise ? | [ ] |
+| `help.questions.invoice.a` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. | [ ] |
+| `help.questions.invoice.aWithSpace` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. يجد الأفراد فواتيرهم بصيغة PDF في مساحتهم، ضمن قسم الفواتير. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures. | [ ] |
 | `help.questions.invoice.q` | كيف أحصل على فاتورتي؟ | Comment obtenir ma facture ? | [ ] |
 | `help.questions.price.a` | حسب العرض والمنطقة والمسافة والوزن. تظهر التفاصيل قبل التأكيد، والسعر مضمون لمدة 15 دقيقة. | Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti 15 minutes. | [ ] |
 | `help.questions.price.q` | كيف يُحسب السعر؟ | Comment le prix est-il calculé ? | [ ] |

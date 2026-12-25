@@ -441,7 +441,7 @@ test("FE-02 FE-03 DR34: admin asks a cut-off time, a weight in kg and the forbid
   await context.close();
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`FE-03 A33 text dialogs in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
       page,

@@ -190,7 +190,7 @@ test("T31: a failed PDF shows the message", async ({ page }) => {
   );
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-17 A29 satisfaction in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

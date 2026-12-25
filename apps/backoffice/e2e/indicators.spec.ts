@@ -357,7 +357,7 @@ test("GES-04: a 500 shows an error, and retry reads again", async ({ page }) => 
   expect(asked).toHaveLength(2);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`GES-04 A30 in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

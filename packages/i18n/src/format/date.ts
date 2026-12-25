@@ -49,6 +49,19 @@ export function formatDate(
   return locale === "fr" ? text.replace(/(\d{2}):(\d{2})/, `$1${NBSP}h${NBSP}$2`) : text;
 }
 
+/** Two days on one short line: "14–20 déc. 2026", "30 nov.–6 déc. 2026". For a narrow place such as a list on a phone. */
+export function formatDayRange(from: Date | string, to: Date | string, locale: Locale): string {
+  return (
+    new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+      ...OPTIONS.mediumDate,
+      timeZone: DISPLAY_TIME_ZONE,
+    })
+      .formatRange(new Date(from), new Date(to))
+      // The spaces around the dash change with the ICU version of the browser and of Node.
+      .replace(/\s*[–-]\s*/, "–")
+  );
+}
+
 /** A piece of a formatted date, and whether it is read left-to-right whatever the language. */
 export type DatePart = { text: string; ltr: boolean };
 
