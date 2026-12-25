@@ -48,7 +48,7 @@ From the repo root: `pnpm --filter @fastgo/driver <script>`.
 | `dev`               | Vite dev server on http://127.0.0.1:3010 (the dev-only enrolment screen is on)                                                                                                           |
 | `build`             | `vite build` into `dist/` (Turborepo caches `dist/**`). `dist/` is the production and Capacitor folder only                                                                              |
 | `android:devapk`    | `VITE_FG_DEV=1 vite build --outDir dist-devapk` then `FG_CAP_WEBDIR=dist-devapk cap sync android`: the DEV web bundle copied into the Android project. Needs Node 24 (the Capacitor CLI) |
-| `check:dist:api`    | builds with `auth,missions` on the API into `dist-api/` and fails if a fixture PIN or the fixture SMS code is in the bundle (CI does)                                                    |
+| `check:dist:api`    | builds with `auth,missions,cash` on the API into `dist-api/` and fails if a fixture PIN, the fixture SMS code or a dev tool is in the bundle (CI and the driver image do)                                                    |
 | `check:dist`        | fails if `dist/` holds the dev enrolment screen or the dev offer tool (run after `build`; CI does)                                                                                       |
 | `preview <port>`    | serves `dist/` on that port, for example `pnpm --filter @fastgo/driver preview 3110`                                                                                                     |
 | `lint`              | ESLint, shared React base of `@fastgo/config` (logical CSS only, no hex colors, hooks and a11y rules)                                                                                    |
@@ -196,7 +196,7 @@ device as known for the fake driver Sami, with no SMS code. It exists only in `v
 
 - The PIN count and the lock must live on the server. The client lock (`pinState` in localStorage) is display only: clearing it lifts the
   mock lock, and a real client could do the same.
-- The fixtures (Sami, Amine and their PINs) must not be in the production bundle: **done in A2**: `vite.config.ts` defines `__FG_MOCK_AUTH__` (false when `VITE_FG_API_DOMAINS` lists `auth`), `data/index.ts` picks the mock auth behind it so the mock and `fixtures/drivers.ts` fold away, the mock missions import ids only (`fixtures/driver-ids.ts`), and `pnpm --filter @fastgo/driver check:dist:api` builds with `auth,missions` and fails if a fixture PIN is in the bundle. A build with `VITE_FG_DEV=1` keeps the PINs (dev screen).
+- The fixtures (Sami, Amine and their PINs) must not be in the production bundle: **done in A2**: `vite.config.ts` defines `__FG_MOCK_AUTH__` (false when `VITE_FG_API_DOMAINS` lists `auth`), `data/index.ts` picks the mock auth behind it so the mock and `fixtures/drivers.ts` fold away, the mock missions import ids only (`fixtures/driver-ids.ts`), and `pnpm --filter @fastgo/driver check:dist:api` builds with `auth,missions,cash` and fails if a fixture PIN is in the bundle. A build with `VITE_FG_DEV=1` keeps the PINs (dev screen).
 - The dev-only enrolment screen is kept out of production bundles by the inline flag condition in `app.tsx`; `pnpm --filter @fastgo/driver check:dist` fails a
   bundle that holds it (CI runs it after the build). The e2e build goes to `dist-e2e/`, never to `dist/` (the Capacitor `webDir`).
 

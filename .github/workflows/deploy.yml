@@ -1,8 +1,8 @@
 # Staging deploy (#14 PR 4). Runs only after CI succeeded on a push to main (or by hand on main).
 # Never on pull_request, never for a fork: the workflow_run guard below checks the event and the repository.
 # Build once, tag = full commit SHA, then ask the staging host to deploy that SHA over SSH. The host runs one
-# forced command (infra/servers/deploy.sh) that accepts only `deploy <sha> <api digest> <web digest> <caddy digest>` and
-# `rollback`, and pulls and runs the images by DIGEST: what this job pushed is exactly what runs.
+# forced command (infra/servers/deploy.sh) that accepts only `deploy <sha> <api digest> <web digest> <caddy digest>
+# <backoffice digest> <driver digest>` and `rollback`, and pulls and runs the images by DIGEST: what this job pushed is exactly what runs.
 # Runs finish in any order; deploy.sh refuses a commit older than the one running (a red run, on purpose).
 # No host, address, key or token is written here: they are environment secrets of `staging`.
 # Actions are pinned by commit SHA; the tag is in the comment. Plain docker and ssh otherwise.
@@ -39,6 +39,8 @@ jobs:
       api_digest: ${{ steps.push.outputs.api_digest }}
       web_digest: ${{ steps.push.outputs.web_digest }}
       caddy_digest: ${{ steps.push.outputs.caddy_digest }}
+      backoffice_digest: ${{ steps.push.outputs.backoffice_digest }}
+      driver_digest: ${{ steps.push.outputs.driver_digest }}
     steps:
       - name: Commit to deploy
         id: sha
@@ -74,7 +76,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
-      - name: Build and push api, web and caddy
+      - name: Build and push api, web, caddy, backoffice and driver
         id: push
         env:
           SHA: ${{ steps.sha.outputs.sha }}
@@ -90,6 +92,8 @@ jobs:
           api="ghcr.io/$owner/gofast-api:$SHA"
           web="ghcr.io/$owner/gofast-web:$SHA"
           caddy="ghcr.io/$owner/gofast-caddy:$SHA"
+          backoffice="ghcr.io/$owner/gofast-backoffice:$SHA"
+          driver="ghcr.io/$owner/gofast-driver:$SHA"
           # BuildKit in its own container sends the images itself. Never `docker push` here (nor the default "docker" builder, which uses it):
           # after each layer GHCR has accepted (201), `docker push` asks "do you have it?" at once, and GHCR often answers no (404). That is
           # the "unknown blob" failure of Dec 2026. BuildKit does not ask; `push` below reads the whole image back instead. Pinned: v0.35.2.
@@ -113,18 +117,37 @@ jobs:
           )
           # deploy.sh refuses a website image without this label.
           if [ "$FIT" = true ]; then web_args+=(--label "tn.gofast.site-url=$SITE_URL"); fi
-          # Build all three before anything is sent: a broken build pushes nothing.
-          build "$api" infra/docker/api.Dockerfile . --output type=cacheonly
-          build "$web" infra/docker/web.Dockerfile . "${web_args[@]}" --output type=cacheonly
+          # Build all five before anything is sent: a broken build pushes nothing. They run at the same time, each into its own log,
+          # printed once it has ended. Every build is waited for by its own process id, so no exit code is lost.
+          names=(); pids=()
+          try_build() { # name, then the arguments of build
+            local name="$1"
+            shift
+            build "$@" --output type=cacheonly > "$RUNNER_TEMP/$name.log" 2>&1 &
+            names+=("$name"); pids+=("$!")
+          }
+          try_build gofast-api "$api" infra/docker/api.Dockerfile .
+          try_build gofast-web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
           # Caddy with the Coraza WAF: its build context is infra/docker (the Dockerfile copies the entrypoint from there).
-          build "$caddy" infra/docker/caddy.Dockerfile infra/docker --output type=cacheonly
+          try_build gofast-caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
+          try_build gofast-backoffice "$backoffice" infra/docker/backoffice.Dockerfile .
+          try_build gofast-driver "$driver" infra/docker/driver.Dockerfile .
+          broken=0
+          for i in "${!pids[@]}"; do
+            status=0; wait "${pids[$i]}" || status=$?
+            echo "::group::build of ${names[$i]}"
+            cat "$RUNNER_TEMP/${names[$i]}.log"
+            echo "::endgroup::"
+            if [ "$status" != 0 ]; then echo "::error::the build of ${names[$i]} failed (exit $status)"; broken=1; fi
+          done
+          [ "$broken" = 0 ] || exit 1
           # The digest of each image as pushed. The deploy asks for these, never for a tag.
           digest() { # image name -> sha256:<64 hex>
             local d; d=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$1.json")
             [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no valid digest for $1" >&2; exit 1; }
             printf '%s' "$d"
           }
-          # Pull the pushed image by digest, as the host will do, then drop the copy: docker skips the layers it holds, and api and web
+          # Pull the pushed image by digest, as the host will do, then drop the copy: docker skips the layers it holds, and the Node images
           # share some. A late answer from GHCR is given 35 s; after that a layer counts as lost.
           pull_back() { # name
             local wait image
@@ -157,13 +180,20 @@ jobs:
           push gofast-api "$api" infra/docker/api.Dockerfile .
           push gofast-web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
           push gofast-caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
+          push gofast-backoffice "$backoffice" infra/docker/backoffice.Dockerfile .
+          push gofast-driver "$driver" infra/docker/driver.Dockerfile .
           api_digest=$(digest gofast-api)
           web_digest=$(digest gofast-web)
           caddy_digest=$(digest gofast-caddy)
-          { echo "api_digest=$api_digest"; echo "web_digest=$web_digest"; echo "caddy_digest=$caddy_digest"; } >> "$GITHUB_OUTPUT"
+          backoffice_digest=$(digest gofast-backoffice)
+          driver_digest=$(digest gofast-driver)
+          {
+            echo "api_digest=$api_digest"; echo "web_digest=$web_digest"; echo "caddy_digest=$caddy_digest"
+            echo "backoffice_digest=$backoffice_digest"; echo "driver_digest=$driver_digest"
+          } >> "$GITHUB_OUTPUT"
           {
             echo "### Images pushed"
-            echo "- \`gofast-api\` \`${api_digest:0:19}…\`, \`gofast-web\` \`${web_digest:0:19}…\` and \`gofast-caddy\` \`${caddy_digest:0:19}…\` for commit \`${SHA:0:12}\`"
+            echo "- \`gofast-api\` \`${api_digest:0:19}…\`, \`gofast-web\` \`${web_digest:0:19}…\`, \`gofast-caddy\` \`${caddy_digest:0:19}…\`, \`gofast-backoffice\` \`${backoffice_digest:0:19}…\` and \`gofast-driver\` \`${driver_digest:0:19}…\` for commit \`${SHA:0:12}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -216,6 +246,8 @@ jobs:
           API_DIGEST: ${{ needs.build.outputs.api_digest }}
           WEB_DIGEST: ${{ needs.build.outputs.web_digest }}
           CADDY_DIGEST: ${{ needs.build.outputs.caddy_digest }}
+          BACKOFFICE_DIGEST: ${{ needs.build.outputs.backoffice_digest }}
+          DRIVER_DIGEST: ${{ needs.build.outputs.driver_digest }}
         run: |
           set -euo pipefail
           umask 077
@@ -223,6 +255,8 @@ jobs:
           [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "api digest missing or malformed"; exit 1; }
           [[ "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "web digest missing or malformed"; exit 1; }
           [[ "$CADDY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "caddy digest missing or malformed"; exit 1; }
+          [[ "$BACKOFFICE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "backoffice digest missing or malformed"; exit 1; }
+          [[ "$DRIVER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "driver digest missing or malformed"; exit 1; }
           [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || { echo "STAGING_HOST is not a plain host name or address"; exit 1; }
           dir="$(mktemp -d "$RUNNER_TEMP/ssh.XXXXXX")"
           trap 'rm -rf "$dir"' EXIT
@@ -231,5 +265,5 @@ jobs:
           # The host key is pinned: an unknown or changed key fails, nothing is trusted on first use.
           ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 \
-            "deploy@$HOST" "deploy $SHA $API_DIGEST $WEB_DIGEST $CADDY_DIGEST"
-          echo "### Deployed to staging: \`${SHA:0:12}\` (api \`${API_DIGEST:0:19}…\`, web \`${WEB_DIGEST:0:19}…\`, caddy \`${CADDY_DIGEST:0:19}…\`)" >> "$GITHUB_STEP_SUMMARY"
+            "deploy@$HOST" "deploy $SHA $API_DIGEST $WEB_DIGEST $CADDY_DIGEST $BACKOFFICE_DIGEST $DRIVER_DIGEST"
+          echo "### Deployed to staging: \`${SHA:0:12}\` (api \`${API_DIGEST:0:19}…\`, web \`${WEB_DIGEST:0:19}…\`, caddy \`${CADDY_DIGEST:0:19}…\`, backoffice \`${BACKOFFICE_DIGEST:0:19}…\`, driver \`${DRIVER_DIGEST:0:19}…\`)" >> "$GITHUB_STEP_SUMMARY"
