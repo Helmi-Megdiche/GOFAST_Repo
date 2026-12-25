@@ -26,65 +26,79 @@ const signed: BankColumns = {
 const HEADER = "Date;Libellé;Référence;Montant";
 
 const PARTS = 50;
-/** A plain walk over the text that cuts it at ";" and at line ends: the measure of this machine's speed. */
-function walk(text: string): number {
-  const cells: string[] = [];
-  let cell = "";
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (c === ";" || c === "\n") {
-      cells.push(cell);
-      cell = "";
-    } else cell += c;
+/** Characters read for each character of the text, at most. Exact counts, 25 Dec 2026: 5.4 to cut a text, 10 to read its lines. */
+const CUT = 7;
+const READ = 12;
+const CELL_METHODS = [
+  "normalize",
+  "replace",
+  "replaceAll",
+  "slice",
+  "toUpperCase",
+  "trim",
+] as const;
+
+/**
+ * The work a reader does on a text, counted and not timed, so that a busy machine changes nothing: the characters it reads from the
+ * text one by one or by `slice`, and the characters it gives to the string methods for the cells it cut. It stops the reader above
+ * `budget`. A reader that begins to use another method of the text must be given a cost here first.
+ */
+function workOf(text: string, read: (text: string) => unknown, budget: number): number {
+  let work = 0;
+  const count = (characters: number) => {
+    work += characters;
+    if (work > budget) throw new Error(`more than ${budget} characters read of ${text.length}`);
+  };
+  const counted = new Proxy(Object(text) as object, {
+    get(_, key) {
+      if (key === "length") return text.length;
+      if (typeof key === "string" && /^\d+$/.test(key)) {
+        count(1);
+        return text[Number(key)];
+      }
+      if (key === "charCodeAt") {
+        count(1);
+        return (index: number) => text.charCodeAt(index);
+      }
+      // The method itself counts what it copies.
+      if (key === "slice") return (from: number, to: number) => text.slice(from, to);
+      throw new Error(`no cost is known for ${String(key)} of a text`);
+    },
+  }) as unknown as string;
+  const methods = String.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const native = CELL_METHODS.map((name) => [name, methods[name]!] as const);
+  for (const [name, method] of native)
+    methods[name] = function (this: string, ...args) {
+      const result = method.apply(this, args);
+      count(name === "slice" ? (result as string).length : this.length);
+      return result;
+    };
+  try {
+    read(counted);
+  } finally {
+    for (const [name, method] of native) methods[name] = method;
   }
-  return cells.push(cell);
+  return work;
 }
 /**
- * The most plain walks a reader may take, about four times what it takes (measured 25 Dec 2026: 3 at most to cut a text, 7 to read its
- * lines). Not a time: a slow machine slows both. Says little of `detectDelimiter`, which reads only the start, and of a text in one cell.
- */
-const WALKS = { cut: 12, read: 25 };
-/**
- * One long text must take about as long as the same amount in fifty short ones, whatever the machine; a reader that goes back over
- * the text takes up to fifty times as long. Both sides last about as long and run in turns, so a busy machine slows both; the best
- * of a few turns is kept. Against the plain walk, it also finds a reader that became many times slower at every size.
+ * The longest text takes the same work for each character as a text fifty times shorter, and never more than `most`. A reader that goes
+ * back over the text fails both, one that became several times slower at every size fails the second.
  */
 function expectLinear(
   text: (characters: number) => string,
   read: (text: string) => unknown,
-  walks = WALKS.read,
+  most: number,
 ) {
   const long = text(BANK_LIMITS.characters);
   const short = text(BANK_LIMITS.characters / PARTS);
-  const time = (work: () => void) => {
-    const start = performance.now();
-    work();
-    return performance.now() - start;
-  };
-  let whole = Infinity;
-  let parts = Infinity;
-  let walked = Infinity;
-  for (let turn = 0; turn < 5; turn++) {
-    parts = Math.min(
-      parts,
-      time(() => {
-        for (let part = 0; part < PARTS; part++) read(short);
-      }),
-    );
-    whole = Math.min(
-      whole,
-      time(() => read(long)),
-    );
-    walked = Math.min(
-      walked,
-      time(() => walk(long)),
-    );
-  }
-  // Under a millisecond the clock says little.
-  expect(whole / Math.max(parts, 1)).toBeLessThan(8);
-  expect(whole / Math.max(walked, 1)).toBeLessThan(walks);
+  const whole = workOf(long, read, 10 * most * long.length) / long.length;
+  const part = workOf(short, read, 10 * most * short.length) / short.length;
+  expect(whole).toBeLessThan(most);
+  expect(whole).toBeLessThan(part * 1.1);
 }
-const SLOW_MACHINE_MS = 60_000;
+
+/** Never a measure: vitest's own limit of 5 s, about seven times what the longest of these tests takes, could stop one on a busy machine. */
+const HANG_MS = 60_000;
 
 describe("FIN-11 detectDelimiter", () => {
   it.each([";", ",", "\t", "|"] as const)("finds %j", (d) => {
@@ -171,10 +185,10 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => shape.repeat(Math.floor(n / shape.length)),
         (text) => parseDelimited(text, ";"),
-        WALKS.cut,
+        CUT,
       );
     },
-    SLOW_MACHINE_MS,
+    HANG_MS,
   );
   it(
     "stays linear on one quote never closed before 700 000 characters",
@@ -182,10 +196,10 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => `"${"a;".repeat(n / 2)}`,
         (text) => parseDelimited(text, ";"),
-        WALKS.cut,
+        CUT,
       );
     },
-    SLOW_MACHINE_MS,
+    HANG_MS,
   );
 });
 
@@ -399,12 +413,12 @@ describe("FIN-11 readBankLines", () => {
       const row = '01/12/2026;"VIR ""TEST""; CLIENT";REF00001;1 200,500\n';
       const rows = (n: number) => `${HEADER}\n${row.repeat(Math.floor((n - 40) / row.length))}`;
       const read = (text: string) => readBankLines(text, signed, TODAY);
+      expectLinear(rows, read, READ);
       expect(read(rows(BANK_LIMITS.characters)).lines.length).toBeGreaterThan(10_000);
-      expectLinear(rows, read);
-      expectLinear(rows, detectDelimiter);
-      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read);
+      expectLinear(rows, detectDelimiter, READ);
+      expectLinear((n) => `${HEADER}\n"${"a".repeat(n)}`, read, READ);
     },
-    SLOW_MACHINE_MS,
+    HANG_MS,
   );
 });
 
