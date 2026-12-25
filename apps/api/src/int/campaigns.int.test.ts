@@ -754,6 +754,7 @@ describe("BO-18: an SMS provider that is down", () => {
       };
       const f = fakes();
       await pass({ ...f, deps: { ...f.deps, sms } }, at);
+      if (at === passes[1]) expect(left).toHaveLength(5);
     }
     expect(new Set(left).size).toBe(5);
     expect(left).toHaveLength(5);
