@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { millimesInputText } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
@@ -52,7 +52,11 @@ export function RefundsCard({
   // The dialog and its step live here, not in the row: after a cut answer the refund may be saved and the row gone, while the dialog stays
   // open and its retry has to send the same key (R202).
   const step = useStepWith<Refund, Refusal>((refusal) =>
-    refusal === "futureDate" ? t("futureDate") : errors(refusal),
+    refusal === "futureDate"
+      ? t("futureDate")
+      : refusal === "unavailable"
+        ? t("unsure")
+        : errors(refusal),
   );
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<Refundable | null>(null);
@@ -62,14 +66,20 @@ export function RefundsCard({
   const [reference, setReference] = useState("");
   const [problem, setProblem] = useState<Problem | null>(null);
   const [saved, setSaved] = useState(false);
+  // The answer never came: the refund may be saved, and it cannot be canceled. The values are locked, so a retry replays the same refund and a
+  // changed one can only start from the list read again.
+  const [unsure, setUnsure] = useState(false);
+  const notice = useRef<HTMLDivElement>(null);
+  // The button that opened the dialog may be gone with its row: the focus goes to the notice.
+  useEffect(() => {
+    if (saved) notice.current?.focus();
+  }, [saved]);
 
   const data = answer?.status === "ok" ? answer.item : null;
   const available = data?.refundable.filter((n) => n.refundable_millimes > 0) ?? [];
-  // The hint follows the latest read; a note that has nothing left keeps the figure it was opened with.
-  const most =
-    available.find((n) => n.credit_note_id === target?.credit_note_id)?.refundable_millimes ??
-    target?.refundable_millimes ??
-    0;
+  // The hint follows the latest read. While unsure, that read may already count this refund: the figure the dialog was opened with stays.
+  const latest = data?.refundable.find((n) => n.credit_note_id === target?.credit_note_id);
+  const most = ((unsure ? null : latest) ?? target)?.refundable_millimes ?? 0;
 
   function start(note: Refundable) {
     setTarget(note);
@@ -79,8 +89,15 @@ export function RefundsCard({
     setReference("");
     setProblem(null);
     setSaved(false);
+    setUnsure(false);
     step.setError(null);
     setOpen(true);
+  }
+
+  function close() {
+    setOpen(false);
+    // Not the quiet read: if it fails too, the card says so instead of offering the same refund again.
+    if (unsure) reload();
   }
 
   async function confirm() {
@@ -93,6 +110,7 @@ export function RefundsCard({
     setProblem(null);
     // No check against what is refundable here: after a cut answer that figure may already count the saved refund, and a refusal on this side
     // would block the retry that replays it (R202). The API decides (`exceedsRefundable`).
+    const end: { refusal: Refusal | null } = { refusal: null };
     const done = await step.run(
       `${target.credit_note_id}\n${parsed.millimes}\n${method}\n${ref}\n${date}`,
       (client, key) =>
@@ -107,9 +125,16 @@ export function RefundsCard({
           },
           key,
         ),
+      (why) => {
+        end.refusal = why;
+      },
     );
-    // A failed save may still have been saved: read again, quietly.
-    if (!done) return refresh();
+    if (!done) {
+      // `busy` says nothing about an earlier try with this key.
+      if (end.refusal !== "busy") setUnsure(end.refusal === null);
+      return refresh();
+    }
+    setUnsure(false);
     setOpen(false);
     setSaved(true);
     reload();
@@ -125,7 +150,11 @@ export function RefundsCard({
       {shown ? (
         <Card className="flex flex-col gap-3" data-refunds>
           <h2 className="text-h4">{t("title")}</h2>
-          {saved ? <Alert tone="success">{t("done")}</Alert> : null}
+          {saved ? (
+            <div ref={notice} tabIndex={-1}>
+              <Alert tone="success">{t("done")}</Alert>
+            </div>
+          ) : null}
           {answer === null ? (
             <Loading>{t("loading")}</Loading>
           ) : failed ? (
@@ -174,7 +203,7 @@ export function RefundsCard({
       ) : null}
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         locked={step.busy}
         title={t("dialogTitle")}
         actions={
@@ -206,12 +235,17 @@ export function RefundsCard({
                 inputMode="decimal"
                 autoComplete="off"
                 value={amount}
+                disabled={unsure}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={form("mode")} required>
-                <Select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                <Select
+                  disabled={unsure}
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {methods(m)}
@@ -229,6 +263,7 @@ export function RefundsCard({
                   dir="ltr"
                   max={todayTunis()}
                   value={date}
+                  disabled={unsure}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </Field>
@@ -244,6 +279,7 @@ export function RefundsCard({
                 autoComplete="off"
                 maxLength={64}
                 value={reference}
+                disabled={unsure}
                 onChange={(e) => setReference(e.target.value)}
               />
             </Field>

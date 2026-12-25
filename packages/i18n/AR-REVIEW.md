@@ -3714,6 +3714,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.refunds.most` | بحد أقصى <amount></amount> | Au plus <amount></amount> | [ ] |
 | `backoffice.invoices.refunds.nothingLeft` | لا يوجد ما يمكن استرجاعه. | Il n'y a rien à rembourser. | [ ] |
 | `backoffice.invoices.refunds.title` | المبالغ المسترجعة | Remboursements | [ ] |
+| `backoffice.invoices.refunds.unsure` | لم يصل الرد: قد يكون استرجاع المبلغ مسجَّلًا. سجّل مرة أخرى لإعادة إرسال الطلب نفسه، ولن يُحتسب إلا مرة واحدة. لتغيير أي قيمة، أغلق النافذة وتحقق من القائمة أولًا. | La réponse n'est pas arrivée : le remboursement est peut-être enregistré. Enregistrez encore pour renvoyer la même demande, elle ne comptera qu'une fois. Pour changer une valeur, fermez et vérifiez d'abord la liste. | [ ] |
 | `backoffice.invoices.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.invoices.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.invoices.search` | بحث | Chercher | [ ] |

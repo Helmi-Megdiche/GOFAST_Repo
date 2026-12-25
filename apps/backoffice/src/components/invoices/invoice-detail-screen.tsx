@@ -69,7 +69,7 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
   const { state } = useSession();
   const me = state.phase === "ready" ? state.me : null;
   const role = me && isBackofficeRole(me.role) ? me.role : null;
-  // `refresh` after a credit note or a refund: the due amount and the status move, and the cards keep their notices.
+  // `refresh` after a credit note is issued (it moves the due amount and the status) or a refund: the cards keep their notices.
   const { answer, reload, refresh } = useRead((client) => fetchInvoice(client, id), id);
   // A credit note issued makes money refundable: the refunds are read again.
   const [issued, setIssued] = useState(0);

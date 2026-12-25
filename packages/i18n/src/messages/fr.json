@@ -1085,7 +1085,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis ?",
+      "title": "D'où part le colis\u00a0?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1118,7 +1118,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous ?",
+      "title": "Que livrons-nous\u00a0?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -4198,6 +4198,7 @@
         "action": "Rembourser",
         "actionOf": "Rembourser l'avoir {number}",
         "empty": "Aucun remboursement.",
+        "unsure": "La réponse n'est pas arrivée : le remboursement est peut-être enregistré. Enregistrez encore pour renvoyer la même demande, elle ne comptera qu'une fois. Pour changer une valeur, fermez et vérifiez d'abord la liste.",
         "nothingLeft": "Il n'y a rien à rembourser.",
         "creditNote": "Avoir <number></number>",
         "dialogTitle": "Enregistrer un remboursement",

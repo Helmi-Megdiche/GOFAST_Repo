@@ -1456,21 +1456,71 @@ test("R606 R202 A20: the answer of a saved refund is lost, the dialog stays and 
   const dialog = refundDialog(page);
   await dialog.getByLabel("Référence").fill("VIR-700");
   await saveRefund(page);
-  await expect(dialog.getByRole("alert")).toContainText("Le service ne répond pas");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "le remboursement est peut-être enregistré",
+  );
   // Read again behind the dialog: the refund shows and its row is gone, the dialog keeps its values.
   await expect(refundsCard(page).locator("[data-refund]")).toHaveCount(1);
   await expect(page.locator("[data-refundable]")).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Montant (TND)")).toHaveValue("3,000");
   await expect(dialog.getByLabel("Référence")).toHaveValue("VIR-700");
+  // A refund cannot be canceled: nothing can be changed into a second one, and the figure is still the one of the opening.
+  for (const label of ["Montant (TND)", "Mode", "Date du remboursement", "Référence"])
+    await expect(dialog.getByLabel(label)).toBeDisabled();
+  await expect(dialog).toContainText(/Au plus 3,000\sTND/);
   await saveRefund(page);
   await expect(dialog).toBeHidden();
+  await expect(refundsCard(page).getByText("Le remboursement est enregistré.")).toBeVisible();
+  await expect(refundsCard(page).locator(":focus")).toContainText(
+    "Le remboursement est enregistré.",
+  );
   await expect(refundsCard(page).locator("[data-refund]")).toHaveCount(1);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
   expect(api.state.refunds).toHaveLength(1);
   // Only the retry reached the recorded fake: the first one was answered here.
   expect(refundPosts(fake)).toHaveLength(1);
+});
+
+test("R606 R202 A20: after a cut answer, closing reads the refunds again, and a failed read offers no refund", async ({
+  page,
+}) => {
+  await signIn(page, refundApi(), "accountant");
+  await page.goto(PAID_URL);
+  await openRefund(page);
+  let down = true;
+  await page.route(/\/refunds$/, (route) => (down ? route.abort() : route.fallback()));
+  const dialog = refundDialog(page);
+  await dialog.getByLabel("Référence").fill("VIR-702");
+  await saveRefund(page);
+  await expect(dialog.getByRole("alert")).toContainText("peut-être enregistré");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(refundsCard(page)).toContainText("Les remboursements n'ont pas pu être chargés.");
+  await expect(page.locator("[data-refundable]")).toHaveCount(0);
+  down = false;
+  await refundsCard(page).getByRole("button", { name: "Réessayer" }).click();
+  await openRefund(page);
+  await expect(dialog.getByLabel("Référence")).toBeEnabled();
+  await expect(dialog.getByLabel("Référence")).toHaveValue("");
+});
+
+test("R606 A20: a colleague refunds first, the refusal comes with what is left now", async ({
+  page,
+}) => {
+  const api = refundApi();
+  await signIn(page, api, "accountant");
+  await page.goto(PAID_URL);
+  await openRefund(page);
+  const dialog = refundDialog(page);
+  api.state.refunds.push(...partlyRefunded("VIR-COLL").state.refunds);
+  await dialog.getByLabel("Référence").fill("VIR-703");
+  await saveRefund(page);
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Le montant dépasse ce qui peut être remboursé.",
+  );
+  await expect(dialog).toContainText(/Au plus 2,000\sTND/);
+  await expect(dialog.getByLabel("Montant (TND)")).toBeEnabled();
 });
 
 test("R606 R608 A20: an empty reference, a future date and a zero amount stay in the dialog; exceedsRefundable is translated", async ({

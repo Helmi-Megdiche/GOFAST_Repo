@@ -4198,6 +4198,7 @@
         "action": "Refund",
         "actionOf": "Refund credit note {number}",
         "empty": "No refund yet.",
+        "unsure": "No answer came back: the refund may be saved. Save again to resend the same request, it will count only once. To change a value, close and check the list first.",
         "nothingLeft": "There is nothing to refund.",
         "creditNote": "Credit note <number></number>",
         "dialogTitle": "Record a refund",
