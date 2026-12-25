@@ -1288,6 +1288,13 @@
    "prs": [586]
   },
   {
+   "id": "QA4",
+   "group": "borest",
+   "title": "Logistics edits or cancels an order only once it is confirmed",
+   "state": "done",
+   "prs": [592]
+  },
+  {
    "id": "XB3",
    "group": "borest",
    "title": "Reports on drivers and on delays, each with its CSV",

@@ -311,7 +311,8 @@ OrderCancelOption:
   x-cahier: addition
   description: >-
     What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same
-    option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is
+    option: its owner, and the staff roles that read orders (they see `withFee` too). It follows the
+    state of the order, not the rights of the reader (DR06, `cancelOrder`). The amount before a cancel is
     the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as
     `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152).
   required: [option, fee_millimes]

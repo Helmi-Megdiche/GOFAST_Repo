@@ -67,7 +67,8 @@ import {
 // against the real API, PostgreSQL behind PgBouncer, and Redis. The letters are the cahier's, not the contract's: a role the cahier allows
 // gets the success code, any other signed-in role 403 ACCESS_DENIED with nothing written, no session 401. A write call gets a fresh fixture;
 // the reads share theirs. The EX rows add the owner rule: another owner's resource is a 404 identical to an unknown id.
-// "A" (acts in their own work) is tested as the role only; the scope rule is the route's own PR (supervisor answer 2).
+// "A" (acts in their own work) is tested as the role only; the scope rule is the route's own PR (supervisor answer 2). DR06 has its scope here
+// too: "DR06 T29: logistics and an order that waits for an agent".
 
 /** Today, `YYYY-MM-DD`, Africa/Tunis, by `clock`: the driver routes read it, and it is on the next day from 23:00. */
 const tunisDay = () =>
@@ -4227,9 +4228,9 @@ describe("DR06 T29: logistics and an order that waits for an agent", () => {
     expect(
       (await call("POST", `/v1/orders/${id}/confirm`, { cookie: actors.agent!.cookie })).statusCode,
     ).toBe(200);
-  const cancel = (role: string, id: string) =>
+  const cancel = (role: string, id: string, fee = "none") =>
     call("POST", `/v1/orders/${id}/cancel`, {
-      body: { accepted_fee: "none" },
+      body: { accepted_fee: fee },
       cookie: actors[role]!.cookie,
     });
   const edit = (role: string, id: string, total: number | null) =>
@@ -4247,6 +4248,8 @@ describe("DR06 T29: logistics and an order that waits for an agent", () => {
     const { id } = await waiting();
     const before = await written(id);
     refused(await cancel("logistics", id));
+    // The right comes before the fee: a fee the order does not have is not a 422 here (the API's own check, not the database's).
+    refused(await cancel("logistics", id, "backOfficeDecides"));
     expect(await written(id), "nothing was written").toBe(before);
     await confirm(id);
     expect((await cancel("logistics", id)).statusCode).toBe(200);

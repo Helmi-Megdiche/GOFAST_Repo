@@ -8669,7 +8669,7 @@ export interface components {
         };
         /** @description An order as the list, the create and the confirm return it. */
         Order: components["schemas"]["OrderFields"];
-        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
+        /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). It follows the state of the order, not the rights of the reader (DR06, `cancelOrder`). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
         OrderCancelOption: {
             /** @description The fee of a `withFee` cancel. Null for every other option. */
             fee_millimes: components["schemas"]["Money"] | null;
