@@ -701,6 +701,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.accountingMonthClosed` | إقفال شهر محاسبي | Mois comptable clôturé | [ ] |
 | `backoffice.audit.actions.accountingMonthReopened` | إعادة فتح شهر محاسبي | Mois comptable rouvert | [ ] |
 | `backoffice.audit.actions.autoDispatchOffered` | مهمة معروضة آليًا | Mission proposée automatiquement | [ ] |
+| `backoffice.audit.actions.bankLineMatched` | مطابقة سطر بنكي | Rapprochement d'une ligne bancaire | [ ] |
+| `backoffice.audit.actions.bankLineReopened` | إعادة فتح سطر بنكي | Réouverture d'une ligne bancaire | [ ] |
+| `backoffice.audit.actions.bankLineSetAside` | وضع سطر بنكي جانبًا | Ligne bancaire mise de côté | [ ] |
+| `backoffice.audit.actions.bankStatementImported` | استيراد كشف حساب بنكي | Import d'un relevé bancaire | [ ] |
+| `backoffice.audit.actions.bankStatementRemoved` | حذف كشف حساب بنكي | Retrait d'un relevé bancaire | [ ] |
 | `backoffice.audit.actions.campaignApproved` | تمت المصادقة على حملة | Campagne validée | [ ] |
 | `backoffice.audit.actions.campaignPrepared` | تم إعداد حملة | Campagne préparée | [ ] |
 | `backoffice.audit.actions.campaignStopped` | تم إيقاف حملة | Campagne arrêtée | [ ] |
@@ -847,6 +852,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
 | `backoffice.audit.entities.api_key` | مفتاح API | Clé API | [ ] |
+| `backoffice.audit.entities.bankLine` | سطر بنكي | Ligne bancaire | [ ] |
+| `backoffice.audit.entities.bankStatement` | كشف حساب بنكي | Relevé bancaire | [ ] |
 | `backoffice.audit.entities.campaign` | حملة | Campagne | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
