@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { LOCALES, apiError, checkPage, fakeApi, me } from "./helpers";
-import { ITEMS, LAST_ITEM } from "./orders-fixtures";
+import { ITEMS, LAST_ITEM, ZONE_LAC } from "./orders-fixtures";
 
 // BO-03: the CSV export of A02 (every page of the current filters), against a faked /v1/orders of two pages.
 
@@ -63,4 +63,23 @@ test("BO-03 a failed page gives the error and no file", async ({ page }) => {
   await page.locator("main").getByRole("button", { name: /CSV/ }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("Impossible d'exporter");
   expect(downloaded).toBe(false);
+});
+
+test("BO-03 the export follows the offer, zone and no-driver filters", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: twoPages });
+  await page.goto(`/fr/commandes?service=express&zone=${ZONE_LAC}&unassigned=1`);
+  await expect(page.getByText("FG-R9XT-4MLA").first()).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.locator("main").getByRole("button", { name: /CSV/ }).click();
+  await download;
+  const exports = api.calls.filter((c) => c.search.includes("limit=100"));
+  expect(exports).toHaveLength(2);
+  for (const c of exports) {
+    const query = new URLSearchParams(c.search);
+    expect([query.get("service"), query.get("zone"), query.get("unassigned")]).toEqual([
+      "express",
+      ZONE_LAC,
+      "true",
+    ]);
+  }
 });

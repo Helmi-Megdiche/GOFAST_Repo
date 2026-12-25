@@ -2511,7 +2511,15 @@
             "codMillimes": "الدفع عند التسليم (مليم)",
             "cod": "الدفع عند التسليم (دينار)"
           }
-        }
+        },
+        "unassigned": "بلا سائق",
+        "offer": "العرض",
+        "offerAll": "كل العروض",
+        "zone": "المنطقة",
+        "zoneAll": "كل المناطق",
+        "zoneLoading": "جارٍ التحميل…",
+        "zoneUnlisted": "المنطقة المختارة غير موجودة في القائمة",
+        "zonesError": "تعذر تحميل المناطق."
       },
       "detail": {
         "back": "الطلبات",
@@ -2577,6 +2585,29 @@
           "pending": "السعر الجديد <amount></amount> في انتظار التاجر منذ <date></date>.",
           "refused": "رفض التاجر السعر الجديد <amount></amount> في <date></date>. التسليم معلّق.",
           "accepted": "وافق التاجر على السعر الجديد <amount></amount> في <date></date>."
+        },
+        "driverCard": {
+          "title": "السائق",
+          "none": "لا يوجد سائق حاليًا.",
+          "call": "اتصل بـ {name}، {phone}",
+          "mission": {
+            "pickup": {
+              "proposed": "الاستلام معروض ولم يُقبل بعد",
+              "accepted": "تم قبول الاستلام",
+              "arrived": "السائق في مكان الاستلام"
+            },
+            "delivery": {
+              "proposed": "التسليم معروض ولم يُقبل بعد",
+              "accepted": "تم قبول التسليم",
+              "arrived": "السائق في مكان التسليم"
+            }
+          }
+        },
+        "by": {
+          "system": "<date></date>، النظام",
+          "customer": "<date></date>، <name></name> (العميل)",
+          "staff": "<date></date>، <name></name> (الفريق)",
+          "driver": "<date></date>، <name></name> (السائق)"
         }
       },
       "actions": {

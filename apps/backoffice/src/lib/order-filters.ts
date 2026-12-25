@@ -1,8 +1,9 @@
 import type { components, paths } from "@fastgo/contract";
 import { FINAL_ORDER_STATES, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
+import { SERVICES, type ServiceCode } from "./dispatch-filters";
 
-// 26c-1 BO-03: the filters of A02 live in the address (status repeated, from, to, tracking, and the cursors of the pages already seen, in
-// order). This file is pure: it reads the address and writes it back, and builds the query of GET /v1/orders.
+// 26c-1 BO-03: the filters of A02 live in the address (status repeated, from, to, tracking, late, service, zone, unassigned, and the cursors
+// of the pages already seen, in order). This file is pure: it reads the address and writes it back, and builds the query of GET /v1/orders.
 
 export type OrderStatus = components["schemas"]["OrderStatus"];
 
@@ -33,6 +34,11 @@ export type OrderFilters = {
   trackingRaw: string | null;
   /** Only the open orders whose promised time (`eta_at`) is past (`late=1` in the address, `late=true` to the API; SUI-01 GH-272). */
   late: boolean;
+  service: ServiceCode | null;
+  /** A délégation id: the orders that leave from it or arrive in it. */
+  zone: string | null;
+  /** Only the confirmed orders with no active pickup mission ("Sans livreur"). */
+  unassigned: boolean;
   /** The cursors of the pages already walked; the last one is the page shown. Empty is the first page. */
   cursors: string[];
   errors: { tracking: boolean; range: boolean };
@@ -40,6 +46,7 @@ export type OrderFilters = {
 
 export type OrdersQuery = NonNullable<paths["/v1/orders"]["get"]["parameters"]["query"]>;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 function realDate(value: string | null): string | null {
   const m = value ? DATE.exec(value) : null;
@@ -59,6 +66,7 @@ export function parseOrderFilters(params: URLSearchParams): OrderFilters {
   const rawTracking = params.get("tracking");
   const trackingGiven = rawTracking !== null && rawTracking.trim() !== "";
   const trackingOk = trackingGiven && isValidTrackingCode(rawTracking);
+  const zone = params.get("zone");
   return {
     status,
     from,
@@ -66,6 +74,9 @@ export function parseOrderFilters(params: URLSearchParams): OrderFilters {
     tracking: trackingOk ? normalizeTrackingCode(rawTracking) : null,
     trackingRaw: trackingGiven && !trackingOk ? rawTracking : null,
     late: params.get("late") === "1",
+    service: SERVICES.find((code) => code === params.get("service")) ?? null,
+    zone: zone && UUID.test(zone) ? zone.toLowerCase() : null,
+    unassigned: params.get("unassigned") === "1",
     cursors: params.getAll("cursor").filter((c) => c !== ""),
     errors: {
       tracking: trackingGiven && !trackingOk,
@@ -84,6 +95,9 @@ export function filtersToApiQuery(f: OrderFilters): OrdersQuery {
   }
   if (f.tracking) query.tracking = f.tracking;
   if (f.late) query.late = true;
+  if (f.service) query.service = [f.service];
+  if (f.zone) query.zone = f.zone;
+  if (f.unassigned) query.unassigned = true;
   const cursor = f.cursors.at(-1);
   if (cursor) query.cursor = cursor;
   return query;
@@ -97,6 +111,9 @@ export function filtersToSearch(f: OrderFilters): string {
   if (f.to) params.set("to", f.to);
   if (f.tracking) params.set("tracking", f.tracking);
   if (f.late) params.set("late", "1");
+  if (f.service) params.set("service", f.service);
+  if (f.zone) params.set("zone", f.zone);
+  if (f.unassigned) params.set("unassigned", "1");
   for (const c of f.cursors) params.append("cursor", c);
   return params.toString();
 }
@@ -104,7 +121,12 @@ export function filtersToSearch(f: OrderFilters): string {
 /** A change of filter goes back to the first page. */
 export function withFilters(
   f: OrderFilters,
-  change: Partial<Pick<OrderFilters, "status" | "from" | "to" | "tracking" | "late">>,
+  change: Partial<
+    Pick<
+      OrderFilters,
+      "status" | "from" | "to" | "tracking" | "late" | "service" | "zone" | "unassigned"
+    >
+  >,
 ): OrderFilters {
   const next = { ...f, ...change, trackingRaw: null, cursors: [] };
   return {
@@ -124,6 +146,8 @@ export function toggleStatus(f: OrderFilters, status: OrderStatus): OrderFilters
 }
 
 export const toggleLate = (f: OrderFilters): OrderFilters => withFilters(f, { late: !f.late });
+export const toggleUnassigned = (f: OrderFilters): OrderFilters =>
+  withFilters(f, { unassigned: !f.unassigned });
 
 /**
  * SUI-01 GH-272: the minutes an open order is past its promised time at `now` (at least 1), or null when it is not late: no promise

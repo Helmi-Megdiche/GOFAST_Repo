@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import type { components } from "@fastgo/contract";
 import { axe } from "@fastgo/config/e2e/axe";
 
 export { axe };
@@ -37,6 +38,14 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+
+const NO_SERVICES: components["schemas"]["ServiceCatalog"] = {
+  offers: [],
+  parcel_types: [],
+  forbidden_objects: null,
+  extras: [],
+  zones: [],
+};
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
 export type Call = {
@@ -299,6 +308,9 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
     }
+    // A02: the zone list of the orders filter: empty unless a handler of the spec says otherwise.
+    if (request.method() === "GET" && path === "/v1/services")
+      return json({ status: 200, body: NO_SERVICES });
     // GES-10: A25 reads the quotes behind its "Devis" tab: none unless a handler of the spec says otherwise.
     if (request.method() === "GET" && path === "/v1/merchant-quotes")
       return json({ status: 200, body: { items: [], next_cursor: null } });

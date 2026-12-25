@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Badge,
   Button,
@@ -12,6 +12,7 @@ import {
   Input,
   Ltr,
   PageHeader,
+  Select,
   Table,
   TBody,
   Td,
@@ -30,12 +31,15 @@ import {
   parseOrderFilters,
   toggleLate,
   toggleStatus,
+  toggleUnassigned,
   withFilters,
   type OrderFilters,
 } from "@/lib/order-filters";
 import { splitMinutes } from "@/lib/dashboard";
 import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
-import { canCreateOrder } from "@/lib/phone-order";
+import { canCreateOrder, fetchCatalog, zoneOptions } from "@/lib/phone-order";
+import { SERVICES } from "@/lib/dispatch-filters";
+import type { Locale } from "@fastgo/i18n";
 import { DateTime, Money } from "../format";
 import { useRole } from "./order-actions";
 import { OrderStatusBadge } from "./order-status";
@@ -45,8 +49,9 @@ import { useRead } from "./use-read";
 import { useAddressFilters } from "../use-address-filters";
 
 /**
- * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status chips, the two dates, the exact
- * tracking number and the cursors of the pages already seen. What the API does not return (driver, zone filter, total count) is not drawn.
+ * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status, "Sans livreur" and "En retard"
+ * chips, the offer, the zone, the two dates, the exact tracking number and the cursors of the pages already seen. Not drawn: a driver
+ * column, because the list items carry no `staff` (the detail alone has it), and a total count, which the API does not return.
  * SUI-01 GH-272: the `late` chip (`late=1`) and the "En retard" marker of a row use `eta_at`.
  */
 export function OrdersScreen() {
@@ -59,6 +64,10 @@ export function OrdersScreen() {
     parseOrderFilters(new URLSearchParams(params.toString())),
     filtersToSearch,
   );
+  // The zones of the filter come from the public GET /v1/services: all five roles of DR03 open this list, while GET /v1/zones refuses
+  // Agent and Service client and GET /v1/dispatch/zones refuses Service client. It lists the active zones only. Its own read, so its
+  // failure is a hint under the field and never replaces the list.
+  const zones = useRead((client) => fetchCatalog(client), "order-filter-zones");
   // Not `filtersToSearch`: it drops a malformed tracking number, and the address holding one must still read as another list.
   const key = JSON.stringify(filters);
 
@@ -96,7 +105,19 @@ export function OrdersScreen() {
           </>
         }
       />
-      <FilterBar key={key} filters={filters} onChange={go} />
+      <FilterBar
+        // Keyed on what the text fields hold only: picking a chip or a list keeps the typed, unapplied dates and the focus.
+        key={JSON.stringify([
+          filters.from,
+          filters.to,
+          filters.tracking,
+          filters.trackingRaw,
+          filters.errors.tracking,
+        ])}
+        filters={filters}
+        catalog={zones.answer}
+        onChange={go}
+      />
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (
@@ -211,16 +232,33 @@ export function LateMarker({ order, now }: { order: Order; now: Date }) {
   );
 }
 
-/** The chips and the three fields. The form is keyed on the filters of the address, so it starts again from them after each change. */
+/**
+ * The chips, the two lists (applied at once) and the three fields (applied by the button). The caller keys it on what the fields hold, so
+ * they start again from the address when that changes.
+ */
 function FilterBar({
   filters,
+  catalog,
   onChange,
 }: {
   filters: OrderFilters;
+  /** GET /v1/services; null while it is read. */
+  catalog: Awaited<ReturnType<typeof fetchCatalog>> | null;
   onChange: (next: OrderFilters) => void;
 }) {
   const t = useTranslations("backoffice.orders.list");
   const status = useTranslations("orders.status");
+  const offers = useTranslations("offers");
+  const phoneOrder = useTranslations("backoffice.orders.phoneOrder");
+  const locale = useLocale() as Locale;
+  const zones =
+    catalog?.status === "ok"
+      ? zoneOptions(catalog.catalog.zones, locale, (name, governorate) =>
+          phoneOrder("zoneLabel", { name, governorate }),
+        )
+      : [];
+  // A zone of the address that the list does not hold still shows as chosen, so the list never looks unfiltered.
+  const unlisted = filters.zone !== null && !zones.some((z) => z.id === filters.zone);
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
   const [tracking, setTracking] = useState(filters.tracking ?? filters.trackingRaw ?? "");
@@ -239,10 +277,25 @@ function FilterBar({
     }
     onChange(withFilters(filters, { from: parsed.from, to: parsed.to, tracking: parsed.tracking }));
   };
-  const reset = () =>
+  const reset = () => {
+    // The form stays mounted when the address held none of them: what was typed and not applied is cleared here.
+    setFrom("");
+    setTo("");
+    setTracking("");
+    setTrackingError(false);
     onChange(
-      withFilters(filters, { status: [], from: null, to: null, tracking: null, late: false }),
+      withFilters(filters, {
+        status: [],
+        from: null,
+        to: null,
+        tracking: null,
+        late: false,
+        service: null,
+        zone: null,
+        unassigned: false,
+      }),
     );
+  };
   return (
     <Card as="section" aria-label={t("filtersLabel")} className="flex flex-col gap-4">
       <div role="group" aria-label={t("statusLabel")} className="flex flex-wrap gap-2">
@@ -255,20 +308,57 @@ function FilterBar({
             {status(s)}
           </Chip>
         ))}
+        <Chip aria-pressed={filters.unassigned} onClick={() => onChange(toggleUnassigned(filters))}>
+          {t("unassigned")}
+        </Chip>
         <Chip aria-pressed={filters.late} onClick={() => onChange(toggleLate(filters))}>
           {t("late")}
         </Chip>
       </div>
       <form
         onSubmit={submit}
-        className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]"
+        className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
         noValidate
       >
-        <Field label={t("from")} error={filters.errors.range ? t("rangeInvalid") : undefined}>
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Field label={t("offer")}>
+          <Select
+            value={filters.service ?? ""}
+            onChange={(e) =>
+              onChange(
+                withFilters(filters, {
+                  service: SERVICES.find((s) => s === e.target.value) ?? null,
+                }),
+              )
+            }
+          >
+            <option value="">{t("offerAll")}</option>
+            {SERVICES.map((s) => (
+              <option key={s} value={s}>
+                {offers(`${s}.name`)}
+              </option>
+            ))}
+          </Select>
         </Field>
-        <Field label={t("to")}>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <Field
+          label={t("zone")}
+          hint={catalog && catalog.status !== "ok" ? t("zonesError") : undefined}
+        >
+          <Select
+            value={filters.zone ?? ""}
+            onChange={(e) => onChange(withFilters(filters, { zone: e.target.value || null }))}
+          >
+            <option value="">{t("zoneAll")}</option>
+            {unlisted ? (
+              <option value={filters.zone!}>
+                {catalog === null ? t("zoneLoading") : t("zoneUnlisted")}
+              </option>
+            ) : null}
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.label}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label={t("tracking")} error={trackingError ? t("trackingInvalid") : undefined}>
           <Input
@@ -279,7 +369,13 @@ function FilterBar({
             onChange={(e) => setTracking(e.target.value)}
           />
         </Field>
-        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1 lg:self-end">
+        <Field label={t("from")} error={filters.errors.range ? t("rangeInvalid") : undefined}>
+          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label={t("to")}>
+          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+        <div className="flex items-end gap-2 self-end">
           <Button type="submit">{t("apply")}</Button>
           <Button type="button" variant="ghost" onClick={reset}>
             {t("reset")}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
+  Avatar,
   Badge,
   Button,
   Card,
@@ -24,6 +25,7 @@ import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { canEdit } from "@/lib/edit-order";
 import { sameId } from "@/lib/live";
+import { canOpen } from "@/lib/nav";
 import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
@@ -36,6 +38,8 @@ import { useRead } from "./use-read";
 
 type Parcel = OrderDetail["parcels"][number];
 type Party = OrderDetail["sender"];
+type Actor = OrderDetail["events"][number]["actor"];
+type Staff = NonNullable<OrderDetail["staff"]>;
 
 const PROOF_TEXT = {
   codeOrPhotoWithPosition: "codeOrPhotoPosition",
@@ -44,9 +48,10 @@ const PROOF_TEXT = {
 } as const satisfies Record<ProofLevel, string>;
 
 /**
- * A03 (BO-03, DR03): one order, read only. Both parties, the parcels with their states, the price lines and the history from `events`.
- * Not drawn, because the API does not return them: the driver and the cash, lateness, who made each step, the
- * internal note, and assign (26c-4). 26c-2 adds Confirm (DR05) and Cancel (DR06), each with a dialog and one request.
+ * A03 (BO-03, DR03): one order. Both parties, the parcels with their states, the price lines, the driver of the active mission
+ * (`staff`) and the history from `events`, with who made each step (`actor`). Not drawn, because the order does not carry them: the
+ * driver's vehicle and cash, and an internal note. Lateness and assign are not on this page either. 26c-2 adds Confirm (DR05) and
+ * Cancel (DR06), each with a dialog and one request.
  */
 export function OrderDetailScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.orders.detail");
@@ -112,6 +117,7 @@ function Found({
   const final = FINAL_ORDER_STATES.includes(order.status);
   const showEta = order.eta_at !== null && !final && order.status !== "pickup_failed";
   const history = [...order.events].reverse();
+  const staff = order.staff;
 
   return (
     <>
@@ -243,7 +249,7 @@ function Found({
                   <b className="font-semibold">{orders(`status.${event.status}`)}</b>
                   <br />
                   <span className="text-muted">
-                    <DateTime value={event.at} />
+                    <StepBy at={event.at} actor={event.actor} />
                   </span>
                 </TimelineItem>
               ))}
@@ -251,57 +257,115 @@ function Found({
           </Card>
         </div>
 
-        <Card as="aside" aria-labelledby="price-title" className="flex flex-col gap-3">
-          <h2 id="price-title" className="text-h4">
-            {t("price")}
-          </h2>
-          <KeyValue
-            items={[
-              ...order.lines.map((line) => ({
-                term:
-                  line.kind === "discount" && order.promo_code ? (
-                    <DiscountTerm code={order.promo_code} />
-                  ) : (
-                    lines(line.kind)
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card as="aside" aria-labelledby="price-title" className="flex flex-col gap-3">
+            <h2 id="price-title" className="text-h4">
+              {t("price")}
+            </h2>
+            <KeyValue
+              items={[
+                ...order.lines.map((line) => ({
+                  term:
+                    line.kind === "discount" && order.promo_code ? (
+                      <DiscountTerm code={order.promo_code} />
+                    ) : (
+                      lines(line.kind)
+                    ),
+                  value:
+                    line.millimes === null ? (
+                      t("lineNotConfirmed")
+                    ) : (
+                      <Money millimes={line.millimes} />
+                    ),
+                })),
+                { term: <b>{t("total")}</b>, value: <Money millimes={order.total_millimes} /> },
+                {
+                  term: t("codTotal"),
+                  value:
+                    order.cod_total_millimes > 0 ? (
+                      <Money millimes={order.cod_total_millimes} />
+                    ) : (
+                      t("codNone")
+                    ),
+                },
+                { term: t("service"), value: offers(`${order.service}.name`) },
+                { term: t("payment"), value: payments(`${order.payment_mode}.title`) },
+                { term: t("freightPayer"), value: t(`freightPayers.${order.freight_payer}`) },
+                ...(order.fragile ? [{ term: t("fragile"), value: t("yes") }] : []),
+              ]}
+            />
+            {order.weight_price ? (
+              <p className="border-t border-line pt-3 text-sm">
+                {t.rich(`weightPrice.${order.weight_price.status}`, {
+                  amount: () => <Money millimes={order.weight_price!.total_millimes} />,
+                  date: () => (
+                    <DateTime
+                      value={order.weight_price!.answered_at ?? order.weight_price!.asked_at}
+                    />
                   ),
-                value:
-                  line.millimes === null ? (
-                    t("lineNotConfirmed")
-                  ) : (
-                    <Money millimes={line.millimes} />
-                  ),
-              })),
-              { term: <b>{t("total")}</b>, value: <Money millimes={order.total_millimes} /> },
-              {
-                term: t("codTotal"),
-                value:
-                  order.cod_total_millimes > 0 ? (
-                    <Money millimes={order.cod_total_millimes} />
-                  ) : (
-                    t("codNone")
-                  ),
-              },
-              { term: t("service"), value: offers(`${order.service}.name`) },
-              { term: t("payment"), value: payments(`${order.payment_mode}.title`) },
-              { term: t("freightPayer"), value: t(`freightPayers.${order.freight_payer}`) },
-              ...(order.fragile ? [{ term: t("fragile"), value: t("yes") }] : []),
-            ]}
-          />
-          {order.weight_price ? (
-            <p className="border-t border-line pt-3 text-sm">
-              {t.rich(`weightPrice.${order.weight_price.status}`, {
-                amount: () => <Money millimes={order.weight_price!.total_millimes} />,
-                date: () => (
-                  <DateTime
-                    value={order.weight_price!.answered_at ?? order.weight_price!.asked_at}
-                  />
-                ),
-              })}
-            </p>
-          ) : null}
-        </Card>
+                })}
+              </p>
+            ) : null}
+          </Card>
+          {staff && (staff.driver || !final) ? <DriverCard staff={staff} /> : null}
+        </div>
       </div>
     </>
+  );
+}
+
+/** The time of a step and who made it (mockup A03, "13 h 40, Mehdi"). A closed account has no name left (R105, RV-18). */
+function StepBy({ at, actor }: { at: string; actor: Actor }) {
+  const t = useTranslations("backoffice.orders.detail");
+  const account = useTranslations("account");
+  const date = () => <DateTime value={at} />;
+  if (!actor) return date();
+  return t.rich(`by.${actor.kind}`, {
+    date,
+    name: () => <bdi>{actor.name ?? account("closedName")}</bdi>,
+  });
+}
+
+/** The driver of the active mission and where that mission is. */
+function DriverCard({ staff }: { staff: Staff }) {
+  const t = useTranslations("backoffice.orders.detail.driverCard");
+  const role = useRole();
+  const { driver, active_mission: mission } = staff;
+  const phone = driver ? formatPhone(driver.phone) || driver.phone : "";
+  return (
+    <Card as="section" aria-labelledby="driver-title" className="flex flex-col gap-3">
+      <h2 id="driver-title" className="text-h4">
+        {t("title")}
+      </h2>
+      {driver ? (
+        <div className="flex items-start gap-3">
+          <Avatar name={driver.name} tone="navy" />
+          <div className="flex min-w-0 flex-col gap-1 text-sm">
+            <p className="font-semibold">
+              {role && canOpen(role, "livreurs") ? (
+                <Link href={`/livreurs/${driver.id}`} className="text-orange-dark underline">
+                  <bdi>{driver.name}</bdi>
+                </Link>
+              ) : (
+                <bdi>{driver.name}</bdi>
+              )}
+            </p>
+            {mission ? (
+              <p className="text-muted">{t(`mission.${mission.kind}.${mission.status}`)}</p>
+            ) : null}
+            <a
+              href={`tel:${driver.phone}`}
+              aria-label={t("call", { name: driver.name, phone })}
+              className="self-start text-orange-dark underline"
+            >
+              <Ltr>{phone}</Ltr>
+            </a>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">{t("none")}</p>
+      )}
+    </Card>
   );
 }
 
