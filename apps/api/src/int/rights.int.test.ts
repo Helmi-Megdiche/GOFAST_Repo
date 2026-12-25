@@ -355,6 +355,10 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.setting_changes": { app: ["SELECT"], ro: "none", rls: true },
   // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
+  // FIN-11 (0176) RV-21, DR26: the bank statements, their lines and matches. Read by the accountant under RLS, written by the definers only.
+  "gestion.bank_statements": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.bank_lines": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.bank_line_payments": { app: ["SELECT"], ro: "none", rls: true },
   // INV4 (0069) RV-21, DR26: the refunds. The app reads them under RLS (the accountant only) and writes none: gestion.create_refund does.
   "gestion.refunds": { app: ["SELECT"], ro: "none", rls: true },
   // R202 (0098): the scope of the call that entered a payment or a refund. No right for the app or the read-only login: the definers write.
@@ -2170,6 +2174,25 @@ const INVOICE_WRITER: Record<string, Rights> = {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["cancel_reason", "canceled_at", "canceled_by"] },
   },
+  // FIN-11 (0176): a statement moves its counts and its removal; a line its decision only (its content is guarded too).
+  "gestion.bank_statements": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["known_count", "line_count", "look_alike_count", "removed_at", "removed_by"] },
+  },
+  "gestion.bank_lines": {
+    t: ["DELETE", "INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "automatic",
+        "matched_at",
+        "matched_by",
+        "set_aside_at",
+        "set_aside_by",
+        "set_aside_reason",
+      ],
+    },
+  },
+  "gestion.bank_line_payments": { t: ["DELETE", "INSERT", "SELECT"] },
   // INV4 (0069): the refunds are written by create_refund and read by the settle; never changed (append-only).
   "gestion.refunds": { t: ["INSERT", "SELECT"] },
   // R202 (0098): written by create_payment and create_refund; an expired scope is deleted before it is used again.

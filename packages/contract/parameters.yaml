@@ -400,3 +400,17 @@ ShopReference:
     minLength: 1
     maxLength: 100
     pattern: '\S'
+BankStatementId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+BankLineId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid

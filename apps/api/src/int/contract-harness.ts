@@ -12,6 +12,7 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { bankOptions } from "../bank/wiring.ts";
 import { campaignsOptions } from "../campaigns/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
@@ -225,6 +226,7 @@ export function startContractApi(): void {
       cashOptions(deps),
       invoicesOptions(deps),
       paymentsOptions(deps),
+      bankOptions(deps),
       // XA3, XA4: with `imports`, the partner routes; with a key, the webhooks can be created.
       merchantsOptions({
         ...deps,

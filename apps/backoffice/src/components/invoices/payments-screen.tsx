@@ -25,6 +25,7 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { DateOnly, Money, Name } from "@/components/format";
+import { Link } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import {
   cancelPayment,
@@ -68,6 +69,7 @@ const bold = (chunks: ReactNode) => <b>{chunks}</b>;
  */
 export function PaymentsScreen() {
   const t = useTranslations("backoffice.payments");
+  const statements = useTranslations("backoffice.bankStatements");
   const params = useSearchParams();
   const [filters, go, current] = useAddressFilters(
     parsePaymentFilters(new URLSearchParams(params.toString())),
@@ -88,7 +90,15 @@ export function PaymentsScreen() {
   };
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          <Button as={Link} href="/reglements/releves" variant="secondary">
+            {statements("open")}
+          </Button>
+        }
+      />
       {notice ? (
         <Alert tone={notice === "savedNoProof" ? "warning" : "success"}>
           {notice === "saved"

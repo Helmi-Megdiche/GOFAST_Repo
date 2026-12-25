@@ -1,0 +1,34 @@
+post:
+  operationId: matchBankLine
+  summary: Match a bank line to payments
+  description: >-
+    FIN-11 (YB2). Links the line to payments already entered; no payment, invoice or accounting entry is created or changed, in an open
+    or a closed month. Canceling a matched payment later frees its whole line. Refusals, with nothing written: 404 (unknown line); 409
+    STATE_CONFLICT on `line` with `notToMatch` (matched, set aside or money out); 422 RULE_REFUSED on `payment_ids` with `notMatchable`
+    (one is unknown, canceled, cash or written by the platform, or already matched) or `sumDiffers` (their sum is not the line amount);
+    409 KEY_REUSED. Written in the audit log. Idempotent by key (R202).
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/BankLineId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/bank-statement.yaml#/BankMatchRequest" }
+  responses:
+    "200":
+      description: The line as it is now. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/bank-statement.yaml#/BankLine" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

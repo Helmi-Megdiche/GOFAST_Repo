@@ -15,6 +15,7 @@ import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
 import { paymentsOptions } from "./payments/wiring.ts";
+import { bankOptions } from "./bank/wiring.ts";
 import { refundsOptions } from "./refunds/wiring.ts";
 import { accountingOptions } from "./accounting/wiring.ts";
 import { reportsOptions } from "./reports/wiring.ts";
@@ -104,6 +105,7 @@ const accounting = accountingOptions({ db });
 const reports = reportsOptions({ db });
 // INV5: the proof of a payment is scanned by clamd and stored like the failure photo.
 const payments = paymentsOptions({ db, proofs: { files, scanner } });
+const bank = bankOptions({ db });
 // MER1: the contracts of the merchants (R104). MER5: the order import (PRO-02). MER6: the team and the pickup points.
 const merchants = merchantsOptions({
   db,
@@ -160,6 +162,7 @@ const merged = mergeOptions(
   cash,
   invoices,
   payments,
+  bank,
   refunds,
   accounting,
   reports,
