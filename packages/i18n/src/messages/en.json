@@ -2206,6 +2206,11 @@
     }
   },
   "backoffice": {
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page does not exist or has been moved.",
+      "home": "Back to the home screen"
+    },
     "meta": {
       "title": "GOFAST staff area"
     },

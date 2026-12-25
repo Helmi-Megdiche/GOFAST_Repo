@@ -3355,6 +3355,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
+| `backoffice.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
+| `backoffice.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
+| `backoffice.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
 | `backoffice.orders.actions.cancel` | إلغاء الطلب | Annuler la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.applies` | مع رسوم الإلغاء | Avec frais d'annulation | [ ] |
 | `backoffice.orders.actions.cancelDialog.appliesText` | الرسوم المطبَّقة على هذا الطلب الآن. | Les frais qui s'appliquent maintenant à cette commande. | [ ] |
