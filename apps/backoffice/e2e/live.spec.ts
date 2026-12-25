@@ -3,7 +3,14 @@ import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { ITEM_1, ORD_1, DRIVERS, queue } from "./dispatch-fixtures";
 import { ITEMS } from "./cash-fixtures";
 import { D_NEW, D_SAMI, driversFake, Z_BARDO } from "./drivers-fixtures";
-import { ID_A, ID_B, ORDER_RECEIVED, ORDER_CONFIRMED, ORDER_WITH_FEE } from "./orders-fixtures";
+import {
+  ID_A,
+  ID_B,
+  ITEMS as ORDERS,
+  ORDER_RECEIVED,
+  ORDER_CONFIRMED,
+  ORDER_WITH_FEE,
+} from "./orders-fixtures";
 
 // LIVE2 (BO-05, BO-06, R303, R701; docs/spec/recette.md T42, T45): the back-office reads /v1/live (packages/contract/live.md) with the
 // socket faked by page.routeWebSocket and /v1 faked as in the other specs. Frames are typed on schemas/live.yaml.
@@ -319,6 +326,23 @@ test("BO-03 DR06 A03 the driver arrives at the pickup: the open cancel dialog of
   );
   await expect(fee).toBeVisible();
   await expect(fee).not.toBeChecked();
+});
+
+test("BO-03 A02 reads again on a mission change while only the orders with no driver are asked", async ({
+  page,
+}) => {
+  const live = await fakeLive(page);
+  let taken = false;
+  await fakeApi(page, {
+    me: me("agent"),
+    orders: () => ({ status: 200, body: { items: taken ? [] : ORDERS, next_cursor: null } }),
+  });
+  await connected(page, live, "/fr/commandes?unassigned=1");
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+  // An offer leaves the order `confirmed`: no order event comes with it.
+  taken = true;
+  live.send(missionStatus("proposed"));
+  await expect(page.getByText("Aucune commande ne correspond à ces filtres.")).toBeVisible();
 });
 
 async function driverPage(page: Page, id: string, options: Parameters<typeof driversFake>[0] = {}) {

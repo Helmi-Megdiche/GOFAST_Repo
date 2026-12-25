@@ -10,6 +10,7 @@ import {
   parseOrderFilters,
   toggleLate,
   toggleStatus,
+  toggleUnassigned,
   withFilters,
 } from "./order-filters";
 
@@ -26,6 +27,9 @@ describe("parseOrderFilters", () => {
       tracking: null,
       trackingRaw: null,
       late: false,
+      service: null,
+      zone: null,
+      unassigned: false,
       cursors: [],
       errors: { tracking: false, range: false },
     });
@@ -155,5 +159,36 @@ describe("SUI-01 GH-272 lateMinutes", () => {
     expect(lateMinutes({ eta_at: "2026-12-15T10:00:00Z", status: "in_transit" }, now)).toBeNull();
     for (const status of ["delivered", "canceled", "lost"] as const)
       expect(lateMinutes({ eta_at: "2026-12-14T10:00:00Z", status }, now)).toBeNull();
+  });
+});
+
+describe("BO-03 the offer, zone and no-driver filters", () => {
+  const ZONE = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b01";
+  const search = `late=1&service=express&zone=${ZONE}&unassigned=1&cursor=c1`;
+
+  it("BO-03 reads them, sends them (service as a list) and writes them after late, before the cursor", () => {
+    const f = parse(search);
+    expect(filtersToApiQuery(f)).toEqual({
+      late: true,
+      service: ["express"],
+      zone: ZONE,
+      unassigned: true,
+      cursor: "c1",
+    });
+    expect(filtersToSearch(f)).toBe(search);
+    const next = withFilters(f, { from: "2026-12-01" });
+    expect([next.service, next.zone, next.unassigned]).toEqual(["express", ZONE, true]);
+  });
+
+  it("BO-03 ignores an unknown service, a zone that is no uuid and unassigned other than 1", () => {
+    const f = parse("service=rocket&zone=lac-2&unassigned=true");
+    expect([f.service, f.zone, f.unassigned]).toEqual([null, null, false]);
+    expect(filtersToApiQuery(f)).toEqual({});
+  });
+
+  it("BO-03 the toggle goes back to the first page", () => {
+    const on = toggleUnassigned(parse("cursor=c1"));
+    expect([on.unassigned, on.cursors]).toEqual([true, []]);
+    expect(toggleUnassigned(on).unassigned).toBe(false);
   });
 });

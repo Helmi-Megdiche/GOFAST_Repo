@@ -10,8 +10,48 @@ export const ID_A = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a01";
 export const ID_B = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a02";
 export const ID_C = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a03";
 
+export const ZONE_LAC = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b01";
+export const ZONE_BARDO = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b02";
+export const ZONE_KHADRA = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b03";
+
+const catalogZone = (id: string, name: string, name_ar: string) => ({
+  id,
+  name,
+  name_ar,
+  name_en: name,
+  governorate: "Tunis",
+  governorate_ar: "تونس",
+  governorate_en: "Tunis",
+});
+/** GET /v1/services as the zone list of A02 reads it. */
+export const CATALOG: components["schemas"]["ServiceCatalog"] = {
+  offers: [],
+  parcel_types: [],
+  forbidden_objects: null,
+  extras: [],
+  zones: [
+    catalogZone(ZONE_LAC, "Lac 2", "البحيرة 2"),
+    catalogZone(ZONE_BARDO, "Bardo", "باردو"),
+    catalogZone(ZONE_KHADRA, "Cité El Khadra", "حي الخضراء"),
+  ],
+};
+export const catalogHandler = ({ method, path }: { method: string; path: string }) =>
+  method === "GET" && path === "/v1/services" ? { status: 200, body: CATALOG } : undefined;
+
+export const DRIVER_ID = "5d1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0f01";
+export const STAFF: components["schemas"]["OrderStaff"] = {
+  channel: "web",
+  driver: { id: DRIVER_ID, name: "Sami T.", phone: "+21698123456" },
+  active_mission: {
+    id: "5d1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0f02",
+    kind: "delivery",
+    status: "accepted",
+  },
+  hold_reasons: [],
+};
+
 const zone = (n: string) => ({
-  zone_id: `7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b${n === "Lac 2" ? "01" : "02"}`,
+  zone_id: n === "Lac 2" ? ZONE_LAC : ZONE_BARDO,
   zone_name: n,
 });
 const slot = { start_at: "2026-12-10T08:00:00Z", end_at: "2026-12-10T10:00:00Z" };
@@ -107,7 +147,27 @@ export const ORDER_NO_COD = order({
     cod_millimes: 0,
   })),
 });
-export const ORDER_A = order({ id: ID_A, tracking_number: "FG-R9XT-4MLA" });
+export const ORDER_A = order({
+  id: ID_A,
+  tracking_number: "FG-R9XT-4MLA",
+  staff: STAFF,
+  events: [
+    {
+      status: "received",
+      at: "2026-12-10T07:50:00Z",
+      actor: { kind: "customer", name: "Yasmine B." },
+    },
+    { status: "confirmed", at: "2026-12-10T07:51:00Z", actor: { kind: "system", name: null } },
+    { status: "assigned", at: "2026-12-10T08:00:00Z", actor: { kind: "staff", name: "Mehdi K." } },
+    // No name: a closed account (R105), or one that never had any.
+    { status: "picked_up", at: "2026-12-10T09:30:00Z", actor: { kind: "driver", name: null } },
+    {
+      status: "in_transit",
+      at: "2026-12-10T11:40:00Z",
+      actor: { kind: "driver", name: "Sami T." },
+    },
+  ],
+});
 export const ITEMS = [
   listItem({ id: ID_A, tracking_number: "FG-R9XT-4MLA" }),
   listItem({
