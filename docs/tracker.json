@@ -234,7 +234,7 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. Left: a real phone on a real server, and an iPhone"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). Left: a real phone on a real server, and installing the web app on an iPhone"
   },
   "LIV-02": {
    "state": "partial",
@@ -497,6 +497,14 @@
     305,
     306
    ]
+  },
+  {
+   "id": "ZC1",
+   "group": "jan15",
+   "title": "The back office and the driver web app in the deploy: images, hosts, a staff and a driver sign-in checked on the real stack",
+   "state": "done",
+   "prs": [635],
+   "note": "Until the VPN the back office answers on the server's own address only (SSH tunnel). No real server yet"
   },
   {
    "id": "S13",

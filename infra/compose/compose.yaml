@@ -1,9 +1,9 @@
 # GOFAST stack (#14). One file for the laptop and for staging; compose.staging.yaml overrides it.
 # Laptop: docker compose --env-file .env.example up -d      (fake values, db-setup runs by itself)
-# Images are pinned by digest; the tag is in the comment. api, ws, worker, web are built from infra/docker.
+# Images are pinned by digest; the tag is in the comment. api, ws, worker, web, backoffice, driver are built from infra/docker.
 name: gofast
 
-# Hardening for the five app containers: code is read-only, /tmp is the only writable path, no extra
+# Hardening for the seven app containers: code is read-only, /tmp is the only writable path, no extra
 # privileges, no capabilities. Merged into each service with `<<: *hardened`.
 x-hardened: &hardened
   read_only: true
@@ -383,6 +383,43 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # The staff's back office. No host port: Caddy serves it on 8443, published on 127.0.0.1 only.
+  backoffice:
+    <<: *hardened
+    image: ${BACKOFFICE_IMAGE:-gofast-backoffice:local}
+    build:
+      context: ../..
+      dockerfile: infra/docker/backoffice.Dockerfile
+    environment:
+      # BO-18: read at run time, to count the length of a campaign's text with the real address. The worker's value.
+      PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/fr').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # The driver web app: static files behind their own Caddy (infra/docker/driver.Caddyfile). No host port.
+  driver:
+    <<: *hardened
+    image: ${DRIVER_IMAGE:-gofast-driver:local}
+    build:
+      context: ../..
+      dockerfile: infra/docker/driver.Dockerfile
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   # The only service with public ports. Routes in ./Caddyfile. CADDY_BIND is 0.0.0.0 on a server and
   # 127.0.0.1 on the laptop (.env.example), so the fake-password stack is not reachable from the LAN.
   caddy:
@@ -403,8 +440,15 @@ services:
         condition: service_healthy
       web:
         condition: service_healthy
+      backoffice:
+        condition: service_healthy
+      driver:
+        condition: service_healthy
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      DRIVER_ADDRESS: ${DRIVER_DOMAIN:-driver.localhost}
+      BACKOFFICE_ADDRESS: ${BACKOFFICE_ADDRESS:-localhost:8443}
+      BACKOFFICE_TLS: ${BACKOFFICE_TLS:-internal}
       CADDY_TLS: ${CADDY_TLS:-internal}
       CADDY_MODE: ${CADDY_MODE:-open}
       # Off, DetectionOnly or On. No default: a missing value must stop the stack, not turn the WAF off.
@@ -418,6 +462,8 @@ services:
     ports:
       - "${CADDY_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
       - "${CADDY_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+      # The back office: ALWAYS on 127.0.0.1, whatever CADDY_BIND says. From outside: ssh -L (README).
+      - "127.0.0.1:${BACKOFFICE_PORT:-18444}:8443"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/"]
       interval: 5s

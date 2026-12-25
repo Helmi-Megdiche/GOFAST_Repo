@@ -4,12 +4,13 @@
 #   restrict,command="/opt/gofast/deploy.sh"
 # The client's request arrives in SSH_ORIGINAL_COMMAND. Only two forms are accepted, and anything else is
 # refused BEFORE any action (RV-22):
-#   `deploy <40-hex commit> <api sha256:64hex> <web sha256:64hex> <caddy sha256:64hex>`   and   `rollback`
+#   `deploy <40-hex commit> <api sha256:64hex> <web sha256:64hex> <caddy sha256:64hex> <backoffice sha256:64hex> <driver sha256:64hex>`
+#   and `rollback`
 # Images are pulled and run by DIGEST only (image@sha256:...): a tag can be moved, a digest cannot, so what CI
-# built and tested is exactly what runs. The commit, and the three digests, are kept in state/current and
+# built and tested is exactly what runs. The commit, and the five digests, are kept in state/current and
 # state/previous, one line each, so a rollback also runs by digest.
 # RV-25: CI runs finish in any order, so an older commit is refused when a newer one is already running.
-# After the pulls, all three images (api, web, caddy with the WAF) must carry the revision label of that commit, else refused before `compose up`.
+# After the pulls, all five images (api, web, caddy with the WAF, backoffice, driver) must carry the revision label of that commit, else refused before `compose up`.
 #
 # Exit codes: 0 done and healthy; 1 refused, failed with nothing changed, or failed and rolled back;
 #             2 failed and the rollback failed too (look at the server).
@@ -31,12 +32,12 @@ die() { say "error: $*"; exit 1; }
 
 # --- 1. The command. Nothing else runs until this passes.
 cmd="${SSH_ORIGINAL_COMMAND-}"
-action=""; sha=""; api=""; web=""; caddy=""
-re_deploy='^deploy ([0-9a-f]{40}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$' # MUT-digest
+action=""; sha=""; api=""; web=""; caddy=""; backoffice=""; driver=""
+re_deploy='^deploy ([0-9a-f]{40}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$' # MUT-digest
 if [ "$cmd" = rollback ]; then action=rollback
-elif [[ "$cmd" =~ $re_deploy ]]; then action=deploy; sha=${BASH_REMATCH[1]}; api=${BASH_REMATCH[2]}; web=${BASH_REMATCH[3]}; caddy=${BASH_REMATCH[4]} # MUT-validate
+elif [[ "$cmd" =~ $re_deploy ]]; then action=deploy; sha=${BASH_REMATCH[1]}; api=${BASH_REMATCH[2]}; web=${BASH_REMATCH[3]}; caddy=${BASH_REMATCH[4]}; backoffice=${BASH_REMATCH[5]}; driver=${BASH_REMATCH[6]} # MUT-validate
 fi
-[ -n "$action" ] || refuse "only 'deploy <40-hex sha> <api sha256:digest> <web sha256:digest> <caddy sha256:digest>' and 'rollback' are allowed"
+[ -n "$action" ] || refuse "only 'deploy <40-hex sha> <api sha256:digest> <web sha256:digest> <caddy sha256:digest> <backoffice sha256:digest> <driver sha256:digest>' and 'rollback' are allowed"
 
 # --- 2. Configuration, read as data (never sourced). Checked before the first docker call.
 GHCR_OWNER=""; GHCR_USER=""; REPO_URL=""
@@ -48,14 +49,19 @@ done < "$ROOT/deploy.env"
 [[ "$GHCR_USER" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || die "GHCR_USER in deploy.env is missing or not a plain login"
 [[ "$REPO_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "REPO_URL in deploy.env must be a plain https URL"
 
-DOMAIN=""; BASIC_USER=""; PORT=443
+DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 while IFS='=' read -r k v; do
-  case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; *) ;; esac
+  case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;; *) ;; esac
 done < "$SEC/staging.env"
 [[ "$DOMAIN" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "STAGING_DOMAIN in staging.env is missing or invalid"
+[[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain
+[ "$DRIVER" != "$DOMAIN" ] || die "DRIVER_DOMAIN in staging.env must differ from STAGING_DOMAIN" # MUT-samedomain
 [[ "$BASIC_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || die "STAGING_USER in staging.env is missing or invalid"
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || die "HTTPS_PORT in staging.env is invalid"
+[[ "$BO_PORT" =~ ^[0-9]{2,5}$ ]] || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
+# Without it the API refuses every staff sign-in (origin) and no invitation leaves. Until the VPN (ZC3) the SSH tunnel is the only way in.
+[ "$BO_DOMAIN" = "localhost:$BO_PORT" ] || die "BACKOFFICE_DOMAIN in staging.env must be localhost:$BO_PORT until the VPN" # MUT-bodomain
 [ -r "$SEC/ghcr-token" ] || die "missing the GHCR pull token file"
 [ -r "$SEC/staging-basic-password" ] || die "missing the staging basic-auth password file"
 
@@ -64,22 +70,23 @@ mkdir -p "$ST" || die "cannot create $ST"
 exec 9> "$ST/lock" || die "cannot open the lock"
 flock -n 9 || refuse "another deploy is already running" # MUT-nolock
 
-# A release record is one line: "<sha> <api digest> <web digest> <caddy digest>". A damaged record stops everything.
-re_rec='^([0-9a-f]{40}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$'
-split_rec() { # record -> R_SHA R_API R_WEB R_CADDY (all empty for an empty record)
-  R_SHA=""; R_API=""; R_WEB=""; R_CADDY=""
+# A release record is one line: "<sha> <api> <web> <caddy> <backoffice> <driver>", the last five digests. A damaged record stops everything.
+re_rec='^([0-9a-f]{40}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$'
+split_rec() { # record -> R_SHA R_API R_WEB R_CADDY R_BACKOFFICE R_DRIVER (all empty for an empty record)
+  R_SHA=""; R_API=""; R_WEB=""; R_CADDY=""; R_BACKOFFICE=""; R_DRIVER=""
   [ -n "$1" ] || return 0
   [[ "$1" =~ $re_rec ]] || return 1 # MUT-staterec
   R_SHA=${BASH_REMATCH[1]}; R_API=${BASH_REMATCH[2]}; R_WEB=${BASH_REMATCH[3]}; R_CADDY=${BASH_REMATCH[4]}
+  R_BACKOFFICE=${BASH_REMATCH[5]}; R_DRIVER=${BASH_REMATCH[6]}
 }
 cur_rec=$(head -n 1 "$ST/current" 2>/dev/null || true)
 prev_rec=$(head -n 1 "$ST/previous" 2>/dev/null || true)
-split_rec "$cur_rec" || die "state/current is not a release record (sha and three digests)"
-cur=$R_SHA; cur_api=$R_API; cur_web=$R_WEB; cur_caddy=$R_CADDY
-split_rec "$prev_rec" || die "state/previous is not a release record (sha and three digests)"
+split_rec "$cur_rec" || die "state/current is not a release record (sha and five digests)"
+cur=$R_SHA; cur_api=$R_API; cur_web=$R_WEB; cur_caddy=$R_CADDY; cur_backoffice=$R_BACKOFFICE; cur_driver=$R_DRIVER
+split_rec "$prev_rec" || die "state/previous is not a release record (sha and five digests)"
 if [ "$action" = rollback ]; then
   [ -n "$R_SHA" ] || refuse "no previous release to roll back to" # MUT-noprevious
-  sha=$R_SHA; api=$R_API; web=$R_WEB; caddy=$R_CADDY
+  sha=$R_SHA; api=$R_API; web=$R_WEB; caddy=$R_CADDY; backoffice=$R_BACKOFFICE; driver=$R_DRIVER
 fi
 
 # --- 4. The code. The compose files come from this checkout, so the sha must be a commit of main:
@@ -100,9 +107,9 @@ export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 docker login ghcr.io -u "$GHCR_USER" --password-stdin < "$SEC/ghcr-token" > /dev/null || die "registry login failed" # MUT-tokenargv
 
-# Pull the three images, then put that commit's compose files in place. Fails here change nothing.
+# Pull the five images, then put that commit's compose files in place. Fails here change nothing.
 img() { printf 'ghcr.io/%s/gofast-%s@%s' "$GHCR_OWNER" "$1" "$2"; } # name digest: the only image form ever pulled or run # MUT-pulltag
-# The commit a pulled image says it was built from (CI sets this label on all three images). A digest and a commit
+# The commit a pulled image says it was built from (CI sets this label on all five images). A digest and a commit
 # arrive as separate words, so a valid commit of main could be paired with another real image of the same owner;
 # the label ties each digest to the commit. It is not proof against a forged build (that needs signing, L2).
 rev_of() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2> /dev/null; }
@@ -110,36 +117,46 @@ rev_of() { docker image inspect --format '{{index .Config.Labels "org.opencontai
 # No label: the website would show mock data or give a false address. The address itself is not compared with this server's: one image
 # serves staging and production and carries the public address of the site (web.Dockerfile). A production deploy must compare it.
 site_of() { docker image inspect --format '{{index .Config.Labels "tn.gofast.site-url"}}' "$1" 2> /dev/null; }
-prepare() { # sha api-digest web-digest caddy-digest
+prepare() { # sha api-digest web-digest caddy-digest backoffice-digest driver-digest
   docker pull "$(img api "$2")" > /dev/null || return 1
   docker pull "$(img web "$3")" > /dev/null || return 1
   docker pull "$(img caddy "$4")" > /dev/null || return 1
+  docker pull "$(img backoffice "$5")" > /dev/null || return 1
+  docker pull "$(img driver "$6")" > /dev/null || return 1
   [ "$(rev_of "$(img api "$2")")" = "$1" ] || { say "refused: the api image is not built from ${1:0:12}"; return 1; } # MUT-labelapi
   [ "$(rev_of "$(img web "$3")")" = "$1" ] || { say "refused: the web image is not built from ${1:0:12}"; return 1; } # MUT-labelweb
   [ "$(rev_of "$(img caddy "$4")")" = "$1" ] || { say "refused: the caddy image is not built from ${1:0:12}"; return 1; } # MUT-labelcaddy
+  [ "$(rev_of "$(img backoffice "$5")")" = "$1" ] || { say "refused: the backoffice image is not built from ${1:0:12}"; return 1; } # MUT-labelbackoffice
+  [ "$(rev_of "$(img driver "$6")")" = "$1" ] || { say "refused: the driver image is not built from ${1:0:12}"; return 1; } # MUT-labeldriver
   [[ "$(site_of "$(img web "$3")")" =~ ^https://[a-z0-9.-]+$ ]] || { say "refused: the web image was built without its settings (repository variables SITE_URL and API_DOMAINS)"; return 1; } # MUT-siteurl
   git -C "$REPO" checkout --quiet --detach "$1" || return 1
 }
 
-# Both pages through Caddy, past the staging basic-auth wall. The password goes to curl on stdin as a config
+# The pages through Caddy, past the staging basic-auth wall. The password goes to curl on stdin as a config
 # line, so it is in no argument list. TLS is checked normally; --resolve points the real name at this host.
-probe() { # path -> http code
+probe() { # host path -> http code
   local pw; pw=$(head -n 1 "$SEC/staging-basic-password"); pw=${pw//\\/\\\\}; pw=${pw//\"/\\\"}
   printf 'user = "%s:%s"\n' "$BASIC_USER" "$pw" |
-    curl -K - -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$DOMAIN:$PORT:127.0.0.1" "https://$DOMAIN:$PORT$1"
+    curl -K - -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$1:$PORT:127.0.0.1" "https://$1:$PORT$2"
 }
+# The back office answers on this machine only, without the staging wall: no password is ever sent there. -k because its
+# certificate is Caddy's own, allowed only because the address is this machine's loopback.
+probe_bo() { curl -k -s -o /dev/null -w '%{http_code}' --max-time 10 "https://localhost:$BO_PORT/fr"; } # MUT-boprobe
 healthy() {
   local i
   for ((i = 1; i <= ${HEALTH_TRIES:-12}; i++)); do
-    if [ "$(probe /v1/health)" = 200 ] && [ "$(probe /fr)" = 200 ]; then return 0; fi
+    if [ "$(probe "$DOMAIN" /v1/health)" = 200 ] && [ "$(probe "$DOMAIN" /fr)" = 200 ] &&
+      [ "$(probe "$DRIVER" /)" = 200 ] && [ "$(probe "$DRIVER" /v1/health)" = 200 ] && # MUT-driverprobe
+      [ "$(probe_bo)" = 200 ]; then return 0; fi
     sleep "${HEALTH_SLEEP:-5}"
   done
   return 1
 }
 
 # Start the stack on that sha (the migrate service runs first and the others wait for it), then check it.
-switch() { # api-digest web-digest caddy-digest
+switch() { # api-digest web-digest caddy-digest backoffice-digest driver-digest
   API_IMAGE="$(img api "$1")" WEB_IMAGE="$(img web "$2")" CADDY_IMAGE="$(img caddy "$3")" \
+    BACKOFFICE_IMAGE="$(img backoffice "$4")" DRIVER_IMAGE="$(img driver "$5")" \
     docker compose --project-directory "$REPO/infra/compose" \
       -f "$REPO/infra/compose/compose.yaml" -f "$REPO/infra/compose/compose.staging.yaml" \
       --env-file "$SEC/staging.env" up -d --wait --no-build > /dev/null || return 1
@@ -147,12 +164,13 @@ switch() { # api-digest web-digest caddy-digest
 }
 
 say "deploying ${sha:0:12}"
-prepare "$sha" "$api" "$web" "$caddy" || die "could not pull or check out ${sha:0:12}; nothing changed"
+prepare "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" || die "could not pull or check out ${sha:0:12}; nothing changed"
 
-if ! switch "$api" "$web" "$caddy"; then
+if ! switch "$api" "$web" "$caddy" "$backoffice" "$driver"; then
   if [ -n "$cur" ] && [ "$cur" != "$sha" ]; then # MUT-norollback
     say "health check failed: rolling back to ${cur:0:12}"
-    if prepare "$cur" "$cur_api" "$cur_web" "$cur_caddy" && switch "$cur_api" "$cur_web" "$cur_caddy"; then
+    if prepare "$cur" "$cur_api" "$cur_web" "$cur_caddy" "$cur_backoffice" "$cur_driver" &&
+      switch "$cur_api" "$cur_web" "$cur_caddy" "$cur_backoffice" "$cur_driver"; then
       say "rolled back to ${cur:0:12} (code only; migrations are not undone)"
       exit 1
     fi
@@ -165,6 +183,6 @@ fi
 
 # Healthy: the old release becomes `previous` (unless it is the same sha again).
 if [ -n "$cur" ] && [ "$cur" != "$sha" ]; then printf '%s\n' "$cur_rec" > "$ST/previous"; fi
-printf '%s %s %s %s\n' "$sha" "$api" "$web" "$caddy" > "$ST/current" # MUT-nostate
+printf '%s %s %s %s %s %s\n' "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current" # MUT-nostate
 say "deployed ${sha:0:12}"
 exit 0
