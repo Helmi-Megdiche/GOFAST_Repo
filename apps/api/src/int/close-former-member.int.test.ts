@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { runSmsOutbox } from "../auth/outbox-worker.ts";
@@ -15,6 +16,7 @@ import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { identityScan } from "./identity-scan.ts";
 
 // QH2 (R105, PRO-01): a person removed from a company asks GOFAST, and an admin closes the account. Real database and Redis. Fake data.
 
@@ -175,6 +177,20 @@ async function activated(c: Company): Promise<Member> {
     m.id,
   ]);
   return m;
+}
+/** The phone proved by a code read to staff for a phone order (0171). */
+async function provePhone(phone: string): Promise<void> {
+  const sent = await call("POST", "/v1/customer-phone-checks", {
+    cookie: cookies.agent,
+    body: { phone, locale: "fr" },
+  });
+  expect(sent.statusCode, sent.body).toBeLessThan(300);
+  await drain();
+  const proved = await call("POST", "/v1/customer-phone-checks/verify", {
+    cookie: cookies.agent,
+    body: { phone, locale: "fr", code: sms.codeFor(phone) },
+  });
+  expect(proved.statusCode, proved.body).toBe(200);
 }
 const remove = async (c: Company, id: string) => {
   const res = await call("DELETE", `/v1/me/team/${id}`, { cookie: c.cookie });
@@ -347,18 +363,7 @@ describe("QH2 R105 closeFormerMember", () => {
   it("QH2 R105: a person invited, never signed in, whose phone was proved by a phone-order code, is listed then closed", async () => {
     const c = await company();
     const m = await invited(c);
-    const agent = cookies.agent;
-    const sent = await call("POST", "/v1/customer-phone-checks", {
-      cookie: agent,
-      body: { phone: m.phone, locale: "fr" },
-    });
-    expect(sent.statusCode, sent.body).toBeLessThan(300);
-    await drain();
-    const proved = await call("POST", "/v1/customer-phone-checks/verify", {
-      cookie: agent,
-      body: { phone: m.phone, locale: "fr", code: sms.codeFor(m.phone) },
-    });
-    expect(proved.statusCode, proved.body).toBe(200);
+    await provePhone(m.phone);
     await remove(c, m.id);
     // the removal keeps the identity: the phone is proved
     expect(await identity(m.id)).toMatchObject({ status: "active", phone_e164: m.phone });
@@ -373,6 +378,50 @@ describe("QH2 R105 closeFormerMember", () => {
     ]);
     expect((await close(c.id, m.id)).statusCode).toBe(200);
     expect(await identity(m.id)).toEqual(erased);
+  });
+
+  it("QH2 R105 RV-18: invited, phone proved, removed, closed: no text or jsonb column keeps the name, phone or e-mail", async () => {
+    const c = await company();
+    const m = await invited(c);
+    await provePhone(m.phone);
+    await remove(c, m.id);
+    await drain();
+    const hits = await identityScan(async (text, values) => (await q(text, values)).rows);
+    const needles = [m.name, m.phone.slice(-8), m.email];
+    // CONTROL: each is stored before the close, so the empty scans below are not blind.
+    for (const needle of needles) expect(await hits(needle), needle).not.toEqual([]);
+    expect((await close(c.id, m.id)).statusCode).toBe(200);
+    await drain();
+    for (const needle of needles) expect(await hits(needle), needle).toEqual([]);
+  });
+
+  it("QH2 R105: the definer itself refuses a non-admin whatever the session settings claim (42501); nothing is written", async () => {
+    const c = await company();
+    const m = await former(c);
+    const before = await state(c, m.id);
+    for (const [who, actor] of [
+      ["a stored agent", staff.agent!],
+      ["a company admin", c.admin],
+    ] as const) {
+      const client = new pg.Client({ connectionString: testDb.url("fastgo_app") });
+      await client.connect();
+      try {
+        await client.query("begin");
+        await client.query(
+          "select set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.role', 'admin', true)",
+          [actor, c.id],
+        );
+        await expect(
+          client.query("select core.close_former_member($1::uuid, $2::uuid)", [c.id, m.id]),
+          who,
+        ).rejects.toMatchObject({ code: "42501" });
+        // committed, not rolled back: whatever the refused call had written would show
+        await client.query("commit");
+      } finally {
+        await client.end();
+      }
+      expect(await state(c, m.id), who).toEqual(before);
+    }
   });
 
   it("QH2 R105: former_members lists the removed people, last removed first, to an admin only; a private customer has none", async () => {

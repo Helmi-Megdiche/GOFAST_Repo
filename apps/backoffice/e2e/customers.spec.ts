@@ -711,6 +711,8 @@ test("QH2 A11: an admin sees the former members and closes an account, the box r
   await expect(page.getByText("Compte fermé.", { exact: true })).toBeVisible();
   await expect(section.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("Walid H.")).toHaveCount(0);
+  // The opening button left with the row: the focus is on what the step said, not on the page.
+  await expect(page.locator(":focus")).toHaveText("Compte fermé.");
   expect(closes(fake.calls).map((c) => c.path)).toEqual([
     `/v1/customer-records/${YASMINE_ID}/former-members/${FORMER[0]!.account_id}/close`,
   ]);
@@ -728,6 +730,8 @@ test("QH2 A11: cancel sends nothing and the box starts unticked again", async ({
   await openClose(page);
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
   expect(closes(fake.calls)).toEqual([]);
+  // Nothing was sent, so nothing to read again.
+  expect(reads(fake.calls)).toBe(1);
 });
 
 test("QH2 A11: nothing for the other roles, nor with nobody removed", async ({ browser }) => {
@@ -796,6 +800,7 @@ for (const [reason, text] of [
     const dialog = await confirmClose(page);
     await expect(dialog).toBeHidden();
     await expect(page.getByText(text)).toBeVisible();
+    await expect(page.locator(":focus")).toContainText(text);
     // The record is read again.
     await expect.poll(() => reads(fake.calls)).toBe(2);
   });
@@ -817,6 +822,30 @@ test("QH2 A11: a lost answer keeps the dialog; the retry finds the account close
   await expect(page.getByText("Ce compte est déjà fermé.")).toBeVisible();
   expect(closes(fake.calls)).toHaveLength(2);
 });
+
+for (const dismiss of ["Annuler", "Escape"] as const) {
+  test(`QH2 A11: dismissed with ${dismiss} after a lost answer, the record is read again, with no notice`, async ({
+    page,
+  }) => {
+    const api = withFormer();
+    api.state.refuse = "abort";
+    const { fake } = await signIn(page, "admin", api, [merchantApi().handler]);
+    await page.goto(`/fr${PLACES}`);
+    const dialog = await confirmClose(page);
+    await expect(dialog.getByRole("alert")).toContainText("Le service ne répond pas");
+    expect(reads(fake.calls)).toBe(1);
+    // The server had closed the account before the answer was lost.
+    const record = api.state.records.find((r) => r.id === YASMINE_ID)!;
+    record.former_members = record.former_members!.slice(1);
+    if (dismiss === "Escape") await page.keyboard.press("Escape");
+    else await dialog.getByRole("button", { name: dismiss }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => reads(fake.calls)).toBe(2);
+    await expect(formerSection(page).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByText("Walid H.")).toHaveCount(0);
+    await expect(page.getByText("Compte fermé.")).toHaveCount(0);
+  });
+}
 
 const CLOSING = {
   fr: {

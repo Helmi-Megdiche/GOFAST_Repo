@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { BackofficeRole } from "@fastgo/domain";
@@ -111,7 +111,16 @@ function ClientView({
   // A step on a contract changes the outstanding too: both reads start over.
   const [round, setRound] = useState(0);
   // What the last step of the head has to say; a new step clears it.
-  const [notice, setNotice] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{
+    tone: "success" | "warning";
+    text: string;
+    /** The control of the step left the page (a former member's row): the focus goes to what is said. */
+    focus?: boolean;
+  } | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice?.focus) noticeRef.current?.focus();
+  }, [notice]);
   const company: Company | null =
     record.kind === "merchant"
       ? {
@@ -136,13 +145,14 @@ function ClientView({
         record={record}
         onOpen={() => setNotice(null)}
         onDone={() => {
-          setNotice({ tone: "success", text: t("formerMembers.done") });
+          setNotice({ tone: "success", text: t("formerMembers.done"), focus: true });
           reread();
         }}
         onMoved={(text) => {
-          setNotice({ tone: "warning", text });
+          setNotice({ tone: "warning", text, focus: true });
           reread();
         }}
+        onLost={reread}
       />
     ),
   };
@@ -230,7 +240,11 @@ function ClientView({
           </span>
         </Alert>
       ) : null}
-      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+      {notice ? (
+        <div ref={noticeRef} tabIndex={-1}>
+          <Alert tone={notice.tone}>{notice.text}</Alert>
+        </div>
+      ) : null}
       <section
         aria-label={t("tiles")}
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"

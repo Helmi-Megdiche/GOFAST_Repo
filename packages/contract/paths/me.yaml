@@ -66,10 +66,11 @@ delete:
     changed: they are company records. The stored responses of the person's own idempotent calls are
     purged (RV-18), and the documents staff filed on the person (`customer_document`, GES-02) are erased. Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order
     this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an
-    amount (R605, GH-182). The last active member of a company is refused with the same two reasons while any order of the company is not final, whoever
-    created it, or an invoice of the company is not fully paid, due or not yet due (QA7; Helmi, 25 Dec 2026). Refused too (field `claims`, reason `openClaim`) while a claim
+    amount (R605, GH-182). The last active member of a company who can sign in is refused with the same two reasons while any order of the company is not
+    final, whoever created it, or an invoice of the company is not fully paid, due or not yet due (QA7; Helmi, 25 Dec 2026). A member invited who never
+    signed in does not count as another active member (PROVISIONAL). Refused too (field `claims`, reason `openClaim`) while a claim
     is open or to_complete that this person opened, or that anyone opened on an order this person owns or, when they are the last active member of
-    a company, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved
+    a company who can sign in, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved
     claim does not block, and its messages are kept), and (field `role`,
     reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another
     admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the

@@ -232,7 +232,7 @@ export class RecordsRepo implements RecordsPort {
   ): Promise<CustomerRecordOut> {
     return this.run(actor, async (tx) => {
       const r = await tx.execute(
-        sql`select core.close_former_member(${id}::uuid, ${accountId}::uuid, ${at.toISOString()}::timestamptz) as outcome`,
+        sql`select core.close_former_member(${id}::uuid, ${accountId}::uuid) as outcome`,
       );
       const held = HELD_BY[(r.rows[0] as { outcome: string }).outcome];
       if (held) throw new ApiError("STATE_CONFLICT", [held]);

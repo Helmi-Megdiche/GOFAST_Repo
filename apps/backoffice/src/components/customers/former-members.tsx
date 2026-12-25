@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { formatPhone } from "@fastgo/domain";
 import { Alert, Button, Card, Checkbox, Dialog, Ltr } from "@fastgo/ui";
@@ -19,6 +19,8 @@ export type FormerMemberSteps = {
   onOpen: () => void;
   onDone: () => void;
   onMoved: (message: string) => void;
+  /** Dismissed after an answer that never came: the account may have been closed all the same. */
+  onLost: () => void;
 };
 
 /** How a person is named in the button and the dialog: they may never have given a name. */
@@ -28,13 +30,15 @@ const calledBy = (p: Former) =>
 /**
  * QH2 (R105): the people removed from a company, and the closing of their account when they ask. The API gives the list to Admin only.
  * It cannot be undone: a box must be ticked, and the focus starts on "Annuler". A blocking refusal keeps the dialog; an account already
- * closed (also after a lost answer) or a person who is a member again closes it and the record is read again.
+ * closed (also after a lost answer) or a person who is a member again closes it and the record is read again. So does dismissing it after a
+ * lost answer, with nothing said.
  */
 export function FormerMembers({
   record,
   onOpen,
   onDone,
   onMoved,
+  onLost,
 }: { record: CustomerRecord } & FormerMemberSteps) {
   const t = useTranslations("backoffice.client.formerMembers");
   const errors = useTranslations("backoffice.customers.errors");
@@ -45,6 +49,7 @@ export function FormerMembers({
   const [opened, setOpened] = useState<Former | null>(null);
   const [asked, setAsked] = useState(false);
   const [missing, setMissing] = useState(false);
+  const lost = useRef(false);
   const titleId = useId();
   const cancelId = useId();
   const askedId = useId();
@@ -58,6 +63,12 @@ export function FormerMembers({
     setAsked(false);
     setMissing(false);
     step.setError(null);
+    lost.current = false;
+  };
+  const dismiss = () => {
+    const unsure = lost.current;
+    close();
+    if (unsure) onLost();
   };
   async function submit() {
     if (!opened) return;
@@ -65,7 +76,11 @@ export function FormerMembers({
     if (!asked) return;
     const done = await step.run(
       opened.account_id,
-      (client) => closeFormerMember(client, record.id, opened.account_id),
+      async (client) => {
+        const answer = await closeFormerMember(client, record.id, opened.account_id);
+        if (answer.status === "unavailable") lost.current = true;
+        return answer;
+      },
       (refusal) => {
         if (!formerMemberMoved(refusal)) return;
         close();
@@ -128,7 +143,7 @@ export function FormerMembers({
       ) : null}
       <Dialog
         open={opened !== null}
-        onClose={close}
+        onClose={dismiss}
         locked={step.busy}
         title={t.rich("dialogTitle", {
           // Isolated: a Latin name ending in a dot must not take the Arabic question mark's side.

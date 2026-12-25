@@ -12,6 +12,22 @@ begin
 end $$;
 
 -- ---- QA7: the last active member of a company ----------------------------------------------------------------------------------------------
+-- PROVISIONAL (cahier silent): "another active member" is one who can sign in, so an active account with a password or Google. A person invited
+-- who never signed in does not count: else the only one able to sign in would leave a running order or an unpaid invoice to nobody. It also
+-- decides the #416 claim check. The body of 0169, with that condition; owner and grants stay.
+grant create on schema core to fastgo_account_writer;
+select set_config('role', 'fastgo_account_writer', true);
+create or replace function core.sole_member_companies() returns setof uuid
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select m.company_id from core.company_members m
+   where m.account_id = core.app_user_id() and m.removed_at is null
+     and not exists (select 1 from core.company_members o join core.accounts a on a.id = o.account_id
+                      where o.company_id = m.company_id and o.account_id <> m.account_id and o.removed_at is null and a.status = 'active'
+                        and (a.password_hash is not null or a.google_sub is not null))
+$$;
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_account_writer;
+
 -- "Block for both": while any order of the company is not final (also one another member created) or an invoice of the company is not fully
 -- paid, its last active member does not close. With another active member left, nothing changes. The eraser already reads those orders
 -- (0169) and these columns of the invoices (0067).
@@ -119,7 +135,7 @@ select set_config('role', 'fastgo_account_writer', true);
 
 -- 'closed', or the outcome of core.close_account that held it back ('activeOrder', 'amountDue', 'openClaim'), with nothing written.
 -- Errors the API maps: 42501 not an admin, P0002 never a member of the company, 55000 + hint stillMember or closed.
-create function core.close_former_member(p_company uuid, p_account uuid, p_at timestamptz) returns text
+create function core.close_former_member(p_company uuid, p_account uuid) returns text
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
@@ -130,8 +146,8 @@ declare
 begin
   perform 1 from core.accounts a where a.id = v_actor and a.status = 'active' and a.role = 'admin' for share;
   if not found then raise exception 'forbidden: not allowed to close an account' using errcode = 'insufficient_privilege'; end if;
-  if p_company is null or p_account is null or p_at is null then
-    raise exception 'the company, the person and the time are required' using errcode = 'null_value_not_allowed';
+  if p_company is null or p_account is null then
+    raise exception 'the company and the person are required' using errcode = 'null_value_not_allowed';
   end if;
 
   -- The one lock order of the team (0076): the team locks, in id order, before any row of the person.
@@ -165,14 +181,14 @@ begin
   delete from core.idempotency_keys where account_id = p_company::text and body ->> 'account_id' = p_account::text;
   perform set_config('app.company_id', v_setting, true);
 
-  -- dated by the database, not by p_at, as the other audit lines of this role (it has no right to set `at`)
+  -- dated by the database, as the other audit lines of this role (it has no right to set `at`)
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, 'admin', 'customer.member_account_closed', 'account', p_account::text,
             jsonb_build_object('company_id', p_company));
   return 'closed';
 end $$;
-revoke execute on function core.close_former_member(uuid, uuid, timestamptz) from public;
-grant execute on function core.close_former_member(uuid, uuid, timestamptz) to fastgo_app;
+revoke execute on function core.close_former_member(uuid, uuid) from public;
+grant execute on function core.close_former_member(uuid, uuid) to fastgo_app;
 
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_account_writer;

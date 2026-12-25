@@ -83,6 +83,8 @@ async function company(...members: string[]): Promise<string> {
     );
   return id;
 }
+const signsIn = (id: string) =>
+  q("update core.accounts set password_hash = 'x' where id = $1", [id]);
 /** An order (any state, S3) of one owner; returns its tracking number. */
 async function order(
   owner: { account?: string; company?: string },
@@ -678,6 +680,7 @@ describe("GH-24 B2 RV-20: a close in flight and a claim writer (two connections)
     async (writer) => {
       const [a, b] = [await account("merchant"), await account("merchant")];
       const c = await company(a, b);
+      await signsIn(b); // QA7: else A is the last who can sign in, and B's claim holds A
       const code = await order({ company: c }, a, "delivered");
       const mine = await create({ user: a, company: c }, code);
       await resolve(mine, AT);
@@ -752,6 +755,7 @@ describe("GH-24 B3 (PROVISIONAL, G-26): an unresolved claim blocks the close; a 
   it("a merchant member is blocked by the claims THEY opened only, not by another member's claim on a company order", async () => {
     const [a, b] = [await account("merchant"), await account("merchant")];
     const c = await company(a, b);
+    await signsIn(b);
     await create({ user: b, company: c }, await order({ company: c }, b, "delivered"));
     expect((await as({ user: a, company: c }, "select core.close_account() as r"))[0]!.r).toBe(
       "closed",
