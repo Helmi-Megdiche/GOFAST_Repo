@@ -8651,7 +8651,7 @@ native-speaker review before release (CLAUDE.md).
 | `team.role.save` | حفظ | Enregistrer | [ ] |
 | `team.role.saved` | تم حفظ الدور. | Rôle enregistré. | [ ] |
 | `team.role.title` | دور <name></name> | Rôle de <name></name> | [ ] |
-| `team.roleHint` | يدير المسؤول الفريق ونقاط الاستلام والمؤسسة. ويطّلع المستخدم على النقاط ويقدّم الطلبات. | Un administrateur gère l'équipe, les points d'enlèvement et l'entreprise. Un utilisateur consulte les points et passe des commandes. | [ ] |
+| `team.roleHint` | يدير المسؤول الفريق ونقاط الاستلام، ويطّلع على معلومات المؤسسة. ويطّلع المستخدم على النقاط ويقدّم الطلبات. | Un administrateur gère l'équipe et les points d'enlèvement, et voit les informations de l'entreprise. Un utilisateur consulte les points et passe des commandes. | [ ] |
 | `team.roles.admin` | مسؤول | Administrateur | [ ] |
 | `team.roles.user` | مستخدم | Utilisateur | [ ] |
 | `team.tableLabel` | أعضاء الفريق | Membres de l'équipe | [ ] |

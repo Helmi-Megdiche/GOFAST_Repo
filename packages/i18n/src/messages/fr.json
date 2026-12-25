@@ -9837,7 +9837,7 @@
       "admin": "Administrateur",
       "user": "Utilisateur"
     },
-    "roleHint": "Un administrateur gère l'équipe, les points d'enlèvement et l'entreprise. Un utilisateur consulte les points et passe des commandes.",
+    "roleHint": "Un administrateur gère l'équipe et les points d'enlèvement, et voit les informations de l'entreprise. Un utilisateur consulte les points et passe des commandes.",
     "pending": "Invitation en attente",
     "noName": "Sans nom",
     "noEmail": "Aucun",

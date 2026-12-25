@@ -9837,7 +9837,7 @@
       "admin": "Administrator",
       "user": "User"
     },
-    "roleHint": "An administrator manages the team, the pickup points and the company. A user sees the points and places orders.",
+    "roleHint": "An administrator manages the team and the pickup points, and sees the company's details. A user sees the points and places orders.",
     "pending": "Invitation pending",
     "noName": "No name",
     "noEmail": "None",

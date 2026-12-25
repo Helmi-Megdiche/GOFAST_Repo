@@ -4,8 +4,8 @@ TeamRole:
   description: >-
     MER6 (PRO-01). The role of a person inside a merchant company. The cahier does not detail the roles (regles.md:193, `company_members`
     has only a `role` field); the two values follow the P07 mockup ("Administratrice", "Utilisateur") and `Me.role`. PROVISIONAL (team
-    choice, MER6): an `admin` manages the team and the pickup points (EX12), a `user` reads them and orders. The person who signed the
-    company up is `admin`.
+    choice, MER6): an `admin` reads and manages the team, manages the pickup points (EX12) and reads the company page; a `user`
+    reads the pickup points and orders (H5). The person who signed the company up is `admin`.
 TeamMember:
   type: object
   required: [account_id, name, phone, email, role, password_set, joined_at]
