@@ -48,7 +48,7 @@ const ORDERS = new Set([
   "getOrder",
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderCopy", // CMD-11: the same scope, read by the RLS
-  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0177), another's is 404
+  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0180), another's is 404
   "createRecurringOrder",
   "getRecurringOrder",
   "stopRecurringOrder",
@@ -411,6 +411,9 @@ const COD_PAYOUTS = new Set([
   "getCodBalance",
 ]);
 
+/** PRO-09: the merchant's returns. `gestion.returns_analysis` (0178) reads the company from the session and refuses any other role. */
+const RETURNS = new Set(["getReturnsAnalysis"]);
+
 /** MER9 (BO-10, DR12, PRO-01): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all, a merchant its own. */
 const COMPANIES = new Set(["listCompanies", "getCompany", "getMyCompany"]);
 
@@ -634,6 +637,7 @@ export class AuthOwners extends OwnerCheck {
       IMPORTS.has(id) ||
       LABELS.has(id) ||
       COD_PAYOUTS.has(id) ||
+      RETURNS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id) ||

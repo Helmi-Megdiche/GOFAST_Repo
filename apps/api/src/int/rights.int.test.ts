@@ -49,7 +49,7 @@ const EXPECTED: Record<string, Expect> = {
   // GES-09 (0146) RV-21: the recurring rounds, as the rounds.
   "core.recurring_rounds": { app: [], ro: "none", rls: true },
   "core.recurring_round_companies": { app: [], ro: "none", rls: true },
-  // CMD-11 (0177): the recurring orders, written by the app under RLS, column by column; the worker reaches them through two definers only.
+  // CMD-11 (0180): the recurring orders, written by the app under RLS, column by column; the worker reaches them through two definers only.
   "core.recurring_orders": {
     app: ["SELECT"],
     appCols: {
@@ -1388,7 +1388,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GES-09 (0146): the recurring rounds and their merchants.
   "core.recurring_rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.recurring_round_companies": { t: ["DELETE", "INSERT", "SELECT"] },
-  // CMD-11 (0177): the worker's due list and the SMS of a day with no order.
+  // CMD-11 (0180): the worker's due list and the SMS of a day with no order.
   "core.recurring_orders": { t: ["SELECT"] },
   "core.recurring_order_days": { t: ["SELECT"] },
   "core.order_weight_prices": {
@@ -1771,7 +1771,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
   // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
-  // CMD-11 (0177): the role, to pick an admin of the company.
+  // CMD-11 (0180): the role, to pick an admin of the company.
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "removed_at", "role"] } },
   "core.return_charges": {
     c: {
@@ -2159,6 +2159,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "arrival_zone_id", // 0161 (QB1): the delivery zone of the breakdown
         "cancel_fee",
         "cancel_fee_millimes",
+        "content", // PRO-09 (0178): the product of the returns analysis
         "created_at", // ADM2 (0083): with price_list_id, the grid of an order (price_grid_of_order)
         "created_by",
         "declared_value_millimes", // BOR3 (0091): the cap of R802

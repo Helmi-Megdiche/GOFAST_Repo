@@ -64,6 +64,7 @@ import type {
   CodPayoutPage,
   CreditBalance,
   MerchantDashboard,
+  ReturnsAnalysis,
   Statement,
 } from "./merchant-money";
 import type { ImportRequest, ImportResult } from "./order-import";
@@ -789,6 +790,8 @@ export interface MerchantPort {
 export interface MerchantMoneyPort {
   readonly kind: "mock" | "api";
   dashboard(session: Session): Promise<MerchantDashboard>;
+  /** PRO-09: the returns by reason, city and product; `from` and `to` are Tunis days, both included. */
+  returnsAnalysis(session: Session, period: { from: string; to: string }): Promise<ReturnsAnalysis>;
   creditBalance(session: Session): Promise<CreditBalance>;
   /** One page, newest first. */
   payouts(session: Session, cursor?: string): Promise<CodPayoutPage>;

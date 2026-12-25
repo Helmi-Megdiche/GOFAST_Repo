@@ -235,6 +235,10 @@
         "title": "Invoice | GOFAST",
         "description": "The details of one of your company's invoices."
       },
+      "proReturns": {
+        "title": "Returns | GOFAST",
+        "description": "Your company's returns by reason, city and product."
+      },
       "recurringOrders": {
         "title": "Recurring orders | GOFAST",
         "description": "Your GOFAST recurring orders: days, pickup time and agreed price."
@@ -1715,7 +1719,8 @@
       "points": "Pickup points",
       "team": "Team",
       "labels": "Labels",
-      "api": "API"
+      "api": "API",
+      "returns": "Returns"
     },
     "home": {
       "title": "My account",
@@ -2236,10 +2241,6 @@
     "alreadyStopped": "This promo code is already stopped."
   },
   "apiSms": {
-    "recurring": {
-      "priceChanged": "GOFAST: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
-      "notPlaced": "GOFAST: your recurring order of {date} could not be placed. See: {url}"
-    },
     "campaignOptOut": "Stop receiving our offers: {link}",
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
     "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
@@ -2252,7 +2253,11 @@
     "delivered": "GOFAST: your parcel {tracking_number} has been delivered.",
     "invoiceReminderDueToday": "GOFAST: invoice {number} is due today. Amount left to pay: {amount}.",
     "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}.",
-    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone."
+    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone.",
+    "recurring": {
+      "priceChanged": "GOFAST: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
+      "notPlaced": "GOFAST: your recurring order of {date} could not be placed. See: {url}"
+    }
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",
@@ -9629,7 +9634,8 @@
     "prices": {
       "title": "{count, plural, one {# order is waiting for you to accept a new price.} other {# orders are waiting for you to accept a new price.}}",
       "more": "{count, plural, one {and # more} other {and # more}}"
-    }
+    },
+    "reasonsLink": "See the analysis"
   },
   "merchantImport": {
     "title": "Import orders",
@@ -10592,6 +10598,40 @@
     "unavailable": "The service is not answering. Nothing is confirmed: check your connection and try again.",
     "retry": "Try again",
     "noscript": "This button needs JavaScript. You can also turn offers off in your profile."
+  },
+  "merchantReturns": {
+    "title": "Returns",
+    "period": "Period",
+    "lastDays": "Last 30 days",
+    "loading": "Loading your returns…",
+    "error": "Your returns could not be loaded.",
+    "retry": "Try again",
+    "percent": "{percent}%",
+    "sentBack": "Parcels sent back",
+    "rate": "Return rate",
+    "rateNone": "No delivery in the period",
+    "rateDetail": "Returns out of parcels delivered or sent back",
+    "delivered": "Parcels delivered",
+    "byReason": "By reason",
+    "noAttempt": "Sent back with no delivery attempt",
+    "byCity": "By city",
+    "byProduct": "By product",
+    "city": "City",
+    "product": "Product",
+    "returnsColumn": "Returns",
+    "deliveredColumn": "Delivered",
+    "rateColumn": "Rate",
+    "reasonColumn": "Main reason",
+    "noReason": "No reason",
+    "noCity": "City not given",
+    "noProduct": "Content not given",
+    "cityCaption": "Returns by city of delivery",
+    "productCaption": "Returns by product",
+    "otherCities": "And {count, plural, one {# other city} other {# other cities}}, {returned, plural, one {# return} other {# returns}}",
+    "otherProducts": "And {count, plural, one {# other product} other {# other products}}, {returned, plural, one {# return} other {# returns}}",
+    "productHint": "A product is the content written on the order. Write it the same way each time to see it on one line.",
+    "emptyTitle": "No return in the period",
+    "emptyText": "No parcel was sent back. Choose another period to compare."
   },
   "recurring": {
     "button": "Repeat this order",

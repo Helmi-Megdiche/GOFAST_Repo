@@ -1,0 +1,84 @@
+# PRO-09 (YC2): the returns of a merchant's company.
+ReturnsAnalysis:
+  type: object
+  required: [from, to, generated_at, total, reasons, without_reason, cities, products]
+  additionalProperties: false
+  properties:
+    from: { type: string, format: date }
+    to: { type: string, format: date }
+    generated_at: { $ref: "common.yaml#/UtcTimestamp" }
+    total: { $ref: "merchant-dashboard.yaml#/MerchantResults" }
+    reasons:
+      type: array
+      description: >-
+        Why the parcels of `total.returned` came back, most frequent first: the reason of the last failed delivery of each (R502). With
+        `without_reason`, the counts add up to `total.returned`.
+      items: { $ref: "merchant-dashboard.yaml#/MerchantReturnReason" }
+    without_reason:
+      type: integer
+      minimum: 0
+      description: Parcels sent back with no failed delivery.
+    cities: { $ref: "#/ReturnsByCity" }
+    products: { $ref: "#/ReturnsByProduct" }
+ReturnsByCity:
+  type: object
+  description: The cities with at least one return, most returns first.
+  required: [rows, others]
+  additionalProperties: false
+  properties:
+    rows:
+      type: array
+      maxItems: 20
+      items: { $ref: "#/ReturnsCity" }
+    others: { $ref: "#/ReturnsOthers" }
+ReturnsByProduct:
+  type: object
+  description: The products with at least one return, most returns first.
+  required: [rows, others]
+  additionalProperties: false
+  properties:
+    rows:
+      type: array
+      maxItems: 20
+      items: { $ref: "#/ReturnsProduct" }
+    others: { $ref: "#/ReturnsOthers" }
+ReturnsOthers:
+  type: object
+  description: What the 20 rows leave out. Both are 0 when every city or product with a return is in `rows`.
+  required: [count, returned]
+  additionalProperties: false
+  properties:
+    count: { type: integer, minimum: 0, description: Cities or products left out. }
+    returned: { type: integer, minimum: 0, description: The parcels sent back among them. }
+ReturnsCity:
+  type: object
+  required: [zone_id, name, name_ar, name_en, delivered, returned, main_reason]
+  additionalProperties: false
+  properties:
+    zone_id:
+      description: The délégation of delivery. Null, with null names, for the orders that have none.
+      oneOf:
+        - $ref: "common.yaml#/ResourceId"
+        - type: "null"
+    name: { type: [string, "null"] }
+    name_ar: { type: [string, "null"] }
+    name_en: { type: [string, "null"] }
+    delivered: { type: integer, minimum: 0 }
+    returned: { type: integer, minimum: 1 }
+    main_reason: { $ref: "#/ReturnsMainReason" }
+ReturnsProduct:
+  type: object
+  required: [content, delivered, returned, main_reason]
+  additionalProperties: false
+  properties:
+    content:
+      type: [string, "null"]
+      description: The product as written on the most recent of its orders counted here. Null for the orders with no content.
+    delivered: { type: integer, minimum: 0 }
+    returned: { type: integer, minimum: 1 }
+    main_reason: { $ref: "#/ReturnsMainReason" }
+ReturnsMainReason:
+  description: The most frequent reason of the row's returns, the first in alphabetical order of the code when two are equal. Null when none has a reason.
+  oneOf:
+    - $ref: "mission.yaml#/FailureReasonCode"
+    - type: "null"

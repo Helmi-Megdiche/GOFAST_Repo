@@ -3,6 +3,7 @@ import type {
   CodPayoutPage,
   CreditBalance,
   MerchantDashboard,
+  ReturnsAnalysis,
   Statement,
 } from "../merchant-money";
 
@@ -44,6 +45,56 @@ export function mockDashboard(accountId: string, at: number): MerchantDashboard 
       to_transfer_millimes: rich ? 238_500 : 0,
       with_drivers_millimes: rich ? 75_000 : 0,
       collected_week_millimes: rich ? 1_248_000 : 0,
+    },
+  };
+}
+
+/** PRO-09: the same example figures for any period; they agree with the dashboard's 30 days. */
+export function mockReturnsAnalysis(
+  accountId: string,
+  period: { from: string; to: string },
+  at: number,
+): ReturnsAnalysis {
+  const rich = accountId === MERCHANT;
+  const dashboard = mockDashboard(accountId, at);
+  const city = (
+    n: number,
+    name: string,
+    name_ar: string,
+    delivered: number,
+    returned: number,
+    main_reason: "recipientAbsent" | "recipientRefused" | "addressIncorrect",
+  ) => ({ zone_id: id(900 + n), name, name_ar, name_en: name, delivered, returned, main_reason });
+  return {
+    ...period,
+    generated_at: dashboard.generated_at,
+    total: dashboard.results_30d,
+    reasons: dashboard.return_reasons,
+    without_reason: 0,
+    cities: {
+      rows: rich
+        ? [
+            city(1, "La Marsa", "المرسى", 190, 28, "recipientAbsent"),
+            city(2, "Sfax Ville", "صفاقس المدينة", 150, 20, "recipientRefused"),
+            city(3, "Sousse Ville", "سوسة المدينة", 100, 12, "addressIncorrect"),
+          ]
+        : [],
+      others: { count: 0, returned: 0 },
+    },
+    products: {
+      rows: rich
+        ? [
+            { content: "Robe d'été", delivered: 180, returned: 32, main_reason: "recipientAbsent" },
+            {
+              content: "Chaussures",
+              delivered: 170,
+              returned: 18,
+              main_reason: "recipientRefused",
+            },
+            { content: null, delivered: 90, returned: 10, main_reason: "addressIncorrect" },
+          ]
+        : [],
+      others: { count: 0, returned: 0 },
     },
   };
 }

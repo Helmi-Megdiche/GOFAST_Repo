@@ -1182,7 +1182,7 @@ export const emailSends = core.table("email_sends", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
 
-/** CMD-11 (0177): a finished order repeated on chosen weekdays; no personal data, the content is read from the source order. */
+/** CMD-11 (0180): a finished order repeated on chosen weekdays; no personal data, the content is read from the source order. */
 export const recurringOrders = core.table("recurring_orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   ownerAccountId: uuid("owner_account_id").references(() => accounts.id),
@@ -1209,7 +1209,7 @@ export const recurringOrders = core.table("recurring_orders", {
   stoppedAt: timestamp("stopped_at", { withTimezone: true }),
 });
 
-/** CMD-11 (0177): what became of one day of a recurring order, one row at most. */
+/** CMD-11 (0180): what became of one day of a recurring order, one row at most. */
 export const recurringOrderDays = core.table(
   "recurring_order_days",
   {

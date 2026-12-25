@@ -1515,6 +1515,13 @@
    "prs": [559]
   },
   {
+   "id": "YA1",
+   "group": "clientextras",
+   "title": "Recurring orders, price checked again each time (CMD-11)",
+   "state": "done",
+   "prs": [614]
+  },
+  {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",
@@ -1576,6 +1583,13 @@
    "title": "Chat between the customer who ordered and the driver, during the delivery",
    "state": "done",
    "prs": [562]
+  },
+  {
+   "id": "YC2",
+   "group": "merchants",
+   "title": "Merchant's returns by product, city and reason (PRO-09)",
+   "state": "done",
+   "prs": [613]
   },
   {
    "id": "XC7",

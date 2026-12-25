@@ -3144,6 +3144,14 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/me/merchant-dashboard" }),
   },
+  // PRO-09 (EX11): the merchant's own company, named by the session.
+  getReturnsAnalysis: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/me/returns-analysis?from=2026-12-01&to=2026-12-31",
+    }),
+  },
   createCodPayout: {
     success: 201,
     prepare: async () => {

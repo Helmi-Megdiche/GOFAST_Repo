@@ -32,6 +32,15 @@ export function createApiMoney(client: Client): MerchantMoneyPort {
       return data;
     },
 
+    async returnsAnalysis(_session, { from, to }) {
+      const { data, error, response } = await client.GET("/v1/me/returns-analysis", {
+        ...NO_STORE,
+        params: { query: { from, to } },
+      });
+      if (!response.ok || !data) fail(response.status, error);
+      return data;
+    },
+
     async creditBalance() {
       const { data, error, response } = await client.GET("/v1/credit-balance", NO_STORE);
       if (!response.ok || !data) fail(response.status, error);

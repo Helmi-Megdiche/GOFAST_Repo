@@ -5,6 +5,7 @@ import {
   mockDashboard,
   mockPayout,
   mockPayouts,
+  mockReturnsAnalysis,
   mockStatements,
 } from "./fixtures/merchant-money";
 import type { MerchantMoneyPort } from "./ports";
@@ -15,6 +16,7 @@ import type { MerchantMoneyPort } from "./ports";
  */
 type Schemas = components["schemas"];
 export type MerchantDashboard = Schemas["MerchantDashboard"];
+export type ReturnsAnalysis = Schemas["ReturnsAnalysis"];
 export type CreditBalance = Schemas["CreditBalance"];
 export type CodPayoutSummary = Schemas["CodPayoutSummary"];
 export type CodPayoutDetail = Schemas["CodPayoutDetail"];
@@ -34,6 +36,8 @@ export function createMockMoney(now: () => number = Date.now): MerchantMoneyPort
       const figures = mockDashboard(session.accountId, now());
       return session.role === "admin" ? figures : { ...figures, cod: null };
     },
+    returnsAnalysis: async (session, period) =>
+      mockReturnsAnalysis(session.accountId, period, now()),
     creditBalance: async (session) => {
       requireMoneyReader(session);
       return mockBalance(session.accountId);

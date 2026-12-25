@@ -578,7 +578,7 @@ describe("definer functions", () => {
       "recurring_due_read", // GES-09 (0146)
       "recurring_holds", // GES-09 (0146)
       "recurring_merchants", // GES-09 (0146)
-      "recurring_orders_due", // CMD-11 (0177): the worker's
+      "recurring_orders_due", // CMD-11 (0180): the worker's
       "recurring_read", // GES-09 (0146)
       "recurring_stop", // GES-09 (0146)
       "recurring_update", // GES-09 (0146)
@@ -644,7 +644,7 @@ describe("definer functions", () => {
       "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
       "set_unavailable_days", // LIV-11 (0154)
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
-      "sms_recurring_payload", // CMD-11 (0177): read by the worker
+      "sms_recurring_payload", // CMD-11 (0180): read by the worker
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
       "sms_weight_payload",
@@ -1221,8 +1221,8 @@ describe("definer functions", () => {
         "save_push_device", // APP-04 (0160)
         "save_push_subscription",
         "sms_slot_payload", // GH-38 SUI-03 (0057)
-        "sms_recurring_payload", // CMD-11 (0177)
-        "recurring_orders_due", // CMD-11 (0177)
+        "sms_recurring_payload", // CMD-11 (0180)
+        "recurring_orders_due", // CMD-11 (0180)
         "purge_recipient_positions", // GH-38 SUI-03 (0057)
         "recipient_link_apply", // GH-38 SUI-03 (0057)
         "recipient_link_lock", // GH-38 SUI-03 (0057)
@@ -1508,7 +1508,7 @@ describe("definer functions", () => {
           f.proname === "push_payload" || // CLX6 (0135)
           f.proname === "drop_push_subscription" ||
           f.proname === "sms_slot_payload" ||
-          f.proname === "sms_recurring_payload" || // CMD-11 (0177)
+          f.proname === "sms_recurring_payload" || // CMD-11 (0180)
           f.proname === "recurring_orders_due" ||
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||

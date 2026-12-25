@@ -2737,6 +2737,26 @@ export interface paths {
         patch: operations["updateRecipient"];
         trace?: never;
     };
+    "/v1/me/returns-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The merchant's returns by product, city and reason, for a period
+         * @description PRO-09. The signed-in merchant's own company, read only, for every member of the team: no amount is in it (H5). The parcels sent back in the period, by reason, by city of delivery and by product, each beside the parcels delivered, so that a rate can be shown. The days are days in Africa/Tunis, both included, and one consistent read up to `generated_at`. The parcels counted, and their reasons, are those of `getMerchantDashboard`: over the same 30 days the two agree. Refusals: those of `getOrdersReport`. The cahier names no route for this screen: the route is an addition. PROVISIONAL (YC2, cahier silent): GOFAST stores no product, so a product is the text the merchant wrote as the content of the order, compared without capitals, accents or repeated spaces. The city is the délégation of delivery.
+         */
+        get: operations["getReturnsAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/team": {
         parameters: {
             query?: never;
@@ -11351,6 +11371,56 @@ export interface components {
          * @enum {string}
          */
         ReturnFault: "none" | "gofast";
+        ReturnsAnalysis: {
+            cities: components["schemas"]["ReturnsByCity"];
+            /** Format: date */
+            from: string;
+            generated_at: components["schemas"]["UtcTimestamp"];
+            products: components["schemas"]["ReturnsByProduct"];
+            /** @description Why the parcels of `total.returned` came back, most frequent first: the reason of the last failed delivery of each (R502). With `without_reason`, the counts add up to `total.returned`. */
+            reasons: components["schemas"]["MerchantReturnReason"][];
+            /** Format: date */
+            to: string;
+            total: components["schemas"]["MerchantResults"];
+            /** @description Parcels sent back with no failed delivery. */
+            without_reason: number;
+        };
+        /** @description The cities with at least one return, most returns first. */
+        ReturnsByCity: {
+            others: components["schemas"]["ReturnsOthers"];
+            rows: components["schemas"]["ReturnsCity"][];
+        };
+        /** @description The products with at least one return, most returns first. */
+        ReturnsByProduct: {
+            others: components["schemas"]["ReturnsOthers"];
+            rows: components["schemas"]["ReturnsProduct"][];
+        };
+        ReturnsCity: {
+            delivered: number;
+            main_reason: components["schemas"]["ReturnsMainReason"];
+            name: string | null;
+            name_ar: string | null;
+            name_en: string | null;
+            returned: number;
+            /** @description The délégation of delivery. Null, with null names, for the orders that have none. */
+            zone_id: components["schemas"]["ResourceId"] | null;
+        };
+        /** @description The most frequent reason of the row's returns, the first in alphabetical order of the code when two are equal. Null when none has a reason. */
+        ReturnsMainReason: components["schemas"]["FailureReasonCode"] | null;
+        /** @description What the 20 rows leave out. Both are 0 when every city or product with a return is in `rows`. */
+        ReturnsOthers: {
+            /** @description Cities or products left out. */
+            count: number;
+            /** @description The parcels sent back among them. */
+            returned: number;
+        };
+        ReturnsProduct: {
+            /** @description The product as written on the most recent of its orders counted here. Null for the orders with no content. */
+            content: string | null;
+            delivered: number;
+            main_reason: components["schemas"]["ReturnsMainReason"];
+            returned: number;
+        };
         RoleChange: {
             /**
              * Format: date-time
@@ -18089,6 +18159,35 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getReturnsAnalysis: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analysis. A period with nothing gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnsAnalysis"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

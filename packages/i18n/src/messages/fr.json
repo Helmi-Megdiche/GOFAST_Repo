@@ -235,6 +235,10 @@
         "title": "Facture | GOFAST",
         "description": "Le détail d'une facture de votre entreprise."
       },
+      "proReturns": {
+        "title": "Retours | GOFAST",
+        "description": "Les retours de votre entreprise par motif, ville et produit."
+      },
       "recurringOrders": {
         "title": "Commandes récurrentes | GOFAST",
         "description": "Vos commandes récurrentes GOFAST : jours, horaire et prix convenu."
@@ -1715,7 +1719,8 @@
       "points": "Points d'enlèvement",
       "team": "Équipe",
       "labels": "Étiquettes",
-      "api": "API"
+      "api": "API",
+      "returns": "Retours"
     },
     "home": {
       "title": "Mon compte",
@@ -2236,10 +2241,6 @@
     "alreadyStopped": "Ce code promo est déjà arrêté."
   },
   "apiSms": {
-    "recurring": {
-      "priceChanged": "GOFAST : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
-      "notPlaced": "GOFAST : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
-    },
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
     "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
@@ -2252,7 +2253,11 @@
     "delivered": "GOFAST : votre colis {tracking_number} a été livré.",
     "invoiceReminderDueToday": "GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}.",
     "invoiceReminderOverdue": "GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}.",
-    "phoneOrderCode": "GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone."
+    "phoneOrderCode": "GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone.",
+    "recurring": {
+      "priceChanged": "GOFAST : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
+      "notPlaced": "GOFAST : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
+    }
   },
   "apiEmail": {
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",
@@ -9629,7 +9634,8 @@
     "prices": {
       "title": "{count, plural, one {# commande attend que vous acceptiez un nouveau prix.} other {# commandes attendent que vous acceptiez un nouveau prix.}}",
       "more": "{count, plural, one {et # autre} other {et # autres}}"
-    }
+    },
+    "reasonsLink": "Voir l'analyse"
   },
   "merchantImport": {
     "title": "Importer des commandes",
@@ -10592,6 +10598,40 @@
     "unavailable": "Le service ne répond pas. Rien n'est confirmé : vérifiez votre connexion et réessayez.",
     "retry": "Réessayer",
     "noscript": "Ce bouton a besoin de JavaScript. Vous pouvez aussi désactiver les offres dans votre profil."
+  },
+  "merchantReturns": {
+    "title": "Retours",
+    "period": "Période",
+    "lastDays": "30 derniers jours",
+    "loading": "Chargement de vos retours…",
+    "error": "Impossible de charger vos retours.",
+    "retry": "Réessayer",
+    "percent": "{percent} %",
+    "sentBack": "Colis retournés",
+    "rate": "Taux de retour",
+    "rateNone": "Aucune livraison sur la période",
+    "rateDetail": "Retours sur colis livrés et retournés",
+    "delivered": "Colis livrés",
+    "byReason": "Par motif",
+    "noAttempt": "Renvoyé sans livraison tentée",
+    "byCity": "Par ville",
+    "byProduct": "Par produit",
+    "city": "Ville",
+    "product": "Produit",
+    "returnsColumn": "Retours",
+    "deliveredColumn": "Livrés",
+    "rateColumn": "Taux",
+    "reasonColumn": "Motif principal",
+    "noReason": "Aucun motif",
+    "noCity": "Ville non précisée",
+    "noProduct": "Contenu non précisé",
+    "cityCaption": "Retours par ville de livraison",
+    "productCaption": "Retours par produit",
+    "otherCities": "Et {count, plural, one {# autre ville} other {# autres villes}}, {returned, plural, one {# retour} other {# retours}}",
+    "otherProducts": "Et {count, plural, one {# autre produit} other {# autres produits}}, {returned, plural, one {# retour} other {# retours}}",
+    "productHint": "Un produit correspond au contenu indiqué sur la commande. Écrivez-le de la même façon à chaque fois pour le voir sur une seule ligne.",
+    "emptyTitle": "Aucun retour sur la période",
+    "emptyText": "Aucun colis n'a été retourné. Choisissez une autre période pour comparer."
   },
   "recurring": {
     "button": "Répéter cette commande",

@@ -16,6 +16,7 @@ describe("space nav", () => {
       expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
         "/pro",
         "/pro/commandes",
+        "/pro/retours",
         "/pro/import",
         "/pro/etiquettes",
         ...(role === "admin" ? ["/pro/cod", "/pro/factures", "/pro/releves"] : []),
@@ -44,6 +45,7 @@ describe("space nav", () => {
     expect(SPACE_NAV.merchant.map((e) => e.href)).toEqual([
       "/pro",
       "/pro/commandes",
+      "/pro/retours",
       "/pro/import",
       "/pro/etiquettes",
       "/pro/cod",
