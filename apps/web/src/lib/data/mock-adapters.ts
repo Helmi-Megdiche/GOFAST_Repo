@@ -47,6 +47,7 @@ import { cancelOption, mockCancelOffer, mockCancelRecord } from "./cancel-option
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
 import { activePickupMission } from "./states";
+import { mockRecurringPort } from "./recurring";
 import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupRecipientLink, updateRecipientLink } from "./recipient-links";
 import { lookupTracking } from "./tracking";
@@ -88,6 +89,7 @@ import type {
   QuoteAnswer,
   ProfilePort,
   PushPort,
+  RecurringPort,
   HomePort,
   InvoicesPort,
   ContactPort,
@@ -504,4 +506,8 @@ export function createMockPush(): PushPort {
     throw new Error("no push without the API");
   };
   return { available: false, publicKey: async () => null, save: none, remove: none };
+}
+
+export function createMockRecurring(): RecurringPort {
+  return mockRecurringPort();
 }

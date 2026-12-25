@@ -53,6 +53,12 @@ import {
 } from "./orders/proof-erasure.ts";
 import { purgeTestOrders } from "./merchants/partner/test-orders-purge.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
+import {
+  RECURRING_EVERY_MS,
+  type RecurringServices,
+  runRecurringOrders,
+} from "./orders/recurring-orders-job.ts";
+import { runRecurringSms } from "./orders/recurring-sms.ts";
 import { runWeightSms } from "./dispatch/weight-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
@@ -77,6 +83,8 @@ export type WorkerEvery = {
   auditMs: number;
   /** FE-13: the notifications; the constant when left out. */
   pushMs?: number;
+  /** CMD-11: the recurring orders; the constant when left out. */
+  recurringMs?: number;
   /** XA4: the webhooks; the constant when left out. */
   webhooksMs?: number;
   /** CLX8: the daily erasure of the old proof images, and its first pass after a start; the constants when left out. */
@@ -108,6 +116,7 @@ export const WORKER_EVERY: WorkerEvery = {
   auditMs: AUDIT_SEAL_EVERY_MS,
   pushMs: PUSH_EVERY_MS,
   webhooksMs: WEBHOOKS_EVERY_MS,
+  recurringMs: RECURRING_EVERY_MS,
   proofFilesMs: PROOF_ERASURE_EVERY_MS,
   proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
   uploadsMs: PUBLIC_UPLOADS_EVERY_MS,
@@ -133,6 +142,8 @@ export type WorkerLoops = {
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long), and the counts of the notices WhatsApp handed back to SMS. The tracking SMS job also handles a database
  * error row by row itself (#188, `runOutboxPass`: a transaction per row, the same line, and one `worker_row_error` line with the row id). The jobs'
  * own code is not here.
+ * With the app login (CMD-11), the orders of the recurring orders are made as their customers; stop() ends a pass after the order in
+ * progress.
  * With the VAPID keys or the FCM settings, the push notifications leave in their own loop (FE-13, APP-04), with no transaction open while they are sent.
  * With a file store, the images of the proofs older than 12 months are erased (CLX8, D9) once a day, with a first pass a few minutes
  * after the start: a daily interval alone never fires on a worker restarted by every deploy. A pass stopped by stop() ends after the
@@ -159,6 +170,8 @@ export function startWorkerLoops(
     publicUploads?: (figure: PublicUploadsFigure) => void;
     /** FE-13, APP-04: given only when one of the two senders is set up; none, no loop. */
     push?: PushSenders;
+    /** CMD-11: given only when the app login is set (APP_DATABASE_URL); without it, no loop. */
+    recurring?: RecurringServices;
     /** XA4 (PRO-07): given only when WEBHOOK_SECRET_KEY is set; no key, no loop. */
     webhooks?: { sender: WebhookSender; key: Buffer };
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
@@ -230,6 +243,10 @@ export function startWorkerLoops(
         deps.publicWebUrl
           ? runRecipientSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)
           : undefined,
+      )
+      // CMD-11: a recurring day with no order, to the person who agreed
+      .then(() =>
+        deps.publicWebUrl ? runRecurringSms(db, deps.sender, deps.publicWebUrl) : undefined,
       ),
   );
   // FE-13: the notifications, in their own loop: a slow push service never holds an SMS.
@@ -240,6 +257,13 @@ export function startWorkerLoops(
   // XA4 (PRO-07): the signed webhooks, in their own loop. A pass does not wait for its sends: a slow shop holds nothing else.
   const webhooks = deps.webhooks && webhookRunner(db, deps.webhooks.sender, deps.webhooks.key);
   if (webhooks) loop("webhooks", every.webhooksMs ?? WEBHOOKS_EVERY_MS, () => webhooks.tick());
+  // CMD-11: the orders of the recurring orders, 24 h ahead.
+  if (deps.recurring) {
+    const recurring = deps.recurring;
+    loop("recurring_orders", every.recurringMs ?? RECURRING_EVERY_MS, () =>
+      runRecurringOrders(db, recurring, undefined, undefined, () => stopping),
+    );
+  }
   // CLX1 (CMD-06): only with the web address, which the link needs.
   if (deps.publicWebUrl) {
     const url = deps.publicWebUrl;

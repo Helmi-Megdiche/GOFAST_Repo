@@ -121,6 +121,12 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     "getOrder",
     "getOrderSlip",
     "getOrderCopy",
+    "listRecurringOrders",
+    "createRecurringOrder",
+    "getRecurringOrder",
+    "stopRecurringOrder",
+    "orderRecurringDay",
+    "skipRecurringDay",
     "cancelOrder",
     "confirmOrder",
   ])(
@@ -226,7 +232,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 296 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -294,6 +300,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createPromoCode",
       "createQuote",
       "createRecipient",
+      "createRecurringOrder",
       "createRecurringRound",
       "createRefund",
       "createReportPdf",
@@ -398,6 +405,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getPhoto",
       "getProofImage",
       "getQuote",
+      "getRecurringOrder",
       "getResultsReport",
       "getReturnsAnalysis",
       "getRound",
@@ -460,6 +468,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listPriceLists",
       "listPromoCodes",
       "listRecipients",
+      "listRecurringOrders",
       "listRecurringRoundMerchants",
       "listRecurringRounds",
       "listRoleChanges",
@@ -492,6 +501,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "matchBankLine",
       "openDriverPhoneRegistration",
       "openStaffInvitation",
+      "orderRecurringDay",
       "proposeCreditNote",
       "rateOrder",
       "readMissionChat",
@@ -526,9 +536,11 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "setDriverUnavailableDays",
       "setDriverWeeklyHours",
       "setMyEmail",
+      "skipRecurringDay",
       "startDriverApplication",
       "stopCampaign",
       "stopPromoCode",
+      "stopRecurringOrder",
       "stopRecurringRound",
       "suspendCustomerRecord",
       "transferCodPayout",

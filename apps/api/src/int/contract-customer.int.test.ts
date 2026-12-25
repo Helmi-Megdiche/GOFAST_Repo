@@ -133,6 +133,23 @@ describe("Schemathesis against the contract: the public site and the customer", 
     );
   });
 
+  // CMD-11: the recurring orders, signed in as the customer. The list answers 200; a generated body or id answers 400, 404 or 422,
+  // all documented (the success paths are in recurring-orders.int.test.ts).
+  it("finds no difference on the recurring orders, signed in", async () => {
+    await schemathesis(
+      [
+        "listRecurringOrders",
+        "createRecurringOrder",
+        "getRecurringOrder",
+        "stopRecurringOrder",
+        "orderRecurringDay",
+        "skipRecurringDay",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.sessionCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // ESP-07: first on the seeded delivery under way (200, 201, 204, then 429 after 20 sends, all documented), then with made-up ids
   // (404). The limit is forgotten between the two, so the 429 of the first hides nothing of the second.
   const CHAT = ["getOrderChat", "readOrderChat", "sendOrderChatMessage"];

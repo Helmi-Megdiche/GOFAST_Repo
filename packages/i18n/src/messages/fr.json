@@ -238,6 +238,14 @@
       "proReturns": {
         "title": "Retours | GOFAST",
         "description": "Les retours de votre entreprise par motif, ville et produit."
+      },
+      "recurringOrders": {
+        "title": "Commandes récurrentes | GOFAST",
+        "description": "Vos commandes récurrentes GOFAST : jours, horaire et prix convenu."
+      },
+      "recurringNew": {
+        "title": "Répéter une commande | GOFAST",
+        "description": "Choisissez les jours et l'horaire d'une commande à répéter."
       }
     },
     "cityPage": {
@@ -2245,7 +2253,11 @@
     "delivered": "GOFAST : votre colis {tracking_number} a été livré.",
     "invoiceReminderDueToday": "GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}.",
     "invoiceReminderOverdue": "GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}.",
-    "phoneOrderCode": "GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone."
+    "phoneOrderCode": "GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone.",
+    "recurring": {
+      "priceChanged": "GOFAST : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
+      "notPlaced": "GOFAST : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
+    }
   },
   "apiEmail": {
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",
@@ -10923,5 +10935,156 @@
     "productHint": "Un produit correspond au contenu indiqué sur la commande. Écrivez-le de la même façon à chaque fois pour le voir sur une seule ligne.",
     "emptyTitle": "Aucun retour sur la période",
     "emptyText": "Aucun colis n'a été retourné. Choisissez une autre période pour comparer."
+  },
+  "recurring": {
+    "button": "Répéter cette commande",
+    "listLink": "Commandes récurrentes",
+    "weekdays": {
+      "1": "Lundi",
+      "2": "Mardi",
+      "3": "Mercredi",
+      "4": "Jeudi",
+      "5": "Vendredi",
+      "6": "Samedi",
+      "7": "Dimanche"
+    },
+    "window": "De <start></start> à <end></end>",
+    "new": {
+      "title": "Répéter une commande",
+      "back": "Retour à la commande",
+      "loading": "Chargement de la commande…",
+      "loadError": "Impossible de charger cette commande.",
+      "cannot": "Cette commande ne peut pas être répétée.",
+      "summary": "Ce qui sera répété",
+      "recipient": "Destinataire",
+      "pickup": "Enlèvement",
+      "dropoff": "Livraison",
+      "parcels": "Colis",
+      "offer": "Offre",
+      "cod": "Contre-remboursement",
+      "codLine": "Colis {n} : <amount></amount>",
+      "codSame": "Le même montant sera encaissé à chaque commande.",
+      "days": "Quels jours ?",
+      "time": "À quelle heure faut-il enlever le colis ?",
+      "daysRequired": "Choisissez au moins un jour.",
+      "timeRequired": "Choisissez un horaire.",
+      "choose": "Choisissez les jours et l'horaire pour voir le prix.",
+      "firstPickup": "Premier enlèvement : <day></day>.",
+      "howTitle": "Comment ça marche",
+      "how1": "Chaque commande est passée 24 h avant l'enlèvement, ou tout de suite s'il est dans moins de 24 h.",
+      "how2": "Elle n'est passée que si le prix et les frais sont exactement ceux affichés.",
+      "how3": "S'ils changent, rien n'est commandé avant votre accord et nous vous envoyons un SMS.",
+      "how4": "Vous pouvez arrêter à tout moment.",
+      "activate": "Activer",
+      "activating": "Activation…",
+      "requoted": "Le prix vient d'être recalculé. Vérifiez-le, puis confirmez.",
+      "lostTitle": "La réponse ne nous est pas parvenue.",
+      "lostText": "La commande récurrente est peut-être déjà activée. Réessayez : elle ne sera pas créée deux fois.",
+      "retry": "Réessayer",
+      "seeList": "Voir mes commandes récurrentes"
+    },
+    "refusals": {
+      "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande.",
+      "accountSuspended": "Votre compte est suspendu. Contactez GOFAST.",
+      "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu. Choisissez un autre mode de paiement.",
+      "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement.",
+      "contractRequired": "Le paiement sur compte demande un contrat validé.",
+      "freightPayerRequired": "Acceptez les conditions du paiement à la livraison pour activer.",
+      "outOfZone": "Une des adresses n'est plus desservie.",
+      "tooHeavy": "Un colis dépasse le poids maximal.",
+      "priceUnavailable": "Aucun prix n'est disponible pour cette commande pour le moment.",
+      "phoneRequired": "Votre compte n'a pas de numéro de téléphone vérifié : aucune commande récurrente ne peut partir. Contactez GOFAST.",
+      "slotInvalid": "Cet horaire n'est pas accepté. Choisissez-en un autre.",
+      "tooMany": "Vous avez déjà 20 commandes récurrentes actives. Arrêtez-en une d'abord.",
+      "notFinished": "Cette commande n'est pas encore terminée.",
+      "notRepeatable": "L'offre Programmée ne peut pas être répétée.",
+      "unavailable": "La commande d'origine n'a plus toutes ses informations. Répétez une autre commande.",
+      "unknown": "La demande n'a pas été acceptée. Vérifiez vos choix.",
+      "alreadyActive": "Cette commande est déjà répétée avec ces jours et cet horaire.",
+      "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété."
+    },
+    "reasons": {
+      "priceChanged": "Le prix ou les frais ont changé depuis votre accord.",
+      "accountSuspended": "Votre compte est suspendu. Contactez GOFAST.",
+      "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande.",
+      "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu.",
+      "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise.",
+      "contractRequired": "Le paiement sur compte demande un contrat validé.",
+      "outOfZone": "Une des adresses n'est plus desservie. Arrêtez cette commande récurrente.",
+      "tooHeavy": "Un colis dépasse le poids maximal.",
+      "priceUnavailable": "Aucun prix n'est disponible pour cette commande pour le moment.",
+      "phoneRequired": "Votre compte n'a pas de numéro de téléphone vérifié : aucune commande ne peut partir. Contactez GOFAST.",
+      "holderGone": "La personne qui avait accepté le prix n'a plus accès au compte. Acceptez le prix pour continuer.",
+      "unavailable": "La commande d'origine n'a plus toutes ses informations. Arrêtez et répétez une autre commande.",
+      "late": "La commande n'a pas pu être passée à temps.",
+      "unknown": "La commande n'a pas pu être passée."
+    },
+    "list": {
+      "title": "Commandes récurrentes",
+      "back": "Mes commandes",
+      "created": "Commande récurrente activée.",
+      "loading": "Chargement…",
+      "error": "Impossible de charger vos commandes récurrentes.",
+      "retry": "Réessayer",
+      "emptyTitle": "Aucune commande récurrente.",
+      "emptyText": "Ouvrez une commande terminée et choisissez « Répéter cette commande ».",
+      "viewOrders": "Voir mes commandes",
+      "active": "Active",
+      "stopped": "Arrêtée",
+      "days": "Jours",
+      "time": "Horaire",
+      "offer": "Offre",
+      "payment": "Règlement",
+      "agreed": "Prix convenu",
+      "next": "Prochain enlèvement",
+      "source": "Commande d'origine <code></code>",
+      "recent": "Derniers jours",
+      "states": {
+        "ordered": "Commandée",
+        "skipped": "Sauté",
+        "missed": "Manqué",
+        "waiting": "En attente"
+      },
+      "seeOrder": "Voir la commande <code></code>",
+      "skipNext": "Sauter le prochain enlèvement",
+      "stop": "Arrêter",
+      "stopTitle": "Arrêter cette commande récurrente ?",
+      "stopText": "Plus aucune commande ne sera créée. Les commandes déjà passées restent.",
+      "stopConfirm": "Arrêter",
+      "cancel": "Annuler",
+      "skippedDone": "Enlèvement sauté. Rien ne sera commandé ce jour-là.",
+      "stoppedDone": "Commande récurrente arrêtée.",
+      "actionFailed": "L'action n'a pas abouti. Réessayez.",
+      "conflict": "La situation a changé entre-temps. La liste a été mise à jour."
+    },
+    "waiting": {
+      "title": "Enlèvement du <day></day> : nous attendons votre réponse.",
+      "see": "Voir le prix du jour",
+      "skip": "Ne pas commander ce jour",
+      "before": "Prix convenu",
+      "now": "Nouveau prix",
+      "order": "Commander à ce prix",
+      "ordering": "Commande en cours…",
+      "next": "Si vous acceptez, ce prix sera utilisé pour les prochaines commandes.",
+      "done": "Commande passée. Ce prix sera utilisé pour les prochaines.",
+      "lost": "La commande est peut-être déjà enregistrée. Réessayez : elle ne sera pas créée deux fois.",
+      "retry": "Réessayer",
+      "feesChanged": "Frais annoncés qui changent",
+      "feeChange": "{fee} : <before></before> avant, <after></after> maintenant.",
+      "refusals": {
+        "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande. Réglez-le, ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "contractRequired": "Le paiement sur compte demande un contrat validé. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "freightPayerRequired": "Acceptez les conditions du paiement à la livraison pour commander ce jour.",
+        "slotInvalid": "L'horaire de cet enlèvement n'est plus accepté. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre horaire.",
+        "unknown": "La commande n'a pas été acceptée. Réessayez plus tard ou ne commandez pas ce jour."
+      }
+    },
+    "home": {
+      "waiting": "{count, plural, one {Une commande récurrente attend votre réponse.} other {# commandes récurrentes attendent votre réponse.}}",
+      "answer": "Répondre"
+    },
+    "driverCalls": "Le livreur appellera le <phone></phone> pour l'enlèvement."
   }
 }

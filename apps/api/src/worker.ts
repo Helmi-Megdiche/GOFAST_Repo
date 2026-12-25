@@ -24,6 +24,7 @@ import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
 import { FcmSender } from "./push/fcm.ts";
 import { WebPushSender } from "./push/sender.ts";
 import { UnsignedSigner } from "./invoices/ttn/signer.ts";
+import { recurringServices } from "./orders/recurring-orders-job.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
 
 // The `worker` process: sends the SMS and the order e-mails of the outbox and purges the expired quotes and idempotency keys (login `fastgo_worker`).
@@ -62,6 +63,19 @@ const webhooks = config.webhookSecretKey
 if (!webhooks) new Logger("worker").warn("WEBHOOK_SECRET_KEY not set: no webhook is sent");
 // #497: the last figure of the public uploads, absent until the first pass.
 let publicUploads: PublicUploadsFigure | undefined;
+// CMD-11: the recurring orders are made AS the customer: a second pool on the app login, with AUTH_SECRET and Redis.
+const appDb =
+  config.appDatabaseUrl && config.authSecret && redis
+    ? new Db(config.appDatabaseUrl, 3, undefined, undefined, config.dbTimeouts)
+    : undefined;
+const recurring =
+  appDb && redis && config.authSecret
+    ? recurringServices({ db: appDb, redis, authSecret: config.authSecret })
+    : undefined;
+if (!recurring)
+  new Logger("worker").warn(
+    "APP_DATABASE_URL, AUTH_SECRET or REDIS_URL not set: no recurring order is made",
+  );
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
 const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
@@ -74,6 +88,7 @@ const loops = startWorkerLoops(db, {
   files,
   push: push.web || push.app ? push : undefined,
   webhooks,
+  recurring,
   publicUploads: (figure) => {
     publicUploads = figure;
   },
@@ -89,4 +104,7 @@ const loops = startWorkerLoops(db, {
       }
     : {}),
 });
-onShutdown("worker", workerShutdownSteps({ loops, health, db, ...(redis ? { redis } : {}) }));
+onShutdown(
+  "worker",
+  workerShutdownSteps({ loops, health, db, appDb, ...(redis ? { redis } : {}) }),
+);

@@ -17,11 +17,21 @@ export default async function Page({ params }: PageParams) {
 
 function Content() {
   const t = useTranslations("merchantOrders");
+  const r = useTranslations("recurring");
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-d2">{t("title")}</h1>
         <div className="flex flex-wrap gap-3 max-sm:w-full">
+          <Button
+            as={Link}
+            href="/pro/commandes/recurrentes"
+            variant="secondary"
+            className="max-sm:w-full"
+          >
+            <Icon name="cal" />
+            {r("listLink")}
+          </Button>
           <Button as={Link} href="/pro/import" variant="secondary" className="max-sm:flex-1">
             <Icon name="file" />
             {t("import")}

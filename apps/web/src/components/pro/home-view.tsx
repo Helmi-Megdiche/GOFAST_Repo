@@ -10,6 +10,7 @@ import { deliveryRate, reasonShares } from "@/lib/data/merchant-math";
 import type { CreditBalance, MerchantDashboard } from "@/lib/data/merchant-money";
 import { useSession } from "@/lib/data/use-session";
 import { DeliveriesChart } from "./home-chart";
+import { WaitingNotice } from "@/components/recurring/waiting-notice";
 import { LoadError, Loading } from "./load-state";
 import { CodDue, ShareBar, amountTag } from "./parts";
 
@@ -41,6 +42,7 @@ export function HomeView() {
 
   return (
     <div className="flex flex-col gap-4">
+      <WaitingNotice space="merchant" />
       {prices.state.status === "ready" && prices.state.data.length > 0 ? (
         <PricesNotice codes={prices.state.data} />
       ) : null}

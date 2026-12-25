@@ -444,6 +444,8 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.invoiceReminderDueToday` | GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}. | [ ] |
 | `apiSms.invoiceReminderOverdue` | GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}. | [ ] |
 | `apiSms.phoneOrderCode` | GOFAST: رمزك هو {code}، صالح لمدة {minutes} دقائق. أعطه فقط لوكيل GOFAST الذي يسجل طلبك على الهاتف. | GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone. | [ ] |
+| `apiSms.recurring.notPlaced` | GOFAST: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url} | GOFAST : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url} | [ ] |
+| `apiSms.recurring.priceChanged` | GOFAST: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url} | GOFAST : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url} | [ ] |
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
@@ -7749,6 +7751,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proStatements.title` | الكشوفات \| GOFAST | Relevés \| GOFAST | [ ] |
 | `meta.pages.proTeam.description` | أشخاص مؤسستك لدى GOFAST. | Les personnes de votre entreprise chez GOFAST. | [ ] |
 | `meta.pages.proTeam.title` | الفريق \| GOFAST | Équipe \| GOFAST | [ ] |
+| `meta.pages.recurringNew.description` | اختر أيام وتوقيت الطلب الذي تريد تكراره. | Choisissez les jours et l'horaire d'une commande à répéter. | [ ] |
+| `meta.pages.recurringNew.title` | تكرار طلب \| GOFAST | Répéter une commande \| GOFAST | [ ] |
+| `meta.pages.recurringOrders.description` | طلباتك المتكررة لدى GOFAST: الأيام والتوقيت والسعر المتفق عليه. | Vos commandes récurrentes GOFAST : jours, horaire et prix convenu. | [ ] |
+| `meta.pages.recurringOrders.title` | الطلبات المتكررة \| GOFAST | Commandes récurrentes \| GOFAST | [ ] |
 | `meta.pages.services.description` | سريع أو عادي أو مجدول: قارن عروض GOFAST وأنواع الشحنات والخيارات. | Express, Standard ou Programmée : comparez les offres GOFAST, les types d'envoi et les options. | [ ] |
 | `meta.pages.services.title` | الخدمات والأسعار \| GOFAST | Services et tarifs \| GOFAST | [ ] |
 | `meta.pages.signIn.description` | تسجيل الدخول إلى حسابك قريبًا. | La connexion à votre compte arrive bientôt. | [ ] |
@@ -8441,6 +8447,137 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.slot.tomorrow` | غدًا | Demain | [ ] |
 | `recipientLink.title` | توصيلتك | Votre livraison | [ ] |
 | `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
+| `recurring.button` | كرّر هذا الطلب | Répéter cette commande | [ ] |
+| `recurring.driverCalls` | سيتصل السائق بالرقم <phone></phone> عند الاستلام. | Le livreur appellera le <phone></phone> pour l'enlèvement. | [ ] |
+| `recurring.home.answer` | الرد | Répondre | [ ] |
+| `recurring.home.waiting` | {count, plural, one {طلب متكرر واحد ينتظر ردك.} two {طلبان متكرران ينتظران ردك.} few {# طلبات متكررة تنتظر ردك.} many {# طلبًا متكررًا ينتظر ردك.} other {# طلب متكرر ينتظر ردك.}} | {count, plural, one {Une commande récurrente attend votre réponse.} other {# commandes récurrentes attendent votre réponse.}} | [ ] |
+| `recurring.list.actionFailed` | لم تنجح العملية. أعد المحاولة. | L'action n'a pas abouti. Réessayez. | [ ] |
+| `recurring.list.active` | نشط | Active | [ ] |
+| `recurring.list.agreed` | السعر المتفق عليه | Prix convenu | [ ] |
+| `recurring.list.back` | طلباتي | Mes commandes | [ ] |
+| `recurring.list.cancel` | إلغاء | Annuler | [ ] |
+| `recurring.list.conflict` | تغيّر الوضع في الأثناء. تم تحديث القائمة. | La situation a changé entre-temps. La liste a été mise à jour. | [ ] |
+| `recurring.list.created` | تم تفعيل الطلب المتكرر. | Commande récurrente activée. | [ ] |
+| `recurring.list.days` | الأيام | Jours | [ ] |
+| `recurring.list.emptyText` | افتح طلبًا منتهيًا واختر «كرّر هذا الطلب». | Ouvrez une commande terminée et choisissez « Répéter cette commande ». | [ ] |
+| `recurring.list.emptyTitle` | لا توجد طلبات متكررة. | Aucune commande récurrente. | [ ] |
+| `recurring.list.error` | تعذّر تحميل طلباتك المتكررة. | Impossible de charger vos commandes récurrentes. | [ ] |
+| `recurring.list.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `recurring.list.next` | الاستلام القادم | Prochain enlèvement | [ ] |
+| `recurring.list.offer` | العرض | Offre | [ ] |
+| `recurring.list.payment` | الدفع | Règlement | [ ] |
+| `recurring.list.recent` | الأيام الأخيرة | Derniers jours | [ ] |
+| `recurring.list.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `recurring.list.seeOrder` | عرض الطلب <code></code> | Voir la commande <code></code> | [ ] |
+| `recurring.list.skipNext` | تخطي الاستلام القادم | Sauter le prochain enlèvement | [ ] |
+| `recurring.list.skippedDone` | تم تخطي الاستلام. لن يُطلب شيء في ذلك اليوم. | Enlèvement sauté. Rien ne sera commandé ce jour-là. | [ ] |
+| `recurring.list.source` | الطلب الأصلي <code></code> | Commande d'origine <code></code> | [ ] |
+| `recurring.list.states.missed` | فات | Manqué | [ ] |
+| `recurring.list.states.ordered` | تم الطلب | Commandée | [ ] |
+| `recurring.list.states.skipped` | تم تخطيه | Sauté | [ ] |
+| `recurring.list.states.waiting` | في الانتظار | En attente | [ ] |
+| `recurring.list.stop` | إيقاف | Arrêter | [ ] |
+| `recurring.list.stopConfirm` | إيقاف | Arrêter | [ ] |
+| `recurring.list.stopText` | لن يُنشأ أي طلب جديد. الطلبات المرسلة سابقًا تبقى. | Plus aucune commande ne sera créée. Les commandes déjà passées restent. | [ ] |
+| `recurring.list.stopTitle` | إيقاف هذا الطلب المتكرر؟ | Arrêter cette commande récurrente ? | [ ] |
+| `recurring.list.stopped` | متوقف | Arrêtée | [ ] |
+| `recurring.list.stoppedDone` | تم إيقاف الطلب المتكرر. | Commande récurrente arrêtée. | [ ] |
+| `recurring.list.time` | التوقيت | Horaire | [ ] |
+| `recurring.list.title` | الطلبات المتكررة | Commandes récurrentes | [ ] |
+| `recurring.list.viewOrders` | عرض طلباتي | Voir mes commandes | [ ] |
+| `recurring.listLink` | الطلبات المتكررة | Commandes récurrentes | [ ] |
+| `recurring.new.activate` | تفعيل | Activer | [ ] |
+| `recurring.new.activating` | جارٍ التفعيل… | Activation… | [ ] |
+| `recurring.new.back` | العودة إلى الطلب | Retour à la commande | [ ] |
+| `recurring.new.cannot` | لا يمكن تكرار هذا الطلب. | Cette commande ne peut pas être répétée. | [ ] |
+| `recurring.new.choose` | اختر الأيام والتوقيت لعرض السعر. | Choisissez les jours et l'horaire pour voir le prix. | [ ] |
+| `recurring.new.cod` | الدفع عند الاستلام (مبلغ البضاعة) | Contre-remboursement | [ ] |
+| `recurring.new.codLine` | الطرد {n}: <amount></amount> | Colis {n} : <amount></amount> | [ ] |
+| `recurring.new.codSame` | سيتم تحصيل المبلغ نفسه مع كل طلب. | Le même montant sera encaissé à chaque commande. | [ ] |
+| `recurring.new.days` | في أي أيام؟ | Quels jours ? | [ ] |
+| `recurring.new.daysRequired` | اختر يومًا واحدًا على الأقل. | Choisissez au moins un jour. | [ ] |
+| `recurring.new.dropoff` | التسليم | Livraison | [ ] |
+| `recurring.new.firstPickup` | أول استلام: <day></day>. | Premier enlèvement : <day></day>. | [ ] |
+| `recurring.new.how1` | يُرسل كل طلب قبل الاستلام بـ 24 ساعة، أو فورًا إذا بقي على الاستلام أقل من 24 ساعة. | Chaque commande est passée 24 h avant l'enlèvement, ou tout de suite s'il est dans moins de 24 h. | [ ] |
+| `recurring.new.how2` | لا يُرسل الطلب إلا إذا كان السعر والرسوم مطابقين تمامًا لما هو معروض. | Elle n'est passée que si le prix et les frais sont exactement ceux affichés. | [ ] |
+| `recurring.new.how3` | إذا تغيّرا، لا يُطلب أي شيء قبل موافقتك ونرسل إليك رسالة قصيرة. | S'ils changent, rien n'est commandé avant votre accord et nous vous envoyons un SMS. | [ ] |
+| `recurring.new.how4` | يمكنك الإيقاف في أي وقت. | Vous pouvez arrêter à tout moment. | [ ] |
+| `recurring.new.howTitle` | كيف يعمل | Comment ça marche | [ ] |
+| `recurring.new.loadError` | تعذّر تحميل هذا الطلب. | Impossible de charger cette commande. | [ ] |
+| `recurring.new.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
+| `recurring.new.lostText` | قد يكون الطلب المتكرر مفعّلًا بالفعل. أعد المحاولة: لن يُنشأ مرتين. | La commande récurrente est peut-être déjà activée. Réessayez : elle ne sera pas créée deux fois. | [ ] |
+| `recurring.new.lostTitle` | لم يصلنا الرد. | La réponse ne nous est pas parvenue. | [ ] |
+| `recurring.new.offer` | العرض | Offre | [ ] |
+| `recurring.new.parcels` | الطرود | Colis | [ ] |
+| `recurring.new.pickup` | الاستلام | Enlèvement | [ ] |
+| `recurring.new.recipient` | المرسل إليه | Destinataire | [ ] |
+| `recurring.new.requoted` | أُعيد حساب السعر للتو. تحقق منه ثم أكّد. | Le prix vient d'être recalculé. Vérifiez-le, puis confirmez. | [ ] |
+| `recurring.new.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `recurring.new.seeList` | عرض طلباتي المتكررة | Voir mes commandes récurrentes | [ ] |
+| `recurring.new.summary` | ما الذي سيتكرر | Ce qui sera répété | [ ] |
+| `recurring.new.time` | متى يجب استلام الطرد؟ | À quelle heure faut-il enlever le colis ? | [ ] |
+| `recurring.new.timeRequired` | اختر توقيت الاستلام. | Choisissez un horaire. | [ ] |
+| `recurring.new.title` | تكرار طلب | Répéter une commande | [ ] |
+| `recurring.reasons.accountSuspended` | حسابك موقوف. اتصل بـ GOFAST. | Votre compte est suspendu. Contactez GOFAST. | [ ] |
+| `recurring.reasons.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `recurring.reasons.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. | Cette commande dépasserait l'encours autorisé de votre entreprise. | [ ] |
+| `recurring.reasons.holderGone` | لم يعد الشخص الذي وافق على السعر يملك حق الدخول. وافق على السعر للمتابعة. | La personne qui avait accepté le prix n'a plus accès au compte. Acceptez le prix pour continuer. | [ ] |
+| `recurring.reasons.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. | Une facture est en retard : le paiement sur compte est suspendu. | [ ] |
+| `recurring.reasons.late` | تعذّر إرسال الطلب في الوقت المناسب. | La commande n'a pas pu être passée à temps. | [ ] |
+| `recurring.reasons.outOfZone` | أحد العنوانين لم يعد ضمن نطاق الخدمة. أوقف هذا الطلب المتكرر. | Une des adresses n'est plus desservie. Arrêtez cette commande récurrente. | [ ] |
+| `recurring.reasons.phoneRequired` | لا يوجد في حسابك رقم هاتف مؤكَّد، لذلك لا يمكن إرسال أي طلب. اتصل بـ GOFAST. | Votre compte n'a pas de numéro de téléphone vérifié : aucune commande ne peut partir. Contactez GOFAST. | [ ] |
+| `recurring.reasons.priceChanged` | تغيّر السعر أو الرسوم منذ موافقتك. | Le prix ou les frais ont changé depuis votre accord. | [ ] |
+| `recurring.reasons.priceUnavailable` | لا يتوفر سعر لهذا الطلب في الوقت الحالي. | Aucun prix n'est disponible pour cette commande pour le moment. | [ ] |
+| `recurring.reasons.returnFeeDue` | يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande. | [ ] |
+| `recurring.reasons.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
+| `recurring.reasons.unavailable` | لم يعد الطلب الأصلي يحتوي على كل معلوماته. أوقفه وكرّر طلبًا آخر. | La commande d'origine n'a plus toutes ses informations. Arrêtez et répétez une autre commande. | [ ] |
+| `recurring.reasons.unknown` | تعذّر إرسال الطلب. | La commande n'a pas pu être passée. | [ ] |
+| `recurring.refusals.accountSuspended` | حسابك موقوف. اتصل بـ GOFAST. | Votre compte est suspendu. Contactez GOFAST. | [ ] |
+| `recurring.refusals.alreadyActive` | هذا الطلب مكرَّر بالفعل في هذه الأيام وبهذا التوقيت. | Cette commande est déjà répétée avec ces jours et cet horaire. | [ ] |
+| `recurring.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `recurring.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
+| `recurring.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم للتفعيل. | Acceptez les conditions du paiement à la livraison pour activer. | [ ] |
+| `recurring.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. اختر طريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Choisissez un autre mode de paiement. | [ ] |
+| `recurring.refusals.notFinished` | لم ينتهِ هذا الطلب بعد. | Cette commande n'est pas encore terminée. | [ ] |
+| `recurring.refusals.notRepeatable` | لا يمكن تكرار عرض التوصيل المبرمج. | L'offre Programmée ne peut pas être répétée. | [ ] |
+| `recurring.refusals.outOfZone` | أحد العنوانين لم يعد ضمن نطاق الخدمة. | Une des adresses n'est plus desservie. | [ ] |
+| `recurring.refusals.phoneRequired` | لا يوجد في حسابك رقم هاتف مؤكَّد، لذلك لا يمكن إرسال أي طلب متكرر. اتصل بـ GOFAST. | Votre compte n'a pas de numéro de téléphone vérifié : aucune commande récurrente ne peut partir. Contactez GOFAST. | [ ] |
+| `recurring.refusals.priceUnavailable` | لا يتوفر سعر لهذا الطلب في الوقت الحالي. | Aucun prix n'est disponible pour cette commande pour le moment. | [ ] |
+| `recurring.refusals.promoNotRepeatable` | لا يمكن تكرار سعر مع رمز ترويجي. | Un prix avec un code promo ne peut pas être répété. | [ ] |
+| `recurring.refusals.returnFeeDue` | يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande. | [ ] |
+| `recurring.refusals.slotInvalid` | هذا التوقيت غير مقبول. اختر توقيتًا آخر. | Cet horaire n'est pas accepté. Choisissez-en un autre. | [ ] |
+| `recurring.refusals.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
+| `recurring.refusals.tooMany` | لديك بالفعل 20 طلبًا متكررًا نشطًا. أوقف أحدها أولًا. | Vous avez déjà 20 commandes récurrentes actives. Arrêtez-en une d'abord. | [ ] |
+| `recurring.refusals.unavailable` | لم يعد الطلب الأصلي يحتوي على كل معلوماته. كرّر طلبًا آخر. | La commande d'origine n'a plus toutes ses informations. Répétez une autre commande. | [ ] |
+| `recurring.refusals.unknown` | لم يُقبل الطلب. تحقق من اختياراتك. | La demande n'a pas été acceptée. Vérifiez vos choix. | [ ] |
+| `recurring.waiting.before` | السعر المتفق عليه | Prix convenu | [ ] |
+| `recurring.waiting.done` | تم إرسال الطلب. سيُعتمد هذا السعر للطلبات القادمة. | Commande passée. Ce prix sera utilisé pour les prochaines. | [ ] |
+| `recurring.waiting.feeChange` | {fee}: <before></before> سابقًا، و<after></after> الآن. | {fee} : <before></before> avant, <after></after> maintenant. | [ ] |
+| `recurring.waiting.feesChanged` | الرسوم المعلنة التي تغيّرت | Frais annoncés qui changent | [ ] |
+| `recurring.waiting.lost` | قد يكون الطلب قد أُرسل بالفعل. أعد المحاولة: لن يُرسل مرتين. | La commande est peut-être déjà enregistrée. Réessayez : elle ne sera pas créée deux fois. | [ ] |
+| `recurring.waiting.next` | إذا وافقت، سيُعتمد هذا السعر للطلبات القادمة. | Si vous acceptez, ce prix sera utilisé pour les prochaines commandes. | [ ] |
+| `recurring.waiting.now` | السعر الجديد | Nouveau prix | [ ] |
+| `recurring.waiting.order` | اطلب بهذا السعر | Commander à ce prix | [ ] |
+| `recurring.waiting.ordering` | جارٍ الطلب… | Commande en cours… | [ ] |
+| `recurring.waiting.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Le paiement sur compte demande un contrat validé. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم لإرسال طلب هذا اليوم. | Acceptez les conditions du paiement à la livraison pour commander ce jour. | [ ] |
+| `recurring.waiting.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.returnFeeDue` | يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد. سدّدها، أو تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Un solde de frais de retour doit être réglé avant une nouvelle commande. Réglez-le, ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.slotInvalid` | لم يعد توقيت هذا الاستلام مقبولًا. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بتوقيت آخر. | L'horaire de cet enlèvement n'est plus accepté. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre horaire. | [ ] |
+| `recurring.waiting.refusals.unknown` | لم يُقبل الطلب. أعد المحاولة لاحقًا أو تخطَّ هذا اليوم. | La commande n'a pas été acceptée. Réessayez plus tard ou ne commandez pas ce jour. | [ ] |
+| `recurring.waiting.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `recurring.waiting.see` | عرض سعر ذلك اليوم | Voir le prix du jour | [ ] |
+| `recurring.waiting.skip` | تخطي هذا اليوم | Ne pas commander ce jour | [ ] |
+| `recurring.waiting.title` | استلام <day></day>: ننتظر ردك. | Enlèvement du <day></day> : nous attendons votre réponse. | [ ] |
+| `recurring.weekdays.1` | الاثنين | Lundi | [ ] |
+| `recurring.weekdays.2` | الثلاثاء | Mardi | [ ] |
+| `recurring.weekdays.3` | الأربعاء | Mercredi | [ ] |
+| `recurring.weekdays.4` | الخميس | Jeudi | [ ] |
+| `recurring.weekdays.5` | الجمعة | Vendredi | [ ] |
+| `recurring.weekdays.6` | السبت | Samedi | [ ] |
+| `recurring.weekdays.7` | الأحد | Dimanche | [ ] |
+| `recurring.window` | من <start></start> إلى <end></end> | De <start></start> à <end></end> | [ ] |
 | `services.cutoffDayBefore` | في اليوم السابق على الساعة <time></time> | La veille à <time></time> | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `services.extras.failedPickup` | رسوم التنقل (تعذّر الاستلام بسبب العميل) | Frais de déplacement (collecte impossible à cause du client) | [ ] |

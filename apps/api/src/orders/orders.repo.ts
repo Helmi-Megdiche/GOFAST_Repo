@@ -55,6 +55,7 @@ import {
   type RecipientLinkWrite,
   type TrackingOut,
 } from "./orders.service.ts";
+import { claimRecurringDay, settleRecurringDay } from "./recurring.repo.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 import { ORDER_EMAIL_TOPIC } from "./order-email.ts";
 
@@ -409,6 +410,8 @@ export class OrdersRepo implements OrdersPort {
   /** The insert of `insert`, inside a transaction that already acts as `plan.actor`. */
   private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
+    // CMD-11: first of all, so a stop or a skip that committed before this insert wins.
+    const recurring = plan.recurring ? await claimRecurringDay(tx, plan) : null;
     let owner: CustomerOwner;
     if (plan.customer) {
       // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
@@ -537,6 +540,7 @@ export class OrdersRepo implements OrdersPort {
       sql`insert into core.parcels (order_id, position, barcode, size, weight_declared_g, proof_level, cod_millimes) values ${sql.join(values, sql`, `)}`,
     );
     await tx.execute(sql`select core.record_order_created(${orderId}::uuid)`);
+    if (recurring) await settleRecurringDay(tx, plan, recurring, orderId);
     if (plan.customer)
       await tx.execute(
         sql`select core.journal_phone_order(${orderId}::uuid, ${plan.customer.id}::uuid)`,
@@ -1034,7 +1038,7 @@ export class OrdersRepo implements OrdersPort {
   }
 
   /** CMD-11: the stored order for `orderCopyOf`, under the RLS of the actor, like `get`. NOT_FOUND when it shows no order. */
-  async copySource(actor: Actor, id: string): Promise<CopySource> {
+  async copySource(actor: Actor, id: string): Promise<CopySource & Pick<EditStored, "status">> {
     return this.run(actor, (tx) => this.readEditable(tx, id));
   }
 

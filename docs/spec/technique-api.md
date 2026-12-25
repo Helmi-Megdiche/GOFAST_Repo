@@ -54,6 +54,8 @@ Addition to the table (APP-01): `POST /v1/app/sessions` signs a private customer
 
 Addition to the table (CMD-11): `GET /v1/orders/{id}/copy` (Particulier, Commerçant; read only) gives what was typed for a past order, staff corrections included, to start a new one. No price, slot, promo code or payment; the new order takes a new quote (R205, R206). Same scope as `getOrder`.
 
+Addition to the table (CMD-11, R205, R206): recurring orders (Particulier, Commerçant; own). `GET` and `POST /v1/recurring-orders`, `GET /v1/recurring-orders/{id}`, `POST .../{id}/stop`, `POST .../{id}/days/{day}/order` (key), `POST .../{id}/days/{day}/skip`. The worker makes each order 24 h before its pickup while the price and the announced fees are those agreed; else the day waits for a yes.
+
 ## Idempotency
 - Route with key: client sends `Idempotency-Key` header with a UUID. **Key kept 24 h with a fingerprint of the request.**
 - Same key, same content: server returns the original response and does nothing again (R202).

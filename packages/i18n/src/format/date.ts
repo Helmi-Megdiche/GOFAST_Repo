@@ -13,11 +13,14 @@ const INTL_LOCALE: Record<Locale, string> = {
 /** Non-breaking space: "14 h 20" never wraps inside the time. */
 const NBSP = "\u00a0";
 
-export type DateStyle = "date" | "mediumDate" | "time" | "dateTime" | "month" | "mediumMonth";
+export type DateStyle =
+  "date" | "mediumDate" | "weekdayDate" | "time" | "dateTime" | "month" | "mediumMonth";
 
 const OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   date: { day: "numeric", month: "long", year: "numeric" },
   mediumDate: { day: "numeric", month: "short", year: "numeric" },
+  /** "mercredi 4 novembre": a day of the coming weeks. */
+  weekdayDate: { weekday: "long", day: "numeric", month: "long" },
   month: { month: "long", year: "numeric" },
   mediumMonth: { month: "short", year: "numeric" },
   time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },

@@ -34,6 +34,13 @@ function tunisOffsetMinutes(at: number): number {
   return Math.round((asUtc - Math.floor(at / 60_000) * 60_000) / 60_000);
 }
 
+/** The calendar day ("2027-03-01") of an instant in Africa/Tunis. */
+export function tunisDayOf(at: number): string {
+  const { year, month, day } = tunisDate(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${two(month)}-${two(day)}`;
+}
+
 /** The hour of the day (0 to 23) in Africa/Tunis at an instant. */
 export function tunisHour(at: number): number {
   return new Date(at + tunisOffsetMinutes(at) * 60_000).getUTCHours();

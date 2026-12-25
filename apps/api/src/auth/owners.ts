@@ -48,6 +48,12 @@ const ORDERS = new Set([
   "getOrder",
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderCopy", // CMD-11: the same scope, read by the RLS
+  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0181), another's is 404
+  "createRecurringOrder",
+  "getRecurringOrder",
+  "stopRecurringOrder",
+  "orderRecurringDay",
+  "skipRecurringDay",
   "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
   "getProofImage",
   "getOrderRating", // ESP-07: the sender only, checked by the definers of 0145

@@ -1529,6 +1529,13 @@
    "prs": [559]
   },
   {
+   "id": "YA1",
+   "group": "clientextras",
+   "title": "Recurring orders, price checked again each time (CMD-11)",
+   "state": "done",
+   "prs": [614]
+  },
+  {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",

@@ -202,6 +202,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial
       // CMD-03: the 201 of a guest sets the session cookie of the light account. A replay sets none (R202).
       if (reply.status === 201 && !state.me && state.guestSession) state.me = state.signsIn;
       if (reply.status === 401) state.me = null;
+    } else if (key === "GET /v1/recurring-orders") {
+      // CMD-11: the home also asks whether a recurring order waits.
+      reply = { status: 200, body: { items: [] } };
     } else if (
       key === "GET /v1/orders" ||
       key === `GET /v1/orders/${ORDER_ID}` ||

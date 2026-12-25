@@ -22,6 +22,11 @@ const Env = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
   /** Login `fastgo_app` (api) or `fastgo_worker` (worker). No default: a secret. */
   DATABASE_URL: z.string().min(1).optional(),
+  /**
+   * CMD-11: the worker only. The app login (`fastgo_app`), as which it makes the recurring orders for the customers; with it, AUTH_SECRET
+   * and REDIS_URL. Unset or empty: no recurring order is made.
+   */
+  APP_DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().min(1).optional(),
   /** Key of the HMACs (codes, phones and identifiers in Redis). At least 32 characters. */
   /** #139, PROVISIONAL technical defaults (not business values): per transaction, 0 = not set by the API (the role or database value stays). */
@@ -115,6 +120,7 @@ export type Config = {
   /** Proxy hops to trust; 0 trusts none and `req.ip` is the socket address. */
   trustProxy: number;
   databaseUrl?: string;
+  appDatabaseUrl?: string;
   redisUrl?: string;
   authSecret?: string;
   allowedOrigins: string[];
@@ -346,6 +352,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     nodeEnv: e.NODE_ENV,
     trustProxy: e.TRUST_PROXY,
     databaseUrl: e.DATABASE_URL,
+    appDatabaseUrl: e.APP_DATABASE_URL || undefined,
     redisUrl: e.REDIS_URL,
     authSecret: e.AUTH_SECRET,
     allowedOrigins,

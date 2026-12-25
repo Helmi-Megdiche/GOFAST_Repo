@@ -49,6 +49,63 @@ const EXPECTED: Record<string, Expect> = {
   // GES-09 (0146) RV-21: the recurring rounds, as the rounds.
   "core.recurring_rounds": { app: [], ro: "none", rls: true },
   "core.recurring_round_companies": { app: [], ro: "none", rls: true },
+  // CMD-11 (0181): the recurring orders, written by the app under RLS, column by column; the worker reaches them through two definers only.
+  "core.recurring_orders": {
+    app: ["SELECT"],
+    appCols: {
+      INSERT: [
+        "agreed_at",
+        "agreed_by",
+        "agreed_retry_fee_millimes",
+        "agreed_return_fee_millimes",
+        "agreed_total_millimes",
+        "agreed_travel_fee_millimes",
+        "created_at",
+        "freight_payer_accepted",
+        "next_day",
+        "next_start_at",
+        "owner_account_id",
+        "owner_company_id",
+        "payment_mode",
+        "pickup_end",
+        "pickup_start",
+        "source_order_id",
+        "weekdays",
+      ],
+      UPDATE: [
+        "agreed_at",
+        "agreed_by",
+        "agreed_retry_fee_millimes",
+        "agreed_return_fee_millimes",
+        "agreed_total_millimes",
+        "agreed_travel_fee_millimes",
+        "next_day",
+        "next_start_at",
+        "stopped_at",
+      ],
+    },
+    ro: "no-hash",
+    rls: true,
+  },
+  "core.recurring_order_days": {
+    app: ["SELECT"],
+    appCols: {
+      INSERT: [
+        "created_at",
+        "day",
+        "decided_at",
+        "end_at",
+        "order_id",
+        "reason",
+        "recurring_order_id",
+        "start_at",
+        "state",
+      ],
+      UPDATE: ["decided_at", "order_id", "reason", "state"],
+    },
+    ro: "no-hash",
+    rls: true,
+  },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
   // FE-13 (0135): the browsers and their secret keys: definers of fastgo_order_writer only, no staff role reads them.
   "core.push_subscriptions": { app: [], ro: "none", rls: true },
@@ -1353,6 +1410,9 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GES-09 (0146): the recurring rounds and their merchants.
   "core.recurring_rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.recurring_round_companies": { t: ["DELETE", "INSERT", "SELECT"] },
+  // CMD-11 (0181): the worker's due list and the SMS of a day with no order.
+  "core.recurring_orders": { t: ["SELECT"] },
+  "core.recurring_order_days": { t: ["SELECT"] },
   "core.order_weight_prices": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["answered_at", "answered_by", "status"] },
@@ -1733,7 +1793,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
   // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
-  "core.company_members": { c: { SELECT: ["account_id", "company_id", "removed_at"] } },
+  // CMD-11 (0181): the role, to pick an admin of the company.
+  "core.company_members": { c: { SELECT: ["account_id", "company_id", "removed_at", "role"] } },
   "core.return_charges": {
     c: {
       SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"],
