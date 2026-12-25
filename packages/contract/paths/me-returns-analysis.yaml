@@ -1,0 +1,36 @@
+get:
+  operationId: getReturnsAnalysis
+  summary: The merchant's returns by product, city and reason, for a period
+  description: >-
+    PRO-09. The signed-in merchant's own company, read only, for every member of the team: no amount is in it (H5). The parcels sent back in
+    the period, by reason, by city of delivery and by product, each beside the parcels delivered, so that a rate can be shown. The days are
+    days in Africa/Tunis, both included, and one consistent read up to `generated_at`. The parcels counted, and their reasons, are those of
+    `getMerchantDashboard`: over the same 30 days the two agree. Refusals: those of `getOrdersReport`. The cahier names no route for this
+    screen: the route is an addition.
+    PROVISIONAL (YC2, cahier silent): GOFAST stores no product, so a product is the text the merchant wrote as the content of the order,
+    compared without capitals, accents or repeated spaces. The city is the délégation of delivery.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: The analysis. A period with nothing gives zeros and empty lists.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/returns-analysis.yaml#/ReturnsAnalysis" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -2098,6 +2098,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "arrival_zone_id", // 0161 (QB1): the delivery zone of the breakdown
         "cancel_fee",
         "cancel_fee_millimes",
+        "content", // PRO-09 (0178): the product of the returns analysis
         "created_at", // ADM2 (0083): with price_list_id, the grid of an order (price_grid_of_order)
         "created_by",
         "declared_value_millimes", // BOR3 (0091): the cap of R802

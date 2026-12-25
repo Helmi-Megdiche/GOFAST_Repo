@@ -25,6 +25,9 @@ import { CreditService } from "./credit.service.ts";
 import { MerchantHomeController } from "./home.controller.ts";
 import { MerchantHomeRepo } from "./home.repo.ts";
 import { MerchantHomeService } from "./home.service.ts";
+import { ReturnsAnalysisController } from "./returns.controller.ts";
+import { ReturnsAnalysisRepo } from "./returns.repo.ts";
+import { ReturnsAnalysisService } from "./returns.service.ts";
 import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
@@ -133,6 +136,7 @@ export function merchantsOptions(deps: {
       CodBalanceController,
       CompaniesController,
       MerchantHomeController,
+      ReturnsAnalysisController,
       ApiKeysController,
       WebhooksController,
       ...(imports
@@ -204,6 +208,13 @@ export function merchantsOptions(deps: {
         useValue: new MerchantHomeService({
           port: new MerchantHomeRepo(deps.db),
           money: new CompanyMoneyRepo(deps.db),
+          now: deps.now,
+        }),
+      },
+      {
+        provide: ReturnsAnalysisService,
+        useValue: new ReturnsAnalysisService({
+          port: new ReturnsAnalysisRepo(deps.db),
           now: deps.now,
         }),
       },

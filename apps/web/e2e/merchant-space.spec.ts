@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
 
-/** MER7 (PRO-02, PRO-04, PRO-05, P01): the merchant space on the mock data layer. Fake data. */
+/** MER7 (PRO-02, PRO-04, PRO-05, PRO-09, P01): the merchant space on the mock data layer. Fake data. */
 
 const PASSWORD = "fastgo-demo-2026";
 const ADMIN = "+216 71 000 011";
@@ -33,6 +33,7 @@ async function fillImport(page: Page, locale: string) {
 
 const PAGES = [
   { path: "/pro", name: "p01", ready: "[data-chart]" },
+  { path: "/pro/retours", name: "pro09", ready: "tbody tr" },
   { path: "/pro/import", name: "p02", ready: '[data-field="slot"]' },
   { path: "/pro/cod", name: "p04", ready: "tbody tr" },
   { path: `/pro/cod/${PAYOUT}`, name: "p05", ready: "[data-net]" },
@@ -42,7 +43,7 @@ const PAGES = [
 
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
-    test(`PRO-02 PRO-04 PRO-05: the pages render in ${locale.code} at ${viewport.width}`, async ({
+    test(`PRO-02 PRO-04 PRO-05 PRO-09: the pages render in ${locale.code} at ${viewport.width}`, async ({
       page,
     }) => {
       await page.clock.setFixedTime(MORNING);

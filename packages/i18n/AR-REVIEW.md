@@ -51,6 +51,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.nav.orders` | الطلبات | Commandes | [ ] |
 | `account.nav.points` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `account.nav.profile` | الملف الشخصي | Profil | [ ] |
+| `account.nav.returns` | المرتجعات | Retours | [ ] |
 | `account.nav.statements` | كشوف الحساب | Relevés | [ ] |
 | `account.nav.team` | الفريق | Équipe | [ ] |
 | `account.pro.slots.chart` | عمليات التسليم هذا الأسبوع | Livraisons de la semaine | [ ] |
@@ -7117,6 +7118,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantHome.rate` | نسبة التسليم | Taux de livraison | [ ] |
 | `merchantHome.rateDetail` | آخر 30 يومًا | 30 derniers jours | [ ] |
 | `merchantHome.rateNone` | لا توجد عمليات تسليم بعد | Aucune livraison pour le moment | [ ] |
+| `merchantHome.reasonsLink` | عرض التحليل | Voir l'analyse | [ ] |
 | `merchantHome.reasonsNone` | لا توجد أسباب إرجاع خلال 30 يومًا. | Aucun motif de retour sur 30 jours. | [ ] |
 | `merchantHome.reasonsTitle` | لماذا الإرجاع؟ | Pourquoi des retours ? | [ ] |
 | `merchantHome.toCollect` | {count, plural, one {طرد واحد للاستلام اليوم} two {طردان للاستلام اليوم} few {# طرود للاستلام اليوم} many {# طردًا للاستلام اليوم} other {# طرد للاستلام اليوم}} | {count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}} | [ ] |
@@ -7282,6 +7284,38 @@ native-speaker review before release (CLAUDE.md).
 | `merchantPayout.summary.title` | الملخص | Résumé | [ ] |
 | `merchantPayout.title` | كشف من <from></from> إلى <to></to> | Relevé du <from></from> au <to></to> | [ ] |
 | `merchantPayout.titlePlain` | الكشف | Relevé | [ ] |
+| `merchantReturns.byCity` | حسب المدينة | Par ville | [ ] |
+| `merchantReturns.byProduct` | حسب المنتج | Par produit | [ ] |
+| `merchantReturns.byReason` | حسب السبب | Par motif | [ ] |
+| `merchantReturns.city` | المدينة | Ville | [ ] |
+| `merchantReturns.cityCaption` | المرتجعات حسب مدينة التسليم | Retours par ville de livraison | [ ] |
+| `merchantReturns.delivered` | الطرود المسلّمة | Colis livrés | [ ] |
+| `merchantReturns.deliveredColumn` | المسلّمة | Livrés | [ ] |
+| `merchantReturns.emptyText` | لم يُرجَع أي طرد. اختر فترة أخرى للمقارنة. | Aucun colis n'a été retourné. Choisissez une autre période pour comparer. | [ ] |
+| `merchantReturns.emptyTitle` | لا توجد مرتجعات في هذه الفترة | Aucun retour sur la période | [ ] |
+| `merchantReturns.error` | تعذّر تحميل مرتجعاتك. | Impossible de charger vos retours. | [ ] |
+| `merchantReturns.lastDays` | آخر 30 يومًا | 30 derniers jours | [ ] |
+| `merchantReturns.loading` | جارٍ تحميل مرتجعاتك… | Chargement de vos retours… | [ ] |
+| `merchantReturns.noAttempt` | أُرجع دون محاولة تسليم | Renvoyé sans livraison tentée | [ ] |
+| `merchantReturns.noCity` | مدينة غير محددة | Ville non précisée | [ ] |
+| `merchantReturns.noProduct` | محتوى غير محدد | Contenu non précisé | [ ] |
+| `merchantReturns.noReason` | بلا سبب | Aucun motif | [ ] |
+| `merchantReturns.otherCities` | و{count, plural, zero {# مدينة أخرى} one {مدينة أخرى واحدة} two {مدينتان أخريان} few {# مدن أخرى} many {# مدينة أخرى} other {# مدينة أخرى}}، {returned, plural, zero {# مرتجع} one {مرتجع واحد} two {مرتجعان} few {# مرتجعات} many {# مرتجعًا} other {# مرتجع}} | Et {count, plural, one {# autre ville} other {# autres villes}}, {returned, plural, one {# retour} other {# retours}} | [ ] |
+| `merchantReturns.otherProducts` | و{count, plural, zero {# منتج آخر} one {منتج آخر واحد} two {منتجان آخران} few {# منتجات أخرى} many {# منتجًا آخر} other {# منتج آخر}}، {returned, plural, zero {# مرتجع} one {مرتجع واحد} two {مرتجعان} few {# مرتجعات} many {# مرتجعًا} other {# مرتجع}} | Et {count, plural, one {# autre produit} other {# autres produits}}, {returned, plural, one {# retour} other {# retours}} | [ ] |
+| `merchantReturns.percent` | {percent}٪ | {percent} % | [ ] |
+| `merchantReturns.period` | الفترة | Période | [ ] |
+| `merchantReturns.product` | المنتج | Produit | [ ] |
+| `merchantReturns.productCaption` | المرتجعات حسب المنتج | Retours par produit | [ ] |
+| `merchantReturns.productHint` | المنتج هو المحتوى المكتوب في الطلب. اكتبه بالطريقة نفسها في كل مرة ليظهر في سطر واحد. | Un produit correspond au contenu indiqué sur la commande. Écrivez-le de la même façon à chaque fois pour le voir sur une seule ligne. | [ ] |
+| `merchantReturns.rate` | نسبة الإرجاع | Taux de retour | [ ] |
+| `merchantReturns.rateColumn` | النسبة | Taux | [ ] |
+| `merchantReturns.rateDetail` | المرتجعات من مجموع الطرود المسلّمة والمرتجعة | Retours sur colis livrés et retournés | [ ] |
+| `merchantReturns.rateNone` | لا توجد عمليات تسليم في هذه الفترة | Aucune livraison sur la période | [ ] |
+| `merchantReturns.reasonColumn` | السبب الرئيسي | Motif principal | [ ] |
+| `merchantReturns.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantReturns.returnsColumn` | المرتجعات | Retours | [ ] |
+| `merchantReturns.sentBack` | الطرود المرتجعة | Colis retournés | [ ] |
+| `merchantReturns.title` | المرتجعات | Retours | [ ] |
 | `merchantStatements.adminOnly` | الرصيد المستحق والكشوفات مخصصة لمسؤول في مؤسستكم. | L'encours et les relevés sont réservés à un administrateur de votre entreprise. | [ ] |
 | `merchantStatements.available` | المتاح | Disponible | [ ] |
 | `merchantStatements.balanceTitle` | الرصيد المستحق | Encours | [ ] |
@@ -7456,6 +7490,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proPayout.title` | كشف التحويل \| GOFAST | Relevé de reversement \| GOFAST | [ ] |
 | `meta.pages.proPoints.description` | نقاط الاستلام الخاصة بمؤسستك لدى GOFAST. | Les points d'enlèvement de votre entreprise chez GOFAST. | [ ] |
 | `meta.pages.proPoints.title` | نقاط الاستلام \| GOFAST | Points d'enlèvement \| GOFAST | [ ] |
+| `meta.pages.proReturns.description` | مرتجعات مؤسستك حسب السبب والمدينة والمنتج. | Les retours de votre entreprise par motif, ville et produit. | [ ] |
+| `meta.pages.proReturns.title` | المرتجعات \| GOFAST | Retours \| GOFAST | [ ] |
 | `meta.pages.proStatements.description` | رصيدك المستحق وكشوفاتك الشهرية. | Votre encours et vos relevés mensuels. | [ ] |
 | `meta.pages.proStatements.title` | الكشوفات \| GOFAST | Relevés \| GOFAST | [ ] |
 | `meta.pages.proTeam.description` | أشخاص مؤسستك لدى GOFAST. | Les personnes de votre entreprise chez GOFAST. | [ ] |

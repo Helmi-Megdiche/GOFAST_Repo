@@ -6,6 +6,7 @@ import type { Actor } from "../http/session.ts";
 import { SERVICES } from "../pricing/pricing.service.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { renderReport, type ReportPdf } from "./pdf/render.ts";
+import { checkPeriod } from "./period.ts";
 
 export type OrdersReportOut = components["schemas"]["OrdersReport"];
 /** What the database gives: `by_status` and `by_service` hold only the non-zero counts. */
@@ -73,20 +74,8 @@ export class ReportsService {
     this.now = deps.now ?? (() => new Date());
   }
 
-  /** The same three refusals for every report. */
-  private checkPeriod({ from, to }: ReportPeriod): void {
-    const first = dayNumber(from);
-    if (first === null)
-      throw new ApiError("VALIDATION_FAILED", [{ name: "from", reason: "invalid" }]);
-    const last = dayNumber(to);
-    if (last === null || last < first)
-      throw new ApiError("VALIDATION_FAILED", [{ name: "to", reason: "invalid" }]);
-    if (last - first + 1 > PROVISIONAL.reportMaxPeriodDays)
-      throw new ApiError("VALIDATION_FAILED", [{ name: "to", reason: "tooLong" }]);
-  }
-
   async ordersReport(actor: Actor, { from, to }: ReportPeriod): Promise<OrdersReportOut> {
-    this.checkPeriod({ from, to });
+    checkPeriod({ from, to });
     const generatedAt = this.now().toISOString();
     const counts = await this.port.orders(actor, {
       from,
@@ -110,14 +99,14 @@ export class ReportsService {
   }
 
   async driversReport(actor: Actor, { from, to }: ReportPeriod): Promise<DriversReportOut> {
-    this.checkPeriod({ from, to });
+    checkPeriod({ from, to });
     const at = this.now().toISOString();
     const counts = await this.port.drivers(actor, { from, to, at });
     return { from, to, generated_at: at, ...counts };
   }
 
   async delaysReport(actor: Actor, { from, to }: ReportPeriod): Promise<DelaysReportOut> {
-    this.checkPeriod({ from, to });
+    checkPeriod({ from, to });
     const at = this.now().toISOString();
     const counts = await this.port.delays(actor, { from, to, at });
     const none = { orders: 0, on_time: 0, late: 0, awaited: 0 };
@@ -133,14 +122,14 @@ export class ReportsService {
   }
 
   async resultsReport(actor: Actor, { from, to }: ReportPeriod): Promise<ResultsReportOut> {
-    this.checkPeriod({ from, to });
+    checkPeriod({ from, to });
     const at = this.now().toISOString();
     const counts = await this.port.results(actor, { from, to, at });
     return { from, to, generated_at: at, ...counts };
   }
 
   async customersReport(actor: Actor, { from, to }: ReportPeriod): Promise<CustomersReportOut> {
-    this.checkPeriod({ from, to });
+    checkPeriod({ from, to });
     const generatedAt = this.now().toISOString();
     const counts = await this.port.customers(actor, {
       from,
@@ -154,7 +143,7 @@ export class ReportsService {
     actor: Actor,
     { from, to }: ReportPeriod,
   ): Promise<SatisfactionReportOut> {
-    this.checkPeriod({ from, to });
+    checkPeriod({ from, to });
     const days = dayNumber(to)! - dayNumber(from)! + 1;
     const unit = days <= PROVISIONAL.reportWeeklyMaxDays ? "week" : "month";
     const at = this.now().toISOString();
@@ -189,7 +178,7 @@ export class ReportsService {
 
   /** The report on screen as a file: the tables sent are laid out, nothing is read, so the file cannot give another figure (T31). */
   async reportPdf(body: ReportPdf): Promise<{ fileName: string; pdf: Buffer }> {
-    this.checkPeriod(body);
+    checkPeriod(body);
     // The contract's format takes a leap second, which is no time here.
     if (Number.isNaN(Date.parse(body.generated_at)))
       throw new ApiError("VALIDATION_FAILED", [{ name: "generated_at", reason: "invalid" }]);

@@ -1578,6 +1578,13 @@
    "prs": [562]
   },
   {
+   "id": "YC2",
+   "group": "merchants",
+   "title": "Merchant's returns by product, city and reason (PRO-09)",
+   "state": "done",
+   "prs": [613]
+  },
+  {
    "id": "XC7",
    "group": "borest",
    "title": "WooCommerce plugin: the shop's orders come in, their status goes back",
