@@ -95,7 +95,7 @@ G3 passes when the G2 and G3 rows are green. Rows with G3, G4 are checked again 
 | G | Installable app (#37) | Merged; the order and invoice flow from an installed iPhone is not tried (T02) |
 | API | `apps/api` and `packages/contract` | Merged: every L1 module. No route for the VAT and stamp rates |
 | Domain | `packages/domain` | Merged (#84, #87, #89) |
-| BO, Driver | `apps/backoffice`, `apps/driver` | Merged. The Android app does not run on the real API yet |
+| BO, Driver | `apps/backoffice`, `apps/driver` | Merged. The Android app ran on the real API of a local server on 25 Dec |
 | Infra | Servers and CI | CI, images and the staging proof scripts merged. No staging server yet (#14, #15) |
 
 Web rows follow the plan `docs/superpowers/plans/2026-11-05-prompt-4-umbrella.md`, section 11.
@@ -249,7 +249,7 @@ Cahier key: V sees, M own data only (404 outside it), – no access.
 | Blocker | Rows held | Unblocked by |
 |---|---|---|
 | No staging server | T57 to T61, the repeat of T55 on staging, T07 with a real Google token, load and security tests | #14, #15 (Helmi) |
-| No field test on phones | T02, T13, T21 | An iPhone, three Android phones (Helmi) |
+| Phone field tests not finished | T02, T13, T21 | An iPhone, three Android phones (Helmi) |
 | No VAT and stamp rates | DR34, CC3 | The written answer of GOFAST's accountant |
 | No reading by people | T32, T33, T51 | Native speakers of Arabic and English, a screen-reader session, GOFAST for the CGV |
 | L2 | the pay part of DR36, and T29 for that row | After launch |
