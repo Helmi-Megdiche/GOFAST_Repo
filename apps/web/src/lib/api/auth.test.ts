@@ -512,6 +512,31 @@ describe("api auth adapter: session copy", () => {
     expect(isDraftLocked(draft.idempotencyKey)).toBe(true);
   });
 
+  it("GH-575 refreshSession: a late 200 for A after B signed in does not replace B", async () => {
+    const next = { ...stored, accountId: "acc-next", userId: "usr-next" };
+    const { auth } = setup(() => {
+      adoptSession(next);
+      return json(200, me({}));
+    });
+    expect(await auth.refreshSession()).toEqual(next);
+    expect(getSession()).toEqual(next);
+  });
+
+  it("GH-575 refreshSession is a re-read: an older request's 401 still ends the session", async () => {
+    setSession({ ...stored, accountId: "acc-1", userId: "acc-1" });
+    const { auth } = setup(() => json(200, me({})));
+    const client = createApiClient({
+      baseUrl: "http://web.test",
+      clearSessionOn401: true,
+      fetch: async () => {
+        await auth.refreshSession();
+        return json(401, err("AUTH_REQUIRED"));
+      },
+    });
+    await client.GET("/v1/health");
+    expect(getSession()).toBeNull();
+  });
+
   it("refreshSession: a cut keeps the copy (nothing is known)", async () => {
     setSession(stored);
     const { auth } = setup(() => {

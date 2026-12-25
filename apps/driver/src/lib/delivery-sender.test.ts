@@ -6,6 +6,7 @@ import {
   DeliverySender,
   DRAIN_CAP_MS,
   resetSenders,
+  RETRY_MS,
   senderFor,
   STUCK_TRIES,
   type Outcome,
@@ -1493,6 +1494,49 @@ describe("LIV-10 one sender per driver", () => {
     expect(got.out).toMatchObject({ kind: "kept", durable: true });
     server.release("m1");
     await vi.waitFor(() => expect(server.effects).toEqual(["m1 photo p1"]));
+  });
+});
+
+describe("#575 an upload slower than the retry and the screen limit", () => {
+  it("#575 LIV-10 is sent once while it is out, and after a cut again with the same key", async () => {
+    vi.useFakeTimers();
+    const store = port.uploadPhoto.getMockImplementation()!;
+    const takes = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    // The first try is cut by the adapter at 90 s, the second is stored after 70 s.
+    port.uploadPhoto
+      .mockImplementationOnce(async () => {
+        await takes(90_000);
+        return { ok: false, reason: "unavailable", offline: true };
+      })
+      .mockImplementationOnce(async (...a: unknown[]) => {
+        await takes(70_000);
+        return store(...a);
+      });
+    const sender = app();
+    const got = send(sender, photo("m1", "p1", 1));
+    /** The retry, every `RETRY_MS`, while the request is out. */
+    const retriesBeside = async (sent: number) => {
+      for (let i = 0; i < 2; i += 1) {
+        await vi.advanceTimersByTimeAsync(RETRY_MS);
+        void sender.retry();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(port.uploadPhoto).toHaveBeenCalledTimes(sent);
+      }
+    };
+    await vi.advanceTimersByTimeAsync(DRAIN_CAP_MS);
+    expect(got.out).toMatchObject({ kind: "kept", durable: true });
+    expect(port.uploadPhoto).toHaveBeenCalledTimes(1);
+    await retriesBeside(1);
+    await vi.advanceTimersByTimeAsync(90_000 - DRAIN_CAP_MS - 2 * RETRY_MS);
+    expect(items()).toHaveLength(1);
+    void sender.retry();
+    await vi.advanceTimersByTimeAsync(0);
+    await retriesBeside(2);
+    await vi.advanceTimersByTimeAsync(70_000 - 2 * RETRY_MS);
+    await vi.waitFor(() => expect(server.effects).toEqual(["m1 photo p1"]));
+    expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
+    const keys = port.uploadPhoto.mock.calls.map((c) => c[2]);
+    expect(keys[1]).toBe(keys[0]);
   });
 });
 

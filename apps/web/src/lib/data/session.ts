@@ -81,21 +81,36 @@ export function setSession(session: Session): void {
 let epoch = 0;
 // Only when a person leaves: signed out here, account closed, or replaced. A session that expired is still theirs.
 let departures = 0;
+// Sign-ins seen by this tab (a new cookie, or another person), and who came with the last one.
+let arrivals = 0;
+let lastArrival: string | null = null;
 
 /**
  * GH-143: call it before a request; the returned function says whether the person who asked has left
  * since. The API client asks it for every answer (lib/api/client.ts), so a late one reaches nobody.
  * A guest who signs in is the same person, and so is somebody whose session expired (their draft
- * waits, locked, and the R202 retry goes on).
+ * waits, locked, and the R202 retry goes on). Somebody else who signed in since counts as the next
+ * person even if their own session has expired too (GH-575).
  */
 export function whoAsked(): () => boolean {
   const owner = sessionOwner();
   const at = departures;
+  const arrivalsAt = arrivals;
   return () => {
     if (departures !== at) return true;
-    const here = sessionOwner();
+    const here = sessionOwner() ?? (arrivals !== arrivalsAt ? lastArrival : null);
     return owner !== null && here !== null && here !== owner;
   };
+}
+
+/**
+ * GH-575: call it before a request; the returned function says whether a sign-in happened since, so
+ * the answer speaks about an older cookie. Another tab's sign-in is seen when nobody was signed in.
+ */
+export function signedInSince(): () => boolean {
+  const nobody = sessionOwner() === null;
+  const at = arrivals;
+  return () => arrivals !== at || (nobody && sessionOwner() !== null);
 }
 
 /** Moves each time a session ends here or another person takes it: an order code does not cross it. */
@@ -112,10 +127,14 @@ export function sessionMark(): string {
  * Api mode: the session the server just answered. Another person than the stored copy means the
  * order draft is not theirs (personal data and a phone_check_id, GH-125): it goes. A guest who
  * signs in keeps it. A draft locked by an ended session (GH-143) comes back to its owner and is
- * deleted for anyone else.
+ * deleted for anyone else. `how` is "read" when the session is only read again (same cookie).
  */
-export function adoptSession(session: Session): void {
+export function adoptSession(session: Session, how: "signIn" | "read" = "signIn"): void {
   const previous = getSession();
+  if (how === "signIn" || previous?.userId !== session.userId) {
+    arrivals += 1;
+    lastArrival = session.userId;
+  }
   if (previous && previous.userId !== session.userId) {
     epoch += 1;
     departures += 1;

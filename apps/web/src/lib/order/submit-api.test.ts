@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  adoptSession,
   clearSessionCopy,
   expireSession,
   hasSessionCopy,
@@ -458,6 +459,38 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     };
     expect(await submitOrder(draft)).toEqual({ status: "left" });
     expect(loadDraft()).toEqual(next);
+  });
+
+  it.each([
+    ["answered 201", () => json(201, { tracking_number: CODE }), { status: "created", code: CODE }],
+    ["lost", cut, { status: "lost" }],
+  ])(
+    "GH-575: another tab cleared the draft, then the session expired during the send (%s)",
+    async (_, late, result) => {
+      const draft = saved();
+      setSession(session("acc-1"));
+      account = me("acc-1");
+      answer = () => {
+        clearDraft();
+        expireSession();
+        account = () => json(401, { error: { code: "AUTH_REQUIRED" } });
+        return late();
+      };
+      expect(await submitOrder(draft)).toEqual(result);
+    },
+  );
+
+  it("GH-575: A's session expired, B signed in and expired too: A's answer is told to nobody", async () => {
+    const draft = saved();
+    setSession(session("acc-1"));
+    account = me("acc-1");
+    answer = () => {
+      expireSession();
+      adoptSession(session("acc-2"));
+      expireSession();
+      return json(201, { tracking_number: CODE });
+    };
+    expect(await submitOrder(draft)).toEqual({ status: "left" });
   });
 
   it("a live cookie with no copy is that account: the retry sends the cookie", async () => {

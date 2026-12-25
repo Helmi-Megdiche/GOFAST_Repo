@@ -1,4 +1,4 @@
-import { CapacitorHttp, type HttpOptions } from "@capacitor/core";
+import { CapacitorHttp, type HttpOptions, type HttpResponse } from "@capacitor/core";
 
 /**
  * The `fetch` of the API client in a native app (LIV-01, APP-01): the API has no CORS, so requests go through Capacitor's native HTTP,
@@ -60,8 +60,9 @@ export function createNativeFetch({
       headers,
       disableRedirects: true,
       connectTimeout: 10_000,
-      // The client's own timer cuts earlier.
-      readTimeout: 60_000,
+      // Silence after the request was written. Never cuts before the timer of a caller in the Android apps (the longest is 90 s); a request
+      // the caller gave up on ends by itself, on the server or at this limit.
+      readTimeout: 90_000,
     };
     const binary = request.headers.get("accept") === BINARY_ACCEPT;
     if (binary) options.responseType = "arraybuffer";
@@ -78,7 +79,18 @@ export function createNativeFetch({
     // The client gave up while the body was read: do not send.
     if (request.signal.aborted) throw new TypeError("aborted");
 
-    const answer = await http.request(options);
+    // #572: the plugin cannot cancel one request, so the caller is let go at once and the late answer or error is ignored.
+    let giveUp = () => {};
+    const gaveUp = new Promise<never>((_, reject) => {
+      giveUp = () => reject(new TypeError("aborted"));
+    });
+    request.signal.addEventListener("abort", giveUp);
+    let answer: HttpResponse;
+    try {
+      answer = await Promise.race([http.request(options), gaveUp]);
+    } finally {
+      request.signal.removeEventListener("abort", giveUp);
+    }
     const answered = new Headers();
     for (const [name, value] of Object.entries(answer.headers)) {
       try {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Node's Request and FormData serialise multipart as a browser does.
 import type { HttpOptions, HttpResponse } from "@capacitor/core";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./client";
 import { NetworkError } from "./errors";
 import { createApiMissions } from "./missions";
@@ -78,5 +78,59 @@ describe("LIV-01 A1b native fetch in the driver app", () => {
     });
     const client = createApiClient({ baseUrl: ORIGIN, fetch: send, locale: () => "fr" });
     await expect(client.GET("/v1/driver/session")).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe("#575 R502 a photo upload on the native fetch", () => {
+  const photo = new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" });
+  const created: HttpResponse = {
+    status: 201,
+    data: { photo_id: "p1" },
+    headers: { "Content-Type": "application/json" },
+    url: "",
+  };
+  /** The missions adapter over a plugin that answers after `ms`, or never. */
+  function upload(ms: number | null) {
+    const request = vi.fn(
+      (_options: HttpOptions) =>
+        new Promise<HttpResponse>((resolve) => {
+          if (ms !== null) setTimeout(() => resolve(created), ms);
+        }),
+    );
+    const port = createApiMissions(
+      { currentSession: () => null },
+      { get: async () => ({ onDuty: true, since: null }) },
+      {
+        fetch: createNativeFetch({ origin: ORIGIN, http: { request }, token: () => "tok-1" }),
+        baseUrl: ORIGIN,
+        locale: () => "fr",
+        onServerTime: () => {},
+        serverNow: () => "2026-12-15T10:00:00.000Z",
+      },
+    );
+    const got: { out: unknown } = { out: null };
+    void port.uploadPhoto("m1", photo, "k1").then((out) => (got.out = out));
+    return { got, sent: () => vi.waitFor(() => expect(request).toHaveBeenCalled()) };
+  }
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => vi.useRealTimers());
+
+  it("#575 answered after 70 s: stored", async () => {
+    const s = upload(70_000);
+    await s.sent();
+    await vi.advanceTimersByTimeAsync(70_000);
+    await vi.waitFor(() => expect(s.got.out).toEqual({ ok: true, photoId: "p1" }));
+  });
+
+  it("#575 never answered: a lost answer at 90 s, not before", async () => {
+    const s = upload(null);
+    await s.sent();
+    await vi.advanceTimersByTimeAsync(89_000);
+    expect(s.got.out).toBeNull();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() =>
+      expect(s.got.out).toEqual({ ok: false, reason: "unavailable", offline: true }),
+    );
   });
 });

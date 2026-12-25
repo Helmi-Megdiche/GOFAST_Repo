@@ -80,12 +80,14 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // once and in that person's list at their next sign-in.
   const departed = whoAsked();
   const epoch = sessionEpoch();
-  // Also when the session expired and another order was started here since.
-  const left = () =>
-    departed() ||
-    (sessionEpoch() !== epoch &&
-      !isDraftLocked(draft.idempotencyKey) &&
-      loadDraft()?.idempotencyKey !== draft.idempotencyKey);
+  // Also when the session expired and another order was started here since. No draft at all is not
+  // that: another tab cleared it, and the order may have been made.
+  const left = () => {
+    if (departed()) return true;
+    if (sessionEpoch() === epoch) return false;
+    const held = loadDraft();
+    return held !== null && held.idempotencyKey !== draft.idempotencyKey;
+  };
   let sender = copy;
   if (ordersPort().kind === "api") {
     const live = await orderAccountPort().signedInUser();
