@@ -548,6 +548,18 @@ paths:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:
     $ref: paths/contract-approve.yaml
+  /v1/merchant-quotes:
+    $ref: paths/merchant-quotes.yaml
+  /v1/merchant-quotes/{id}:
+    $ref: paths/merchant-quote.yaml
+  /v1/merchant-quotes/{id}/approve:
+    $ref: paths/merchant-quote-approve.yaml
+  /v1/merchant-quotes/{id}/close:
+    $ref: paths/merchant-quote-close.yaml
+  /v1/merchant-quotes/{id}/contract:
+    $ref: paths/merchant-quote-contract.yaml
+  /v1/merchant-quotes/{id}/pdf:
+    $ref: paths/merchant-quote-pdf.yaml
   /v1/companies:
     $ref: paths/companies.yaml
   /v1/companies/{id}:

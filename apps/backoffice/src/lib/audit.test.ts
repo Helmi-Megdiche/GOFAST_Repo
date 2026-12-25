@@ -415,3 +415,11 @@ describe("FE-02 FE-03 a change of the offer and parcel settings", () => {
     expect(first?.after.map((e) => e.key)).toEqual(["texts.fr", "texts.ar", "texts.en"]);
   });
 });
+
+describe("GES-10: the audit names of the merchant quotes", () => {
+  it("GES-10: the steps of a quote and the quote have a name", () => {
+    expect(ENTITY_KEYS.merchantQuote).toBe("merchantQuote");
+    for (const step of ["Prepared", "Approved", "Closed", "Contracted"])
+      expect(ACTION_KEYS[`merchantQuote${step}`]).toBe(`merchantQuote${step}`);
+  });
+});

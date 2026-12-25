@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Alert, Button, Card, Field, Input, PageHeader, RadioCard } from "@fastgo/ui";
@@ -26,9 +26,8 @@ import { LINK, useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { ContractPick } from "./contract-pick";
-import { FeeFields, LineFields } from "./grid-fields";
+import { PriceCards, useFocusInvalid } from "./price-cards";
 import { PriceSimulation } from "./price-simulation";
-import { RaiseBase } from "./raise-base";
 import { usePriceStep, type Catalog } from "./shared";
 
 /** DR15: the page of a new grid. */
@@ -95,15 +94,8 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
   const shown = edited ?? (answer?.status === "ok" ? formFromGrid(base, locale) : null);
   const [errors, setErrors] = useState<GridErrors | null>(null);
   const [noContract, setNoContract] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const step = usePriceStep<PriceList>();
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (attempt === 0) return;
-    form.current
-      ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid-target]')
-      ?.focus();
-  }, [attempt]);
+  const { form, flag } = useFocusInvalid();
 
   // Another grid is the target: the prices on screen belong to the previous one, and a contract's prices are secret (R206).
   const aim = (nextScope: GridScope, nextContract: string) => {
@@ -139,7 +131,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
       if (!parsed.ok) return { ...parsed.errors, effectiveOn };
       return effectiveOn ? { effectiveOn, lines: [], fees: {} } : null;
     });
-    if (!parsed.ok || missing) setAttempt((n) => n + 1);
+    if (!parsed.ok || missing) flag();
   };
 
   async function submit(event: FormEvent) {
@@ -155,7 +147,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
     setNoContract(missing);
     setErrors(parsed.ok ? null : parsed.errors);
     if (!parsed.ok || missing) {
-      setAttempt((n) => n + 1);
+      flag();
       return;
     }
     const done = await step.run(JSON.stringify(parsed.body), (client, key) =>
@@ -225,40 +217,20 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
         )
       ) : (
         <>
-          <Card as="section" aria-labelledby="grid-lines" className="flex flex-col gap-4">
-            <h2 id="grid-lines" className="text-h4">
-              {t("lines")}
-            </h2>
-            <RaiseBase lines={shown.lines} onChange={(lines) => edit({ lines })} />
-            <LineFields
-              lines={shown.lines}
-              errors={errors?.lines ?? []}
-              noLines={errors?.noLines === true}
-              catalog={catalog}
-              onChange={(lines) => {
-                // The errors are kept by position: they no longer fit once a line comes or goes.
-                if (lines.length !== shown.lines.length)
-                  setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e));
-                edit({ lines });
-              }}
-            />
+          <PriceCards
+            lines={shown.lines}
+            fees={shown.fees}
+            errors={errors}
+            catalog={catalog}
+            onChange={edit}
+            onLineCount={() => setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e))}
+          >
             {removed.map((service) => (
               <Alert key={service} tone="warning">
                 {t("removedService", { service: offers(`${service}.name`) })}
               </Alert>
             ))}
-          </Card>
-          <Card as="section" aria-labelledby="grid-fees" className="flex flex-col gap-3">
-            <h2 id="grid-fees" className="text-h4">
-              {t("fees")}
-            </h2>
-            <p className="text-sm text-muted">{t("feesHint")}</p>
-            <FeeFields
-              fees={shown.fees}
-              errors={errors?.fees ?? {}}
-              onChange={(fees) => edit({ fees })}
-            />
-          </Card>
+          </PriceCards>
         </>
       )}
       {/* Outside the branch above, so a result already asked for says it is stale while another scope loads. */}

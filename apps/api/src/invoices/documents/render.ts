@@ -158,6 +158,14 @@ export function render(model: DocumentModel): Promise<Buffer> {
     y = Math.max(...model.settlement.map((f, i) => stacked(f, boxes[i % 2]!, y))) + 4;
   }
 
+  // GES-10: the terms of a merchant quote. A line of two is never split over two pages.
+  const details = model.details ?? [];
+  for (let i = 0; i < details.length; i += 2) {
+    y = room(y + (i === 0 ? 8 : 0), 44);
+    const boxes = [half, other];
+    y = Math.max(...details.slice(i, i + 2).map((f, n) => stacked(f, boxes[n]!, y))) + 8;
+  }
+
   // LIV-05 BO-08: the parcel barcodes of the order slip, two to a line; a cell is never split over two pages.
   if (model.barcodes) {
     const { title, items } = model.barcodes;

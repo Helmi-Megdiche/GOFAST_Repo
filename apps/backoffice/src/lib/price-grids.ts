@@ -184,17 +184,15 @@ export type GridErrors = {
 };
 export type GridParse = { ok: true; body: PriceListCreate } | { ok: false; errors: GridErrors };
 
-export function parseGridForm(
-  form: GridForm,
-  contractId: string | null,
+export type PriceErrors = Pick<GridErrors, "noLines" | "lines" | "fees">;
+
+/** The price lines and fees of a form, as a grid or a merchant quote (GES-10) sends them, with what is wrong in them. */
+export function parsePrices(
+  form: Pick<GridForm, "lines" | "fees">,
   locale: Locale,
-  today: string,
-): GridParse {
-  const errors: GridErrors = { lines: [], fees: {} };
+): { prices: PriceListLine[]; fees: PriceListFees; errors: PriceErrors; bad: boolean } {
+  const errors: PriceErrors = { lines: [], fees: {} };
   let bad = false;
-  if (!form.effectiveOn) errors.effectiveOn = "required";
-  else if (form.effectiveOn < today) errors.effectiveOn = "past";
-  if (errors.effectiveOn) bad = true;
   if (form.lines.length === 0) bad = errors.noLines = true;
   const seen = new Set<string>();
   const prices = form.lines.map((line): PriceListLine => {
@@ -240,7 +238,20 @@ export function parseGridForm(
     weight_per_kg_millimes: amount("perKg"),
     fragile_millimes: amount("fragile"),
   };
-  if (bad) return { ok: false, errors };
+  return { prices, fees, errors, bad };
+}
+
+export function parseGridForm(
+  form: GridForm,
+  contractId: string | null,
+  locale: Locale,
+  today: string,
+): GridParse {
+  const { prices, fees, errors: priced, bad } = parsePrices(form, locale);
+  const errors: GridErrors = { ...priced };
+  if (!form.effectiveOn) errors.effectiveOn = "required";
+  else if (form.effectiveOn < today) errors.effectiveOn = "past";
+  if (bad || errors.effectiveOn) return { ok: false, errors };
   const body: PriceListCreate = { effective_on: form.effectiveOn, prices };
   if (contractId) body.contract_id = contractId;
   // A grid that sets no fee sends none: each one then follows the platform.

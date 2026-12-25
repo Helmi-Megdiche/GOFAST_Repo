@@ -67,6 +67,35 @@ export const priceLists = core.table("price_lists", {
   approvedAt: timestamp("approved_at", { withTimezone: true }),
 });
 
+/** GES-10 (0179): the merchant quotes. Content never changes; written by definers only. */
+export const merchantQuotes = core.table("merchant_quotes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  number: text("number").notNull(),
+  ticketRef: text("ticket_ref"),
+  companyId: uuid("company_id"),
+  shop: text("shop").notNull(),
+  phoneE164: text("phone_e164").notNull(),
+  email: text("email"),
+  validUntil: date("valid_until").notNull(),
+  creditLimitMillimes: millimes("credit_limit_millimes").notNull(),
+  paymentTermsDays: integer("payment_terms_days").notNull(),
+  codCycle: text("cod_cycle").notNull(),
+  codOffsetsOverdue: boolean("cod_offsets_overdue").notNull(),
+  prices: jsonb("prices").notNull(),
+  fees: jsonb("fees").notNull(),
+  status: text("status").notNull().default("draft"),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: createdAt(),
+  approvedBy: uuid("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  closedBy: uuid("closed_by"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  contractId: uuid("contract_id"),
+  priceListId: uuid("price_list_id"),
+  contractedBy: uuid("contracted_by"),
+  contractedAt: timestamp("contracted_at", { withTimezone: true }),
+});
+
 /** CMD-10, R204 (0131): the promo codes. Content never changes; `status` is draft, approved or stopped. */
 export const promoCodes = core.table("promo_codes", {
   id: uuid("id").primaryKey().defaultRandom(),
