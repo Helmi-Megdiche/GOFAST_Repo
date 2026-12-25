@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
+import ar from "@fastgo/i18n/messages/ar.json";
 import type { components } from "@fastgo/contract";
 import { axe, noOverflow, openForm, watchCspViolations } from "./helpers";
 
@@ -21,8 +22,21 @@ type Reply = { status: number; body?: unknown; headers?: Record<string, string> 
 const err = (code: string, fields: Field[] = []) => ({
   error: { code, message: "SERVER TEXT, never shown", fields, trace_id: "tr-e2e" },
 });
-const REFERENCE: Created = { reference: "T-0042", received_at: "2026-12-14T09:30:00Z" };
-const TEXT_FIELDS = ["type", "name", "phone", "email", "tracking_code", "message", "altcha"];
+const REFERENCE: Created = {
+  reference: "T-0042",
+  received_at: "2026-12-14T09:30:00Z",
+  receipt_email: false,
+};
+const TEXT_FIELDS = [
+  "type",
+  "name",
+  "phone",
+  "email",
+  "tracking_code",
+  "message",
+  "altcha",
+  "locale",
+];
 
 type Seen = {
   key: string | null;
@@ -178,10 +192,36 @@ test("FE-06 the form opens a ticket through the API: multipart, one key, a solve
     email: "amel@example.test",
     tracking_code: "fg-7k4m-2qxp",
     message: "Bonjour, un devis.",
+    locale: "fr",
   });
   expect(post?.file).toBeNull();
   expect(solved(post!)).toBe(true);
 });
+
+for (const receipt of [true, false]) {
+  test(`FE-06 R904 on the Arabic page the locale is sent, and the answer says ${receipt ? "the e-mail" : "no e-mail"}`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page);
+    api.next.push({ status: 201, body: { ...REFERENCE, receipt_email: receipt } });
+    await openForm(page, "/ar/contact");
+    const t = ar.contact;
+    for (const [label, value] of [
+      [t.form.name, "Amel Test"],
+      [t.form.phone, "98 000 001"],
+      [t.form.email, "amel@example.test"],
+      [t.form.message, "Bonjour, un devis."],
+    ] as const)
+      await page.getByRole("textbox", { name: label, exact: true }).fill(value);
+    await page.getByRole("checkbox", { name: t.form.captcha }).click();
+    await expect(page.getByText(t.captcha.verified, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: t.form.submit }).click();
+    await expect(page.getByText("T-0042")).toBeVisible();
+    await expect(page.getByText(receipt ? t.success.textEmail : t.success.textApi)).toBeVisible();
+    await expect(page.getByText(receipt ? t.success.textApi : t.success.textEmail)).toHaveCount(0);
+    expect(api.posts[0]?.fields.locale).toBe("ar");
+  });
+}
 
 test("FE-06 a chosen file is one part named file with its bytes (the 5 MB form check stays)", async ({
   page,

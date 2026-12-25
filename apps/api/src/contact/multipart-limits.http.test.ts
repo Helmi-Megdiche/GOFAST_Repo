@@ -41,7 +41,7 @@ beforeAll(async () => {
     files: new MemoryFileStore(),
     captcha: new FakeCaptcha(),
     ceiling: { check: async () => undefined },
-    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }) },
+    limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }), undo: async () => undefined },
     mac: (s, v) => `${s}:${v}`,
   });
   app = await createApp(

@@ -83,6 +83,7 @@ function formOf(input: ContactSubmission, phone: string): FormData {
   if (input.trackingCode.trim() !== "") form.append("tracking_code", input.trackingCode);
   form.append("message", input.message);
   form.append("altcha", input.captcha);
+  form.append("locale", input.locale);
   if (input.attachment) form.append("file", input.attachment, wireName(input.attachment.name));
   return form;
 }
@@ -111,12 +112,18 @@ export function createApiContact(client: Client): ContactPort {
             email: input.email,
             message: input.message,
             altcha: input.captcha,
+            locale: input.locale,
           } satisfies ContactBody,
           bodySerializer: () => formOf(input, phone),
         });
         if (response.status === 201) {
           return data?.reference
-            ? { status: "created", ticketId: data.reference, receivedAtUtc: data.received_at }
+            ? {
+                status: "created",
+                ticketId: data.reference,
+                receivedAtUtc: data.received_at,
+                receiptEmail: data.receipt_email === true,
+              }
             : { status: "unavailable" };
         }
         // Caddy's 413 (a body over its cap) is not the contract's error and has no JSON body.

@@ -425,6 +425,7 @@ describe("definer functions", () => {
       "drivers_report", // XB3 (0139): as delays_report
       "drop_push_subscription", // CLX6 (0135): the worker only
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
+      "email_contact_receipt_payload", // FE-06 (0164): the receipt of a contact request, read by the worker
       "email_held_alert", // CLX4 (0159): the worker only
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "equipment_rows", // GES-07 (0149)
@@ -1164,6 +1165,7 @@ describe("definer functions", () => {
         "record_order_created",
         "sms_tracking_payload",
         "email_order_payload", // CLX1 (0082)
+        "email_contact_receipt_payload", // FE-06 (0164)
         "email_held_alert", // CLX4 (0159)
         "delete_push_subscription", // CLX6 (0135)
         "drop_push_subscription",
@@ -1359,6 +1361,7 @@ describe("definer functions", () => {
           "account_for_login",
           "sms_tracking_payload",
           "email_order_payload", // CLX1: the worker only
+          "email_contact_receipt_payload", // FE-06: the worker only
           "email_held_alert", // CLX4: the worker only
           "push_payload", // CLX6: the worker only
           "drop_push_subscription",
@@ -1449,6 +1452,7 @@ describe("definer functions", () => {
           f.proname === "sms_tracking_payload" ||
           f.proname === "sms_weight_payload" || // BOR6
           f.proname === "email_order_payload" ||
+          f.proname === "email_contact_receipt_payload" || // FE-06 (0164)
           f.proname === "email_held_alert" || // CLX4 (0159)
           f.proname === "push_payload" || // CLX6 (0135)
           f.proname === "drop_push_subscription" ||
