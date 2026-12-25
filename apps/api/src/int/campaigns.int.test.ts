@@ -432,6 +432,26 @@ describe("BO-18: approval and stop", () => {
     expect((await approve(randomUUID())).status).toBe(404);
   });
 
+  it("BO-18: a campaign that is done or past its days cannot be stopped", async () => {
+    const over = [409, "STATE_CONFLICT", ["status:alreadyOver"]];
+    await person({ notifyEmail: false });
+    const done = await approved();
+    await pass(fakes());
+    expect((await read(done.id)).state).toBe("done");
+    expect(refusal(await stop(done.id))).toEqual(over);
+
+    const ended = await approved();
+    const draft = ok(await prepare(), 201);
+    // 23:30 in Tunis on the last day: still going; the next day: over
+    clock = tunis("23:30", "2030-03-20");
+    const last = await approved();
+    expect(ok(await stop(last.id)).state).toBe("stopped");
+    clock = tunis("00:30", "2030-03-21");
+    expect(refusal(await stop(ended.id))).toEqual(over);
+    expect((await read(ended.id)).stopped_at).toBeNull();
+    expect(ok(await stop(draft.id)).state).toBe("stopped");
+  });
+
   it("BO-18: a draft and a stopped campaign send nothing", async () => {
     await person();
     const draft = ok(await prepare(), 201);
@@ -568,7 +588,7 @@ describe("BO-18: at most once", () => {
     );
     const claimed = await worker.withWorker((tx) =>
       tx.execute(
-        sql`select * from core.campaign_claim(${at}::timestamptz, ${at}::timestamptz, true, '\\x01'::bytea)`,
+        sql`select * from core.campaign_claim(${at}::timestamptz, ${at}::timestamptz, true, true, '\\x01'::bytea)`,
       ),
     );
     expect(claimed.rows.length).toBe(1);
@@ -639,6 +659,101 @@ describe("BO-18: at most once", () => {
   });
 });
 
+describe("BO-18: read again before each message (no prepare in between)", () => {
+  const smsOnly = () => person({ notifyEmail: false });
+  const statuses = async (id: string) => (await messages(id)).map((m) => m.status).sort();
+
+  it("BO-18: an agreement withdrawn in the middle of a pass stops the next message", async () => {
+    const a = await smsOnly();
+    const b = await smsOnly();
+    const campaign = await approved();
+    const f = fakes(async () => {
+      await q("update core.accounts set notify_offers = false where id = any($1)", [[a.id, b.id]]);
+    });
+    expect(await pass(f)).toBe(1);
+    expect(f.attempts.n).toBe(1);
+    expect(await statuses(campaign.id)).toEqual(["sent", "skipped"]);
+  });
+
+  it("BO-18: a campaign stopped in the middle of a pass sends nothing more", async () => {
+    await smsOnly();
+    await smsOnly();
+    const campaign = await approved();
+    // the row alone, so that the queued messages stay queued: only the claim is left to hold them
+    const f = fakes(async () => {
+      await q(
+        "update core.campaigns set status = 'stopped', stopped_by = $2, stopped_at = $3 where id = $1",
+        [campaign.id, ops.id, tunis().toISOString()],
+      );
+    });
+    expect(await pass(f)).toBe(1);
+    expect(f.attempts.n).toBe(1);
+    expect(await statuses(campaign.id)).toEqual(["queued", "sent"]);
+  });
+
+  it("BO-18: a last day that ends in the middle of a pass sends nothing more", async () => {
+    await smsOnly();
+    await smsOnly();
+    const campaign = await approved(texts({}));
+    let at = tunis("17:59", "2030-03-20");
+    const f = fakes(() => {
+      // a send so slow that it answers the next morning, inside the sending hours
+      at = tunis("09:00", "2030-03-21");
+      return undefined;
+    });
+    expect(
+      await runCampaigns(
+        worker,
+        f.deps,
+        () => at,
+        () => {},
+      ),
+    ).toBe(1);
+    expect(f.attempts.n).toBe(1);
+    expect(await statuses(campaign.id)).toEqual(["queued", "sent"]);
+  });
+});
+
+describe("BO-18: an SMS provider that is down", () => {
+  const down = (channel: "sms" | "email") =>
+    channel === "sms" ? new NotSentError("down") : undefined;
+
+  it("BO-18: after three SMS failures in a row the pass tries no more SMS, the e-mails go on", async () => {
+    for (let n = 0; n < 20; n++) await person();
+    const campaign = await approved();
+    const f = fakes(down);
+    expect(await pass(f)).toBe(20);
+    expect(f.attempts.n).toBe(3 + 20);
+    expect(f.sent.mail.length).toBe(20);
+    expect((await read(campaign.id)).sms_counts).toEqual({
+      waiting: 20,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+    });
+    const back = fakes();
+    expect(await pass(back, tunis("10:05"))).toBe(20);
+    expect(new Set(phones(back)).size).toBe(20);
+    expect((await read(campaign.id)).sms_counts.sent).toBe(20);
+  });
+
+  it("BO-18: unknown failures count too", async () => {
+    for (let n = 0; n < 5; n++) await person({ notifyEmail: false });
+    await approved();
+    const f = fakes(() => new Error("timeout"));
+    expect(await pass(f)).toBe(0);
+    expect(f.attempts.n).toBe(3);
+  });
+
+  it("BO-18: an SMS that leaves starts the count again", async () => {
+    for (let n = 0; n < 9; n++) await person({ notifyEmail: false });
+    await approved();
+    const f = fakes(() => (f.attempts.n % 3 === 0 ? undefined : new NotSentError("flaky")));
+    expect(await pass(f)).toBe(3);
+    expect(f.attempts.n).toBe(9);
+  });
+});
+
 describe("BO-18: the e-mail limit", () => {
   it("BO-18: held e-mails count no try and do not block the SMS", async () => {
     await person();
@@ -693,6 +808,44 @@ describe("BO-18: the e-mail limit", () => {
       ref: "r",
     });
     expect(sent.length).toBe(51);
+  });
+});
+
+describe("BO-18: the notices keep their places", () => {
+  it("BO-18: campaigns take nothing past half of the day's limit; a notice still leaves", async () => {
+    await person({ notifySms: false });
+    const campaign = await approved();
+    await q(
+      "insert into core.email_sends (kind, sent_at) select 'notice', $1 from generate_series(1, 160)",
+      [tunis().toISOString()],
+    );
+    const sent: Email[] = [];
+    const capped = new CappedEmailSender(
+      worker,
+      { send: async (e: Email) => void sent.push(e) },
+      { dailyLimit: 300 },
+      () => tunis(),
+      () => {},
+    );
+    expect(
+      await runCampaigns(
+        worker,
+        { ...fakes().deps, mailer: capped },
+        () => tunis(),
+        () => {},
+      ),
+    ).toBe(0);
+    expect((await read(campaign.id)).email_counts.waiting).toBe(1);
+    await capped.send({
+      to: "a@example.test",
+      subject: "s",
+      text: "t",
+      lang: "fr",
+      kind: "notice",
+      ref: "r",
+    });
+    expect(sent.map((e) => e.kind)).toEqual(["notice"]);
+    expect(await rows("select * from gestion.staff_alerts")).toEqual([]);
   });
 });
 
@@ -789,7 +942,8 @@ describe("BO-18: audit, rights and the guard", () => {
     const p = await person();
     const made = ok(await prepare(texts(), admin), 201);
     ok(await approve(made.id));
-    await pass(fakes());
+    // refused sends: something is still waiting, so there is something to stop
+    await pass(fakes(() => new NotSentError("down")));
     ok(await stop(made.id, mgmt));
     const entries = await rows(
       "select action, actor_id, entity, details from gestion.audit_events where entity_id = $1 order by at",
@@ -818,7 +972,7 @@ describe("BO-18: audit, rights and the guard", () => {
         await approve(made.id, who),
         await stop(made.id, who),
       ])
-        expect([403, 404]).toContain(r.status);
+        expect(r.status, JSON.stringify(r.body)).toBe(403);
     }
     expect((await prepare(texts(), mgmt)).status).toBe(403);
     expect((await call("GET", "/v1/campaigns")).status).toBe(401);

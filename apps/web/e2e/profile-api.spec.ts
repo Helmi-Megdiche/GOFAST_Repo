@@ -205,6 +205,8 @@ test("20-d: two quick notification toggles end with both saved, one PATCH at a t
   let inFlight = 0;
   let maxInFlight = 0;
   const bodies: Record<string, unknown>[] = [];
+  // the server writes only the flags given (BO-18) and answers with all three
+  let held = { ...NOTIFICATIONS };
   await fakeApi(page, {
     "PATCH /v1/me": async (c) => {
       inFlight += 1;
@@ -212,16 +214,18 @@ test("20-d: two quick notification toggles end with both saved, one PATCH at a t
       bodies.push(c.body ?? {});
       await new Promise((resolve) => setTimeout(resolve, 300));
       inFlight -= 1;
-      return { status: 200, body: meBody({ notifications: c.body?.notifications }) };
+      held = { ...held, ...(c.body?.notifications as Partial<typeof held>) };
+      return { status: 200, body: meBody({ notifications: held }) };
     },
   });
   await openProfile(page);
   await main(page).getByLabel("E-mail pour mes factures").check();
   await main(page).getByLabel("Offres GOFAST").check();
   await expect.poll(() => bodies.length).toBeGreaterThanOrEqual(1);
+  // each request holds only what changed since the last save
   await expect
-    .poll(() => JSON.stringify(bodies[bodies.length - 1]))
-    .toBe(JSON.stringify({ notifications: { sms: true, email: true, offers: true } }));
+    .poll(() => bodies)
+    .toEqual([{ notifications: { email: true } }, { notifications: { offers: true } }]);
   expect(maxInFlight).toBe(1);
   await expect(main(page).getByLabel("E-mail pour mes factures")).toBeChecked();
   await expect(main(page).getByLabel("Offres GOFAST")).toBeChecked();

@@ -58,8 +58,9 @@ const sendingHour = (at: Date): boolean => {
 /**
  * One pass of the campaigns (BO-18, migration 0171, login `fastgo_worker`): prepares the queue, then claims, sends and records one
  * message at a time. The claim is committed before the send: a crash after it never sends twice (at most once), and only a
- * `NotSentError` is tried again. A `MailHeldError` counts no try and ends the e-mails of the pass; the SMS still leave. Nothing of a
- * failure is logged but the row id. Returns how many messages left.
+ * `NotSentError` is tried again. A `MailHeldError` counts no try and ends the e-mails of the pass; the SMS still leave. After
+ * `campaignSmsFailuresInARow` SMS failures in a row the pass sends no more SMS; the e-mails go on. Nothing of a failure is logged but
+ * the row id. Returns how many messages left.
  */
 export async function runCampaigns(
   db: Db,
@@ -79,6 +80,8 @@ export async function runCampaigns(
   );
   let sent = 0;
   let emailsHeld = false;
+  // an SMS provider that is down would otherwise use up a try of everyone
+  let smsFailures = 0;
   for (let n = 0; n < BATCH; n++) {
     if (stopping() || !sendingHour(now())) break;
     // 16 random bytes: 22 characters. Only its hash is stored, at the claim.
@@ -91,7 +94,7 @@ export async function runCampaigns(
       return (
         await tx.execute(
           sql`select * from core.campaign_claim(${at}::timestamptz, ${now().toISOString()}::timestamptz, ${!emailsHeld},
-                ${offerTokenHash(token)}::bytea)`,
+                ${smsFailures < PROVISIONAL.campaignSmsFailuresInARow}, ${offerTokenHash(token)}::bytea)`,
         )
       ).rows[0] as Claimed | undefined;
     });
@@ -123,6 +126,7 @@ export async function runCampaigns(
         warn(JSON.stringify({ event: "worker_send_failed", job: "campaigns", row: row.id }));
       }
     }
+    if (row.channel === "sms") smsFailures = outcome === "sent" ? 0 : smsFailures + 1;
     await db.withWorker((tx) =>
       tx.execute(
         sql`select core.campaign_done(${row.id}::uuid, ${outcome}, ${now().toISOString()}::timestamptz)`,

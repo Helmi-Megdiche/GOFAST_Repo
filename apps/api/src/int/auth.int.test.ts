@@ -309,6 +309,27 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     });
   });
 
+  it("BO-18: PATCH /me writes only the flags given, so an open profile page never gives an agreement back", async () => {
+    // the agreement to offers is withdrawn elsewhere (the link of a campaign)
+    await q(
+      "update core.accounts set notify_offers = false, notify_sms = false where phone_e164 = $1",
+      [PHONE],
+    );
+    const res = await call("PATCH", "/v1/me", {
+      cookie: first,
+      body: { notifications: { email: false } },
+    });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    expect(res.json().notifications).toEqual({ sms: false, email: false, offers: false });
+    const offers = await call("PATCH", "/v1/me", {
+      cookie: first,
+      body: { notifications: { offers: true } },
+    });
+    expect(offers.json().notifications).toEqual({ sms: false, email: false, offers: true });
+    const none = await call("PATCH", "/v1/me", { cookie: first, body: { notifications: {} } });
+    expect(none.statusCode).toBe(400);
+  });
+
   it("GH-161 N2: PATCH /me trims the name, and a blank name is a 400 on the field `name` that changes nothing", async () => {
     const before = (await call("GET", "/v1/me", { cookie: first })).json().name;
     const blank = await call("PATCH", "/v1/me", { cookie: first, body: { name: "   " } });

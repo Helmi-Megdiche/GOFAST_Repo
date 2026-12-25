@@ -359,7 +359,7 @@ export interface paths {
         put?: never;
         /**
          * Stop a campaign for good
-         * @description BO-18 (YB1). A draft or an approved campaign is stopped, for good: what has not left never leaves (a message being sent at that moment may). Written in the audit log (`campaignStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, `alreadyStopped` on `status`; 409 KEY_REUSED when the key was used with other content (provisional, YB1).
+         * @description BO-18 (YB1). A draft or an approved campaign is stopped, for good: what has not left never leaves (a message being sent at that moment may). Written in the audit log (`campaignStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, `alreadyStopped` on `status`, or `alreadyOver` on `status` (an approved campaign with nothing left to send, or past `ends_on` in Africa/Tunis; a draft past its days can still be stopped); 409 KEY_REUSED when the key was used with other content (provisional, YB1).
          */
         post: operations["stopCampaign"];
         delete?: never;
@@ -8533,7 +8533,7 @@ export interface components {
         MeChange: {
             locale?: components["schemas"]["Locale"];
             name?: string;
-            notifications?: components["schemas"]["NotificationPrefs"];
+            notifications?: components["schemas"]["NotificationPrefsChange"];
         };
         /** @description The company's COD on its way to it. `with_drivers` + `to_prepare` + `to_transfer` is what is still to be paid, after what a payout took for overdue invoices (R707). It is the merchant's money, never FastGo revenue (R708). */
         MerchantCod: {
@@ -8881,6 +8881,12 @@ export interface components {
             email: boolean;
             offers: boolean;
             sms: boolean;
+        };
+        /** @description BO-18: only the flags given are written. A flag left out keeps what is stored, so a page open since before an agreement was withdrawn never gives it back. */
+        NotificationPrefsChange: {
+            email?: boolean;
+            offers?: boolean;
+            sms?: boolean;
         };
         /** @description A reading of the odometer, in km. */
         OdometerKm: number;

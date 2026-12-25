@@ -45,6 +45,16 @@ describe("BO-18 smsParts (GSM 03.38)", () => {
     expect(smsParts("^{}\\[~]|€")).toEqual({ encoding: "gsm7", units: 18, parts: 1 });
     expect(smsParts("€".repeat(81)).parts).toBe(2);
   });
+  it("never splits an extension character or a surrogate pair over two parts", () => {
+    const cut = `${gsm(152)}€${gsm(152)}`;
+    expect(smsParts(cut)).toEqual({ encoding: "gsm7", units: 306, parts: 3 });
+    const pair = `${ucs(66)}😀${ucs(66)}`;
+    expect(smsParts(pair)).toEqual({ encoding: "ucs2", units: 134, parts: 3 });
+    // whole characters on both sides of the cut still fit two parts
+    expect(smsParts(`${gsm(151)}€${gsm(153)}`).parts).toBe(2);
+    expect(smsParts(`${ucs(65)}😀${ucs(67)}`).parts).toBe(2);
+    expect(smsParts("€".repeat(80)).parts).toBe(1);
+  });
   it("keeps the accented letters of the GSM alphabet and new lines in 7 bits", () => {
     expect(smsParts("é è à ù ì ò Ç\n@£$¥ ÄÖÑÜ§¿äöñü").encoding).toBe("gsm7");
   });

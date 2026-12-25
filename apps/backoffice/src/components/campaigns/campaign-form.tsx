@@ -55,13 +55,19 @@ import { useLeaveGuard } from "../zones/use-leave-guard";
 import { Count, EmailPace, Reach } from "./shared";
 
 /** "Nouvelle campagne" (operations and admin): a draft until management approves it. */
-export function NewCampaignScreen({ wayOut }: { wayOut: WayOut }) {
+type Props = {
+  wayOut: WayOut;
+  /** The server does not know the site's address: the count of SMS is said to be approximate. */
+  estimated: boolean;
+};
+
+export function NewCampaignScreen(props: Props) {
   const role = useRole();
   if (!role) return null;
-  return canPrepareCampaign(role) ? <NewCampaign wayOut={wayOut} /> : <ForbiddenPage />;
+  return canPrepareCampaign(role) ? <NewCampaign {...props} /> : <ForbiddenPage />;
 }
 
-function NewCampaign({ wayOut }: { wayOut: WayOut }) {
+function NewCampaign({ wayOut, estimated }: Props) {
   const t = useTranslations("backoffice.campaigns");
   const f = useTranslations("backoffice.campaigns.form");
   const problems = useTranslations("backoffice.campaigns.problems");
@@ -151,7 +157,12 @@ function NewCampaign({ wayOut }: { wayOut: WayOut }) {
                 max: () => <Count value={CAMPAIGN_SMS_MAX} />,
               })}
             </span>
-            <span>{f.rich("parts", { count: parts, n: (chunks) => <Ltr>{chunks}</Ltr> })}</span>
+            <span>
+              {f.rich(estimated ? "partsAbout" : "parts", {
+                count: parts,
+                n: (chunks) => <Ltr>{chunks}</Ltr>,
+              })}
+            </span>
           </span>
         }
       >

@@ -1115,6 +1115,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.campaigns.detail.subject` | الموضوع | Objet | [ ] |
 | `backoffice.campaigns.empty` | لا توجد أي حملة. | Aucune campagne. | [ ] |
 | `backoffice.campaigns.error` | تعذّر تحميل الحملات. | Impossible de charger les campagnes. | [ ] |
+| `backoffice.campaigns.errors.alreadyOver` | انتهت هذه الحملة: لم يبق ما يمكن إيقافه. | Cette campagne est terminée : il n'y a plus rien à arrêter. | [ ] |
 | `backoffice.campaigns.errors.alreadyStopped` | هذه الحملة موقوفة من قبل. | Cette campagne est déjà arrêtée. | [ ] |
 | `backoffice.campaigns.errors.busy` | تغيّرت الحملة للتو. أعد المحاولة. | La campagne vient de changer. Réessayez. | [ ] |
 | `backoffice.campaigns.errors.endsInvalid` | آخر يوم غير مقبول: لا يمكن أن يسبق أول يوم. | Le dernier jour ne convient pas : il ne peut pas être avant le premier. | [ ] |
@@ -1141,6 +1142,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.campaigns.form.name` | اسم الحملة | Nom de la campagne | [ ] |
 | `backoffice.campaigns.form.nameHint` | للفريق فقط، ولا يُرسل أبدًا. | Pour l'équipe seulement, jamais envoyé. | [ ] |
 | `backoffice.campaigns.form.parts` | {count, plural, =0 {لا رسالة قصيرة} other {عدد الرسائل القصيرة مع رابط الإيقاف: <n>#</n>}} | {count, plural, =0 {Aucun SMS} one {<n>#</n> SMS avec le lien d'arrêt} other {<n>#</n> SMS avec le lien d'arrêt}} | [ ] |
+| `backoffice.campaigns.form.partsAbout` | {count, plural, =0 {لا رسالة قصيرة} other {عدد الرسائل القصيرة مع رابط الإيقاف: حوالي <n>#</n>}} | {count, plural, =0 {Aucun SMS} one {Environ <n>#</n> SMS avec le lien d'arrêt} other {Environ <n>#</n> SMS avec le lien d'arrêt}} | [ ] |
 | `backoffice.campaigns.form.sendEmail` | إرسال رسالة إلكترونية | Envoyer un e-mail | [ ] |
 | `backoffice.campaigns.form.sendSms` | إرسال رسالة قصيرة | Envoyer un SMS | [ ] |
 | `backoffice.campaigns.form.sms.ar` | الرسالة القصيرة بالعربية | SMS en arabe | [ ] |

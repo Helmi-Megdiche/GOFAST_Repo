@@ -130,6 +130,15 @@ export function parseCampaignForm(
 /** For each language, the line the server adds (with `{link}`) and a link of the length it will have: only to count the SMS. */
 export type WayOut = Record<CampaignLang, { template: string; link: string }>;
 
+/**
+ * The public site of the way out (`PUBLIC_WEB_URL`, which the worker reads too). Without it the screen counts with an address of another
+ * length, so its count of SMS is an estimate.
+ */
+export const wayOutSite = (value: string | undefined) => ({
+  site: value || "https://www.fastgo.example",
+  estimated: !value,
+});
+
 /** `<site>/<locale>/stop/<22 characters>`, the shape of the link of a message. */
 export const wayOutLink = (site: string, lang: CampaignLang): string =>
   `${site.replace(/\/+$/, "")}/${lang}/stop/${"x".repeat(22)}`;
@@ -161,6 +170,7 @@ export type CampaignRefusal =
   | "endsInvalid"
   | "notDraft"
   | "alreadyStopped"
+  | "alreadyOver"
   | "preparedBySelf"
   | "forbidden"
   | "notFound"
@@ -185,6 +195,7 @@ export function campaignRefusalOf(status: number, body: unknown): CampaignRefusa
   if (status === 409) {
     if (error?.code === "KEY_REUSED") return "keyReused";
     if (reasons.includes("notDraft")) return "notDraft";
+    if (reasons.includes("alreadyOver")) return "alreadyOver";
     return reasons.includes("alreadyStopped") ? "alreadyStopped" : "busy";
   }
   if (status !== 400 && status !== 422) return null;

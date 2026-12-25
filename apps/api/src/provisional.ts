@@ -215,7 +215,9 @@ export const PROVISIONAL = {
     invitation: [5, 6],
     notice: [2, 3],
     receipt: [2, 3],
-    campaign: [2, 3],
+    // BO-18, PROVISIONAL (team choice): campaigns stop at half of the day's limit (150 of 300), so an offer never takes the last places
+    // of the order notices (200).
+    campaign: [1, 2],
   },
   /**
    * FE-06, PROVISIONAL (team choice): the most receipts of the day's limit (50 of 300). The public form needs no account: without a cap of
@@ -226,6 +228,8 @@ export const PROVISIONAL = {
   emailCampaignShare: [1, 6],
   /** BO-18 (YB1), PROVISIONAL (team choice): campaign messages leave from `from` o'clock (included) to `to` (excluded), Africa/Tunis. */
   campaignHours: { from: 9, to: 18 },
+  /** BO-18 (YB1), PROVISIONAL (team choice): after this many SMS failures in a row, a pass sends no more SMS; its e-mails go on. */
+  campaignSmsFailuresInARow: 3,
   /** BO-18 (YB1), PROVISIONAL (team choice): calls of the public way out per IP. Wide: carriers share addresses between subscribers. */
   offerOptOutPerIp: { limit: 30, windowMs: 15 * 60_000 },
   /**

@@ -156,10 +156,12 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
       }
     },
 
-    setNotifications: (_session, prefs) =>
-      write(client, {
-        notifications: { sms: prefs.sms, email: prefs.email, offers: prefs.offers },
-      }),
+    async setNotifications(_session, changes) {
+      const { data, error, response } = await patch(client, { notifications: changes });
+      if (response.ok) return { status: "ok", notifications: data?.notifications };
+      if (response.status === 403) return { status: "forbidden" };
+      return fail(response.status, error);
+    },
 
     // R902 / RV-17: the body is {locale} alone, so the name and the toggles are never rewritten.
     setLocale: (_session, locale) => write(client, { locale }),

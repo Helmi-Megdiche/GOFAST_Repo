@@ -6,6 +6,17 @@ NotificationPrefs:
     sms: { type: boolean }
     email: { type: boolean }
     offers: { type: boolean }
+NotificationPrefsChange:
+  type: object
+  description: >-
+    BO-18: only the flags given are written. A flag left out keeps what is stored, so a page open since before an agreement was withdrawn
+    never gives it back.
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    sms: { type: boolean }
+    email: { type: boolean }
+    offers: { type: boolean }
 Me:
   type: object
   description: The signed-in person and their account. Also the answer of every sign-in route.
@@ -74,7 +85,7 @@ MeChange:
   properties:
     name: { type: string, minLength: 1 }
     locale: { $ref: "common.yaml#/Locale" }
-    notifications: { $ref: "#/NotificationPrefs" }
+    notifications: { $ref: "#/NotificationPrefsChange" }
 SignInRequest:
   type: object
   required: [identifier, password]

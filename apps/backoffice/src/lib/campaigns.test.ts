@@ -11,6 +11,7 @@ import {
   isDirty,
   parseCampaignForm,
   totalOf,
+  wayOutSite,
   type CampaignForm,
 } from "./campaigns";
 
@@ -115,6 +116,16 @@ describe("BO-18 days and counts", () => {
   });
 });
 
+describe("BO-18 the site of the way out", () => {
+  it("is the variable's value, or a guess that is said to be one", () => {
+    expect(wayOutSite("https://app.example")).toEqual({
+      site: "https://app.example",
+      estimated: false,
+    });
+    for (const unset of [undefined, ""]) expect(wayOutSite(unset).estimated).toBe(true);
+  });
+});
+
 describe("BO-18 refusals", () => {
   const body = (code: string, name: string, reason: string) => ({
     error: { code, fields: [{ name, reason }] },
@@ -124,6 +135,7 @@ describe("BO-18 refusals", () => {
     [422, body("RULE_REFUSED", "ends_on", "invalid"), "endsInvalid"],
     [409, body("STATE_CONFLICT", "status", "notDraft"), "notDraft"],
     [409, body("STATE_CONFLICT", "status", "alreadyStopped"), "alreadyStopped"],
+    [409, body("STATE_CONFLICT", "status", "alreadyOver"), "alreadyOver"],
     [409, body("KEY_REUSED", "", ""), "keyReused"],
     [403, body("SAME_ACTOR", "", "preparedBySelf"), "preparedBySelf"],
     [403, body("ACCESS_DENIED", "", ""), "forbidden"],

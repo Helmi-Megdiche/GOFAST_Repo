@@ -45,6 +45,7 @@ describe("FE-09 analyticsPath", () => {
     "/fr/pro/commandes",
     "/fr/pro/commandes/FG-5A1C-0002",
     "/fr/d/token123",
+    "/fr/stop/token123",
     "/en/d/abc/def",
     "/fr/connexion",
     "/fr/inscription",

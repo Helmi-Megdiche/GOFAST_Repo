@@ -108,7 +108,8 @@ test("BO-18 operations prepares a campaign: errors, counters, reach, pace of the
   await expect(counter).toContainText("0 / 320 caractères");
   await field(page, "SMS en français").fill("a".repeat(60));
   await expect(counter).toContainText("60 / 320 caractères");
-  await expect(counter).toContainText("1 SMS avec le lien d'arrêt");
+  // PUBLIC_WEB_URL is not set on this server: the link's length is a guess, and the screen says so
+  await expect(counter).toContainText("Environ 1 SMS avec le lien d'arrêt");
   // The text alone is one SMS; with the way out after it, two.
   await field(page, "SMS en français").fill("a".repeat(150));
   await expect(counter).toContainText("2 SMS avec le lien d'arrêt");

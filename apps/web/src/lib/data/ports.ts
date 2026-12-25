@@ -510,8 +510,14 @@ export interface ProfilePort {
   sendEmailCode(session: Session, email: string): Promise<AuthSendResult>;
   /** ESP-01: the right code stores the address, verified. 401 throws AuthRequiredError. */
   confirmEmail(session: Session, email: string, code: string): Promise<EmailConfirmResult>;
-  /** All three flags together: the caller builds them from the latest wanted state. */
-  setNotifications(session: Session, prefs: NotificationPrefs): Promise<ProfileWrite>;
+  /**
+   * BO-18: only the flags the person changed; the others are not written. `notifications`: what is held
+   * after the write, when the adapter is told.
+   */
+  setNotifications(
+    session: Session,
+    changes: Partial<NotificationPrefs>,
+  ): Promise<ProfileWrite | { status: "ok"; notifications?: NotificationPrefs }>;
   /** R902 / RV-17: the language of the person, not of the company. */
   setLocale(session: Session, locale: Locale): Promise<ProfileWrite>;
   /** The header switcher: silent, never throws. */

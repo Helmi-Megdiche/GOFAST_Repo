@@ -28,28 +28,32 @@ const GSM_EXTENSION = new Set("\f^{}\\[~]|€");
 
 export type SmsParts = { encoding: "gsm7" | "ucs2"; units: number; parts: number };
 
-/** How many SMS a text makes. One SMS holds 160 places in 7 bits or 70 in UCS-2; each part of a long one holds 153 or 67. */
+/**
+ * How many SMS a text makes. One SMS holds 160 places in 7 bits or 70 in UCS-2; each part of a long one holds 153 or 67. A character of two
+ * places (a GSM extension character, a UCS-2 surrogate pair) is never split over two parts: the part is filled one character at a time.
+ */
 export function smsParts(text: string): SmsParts {
+  const gsm = [...text].every((char) => GSM_BASIC.has(char) || GSM_EXTENSION.has(char));
+  const [single, each] = gsm ? [160, 153] : [70, 67];
   let units = 0;
+  let parts = 1;
+  let filled = 0;
   for (const char of text) {
-    if (GSM_BASIC.has(char)) units += 1;
-    else if (GSM_EXTENSION.has(char)) units += 2;
     // `length` counts UTF-16 units, which is what UCS-2 carries.
-    else return partsOf("ucs2", text.length, 70, 67);
+    const size = gsm ? (GSM_EXTENSION.has(char) ? 2 : 1) : char.length;
+    units += size;
+    if (filled + size > each) {
+      parts += 1;
+      filled = 0;
+    }
+    filled += size;
   }
-  return partsOf("gsm7", units, 160, 153);
+  return {
+    encoding: gsm ? "gsm7" : "ucs2",
+    units,
+    parts: units === 0 ? 0 : units <= single ? 1 : parts,
+  };
 }
-
-const partsOf = (
-  encoding: SmsParts["encoding"],
-  units: number,
-  single: number,
-  each: number,
-): SmsParts => ({
-  encoding,
-  units,
-  parts: units === 0 ? 0 : units <= single ? 1 : Math.ceil(units / each),
-});
 
 /** The text as it leaves: the server adds the way out on a new line, `template` with its `{link}` replaced. */
 export const campaignSms = (text: string, template: string, link: string): string =>

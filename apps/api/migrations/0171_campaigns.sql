@@ -168,7 +168,7 @@ create function core.campaign_summary(p_id uuid) returns jsonb
 $$;
 
 -- ---- the steps of the staff ----------------------------------------------------------------------------------------------------------
--- Errors the API maps: P0002 unknown, 42501 wrong role, CN001 + hint preparedBySelf, 55000 + hint notDraft / alreadyStopped,
+-- Errors the API maps: P0002 unknown, 42501 wrong role, CN001 + hint preparedBySelf, 55000 + hint notDraft / alreadyStopped / alreadyOver,
 -- 22023 + hint pastDate / invalid (detail: the field).
 
 create function core.create_campaign(p_name text, p_audience text, p_sms jsonb, p_email jsonb, p_starts date, p_ends date,
@@ -231,13 +231,22 @@ declare
   v_actor uuid;
   v_role text;
   v_status text;
+  v_ends date;
+  v_queued boolean;
   v_before jsonb;
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
   v_actor := core.contract_actor('operations', 'admin', 'management');
-  select c.status into v_status from core.campaigns c where c.id = p_id for update;
+  select c.status, c.ends_on, c.queued_at is not null into v_status, v_ends, v_queued
+    from core.campaigns c where c.id = p_id for update;
   if not found then raise exception 'campaign not found' using errcode = 'no_data_found'; end if;
   if v_status = 'stopped' then raise exception 'the campaign is already stopped' using errcode = '55000', hint = 'alreadyStopped'; end if;
+  -- An approved campaign whose last day is over, or with nothing left to send, has nothing to stop. A draft can always be stopped.
+  if v_status = 'approved' and (v_ends < (p_at at time zone 'Africa/Tunis')::date
+       or (v_queued and not exists (select 1 from core.campaign_messages m
+                                     where m.campaign_id = p_id and m.status in ('queued', 'sending')))) then
+    raise exception 'the campaign is over' using errcode = '55000', hint = 'alreadyOver';
+  end if;
   v_before := core.campaign_summary(p_id);
   update core.campaigns set status = 'stopped', stopped_by = v_actor, stopped_at = p_at where id = p_id;
   update core.campaign_messages set status = 'skipped' where campaign_id = p_id and status = 'queued';
@@ -320,8 +329,8 @@ begin
 end $$;
 
 -- One message, at most one try in the pass that began at `p_pass`. The person is checked again here: one who may no longer be written to is
--- skipped. p_token_hash is that of the way out of this send.
-create function core.campaign_claim(p_pass timestamptz, p_at timestamptz, p_email boolean, p_token_hash bytea)
+-- skipped. p_token_hash is that of the way out of this send. p_email / p_sms false: the pass takes no more of that channel.
+create function core.campaign_claim(p_pass timestamptz, p_at timestamptz, p_email boolean, p_sms boolean, p_token_hash bytea)
   returns table (id uuid, channel text, address text, locale text, sms jsonb, email jsonb)
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 #variable_conflict use_column
@@ -329,13 +338,13 @@ declare
   v record;
   v_to record;
 begin
-  if p_pass is null or p_at is null or p_email is null or p_token_hash is null then
+  if p_pass is null or p_at is null or p_email is null or p_sms is null or p_token_hash is null then
     raise exception 'the time or the token is missing' using errcode = 'invalid_parameter_value';
   end if;
   loop
     select m.id, m.account_id, m.channel, c.audience, c.sms, c.email into v
       from core.campaign_messages m join core.campaigns c on c.id = m.campaign_id
-     where m.status = 'queued' and (m.last_try_at is null or m.last_try_at < p_pass) and (p_email or m.channel = 'sms')
+     where m.status = 'queued' and (m.last_try_at is null or m.last_try_at < p_pass) and (p_email or m.channel <> 'email') and (p_sms or m.channel <> 'sms')
        and c.status = 'approved' and (p_at at time zone 'Africa/Tunis')::date between c.starts_on and c.ends_on
      order by m.created_at, m.campaign_id, m.id
      limit 1
@@ -401,7 +410,7 @@ revoke execute on function core.stop_campaign(uuid, timestamptz) from public;
 revoke execute on function core.campaign_counts(uuid[]) from public;
 revoke execute on function core.campaign_reach(text) from public;
 revoke execute on function core.campaigns_prepare(timestamptz, boolean) from public;
-revoke execute on function core.campaign_claim(timestamptz, timestamptz, boolean, bytea) from public;
+revoke execute on function core.campaign_claim(timestamptz, timestamptz, boolean, boolean, bytea) from public;
 revoke execute on function core.campaign_done(uuid, text, timestamptz) from public;
 revoke execute on function core.campaign_opt_out(bytea, timestamptz) from public;
 grant execute on function core.campaign_reachable(text) to fastgo_invoice_writer;
@@ -413,7 +422,7 @@ grant execute on function core.campaign_counts(uuid[]) to fastgo_app;
 grant execute on function core.campaign_reach(text) to fastgo_app;
 grant execute on function core.campaign_opt_out(bytea, timestamptz) to fastgo_app;
 grant execute on function core.campaigns_prepare(timestamptz, boolean) to fastgo_worker;
-grant execute on function core.campaign_claim(timestamptz, timestamptz, boolean, bytea) to fastgo_worker;
+grant execute on function core.campaign_claim(timestamptz, timestamptz, boolean, boolean, bytea) to fastgo_worker;
 grant execute on function core.campaign_done(uuid, text, timestamptz) to fastgo_worker;
 
 -- ---- ownership of the definers (at the end of the file) ----------------------------------------------------------------------------
@@ -424,7 +433,7 @@ alter function core.stop_campaign(uuid, timestamptz) owner to fastgo_invoice_wri
 alter function core.campaign_counts(uuid[]) owner to fastgo_invoice_writer;
 alter function core.campaign_reach(text) owner to fastgo_invoice_writer;
 alter function core.campaigns_prepare(timestamptz, boolean) owner to fastgo_invoice_writer;
-alter function core.campaign_claim(timestamptz, timestamptz, boolean, bytea) owner to fastgo_invoice_writer;
+alter function core.campaign_claim(timestamptz, timestamptz, boolean, boolean, bytea) owner to fastgo_invoice_writer;
 alter function core.campaign_done(uuid, text, timestamptz) owner to fastgo_invoice_writer;
 alter function core.campaign_opt_out(bytea, timestamptz) owner to fastgo_account_writer;
 revoke create on schema core from fastgo_invoice_writer, fastgo_account_writer;
