@@ -1276,6 +1276,13 @@
    "prs": [634]
   },
   {
+   "id": "ZA2",
+   "group": "borest",
+   "title": "A lost order whose delivery price was collected gets its invoice, so it can be credited and refunded",
+   "state": "done",
+   "prs": [640]
+  },
+  {
    "id": "ZB1",
    "group": "borest",
    "title": "Orders: filters by offer, zone and no driver on the list; the driver and who made each step on the order page (BO-03)",

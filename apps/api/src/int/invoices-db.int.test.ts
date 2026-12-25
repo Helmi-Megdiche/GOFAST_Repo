@@ -2,7 +2,16 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { asApp, codeOf, individual, seedOrder, type OrderSeed } from "./cash-seed.ts";
+import {
+  account,
+  asApp,
+  codeOf,
+  individual,
+  seedFreightCash,
+  seedMission,
+  seedOrder,
+  type OrderSeed,
+} from "./cash-seed.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
 // INV1 (FIN-01, R601 R602 R603), the database side: the invoice is made by the trigger of migration 0063, in the transaction that ends the
@@ -408,10 +417,96 @@ describe("R601: cancelation, lost, account", () => {
     expect(await invoicesOf(o.id)).toEqual([]);
   });
 
-  it("R601: a lost order has no invoice (PROVISIONAL)", async () => {
-    const o = await order();
+  const counter = async () =>
+    Number(
+      (
+        await rows(
+          "select coalesce(sum(last_number), 0) as n from gestion.invoice_counters where kind = 'invoice'",
+        )
+      )[0]!.n,
+    );
+
+  it("R601 R603 a lost order with nothing collected has no invoice (PROVISIONAL): no entry, or 0 collected, and no number is taken", async () => {
+    const before = await counter();
+    const none = await order();
+    await end(none.id, "lost");
+    const zero = await order();
+    await seedFreightCash(db, zero.id, 0, { expected: 12000 });
+    await end(zero.id, "lost");
+    expect([await invoicesOf(none.id), await invoicesOf(zero.id)]).toEqual([[], []]);
+    expect(await counter()).toBe(before);
+  });
+
+  it("R601 R606 R708 a lost order whose freight was collected is billed the freight only: no retry, travel or return fee (PROVISIONAL)", async () => {
+    const o = await order({ parcels: [{}, {}] });
+    await q("update core.orders set retry_fee_millimes = 2000 where id = $1", [o.id]);
+    // the second parcel had a second attempt: a delivered order would pay one retry fee
+    await q("update core.parcels set attempts = 2, status = 'at_depot' where id = $1", [
+      o.parcels[1],
+    ]);
+    await q(
+      "insert into core.return_charges (parcel_id, order_id, account_id, amount_millimes) values ($1, $2, $3, 5000)",
+      [o.parcels[0], o.id, priv.owner],
+    );
+    const driver = await account(db, "driver");
+    const failed = await seedMission(db, o.id, driver, { endReason: "pickupFailed" });
+    await q(
+      `insert into core.pickup_fees (mission_id, order_id, decision, amount_millimes, decided_by, decided_at)
+       values ($1, $2, 'charged', 3000, $3, now())`,
+      [failed, o.id, driver],
+    );
+    await seedFreightCash(db, o.id, 12000);
+    await end(o.id, "lost");
+    const [inv] = await invoicesOf(o.id);
+    expect(inv).toMatchObject({
+      net_millimes: "12000",
+      total_millimes: "12000",
+      due_millimes: "0",
+      status: "paid",
+    });
+    expect((await linesOf(inv!.id)).map((l) => [l.kind, l.net_millimes])).toEqual([
+      ["freight", "12000"],
+    ]);
+  });
+
+  it("R601 R708 a merchant's cash order with its COD collected but no freight has no invoice when lost", async () => {
+    await membersOfA(merchants.userA);
+    const o = await order({
+      segment: "b2b",
+      paymentMode: "cashDelivery",
+      parcels: [{ cod: 30000 }],
+    });
+    const { driver, mission } = await seedFreightCash(db, o.id, 0, { expected: 12000 });
+    await q(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, parcel_id, segment, kind, expected_millimes,
+                                         collected_millimes, collected_at)
+       select session_id, $2, mission_id, order_id, $3, segment, 'cod', 30000, 30000, collected_at
+         from gestion.cash_entries where mission_id = $1`,
+      [mission, driver, o.parcels[0]],
+    );
+    const before = await counter();
     await end(o.id, "lost");
     expect(await invoicesOf(o.id)).toEqual([]);
+    expect(await counter()).toBe(before);
+  });
+
+  it("R601 R603 a lost order: a rolled-back end takes no number, and a repeated status change makes no second invoice", async () => {
+    const o = await order();
+    await seedFreightCash(db, o.id, 12000);
+    const before = await counter();
+    await q("begin");
+    await end(o.id, "lost");
+    await q("set constraints all immediate");
+    expect(await invoicesOf(o.id)).toHaveLength(1);
+    await q("rollback");
+    expect([await invoicesOf(o.id), await counter()]).toEqual([[], before]);
+    await end(o.id, "lost");
+    await end(o.id, "lost");
+    await end(o.id, "returned");
+    await end(o.id, "lost");
+    await q("select gestion.issue_invoice($1, now())", [o.id]);
+    expect(await invoicesOf(o.id)).toHaveLength(1);
+    expect(await counter()).toBe(before + 1);
   });
 
   it("R601: an order that is not ended has no invoice, and an ended one never gets a second when its state changes within the end states", async () => {
