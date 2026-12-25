@@ -234,6 +234,14 @@
       "proInvoice": {
         "title": "Invoice | GOFAST",
         "description": "The details of one of your company's invoices."
+      },
+      "recurringOrders": {
+        "title": "Recurring orders | GOFAST",
+        "description": "Your GOFAST recurring orders: days, pickup time and agreed price."
+      },
+      "recurringNew": {
+        "title": "Repeat an order | GOFAST",
+        "description": "Choose the days and the pickup time of an order to repeat."
       }
     },
     "cityPage": {
@@ -10340,5 +10348,141 @@
     "unavailable": "The service is not answering. Nothing is confirmed: check your connection and try again.",
     "retry": "Try again",
     "noscript": "This button needs JavaScript. You can also turn offers off in your profile."
+  },
+  "recurring": {
+    "button": "Repeat this order",
+    "listLink": "Recurring orders",
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "window": "<start></start> to <end></end>",
+    "new": {
+      "title": "Repeat an order",
+      "back": "Back to the order",
+      "loading": "Loading the order…",
+      "loadError": "This order could not be loaded.",
+      "cannot": "This order cannot be repeated.",
+      "summary": "What is repeated",
+      "recipient": "Recipient",
+      "pickup": "Pickup",
+      "dropoff": "Delivery",
+      "parcels": "Parcels",
+      "offer": "Offer",
+      "cod": "Cash on delivery",
+      "codLine": "Parcel {n}: <amount></amount>",
+      "codSame": "The same amount is collected on every order.",
+      "days": "Which days?",
+      "time": "When should the parcel be picked up?",
+      "daysRequired": "Choose at least one day.",
+      "timeRequired": "Choose a pickup time.",
+      "choose": "Choose the days and the time to see the price.",
+      "firstPickup": "First pickup: <day></day>.",
+      "howTitle": "How it works",
+      "how1": "Each order is placed 24 h before the pickup, or right away if the pickup is less than 24 h from now.",
+      "how2": "It is placed only if the price and the fees are exactly the ones shown here.",
+      "how3": "If they change, nothing is ordered until you agree, and we send you an SMS.",
+      "how4": "You can stop at any time.",
+      "activate": "Activate",
+      "activating": "Activating…",
+      "requoted": "The price has just been recalculated. Check it, then confirm.",
+      "lostTitle": "We did not get the answer.",
+      "lostText": "The recurring order may already be active. Try again: it will not be created twice.",
+      "retry": "Try again"
+    },
+    "refusals": {
+      "returnFeeDue": "Outstanding return fees must be paid before a new order.",
+      "accountSuspended": "Your account is suspended. Contact GOFAST.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended. Choose another way to pay.",
+      "creditLimitExceeded": "This order would exceed your company's credit limit. Choose another way to pay.",
+      "contractRequired": "Payment on account needs an approved contract.",
+      "freightPayerRequired": "Accept the terms of payment on delivery to activate.",
+      "outOfZone": "One of the addresses is no longer served.",
+      "tooHeavy": "A parcel is over the maximum weight.",
+      "priceUnavailable": "No price is available for this order at the moment.",
+      "phoneRequired": "This order would be sent with a phone number that is not your verified number. Repeat one of your own orders.",
+      "slotInvalid": "This pickup time is not accepted. Choose another one.",
+      "tooMany": "You already have 20 live recurring orders. Stop one first.",
+      "notFinished": "This order is not finished yet.",
+      "notRepeatable": "The Scheduled offer cannot be repeated.",
+      "unavailable": "The original order no longer has all its details. Repeat another order.",
+      "unknown": "The request was not accepted. Check your choices."
+    },
+    "reasons": {
+      "priceChanged": "The price or the fees have changed since you agreed.",
+      "accountSuspended": "Your account is suspended. Contact GOFAST.",
+      "returnFeeDue": "Outstanding return fees must be paid before a new order.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended.",
+      "creditLimitExceeded": "This order would exceed your company's credit limit.",
+      "contractRequired": "Payment on account needs an approved contract.",
+      "outOfZone": "One of the addresses is no longer served. Stop this recurring order.",
+      "tooHeavy": "A parcel is over the maximum weight.",
+      "priceUnavailable": "No price is available for this order at the moment.",
+      "phoneRequired": "Only the person whose phone number is on the order can accept it. You can skip this day, stop, or repeat an order of your own.",
+      "holderGone": "The person who had agreed to the price no longer has access. Accept the price to continue.",
+      "unavailable": "The original order no longer has all its details. Stop this one and repeat another order.",
+      "late": "The order could not be placed in time.",
+      "unknown": "The order could not be placed."
+    },
+    "list": {
+      "title": "Recurring orders",
+      "back": "My orders",
+      "created": "Recurring order activated.",
+      "loading": "Loading…",
+      "error": "Your recurring orders could not be loaded.",
+      "retry": "Try again",
+      "emptyTitle": "No recurring order.",
+      "emptyText": "Open a finished order and choose “Repeat this order”.",
+      "viewOrders": "See my orders",
+      "active": "Active",
+      "stopped": "Stopped",
+      "days": "Days",
+      "time": "Pickup time",
+      "offer": "Offer",
+      "payment": "Payment",
+      "agreed": "Agreed price",
+      "next": "Next pickup",
+      "source": "Original order <code></code>",
+      "recent": "Recent days",
+      "states": {
+        "ordered": "Ordered",
+        "skipped": "Skipped",
+        "missed": "Missed",
+        "waiting": "Waiting"
+      },
+      "seeOrder": "See order <code></code>",
+      "skipNext": "Skip the next pickup",
+      "stop": "Stop",
+      "stopTitle": "Stop this recurring order?",
+      "stopText": "No more orders will be created. Orders already placed stay.",
+      "stopConfirm": "Stop",
+      "cancel": "Cancel",
+      "skippedDone": "Pickup skipped. Nothing is ordered that day.",
+      "stoppedDone": "Recurring order stopped.",
+      "actionFailed": "That did not work. Try again.",
+      "conflict": "Something changed in the meantime. The list was updated."
+    },
+    "waiting": {
+      "title": "Pickup of <day></day>: we are waiting for your answer.",
+      "see": "See today's price for it",
+      "skip": "Skip this day",
+      "before": "Agreed price",
+      "now": "New price",
+      "order": "Order at this price",
+      "ordering": "Ordering…",
+      "next": "If you accept, this price is used for the next orders.",
+      "done": "Order placed. This price is used for the next ones.",
+      "lost": "The order may already be placed. Try again: it will not be placed twice.",
+      "retry": "Try again"
+    },
+    "home": {
+      "waiting": "{count, plural, one {A recurring order is waiting for your answer.} other {# recurring orders are waiting for your answer.}}",
+      "answer": "Answer"
+    }
   }
 }
