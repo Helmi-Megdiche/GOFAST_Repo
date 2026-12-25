@@ -1893,10 +1893,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.zoneNotCoveredDelivery` | هذا السائق لا يغطي منطقة التسليم. | Ce livreur ne couvre pas la zone de livraison. | [ ] |
 | `backoffice.dispatch.result.approvedAssigned` | تمت الموافقة على المهمة فوق السقف وإسنادها إلى {name} بالهاتف. | Mission approuvée au-dessus du plafond et affectée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.approvedAssignedDelivery` | تمت الموافقة على المهمة فوق السقف وتكليف {name} بالتوصيل بالهاتف. | Mission approuvée au-dessus du plafond et livraison confiée à {name} par téléphone. | [ ] |
-| `backoffice.dispatch.result.approvedOffered` | تمت الموافقة على المهمة فوق السقف واقتراحها على {name}. | Mission approuvée au-dessus du plafond et proposée à {name}. | [ ] |
+| `backoffice.dispatch.result.approvedOffered` | تمت الموافقة على المهمة فوق السقف واقتراحها على {name} | Mission approuvée au-dessus du plafond et proposée à {name} | [ ] |
 | `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
-| `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
+| `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}، وينتظر ردّه. | Offre envoyée à {name}, en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.documents.add` | إضافة | Ajouter | [ ] |
 | `backoffice.documents.caption` | الوثائق | Documents | [ ] |
@@ -3646,7 +3646,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
-| `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name>. | Livraison en cours avec <name></name>. | [ ] |
+| `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name> | Livraison en cours avec <name></name> | [ ] |
 | `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |
 | `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
 | `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
@@ -4733,9 +4733,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.remove.text` | تبقى الطلبيات في انتظار الإسناد في قائمة التوزيع. | Les commandes restent à affecter dans la file de Dispatch. | [ ] |
 | `backoffice.rounds.remove.title` | حذف الجولة؟ | Supprimer la tournée ? | [ ] |
 | `backoffice.rounds.result.created` | أُنشئت الجولة. | Tournée créée. | [ ] |
-| `backoffice.rounds.result.given` | أُسندت الجولة إلى {name}. | Tournée donnée à {name}. | [ ] |
-| `backoffice.rounds.result.givenStillWaiting` | أُسندت الجولة إلى {name}. {count, plural, zero {لا محطة في الانتظار} one {ما زالت محطة واحدة في الانتظار} two {ما زالت محطتان في الانتظار} few {ما زالت # محطات في الانتظار} many {ما زالت # محطة في الانتظار} other {ما زالت # محطة في الانتظار}}: أسندها من جديد. | Tournée confiée à {name}. {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau. | [ ] |
-| `backoffice.rounds.result.givenUnread` | أُسندت الجولة إلى {name}. تعذّرت إعادة قراءة محطاتها: تحقق من عدم بقاء أي محطة في الانتظار. | Tournée confiée à {name}. Ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore. | [ ] |
+| `backoffice.rounds.result.given` | أُسندت الجولة إلى {name} | Tournée donnée à {name} | [ ] |
+| `backoffice.rounds.result.givenStillWaiting` | أُسندت الجولة إلى {name}، لكن {count, plural, zero {لا محطة في الانتظار} one {ما زالت محطة واحدة في الانتظار} two {ما زالت محطتان في الانتظار} few {ما زالت # محطات في الانتظار} many {ما زالت # محطة في الانتظار} other {ما زالت # محطة في الانتظار}}: أسندها من جديد. | Tournée confiée à {name}, mais {count, plural, one {# arrêt attend encore} other {# arrêts attendent encore}} : confiez-la de nouveau. | [ ] |
+| `backoffice.rounds.result.givenUnread` | أُسندت الجولة إلى {name}، لكن تعذّرت إعادة قراءة محطاتها: تحقق من عدم بقاء أي محطة في الانتظار. | Tournée confiée à {name}, mais ses arrêts n'ont pas pu être relus : vérifiez qu'aucun n'attend encore. | [ ] |
 | `backoffice.rounds.result.removed` | حُذفت الجولة. | Tournée supprimée. | [ ] |
 | `backoffice.rounds.result.saved` | حُفظت الجولة. | Tournée enregistrée. | [ ] |
 | `backoffice.rounds.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -5161,10 +5161,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.weeklyControl.gaps.status` | الحالة والقرار | Statut et décision | [ ] |
 | `backoffice.weeklyControl.gaps.title` | فروقات الصندوق | Écarts de caisse | [ ] |
 | `backoffice.weeklyControl.loading` | جارٍ تحميل المراقبة… | Chargement du contrôle… | [ ] |
-| `backoffice.weeklyControl.options.checked` | من {from} إلى {to} (تمت مراقبته) | Du {from} au {to} (contrôlée) | [ ] |
-| `backoffice.weeklyControl.options.plain` | من {from} إلى {to} | Du {from} au {to} | [ ] |
-| `backoffice.weeklyControl.options.running` | من {from} إلى {to} (جارٍ) | Du {from} au {to} (en cours) | [ ] |
-| `backoffice.weeklyControl.options.toCheck` | من {from} إلى {to} (للمراقبة) | Du {from} au {to} (à contrôler) | [ ] |
+| `backoffice.weeklyControl.options.checked` | {week} (تمت مراقبته) | {week} (contrôlée) | [ ] |
+| `backoffice.weeklyControl.options.plain` | {week} | {week} | [ ] |
+| `backoffice.weeklyControl.options.running` | {week} (جارٍ) | {week} (en cours) | [ ] |
+| `backoffice.weeklyControl.options.toCheck` | {week} (للمراقبة) | {week} (à contrôler) | [ ] |
 | `backoffice.weeklyControl.platform` | المنصة | La plateforme | [ ] |
 | `backoffice.weeklyControl.refusals.forbidden` | دورك لا يسمح بتنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.weeklyControl.refusals.invalid` | لا يمكن مراقبة هذا الأسبوع. حدّث الصفحة. | Cette semaine ne peut pas être contrôlée. Actualisez la page. | [ ] |
@@ -5830,7 +5830,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.chat.you` | أنت | Vous | [ ] |
 | `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
 | `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
-| `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name}. | Demandez le code à 4 chiffres reçu par {name}. | [ ] |
+| `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name} | Demandez le code à 4 chiffres reçu par {name} | [ ] |
 | `driverApp.code.cannotCheck` | لا يمكن التحقق من هذا الرمز دون شبكة. انتظر عودة الشبكة ثم حاول مرة أخرى. | Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez. | [ ] |
 | `driverApp.code.erase` | حذف رقم | Effacer un chiffre | [ ] |
 | `driverApp.code.inputLabel` | رمز التسليم المكوّن من 4 أرقام | Code de remise à 4 chiffres | [ ] |

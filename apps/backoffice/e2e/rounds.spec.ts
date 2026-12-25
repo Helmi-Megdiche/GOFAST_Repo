@@ -591,7 +591,7 @@ test("BO-15 A07 #537 a re-sent give that leaves a stop waiting says so", async (
   await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
   await giveTwice(page, () => (rounds[R_MARSA] = MARSA_ADDED));
   await expect(notice(page)).toContainText(
-    /Tournée confiée à .*Sami T\..*\. 1 arrêt attend encore : confiez-la de nouveau\./,
+    /Tournée confiée à .*Sami T\..*, mais 1 arrêt attend encore : confiez-la de nouveau\./,
   );
 });
 
@@ -602,7 +602,7 @@ test("BO-15 A07 #537 when the read after a re-sent give fails, the screen counts
   await setup(page, { rounds, write: lostThenDone() });
   await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
   await giveTwice(page, () => delete rounds[R_MARSA]);
-  await expect(notice(page)).toContainText("Ses arrêts n'ont pas pu être relus");
+  await expect(notice(page)).toContainText("ses arrêts n'ont pas pu être relus");
   await expect(notice(page)).not.toContainText("attendent encore");
 });
 
