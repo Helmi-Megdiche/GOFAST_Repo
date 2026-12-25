@@ -3,15 +3,12 @@ import { NewCampaignScreen } from "@/components/campaigns/campaign-form";
 import { wayOutLink, type WayOut } from "@/lib/campaigns";
 import { resolveLocale, type PageParams } from "@/lib/page";
 
-/**
- * The server adds a line with the way out after every SMS. Until the API's own text (`apiSms.campaignOptOut`) is in the catalogs, an
- * estimate of the same length counts it: connect it here.
- */
+/** The line the worker adds after every SMS (`apps/api/src/campaigns/send.ts`), to count the SMS a text makes. */
 const wayOut = (): WayOut => {
-  // PROVISIONAL: the address of the website only changes the length of the link.
-  const site = process.env.NEXT_PUBLIC_SITE_URL || "https://www.fastgo.example";
+  // The worker reads the same variable. Without it the count is an estimate: only the length of the address differs.
+  const site = process.env.PUBLIC_WEB_URL || "https://www.fastgo.example";
   const of = (lang: "fr" | "ar" | "en") => ({
-    template: messages[lang].backoffice.campaigns.optOutEstimate,
+    template: messages[lang].apiSms.campaignOptOut,
     link: wayOutLink(site, lang),
   });
   return { fr: of("fr"), ar: of("ar"), en: of("en") };

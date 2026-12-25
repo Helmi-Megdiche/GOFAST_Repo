@@ -1163,7 +1163,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.campaigns.notApproved` | لم تتم المصادقة عليها بعد | Pas encore validée | [ ] |
 | `backoffice.campaigns.open` | عرض النصوص | Voir les textes | [ ] |
 | `backoffice.campaigns.openOf` | عرض النصوص للحملة {name} | Voir les textes de la campagne {name} | [ ] |
-| `backoffice.campaigns.optOutEstimate` | لإيقاف عروضنا: {link} | Ne plus recevoir nos offres : {link} | [ ] |
 | `backoffice.campaigns.own` | هذه حملتك: يصادق عليها شخص آخر. | Votre campagne : une autre personne la valide. | [ ] |
 | `backoffice.campaigns.preparedBy` | أعدّها <name></name> | Préparée par <name></name> | [ ] |
 | `backoffice.campaigns.problems.beforeStart` | آخر يوم يسبق أول يوم. | Le dernier jour est avant le premier. | [ ] |

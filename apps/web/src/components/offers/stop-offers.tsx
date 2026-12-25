@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Card, Container, Icon } from "@fastgo/ui";
+import { Alert, Button, Card, Container, Icon, Logo } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import { offerOptOutPort } from "@/lib/data";
 import type { OfferOptOutResult } from "@/lib/data/ports";
@@ -36,9 +36,10 @@ export function StopOffers({ token }: { token: string }) {
     </Link>
   );
   return (
-    <Container className="py-10">
+    <Container className="flex flex-col items-center gap-6 py-10">
+      <Logo className="h-[30px]" />
       {/* The width is set here: the Container keeps its own. */}
-      <Card className="mx-auto flex max-w-[480px] flex-col gap-4 text-center">
+      <Card className="flex w-full max-w-[480px] flex-col gap-4 text-center">
         <span
           className={`mx-auto flex size-14 items-center justify-center rounded-full ${
             result === "done" ? "bg-success-light text-alert-success" : "bg-orange-light"
