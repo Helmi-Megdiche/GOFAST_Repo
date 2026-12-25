@@ -756,6 +756,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customer-phone-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to the caller of a phone order
+         * @description QH1 (BO-04, R102, DR04). For a caller with no customer account, or whose account has a phone never verified: sends an SMS code that the caller reads to the agent, then `verifyCustomerPhoneCode`. There is no staff bypass of R102: without the code nothing is made. The code has its own purpose, so it opens no session and resets no password, and its own SMS, which says to give it to the GOFAST agent on the phone. Refused with nothing sent: 422 RULE_REFUSED on `phone`, `phoneVerified` when the customer's phone is verified already (`findCustomer` gives the account) and `phoneTaken` when the phone is of an account that is no customer (staff, driver). 429 TOO_MANY_ATTEMPTS with `Retry-After` for a resend that comes too soon, too many sends to a phone, or too many by one staff member (provisional value).
+         */
+        post: operations["sendCustomerPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer-phone-checks/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the code the caller reads, and get their account
+         * @description QH1 (BO-04, R101, R102, DR04). With the right code, answers the account to use as `customer_id` of `createQuote` and `createOrder`: the one of this phone, now verified, or a new light account (no password, as for a guest order, CMD-03). A new account has no name (`name` is empty) until its first order gives it the sender's. The person can sign up later with the same phone and keeps the orders. An account whose phone is verified already is answered unchanged. Written in the audit log (R805), with no phone and no name. A wrong code answers 422 RULE_REFUSED on `code`, with the reason `wrong`, `expired` or `noCode` and `details.attempts_left`; too many wrong codes answer 429 TOO_MANY_ATTEMPTS with `Retry-After`. 422 `phoneTaken` on `phone` when the phone became the one of a staff or driver account since the code was sent. After an answer that never came, `findCustomer` says whether the account is there.
+         */
+        post: operations["verifyCustomerPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customer-records": {
         parameters: {
             query?: never;
@@ -771,7 +811,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer
-         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone. Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name` and `tax_number` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
+         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name` and `tax_number` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
          */
         post: operations["createCustomerRecord"];
         delete?: never;
@@ -2801,7 +2841,7 @@ export interface paths {
          * Place an order
          * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit), `accountSuspended` (BO-10, BOR8: staff suspended this customer; field `account`, or `customer_id` in a phone order; for a guest only after the right code; checked before the phone proof is spent, and again when the order is written), `promoInvalid` (field `promo_code`, CMD-10: the code of the quote was stopped, a limit was reached or the company got a contract; its dates are held with the quote (R205); for a guest only after the right code, because the limit per customer is first known there; checked before the phone proof is spent, and again when the order is written; provisional, XA2) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
          *     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
-         *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
+         *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`, or made with `verifyCustomerPhoneCode` for a caller who has none) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
          */
         post: operations["createOrder"];
         delete?: never;
@@ -6324,8 +6364,20 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             /** @enum {string} */
             kind: "customer" | "merchant";
+            /** @description Empty for an account that has none yet (made by `verifyCustomerPhoneCode` or the Android app). */
             name: string;
             phone_verified: boolean;
+        };
+        /** @description QH1. The caller's phone and the language of the SMS (R903), kept as the language of a new account. */
+        CustomerPhoneCodeRequest: {
+            locale: components["schemas"]["Locale"];
+            phone: components["schemas"]["PhoneE164"];
+        };
+        CustomerPhoneCodeVerify: {
+            /** @description The digits the caller reads. Their number comes from the settings. */
+            code: string;
+            locale: components["schemas"]["Locale"];
+            phone: components["schemas"]["PhoneE164"];
         };
         CustomerRecord: {
             /** @description By label, then id. */
@@ -13704,6 +13756,66 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendCustomerPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPhoneCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description A code was sent. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCheckSent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    verifyCustomerPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPhoneCodeVerify"];
+            };
+        };
+        responses: {
+            /** @description The code is right. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLookup"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

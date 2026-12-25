@@ -955,5 +955,7 @@ CustomerLookup:
     kind:
       type: string
       enum: [customer, merchant]
-    name: { type: string }
+    name:
+      type: string
+      description: Empty for an account that has none yet (made by `verifyCustomerPhoneCode` or the Android app).
     phone_verified: { type: boolean }

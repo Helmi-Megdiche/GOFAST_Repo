@@ -48,7 +48,7 @@ post:
     is refused `accountExists` with the proof already spent, and the client asks for a new code.
 
     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id`
-    is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly`
+    is required for them (found with `findCustomer`, or made with `verifyCustomerPhoneCode` for a caller who has none) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly`
     on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events.
     An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies
     to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field

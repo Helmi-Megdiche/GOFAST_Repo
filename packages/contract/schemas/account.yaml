@@ -261,6 +261,25 @@ PhoneCheckVerified:
   properties:
     phone_check_id: { $ref: "#/PhoneCheckId" }
     valid_until: { $ref: "common.yaml#/UtcTimestamp" }
+CustomerPhoneCodeRequest:
+  type: object
+  description: QH1. The caller's phone and the language of the SMS (R903), kept as the language of a new account.
+  required: [phone, locale]
+  additionalProperties: false
+  properties:
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    locale: { $ref: "common.yaml#/Locale" }
+CustomerPhoneCodeVerify:
+  type: object
+  required: [phone, locale, code]
+  additionalProperties: false
+  properties:
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    locale: { $ref: "common.yaml#/Locale" }
+    code:
+      type: string
+      pattern: "^[0-9]+$"
+      description: The digits the caller reads. Their number comes from the settings.
 SavedAddress:
   type: object
   required: [id, label, text, landmark, pin]
