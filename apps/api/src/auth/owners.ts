@@ -346,6 +346,21 @@ const CAMPAIGNS = new Set([
 ]);
 
 /**
+ * FIN-11 (YB2, DR26): the bank statements. The accountant only; the definers of 0176 read the stored role and answer "not found" for an
+ * unknown id.
+ */
+const BANK = new Set([
+  "listBankStatements",
+  "importBankStatement",
+  "removeBankStatement",
+  "listBankLines",
+  "listBankLineCandidates",
+  "matchBankLine",
+  "setAsideBankLine",
+  "reopenBankLine",
+]);
+
+/**
  * ADM3 (DR34, CC3): the ceilings, rates and thresholds. Staff only; the check is the RLS of `gestion.setting_changes` (0086) and, for the two
  * steps, the definers, which read the stored role.
  */
@@ -606,6 +621,7 @@ export class AuthOwners extends OwnerCheck {
       PRICE_LISTS.has(id) ||
       PROMO_CODES.has(id) ||
       CAMPAIGNS.has(id) ||
+      BANK.has(id) ||
       SETTINGS.has(id) ||
       SURCHARGES.has(id) ||
       IMPORTS.has(id) ||

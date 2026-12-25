@@ -9,6 +9,7 @@ import { PhoneChecks } from "../auth/phone-check.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { bankOptions } from "../bank/wiring.ts";
 import { campaignsOptions } from "../campaigns/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
@@ -155,6 +156,7 @@ beforeAll(async () => {
     claimsOptions({ db, redis, attachments: { files: proofFiles, scanner: new FakeScanner() } }),
     invoicesOptions({ db }),
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
+    bankOptions({ db }),
     refundsOptions({ db }),
     accountingOptions({ db }),
     reportsOptions({ db }),
@@ -1058,6 +1060,38 @@ const ownerOf = (actor: Actor) =>
 
 /** INV5: the objects of the payment proofs (the matrix reads and writes none for real: a pdf header is enough). */
 const proofFiles = new MemoryFileStore();
+/** A statement of one line to match, inserted by the owner; `aside` for a line a person set aside. */
+async function newBankLine(aside = false): Promise<{ statement: string; line: string }> {
+  const statement = (
+    await q(
+      `insert into gestion.bank_statements (account, account_key, file_name, sha256, columns, imported_by, imported_at, first_day, last_day,
+                                            line_count, known_count, look_alike_count, skipped)
+       values ($1, $1, 'releve.csv', encode(sha256(convert_to($1, 'UTF8')), 'hex'), '{}', $2, now(), '2026-12-01', '2026-12-01', 1, 0, 0, '[]')
+       returning id`,
+      [`compte ${randomUUID()}`, actors.accountant!.id],
+    )
+  ).rows[0].id as string;
+  const line = (
+    await q(
+      `insert into gestion.bank_lines (statement_id, account_key, day, amount_millimes, label, line_key, occurrence, set_aside_at, set_aside_by, set_aside_reason)
+       select id, account_key, '2026-12-01', 1000, 'LIGNE TEST', 'LIGNETEST|', 1,
+              case when $2 then now() end, case when $2 then imported_by end, case when $2 then 'test' end
+         from gestion.bank_statements where id = $1 returning id`,
+      [statement, aside],
+    )
+  ).rows[0].id as string;
+  return { statement, line };
+}
+const lineSnapshot = (line: string) => async () =>
+  JSON.stringify(
+    (await q("select matched_at, set_aside_at from gestion.bank_lines where id = $1", [line])).rows,
+  );
+const statementCount = async () =>
+  String(
+    (await q("select count(*) as n from gestion.bank_statements where removed_at is null")).rows[0]
+      .n,
+  );
+
 /** A payment of the accountant on a fresh invoice, inserted by the owner. */
 async function newPayment(): Promise<string> {
   const invoice = await newInvoice(actors.individual!);
@@ -2414,6 +2448,100 @@ const DEFS: Record<string, Def> = {
     },
   },
   listPayments: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/payments" }) },
+  // FIN-11 (DR26): the bank statements; every other role is refused before anything is written.
+  listBankStatements: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/bank-statements" }),
+  },
+  importBankStatement: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/bank-statements",
+      body: {
+        account: "Compte matrice",
+        file_name: "releve.csv",
+        content: `t;${randomUUID()}\n01/12/2025;VIREMENT TEST;1,000`,
+        columns: {
+          delimiter: ";",
+          first_row: 2,
+          date: 0,
+          date_format: "dmy",
+          decimal: ",",
+          label: 1,
+          reference: null,
+          amount: { kind: "signed", column: 2 },
+        },
+      },
+      key: randomUUID(),
+      snapshot: statementCount,
+    }),
+  },
+  removeBankStatement: {
+    success: 204,
+    prepare: async () => {
+      const { statement } = await newBankLine();
+      return {
+        method: "DELETE",
+        url: `/v1/bank-statements/${statement}`,
+        snapshot: statementCount,
+      };
+    },
+  },
+  listBankLines: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/bank-lines" }) },
+  listBankLineCandidates: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/bank-lines/${(await newBankLine()).line}/candidates`,
+    }),
+  },
+  matchBankLine: {
+    success: 200,
+    prepare: async () => {
+      const { line } = await newBankLine();
+      // a transfer of the line's amount (`newPayment` is cash, which is never matched)
+      const payment = (
+        await q(
+          `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
+           values ($1, 1000, 'transfer', 'VIR-FAKE-3', current_date, 'manual', $2, now()) returning id`,
+          [await newInvoice(actors.individual!), actors.accountant!.id],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/bank-lines/${line}/match`,
+        body: { payment_ids: [payment] },
+        key: randomUUID(),
+        snapshot: lineSnapshot(line),
+      };
+    },
+  },
+  setAsideBankLine: {
+    success: 200,
+    prepare: async () => {
+      const { line } = await newBankLine();
+      return {
+        method: "POST",
+        url: `/v1/bank-lines/${line}/set-aside`,
+        body: { reason: "Intérêts" },
+        key: randomUUID(),
+        snapshot: lineSnapshot(line),
+      };
+    },
+  },
+  reopenBankLine: {
+    success: 200,
+    prepare: async () => {
+      const { line } = await newBankLine(true);
+      return {
+        method: "POST",
+        url: `/v1/bank-lines/${line}/reopen`,
+        key: randomUUID(),
+        snapshot: lineSnapshot(line),
+      };
+    },
+  },
   // INV6 (FIN-09): the accountant export holds payments and refunds, so only the accountant reads it.
   exportAccounting: {
     success: 200,
