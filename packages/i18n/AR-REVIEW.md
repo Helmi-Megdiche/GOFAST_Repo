@@ -412,6 +412,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.departure` | GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}. | GOFAST : le livreur est en route avec votre colis {tracking_number}. | [ ] |
 | `apiSms.invoiceReminderDueToday` | GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}. | [ ] |
 | `apiSms.invoiceReminderOverdue` | GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}. | [ ] |
+| `apiSms.phoneOrderCode` | GOFAST: رمزك هو {code}، صالح لمدة {minutes} دقائق. أعطه فقط لوكيل GOFAST الذي يسجل طلبك على الهاتف. | GOFAST : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent GOFAST qui prend votre commande au téléphone. | [ ] |
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
@@ -715,6 +716,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
+| `backoffice.audit.actions.customer_phoneCode` | طلب رمز لمتصل | Code demandé pour un appelant | [ ] |
+| `backoffice.audit.actions.customer_phoneVerified` | تأكيد هاتف عميل مع وكيل | Téléphone d'un client vérifié avec un agent | [ ] |
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
@@ -3585,12 +3588,28 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.checkOrders` | عرض قائمة الطلبات | Voir la liste des commandes | [ ] |
 | `backoffice.orders.phoneOrder.create` | إنشاء الطلب وإرسال الرسالة | Créer et envoyer le SMS | [ ] |
 | `backoffice.orders.phoneOrder.creating` | جارٍ الإنشاء… | Création… | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.check` | التحقق من الرمز | Vérifier le code | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.checking` | جارٍ التحقق… | Vérification… | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.expired` | لم يعد هذا الرمز صالحًا. أرسل رمزًا آخر. | Ce code n'est plus valable. Envoyez-en un autre. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.label` | الرمز الذي يقرؤه المتصل | Code lu par l'appelant | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.language` | لغة الرسالة القصيرة | Langue du SMS | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.limited` | محاولات أو رسائل كثيرة. أعد المحاولة على الساعة <time></time>. | Trop d'essais ou d'envois. Réessayez à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.phoneTaken` | هذا الهاتف لأحد الموظفين أو السائقين: لا يمكن استعماله لطلب. | Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.required` | أدخل الرمز المكوّن من 6 أرقام. | Saisissez le code à 6 chiffres. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.resend` | إرسال رمز آخر | Renvoyer un code | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.resendAt` | يمكن الإرسال من جديد على الساعة <time></time>. | Nouvel envoi possible à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.send` | إرسال الرمز | Envoyer le code | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.sent` | أُرسل الرمز إلى <phone></phone>. اطلب من المتصل أن يقرأه لك. | Code envoyé au <phone></phone>. Demandez à l'appelant de vous le lire. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.wrong` | رمز غير صحيح. {left, plural, zero {لم تبق أي محاولة.} one {بقيت محاولة واحدة.} two {بقيت محاولتان.} few {بقيت # محاولات.} many {بقيت # محاولة.} other {بقيت # محاولة.}} | Code incorrect. {left, plural, one {Il reste # essai.} other {Il reste # essais.}} | [ ] |
 | `backoffice.orders.phoneOrder.customer.found` | عميل معروف: <name></name>، {kind}. | Client connu : <name></name>, {kind}. | [ ] |
+| `backoffice.orders.phoneOrder.customer.foundNoName` | تم تأكيد الهاتف. سيكون اسم المرسل، في قسم الاستلام، هو اسم الحساب. | Téléphone vérifié. Le nom de l'expéditeur, dans la collecte, sera celui du compte. | [ ] |
 | `backoffice.orders.phoneOrder.customer.kinds.customer` | فرد | particulier | [ ] |
 | `backoffice.orders.phoneOrder.customer.kinds.merchant` | تاجر | commerçant | [ ] |
 | `backoffice.orders.phoneOrder.customer.limited` | عمليات بحث كثيرة. أعد المحاولة بعد قليل. | Trop de recherches. Réessayez dans un moment. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب عميل بهذا الهاتف. الحسابات التي ينشئها الموظفون ستأتي لاحقًا. | Aucun compte client avec ce téléphone. Les comptes créés par le personnel viendront plus tard. | [ ] |
-| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا الزبون غير مؤكَّد. على الزبون أن يؤكده بنفسه أولًا: لا يمكن للموظفين القيام بذلك نيابةً عنه. | Le téléphone de ce client n'est pas vérifié. Le client doit d'abord le vérifier lui-même : le personnel ne peut pas le faire à sa place. | [ ] |
+| `backoffice.orders.phoneOrder.customer.notFound` | لا يوجد حساب عميل بهذا الهاتف. أرسل رمزًا إلى المتصل لتسجيل طلبه. | Aucun compte client avec ce téléphone. Envoyez un code à l'appelant pour prendre sa commande. | [ ] |
+| `backoffice.orders.phoneOrder.customer.notVerified` | هاتف هذا العميل غير مؤكد بعد. أرسل إليه رمزًا لتسجيل طلبه. | Le téléphone de ce client n'est pas encore vérifié. Envoyez-lui un code pour prendre sa commande. | [ ] |
 | `backoffice.orders.phoneOrder.customer.phone` | هاتف المتصل | Téléphone de l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.search` | بحث | Rechercher | [ ] |
 | `backoffice.orders.phoneOrder.customer.searching` | جارٍ البحث… | Recherche… | [ ] |

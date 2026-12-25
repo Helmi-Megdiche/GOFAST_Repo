@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
+import { PhoneChecks } from "../auth/phone-check.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
@@ -1583,6 +1584,37 @@ const DEFS: Record<string, Def> = {
         },
         key: randomUUID(),
         snapshot: async () => String(await orderRows()),
+      };
+    },
+  },
+  // BO-04 (R102): a fresh caller each time; the send queues an SMS, the right code makes an account.
+  sendCustomerPhoneCode: {
+    success: 202,
+    prepare: async () => {
+      seq += 1;
+      return {
+        method: "POST",
+        url: "/v1/customer-phone-checks",
+        body: { phone: `+2162367${String(1000 + seq)}`, locale: "fr" },
+        snapshot: async () =>
+          String(
+            (await q("select count(*) as n from core.outbox where topic = 'sms.code'")).rows[0].n,
+          ),
+      };
+    },
+  },
+  verifyCustomerPhoneCode: {
+    success: 200,
+    prepare: async () => {
+      seq += 1;
+      const phone = `+2162368${String(1000 + seq)}`;
+      await new PhoneChecks(redis, new Keys(SECRET)).send(phone, "customerPhone", "123456");
+      return {
+        method: "POST",
+        url: "/v1/customer-phone-checks/verify",
+        body: { phone, locale: "fr", code: "123456" },
+        snapshot: async () =>
+          String((await q("select count(*) as n from core.accounts")).rows[0].n),
       };
     },
   },
@@ -4228,7 +4260,7 @@ for (const [operation, { rows }] of mappedOperations()) {
   });
 }
 
-// DR06 "A" (PROVISIONAL reading): a `received` order waits for an agent, so it is not logistics' work.
+// DR06 "A": a `received` order waits for an agent, so it is not logistics' work.
 describe("DR06 T29: logistics and an order that waits for an agent", () => {
   async function waiting() {
     const order = await newOrder(actors.individual!, true);

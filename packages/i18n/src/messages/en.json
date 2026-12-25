@@ -2226,7 +2226,8 @@
     "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
     "delivered": "GOFAST: your parcel {tracking_number} has been delivered.",
     "invoiceReminderDueToday": "GOFAST: invoice {number} is due today. Amount left to pay: {amount}.",
-    "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}."
+    "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}.",
+    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone."
   },
   "apiEmail": {
     "invoiceReminder": {
@@ -2635,13 +2636,31 @@
           "search": "Search",
           "searching": "Searching…",
           "found": "Known customer: <name></name>, {kind}.",
-          "notFound": "No customer account with this phone. Accounts created by staff come later.",
-          "notVerified": "This customer's phone is not verified. The customer must verify it first: staff cannot do it for them.",
+          "notFound": "No customer account with this phone. Send the caller a code to take their order.",
+          "notVerified": "This customer's phone is not verified yet. Send them a code to take their order.",
           "limited": "Too many searches. Try again in a moment.",
           "unavailable": "The service does not answer. Try again.",
           "kinds": {
             "customer": "individual",
             "merchant": "merchant"
+          },
+          "foundNoName": "Phone verified. The sender's name, under pickup, will be the name of the account.",
+          "code": {
+            "language": "SMS language",
+            "send": "Send the code",
+            "sending": "Sending…",
+            "sent": "Code sent to <phone></phone>. Ask the caller to read it to you.",
+            "label": "Code read by the caller",
+            "check": "Check the code",
+            "checking": "Checking…",
+            "resend": "Send another code",
+            "resendAt": "You can send another one at <time></time>.",
+            "required": "Enter the 6-digit code.",
+            "wrong": "Wrong code. {left, plural, one {# try left.} other {# tries left.}}",
+            "expired": "This code is no longer valid. Send another one.",
+            "limited": "Too many tries or sends. Try again at <time></time>.",
+            "phoneTaken": "This phone belongs to a staff member or a driver: it cannot be used for an order.",
+            "unavailable": "The service is not answering. Try again."
           }
         },
         "pickup": {
@@ -5216,7 +5235,9 @@
         "staffHours_read": "Hours read",
         "staffShift_added": "Clocking added",
         "staffShift_ended": "Clocking ended",
-        "staffShift_removed": "Clocking removed"
+        "staffShift_removed": "Clocking removed",
+        "customer_phoneVerified": "Customer's phone verified with an agent",
+        "customer_phoneCode": "Code requested for a caller"
       },
       "entities": {
         "account": "Account",

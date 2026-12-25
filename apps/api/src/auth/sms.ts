@@ -17,9 +17,11 @@ export class FakeSmsSender extends SmsSender {
   }
 }
 
-const templates = { fr: fr.apiSms.code, ar: ar.apiSms.code, en: en.apiSms.code } as const;
+const messages = { fr: fr.apiSms, ar: ar.apiSms, en: en.apiSms } as const;
 
-export function codeText(locale: string, code: string, minutes: number): string {
-  const t = templates[locale as keyof typeof templates] ?? templates.fr;
+export function codeText(locale: string, code: string, minutes: number, purpose?: string): string {
+  const m = messages[locale as keyof typeof messages] ?? messages.fr;
+  // BO-04: the caller reads this code to the agent, so the usual "do not share it" text would be wrong.
+  const t = purpose === "customerPhone" ? m.phoneOrderCode : m.code;
   return t.replace("{code}", code).replace("{minutes}", String(minutes));
 }

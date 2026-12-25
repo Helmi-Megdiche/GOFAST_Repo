@@ -152,6 +152,12 @@ export const PROVISIONAL = {
    */
   customerLookupsPerStaff: { limit: 30, windowMs: 10 * 60_000 },
   /**
+   * BO-04 (R102): SMS codes a staff member may send to callers of the phone order, and codes they may try. The phone's own limits stay.
+   * Provisional, admin-editable: not in the cahier, no GOFAST answer yet.
+   */
+  customerPhoneCodesPerStaff: { limit: 20, windowMs: 10 * 60_000 },
+  customerPhoneTriesPerStaff: { limit: 60, windowMs: 10 * 60_000 },
+  /**
    * GH-230 (LIV-06, R401, R402), provisional, admin-editable, [À FIXER] with GOFAST. Every delivery code value below is unsourced by the cahier:
    * - `proofCodeLimit`: wrong delivery codes (R401 "codes faux répétés") after which only an agent can settle the parcel. Helmi, 15 Dec 2026;
    * - `deliveryCodeDays`: how long a delivery code lives (team choice);
