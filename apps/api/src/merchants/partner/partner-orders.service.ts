@@ -8,7 +8,7 @@ import type { OrderCreate, OrderOut, OrdersService } from "../../orders/orders.s
 import type { PricingService } from "../../pricing/pricing.service.ts";
 import { fold } from "../../text/fold.ts";
 import { priceCompanyOrder } from "../company-order.ts";
-import type { Sender } from "../import/imports.service.ts";
+import type { ImportsPort } from "../import/imports.service.ts";
 import { zoneIndex } from "../import/lines.ts";
 import { keyModeOf } from "./partner-keys.ts";
 
@@ -32,8 +32,8 @@ export type Announced = Pick<PartnerOrderOut, "surcharges" | "announced_fees">;
 const FEES = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"] as const;
 
 type Deps = {
-  /** Who sends the order: `OrderImportsRepo.sender`. */
-  senders: { sender(actor: Actor): Promise<Sender | null> };
+  /** Who sends the order, and the pin of its pickup point: `OrderImportsRepo`. */
+  senders: Pick<ImportsPort, "sender" | "pickupPin">;
   orders: Pick<OrdersService, "check" | "create" | "findCreated" | "list" | "get">;
   pricing: Pick<PricingService, "quote" | "listServices">;
   tests: TestOrdersPort;
@@ -177,6 +177,12 @@ export class PartnerOrdersService {
         ...(to ? [] : [{ name: "recipient.city", reason: "outOfZone" }]),
       ]);
 
+    const pin = await this.d.senders.pickupPin(actor, {
+      text: pickup.address,
+      landmark: pickup.landmark ?? "",
+      zoneId: from,
+    });
+
     const { body: order, ...announced } = await named(() =>
       priceCompanyOrder(
         this.d.pricing,
@@ -192,6 +198,7 @@ export class PartnerOrdersService {
             landmark: pickup.landmark ?? "",
             zoneId: from,
             slot: { start_at: pickup.start_at, end_at: pickup.end_at },
+            pin,
           },
           recipient: {
             name: recipient.name,

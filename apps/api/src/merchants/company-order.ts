@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { Actor } from "../http/session.ts";
+import type { Pin } from "../me/me.repo.ts";
 import type { OrderCreate } from "../orders/orders.service.ts";
 import {
   type AnnouncedFees,
@@ -19,6 +20,8 @@ export type CompanyOrder = {
     landmark: string;
     zoneId: string;
     slot: { start_at: string; end_at: string };
+    /** CMD-02: of the company's pickup point at this address (`pickupPin`). */
+    pin: Pin | null;
   };
   recipient: {
     name: string;
@@ -45,13 +48,15 @@ export async function priceCompanyOrder(
   surcharges?: AppliedSurchargeOut[],
 ): Promise<{ body: OrderCreate; fees: AnnouncedFees; surcharges: AppliedSurchargeOut[] }> {
   const parcels = o.parcels.map((p) => ({ weight_g: p.weightG }));
+  // The quote is bound to the text and the pin of each address: the same on the quote and on the order.
+  const pin = o.pickup.pin ? { pin: o.pickup.pin } : {};
   const quote = await pricing.quote(
     {
       service: o.service,
       parcel_type: o.parcelType,
       parcels,
       ...(o.fragile ? { fragile: true } : {}),
-      departure: { text: o.pickup.text, zone_id: o.pickup.zoneId },
+      departure: { text: o.pickup.text, zone_id: o.pickup.zoneId, ...pin },
       arrival: { text: o.recipient.text, zone_id: o.recipient.zoneId },
       pickup_start_at: o.pickup.slot.start_at,
     },
@@ -65,7 +70,7 @@ export async function priceCompanyOrder(
     sender: {
       name: sender.companyName,
       phone: sender.phone,
-      address: { text: o.pickup.text, landmark: o.pickup.landmark },
+      address: { text: o.pickup.text, landmark: o.pickup.landmark, ...pin },
       slot: o.pickup.slot,
     },
     recipient: {

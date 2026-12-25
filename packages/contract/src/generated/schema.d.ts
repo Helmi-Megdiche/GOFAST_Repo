@@ -2312,7 +2312,7 @@ export interface paths {
         put?: never;
         /**
          * Add a pickup point
-         * @description MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. Only the text is kept, never a zone (R201).
+         * @description MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. The text and its map pin (CMD-02) are kept, never a zone (R201).
          */
         post: operations["createPickupPoint"];
         delete?: never;
@@ -8919,7 +8919,7 @@ export interface components {
              * @enum {string}
              */
             payment_mode: "account" | "cashPickup";
-            /** @description The pickup address of every parcel (the merchant's pickup point; pickup points are MER6). */
+            /** @description The pickup address of every parcel. When this text and `pickup_landmark` are those of one of the company's pickup points and its map pin lies in `pickup_zone_id`, the orders carry that pin (CMD-02, PROVISIONAL); otherwise they carry none. Several points with this address must all have the same pin, else none. */
             pickup_address: string;
             pickup_end_at: components["schemas"]["UtcTimestamp"];
             /** @default  */
@@ -9413,6 +9413,7 @@ export interface components {
              */
             payment_mode: "account" | "cashPickup";
             pickup: {
+                /** @description When this text and `landmark` are those of one of the company's pickup points and its map pin lies in `city`, the order carries that pin (CMD-02, PROVISIONAL); otherwise it carries none. Several points with this address must all have the same pin, else none. */
                 address: string;
                 /** @description The name of an active délégation, in French, Arabic or English (case and accents do not count). */
                 city: string;
@@ -9619,17 +9620,21 @@ export interface components {
          * @enum {string}
          */
         PickupFeeStatus: "pending" | "charged" | "waived";
-        /** @description MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). Only the text is kept, never a zone: the address is checked again when an order uses it (R201). */
+        /** @description MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). The text and its map pin (CMD-02) are kept, never a zone: the address is checked again when an order uses it (R201). */
         PickupPoint: {
             id: components["schemas"]["ResourceId"];
             label: string;
             landmark: string;
+            /** @description The map pin kept with the point, null when none. */
+            pin: components["schemas"]["Pin"] | null;
             text: string;
         };
         PickupPointInput: {
             label: string;
             /** @default  */
             landmark: string;
+            /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new point, omitted means none. */
+            pin?: components["schemas"]["Pin"] | null;
             text: string;
         };
         /** @description A point on the map, WGS84. `x` is the longitude and `y` the latitude, as in the web mock. */

@@ -4,6 +4,7 @@ import type { Actor } from "../../http/session.ts";
 import { definerErrorOf } from "../../orders/orders.repo.ts";
 import { announcedFeesOf } from "../../pricing/pricing.repo.ts";
 import { creditFacts } from "../credit.repo.ts";
+import { pickupPin } from "../pickup-pin.ts";
 import type { ImportLineOut, ImportOut, ImportsPort, Sender } from "./imports.service.ts";
 
 type Raw = Record<string, unknown>;
@@ -29,6 +30,10 @@ export class OrderImportsRepo implements ImportsPort {
       phone: row.phone_verified_at == null ? null : ((row.phone_e164 as string | null) ?? null),
       companyName: row.legal_name as string,
     };
+  }
+
+  pickupPin(actor: Actor, from: Parameters<typeof pickupPin>[2]) {
+    return pickupPin(this.db, actor, from);
   }
 
   credit(actor: Actor, at: Date) {

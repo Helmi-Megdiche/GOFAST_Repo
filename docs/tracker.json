@@ -55,7 +55,7 @@
   "CMD-02": {
    "state": "partial",
    "name": "Address search, map pin, landmark",
-   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses and recipients keep their pin. Left: the tile file and the search server on a real machine, pins on merchant pickup points"
+   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses, recipients and merchant pickup points keep their pin. Left: the tile file and the search server on a real machine"
   },
   "CMD-03": {
    "state": "done",
@@ -151,7 +151,7 @@
   "PRO-03": {
    "state": "done",
    "name": "Several pickup points",
-   "note": "API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7)"
+   "note": "API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7); its map pin goes with the order (QC3)"
   },
   "PRO-04": {
    "state": "done",

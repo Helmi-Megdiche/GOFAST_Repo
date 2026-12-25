@@ -44,7 +44,7 @@ const strip = <T extends { accountId: string; pin: Pin | null }>({
 }: T) => ({ ...rest, pin: rest.pin ?? null });
 
 /** As the api: an omitted pin stays only while the address text is the same. */
-const nextPin = (pin: Pin | null | undefined, stored: Pin | null, sameText: boolean) =>
+export const nextPin = (pin: Pin | null | undefined, stored: Pin | null, sameText: boolean) =>
   pin !== undefined ? pin : sameText ? (stored ?? null) : null;
 
 type NewAddress = Omit<SavedAddress, "id" | "pin"> & { pin?: Pin | null };

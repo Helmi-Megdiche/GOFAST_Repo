@@ -744,7 +744,13 @@ describe("PRO-03 EX12 the pickup points", () => {
     const made = await create(admin, { label: "  Entrepot  ", landmark: undefined });
     expect(made.statusCode, made.body).toBe(201);
     const id = made.json().id as string;
-    expect(made.json()).toEqual({ id, label: "Entrepot", text: "3 Rue Fictive", landmark: "" });
+    expect(made.json()).toEqual({
+      id,
+      label: "Entrepot",
+      text: "3 Rue Fictive",
+      landmark: "",
+      pin: null,
+    });
     expect(await row(id)).toMatchObject({
       owner_company_id: company,
       is_pickup_point: true,
@@ -772,6 +778,43 @@ describe("PRO-03 EX12 the pickup points", () => {
     expect(
       (await call("PATCH", `/v1/me/pickup-points/${id}`, admin.cookie, point())).statusCode,
     ).toBe(404);
+  });
+
+  const PIN = { x: 10.05, y: 36.05 };
+  const patch = (who: Who, id: string, over: Json = {}) =>
+    call("PATCH", `/v1/me/pickup-points/${id}`, who.cookie, point(over));
+
+  it("PRO-03 CMD-02 R209: a pin is kept on create and listed; a PATCH replaces or removes it, and an omitted pin stays only with the same text", async () => {
+    const { admin } = await team();
+    const made = await create(admin, { pin: PIN });
+    expect([made.statusCode, made.json().pin]).toEqual([201, PIN]);
+    const id = made.json().id as string;
+    const pinOf = async () => (await list(admin))[0]!.pin;
+    expect(await pinOf()).toEqual(PIN);
+    // omitted, the same text once trimmed: the stored pin stays
+    const kept = await patch(admin, id, { label: "Depot", text: "  3 Rue Fictive " });
+    expect([kept.statusCode, kept.json().pin]).toEqual([200, PIN]);
+    // a value replaces
+    const other = { x: 10.06, y: 36.04 };
+    expect((await patch(admin, id, { pin: other })).json().pin).toEqual(other);
+    expect(await pinOf()).toEqual(other);
+    // null removes
+    expect((await patch(admin, id, { pin: null })).json().pin).toBeNull();
+    expect((await row(id)).location).toBeNull();
+    // omitted with another text: removed
+    await patch(admin, id, { pin: PIN });
+    expect((await patch(admin, id, { text: "9 Rue Neuve" })).json().pin).toBeNull();
+    expect((await row(id)).location).toBeNull();
+  });
+
+  it("EX12 CMD-02: a user (403) and another company (404) who send a pin leave it unmoved", async () => {
+    const a = await team();
+    const b = await team();
+    const id = (await create(a.admin, { pin: PIN })).json().id as string;
+    const moved = { pin: { x: 10.09, y: 36.09 } };
+    expect((await patch(a.user, id, moved)).statusCode).toBe(403);
+    expect((await patch(b.admin, id, moved)).statusCode).toBe(404);
+    expect((await list(a.admin))[0]!.pin).toEqual(PIN);
   });
 
   it("EX12: a user writes no pickup point (403)", async () => {
