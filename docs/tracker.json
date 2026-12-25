@@ -1258,7 +1258,7 @@
    "group": "borest",
    "title": "Import of a bank statement (CSV of any bank, columns chosen on screen), its lines matched to the payments",
    "state": "done",
-   "prs": [607]
+   "prs": [607, 629]
   },
   {
    "id": "YB3",
