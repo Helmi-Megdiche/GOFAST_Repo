@@ -19,8 +19,11 @@ import { confirmedText } from "./saved";
 /** A draft that waits for an order answer, or for its account, is never touched (R202, GH-143). */
 export const draftUntouchable = () => isDraftLocked() || loadDraft()?.pendingSubmit != null;
 
-/** Something the customer would lose. The dates, the key and a pickup slot alone do not count. */
-export function draftHasInput(draft: OrderDraft | null): boolean {
+/**
+ * Something the customer would lose. The dates, the key and a pickup slot alone do not count.
+ * `inApp`: nor does the sender, which the Android app fills in from the account (APP-02).
+ */
+export function draftHasInput(draft: OrderDraft | null, inApp = false): boolean {
   if (!draft) return false;
   const { sender, recipient, parcel, service } = draft;
   const located = (address: AddressDraft) =>
@@ -29,9 +32,10 @@ export function draftHasInput(draft: OrderDraft | null): boolean {
     address.pin != null ||
     Boolean(address.zoneId);
   return (
-    located(sender.address) ||
+    (!inApp && (located(sender.address) || sender.name !== "" || sender.phone !== "")) ||
     located(recipient.address) ||
-    [sender.name, sender.phone, recipient.name, recipient.phone].some((v) => v !== "") ||
+    recipient.name !== "" ||
+    recipient.phone !== "" ||
     recipient.instructions !== "" ||
     recipient.smsLanguage !== "fr" ||
     recipient.save ||

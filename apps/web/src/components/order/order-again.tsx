@@ -72,7 +72,7 @@ export function OrderAgain({ order, inApp = false }: { order: OrderDetail; inApp
         return working(false);
       }
       if (draftUntouchable()) return router.push("/commander");
-      const replace = draftHasInput(loadDraft());
+      const replace = draftHasInput(loadDraft(), inApp);
       const cod = result.copy.parcel.codMillimes.some((millimes) => millimes > 0);
       if (!replace && !cod) return void (await seed(result.copy, session));
       setAsk({ copy: result.copy, session, replace, cod });

@@ -170,6 +170,28 @@ describe("CMD-11: the copy of a past order", () => {
     const { recipient, sender } = await copied(owner, id);
     expect(recipient.address).toMatchObject({ text: "7 Rue du Repere", landmark: "" });
     expect(sender.address.landmark).toBe("Porte bleue");
+    // A staff edit makes a new address row: the landmark typed again by staff is still not the sender's.
+    const staff = await world.account("operations");
+    const edited = await world.app.inject({
+      method: "PATCH",
+      url: `/v1/orders/${id}`,
+      payload: {
+        accepted_total_millimes: made.json().total_millimes,
+        recipient: {
+          address: {
+            text: "9 Rue du Repere",
+            landmark: "Code de porte 1234",
+            zone_id: await zoneOf("Bravo"),
+          },
+        },
+      },
+      headers: { origin: ORIGIN, cookie: `session=${staff.cookie}` },
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect((await copied(owner, id)).recipient.address).toMatchObject({
+      text: "9 Rue du Repere",
+      landmark: "",
+    });
   });
 
   it("CMD-11: a parcel weighed heavier still gives the declared weight", async () => {

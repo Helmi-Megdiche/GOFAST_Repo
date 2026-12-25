@@ -2,8 +2,9 @@ get:
   operationId: getOrderCopy
   summary: Read what a past order gives to a new one (customer)
   description: >-
-    CMD-11 (level 3, "reprise d'une commande passée"). Addition to the cahier (its route table names no such read). Answers only what the
-    customer typed for the order and may order again: the two addresses with their pins, the two people, the parcels and the offer. It
+    CMD-11 (level 3, "reprise d'une commande passée"). Addition to the cahier (its route table names no such read). Answers the
+    parts of the order that can be ordered again: the two addresses with their pins, the two people, the parcels and the offer, as typed at
+    creation or corrected since by staff (`editOrder`). `sms_locale` is the one of the order, also when the recipient chose it (R903). It
     writes nothing and makes no order: the client fills the order form with it, asks a new quote (`createQuote`) and sends a new order
     (`createOrder`), so the price is always the price of today (R205, R206).
     Never copied, because each belongs to one order: the price and its surcharges, the promo code, the pickup and delivery slots, the payment

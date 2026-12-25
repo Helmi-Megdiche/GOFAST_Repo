@@ -3107,7 +3107,7 @@ export interface paths {
         };
         /**
          * Read what a past order gives to a new one (customer)
-         * @description CMD-11 (level 3, "reprise d'une commande passée"). Addition to the cahier (its route table names no such read). Answers only what the customer typed for the order and may order again: the two addresses with their pins, the two people, the parcels and the offer. It writes nothing and makes no order: the client fills the order form with it, asks a new quote (`createQuote`) and sends a new order (`createOrder`), so the price is always the price of today (R205, R206). Never copied, because each belongs to one order: the price and its surcharges, the promo code, the pickup and delivery slots, the payment mode, the accepted terms and the measured weights (`parcels` are the declared ones). Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. Any status can be read. The zones are the ones of the order: the client checks them again (R201), a délégation may have left the served zone since.
+         * @description CMD-11 (level 3, "reprise d'une commande passée"). Addition to the cahier (its route table names no such read). Answers the parts of the order that can be ordered again: the two addresses with their pins, the two people, the parcels and the offer, as typed at creation or corrected since by staff (`editOrder`). `sms_locale` is the one of the order, also when the recipient chose it (R903). It writes nothing and makes no order: the client fills the order form with it, asks a new quote (`createQuote`) and sends a new order (`createOrder`), so the price is always the price of today (R205, R206). Never copied, because each belongs to one order: the price and its surcharges, the promo code, the pickup and delivery slots, the payment mode, the accepted terms and the measured weights (`parcels` are the declared ones). Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. Any status can be read. The zones are the ones of the order: the client checks them again (R201), a délégation may have left the served zone since.
          */
         get: operations["getOrderCopy"];
         put?: never;
@@ -9032,7 +9032,7 @@ export interface components {
             sent_at: components["schemas"]["UtcTimestamp"];
             text: string;
         };
-        /** @description CMD-11, `getOrderCopy`: what the customer typed for a past order, to start a new one. No price, slot, promo code or payment. */
+        /** @description CMD-11, `getOrderCopy`: what a past order gives to a new one. No price, slot, promo code or payment. */
         OrderCopy: {
             parcel: {
                 /** @description The cash on delivery of each parcel, in the order of `parcels` (PRO-04); 0 when it had none, always 0 for an individual. */
@@ -9059,9 +9059,9 @@ export interface components {
             };
             service: components["schemas"]["ServiceCode"];
         };
-        /** @description An address as it was typed for the order. A text, name or phone is empty when the order no longer has one. */
+        /** @description An address of the order. A text, name or phone is empty when the order no longer has one. */
         OrderCopyAddress: {
-            /** @description Empty when the recipient corrected it through their link (SUI-03). What they wrote for the driver is never given to the sender. */
+            /** @description Empty when the recipient corrected it through their link (SUI-03), also after a staff edit. What they wrote for the driver is never given to the sender. */
             landmark: string;
             pin: components["schemas"]["Pin"] | null;
             text: string;

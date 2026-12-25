@@ -1,6 +1,8 @@
 -- YC1 (CMD-11): a landmark the recipient corrected through the link (SUI-03) is theirs, for the driver: it may hold a door code. "Order again"
 -- (`getOrderCopy`) gives a past order's address back to its sender, so the row says who wrote the landmark. `recipient_link_apply` is the one of
 -- 0057 with that mark set in its two landmark writes; nothing else changes. Its owner and grants stay (create or replace).
+-- A staff edit (0165) gives the order a new address row, often with the same landmark typed again: the trigger carries the mark over, whatever
+-- the new text is. No backfill: nothing said who wrote a landmark before, and no real order exists yet.
 
 do $$
 begin
@@ -10,7 +12,7 @@ begin
 end $$;
 
 alter table core.addresses add column landmark_by_recipient boolean not null default false;
-grant insert (landmark_by_recipient), update (landmark_by_recipient) on core.addresses to fastgo_order_writer;
+grant select (landmark_by_recipient), insert (landmark_by_recipient), update (landmark_by_recipient) on core.addresses to fastgo_order_writer;
 
 grant create on schema core to fastgo_order_writer;
 select set_config('role', 'fastgo_order_writer', true);
@@ -124,5 +126,21 @@ begin
   return v_n;
 end $$;
 
+create function core.keep_landmark_mark() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+begin
+  if exists (select 1 from core.recipients r join core.addresses a on a.id = r.address_id where r.id = old.recipient_id and a.landmark_by_recipient) then
+    update core.addresses a set landmark_by_recipient = true
+      from core.recipients r where r.id = new.recipient_id and a.id = r.address_id and not a.landmark_by_recipient;
+  end if;
+  return null;
+end $$;
+revoke execute on function core.keep_landmark_mark() from public;
+-- Creating the trigger needs it; the trigger itself asks nothing of the caller.
+grant execute on function core.keep_landmark_mark() to fastgo_migrator;
+
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_order_writer;
+
+create trigger orders_keep_landmark_mark after update of recipient_id on core.orders
+  for each row when (old.recipient_id is distinct from new.recipient_id) execute function core.keep_landmark_mark();

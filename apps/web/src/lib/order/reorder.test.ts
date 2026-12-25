@@ -196,4 +196,13 @@ describe("CMD-11: a new order from a past one", () => {
       }),
     ).toBe(true);
   });
+
+  it("in the app, a sender filled in from the account is nothing to lose; a recipient is", () => {
+    const draft = emptyDraft(T0);
+    const sender = { ...draft.sender, name: "Amel Test", phone: "+21698000001" };
+    expect(draftHasInput({ ...draft, sender }, true)).toBe(false);
+    expect(draftHasInput({ ...draft, sender })).toBe(true);
+    const recipient = { ...draft.recipient, name: "r" };
+    expect(draftHasInput({ ...draft, sender, recipient }, true)).toBe(true);
+  });
 });
