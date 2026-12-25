@@ -328,7 +328,7 @@ const copyAddress = ({ zone_id, ...address }: ApiCopy["sender"]["address"]) => (
 });
 
 /** CMD-11: the API's copy as the order form's view. */
-const copyOf = ({ sender, recipient, parcel, service }: ApiCopy): OrderCopyView => ({
+export const copyOf = ({ sender, recipient, parcel, service }: ApiCopy): OrderCopyView => ({
   sender: { name: sender.name, phone: sender.phone, address: copyAddress(sender.address) },
   recipient: {
     name: recipient.name,

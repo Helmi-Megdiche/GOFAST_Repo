@@ -4,7 +4,14 @@ import type { Pin } from "../order/map-pin";
 import type { components } from "@fastgo/contract";
 import type { DriverDocumentCode, VehicleCode } from "./driver";
 import type { CompanyContract, CompanyProfile } from "./company";
-import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastgo/domain";
+import type {
+  ParcelTypeCode,
+  PaymentCode,
+  PriceInput,
+  RecurringDay,
+  ServiceCode,
+  ZoneResult,
+} from "@fastgo/domain";
 import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
@@ -129,6 +136,84 @@ export type OrderCopyView = {
 };
 
 export type OrderCopyResult = { status: "found"; copy: OrderCopyView } | { status: "notFound" };
+
+/** CMD-11: a day of a recurring order. A waiting day past its pickup start reads "missed". */
+export type RecurringPastDay = {
+  day: string;
+  startAt: string;
+  state: "ordered" | "waiting" | "skipped" | "missed";
+  reason: string | null;
+  trackingNumber: string | null;
+};
+
+export type RecurringView = {
+  id: string;
+  /** Of the source order. */
+  trackingNumber: string;
+  recipientName: string;
+  /** 1 Monday to 7 Sunday. */
+  weekdays: number[];
+  pickupStart: string;
+  pickupEnd: string;
+  service: ServiceCode;
+  paymentMode: PaymentCode;
+  agreedTotalMillimes: number;
+  nextDay: RecurringDay | null;
+  waiting: (RecurringDay & { reason: string })[];
+  recentDays: RecurringPastDay[];
+  stopped: boolean;
+};
+
+/** The finished order that is repeated. */
+export type RepeatSource = {
+  orderId: string;
+  status: OrderStatus;
+  copy: OrderCopyView;
+};
+
+export type RecurringCreateInput = {
+  sourceOrderId: string;
+  weekdays: number[];
+  pickupStart: string;
+  pickupEnd: string;
+  paymentMode: PaymentCode;
+  freightPayerAccepted: boolean;
+  quoteId: string;
+  acceptedTotalMillimes: number;
+};
+
+/** "requote": the price is not that one any more, nothing was written; "conflict": it changed meanwhile. */
+export type RecurringWrite<T> =
+  | { status: "ok"; value: T }
+  | { status: "requote" }
+  | { status: "refused"; reason: string }
+  | { status: "conflict" };
+
+/** CMD-11. Reads and writes throw NetworkError, AuthRequiredError or ServerError; a lost write is retried with its key. */
+export interface RecurringPort {
+  list(session: Session): Promise<RecurringView[]>;
+  /** What the source order gives to each new one, for the price of a day. */
+  getCopy(session: Session, id: string): Promise<OrderCopyView>;
+  getSource(
+    session: Session,
+    code: string,
+  ): Promise<{ status: "found"; source: RepeatSource } | { status: "notFound" }>;
+  create(
+    session: Session,
+    input: RecurringCreateInput,
+    key: string,
+  ): Promise<RecurringWrite<null>>;
+  stop(session: Session, id: string): Promise<RecurringWrite<null>>;
+  skip(session: Session, id: string, day: string): Promise<RecurringWrite<null>>;
+  /** The yes to a waiting day; `value` is the tracking number of its order. */
+  orderDay(
+    session: Session,
+    id: string,
+    day: string,
+    price: { quoteId: string; acceptedTotalMillimes: number },
+    key: string,
+  ): Promise<RecurringWrite<string>>;
+}
 
 /** One interface per data domain, two adapters (mock and api). Components never import an adapter. */
 export interface OrdersPort {
