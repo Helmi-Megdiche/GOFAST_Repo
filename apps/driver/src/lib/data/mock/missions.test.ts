@@ -530,6 +530,21 @@ describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
   const photo = (type = "image/jpeg", size = 10) => new Blob([new Uint8Array(size)], { type });
   const arrivedPickup = () => putMissions({ id: "m1", status: "arrived", kind: "pickup", items });
 
+  it("LIV-10 with the dev switch, arrived, pickedUp and pickupFailed answer offline and write nothing", async () => {
+    arrivedPickup();
+    const before = stored();
+    localStorage.setItem(OFFLINE_KEY, "1");
+    const ev = { eventId: "e1", occurredAt: new Date(T0).toISOString() };
+    expect(await port.arrived("m1", ev)).toEqual(no("offline"));
+    expect(await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] })).toEqual(
+      no("offline"),
+    );
+    expect(
+      await port.pickupFailed("m1", { ...ev, reasonCode: "recipientAbsent", photoId: "p" }),
+    ).toEqual(no("offline"));
+    expect(stored()).toBe(before);
+  });
+
   it("LIV-05 T21 pickedUp finishes an arrived pickup, keeps the scanned barcodes and replays by event id", async () => {
     arrivedPickup();
     const first = await port.pickedUp("m1", { ...ev, barcodes: [items[0]!.barcode] });

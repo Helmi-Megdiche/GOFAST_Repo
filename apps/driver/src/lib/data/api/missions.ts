@@ -149,7 +149,8 @@ function statusConflict(field: Field): MissionRefusal {
 /**
  * The API adapter of the missions (LIV-03, LIV-04, and the `arrived` event). `expireDue` does nothing: the server expires an offer (R303)
  * and the list no longer holds it. Every refusal comes from a status and a reason of the contract; any other answer is `unavailable`
- * (the phone knows nothing more). A lost answer is `unavailable` too: accept and refuse replay by state, the event by its id, so a retry is safe.
+ * (the phone knows nothing more). A lost answer is `unavailable` for accept and refuse (they replay by state) and `offline` for the
+ * events (LIV-10: no network, the queue keeps them; the server replays by event id), so a retry is safe.
  */
 export function createApiMissions(
   auth: Pick<DriverAuthPort, "currentSession">,
@@ -203,7 +204,7 @@ export function createApiMissions(
   type EventBody =
     paths["/v1/missions/{id}/events"]["post"]["requestBody"]["content"]["application/json"];
 
-  /** The `POST /v1/missions/{id}/events` answers, shared by every event type. A lost answer is `unavailable`: the same event id is sent again. */
+  /** The `POST /v1/missions/{id}/events` answers, shared by every event type. A lost answer is `offline`: the same event id is sent again. */
   const postEvent = (
     missionId: string,
     body: EventBody,
@@ -332,11 +333,13 @@ export function createApiMissions(
       }),
 
     arrived: (missionId, event) =>
-      postEvent(missionId, {
-        event_id: event.eventId,
-        occurred_at: event.occurredAt,
-        type: "arrived",
-      }),
+      postEvent(
+        missionId,
+        { event_id: event.eventId, occurred_at: event.occurredAt, type: "arrived" },
+        // Kept, not final: a refusal would take the proofs that wait behind it.
+        "unavailable",
+        "offline",
+      ),
 
     pickedUp: (missionId, event) =>
       postEvent(
@@ -349,6 +352,7 @@ export function createApiMissions(
           parcels: event.barcodes,
         },
         "invalidRequest",
+        "offline",
       ),
 
     pickupFailed: (missionId, failure) =>
@@ -364,6 +368,7 @@ export function createApiMissions(
           photo_id: failure.photoId,
         },
         "invalidRequest",
+        "offline",
       ),
 
     deliveryFailed: (missionId, failure) =>

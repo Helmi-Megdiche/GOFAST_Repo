@@ -8238,8 +8238,9 @@
         "parcelState": "Un colis n'est plus à remettre. Revenez à la mission."
       },
       "retry": "Réessayer",
-      "pendingLocked": "L'envoi attend une réponse. Ce qui a été saisi est gardé et ne peut plus changer : réessayez.",
-      "photoPreparing": "Préparation de la photo…"
+      "photoPreparing": "Préparation de la photo…",
+      "keptNotice": "Collecte enregistrée sur le téléphone. Elle sera envoyée dès le retour du réseau.",
+      "failedKeptNotice": "Collecte impossible enregistrée sur le téléphone. Le responsable sera prévenu dès le retour du réseau."
     },
     "scan": {
       "title": "Scanner",
@@ -8484,13 +8485,28 @@
       "failureTitle": "Livraison impossible <ltr>{code}</ltr>",
       "keepOpen": "Sur iPhone, l'envoi se fait seulement quand GOFAST est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi.",
       "bannerKeepOpen": "Gardez GOFAST ouvert pour l'envoi.",
-      "refusedActionsHeading": "Remises et échecs non enregistrés",
-      "refusedActionsBanner": "Une remise ou un échec n'a pas été enregistré",
+      "refusedActionsHeading": "Actions non enregistrées",
+      "refusedActionsBanner": "Une action n'a pas été enregistrée",
       "proofFirst": "Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant.",
       "stuck": "Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres.",
       "cashDueLine": "Encaissement à saisir : <ltr>{code}</ltr>",
       "cashDueOpen": "Saisir",
-      "unsaved": "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte."
+      "unsaved": "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte.",
+      "arrivalTitle": "Arrivée <ltr>{code}</ltr>",
+      "pickupTitle": "Colis récupérés <ltr>{code}</ltr>",
+      "pickupFailureTitle": "Collecte impossible <ltr>{code}</ltr>",
+      "arrivalKept": "Arrivée enregistrée sur le téléphone, envoyée dès le retour du réseau.",
+      "pickupKept": "Collecte enregistrée sur le téléphone, envoyée dès le retour du réseau.",
+      "pickupFailureKept": "Collecte impossible enregistrée sur le téléphone, envoyée dès le retour du réseau.",
+      "noticeHeading": "À lire",
+      "noticeBanner": "Une consigne sur une collecte est à lire",
+      "actionProblem": {
+        "arrival": "Votre arrivée n'a pas été enregistrée. Signalez-le à l'exploitation.",
+        "pickup": "La collecte n'a pas été enregistrée. Signalez-le à l'exploitation.",
+        "pickupFailure": "La collecte impossible n'a pas été enregistrée. Signalez-le à l'exploitation.",
+        "photoRefused": "La photo de la collecte impossible a été refusée : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation.",
+        "photoLost": "La photo de la collecte impossible n'est plus sur le téléphone : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation."
+      }
     },
     "cash": {
       "title": "Ma caisse",

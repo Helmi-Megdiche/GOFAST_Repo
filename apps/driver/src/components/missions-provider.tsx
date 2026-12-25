@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useDeliveryMemory, type DeliveryMemory } from "@/components/delivery-memory";
 import { useSession } from "@/components/require-session";
+import { missionView } from "@/lib/mission-view";
 import { createServerClock } from "@/lib/server-clock";
 import {
   DutyRefused,
@@ -27,7 +28,10 @@ import { LIVE_POLL_MS, POLL_MS } from "@/lib/poll";
 type MissionsState = {
   /** null until the first read. */
   duty: DutyState | null;
-  /** Every mission of the driver (the list groups them); empty while off duty. */
+  /**
+   * Every mission of the driver (the list groups them); empty while off duty. LIV-10: moved on by what the driver pressed and the
+   * phone keeps or saw answered (`lib/mission-view.ts`).
+   */
   missions: Mission[];
   /** Missions offered to the driver and not yet answered or expired, oldest first. Empty while off duty. */
   offers: Mission[];
@@ -175,10 +179,15 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
 
   const delivery = useDeliveryMemory({ driverId, noteServerTime, refresh });
 
+  const shown = useMemo(
+    () => missionView(missions, delivery.items, delivery.moved),
+    [missions, delivery.items, delivery.moved],
+  );
+
   const value = useMemo(
     () => ({
       duty,
-      missions,
+      missions: shown,
       offers,
       failed,
       activeMission,
@@ -193,7 +202,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     }),
     [
       duty,
-      missions,
+      shown,
       offers,
       failed,
       activeMission,
