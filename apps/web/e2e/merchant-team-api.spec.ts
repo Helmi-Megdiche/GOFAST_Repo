@@ -504,7 +504,6 @@ test("PRO-03 CMD-02 R209: a searched address places the pin; another street unch
   expect((created!.body!.pin as { x: number }).x).toBeGreaterThan(CENTRE.x);
 
   await main(page).getByRole("button", { name: "Modifier Boutique" }).click();
-  // The map opening moves the buttons under it.
   await expect(map(page)).toHaveAttribute("data-ready", "");
   await addressBox(page, "Adresse").fill("1 Rue Autre");
   await expect(main(page).getByTestId("pin-placed")).toContainText("vérifiez");
@@ -534,17 +533,18 @@ for (const present of [true, false]) {
     await routeTiles(page, present);
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
-    await page.route("**/tiles/tunisia.pmtiles", async (route) => {
-      await held;
-      await route.fallback();
-    });
     const api = await fakeApi(page);
     await openPoints(page);
+    // From here the map's own code and its tiles wait.
+    for (const late of ["**/tiles/tunisia.pmtiles", "**/_next/static/**/*.js"])
+      await page.route(late, async (route) => {
+        await held;
+        await route.fallback();
+      });
     await main(page).getByRole("button", { name: "Ajouter un point" }).click();
     await main(page).getByLabel("Nom du point").fill("Boutique");
-    const asked = page.waitForRequest("**/tiles/tunisia.pmtiles");
     await addressBox(page, "Adresse").fill("1 Rue Autre");
-    await asked;
+    await expect(main(page).getByTestId("pin-map-frame")).toBeVisible();
     const button = main(page).getByRole("button", { name: "Enregistrer" });
     await button.hover();
     const before = (await button.boundingBox())!;

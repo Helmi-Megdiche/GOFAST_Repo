@@ -5,6 +5,9 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@fastgo/ui";
 import { OsmCredit } from "../map/osm-credit";
 
+/** Two lines on a phone, where "move the pin to the door" and "check the pin" wrap. */
+export const PIN_STATUS_ROOM = "min-h-[2lh] text-xs md:min-h-lh";
+
 /**
  * The room the pin's map takes, kept while it loads and when there is no map: what is below, such
  * as a form's button, never moves under a click. Apart from `pin-map.tsx`, which loads MapLibre.
@@ -21,7 +24,7 @@ export function PinMapFrame({ children }: { children?: ReactNode }) {
           <OsmCredit />
         </figure>
         <div className="h-9" />
-        <p className="min-h-lh text-xs" />
+        <p className={PIN_STATUS_ROOM} />
       </div>
       {children ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg border border-line bg-surface p-4 text-center">

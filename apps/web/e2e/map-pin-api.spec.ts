@@ -307,6 +307,36 @@ test("CMD-02 W11: a pin placed before is said and can be taken off when the map 
   await expect(remove).toHaveCount(0);
 });
 
+for (const present of [true, false]) {
+  test(`CMD-02 W11: at 360 px nothing under the map moves when it ${present ? "opens" : "is missing"}, with a pin to move to the door`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await setup(page);
+    await openOnPin(page);
+    await page.evaluate((key) => {
+      const draft = JSON.parse(localStorage.getItem(key)!);
+      draft.sender.address.suggested = true;
+      localStorage.setItem(key, JSON.stringify(draft));
+    }, DRAFT_KEY);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/tiles/tunisia.pmtiles", async (route) => {
+      await held;
+      await (present ? route.fallback() : route.fulfill({ status: 404, body: "" }));
+    });
+    await page.reload();
+    const under = textbox(page, "Votre nom");
+    const top = () => under.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    await expect(main(page).getByTestId("pin-placed")).not.toBeEmpty();
+    const before = await top();
+    answer();
+    if (present) await expect(map(page)).toHaveAttribute("data-ready", "");
+    else await expect(main(page).getByTestId("pin-map-frame").locator("svg")).toBeVisible();
+    expect(await top()).toBeCloseTo(before, 0);
+  });
+}
+
 test("CMD-02 R201: a pin out of zone goes to W17", async ({ page }) => {
   const api = await setup(page);
   await openOnPin(page);

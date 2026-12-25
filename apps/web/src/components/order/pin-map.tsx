@@ -7,7 +7,7 @@ import { pricingPort } from "@/lib/data";
 import type { ZoneOutline } from "@/lib/data/ports";
 import type { Pin } from "@/lib/order/map-pin";
 import { boundsOf } from "@/lib/zones/outline-map";
-import { PinMapFrame } from "./pin-map-frame";
+import { PIN_STATUS_ROOM, PinMapFrame } from "./pin-map-frame";
 import StreetMap, { type StreetMapHandle } from "../map/street-map";
 
 /**
@@ -132,7 +132,7 @@ export default function PinMap({
       <p
         role="status"
         data-testid="pin-placed"
-        className={`min-h-lh text-xs ${toCheck || (pin && suggested) ? "font-medium text-ink" : "text-muted"}`}
+        className={`${PIN_STATUS_ROOM} ${toCheck || (pin && suggested) ? "font-medium text-ink" : "text-muted"}`}
       >
         {toCheck ? t("checkPin") : pin ? (suggested ? t("moveToDoor") : placed) : ""}
       </p>
