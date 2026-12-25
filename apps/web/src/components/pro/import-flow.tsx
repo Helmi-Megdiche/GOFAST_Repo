@@ -48,7 +48,7 @@ export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: Import
       optional(merchantPort().listPoints(session), []),
       // H5: the balance is the admins'. A `user` asks for none; the server checks R211.
       admin ? optional(merchantMoneyPort().creditBalance(session), null) : null,
-      // The session's own contract state is not the real one yet (auth.service.ts, provisional).
+      // Asked now: the session's copy may be older than an approval.
       admin ? null : optional(merchantPort().getContract(session), null),
     ]);
     const status = balance?.account_payment;
