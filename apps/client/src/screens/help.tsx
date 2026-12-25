@@ -14,7 +14,7 @@ const HEADING = "px-4 pt-3 pb-2 text-xs font-semibold text-muted";
 export function HelpScreen() {
   const t = useTranslations();
   const session = useSession();
-  const { questionOf, answerOf } = useFaqText();
+  const { questionOf, answerOf } = useFaqText({ invoicesShown: true });
   const [faq, setFaq] = useState<Faq | null>(null);
   useEffect(() => {
     let gone = false;

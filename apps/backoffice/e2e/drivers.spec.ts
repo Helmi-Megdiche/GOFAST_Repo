@@ -1261,7 +1261,7 @@ test("ESP-07 A13 a 503 on the ratings says so and retries while the page stays",
   await expect(ratingsCard(page).locator("li[data-rating]")).toHaveCount(2);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`ESP-07 A13 ratings with a very long word in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
       page,

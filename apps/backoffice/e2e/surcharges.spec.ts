@@ -67,15 +67,20 @@ test("DR34 CC3 R207: admin asks for a value, nothing changes before approval", a
   expect(fake.unexpected).toEqual([]);
 });
 
-test("DR34 the request dialog of a surcharge at 360 px in ar: no horizontal scroll, axe", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await signIn(page, pricingApi(), "admin");
-  await page.goto("/ar/contrats?onglet=majorations");
-  await page.locator('main [data-surcharge="rain"]').getByRole("button").first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "إرسال الطلب" }).click();
-  await expect(page.getByText("أدخل قيمة.")).toBeVisible();
-  await checkPage(page, LOCALES[1]);
-});
+for (const [locale, send, required] of [
+  [LOCALES[1], "إرسال الطلب", "أدخل قيمة."],
+  [LOCALES[2], "Send the request", "Enter a value."],
+] as const) {
+  test(`DR34 the request dialog of a surcharge at 360 px in ${locale.code}: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, pricingApi(), "admin");
+    await page.goto(`/${locale.code}/contrats?onglet=majorations`);
+    await page.locator('main [data-surcharge="rain"]').getByRole("button").first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: send }).click();
+    await expect(page.getByText(required)).toBeVisible();
+    await checkPage(page, locale);
+  });
+}

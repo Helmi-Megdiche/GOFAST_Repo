@@ -16,11 +16,11 @@ export async function getFaq(): Promise<Faq> {
     topics: ["order", "tracking", "payment", "claims", "merchants"],
     questions: [
       { code: "price", topic: "order", answered: true },
-      { code: "cancel", topic: "order", answered: false },
-      { code: "absent", topic: "tracking", answered: false },
-      { code: "deliveryCode", topic: "tracking", answered: false },
-      { code: "damaged", topic: "claims", answered: false },
-      { code: "invoice", topic: "payment", answered: false },
+      { code: "cancel", topic: "order", answered: true },
+      { code: "absent", topic: "tracking", answered: true },
+      { code: "deliveryCode", topic: "tracking", answered: true },
+      { code: "damaged", topic: "claims", answered: true },
+      { code: "invoice", topic: "payment", answered: true },
     ],
   };
 }

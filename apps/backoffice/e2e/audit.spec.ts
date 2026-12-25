@@ -305,13 +305,15 @@ for (const locale of LOCALES)
       await checkPage(page, locale);
     });
 
-test("DR35: the details dialog passes checkPage in fr at 360", async ({ page }) => {
-  await page.setViewportSize(VIEWPORTS[1]);
-  await open(page, "admin");
-  await rows(page)
-    .nth(1)
-    .getByRole("button", { name: /^Détails/ })
-    .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await checkPage(page, LOCALES[0]);
-});
+for (const [locale, details] of [
+  [LOCALES[0], /^Détails/],
+  [LOCALES[2], /^Details/],
+] as const) {
+  test(`DR35: the details dialog passes checkPage in ${locale.code} at 360`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[1]);
+    await open(page, "admin", `/${locale.code}/journal`);
+    await rows(page).nth(1).getByRole("button", { name: details }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await checkPage(page, locale);
+  });
+}

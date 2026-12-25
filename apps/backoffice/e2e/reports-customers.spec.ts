@@ -237,7 +237,7 @@ test("T31: a double click sends one PDF request, and the button says it is busy"
   expect(requests).toBe(1);
 });
 
-for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`BO-17 A29 customers in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
       page,

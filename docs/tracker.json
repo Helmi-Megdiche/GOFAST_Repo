@@ -31,7 +31,7 @@
   "FE-05": {
    "state": "done",
    "name": "FAQ, become a driver, legal pages",
-   "note": "Legal texts wait on GOFAST"
+   "note": "Legal texts wait on GOFAST; the help answers wait for its read (R905)"
   },
   "FE-06": {
    "state": "done",
@@ -41,7 +41,7 @@
   "FE-07": {
    "state": "done",
    "name": "French, Arabic (RTL) and English",
-   "note": "Arabic native review still to do"
+   "note": "Every back-office and driver screen is tested in English too (QB3, #585); reading by native speakers of Arabic and English still to do"
   },
   "FE-13": {
    "state": "partial",
@@ -1503,6 +1503,13 @@
    "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
    "state": "done",
    "prs": [576, 578]
+  },
+  {
+   "id": "QC4",
+   "group": "clientextras",
+   "title": "Five help answers from the rules, on the website and in the client app (FE-05, APP-06)",
+   "state": "done",
+   "prs": [591]
   },
   {
    "id": "XC13",

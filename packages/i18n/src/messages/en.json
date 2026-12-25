@@ -682,19 +682,25 @@
         "a": "It depends on the service, the area, the distance and the weight. The breakdown is shown before you confirm and the price is guaranteed for 15 minutes."
       },
       "cancel": {
-        "q": "Can I cancel my order?"
+        "q": "Can I cancel my order?",
+        "a": "Yes, as long as the driver has not picked up the parcel. Before the driver arrives, cancelling is free. After the driver arrives, a cancellation fee applies under the terms of sale. If a pickup was impossible because of you, a travel fee may apply under the terms of sale. Once the parcel has been picked up, you can no longer cancel: open a claim."
       },
       "absent": {
-        "q": "What happens if the recipient is away?"
+        "q": "What happens if the recipient is away?",
+        "a": "The driver records the reason and takes a photo. As long as an attempt remains, the recipient can choose another time slot from their personal link. If they do not answer within the time shown on that link, or after the last planned attempt, the parcel goes back to the sender. The fees for a new attempt and for the return are shown to the sender when they order."
       },
       "deliveryCode": {
-        "q": "What is the delivery code for?"
+        "q": "What is the delivery code for?",
+        "a": "It proves the delivery: a parcel only counts as delivered when there is proof. The recipient finds this code on their personal link and gives it to the driver at handover. Without the code, the driver asks for another proof depending on the parcel: a photo, or a signature and a photo. Without the code for a parcel paid on delivery, a GOFAST agent must also approve the handover by phone. After several wrong codes, an agent takes over."
       },
       "damaged": {
-        "q": "When should I report a damaged parcel?"
+        "q": "When should I report a damaged parcel?",
+        "a": "Within {hours} hours of the delivery or of noticing the problem, whether the parcel is damaged or lost. Open a claim from your order. Compensation never exceeds the declared value. Without a declared value, the flat amount in the terms of sale applies."
       },
       "invoice": {
-        "q": "How do I get my invoice?"
+        "q": "How do I get my invoice?",
+        "a": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month.",
+        "aWithSpace": "Your invoice is created automatically at the end of the service, including after a return or a cancellation with a fee. A merchant who pays on account gets one grouped invoice per month. Private customers find their invoices as PDFs in their account, under Invoices."
       }
     },
     "noResult": "No question matches your search.",
@@ -2211,6 +2217,11 @@
     }
   },
   "backoffice": {
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page does not exist or has been moved.",
+      "home": "Back to the home screen"
+    },
     "meta": {
       "title": "GOFAST staff area"
     },
@@ -2781,7 +2792,7 @@
         "openLabel": "View the order of parcel {code}",
         "retryDialog": {
           "title": "Try parcel <code></code> again?",
-          "text": "The parcel goes back to « At the depot » and waits for a new delivery.",
+          "text": "The parcel goes back to \"At the depot\" and waits for a new delivery.",
           "submit": "Start another try",
           "busy": "Sending…",
           "keep": "Close"
@@ -3014,10 +3025,10 @@
         "approve": "Approve"
       },
       "result": {
-        "offered": "Offer sent to {name}. It waits for the answer.",
+        "offered": "Offer sent to {name}, waiting for the answer.",
         "assigned": "Order assigned to {name} by phone.",
         "assignedDelivery": "Delivery given to {name} by phone.",
-        "approvedOffered": "Mission approved over the ceiling and offered to {name}.",
+        "approvedOffered": "Mission approved over the ceiling and offered to {name}",
         "approvedAssigned": "Mission approved over the ceiling and assigned to {name} by phone.",
         "approvedAssignedDelivery": "Mission approved over the ceiling and delivery given to {name} by phone."
       },
@@ -3086,7 +3097,7 @@
           "noRide": "No ride in progress.",
           "rides": "Rides in progress",
           "order": "View the order",
-          "orderAria": "View order {code}",
+          "orderAria": "View the order {code}",
           "vehicleState": "{vehicle} · {state}",
           "pickupLine": "<code></code> · Pickup",
           "deliveryLine": "<code></code> · Delivery"
@@ -4430,7 +4441,7 @@
       }
     },
     "client": {
-      "back": "Clients",
+      "back": "Customers",
       "loading": "Loading the customer…",
       "error": "The customer could not be loaded.",
       "retry": "Try again",
@@ -6621,7 +6632,7 @@
         "claim": "View claim <code></code>",
         "offer": "Delivery offered to <name></name>, no answer yet.",
         "offerNoName": "Delivery offered, no answer yet.",
-        "assigned": "Delivery under way with <name></name>.",
+        "assigned": "Delivery under way with <name></name>",
         "receive": "Received at the depot",
         "retry": "New attempt",
         "return": "Return to sender",
@@ -6838,10 +6849,10 @@
       "week": "Week",
       "chooseWeek": "Choose a week",
       "options": {
-        "plain": "{from} to {to}",
-        "running": "{from} to {to} (running)",
-        "toCheck": "{from} to {to} (to check)",
-        "checked": "{from} to {to} (checked)"
+        "plain": "{week}",
+        "running": "{week} (running)",
+        "toCheck": "{week} (to check)",
+        "checked": "{week} (checked)"
       },
       "errors": {
         "invalid": "Choose a week from the list.",
@@ -7254,9 +7265,9 @@
         "created": "Round created.",
         "saved": "Round saved.",
         "removed": "Round deleted.",
-        "given": "Round given to {name}.",
-        "givenStillWaiting": "Round given to {name}. {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again.",
-        "givenUnread": "Round given to {name}. Its stops could not be read again: check that none is still waiting."
+        "given": "Round given to {name}",
+        "givenStillWaiting": "Round given to {name}, but {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again.",
+        "givenUnread": "Round given to {name}, but its stops could not be read again: check that none is still waiting."
       },
       "stopRefusal": "Stop {position}, <code></code>: <reason></reason>",
       "approveAlone": "The logistics manager can approve this order alone in Dispatch.",
