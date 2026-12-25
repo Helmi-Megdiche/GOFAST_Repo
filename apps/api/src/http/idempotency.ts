@@ -25,16 +25,19 @@ export type Begin =
   | { kind: "lost" }; // GH-438: the first call wrote, kept no answer and its lock ended: nothing is run again
 
 /**
- * GH-438 (R202): the operations that keep their scope with what they write, so running them again after a lost answer finds
- * the first result instead of writing twice. An operation joins this list only once it does that.
+ * GH-438 (R202): the operations that may run again after a lost answer, because it does no harm. Most keep their scope with what
+ * they write and find the first result. An operation joins this list only once a second run is proved harmless.
  */
-export const FINDS_ITS_FIRST_RESULT: ReadonlySet<string> = new Set([
+export const SAFE_TO_RUN_AGAIN: ReadonlySet<string> = new Set([
   "createOrder", // core.orders.idempotency_scope: `madeBefore` and `guestMadeBefore` (orders.service.ts)
   "createPartnerOrder", // the same for a live key; `core.partner_test_orders.scope` for a test key
   "createOrderImport", // the report and the orders of the lines have ids made from the scope (imports.service.ts)
   "createPayment", // gestion.entry_keys (0098)
   "createRefund", // gestion.entry_keys (0098)
   "proposeCreditNote", // gestion.entry_keys (0100)
+  // The driver app keeps these two in its offline queue and sends them again: `answerLost` would block the queue behind them.
+  "enterMissionCash", // the mission's entry exists: 409 `alreadyEntered`, nothing written, and the queue moves on
+  "createMissionPhoto", // a second copy of the photo, which no proof names; the queue uses the one it is given
 ]);
 
 /**
@@ -47,7 +50,7 @@ export const FINDS_ITS_FIRST_RESULT: ReadonlySet<string> = new Set([
  * delete the answer of the call that took over. The lock time must exceed the longest handler.
  *
  * GH-438: a durable store is also told by each transaction of the call that it wrote (`applied`, db.ts). Such an abandoned
- * row is handed on only when `rerunnable` (FINDS_ITS_FIRST_RESULT); otherwise `begin` answers `lost`.
+ * row is handed on only when `rerunnable` (SAFE_TO_RUN_AGAIN); otherwise `begin` answers `lost`.
  */
 export abstract class IdempotencyStore {
   /** Its keys live in the database, so the handler's transactions mark them. The memory store's do not. */
@@ -265,7 +268,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
       const giveUpAt = Date.now() + MAX_WAIT_MS;
       let wait = POLL_MS;
       for (;;) {
-        const found = await this.store.begin(scope, fp, FINDS_ITS_FIRST_RESULT.has(op.operationId));
+        const found = await this.store.begin(scope, fp, SAFE_TO_RUN_AGAIN.has(op.operationId));
         if (found.kind === "lost") throw new ApiError("STATE_CONFLICT", ANSWER_LOST_FIELDS);
         if (found.kind === "conflict") throw new ApiError("KEY_REUSED");
         if (found.kind === "replay") {

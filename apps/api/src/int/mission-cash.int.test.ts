@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
+import { loseAnswer } from "./flaky-store.ts";
 
 // LIV-08 R703 R701 (T27, T45, 0054, GH-51): POST /v1/missions/{id}/cash, the driver's entry of the cash received (AL12), through the real
 // routes: the finish records the lines as collected as expected (0052), the entry confirms or changes them. Fake names, fake phones.
@@ -9,7 +10,7 @@ import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 const GOOD = "4821";
 let env: Env;
 beforeAll(async () => {
-  env = await startDelivery();
+  env = await startDelivery({ sharedIdempotency: true });
 }, 240_000);
 afterAll(async () => {
   await env?.stop();
@@ -66,6 +67,21 @@ const session = async (d: D) => {
 };
 
 describe("T27 LIV-08 R703: POST /v1/missions/{id}/cash", () => {
+  it("R202 GH-438: an amount whose answer was lost is refused as already entered, which the phone's queue knows as done", async () => {
+    const { d, mission } = await finished(12000);
+    const key = randomUUID();
+    const body = { collected_millimes: 5000, reason: "paidLess" };
+    expect((await enter(d, mission, body, key)).statusCode).toBe(200);
+    const recorded = await lines(mission);
+    await loseAnswer(env.testDb.superClient, key);
+    const again = await enter(d, mission, body, key);
+    expect([again.statusCode, again.json().error?.fields?.[0]?.reason]).toEqual([
+      409,
+      "alreadyEntered",
+    ]);
+    expect(await lines(mission)).toEqual(recorded);
+  });
+
   it("T27 null means received as expected: nothing changes, the answer says what was recorded, and no alert is raised", async () => {
     const { d, mission } = await finished(12000, [30000, 20000], true);
     const before = await lines(mission);

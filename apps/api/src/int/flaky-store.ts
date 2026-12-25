@@ -1,3 +1,4 @@
+import type pg from "pg";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import type { Answer } from "../http/idempotency.ts";
 
@@ -17,3 +18,14 @@ export class FlakyStore extends DbIdempotencyStore {
     return super.abort(scope, token);
   }
 }
+
+/** What a process that died after its write leaves behind: the key is marked, holds no answer, and its lock has ended. */
+export const loseAnswer = async (client: pg.Client, key: string) => {
+  const r = await client.query(
+    `update core.idempotency_keys set status = 'running', response_status = null, body = null, locked_until = 'epoch'
+      where scope like '%|' || $1 and applied`,
+    [key],
+  );
+  if (r.rowCount !== 1)
+    throw new Error("no marked key: the call wrote nothing, or the store is not the database's");
+};
