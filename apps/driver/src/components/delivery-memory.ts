@@ -42,6 +42,8 @@ export type DeliveryMemory = {
   /** Waits again for an item that was kept. */
   wait(id: string, options?: SubmitOptions): Promise<Outcome>;
   pendingFor(missionId: string): PendingProof[];
+  /** By mission, how far the server's answers took it (`lib/mission-view.ts`). */
+  moved: Record<string, "arrived" | "ended">;
   /** The parcels of the mission whose failed delivery waits to be sent. */
   pendingFailureCount(missionId: string): number;
   /** Everything that waits to be sent, oldest first (AL15). */
@@ -132,6 +134,7 @@ export function useDeliveryMemory(deps: SenderDeps & { driverId: string }): Deli
       isLocked: (missionId, parcelId) => state.locked[tryKey(missionId, parcelId)] === true,
       submit: (action, options) => sender.submit(action, options),
       wait: (id, options) => sender.wait(id, options),
+      moved: state.moved,
       pendingFor: (missionId) =>
         items.filter((i): i is QueuedProof => i.kind === "proof" && i.missionId === missionId),
       pendingFailureCount: (missionId) =>
@@ -149,7 +152,7 @@ export function useDeliveryMemory(deps: SenderDeps & { driverId: string }): Deli
       problem: (missionId, parcelId) =>
         state.problems[tryKey(missionId, parcelId)]?.problem ?? null,
       problemAction: (missionId, parcelId) =>
-        state.problems[tryKey(missionId, parcelId)]?.action ?? "proof",
+        state.problems[tryKey(missionId, parcelId)]?.action === "failure" ? "failure" : "proof",
       problemProof: (missionId, parcelId) => state.problems[tryKey(missionId, parcelId)]?.proof,
       problems: Object.values(state.problems),
       clearProblem: (missionId, parcelId) => sender.clearProblem(missionId, parcelId),

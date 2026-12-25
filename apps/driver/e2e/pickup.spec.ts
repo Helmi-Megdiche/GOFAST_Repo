@@ -8,7 +8,10 @@ import {
   goOnDuty,
   missionRows,
   noChat,
+  photoCount,
   putMissions,
+  queued,
+  setOffline,
   sendOffer,
   signIn,
   text,
@@ -228,6 +231,66 @@ for (const locale of LOCALES) {
       await expect(back).toBeVisible();
       await back.click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+    });
+
+    test("T21 LIV-10 a whole pickup without network: arrived, scanned, picked up, cash; sent with no tap once it is back", async ({
+      page,
+    }) => {
+      await open(page, locale, pickup("accepted"));
+      await noChat(page);
+      await page.goto(`/${locale.code}/missions/p1`);
+      await setOffline(page, true);
+      await page.getByRole("button", { name: t.pickup.arrive }).click();
+      await expect(page.getByText(t.offline.arrivalKept)).toBeVisible();
+      await checkScreen(page, locale, "al06-arrival-kept");
+      await page.getByRole("link", { name: t.pickup.scan }).click();
+      for (const code of ["FG-TEST-0001-1", "FG-TEST-0001-2"]) {
+        await page.getByLabel(t.scan.manualLabel).fill(code);
+        await page.getByRole("button", { name: t.scan.add }).click();
+      }
+      await page.getByRole("button", { name: t.scan.confirm }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/p1/especes$`));
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.pickup.keptNotice)).toBeVisible();
+      // The mission is over for the driver: it left the list, the server does not know yet.
+      await expect(page.locator('a[href$="/missions/p1"]')).toHaveCount(0);
+      expect((await queued(page)).items).toEqual(["arrival", "pickup", "cash"]);
+      expect((await rowStatus(page, "p1"))?.status).toBe("accepted");
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect.poll(() => queued(page)).toEqual({ items: [], refused: [], problems: [] });
+      expect((await rowStatus(page, "p1"))?.status).toBe("finished");
+    });
+
+    test("R502 LIV-10 a failed pickup with its photo without network: kept over a reload, then sent", async ({
+      page,
+    }) => {
+      await open(page, locale, pickup("arrived"));
+      await noChat(page);
+      await page.goto(`/${locale.code}/missions/p1/collecte-impossible`);
+      await setOffline(page, true);
+      await page.getByRole("radio", { name: t.pickupFail.reason.recipientAbsent }).check();
+      await page.locator("#pickup-photo").setInputFiles(PHOTO);
+      await expect(page.getByAltText(t.pickupFail.photoPreview)).toBeVisible();
+      await page.getByRole("button", { name: t.pickupFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.pickup.failedKeptNotice)).toBeVisible();
+      expect(await photoCount(page)).toBe(1);
+      await page.reload();
+      await page.goto(`/${locale.code}/missions/p1`);
+      await expect(page.getByText(t.offline.pickupFailureKept)).toBeVisible();
+      await expect(page.getByRole("link", { name: t.pickup.scan })).toHaveCount(0);
+      await checkScreen(page, locale, "al06-failure-kept");
+      await page.goto(`/${locale.code}/en-attente`);
+      await expect(page.getByRole("listitem")).toHaveCount(1);
+      await checkScreen(page, locale, "al15-pickup-failure");
+      expect((await rowStatus(page, "p1"))?.status).toBe("arrived");
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(page.getByText(t.offline.empty)).toBeVisible();
+      expect((await rowStatus(page, "p1"))?.status).toBe("finished");
+      expect(await photoCount(page)).toBe(0);
     });
 
     for (const [name, status, suffix] of [

@@ -167,6 +167,17 @@ afterEach(() => {
   host.remove();
 });
 
+/** Two change events handled by the same render, as when both arrive before the screen draws again. */
+async function chooseTwiceInOneRender(file: HTMLInputElement) {
+  const key = Object.keys(file).find((k) => k.startsWith("__reactProps$"))!;
+  const { onChange } = (file as unknown as Record<string, { onChange(e: unknown): void }>)[key]!;
+  const event = { target: { files: [new File(["x"], "p.jpg")], value: "" } };
+  await act(async () => {
+    onChange(event);
+    onChange(event);
+  });
+}
+
 const refused = (reason: string) => ({ ok: false, reason, serverNow: NOW });
 
 describe("delivery photo screen (R401, R403, T15)", () => {
@@ -223,6 +234,19 @@ describe("delivery photo screen (R401, R403, T15)", () => {
       expect(preparePhoto).toHaveBeenCalledTimes(1);
       await act(async () => ready(new Blob(["x"])));
       expect(host.textContent).not.toContain(t.pickup.photoPreparing);
+    }
+  });
+
+  it("R502 #324 two changes before the screen renders again prepare one photo, on each photo screen", async () => {
+    for (const node of [
+      <PhotoStep key="p" mission={mission()} parcelId={PARCEL} />,
+      <FailStep key="f" mission={mission()} />,
+    ]) {
+      preparePhoto.mockClear();
+      preparePhoto.mockReturnValue(new Promise<Blob>(() => {}));
+      await render(node);
+      await chooseTwiceInOneRender(host.querySelector<HTMLInputElement>('input[type="file"]')!);
+      expect(preparePhoto).toHaveBeenCalledTimes(1);
     }
   });
 

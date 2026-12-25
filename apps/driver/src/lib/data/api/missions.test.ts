@@ -389,6 +389,7 @@ describe("LIV-06 POST /v1/missions/{id}/events (arrived)", () => {
     [
       "400 on another field",
       400,
+      // LIV-10: kept, not final: a refusal would take the proofs behind it.
       errorBody("VALIDATION_FAILED", [{ name: "type", reason: "x" }]),
       "unavailable",
     ],
@@ -401,9 +402,9 @@ describe("LIV-06 POST /v1/missions/{id}/events (arrived)", () => {
     expect(await port.arrived(MISSION, event)).toEqual({ ok: false, reason, serverNow: NOW });
   });
 
-  it("LIV-06 a lost answer is unavailable: the same event id is sent again, the server replays by event", async () => {
+  it("LIV-06 LIV-10 a lost answer is offline: the same event id is sent again, the server replays by event", async () => {
     const { port } = setup(async () => Promise.reject(new TypeError("cut")));
-    expect(await port.arrived(MISSION, event)).toMatchObject({ ok: false, reason: "unavailable" });
+    expect(await port.arrived(MISSION, event)).toMatchObject({ ok: false, reason: "offline" });
   });
 });
 
@@ -537,12 +538,15 @@ describe("LIV-05 R502 T21 POST /v1/missions/{id}/events (pickedUp, pickupFailed)
     ).toEqual(expected);
   });
 
-  it("LIV-05 a lost answer is unavailable (the same event id is sent again)", async () => {
+  it("LIV-05 LIV-10 a lost answer is offline (the same event id is sent again)", async () => {
     const { port } = setup(async () => Promise.reject(new TypeError("cut")));
     expect(await port.pickedUp(MISSION, { ...event, barcodes: ["a"] })).toMatchObject({
       ok: false,
-      reason: "unavailable",
+      reason: "offline",
     });
+    expect(
+      await port.pickupFailed(MISSION, { ...event, reasonCode: "recipientAbsent", photoId: PHOTO }),
+    ).toMatchObject({ ok: false, reason: "offline" });
   });
 });
 
@@ -643,7 +647,7 @@ describe("LIV-05 R502 T21 an unmapped 400 is final (invalidRequest)", () => {
   const PHOTO = "88888888-8888-4888-8888-888888888888";
   const invalid = errorBody("VALIDATION_FAILED", [{ name: "reason_note", reason: "tooLong" }]);
 
-  it("R502 pickupFailed: a 400 on another field is invalidRequest, a 500 and a lost answer stay unavailable", async () => {
+  it("R502 LIV-10 pickupFailed: a 400 on another field is invalidRequest, a 500 stays unavailable, a lost answer is offline", async () => {
     const call = (port: ReturnType<typeof setup>["port"]) =>
       port.pickupFailed(MISSION, {
         ...event,
@@ -659,7 +663,7 @@ describe("LIV-05 R502 T21 an unmapped 400 is final (invalidRequest)", () => {
       await call(setup(async () => json(500, errorBody("INTERNAL_ERROR"))).port),
     ).toMatchObject({ reason: "unavailable" });
     expect(await call(setup(async () => Promise.reject(new TypeError("cut"))).port)).toMatchObject({
-      reason: "unavailable",
+      reason: "offline",
     });
   });
 

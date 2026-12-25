@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
@@ -6,12 +6,18 @@ import { useChats } from "@/components/chat-provider";
 import { Money, Time } from "@/components/format";
 import { Directions, PointDirections } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
-import { BackLink, RefusalAlert, StepHeading, useBase } from "@/components/pickup-parts";
+import {
+  BackLink,
+  MissionWaiting,
+  MoveProblems,
+  RefusalAlert,
+  StepHeading,
+  useArrive,
+  useBase,
+} from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
-import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
+import type { Mission } from "@/lib/data";
 import { parcelStateOf } from "@/lib/parcel-state";
-
-type Pending = { eventId: string; occurredAt: string };
 
 /** AL09 (LIV-06, LIV-07): where to hand over, the cash to collect (read only), "Je suis arrivé", then each parcel: hand over, or the delivery is not possible. */
 export function DeliveryDetail({ mission }: { mission: Mission }) {
@@ -20,12 +26,11 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const locale = useLocale();
   const base = useBase();
   const navigate = useNavigate();
-  const { refresh, noteServerTime, delivery } = useMissions();
-  const [busy, setBusy] = useState(false);
+  const to = useTranslations("driverApp.offline");
+  const { delivery } = useMissions();
+  const { busy, refusal, kept: arrivalKept, arrive } = useArrive(mission);
   const tc = useTranslations("driverApp.chat");
   const chat = useChats().view(mission.id).chat;
-  const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
-  const pending = useRef<Pending | null>(null);
   const stop = mission.delivery;
   const shared = stop.recipientPosition;
   const arrived = mission.status === "arrived";
@@ -43,27 +48,6 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
         { replace: true },
       );
   }, [finished, navigate, locale, mission.id]);
-
-  async function arrive() {
-    pending.current ??= { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
-    setBusy(true);
-    setRefusal(null);
-    try {
-      const result = await missionPort().arrived(mission.id, pending.current);
-      noteServerTime(result.serverNow);
-      if (result.ok) {
-        pending.current = null;
-        await refresh();
-      } else {
-        if (result.reason !== "unavailable") pending.current = null;
-        setRefusal(result.reason);
-      }
-    } catch {
-      setRefusal("unavailable");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const label: Record<string, string> = {
     inTransit: t("inTransit"),
@@ -148,28 +132,26 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
       )}
 
       {refusal === null ? null : <RefusalAlert reason={refusal} />}
+      <MoveProblems missionId={mission.id} />
 
-      {waiting.length === 0 && failures === 0 ? null : (
-        <Alert tone="warning" className="text-start">
-          <p className="font-semibold">
-            {waiting.length === 0 ? t("pendingFailureTitle") : t("pendingTitle")}
-          </p>
+      {waiting.length === 0 && failures === 0 && !arrivalKept ? null : (
+        <MissionWaiting
+          title={
+            waiting.length > 0
+              ? t("pendingTitle")
+              : failures > 0
+                ? t("pendingFailureTitle")
+                : undefined
+          }
+        >
+          {arrivalKept ? <p>{to("arrivalKept")}</p> : null}
           {waiting.length === 0 ? null : (
             <p>{t.rich("pendingBody", { count: waiting.length, ltr: (c) => <Ltr>{c}</Ltr> })}</p>
           )}
           {failures === 0 ? null : (
             <p>{t.rich("pendingFailureBody", { count: failures, ltr: (c) => <Ltr>{c}</Ltr> })}</p>
           )}
-          <Button
-            size="md"
-            variant="secondary"
-            className="mt-2"
-            disabled={delivery.sending}
-            onClick={() => void delivery.retry()}
-          >
-            {delivery.sending ? t("pendingSending") : t("pendingRetry")}
-          </Button>
-        </Alert>
+        </MissionWaiting>
       )}
 
       {arrived ? (
@@ -246,7 +228,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
           )}
         </>
       ) : (
-        <Button size="lg" fullWidth disabled={busy} onClick={() => void arrive()}>
+        <Button size="lg" fullWidth disabled={busy} onClick={arrive}>
           {tp("arrive")}
         </Button>
       )}

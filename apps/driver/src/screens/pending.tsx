@@ -6,9 +6,15 @@ import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { CashDueBanner } from "@/components/cash-due-banner";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
-import { StepHeading } from "@/components/pickup-parts";
+import { MoveProblem, StepHeading } from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
-import { itemId, type QueueItem, type QueuedPhoto, type StoredProblem } from "@/lib/offline-queue";
+import {
+  itemId,
+  photosOf,
+  type QueueItem,
+  type QueuedPhoto,
+  type StoredProblem,
+} from "@/lib/offline-queue";
 import { phonePlatform } from "@/lib/platform";
 
 /** Whether the phone says it is online (the `online` and `offline` events). */
@@ -28,8 +34,8 @@ function useOnline(): boolean {
 }
 
 /**
- * AL15 (LIV-10): what waits to be sent, oldest first: a delivery proof or failed delivery (tracking number, time in Africa/Tunis, the
- * size of its photos), a cash entry (amount, time). "Réessayer maintenant" sends the queue again. What the server refused is listed above
+ * AL15 (LIV-10): what waits to be sent, oldest first: an arrival, a pickup or failed pickup, a delivery proof or failed delivery
+ * (tracking number, time in Africa/Tunis, the size of its photos), a cash entry (amount, time). "Réessayer maintenant" sends the queue again. What the server refused is listed above
  * until the driver has read it. On an iPhone, sending happens only while the app is open (R407, mockup IP06).
  */
 export function PendingScreen() {
@@ -39,10 +45,14 @@ export function PendingScreen() {
   const { delivery } = useMissions();
   const items = delivery.items;
   const refused = delivery.refusedCash;
-  const td = useTranslations("driverApp.delivery");
   // One line per refused action: the two parcels of one failed delivery read as one.
   const actions = new Map<string, StoredProblem[]>();
+  const notices: StoredProblem[] = [];
   for (const entry of delivery.problems) {
+    if (entry.problem.kind === "notice") {
+      notices.push(entry);
+      continue;
+    }
     const key = `${entry.missionId}|${entry.action}|${entry.problem.kind}|${entry.problem.reason}|${entry.proof}`;
     actions.set(key, [...(actions.get(key) ?? []), entry]);
   }
@@ -58,6 +68,29 @@ export function PendingScreen() {
       )}
       <CashDueBanner />
       <div className="flex flex-col gap-4 px-4 py-4">
+        {notices.length === 0 ? null : (
+          <section aria-labelledby="notices-heading" className="flex flex-col gap-2">
+            <h2 id="notices-heading" className="font-semibold">
+              {t("noticeHeading")}
+            </h2>
+            {notices.map((entry) => (
+              <Alert key={entry.missionId} tone="warning" className="text-start">
+                <p className="font-semibold">
+                  <RefusedTitle entry={entry} />
+                </p>
+                <MoveProblem entry={entry} />
+                <Button
+                  size="md"
+                  variant="secondary"
+                  className="mt-2"
+                  onClick={() => delivery.clearProblem(entry.missionId, entry.parcelId)}
+                >
+                  {t("refusedDismiss")}
+                </Button>
+              </Alert>
+            ))}
+          </section>
+        )}
         {actions.size === 0 ? null : (
           <section aria-labelledby="refused-actions" className="flex flex-col gap-2">
             <h2 id="refused-actions" className="font-semibold">
@@ -68,12 +101,9 @@ export function PendingScreen() {
               return (
                 <Alert key={key} tone="error" className="text-start">
                   <p className="font-semibold">
-                    {t.rich(first.action === "proof" ? "proofTitle" : "failureTitle", {
-                      code: first.trackingCode,
-                      ltr: (c) => <Ltr>{c}</Ltr>,
-                    })}
+                    <RefusedTitle entry={first} />
                   </p>
-                  <p>{td(`problem.${problemKey(first.problem, first.action, first.proof)}`)}</p>
+                  <RefusedWhy entry={first} />
                   <Button
                     size="md"
                     variant="secondary"
@@ -160,6 +190,26 @@ export function PendingScreen() {
   );
 }
 
+/** What an action is called, in a line of the list and above its refusal. */
+const TITLES = {
+  proof: "proofTitle",
+  failure: "failureTitle",
+  arrival: "arrivalTitle",
+  pickup: "pickupTitle",
+  pickupFailure: "pickupFailureTitle",
+} as const;
+
+function RefusedTitle({ entry }: { entry: StoredProblem }) {
+  const t = useTranslations("driverApp.offline");
+  return t.rich(TITLES[entry.action], { code: entry.trackingCode, ltr: (c) => <Ltr>{c}</Ltr> });
+}
+
+function RefusedWhy({ entry }: { entry: StoredProblem }) {
+  const t = useTranslations("driverApp.delivery");
+  if (entry.action !== "proof" && entry.action !== "failure") return <MoveProblem entry={entry} />;
+  return <p>{t(`problem.${problemKey(entry.problem, entry.action, entry.proof)}`)}</p>;
+}
+
 /** The weight of an item's photos in kilobytes, each file once (the two parcels of a failed delivery share one). */
 function photoSize(photos: QueuedPhoto[], locale: string): string {
   const files = new Map(photos.map((p) => [p.file, p.bytes]));
@@ -173,7 +223,7 @@ function Row({ item, stuck }: { item: QueueItem; stuck: boolean }) {
   const t = useTranslations("driverApp.offline");
   const locale = useLocale();
   const time = formatDate(item.queuedAt, locale, "time");
-  const photos = item.kind === "cash" ? [] : (item.photos ?? []);
+  const photos = photosOf(item);
   const sizeValues = {
     time,
     size: photoSize(photos, locale),
@@ -188,7 +238,7 @@ function Row({ item, stuck }: { item: QueueItem; stuck: boolean }) {
             ? t.rich("cashTitle", {
                 amount: () => <Money millimes={item.collectedMillimes ?? item.expectedMillimes} />,
               })
-            : t.rich(item.kind === "proof" ? "proofTitle" : "failureTitle", {
+            : t.rich(TITLES[item.kind], {
                 code: item.trackingCode,
                 ltr: (c) => (
                   <span className="whitespace-nowrap">
@@ -200,16 +250,18 @@ function Row({ item, stuck }: { item: QueueItem; stuck: boolean }) {
         <span className="text-xs text-muted">
           {item.kind === "cash"
             ? t.rich("cashSub", { code: item.trackingCode, time, ltr: (c) => <Ltr>{c}</Ltr> })
-            : item.kind === "proof" && item.request.proof.kind === "code"
-              ? item.request.proof.checkedOffline
-                ? t("proofCodeChecked", { time })
-                : t("proofTime", { time })
-              : t.rich(
-                  item.kind === "proof" && item.request.proof.kind === "signatureAndPhoto"
-                    ? "proofSignatureSub"
-                    : "photoSub",
-                  sizeValues,
-                )}
+            : item.kind === "arrival" || item.kind === "pickup"
+              ? t("proofTime", { time })
+              : item.kind === "proof" && item.request.proof.kind === "code"
+                ? item.request.proof.checkedOffline
+                  ? t("proofCodeChecked", { time })
+                  : t("proofTime", { time })
+                : t.rich(
+                    item.kind === "proof" && item.request.proof.kind === "signatureAndPhoto"
+                      ? "proofSignatureSub"
+                      : "photoSub",
+                    sizeValues,
+                  )}
         </span>
         {stuck ? <span className="text-xs text-warning">{t("stuck")}</span> : null}
       </span>

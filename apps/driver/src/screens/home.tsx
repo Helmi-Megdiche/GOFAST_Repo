@@ -49,9 +49,15 @@ export function HomeScreen() {
           <>
             <CashDueBanner />
             <PendingBanner />
-            {notice === "deliveryFailedKept" ? (
+            {notice === "deliveryFailedKept" ||
+            notice === "pickedUpKept" ||
+            notice === "pickupFailedKept" ? (
               <Alert tone="warning" className="mx-4 mt-4 text-start">
-                {t("deliveryFail.keptNotice")}
+                {notice === "pickedUpKept"
+                  ? t("pickup.keptNotice")
+                  : notice === "pickupFailedKept"
+                    ? t("pickup.failedKeptNotice")
+                    : t("deliveryFail.keptNotice")}
               </Alert>
             ) : null}
             {notice === "pickedUp" || notice === "pickupFailed" || notice === "deliveryFailed" ? (

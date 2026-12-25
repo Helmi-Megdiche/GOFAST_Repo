@@ -203,6 +203,43 @@ type StoredMission = {
   refusalReason?: string;
   expiresAt: string | null;
 };
+/** Dev switch of the mock: `"1"` and the server cannot be reached for what the phone's queue sends (LIV-10). */
+export const setOffline = (page: Page, on: boolean) =>
+  page.evaluate((value) => {
+    if (value) localStorage.setItem("fg.driver.mock.offline", "1");
+    else localStorage.removeItem("fg.driver.mock.offline");
+  }, on);
+
+/** LIV-10: what Sami's offline queue holds: the kinds that wait, and what was refused. */
+export const queued = (page: Page) =>
+  page.evaluate((key) => {
+    const row = JSON.parse(localStorage.getItem(key) ?? "{}");
+    return {
+      items: ((row.items ?? []) as { kind: string }[]).map((i) => i.kind),
+      refused: Object.keys(row.refused ?? {}),
+      problems: Object.keys(row.problems ?? {}),
+    };
+  }, `fg.driver.queue.${SAMI.id}`);
+
+/** LIV-10: the files of the photo store. The database is only opened once the app made it (opening it first would leave it without a table). */
+export const photoCount = (page: Page) =>
+  page.evaluate(async () => {
+    const made = (await indexedDB.databases()).some((d) => d.name === "fg.driver.photos");
+    if (!made) return 0;
+    return new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open("fg.driver.photos");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const count = db.transaction("photos").objectStore("photos").count();
+        count.onsuccess = () => {
+          db.close();
+          resolve(count.result);
+        };
+      };
+    });
+  });
+
 export const missionRows = (page: Page) =>
   page.evaluate(() =>
     Object.values(

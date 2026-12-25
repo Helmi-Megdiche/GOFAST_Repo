@@ -12,8 +12,17 @@ import {
   type PendingAction,
   type SubmitOptions,
 } from "./delivery-sender";
+import { missionView } from "./mission-view";
+import type { Mission } from "@/lib/data";
 
-const port = { submitProof: vi.fn(), uploadPhoto: vi.fn(), deliveryFailed: vi.fn() };
+const port = {
+  submitProof: vi.fn(),
+  uploadPhoto: vi.fn(),
+  deliveryFailed: vi.fn(),
+  arrived: vi.fn(),
+  pickedUp: vi.fn(),
+  pickupFailed: vi.fn(),
+};
 const cash = { enterMissionCash: vi.fn() };
 vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => cash }));
 const broken = vi.hoisted(() => ({ put: false, hang: false, row: false }));
@@ -43,7 +52,9 @@ const at = (seconds: number) => new Date(Date.parse(NOW) + seconds * 1000).toISO
 
 /**
  * The server facts, per mission: a proof dated before an earlier-recorded proof or failed delivery of the same mission is refused
- * for good, the cash of a mission that is not finished is refused, and an event id or key sent again changes nothing.
+ * for good, the cash of a mission that is not finished is refused, and an event id or key sent again changes nothing (also once the
+ * mission is finished). A mission is `accepted`, `arrived` (the default here) or finished: proofs, failed deliveries, `pickedUp` and
+ * `pickupFailed` need `arrived`, else `illegalMove`.
  */
 function fakeServer() {
   const latest = new Map<string, number>();
@@ -67,6 +78,19 @@ function fakeServer() {
     },
     finishedAfter: new Map<string, number>(),
     handled: new Map<string, number>(),
+    /** `accepted` until its arrival, or `finished` after a pickup event. Absent: `arrived`. */
+    state: new Map<string, "accepted" | "arrived" | "finished">(),
+    /** What was asked of a mission that had not arrived yet. */
+    early: [] as string[],
+    /** The effect happens and the answer is lost, once per mission. */
+    lost: new Set<string>(),
+    /** When a mission was accepted, in seconds: an event dated before it is refused with 400. Absent: long ago. */
+    acceptedAt: new Map<string, number>(),
+    /** The server's time, in seconds: an event dated more than 5 minutes after it is refused with 400. */
+    now: 0,
+    /** What the phone takes for the server's time, while it could not read it. */
+    readNow: null as number | null,
+    notOffered: new Set<string>(),
   };
   const gate = async (mission: string, what: string) => {
     server.requests.push(`${mission} ${what}`);
@@ -76,10 +100,57 @@ function fakeServer() {
     if (server.down.has(mission)) return "unavailable" as const;
     return null;
   };
+  const serverNow = () => at(server.readNow ?? server.now);
+  const beforeAcceptance = (mission: string, occurredAt: string) =>
+    server.acceptedAt.has(mission) &&
+    Date.parse(occurredAt) < Date.parse(at(server.acceptedAt.get(mission)!));
+  const ahead = (occurredAt: string) =>
+    Date.parse(occurredAt) > Date.parse(at(server.now)) + 5 * 60_000;
   const status = (mission: string) =>
     (server.handled.get(mission) ?? 0) >= (server.finishedAfter.get(mission) ?? 99)
       ? "finished"
-      : "arrived";
+      : (server.state.get(mission) ?? "arrived");
+  const notArrived = (mission: string, what: string) => {
+    if (status(mission) !== "accepted") return false;
+    server.early.push(`${mission} ${what}`);
+    return true;
+  };
+  /** The mission events: replayed by id, type and time, else they need the step before. */
+  const move = async (
+    mission: string,
+    type: "arrived" | "pickedUp" | "pickupFailed",
+    event: { eventId: string; occurredAt: string },
+  ) => {
+    const no = await gate(mission, type);
+    if (no !== null) return { ok: false, reason: no, serverNow: NOW };
+    const extra =
+      type === "pickedUp" && server.notOffered.has(mission) ? { deliveryOffered: false } : {};
+    const seen = events.get(event.eventId) as string | undefined;
+    const stamp = `${type} ${event.occurredAt}`;
+    if (seen !== undefined && seen !== stamp)
+      return { ok: false, reason: "eventReused", serverNow: NOW };
+    if (seen === undefined) {
+      // 400 `occurred_at`: nothing is written, the event id stays free.
+      if (beforeAcceptance(mission, event.occurredAt) || ahead(event.occurredAt))
+        return { ok: false, reason: "invalidTime", serverNow: serverNow() };
+      if (type !== "arrived" && notArrived(mission, type))
+        return { ok: false, reason: "illegalMove", serverNow: NOW };
+      if (status(mission) !== (type === "arrived" ? "accepted" : "arrived"))
+        return { ok: false, reason: "illegalMove", serverNow: NOW };
+      events.set(event.eventId, stamp);
+      server.state.set(mission, type === "arrived" ? "arrived" : "finished");
+      // A proof dated before the arrival is refused, as one dated before an earlier proof.
+      if (type === "arrived") latest.set(mission, Date.parse(event.occurredAt));
+      server.effects.push(`${mission} ${type}`);
+    }
+    if (server.lost.delete(mission)) return { ok: false, reason: "offline", serverNow: NOW };
+    return { ok: true, mission: { status: status(mission) }, serverNow: NOW, ...extra };
+  };
+  port.arrived.mockImplementation((mission: string, event) => move(mission, "arrived", event));
+  port.pickedUp.mockImplementation((mission: string, event) => move(mission, "pickedUp", event));
+  port.pickupFailed.mockImplementation((mission: string, event) =>
+    move(mission, "pickupFailed", event),
+  );
   port.uploadPhoto.mockImplementation(async (mission: string, _b: Blob, key: string) => {
     const no = await gate(mission, `upload ${key}`);
     if (server.slow.has(mission)) return { ok: false, reason: "unavailable", offline: true };
@@ -96,12 +167,14 @@ function fakeServer() {
       const no = await gate(mission, `${request.proof.kind} ${parcel}`);
       if (no !== null) return { ok: false, reason: no, serverNow: NOW };
       if (events.has(request.eventId)) return events.get(request.eventId);
+      if (notArrived(mission, "proof")) return { ok: false, reason: "illegalMove", serverNow: NOW };
       let answer: unknown;
       if (request.proof.kind === "code" && server.codes.wrong)
         answer = { ok: false, reason: "codeInvalid", attemptsLeft: 4, serverNow: NOW };
       else {
         const time = Date.parse(request.occurredAt);
-        const late = time < (latest.get(mission) ?? 0);
+        const late =
+          time < (latest.get(mission) ?? 0) || beforeAcceptance(mission, request.occurredAt);
         latest.set(mission, Math.max(time, latest.get(mission) ?? 0));
         if (!late) {
           server.effects.push(`${mission} ${request.proof.kind} ${parcel}`);
@@ -127,6 +200,8 @@ function fakeServer() {
       const no = await gate(mission, "failure");
       if (no !== null) return { ok: false, reason: no, serverNow: NOW };
       if (events.has(failure.eventId)) return events.get(failure.eventId);
+      if (notArrived(mission, "failure"))
+        return { ok: false, reason: "illegalMove", serverNow: NOW };
       latest.set(mission, Math.max(Date.parse(failure.occurredAt), latest.get(mission) ?? 0));
       server.effects.push(`${mission} failure ${failure.parcels.map((p) => p.parcelId).join("+")}`);
       server.handled.set(mission, (server.handled.get(mission) ?? 0) + failure.parcels.length);
@@ -139,6 +214,7 @@ function fakeServer() {
     const no = await gate(mission, "cash");
     if (no !== null) return { ok: false, reason: no };
     if (events.has(key)) return events.get(key);
+    notArrived(mission, "cash");
     if (status(mission) !== "finished") return { ok: false, reason: "notFinished" };
     // The driver may type it in both tabs: the server keeps the first.
     if (server.effects.includes(`${mission} cash`)) return { ok: false, reason: "alreadyEntered" };
@@ -228,6 +304,47 @@ function failure(missionId: string, parcelIds: string[], seconds: number): Made 
     options: { files: [{ id: `f-${id}`, blob: new Blob(["x"]) }] },
   };
 }
+function arrival(missionId: string, seconds: number): Made {
+  return {
+    action: {
+      kind: "arrival",
+      missionId,
+      trackingCode: "FG-X",
+      event: { eventId: `a-${(n += 1)}`, occurredAt: at(seconds) },
+    },
+    options: {},
+  };
+}
+function pickup(missionId: string, seconds: number, cashMillimes: number | null = null): Made {
+  return {
+    action: {
+      kind: "pickup",
+      missionId,
+      trackingCode: "FG-X",
+      event: { eventId: `k-${(n += 1)}`, occurredAt: at(seconds), barcodes: ["FG-X-1"] },
+      cashMillimes,
+    },
+    options: {},
+  };
+}
+function pickupFail(missionId: string, seconds: number): Made {
+  const id = `${missionId}-${(n += 1)}`;
+  return {
+    action: {
+      kind: "pickupFailure",
+      missionId,
+      trackingCode: "FG-X",
+      failure: {
+        eventId: `z-${id}`,
+        occurredAt: at(seconds),
+        reasonCode: "recipientAbsent",
+        photoId: `k-${id}`,
+      },
+      photos: [{ key: `k-${id}`, file: `f-${id}`, bytes: 1, photoId: null }],
+    },
+    options: { files: [{ id: `f-${id}`, blob: new Blob(["x"]) }] },
+  };
+}
 /** Submits, and records the outcome when it comes. */
 function send(sender: DeliverySender, made: Made, extra: SubmitOptions = {}) {
   const got: { out: Outcome | null } = { out: null };
@@ -263,6 +380,649 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("LIV-10 arrival, pickup and failed pickup wait in the queue too", () => {
+  const accepted = (...missions: string[]) => {
+    for (const m of missions) server.state.set(m, "accepted");
+  };
+  const problems = () => loadQueue("d1").problems;
+  /** A whole pickup without network: arrive, collect with cash, enter the cash. */
+  async function offlinePickup(mission = "m1") {
+    accepted(mission);
+    server.offline = true;
+    const sender = app();
+    const got = [send(sender, arrival(mission, 1))];
+    await vi.waitFor(() => expect(got[0]!.out).toMatchObject({ kind: "kept" }));
+    got.push(send(sender, pickup(mission, 2, 48_500)));
+    await vi.waitFor(() => expect(got[1]!.out).toMatchObject({ kind: "kept" }));
+    sender.queueCash(money(mission));
+    await flush();
+    return { sender, got };
+  }
+
+  it("T16 LIV-10 R402 the arrival goes first, then the proofs by press, the cash last", async () => {
+    accepted("m1");
+    server.finishedAfter.set("m1", 2);
+    server.offline = true;
+    const sender = app();
+    send(sender, arrival("m1", 1));
+    send(sender, photo("m1", "p1", 2));
+    send(sender, photo("m1", "p2", 3));
+    sender.queueCash(money("m1"));
+    await flush();
+    server.offline = false;
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 photo p2", "m1 cash"]);
+    expect(server.early).toEqual([]);
+    expect(items()).toEqual([]);
+  });
+
+  it("R402 LIV-10 a clock set back before the proof: the arrival still goes first, the server refuses the proof as it does online, and the driver is told", async () => {
+    accepted("m1");
+    server.offline = true;
+    const sender = app();
+    send(sender, arrival("m1", 100));
+    send(sender, photo("m1", "p1", 5));
+    await flush();
+    server.offline = false;
+    await sender.retry();
+    expect(server.requests.filter((r) => r === "m1 arrived" || r === "m1 photo p1").at(-1)).toBe(
+      "m1 photo p1",
+    );
+    expect(server.effects).toEqual(["m1 arrived"]);
+    expect(server.early).toEqual([]);
+    expect(problems()["m1:p1"]).toMatchObject({
+      problem: { kind: "rejected", reason: "timeOutOfWindow" },
+    });
+  });
+
+  describe("the phone's clock is wrong: an event refused for its time only is dated again", () => {
+    const sentAt = (call: { mock: { calls: unknown[][] } }) =>
+      call.mock.calls.map((c) => (c[1] as { occurredAt: string }).occurredAt);
+    const sentIds = (call: { mock: { calls: unknown[][] } }) =>
+      new Set(call.mock.calls.map((c) => (c[1] as { eventId: string }).eventId));
+
+    it("R402 LIV-10 slow clock: the arrival takes the time of the proof behind it, and no proof is lost", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.finishedAfter.set("m1", 2);
+      server.now = 200;
+      server.offline = true;
+      const sender = app();
+      send(sender, arrival("m1", 5));
+      send(sender, photo("m1", "p1", 20));
+      send(sender, photo("m1", "p2", 30));
+      sender.queueCash(money("m1"));
+      await flush();
+      port.arrived.mockClear();
+      server.offline = false;
+      await sender.retry();
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 photo p2", "m1 cash"]);
+      expect(sentAt(port.arrived)).toEqual([at(5), at(20)]);
+      expect(sentIds(port.arrived).size).toBe(1);
+      expect(problems()).toEqual({});
+      expect(items()).toEqual([]);
+    });
+
+    it.each([
+      ["slow", 5, 200],
+      ["fast", 700, 60],
+    ])(
+      "T27 LIV-10 %s clock: a whole pickup and its cash pass, dated by the server's time",
+      async (_name, pressed, now) => {
+        accepted("m1");
+        server.acceptedAt.set("m1", 10);
+        server.now = now;
+        server.offline = true;
+        const sender = app();
+        send(sender, arrival("m1", pressed));
+        send(sender, pickup("m1", pressed + 2, 48_500));
+        await flush();
+        sender.queueCash(money("m1"));
+        await flush();
+        port.arrived.mockClear();
+        server.offline = false;
+        await sender.retry();
+        expect(server.effects).toEqual(["m1 arrived", "m1 pickedUp", "m1 cash"]);
+        // A pickup dated ahead of the server too is no time to take.
+        expect(sentAt(port.arrived)).toEqual(
+          pressed > now ? [at(700), at(60)] : [at(5), at(7), at(200)],
+        );
+        expect(sentAt(port.pickedUp).at(-1)).toBe(at(now));
+        expect(problems()).toEqual({});
+        expect(items()).toEqual([]);
+      },
+    );
+
+    it.each([
+      ["slow", 5, 200],
+      ["fast", 700, 60],
+    ])(
+      "R502 LIV-10 %s clock: a failed pickup and its photo pass, the photo uploaded once",
+      async (_name, pressed, now) => {
+        accepted("m1");
+        server.acceptedAt.set("m1", 10);
+        server.now = now;
+        server.offline = true;
+        const sender = app();
+        send(sender, arrival("m1", pressed));
+        send(sender, pickupFail("m1", pressed + 2));
+        await flush();
+        server.offline = false;
+        port.uploadPhoto.mockClear();
+        await sender.retry();
+        expect(server.effects).toEqual(["m1 arrived", "m1 pickupFailed"]);
+        expect(port.uploadPhoto).toHaveBeenCalledTimes(1);
+        expect(problems()).toEqual({});
+        await flush();
+        expect(files.size).toBe(0);
+      },
+    );
+
+    it("R402 LIV-10 slow clock: a first proof dated before the acceptance does not take the valid one behind it", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.now = 200;
+      server.offline = true;
+      const sender = app();
+      send(sender, arrival("m1", 5));
+      send(sender, photo("m1", "p1", 8));
+      send(sender, photo("m1", "p2", 20));
+      await flush();
+      port.arrived.mockClear();
+      server.offline = false;
+      await sender.retry();
+      expect(sentAt(port.arrived)).toEqual([at(5), at(8), at(20)]);
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p2"]);
+      expect(Object.keys(problems())).toEqual(["m1:p1"]);
+    });
+
+    it("T27 LIV-10 fast clock put right before the proof: the arrival takes the proof's time, the cash passes", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.finishedAfter.set("m1", 1);
+      server.now = 200;
+      server.offline = true;
+      const sender = app();
+      send(sender, arrival("m1", 700));
+      send(sender, photo("m1", "p1", 100));
+      sender.queueCash(money("m1"));
+      await flush();
+      port.arrived.mockClear();
+      server.offline = false;
+      await sender.retry();
+      expect(sentAt(port.arrived)).toEqual([at(700), at(100)]);
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 cash"]);
+      expect(problems()).toEqual({});
+    });
+
+    it("LIV-10 while the server's time is not known, everything waits; nothing is refused, and it passes once it is known", async () => {
+      accepted("m1");
+      server.now = 60;
+      server.readNow = 900;
+      server.offline = true;
+      const sender = app();
+      send(sender, arrival("m1", 700));
+      send(sender, pickup("m1", 702));
+      await flush();
+      server.offline = false;
+      port.arrived.mockClear();
+      await sender.retry();
+      // As pressed, with the time of the pickup, with the time read: then the next try.
+      expect(sentAt(port.arrived)).toEqual([at(700), at(702), at(900)]);
+      expect(server.effects).toEqual([]);
+      expect(items()).toHaveLength(2);
+      expect(problems()).toEqual({});
+      server.readNow = null;
+      await sender.retry();
+      expect(server.effects).toEqual(["m1 arrived", "m1 pickedUp"]);
+      expect(items()).toEqual([]);
+    });
+
+    it("LIV-10 an event the server holds with another time (a tab that could not write dated it again) is done, not refused", async () => {
+      accepted("m1");
+      server.offline = true;
+      const sender = app();
+      const made = arrival("m1", 1);
+      send(sender, made);
+      send(sender, photo("m1", "p1", 9));
+      await flush();
+      server.offline = false;
+      const event = (made.action as { event: { eventId: string } }).event;
+      await port.arrived("m1", { ...event, occurredAt: at(5) });
+      await sender.retry();
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+      expect(problems()).toEqual({});
+      expect(sender.getSnapshot().state.moved.m1).toBe("arrived");
+    });
+
+    it("LIV-10 slow clock: an arrival kept alone is refused and said, not dated later than the next photo of that clock", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.now = 200;
+      server.offline = true;
+      const sender = app();
+      const left = new AbortController();
+      send(sender, arrival("m1", 5), { left: left.signal });
+      left.abort();
+      await flush();
+      server.offline = false;
+      await sender.retry();
+      expect(items()).toEqual([]);
+      expect(problems()["m1:#arrival"]).toMatchObject({ problem: { reason: "invalidTime" } });
+      expect(sender.getSnapshot().state.moved.m1).toBeUndefined();
+      // Pressed again, past the acceptance: the photo behind it passes.
+      send(sender, arrival("m1", 40));
+      send(sender, photo("m1", "p1", 50));
+      await vi.waitFor(() => expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]));
+      expect(problems()).toEqual({});
+    });
+
+    it("LIV-10 two tabs: an arrival whose screen waits is dated again when the other tab's proof is behind it", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.now = 200;
+      server.held.add("m1");
+      const sender = app();
+      const other = new DeliverySender("d1");
+      other.start(deps);
+      const got = send(sender, arrival("m1", 5));
+      await flush();
+      send(other, photo("m1", "p1", 20));
+      await flush();
+      server.release("m1");
+      await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done" }));
+      await other.retry();
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+      expect(problems()).toEqual({});
+    });
+  });
+
+  it("R402 LIV-10 a whole pickup without network is sent in order once it is back", async () => {
+    const { sender, got } = await offlinePickup();
+    expect(got[0]!.out).toMatchObject({ kind: "kept", last: false, due: false });
+    expect(got[1]!.out).toMatchObject({ kind: "kept", last: true, due: true });
+    expect(loadQueue("d1", { keepDone: true }).finished.m1).toMatchObject({
+      kind: "pickup",
+      cashMillimes: 48_500,
+    });
+    server.offline = false;
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 arrived", "m1 pickedUp", "m1 cash"]);
+    expect(items()).toEqual([]);
+    expect(problems()).toEqual({});
+    expect(sender.getSnapshot().state.moved.m1).toBe("ended");
+  });
+
+  it("R502 LIV-10 a failed pickup with its photo waits without network, then goes after the arrival", async () => {
+    accepted("m1");
+    server.offline = true;
+    const sender = app();
+    send(sender, arrival("m1", 1));
+    const got = send(sender, pickupFail("m1", 2));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: true }));
+    expect(files.size).toBe(1);
+    server.offline = false;
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 arrived", "m1 pickupFailed"]);
+    expect(port.pickupFailed.mock.calls.at(-1)![1].photoId).toMatch(/^id-k-/);
+    expect(items()).toEqual([]);
+    await flush();
+    expect(files.size).toBe(0);
+  });
+
+  it.each(["at the press", "after the arrival", "after the pickup", "after the cash"])(
+    "LIV-10 the app killed %s: every action has exactly one effect",
+    async (when) => {
+      const { sender } = await offlinePickup();
+      server.offline = false;
+      if (when !== "at the press") {
+        const step = { "after the arrival": "pickedUp", "after the pickup": "cash" }[when];
+        if (step !== undefined) {
+          // The next request gets no answer before the app dies.
+          const hung = () => new Promise<never>(() => {});
+          if (step === "cash") cash.enterMissionCash.mockImplementationOnce(hung);
+          else port.pickedUp.mockImplementationOnce(hung);
+        }
+        void sender.retry();
+        await flush();
+      }
+      resetSenders();
+      const again = app();
+      await again.retry();
+      await again.retry();
+      expect(server.effects).toEqual(["m1 arrived", "m1 pickedUp", "m1 cash"]);
+      expect(items()).toEqual([]);
+      expect(problems()).toEqual({});
+    },
+  );
+
+  it.each(["arrival", "pickup", "failed pickup"])(
+    "LIV-10 a lost answer to the %s is one effect",
+    async (which) => {
+      if (which === "arrival") accepted("m1");
+      server.lost.add("m1");
+      const sender = app();
+      const made =
+        which === "arrival"
+          ? arrival("m1", 1)
+          : which === "pickup"
+            ? pickup("m1", 1)
+            : pickupFail("m1", 1);
+      const got = send(sender, made);
+      await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept" }));
+      await sender.retry();
+      expect(server.effects).toHaveLength(1);
+      expect(items()).toEqual([]);
+      expect(problems()).toEqual({});
+    },
+  );
+
+  it("LIV-10 an arrival refused for good (the mission had arrived already) leaves alone: the proof behind is sent and the cash is not withdrawn", async () => {
+    server.finishedAfter.set("m1", 1);
+    server.offline = true;
+    const sender = app();
+    const left = new AbortController();
+    send(sender, arrival("m1", 1), { left: left.signal });
+    send(sender, photo("m1", "p1", 2), { left: left.signal });
+    left.abort();
+    sender.finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    sender.queueCash(money("m1"));
+    await flush();
+    server.offline = false;
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 photo p1", "m1 cash"]);
+    expect(loadQueue("d1").refused).toEqual({});
+    expect(Object.values(problems())).toEqual([
+      expect.objectContaining({
+        parcelId: "#arrival",
+        action: "arrival",
+        problem: { kind: "refusal", reason: "illegalMove" },
+      }),
+    ]);
+  });
+
+  it("LIV-10 an arrival refused to its own screen stores nothing", async () => {
+    accepted("m1");
+    server.acceptedAt.set("m1", 10);
+    server.now = 60;
+    const got = send(app(), arrival("m1", 1));
+    await vi.waitFor(() =>
+      expect(got.out).toMatchObject({ kind: "refused", reason: "invalidTime" }),
+    );
+    expect(problems()).toEqual({});
+    expect(items()).toEqual([]);
+  });
+
+  it("T27 LIV-10 a pickup refused for good: the cash behind it is refused and the finished row goes", async () => {
+    const { sender } = await offlinePickup();
+    server.state.set("m1", "finished");
+    port.arrived.mockResolvedValueOnce({ ok: true, mission: {}, serverNow: NOW });
+    server.offline = false;
+    await sender.retry();
+    const row = loadQueue("d1", { keepDone: true });
+    expect(row.items).toEqual([]);
+    expect(row.finished).toEqual({});
+    expect(row.refused.m1).toMatchObject({ reason: "notFinished" });
+    expect(row.problems["m1:#pickup"]).toMatchObject({ action: "pickup" });
+  });
+
+  it("R502 LIV-10 a failed pickup refused for good is said on the mission and its photo removed", async () => {
+    accepted("m1");
+    server.offline = true;
+    const sender = app();
+    const left = new AbortController();
+    send(sender, pickupFail("m1", 1), { left: left.signal });
+    left.abort();
+    await flush();
+    server.offline = false;
+    await sender.retry();
+    await flush();
+    expect(items()).toEqual([]);
+    expect(problems()["m1:#pickup"]).toMatchObject({
+      action: "pickupFailure",
+      problem: { kind: "refusal", reason: "illegalMove" },
+    });
+    expect(files.size).toBe(0);
+  });
+
+  it("LIV-10 a waiting arrival does not block a proof; one pickup or failed pickup at a time, with no slot in the answer", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, arrival("m1", 1));
+    const proof = send(sender, photo("m1", "p1", 2));
+    await vi.waitFor(() => expect(proof.out).toMatchObject({ kind: "kept" }));
+    send(sender, pickup("m2", 3));
+    const second = send(sender, pickupFail("m2", 4));
+    const again = send(sender, arrival("m1", 5));
+    await flush();
+    expect(second.out).toEqual({ kind: "waiting", parcelIds: [] });
+    // Only real parcels are named: the proof of p1 waits.
+    expect(again.out).toEqual({ kind: "waiting", parcelIds: ["p1"] });
+    expect(items()).toHaveLength(3);
+  });
+
+  it("LIV-10 an arrival answered after the pickup of the other tab does not reopen the mission", async () => {
+    accepted("m1");
+    const sender = app();
+    server.offline = true;
+    send(sender, pickup("m1", 2));
+    await flush();
+    server.offline = false;
+    server.state.set("m1", "arrived");
+    await sender.retry();
+    expect(sender.getSnapshot().state.moved.m1).toBe("ended");
+    port.arrived.mockResolvedValueOnce({
+      ok: true,
+      mission: { status: "finished" },
+      serverNow: NOW,
+    });
+    send(sender, arrival("m1", 1));
+    await flush();
+    expect(sender.getSnapshot().state.moved.m1).toBe("ended");
+  });
+
+  it("T27 LIV-10 the cash typed in the other tab before the pickup's answer is not asked again", async () => {
+    const sender = app();
+    server.held.add("m1");
+    const got = send(sender, pickup("m1", 1, 48_500), {
+      mission: { parcelIds: [], cashMillimes: 48_500 },
+    });
+    await flush();
+    const row = loadQueue("d1", { keepDone: true });
+    const typed = { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500, cashEntered: true };
+    localStorage.setItem(
+      queueKey("d1"),
+      JSON.stringify({ ...row, finished: { m1: { ...typed, kind: "pickup" } } }),
+    );
+    server.release("m1");
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done", due: false }));
+    expect(loadQueue("d1", { keepDone: true }).finished.m1).toMatchObject({ cashEntered: true });
+  });
+
+  it("LIV-10 two tabs: the arrival of one and the proof of the other go in order", async () => {
+    accepted("m1");
+    server.offline = true;
+    const sender = app();
+    const other = new DeliverySender("d1");
+    other.start(deps);
+    send(sender, arrival("m1", 1));
+    await flush();
+    send(other, photo("m1", "p1", 2));
+    await flush();
+    server.offline = false;
+    await Promise.all([other.retry(), sender.retry()]);
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(items()).toEqual([]);
+  });
+
+  it("LIV-10 a tab that cannot write sends nothing of a mission ahead of the other tab's arrival", async () => {
+    accepted("m1");
+    server.offline = true;
+    const sender = app();
+    broken.row = true;
+    sender.clearProblem("m9", "p9");
+    send(sender, pickup("m9", 1));
+    await flush();
+    broken.row = false;
+    const other = new DeliverySender("d1");
+    other.start(deps);
+    send(other, arrival("m1", 1));
+    await flush();
+    broken.row = true;
+    server.offline = false;
+    send(sender, photo("m1", "p1", 2));
+    await flush();
+    expect(server.early).toEqual([]);
+  });
+
+  it("LIV-10 signed out in the middle: nothing new leaves, the same driver back sends the rest once", async () => {
+    const { sender } = await offlinePickup();
+    server.offline = false;
+    server.held.add("m1");
+    void sender.retry();
+    await flush();
+    sender.stop();
+    server.release("m1");
+    await flush();
+    expect(server.effects).toEqual(["m1 arrived"]);
+    await app().retry();
+    expect(server.effects).toEqual(["m1 arrived", "m1 pickedUp", "m1 cash"]);
+  });
+
+  it("LIV-10 another driver's row is neither read nor sent", async () => {
+    await offlinePickup();
+    resetSenders();
+    server.offline = false;
+    const before = localStorage.getItem(queueKey("d1"));
+    server.requests.length = 0;
+    const other = app("d2");
+    await other.retry();
+    expect(server.requests).toEqual([]);
+    expect(localStorage.getItem(queueKey("d1"))).toBe(before);
+  });
+
+  it("LIV-10 a session that ended (unavailable) keeps everything", async () => {
+    accepted("m1", "m2");
+    server.down.add("m1");
+    const sender = app();
+    send(sender, arrival("m1", 1));
+    send(sender, pickup("m1", 2, 48_500));
+    sender.queueCash(money("m1"));
+    await flush();
+    await sender.retry();
+    expect(items().map((i) => i.kind)).toEqual(["arrival", "pickup", "cash"]);
+    expect(server.effects).toEqual([]);
+    expect(problems()).toEqual({});
+  });
+
+  it("R304 LIV-10 the delivery not offered reaches the screen that waits", async () => {
+    server.notOffered.add("m1");
+    const sender = app();
+    const got = send(sender, pickup("m1", 1));
+    await vi.waitFor(() =>
+      expect(got.out).toMatchObject({ kind: "done", due: false, deliveryOffered: false }),
+    );
+    expect(problems()).toEqual({});
+  });
+
+  it("R304 LIV-10 with the cash still to enter it is kept on the finished row, and nowhere else", async () => {
+    server.notOffered.add("m1");
+    server.offline = true;
+    const sender = app();
+    const left = new AbortController();
+    send(sender, pickup("m1", 1, 48_500), { left: left.signal });
+    await flush();
+    left.abort();
+    server.offline = false;
+    await sender.retry();
+    expect(loadQueue("d1").finished.m1).toMatchObject({ deliveryOffered: false });
+    expect(problems()).toEqual({});
+  });
+
+  it.each(["no cash", "cash already entered"])(
+    "R304 LIV-10 with %s and no screen it becomes a notice to read",
+    async (which) => {
+      server.notOffered.add("m1");
+      server.offline = true;
+      const sender = app();
+      const left = new AbortController();
+      const cashMillimes = which === "no cash" ? null : 48_500;
+      send(sender, pickup("m1", 1, cashMillimes), { left: left.signal });
+      await flush();
+      left.abort();
+      if (which !== "no cash") sender.queueCash(money("m1"));
+      server.offline = false;
+      await sender.retry();
+      expect(problems()).toEqual({
+        "m1:#pickup": expect.objectContaining({
+          action: "pickup",
+          problem: { kind: "notice", reason: "deliveryNotOffered" },
+        }),
+      });
+    },
+  );
+
+  it("LIV-10 what has no photo never holds its screen when the phone cannot store it", async () => {
+    server.offline = true;
+    broken.row = true;
+    const sender = app();
+    const first = send(sender, arrival("m1", 1));
+    const second = send(sender, pickup("m2", 2));
+    await vi.waitFor(() => expect(first.out).toMatchObject({ kind: "kept", durable: false }));
+    await vi.waitFor(() => expect(second.out).toMatchObject({ kind: "kept", durable: false }));
+    expect(sender.getSnapshot().watched.size).toBe(0);
+  });
+
+  it("R502 LIV-10 a failed pickup whose photo is neither stored nor sent holds its screen", async () => {
+    server.offline = true;
+    broken.put = true;
+    const sender = app();
+    const got = send(sender, pickupFail("m1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
+    const out = got.out as Extract<Outcome, { kind: "kept" }>;
+    server.offline = false;
+    await sender.retry();
+    await expect(out.later).resolves.toMatchObject({ kind: "done" });
+  });
+
+  it("R402 LIV-10 a code behind an arrival that found no network is told so, not that a delivery goes first", async () => {
+    accepted("m1");
+    server.offline = true;
+    const sender = app();
+    const got = send(sender, arrival("m1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept" }));
+    const typed = send(sender, code("m1", "p1", 2, "expired"));
+    await vi.waitFor(() => expect(typed.out).toEqual({ kind: "cannotCheck" }));
+  });
+
+  it("LIV-10 damaged rows of the new kinds read as missing", () => {
+    const base = { missionId: "m1", trackingCode: "FG-X", queuedAt: NOW };
+    const event = { eventId: "e", occurredAt: NOW };
+    const good = [
+      { ...base, kind: "arrival", event },
+      { ...base, kind: "pickup", event: { ...event, barcodes: ["a"] }, cashMillimes: null },
+      {
+        ...base,
+        kind: "pickupFailure",
+        failure: { ...event, reasonCode: "other", reasonNote: "n", photoId: "k" },
+        photos: [],
+      },
+    ];
+    const bad = [
+      { ...base, kind: "arrival", event: { eventId: "e" } },
+      { ...base, kind: "pickup", event, cashMillimes: null },
+      { ...base, kind: "pickup", event: { ...event, barcodes: [1] }, cashMillimes: null },
+      { ...base, kind: "pickup", event: { ...event, barcodes: ["a"] }, cashMillimes: 1.5 },
+      { ...base, kind: "pickup", event: { ...event, barcodes: ["a"] } },
+      { ...base, kind: "pickupFailure", failure: { ...event, reasonCode: "x" }, photos: [] },
+      { ...base, kind: "pickupFailure", failure: { ...event, reasonCode: "x", photoId: "k" } },
+    ];
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [...good, ...bad] }));
+    expect(items()).toEqual(good);
+  });
 });
 
 describe("LIV-10 one sender per driver", () => {
@@ -1444,7 +2204,8 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
       query: async () => ({ held: [...held].map((name) => ({ name })) }),
     };
   }
-  const SEEDS = 5;
+  const SEEDS = Number(process.env.SEEDS ?? 5);
+  const PICKUPS = ["k1", "k2"];
   const MISSIONS = ["m1", "m2", "m3"];
   const PARCELS = MISSIONS.flatMap((m) => ["p1", "p2"].map((p) => [m, p] as const));
   type Inside = {
@@ -1481,22 +2242,65 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
       tab.start(deps);
     }
     for (const m of MISSIONS) server.finishedAfter.set(m, 2);
+    // A slow clock in one run of three: the first presses are dated before the acceptance. Not with a storage that fails too: a proof
+    // that one tab holds in memory only is not seen behind the arrival the other tab sends.
+    const slow = next() < 0.33;
+    for (const m of [...MISSIONS, ...PICKUPS]) {
+      server.state.set(m, "accepted");
+      if (slow) server.acceptedAt.set(m, 8);
+    }
+    server.now = 60;
+    /** What a tab's screens show: the server's state, moved on by the arrival it holds or saw answered (`mission-view.ts`). */
+    const shown = (tab: DeliverySender, m: string) => {
+      const [view] = missionView(
+        [{ id: m, status: server.state.get(m) ?? "arrived" } as Mission],
+        tab.getSnapshot().state.items,
+        tab.getSnapshot().state.moved,
+      );
+      return view!.status;
+    };
+    /** The press of "Je suis arrivé", which every step after it needs. */
+    const arrive = (tab: DeliverySender, m: string, seconds: number) => {
+      const left = new AbortController();
+      if (next() < 0.6) setTimeout(() => left.abort(), 0);
+      const made = arrival(m, seconds);
+      void tab.submit(made.action, { left: left.signal }).then(note(`${m} arrival`));
+    };
+    const collected = new Set<string>();
     const pressed = new Set<string>();
     const typed = new Set<string>();
     const refused: string[] = [];
     const note = (key: string) => (out: Outcome) => {
-      if (out.kind === "refused") refused.push(`${key} ${out.reason}`);
+      if (out.kind === "refused") {
+        refused.push(`${key} ${out.reason}`);
+      }
       if (out.kind === "kept") void out.later?.then(note(key));
     };
     for (let step = 0; step < 25; step += 1) {
       const tab = tabs[next() < 0.5 ? 0 : 1]!;
       const what = next();
       if (what < 0.15) {
-        if (!failing.delete(tab)) failing.add(tab);
+        if (!failing.delete(tab) && !slow) failing.add(tab);
       } else if (what < 0.3) server.offline = !server.offline;
       else if (what < 0.4) void tab.retry();
-      else if (what < 0.75) {
+      else if (what < 0.5) {
+        const m = PICKUPS[Math.floor(next() * PICKUPS.length)]!;
+        // A clock set back now and then: the arrival still goes first.
+        const seconds = next() < 0.2 ? 1 : step + 1;
+        if (shown(tab, m) === "accepted") arrive(tab, m, step + 1);
+        else if (shown(tab, m) === "arrived" && !collected.has(m)) {
+          collected.add(m);
+          const made = next() < 0.3 ? pickupFail(m, seconds) : pickup(m, seconds, 48_500);
+          const left = new AbortController();
+          if (next() < 0.6) setTimeout(() => left.abort(), 0);
+          void tab.submit(made.action, { ...made.options, left: left.signal }).then(note(m));
+        }
+      } else if (what < 0.8) {
         const [m, p] = PARCELS[Math.floor(next() * PARCELS.length)]!;
+        if (shown(tab, m) === "accepted") {
+          arrive(tab, m, step + 1);
+          continue;
+        }
         if (pressed.has(`${m} ${p}`)) continue;
         pressed.add(`${m} ${p}`);
         const made = next() < 0.2 ? failure(m, [p], step + 1) : photo(m, p, step + 1);
@@ -1532,17 +2336,36 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
 
     const row = loadQueue("d1", { keepDone: true });
     const wrong: string[] = row.items.map((i) => `left ${itemId(i)}`);
+    wrong.push(...server.early.map((e) => `before the arrival: ${e}`));
     // Two tabs may press in one order and send in the other: the server's own refusal of a late proof is no fault of the row.
     const problems = [
       ...Object.values(row.problems).map((p) => `${p.missionId} ${p.parcelId} ${p.problem.reason}`),
       ...refused,
     ];
+    // Two tabs, one unable to write, may both press "Je suis arrivé": the second is refused and takes nothing with it.
+    // Dated before the acceptance with nothing behind it, an arrival is refused too: the driver presses again.
+    const twice = (p: string) => /arrival (illegalMove|invalidTime)$/.test(p);
     wrong.push(
-      ...problems.filter((p) => !p.endsWith("timeOutOfWindow")).map((p) => `problem ${p}`),
+      ...problems
+        .filter((p) => !p.endsWith("timeOutOfWindow") && !twice(p))
+        .map((p) => `problem ${p}`),
     );
+    for (const m of PICKUPS) {
+      const ended = server.effects.filter(
+        (e) => e === `${m} pickedUp` || e === `${m} pickupFailed`,
+      );
+      if (ended.length !== (collected.has(m) ? 1 : 0)) wrong.push(`${m}: ${ended.length} ends`);
+      const sent = server.effects.filter((e) => e === `${m} cash`).length;
+      if (sent > 1) wrong.push(`${m} cash sent twice`);
+      if (typed.has(m) && sent === 0) wrong.push(`${m} cash typed, never entered`);
+      const asked = row.finished[m]?.cashEntered === false;
+      if (ended[0] === `${m} pickedUp` && sent === 0 && !asked) wrong.push(`${m} cash never asked`);
+    }
     const late = (key: string) => problems.some((p) => p.startsWith(key));
     const settled = (m: string) =>
-      server.effects.filter((e) => e.startsWith(`${m} `) && !e.endsWith("cash"));
+      server.effects.filter(
+        (e) => e.startsWith(`${m} `) && !e.endsWith("cash") && !e.endsWith("arrived"),
+      );
     for (const key of pressed) {
       const [m, p] = key.split(" ") as [string, string];
       const effects = settled(m).filter((e) => e.endsWith(p)).length;
@@ -1562,7 +2385,8 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
     return wrong;
   }
 
-  it.each([1, 11, 21, 31, 41, 51, 61, 71])(
+  // With SEEDS set, the groups do not overlap.
+  it.each([0, 1, 2, 3, 4, 5, 6, 7].map((k) => 1 + k * Math.max(10, SEEDS)))(
     "seeds from %i: nothing lost, repeated or falsely called lost",
     async (from) => {
       const faults: Record<number, string[]> = {};
@@ -1572,6 +2396,6 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
       }
       expect(faults).toEqual({});
     },
-    60_000,
+    Math.max(60_000, SEEDS * 2_000),
   );
 });

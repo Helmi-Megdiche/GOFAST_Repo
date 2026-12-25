@@ -19,14 +19,19 @@ import {
   EMPTY_STORED,
   itemId,
   loadQueue,
+  photosOf,
   queueKey,
   saveQueue,
   tryKey,
   type ParcelProblem,
   type QueueItem,
+  type QueuedAction,
+  type QueuedArrival,
   type QueuedCash,
   type QueuedFailure,
   type QueuedPhoto,
+  type QueuedPickup,
+  type QueuedPickupFailure,
   type QueuedProof,
   type StoredRefusedCash,
   type StoredState,
@@ -35,11 +40,12 @@ import { photoStore } from "./photo-store";
 import { readItem } from "./storage";
 
 /**
- * LIV-10, R402: the only code that sends proofs, failed deliveries and mission cash, one sender per driver, outside the screens (it
+ * LIV-10, R402: the only code that sends arrivals, pickups, failed pickups, proofs, failed deliveries and mission cash, one sender per driver, outside the screens (it
  * lives through them and through a sign-out of the same driver).
  *
  * The server refuses a proof dated before an earlier-recorded proof, failed delivery, arrival or acceptance of the SAME mission, and a
- * cash entry before the mission is finished. So each mission is a chain (proofs and failures by time of press, its cash last), sent one
+ * cash entry before the mission is finished; it needs the mission `arrived` for everything else. So each mission is a chain (its arrival
+ * first, then proofs, failures and pickups by time of press, its cash last), sent one
  * item at a time and stopped at the first item without an answer; missions never wait for each other, and no other action of the
  * driver waits for any of this. Event ids and Idempotency-Keys make a second send harmless.
  *
@@ -58,9 +64,8 @@ export const SAVING_MS = 60_000;
 export type ParcelState = "inTransit" | "handedOver" | "pendingCheck" | "pendingFailure" | "failed";
 
 export type PendingProof = Omit<QueuedProof, "kind" | "queuedAt" | "saving">;
-export type PendingAction =
-  | ({ kind: "proof" } & PendingProof)
-  | ({ kind: "failure" } & Omit<QueuedFailure, "kind" | "queuedAt" | "saving">);
+type Pressed<T> = T extends unknown ? Omit<T, "queuedAt" | "saving"> : never;
+export type PendingAction = Pressed<QueuedAction>;
 /** A file of a queued action, by the file id of its `photos` entries. */
 export type PhotoFile = { id: string; blob: Blob };
 
@@ -104,11 +109,12 @@ export type SubmitOptions = {
 
 export type Outcome =
   /**
-   * A proof or failed delivery of one of these parcels already waits: nothing was added. `parcelIds`: the parcels of the mission that
-   * wait.
+   * Such an action (the arrival, the pickup or its failure, one of these parcels) already waits: nothing was added. `parcelIds`: the
+   * parcels of the mission that wait.
    */
   | { kind: "waiting"; parcelIds: string[] }
-  | { kind: "done"; missionStatus: string; due: boolean }
+  /** `deliveryOffered`: see `StoredFinished.deliveryOffered`. */
+  | { kind: "done"; missionStatus: string; due: boolean; deliveryOffered?: false }
   /** No answer yet, the sending goes on behind. `due`: the last parcel of a mission with cash, AL12 is to be entered now. */
   | {
       kind: "kept";
@@ -138,6 +144,8 @@ export type SenderSnapshot = {
   state: StoredState & {
     /** By `tryKey`, memory only: the server's `illegalMove` answers after a reload. */
     settled: Record<string, "handedOver" | "failed">;
+    /** By mission, memory only: how far the server's answers took it, for a list read before them (`lib/mission-view.ts`). */
+    moved: Record<string, "arrived" | "ended">;
   };
   /** The items a screen waits for: they do not show as waiting yet. */
   watched: ReadonlySet<string>;
@@ -196,31 +204,59 @@ const withFailurePhotoIds = (failure: DeliveryFailure, photos: QueuedPhoto[]): D
   parcels: failure.parcels.map((p) => ({ ...p, photoId: serverId(photos, p.photoId) })),
 });
 
-type Action = QueuedProof | QueuedFailure;
+type Action = QueuedAction;
 
-const parcelsOf = (item: PendingAction | Action): string[] =>
-  item.kind === "proof" ? [item.parcelId] : item.failure.parcels.map((p) => p.parcelId);
-const pressedAt = (i: PendingAction | Action): string =>
-  i.kind === "proof" ? i.request.occurredAt : i.failure.occurredAt;
+/** What an action takes up: its parcels, or a slot of its mission (`#`, never a parcel id). One waiting action per slot. */
+const parcelsOf = (item: PendingAction | Action): string[] => {
+  switch (item.kind) {
+    case "proof":
+      return [item.parcelId];
+    case "failure":
+      return item.failure.parcels.map((p) => p.parcelId);
+    case "arrival":
+      return ["#arrival"];
+    default:
+      // A pickup and a failed pickup exclude each other.
+      return ["#pickup"];
+  }
+};
+const pressedAt = (i: PendingAction | Action): string => {
+  switch (i.kind) {
+    case "proof":
+      return i.request.occurredAt;
+    case "failure":
+    case "pickupFailure":
+      return i.failure.occurredAt;
+    default:
+      return i.event.occurredAt;
+  }
+};
 const isCode = (item: QueueItem): boolean =>
   item.kind === "proof" && item.request.proof.kind === "code";
 
 const filesOf = (items: QueueItem[]): Set<string> =>
   new Set(
     items.flatMap((i) =>
-      i.kind === "cash"
-        ? []
-        : (i.photos ?? []).filter((p) => p.photoId === null).map((p) => p.file),
+      photosOf(i)
+        .filter((p) => p.photoId === null)
+        .map((p) => p.file),
     ),
   );
 
-/** One mission's items in the order they are sent: by time of press, its cash always last (even when queued earlier). */
+/**
+ * One mission's items in the order they are sent: its arrival first whatever the clock says (a phone clock set back must not send a
+ * proof ahead of it), then by time of press, its cash always last (even when queued earlier).
+ */
 function chainOf(items: QueueItem[], missionId: string): QueueItem[] {
   const mine = items.filter((i) => i.missionId === missionId);
   return [
     ...mine
       .filter((i): i is Action => i.kind !== "cash")
-      .sort((a, b) => Date.parse(pressedAt(a)) - Date.parse(pressedAt(b))),
+      .sort(
+        (a, b) =>
+          Number(b.kind === "arrival") - Number(a.kind === "arrival") ||
+          Date.parse(pressedAt(a)) - Date.parse(pressedAt(b)),
+      ),
     ...mine.filter((i) => i.kind === "cash"),
   ];
 }
@@ -277,6 +313,8 @@ export class DeliverySender {
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
   private tries = new Map<string, number>();
+  /** The events dated again with the server's time, until their next answer (`dateAgain`). */
+  private redated = new Set<string>();
   /** By mission, when it was last tried (a counter: two tries can share a millisecond). */
   private lastTried = new Map<string, number>();
   private turn = 0;
@@ -289,7 +327,7 @@ export class DeliverySender {
     // Written back: what a load forgets (a finished delivery whose cash is sent) must not come back with the next read.
     if (readItem(queueKey(driverId)) !== null) saveQueue(driverId, loaded);
     this.base = loaded;
-    this.state = { ...loaded, settled: {} };
+    this.state = { ...loaded, settled: {}, moved: {} };
     this.snapshot = this.shot();
   }
 
@@ -336,15 +374,20 @@ export class DeliverySender {
     if (waiting.some((id) => parcelIds.includes(id))) {
       // Another tab may have added them since the last look: the screen reads them from here.
       this.publish();
-      return Promise.resolve({ kind: "waiting", parcelIds: waiting });
+      return Promise.resolve({
+        kind: "waiting",
+        parcelIds: waiting.filter((id) => !id.startsWith("#")),
+      });
     }
     const at = pressedAt(action);
     const cash = options.mission?.cashMillimes;
+    // Only what has images or a position to wait for is `saving`.
+    const slow = action.kind !== "arrival" && action.kind !== "pickup";
     const item: Action = {
       ...action,
       ...(action.kind === "proof" && cash !== undefined ? { cashMillimes: cash } : {}),
       queuedAt: at,
-      saving: true,
+      ...(slow ? { saving: true } : {}),
     };
     const id = itemId(item);
     const files = options.files ?? [];
@@ -365,7 +408,7 @@ export class DeliverySender {
         items: [...s.items.slice(0, place), item, ...s.items.slice(place)],
       };
     });
-    this.prepare(id, this.save(id, files, options.position));
+    if (slow) this.prepare(id, this.save(id, files, options.position));
     if (this.alive) void this.runChain(action.missionId);
     return outcome;
   }
@@ -537,10 +580,13 @@ export class DeliverySender {
       this.sync();
       const item = chainOf(this.state.items, missionId)[0];
       if (item === undefined) return "empty";
-      // The other tab holds an earlier proof of this mission, and sends it: the cash waits behind it.
+      // The other tab holds an earlier action of this mission, and sends it: the cash waits behind it, and everything behind an arrival.
       if (
-        item.kind === "cash" &&
-        this.foreign.some((i) => i.kind !== "cash" && i.missionId === missionId)
+        this.foreign.some(
+          (i) =>
+            i.missionId === missionId &&
+            (item.kind === "cash" ? i.kind !== "cash" : i.kind === "arrival"),
+        )
       )
         return "stop";
       const id = itemId(item);
@@ -580,7 +626,14 @@ export class DeliverySender {
     const item = this.find(id);
     if (item === undefined || item.kind === "cash") return "next";
     if (!this.alive) return "stop";
-    return item.kind === "proof" ? this.sendProof(item) : this.sendFailure(item);
+    switch (item.kind) {
+      case "proof":
+        return this.sendProof(item);
+      case "failure":
+        return this.sendFailure(item);
+      default:
+        return this.sendMove(item);
+    }
   }
 
   /** Uploads what is not uploaded yet. Null: the item holds every photo id. */
@@ -588,7 +641,7 @@ export class DeliverySender {
     for (;;) {
       const item = this.find(id);
       if (item === undefined || item.kind === "cash") return "next";
-      const entry = item.photos?.find((p) => p.photoId === null);
+      const entry = photosOf(item).find((p) => p.photoId === null);
       if (entry === undefined) return null;
       const blob = this.blobs.get(entry.file) ?? (await photoStore.get(entry.file));
       if (!this.alive) return "stop";
@@ -619,7 +672,7 @@ export class DeliverySender {
       const stored = this.update((s) => ({
         ...s,
         items: s.items.map((i) =>
-          itemId(i) === id && i.kind !== "cash" && i.photos !== undefined
+          itemId(i) === id && "photos" in i && i.photos !== undefined
             ? { ...i, photos: i.photos.map((p) => (p.key === entry.key ? { ...p, photoId } : p)) }
             : i,
         ),
@@ -703,29 +756,172 @@ export class DeliverySender {
         problems: without(s.problems, key),
         settled: { ...s.settled, [key]: "handedOver" },
       });
-      const known = next.finished[item.missionId];
-      // The driver may have entered the cash behind this proof already (AL12 right after an offline handover): that row stays.
-      if (!done || (waiter === undefined && known !== undefined) || known?.cashEntered) return next;
-      // AL12 asks for the cash when a screen waits, or when the row holds the mission's cash (#490: this may be another tab). With
-      // neither, the server's "collected as expected" (0052) stands.
-      const cashMillimes = waiter?.options.mission?.cashMillimes ?? item.cashMillimes ?? null;
-      due = waiter !== undefined;
-      return {
-        ...next,
-        finished: {
-          ...next.finished,
-          [item.missionId]: {
-            trackingCode: item.trackingCode,
-            at: item.request.occurredAt,
-            cashMillimes,
-            kind: "delivery",
-            cashEntered: waiter === undefined && cashMillimes === null,
-          },
-        },
-      };
+      if (!done) return next;
+      const end = this.ended(next, item, waiter);
+      due = end.due;
+      return end.state;
     });
     this.settle(id, { kind: "done", missionStatus, due });
     this.changed();
+  }
+
+  /**
+   * The end of a mission whose last proof or pickup the server took, in the row: what AL12 and AL13 read. `due`: the screen that waits
+   * goes to AL12.
+   */
+  private ended(
+    state: SenderSnapshot["state"],
+    item: QueuedProof | QueuedPickup,
+    waiter: Waiter | undefined,
+  ): { state: SenderSnapshot["state"]; due: boolean } {
+    const known = state.finished[item.missionId];
+    // The driver may have entered the cash behind this action already (AL12 right after it was kept): that row stays.
+    if ((waiter === undefined && known !== undefined) || known?.cashEntered)
+      return { state, due: false };
+    // AL12 asks for the cash when a screen waits, or when the item holds the mission's cash (#490: this may be another tab). With
+    // neither, the server's "collected as expected" (0052) stands.
+    const cashMillimes = waiter?.options.mission?.cashMillimes ?? item.cashMillimes ?? null;
+    return {
+      due: waiter !== undefined,
+      state: {
+        ...state,
+        finished: {
+          ...state.finished,
+          [item.missionId]: {
+            trackingCode: item.trackingCode,
+            at: pressedAt(item),
+            cashMillimes,
+            kind: item.kind === "pickup" ? "pickup" : "delivery",
+            cashEntered: waiter === undefined && cashMillimes === null,
+          },
+        },
+      },
+    };
+  }
+
+  /** The arrival, the pickup or its failure. */
+  private async sendMove(item: QueuedArrival | QueuedPickup | QueuedPickupFailure): Promise<Sent> {
+    let result: MissionResult;
+    try {
+      const port = missionPort();
+      result = await (item.kind === "arrival"
+        ? port.arrived(item.missionId, item.event)
+        : item.kind === "pickup"
+          ? port.pickedUp(item.missionId, item.event)
+          : port.pickupFailed(item.missionId, {
+              ...item.failure,
+              photoId: serverId(item.photos, item.failure.photoId),
+            }));
+    } catch {
+      return "unavailable";
+    }
+    if (this.alive) this.deps?.noteServerTime(result.serverNow);
+    if (!result.ok && (result.reason === "offline" || result.reason === "unavailable"))
+      return result.reason;
+    const id = itemId(item);
+    const again =
+      !result.ok && result.reason === "invalidTime" ? this.dateAgain(item, result.serverNow) : null;
+    if (again !== null) return again;
+    this.redated.delete(id);
+    this.tries.delete(id);
+    // The id is ours alone: the server took this event with the time another tab gave it (`dateAgain`, a row that could not be written).
+    const taken = !result.ok && result.reason === "eventReused";
+    if (!result.ok && !taken) {
+      this.refused(
+        item,
+        { stage: "refusal", reason: result.reason },
+        { kind: "refusal", reason: result.reason },
+      );
+      return "next";
+    }
+    const waiter = this.waiters.get(id);
+    const attached = this.attached(id);
+    const offered = result.ok ? result.deliveryOffered : undefined;
+    const slot = tryKey(item.missionId, parcelsOf(item)[0] as string);
+    let due = false;
+    this.remove(item, (s) => {
+      // An arrival answered after the end of the mission (another tab) takes nothing back.
+      const step = item.kind === "arrival" ? (s.moved[item.missionId] ?? "arrived") : "ended";
+      let next: SenderSnapshot["state"] = {
+        ...s,
+        problems: without(s.problems, slot),
+        moved: { ...s.moved, [item.missionId]: step },
+      };
+      if (item.kind !== "pickup") return next;
+      if (item.cashMillimes !== null) {
+        const end = this.ended(next, item, waiter);
+        due = end.due;
+        next = end.state;
+      }
+      if (offered !== false) return next;
+      // R304: the driver keeps the parcels. On the row AL12 reads while its cash is still to enter; else the screen says it, and
+      // with no screen it waits on AL15.
+      const row = next.finished[item.missionId];
+      if (row !== undefined && !row.cashEntered && row.cashMillimes !== null)
+        return {
+          ...next,
+          finished: { ...next.finished, [item.missionId]: { ...row, deliveryOffered: false } },
+        };
+      return attached
+        ? next
+        : withProblem(next, item, { kind: "notice", reason: "deliveryNotOffered" });
+    });
+    this.settle(id, {
+      kind: "done",
+      missionStatus: result.ok
+        ? result.mission.status
+        : item.kind === "arrival"
+          ? "arrived"
+          : "finished",
+      due,
+      ...(offered === false ? { deliveryOffered: false as const } : {}),
+    });
+    this.changed();
+    return "next";
+  }
+
+  /**
+   * An event refused only for its time: the phone's clock was wrong at the press (before the acceptance, or over 5 minutes ahead). Final,
+   * it would take the proofs, the photos and the cash behind it. The server wrote nothing, so the same event id leaves again at once with
+   * another time. PROVISIONAL (lead; the cahier is silent): an arrival takes the earliest press behind it that can fit (a proof dated
+   * before its arrival is refused), everything else the server's time. Refused again with the server's time: that time was not
+   * known yet, the event stays for the next try. Null: an arrival dated before the acceptance with nothing behind it is refused and the
+   * driver presses again; dated now, it would have the next proofs of the slow clock refused.
+   */
+  private dateAgain(
+    item: QueuedArrival | QueuedPickup | QueuedPickupFailure,
+    serverNow: string,
+  ): Sent | null {
+    const id = itemId(item);
+    if (this.redated.delete(id)) return "unavailable";
+    // What the other tab added during the request counts too.
+    this.sync();
+    const behind = chainOf([...this.state.items, ...this.foreign], item.missionId).filter(
+      (i): i is Action => i.kind !== "cash" && itemId(i) !== id,
+    );
+    const [pressed, now] = [Date.parse(pressedAt(item)), Date.parse(serverNow)];
+    let occurredAt = serverNow;
+    if (item.kind === "arrival") {
+      if (behind.length === 0 && pressed <= now) return null;
+      // Each refusal moves on to the next press, so that a proof itself dated before the acceptance does not take the others with it.
+      const next = behind.map(pressedAt).find((at) => {
+        const time = Date.parse(at);
+        return time <= now && (time > pressed || pressed > now);
+      });
+      if (next !== undefined) occurredAt = next;
+    }
+    if (occurredAt === serverNow) this.redated.add(id);
+    this.update((s) => ({
+      ...s,
+      items: s.items.map((i) => {
+        if (itemId(i) !== id) return i;
+        if (i.kind === "arrival") return { ...i, event: { ...i.event, occurredAt } };
+        if (i.kind === "pickup") return { ...i, event: { ...i.event, occurredAt } };
+        if (i.kind === "pickupFailure") return { ...i, failure: { ...i.failure, occurredAt } };
+        return i;
+      }),
+    }));
+    return "next";
   }
 
   private async sendFailure(item: QueuedFailure): Promise<Sent> {
@@ -834,6 +1030,8 @@ export class DeliverySender {
     const attached = this.attached(id);
     this.remove(item, (s) => {
       const next = also(attached ? s : withProblem(s, item, problem));
+      // A refused arrival or failed pickup takes nothing with it: the server judges what is behind.
+      if (item.kind === "arrival" || item.kind === "pickupFailure") return next;
       // The mission did not finish: the AL12 row has nothing to enter. A cash entry queued behind this item is withdrawn on
       // purpose, into `refused` (not silently removed): the server would only answer 409 notFinished.
       const behind = next.items.find((i) => i.kind === "cash" && i.missionId === item.missionId);
@@ -858,7 +1056,7 @@ export class DeliverySender {
       };
     });
     this.tries.delete(id);
-    this.settle(id, told ?? ({ kind: "refused", photos: item.photos ?? [], ...why } as Outcome));
+    this.settle(id, told ?? ({ kind: "refused", photos: photosOf(item), ...why } as Outcome));
     this.changed();
   }
 
@@ -870,7 +1068,7 @@ export class DeliverySender {
     const stored = this.update((s) =>
       also({ ...s, items: s.items.filter((i) => itemId(i) !== itemId(item)) }),
     );
-    for (const photo of item.photos ?? []) {
+    for (const photo of photosOf(item)) {
       this.blobs.delete(photo.file);
       this.unstored.delete(photo.file);
       this.release(photo.file);
@@ -939,7 +1137,11 @@ export class DeliverySender {
       // R402: the phone judges a code only for lack of a network or of a request, never for a server that answered badly.
       const answeredBadly = index === 0 && result === "unavailable";
       if (isCode(item) && waiter.options.check !== undefined && !answeredBadly)
-        this.checkCode(id, index === 0 && result === "offline");
+        // An arrival ahead of it found no network: that is the code's case too, it is not a delivery that goes first.
+        this.checkCode(
+          id,
+          result === "offline" && chain.slice(0, index).every((i) => i.kind === "arrival"),
+        );
       else this.keepWhenStored(id);
     }
   }
@@ -1031,27 +1233,37 @@ export class DeliverySender {
     if (waiter === undefined || item === undefined || item.kind === "cash") return;
     const own = parcelsOf(item);
     const { mission } = waiter.options;
-    // As the phone knows it now, not at the press.
+    // A pickup or its failure ends the mission. For a delivery, as the phone knows it now, not at the press.
     const last =
-      mission !== undefined &&
-      mission.parcelIds.every(
-        (p) => own.includes(p) || parcelStateIn(this.state, item.missionId, p) !== "inTransit",
-      );
+      item.kind === "pickup" ||
+      item.kind === "pickupFailure" ||
+      (mission !== undefined &&
+        mission.parcelIds.every(
+          (p) => own.includes(p) || parcelStateIn(this.state, item.missionId, p) !== "inTransit",
+        ));
+    const photos = photosOf(item);
     const durable =
-      !this.dirty &&
-      (item.photos ?? []).every((p) => p.photoId !== null || !this.unstored.has(p.file));
+      !this.dirty && photos.every((p) => p.photoId !== null || !this.unstored.has(p.file));
+    // Without images the screen never stays: the shell warns that nothing is stored (`UnsavedWarning`).
+    const leaves = durable || photos.length === 0;
     let due = false;
-    // LIV-08: the cash of the last parcel is in the driver's hands now; its entry waits behind the proof. A screen whose phone could
-    // not keep its photos stays instead (a code leaves anyway).
-    if (last && item.kind === "proof" && mission.cashMillimes !== null && (durable || isCode(item)))
+    // LIV-08: the cash of the last parcel, or of the pickup, is in the driver's hands now; its entry waits behind the action. A screen
+    // whose phone could not keep its photos stays instead.
+    const cash =
+      item.kind === "pickup"
+        ? item.cashMillimes
+        : item.kind === "proof" && last
+          ? (mission?.cashMillimes ?? null)
+          : null;
+    if (cash !== null && leaves)
       due = this.finish(item.missionId, {
         trackingCode: item.trackingCode,
-        at: item.request.occurredAt,
-        cashMillimes: mission.cashMillimes,
+        at: pressedAt(item),
+        cashMillimes: cash,
+        kind: item.kind === "pickup" ? "pickup" : "delivery",
       });
     const kept = { kind: "kept" as const, id, durable, last, due };
-    // A code's screen leaves either way.
-    if (durable || isCode(item)) return this.settle(id, kept, !durable);
+    if (leaves) return this.settle(id, kept);
     // This screen stays and was told already.
     if (waiter.timer === undefined) return;
     let resolve: Waiter["resolve"] = () => {};
@@ -1131,9 +1343,10 @@ export class DeliverySender {
         const item = { ...i };
         delete item.saving;
         if (here === null) return item;
-        return item.kind === "proof"
-          ? { ...item, request: { ...item.request, position: here } }
-          : { ...item, failure: { ...item.failure, position: here } };
+        if (item.kind === "proof") return { ...item, request: { ...item.request, position: here } };
+        return item.kind === "failure"
+          ? { ...item, failure: { ...item.failure, position: here } }
+          : item;
       }),
     }));
   }
@@ -1155,7 +1368,7 @@ export class DeliverySender {
     this.foreign = [];
     if (!this.dirty) {
       this.base = stored;
-      this.state = { ...stored, settled: this.state.settled };
+      this.state = { ...stored, ...this.memory() };
       return;
     }
     // No row, or a damaged one (`loadQueue` answers this very object): that says nothing about what waits here.
@@ -1165,9 +1378,14 @@ export class DeliverySender {
     }
     const { row, added } = mergeRows(this.base, this.state, stored);
     this.foreign = added;
-    this.state = { ...row, settled: this.state.settled };
+    this.state = { ...row, ...this.memory() };
     // What was taken over is no change of this tab: the next read compares with this one. `added` is not taken over.
     this.base = { ...stored, items: stored.items.filter((i) => !added.includes(i)) };
+  }
+
+  /** What the row does not hold. */
+  private memory(): Pick<SenderSnapshot["state"], "settled" | "moved"> {
+    return { settled: this.state.settled, moved: this.state.moved };
   }
 
   /** Read, change and write in one synchronous step, so that two tabs do not overwrite each other. False: not written. */
@@ -1179,7 +1397,7 @@ export class DeliverySender {
     this.dirty = !saveQueue(this.driverId, next);
     if (!this.dirty) {
       this.base = next;
-      this.state = { ...next, settled: this.state.settled };
+      this.state = { ...next, ...this.memory() };
       this.foreign = [];
     }
     this.publish();
@@ -1244,9 +1462,9 @@ function mergeKeys<T>(
 /** An item both tabs hold: the other tab's when only it changed. Changed on both sides: this one's, with every photo id either has. */
 function mergeItem(before: QueueItem, mine: QueueItem, theirs: QueueItem): QueueItem {
   if (same(mine, before)) return theirs;
-  if (mine.kind === "cash" || theirs.kind === "cash" || mine.photos === undefined) return mine;
+  if (!("photos" in mine) || mine.photos === undefined) return mine;
   const photos = mine.photos.map((p) =>
-    p.photoId === null ? (theirs.photos?.find((x) => x.key === p.key) ?? p) : p,
+    p.photoId === null ? (photosOf(theirs).find((x) => x.key === p.key) ?? p) : p,
   );
   return { ...mine, photos };
 }

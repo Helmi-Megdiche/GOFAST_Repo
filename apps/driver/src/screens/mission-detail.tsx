@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Button, Icon, Ltr } from "@fastgo/ui";
@@ -8,50 +7,36 @@ import { useMissions } from "@/components/missions-provider";
 import {
   BackLink,
   MissionGate,
+  MissionWaiting,
+  MoveProblems,
   RefusalAlert,
   StepHeading,
+  useArrive,
   useBase,
   useRouteMission,
 } from "@/components/pickup-parts";
-import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
+import type { Mission } from "@/lib/data";
 import { DeliveryDetail } from "@/screens/delivery-detail";
 
-type Pending = { eventId: string; occurredAt: string };
-
 /** AL06 (LIV-05, pickup mission): where to go, what to collect, then "Je suis arrivé" and, once arrived, the scan or "Collecte impossible". */
-function PickupDetail({ mission }: { mission: Mission }) {
+export function PickupDetail({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const base = useBase();
-  const { refresh, noteServerTime } = useMissions();
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
-  // The phone makes the event id and the time at the tap and keeps them for a retry: the server replays by event.
-  const pending = useRef<Pending | null>(null);
+  const to = useTranslations("driverApp.offline");
+  const { delivery } = useMissions();
+  const { busy, refusal, kept: arrivalKept, arrive } = useArrive(mission);
   const stop = mission.pickup;
   const arrived = mission.status === "arrived";
-
-  async function arrive() {
-    pending.current ??= { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
-    setBusy(true);
-    setRefusal(null);
-    try {
-      const result = await missionPort().arrived(mission.id, pending.current);
-      noteServerTime(result.serverNow);
-      if (result.ok) {
-        pending.current = null;
-        await refresh();
-      } else {
-        // A lost answer keeps the same event; any other refusal is final for it.
-        if (result.reason !== "unavailable") pending.current = null;
-        setRefusal(result.reason);
-      }
-    } catch {
-      setRefusal("unavailable");
-    } finally {
-      setBusy(false);
-    }
-  }
+  // LIV-10: the pickup or its failure waits to be sent (or was just answered): no step is left to the driver but the cash.
+  const over = mission.status === "finished";
+  const cashDue = delivery.cashDue.some((c) => c.missionId === mission.id);
+  const kept = delivery.items.filter((i) => i.missionId === mission.id);
+  const waiting = [
+    ...(arrivalKept ? [to("arrivalKept")] : []),
+    ...(kept.some((i) => i.kind === "pickup") ? [to("pickupKept")] : []),
+    ...(kept.some((i) => i.kind === "pickupFailure") ? [to("pickupFailureKept")] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-5 px-4 py-4">
@@ -103,9 +88,34 @@ function PickupDetail({ mission }: { mission: Mission }) {
       </dl>
 
       {refusal === null ? null : <RefusalAlert reason={refusal} />}
+      <MoveProblems missionId={mission.id} />
+      {waiting.length === 0 ? null : (
+        <MissionWaiting>
+          {waiting.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </MissionWaiting>
+      )}
 
       <div className="flex flex-col gap-3">
-        {arrived ? (
+        {over ? (
+          <>
+            {cashDue ? (
+              <Button
+                as={Link}
+                to={`/${locale}/missions/${mission.id}/especes`}
+                size="lg"
+                fullWidth
+              >
+                <Icon name="cash" />
+                {to("cashDueOpen")}
+              </Button>
+            ) : null}
+            <Button as={Link} to={base} size="lg" fullWidth variant="secondary">
+              {t("back")}
+            </Button>
+          </>
+        ) : arrived ? (
           <>
             <Button as={Link} to={`/${locale}/missions/${mission.id}/scan`} size="lg" fullWidth>
               <Icon name="scan" />
@@ -122,7 +132,7 @@ function PickupDetail({ mission }: { mission: Mission }) {
             </Button>
           </>
         ) : (
-          <Button size="lg" fullWidth disabled={busy} onClick={() => void arrive()}>
+          <Button size="lg" fullWidth disabled={busy} onClick={arrive}>
             {t("arrive")}
           </Button>
         )}

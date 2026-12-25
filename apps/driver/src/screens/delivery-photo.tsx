@@ -71,6 +71,8 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  // Two changes can arrive before the screen draws again: `preparing` would still read false.
+  const choosing = useRef(false);
   // The phone could not keep the images: the item waits in the queue, and the button waits for it again.
   const [kept, setKept] = useState<string | null>(null);
   const locked = kept !== null;
@@ -118,12 +120,14 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     const file = event.target.files?.[0];
     event.target.value = "";
     // The input stays enabled while a photo is prepared, so focus is not lost; a second choice then is ignored.
-    if (file === undefined || preparing) return;
+    if (file === undefined || choosing.current) return;
+    choosing.current = true;
     setPreparing(true);
     let ready: Blob | null;
     try {
       ready = await preparePhoto(file);
     } finally {
+      choosing.current = false;
       setPreparing(false);
     }
     if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
