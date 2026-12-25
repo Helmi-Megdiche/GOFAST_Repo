@@ -9302,7 +9302,9 @@
       "answerOverdue": "Le délai de réponse est passé (<when></when>). GOFAST peut décider sans vous : répondez maintenant.",
       "settledWithout": "GOFAST a traité cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision.",
       "lateTitle": "Réponse enregistrée",
-      "lateBody": "GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision."
+      "lateBody": "GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision.",
+      "gapAgreedTitle": "Montant confirmé",
+      "gapAgreedBody": "Vous avez confirmé le montant compté. Le comptable va examiner l'écart."
     },
     "position": {
       "iphoneSharing": "Position partagée, application ouverte",

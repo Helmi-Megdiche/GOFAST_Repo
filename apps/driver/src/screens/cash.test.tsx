@@ -476,6 +476,7 @@ describe("T27 R702 AL17 handover", () => {
       ok: true,
       value: session({
         status: "gapPending",
+        driverAgreed: false,
         receipts: [
           { number: "RC-D-1", party: "driver", issuedAt: "2026-12-16T10:00:00.000Z" },
           { number: "RC-C-1", party: "cashier", issuedAt: "2026-12-16T10:00:00.000Z" },
@@ -564,6 +565,29 @@ describe("T27 R702 AL17 handover", () => {
       await click(button(t.handover.agree));
       expect(host.textContent).toContain(t.handover.lateTitle);
       expect(host.textContent).not.toContain(t.handover.settledWithout);
+    },
+  );
+
+  it.each([
+    [true, "agree", "gapAgreedTitle", "gapAgreedBody"],
+    [false, "disagree", "gapPendingTitle", "gapPendingBody"],
+    [null, "agree", "lateTitle", "gapPendingBody"],
+  ] as const)(
+    "R702 #618 T27 a gap left to the accountant after driverAgreed %s names the right side",
+    async (driverAgreed, press, title, body) => {
+      await show(session(counted));
+      cash.confirm.mockResolvedValue({
+        ok: true,
+        value: session({ ...counted, status: "gapPending", driverAgreed }),
+      });
+      if (press === "agree") await click(button(t.handover.agree));
+      else {
+        await click(button(t.handover.disagree));
+        await type(host.querySelector("textarea")!, "J'ai remis 48,500");
+        await click(button(t.handover.disagreeSend));
+      }
+      expect(host.querySelector("h2")?.textContent).toBe(t.handover[title]);
+      expect(host.textContent).toContain(t.handover[body]);
     },
   );
 

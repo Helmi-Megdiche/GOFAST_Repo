@@ -6615,6 +6615,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.expected` | المبلغ المتوقع: <amount></amount> | Montant attendu : <amount></amount> | [ ] |
 | `driverApp.handover.expectedLabel` | المبلغ المتوقع | Montant attendu | [ ] |
 | `driverApp.handover.gap` | الفرق | Écart | [ ] |
+| `driverApp.handover.gapAgreedBody` | لقد أكدت المبلغ المحسوب. سيراجع المحاسب الفرق. | Vous avez confirmé le montant compté. Le comptable va examiner l'écart. | [ ] |
+| `driverApp.handover.gapAgreedTitle` | تم تأكيد المبلغ | Montant confirmé | [ ] |
 | `driverApp.handover.gapNone` | لا فرق | Aucun écart | [ ] |
 | `driverApp.handover.gapOver` | زيادة <amount></amount> | <amount></amount> en trop | [ ] |
 | `driverApp.handover.gapPendingBody` | سيراجع المحاسب الفرق. | Le comptable va examiner l'écart. | [ ] |

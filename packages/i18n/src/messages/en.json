@@ -9302,7 +9302,9 @@
       "answerOverdue": "The time to answer is over (<when></when>). GOFAST may decide without you: answer now.",
       "settledWithout": "GOFAST handled this gap without your answer. You can still answer: your answer is kept with the decision.",
       "lateTitle": "Answer saved",
-      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it."
+      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it.",
+      "gapAgreedTitle": "Amount confirmed",
+      "gapAgreedBody": "You confirmed the counted amount. The accountant will look into the gap."
     },
     "position": {
       "iphoneSharing": "Position shared, app open",
