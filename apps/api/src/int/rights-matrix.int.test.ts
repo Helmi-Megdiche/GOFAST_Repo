@@ -8,6 +8,7 @@ import { Passwords } from "../auth/password.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { campaignsOptions } from "../campaigns/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { dashboardOptions } from "../dashboard/wiring.ts";
@@ -163,6 +164,7 @@ beforeAll(async () => {
       webhookSecretKey: Buffer.alloc(32, 9),
     }),
     customersOptions({ db, redis, authSecret: SECRET }),
+    campaignsOptions({ db, redis, authSecret: SECRET, emailDailyLimit: 300 }),
     auditOptions({ db }),
     alertsOptions({ db }),
     zonesOptions({ db }),

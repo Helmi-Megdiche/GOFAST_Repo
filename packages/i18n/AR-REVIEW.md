@@ -192,6 +192,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.weighed.refusals` | حالات الرفض الممكنة: 422 <code>quoteChanged</code>، تغيّر المجموع، أعد قراءة الطلب؛ 409 <code>notWaiting</code>، لا يوجد سعر ينتظر ردًا (وكذلك مع طلب تجريبي)؛ 409 <code>deliveryRunning</code>، السائق في الطريق بالطلب، اقبل بعد انتهاء هذا التسليم. | Refus possibles : 422 <code>quoteChanged</code>, le total a changé, relisez la commande ; 409 <code>notWaiting</code>, aucun prix n'attend de réponse (aussi avec une commande de test) ; 409 <code>deliveryRunning</code>, un livreur est en route avec la commande, acceptez après son passage. | [ ] |
 | `apiDocs.weighed.text` | إذا كان وزن طرد أكبر من المصرَّح به، فقد تطلب GOFAST سعرًا جديدًا. يعطيه الطلب في <code>weight_price</code>: <code>status</code> (<code>pending</code> أو <code>refused</code> أو <code>accepted</code>) و<code>previous_total_millimes</code> و<code>total_millimes</code>. | Si un colis pèse plus que déclaré, GOFAST peut demander un nouveau prix. La commande le donne dans <code>weight_price</code> : <code>status</code> (<code>pending</code>, <code>refused</code> ou <code>accepted</code>), <code>previous_total_millimes</code> et <code>total_millimes</code>. | [ ] |
 | `apiDocs.weighed.title` | السعر بعد الوزن | Le prix après la pesée | [ ] |
+| `apiEmail.campaignOptOut` | للتوقف عن تلقي عروضنا: {link} | Ne plus recevoir nos offres : {link} | [ ] |
 | `apiEmail.contactReceipt.subject` | GOFAST: تم تسجيل طلبك {reference} | GOFAST : votre demande {reference} est enregistrée | [ ] |
 | `apiEmail.contactReceipt.text` | تم تسجيل طلبك.  المرجع: {reference}  احتفظ بهذا المرجع لأي استفسار عن طلبك.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre demande est enregistrée.  Référence : {reference}  Gardez cette référence pour toute question sur votre demande.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
@@ -404,6 +405,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPush.departure.title` | السائق في الطريق | Le livreur est en route | [ ] |
 | `apiPush.partiallyDelivered.body` | تم تسليم جزء من طلبك {tracking_number}. | Une partie de votre commande {tracking_number} a été livrée. | [ ] |
 | `apiPush.partiallyDelivered.title` | تم تسليم الطلب جزئيًا | Commande livrée en partie | [ ] |
+| `apiSms.campaignOptOut` | للتوقف عن تلقي عروضنا: {link} | Ne plus recevoir nos offres : {link} | [ ] |
 | `apiSms.code` | GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد. | GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne. | [ ] |
 | `apiSms.delivered` | GOFAST: تم تسليم الطرد {tracking_number}. | GOFAST : votre colis {tracking_number} a été livré. | [ ] |
 | `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |

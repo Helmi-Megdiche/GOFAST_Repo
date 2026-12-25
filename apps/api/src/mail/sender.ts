@@ -5,8 +5,8 @@ export type Email = {
   subject: string;
   text: string;
   lang: "fr" | "ar" | "en";
-  /** Which share of the day's limit it may use: a code before an invitation, an invitation before a notice, a receipt last. */
-  kind: "code" | "invitation" | "notice" | "receipt";
+  /** Which share of the day's limit it may use: a code before an invitation, an invitation before a notice, a receipt last; a campaign has its own small share. */
+  kind: "code" | "invitation" | "notice" | "receipt" | "campaign";
   /** The id of the row that asks for it: what says that two sends are the same message. */
   ref: string;
 };

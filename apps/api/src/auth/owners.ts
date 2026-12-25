@@ -333,6 +333,19 @@ const PROMO_CODES = new Set([
 ]);
 
 /**
+ * BO-18 (YB1): the campaigns. Staff only; the check is the RLS of `core.campaigns` (0171) and the definers, which read the stored role.
+ * The way out of a message is public: the token is the proof.
+ */
+const CAMPAIGNS = new Set([
+  "listCampaigns",
+  "createCampaign",
+  "getCampaignReach",
+  "approveCampaign",
+  "stopCampaign",
+  "createOfferOptOut",
+]);
+
+/**
  * ADM3 (DR34, CC3): the ceilings, rates and thresholds. Staff only; the check is the RLS of `gestion.setting_changes` (0086) and, for the two
  * steps, the definers, which read the stored role.
  */
@@ -590,6 +603,7 @@ export class AuthOwners extends OwnerCheck {
       CONTRACTS.has(id) ||
       PRICE_LISTS.has(id) ||
       PROMO_CODES.has(id) ||
+      CAMPAIGNS.has(id) ||
       SETTINGS.has(id) ||
       SURCHARGES.has(id) ||
       IMPORTS.has(id) ||

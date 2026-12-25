@@ -208,7 +208,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 274 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 280 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -220,6 +220,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "addVehicleMileage",
       "answerPartnerWeightPrice",
       "answerWeightPrice",
+      "approveCampaign",
       "approveContract",
       "approveCreditNote",
       "approvePriceList",
@@ -240,6 +241,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createAddress",
       "createAddressSearch",
       "createApiKey",
+      "createCampaign",
       "createCodPayout",
       "createContactRequest",
       "createContract",
@@ -255,6 +257,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createMyEmailCheck",
       "createMyPushDevice",
       "createMyPushSubscription",
+      "createOfferOptOut",
       "createOrder",
       "createOrderImport",
       "createParcelProof",
@@ -307,6 +310,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getAccountingJournal",
       "getAccountingLedger",
       "getAuditIntegrity",
+      "getCampaignReach",
       "getCaptchaChallenge",
       "getCashSession",
       "getCodBalance",
@@ -389,6 +393,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listApiKeys",
       "listAuditEvents",
       "listAuditFilters",
+      "listCampaigns",
       "listCashSessions",
       "listCodPayouts",
       "listCompanies",
@@ -481,6 +486,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "setDriverWeeklyHours",
       "setMyEmail",
       "startDriverApplication",
+      "stopCampaign",
       "stopPromoCode",
       "stopRecurringRound",
       "suspendCustomerRecord",

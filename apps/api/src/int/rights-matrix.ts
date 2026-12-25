@@ -821,6 +821,18 @@ export const NO_ROW: Record<string, string> = {
     "first launch of the driver app, the SMS code is the proof (LIV-01, #189); driver-registration.int.test.ts",
   createPriceSimulation:
     'BO-14 (XB5): management, operations and admin, the roles that prepare or approve a grid (DR15, DR17), a set no cahier row gives; `price-simulation.int.test.ts` "DR02 DR03" calls it as every role',
+  listCampaigns:
+    'BO-18 (YB1): management, operations and admin, a set no cahier row gives; `campaigns.int.test.ts` "other roles are refused"',
+  createCampaign:
+    'BO-18 (YB1): operations and admin prepare a campaign, a set no cahier row gives; `campaigns.int.test.ts` "other roles are refused"',
+  getCampaignReach:
+    'BO-18 (YB1): counts only, management, operations and admin; `campaigns.int.test.ts` "other roles are refused"',
+  approveCampaign:
+    'BO-18 (YB1, CC4): management, never the author, a set no cahier row gives; `campaigns.int.test.ts` "the author cannot approve"',
+  stopCampaign:
+    'BO-18 (YB1): management, operations and admin stop a campaign; `campaigns.int.test.ts` "other roles are refused"',
+  createOfferOptOut:
+    'BO-18 (YB1): public, the token of a message is the proof; `campaigns.int.test.ts` "the way out"',
   stopPromoCode:
     'CMD-10 (XA2): management, operations and admin stop a code, a set no cahier row gives; `promo-codes.int.test.ts` "is stopped for good"',
   getMyBalance:

@@ -43,6 +43,7 @@ import {
   CONFIRMATION_ALERT_EVERY_MS,
   runConfirmationAlerts,
 } from "./orders/confirmation-alerts.ts";
+import { CAMPAIGNS_EVERY_MS, CAMPAIGNS_FIRST_MS, runCampaigns } from "./campaigns/send.ts";
 import { runContactReceipts } from "./contact/receipt-email.ts";
 import { runOrderEmails } from "./orders/order-email.ts";
 import {
@@ -87,6 +88,9 @@ export type WorkerEvery = {
   /** FIN-07: the invoice reminders, and their first pass after a start; the constants when left out. */
   remindersMs?: number;
   remindersFirstMs?: number;
+  /** BO-18: the campaigns, and their first pass after a start; the constants when left out. */
+  campaignsMs?: number;
+  campaignsFirstMs?: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -110,6 +114,8 @@ export const WORKER_EVERY: WorkerEvery = {
   uploadsFirstMs: PUBLIC_UPLOADS_FIRST_MS,
   remindersMs: INVOICE_REMINDERS_EVERY_MS,
   remindersFirstMs: INVOICE_REMINDERS_FIRST_MS,
+  campaignsMs: CAMPAIGNS_EVERY_MS,
+  campaignsFirstMs: CAMPAIGNS_FIRST_MS,
 };
 
 export type WorkerLoops = {
@@ -131,6 +137,8 @@ export type WorkerLoops = {
  * With a file store, the images of the proofs older than 12 months are erased (CLX8, D9) once a day, with a first pass a few minutes
  * after the start: a daily interval alone never fires on a worker restarted by every deploy. A pass stopped by stop() ends after the
  * file in progress.
+ * With the web address, the SMS and e-mail campaigns (BO-18) leave within the Tunis hours of their job, and stop() ends a pass after the
+ * message in progress.
  * With the web address, the reminders of the unpaid invoices (FIN-07) leave by e-mail and SMS, within the Tunis hours of their job; a
  * pass stopped by stop() ends after the message in progress.
  */
@@ -252,6 +260,23 @@ export function startWorkerLoops(
           () => stopping,
         ),
       every.remindersFirstMs ?? INVOICE_REMINDERS_FIRST_MS,
+    );
+  }
+  // BO-18: the campaigns, only with the web address, which the way out of each message needs.
+  if (deps.publicWebUrl) {
+    const webUrl = deps.publicWebUrl;
+    loop(
+      "campaigns",
+      every.campaignsMs ?? CAMPAIGNS_EVERY_MS,
+      () =>
+        runCampaigns(
+          db,
+          { sms: deps.sender, mailer: deps.mailer, webUrl },
+          undefined,
+          undefined,
+          () => stopping,
+        ),
+      every.campaignsFirstMs ?? CAMPAIGNS_FIRST_MS,
     );
   }
   // #213: the codes that prove an e-mail; no link in them, so no web address is needed.

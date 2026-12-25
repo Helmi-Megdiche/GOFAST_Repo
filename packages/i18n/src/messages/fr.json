@@ -2180,6 +2180,7 @@
     "alreadyStopped": "Ce code promo est déjà arrêté."
   },
   "apiSms": {
+    "campaignOptOut": "Ne plus recevoir nos offres : {link}",
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
     "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
     "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}.",
@@ -2193,6 +2194,7 @@
     "invoiceReminderOverdue": "GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}."
   },
   "apiEmail": {
+    "campaignOptOut": "Ne plus recevoir nos offres : {link}",
     "invoiceReminder": {
       "dueToday": {
         "subject": "GOFAST : la facture {number} arrive à échéance aujourd'hui",

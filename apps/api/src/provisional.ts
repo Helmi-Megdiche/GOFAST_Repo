@@ -210,12 +210,24 @@ export const PROVISIONAL = {
    * kept for the kinds above, so a sign-in code is the last to wait.
    */
   // FE-06: `receipt` (the contact form's acknowledgement) fills what the notices may fill, and `emailReceiptShare` of the limit by itself.
-  emailShare: { code: [1, 1], invitation: [5, 6], notice: [2, 3], receipt: [2, 3] },
+  emailShare: {
+    code: [1, 1],
+    invitation: [5, 6],
+    notice: [2, 3],
+    receipt: [2, 3],
+    campaign: [2, 3],
+  },
   /**
    * FE-06, PROVISIONAL (team choice): the most receipts of the day's limit (50 of 300). The public form needs no account: without a cap of
    * their own, one sender could use the places of the order confirmations.
    */
   emailReceiptShare: [1, 6],
+  /** BO-18 (YB1), PROVISIONAL (team choice): the most campaign e-mails of the day's limit (50 of 300), all campaigns together. */
+  emailCampaignShare: [1, 6],
+  /** BO-18 (YB1), PROVISIONAL (team choice): campaign messages leave from `from` o'clock (included) to `to` (excluded), Africa/Tunis. */
+  campaignHours: { from: 9, to: 18 },
+  /** BO-18 (YB1), PROVISIONAL (team choice): calls of the public way out per IP. Wide: carriers share addresses between subscribers. */
+  offerOptOutPerIp: { limit: 30, windowMs: 15 * 60_000 },
   /**
    * FE-06, PROVISIONAL (team choice): anyone can type anyone's address on the contact form, so one address gets at most this many receipts;
    * the ticket always opens.

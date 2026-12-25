@@ -1,0 +1,43 @@
+import type { AppOptions } from "../app.module.ts";
+import { Keys } from "../auth/crypto.ts";
+import { ipKey } from "../auth/ip.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
+import type { Redis } from "../auth/redis.ts";
+import type { Db } from "../db/index.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { CampaignsController } from "./campaigns.controller.ts";
+import { CampaignsRepo } from "./campaigns.repo.ts";
+import { CampaignsService } from "./campaigns.service.ts";
+
+/** BO-18: the campaigns of the staff and the public way out of a message. */
+export function campaignsOptions(deps: {
+  db: Db;
+  redis: Redis;
+  authSecret: string;
+  emailDailyLimit: number;
+  now?: () => Date;
+}): Pick<AppOptions, "controllers" | "providers"> {
+  const keys = new Keys(deps.authSecret);
+  const limiter = new RateLimiter(deps.redis);
+  return {
+    controllers: [CampaignsController],
+    providers: [
+      {
+        provide: CampaignsService,
+        useValue: new CampaignsService({
+          port: new CampaignsRepo(deps.db),
+          emailDailyLimit: deps.emailDailyLimit,
+          optOutLimit: (ip) => {
+            const { limit, windowMs } = PROVISIONAL.offerOptOutPerIp;
+            return limiter.hit(
+              `rl:offer-opt-out-ip:${keys.mac("offer-opt-out-ip", ipKey(ip))}`,
+              limit,
+              windowMs,
+            );
+          },
+          now: deps.now,
+        }),
+      },
+    ],
+  };
+}

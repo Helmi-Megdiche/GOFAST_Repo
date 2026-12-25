@@ -6,6 +6,7 @@ import { JoseGoogleVerifier } from "./auth/google.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
+import { campaignsOptions } from "./campaigns/wiring.ts";
 import { alertsOptions } from "./alerts/wiring.ts";
 import { auditOptions } from "./audit/wiring.ts";
 import { dashboardOptions } from "./dashboard/wiring.ts";
@@ -140,6 +141,13 @@ const staffFiles = staffFilesOptions({ db });
 const fleet = fleetOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
 const staff = usersOptions({ db, redis, authSecret, totpKey });
+// BO-18: the campaigns and the public way out of a message.
+const campaigns = campaignsOptions({
+  db,
+  redis,
+  authSecret,
+  emailDailyLimit: config.email.dailyLimit,
+});
 const merged = mergeOptions(
   auth,
   pricing,
@@ -169,6 +177,7 @@ const merged = mergeOptions(
   customers,
   dashboard,
   staff,
+  campaigns,
 );
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);

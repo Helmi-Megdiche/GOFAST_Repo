@@ -88,6 +88,41 @@ export const promoCodes = core.table("promo_codes", {
   stoppedAt: timestamp("stopped_at", { withTimezone: true }),
 });
 
+/** BO-18 (0171): the campaigns. Content never changes; `status` is draft, approved or stopped. */
+export const campaigns = core.table("campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  audience: text("audience").notNull(),
+  sms: jsonb("sms").$type<{ fr: string; ar: string; en: string }>(),
+  email: jsonb("email").$type<Record<"fr" | "ar" | "en", { subject: string; body: string }>>(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  status: text("status").notNull().default("draft"),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: createdAt(),
+  approvedBy: uuid("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  stoppedBy: uuid("stopped_by"),
+  stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+  queuedAt: timestamp("queued_at", { withTimezone: true }),
+  cutShort: boolean("cut_short").notNull().default(false),
+});
+
+/** BO-18 (0171): one message of a campaign to one person on one channel; for definers only. No address is kept. */
+export const campaignMessages = core.table("campaign_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  campaignId: uuid("campaign_id").notNull(),
+  accountId: uuid("account_id").notNull(),
+  channel: text("channel").notNull(),
+  status: text("status").notNull().default("queued"),
+  attempts: integer("attempts").notNull().default(0),
+  lastTryAt: timestamp("last_try_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  tokenHash: customType<{ data: Buffer }>({ dataType: () => "bytea" })("token_hash"),
+  optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
+});
+
 /**
  * The rows of a grid, per zone (R204, R206). `zoneId` null = every zone. `withPackaging = false` is the base
  * price; `true` is the packaging supplement per parcel. One row per grid, service, packaging and zone.
