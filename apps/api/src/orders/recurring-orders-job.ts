@@ -8,8 +8,8 @@ import type { Actor } from "../http/session.ts";
 import type { PricingService } from "../pricing/pricing.service.ts";
 import { OrdersRepo } from "./orders.repo.ts";
 import type { OrdersPort, OrdersService } from "./orders.service.ts";
-import { orderBodyOf, quoteRequestOf, usableCopy } from "./recurring-body.ts";
-import { type NoOrder, RecurringGone, RecurringRepo } from "./recurring.repo.ts";
+import { orderBodyOf, quoteRequestOf, usableCopy, verifiedPhone } from "./recurring-body.ts";
+import { agreedOf, type NoOrder, RecurringGone, RecurringRepo } from "./recurring.repo.ts";
 import { recurringScope } from "./recurring.service.ts";
 import { orderServices } from "./wiring.ts";
 
@@ -23,7 +23,7 @@ const logger = new Logger("worker");
 export type RecurringServices = {
   orders: Pick<OrdersService, "create">;
   pricing: Pick<PricingService, "quote">;
-  source: Pick<OrdersPort, "copySource">;
+  source: Pick<OrdersPort, "copySource" | "readAccount">;
   repo: RecurringRepo;
 };
 
@@ -94,24 +94,21 @@ async function handle(s: RecurringServices, d: Due, now: () => Date): Promise<vo
       quoteRequestOf(copy, day.startAt),
       actor.role === "merchant" ? { actor, company: actor.accountId } : null,
     );
-    const price = {
-      totalMillimes: quote.total_millimes,
-      retryFeeMillimes: quote.announced_fees.retry_fee_millimes,
-      returnFeeMillimes: quote.announced_fees.return_fee_millimes,
-      travelFeeMillimes: quote.announced_fees.travel_fee_millimes,
-    };
+    const price = agreedOf(quote.total_millimes, quote.announced_fees);
     // R205: a price or a fee that moved, up or down, needs a new yes.
     if (!samePrice(r.agreed, price)) return await none("waiting", "priceChanged");
+    // R102: the phone of who agreed, as it is now
+    const phone = verifiedPhone(await s.source.readAccount(actor));
     await s.orders.create(
       actor,
-      orderBodyOf(copy, r, day, { id: quote.id, totalMillimes: quote.total_millimes }),
+      orderBodyOf(copy, r, day, { id: quote.id, totalMillimes: quote.total_millimes }, phone),
       {
         scope: recurringScope(r.id, day.day),
         recurring: { id: r.id, day: day.day, agree: false },
       },
     );
   } catch (error) {
-    // stopped, skipped, or made by another pass meanwhile
+    // stopped, skipped, made, gone or agreed otherwise meanwhile: nothing is written
     if (error instanceof RecurringGone) return;
     if (!(error instanceof ApiError)) throw error;
     if (error.code === "KEY_REUSED") return;

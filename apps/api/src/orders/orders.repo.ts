@@ -411,7 +411,7 @@ export class OrdersRepo implements OrdersPort {
   private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
     // CMD-11: first of all, so a stop or a skip that committed before this insert wins.
-    const recurring = plan.recurring ? await claimRecurringDay(tx, plan.recurring, at) : null;
+    const recurring = plan.recurring ? await claimRecurringDay(tx, plan) : null;
     let owner: CustomerOwner;
     if (plan.customer) {
       // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that

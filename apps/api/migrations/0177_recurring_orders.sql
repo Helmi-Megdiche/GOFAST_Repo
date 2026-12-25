@@ -29,10 +29,9 @@ create table core.recurring_orders (
   payment_mode text not null constraint recurring_orders_payment check (payment_mode in ('cashPickup', 'cashDelivery', 'account')),
   freight_payer_accepted boolean not null,
   agreed_total_millimes bigint not null check (agreed_total_millimes >= 0),
-  -- null: the fee was not set when the customer agreed, like the setting
-  agreed_retry_fee_millimes bigint check (agreed_retry_fee_millimes >= 0),
-  agreed_return_fee_millimes bigint check (agreed_return_fee_millimes >= 0),
-  agreed_travel_fee_millimes bigint check (agreed_travel_fee_millimes >= 0),
+  agreed_retry_fee_millimes bigint not null check (agreed_retry_fee_millimes >= 0),
+  agreed_return_fee_millimes bigint not null check (agreed_return_fee_millimes >= 0),
+  agreed_travel_fee_millimes bigint not null check (agreed_travel_fee_millimes >= 0),
   agreed_by uuid not null references core.accounts (id),
   agreed_at timestamptz not null,
   -- the next day not yet decided
@@ -46,6 +45,10 @@ create table core.recurring_orders (
 create index recurring_orders_account on core.recurring_orders (owner_account_id) where owner_account_id is not null;
 create index recurring_orders_company on core.recurring_orders (owner_company_id) where owner_company_id is not null;
 create index recurring_orders_due on core.recurring_orders (next_start_at) where stopped_at is null;
+
+-- one live one per owner, source order, days and window: a creation done again after a lost answer makes no double (the api looks first)
+create unique index recurring_orders_same on core.recurring_orders
+  ((coalesce(owner_company_id, owner_account_id)), source_order_id, weekdays, pickup_start, pickup_end) where stopped_at is null;
 
 create table core.recurring_order_days (
   recurring_order_id uuid not null references core.recurring_orders (id),

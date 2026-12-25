@@ -9,8 +9,8 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { OrderOut, OrdersPort, OrdersService } from "./orders.service.ts";
 import { orderCopyOf } from "./order-copy.ts";
-import { orderBodyOf, usableCopy } from "./recurring-body.ts";
-import { RecurringGone, type RecurringOut, type RecurringRepo } from "./recurring.repo.ts";
+import { orderBodyOf, usableCopy, verifiedPhone } from "./recurring-body.ts";
+import { agreedOf, RecurringGone, type RecurringOut, type RecurringRepo } from "./recurring.repo.ts";
 
 export type RecurringCreateIn = components["schemas"]["RecurringOrderCreate"];
 export type RecurringDetailOut = components["schemas"]["RecurringOrderDetail"];
@@ -22,6 +22,8 @@ export const recurringScope = (id: string, day: string): string => `recurring:${
 const refuse = (name: string, reason: string) => new ApiError("RULE_REFUSED", [{ name, reason }]);
 const conflict = (name: string, reason: string) =>
   new ApiError("STATE_CONFLICT", [{ name, reason }]);
+/** R205: the next days are priced with no code, so a price with one is never agreed to. */
+const promoRefused = () => refuse("promo_code", "notRepeatable");
 
 /** CMD-11, R205: the recurring orders of a customer. The worker makes the orders (recurring-orders-job.ts). */
 export class RecurringService {
@@ -29,7 +31,7 @@ export class RecurringService {
     private readonly d: {
       repo: RecurringRepo;
       orders: Pick<OrdersService, "check" | "create" | "findCreated">;
-      port: Pick<OrdersPort, "copySource" | "readQuote">;
+      port: Pick<OrdersPort, "copySource" | "readQuote" | "readAccount">;
       now?: () => Date;
     },
   ) {}
@@ -55,12 +57,21 @@ export class RecurringService {
     if (!FINAL_ORDER_STATES.includes(source.status)) throw refuse("source_order_id", "notFinished");
     if (source.service === "scheduled") throw refuse("service", "notRepeatable");
     if (body.pickup_end <= body.pickup_start) throw refuse("pickup_end", "slotInvalid");
-    const tooMany = () => refuse("recurring_orders", "tooMany");
-    if ((await this.d.repo.liveCount(actor)) >= RECURRING_MAX) throw tooMany();
-
     const at = this.now();
     const weekdays = [...body.weekdays].sort((a, b) => a - b);
     const schedule = { weekdays, pickupStart: body.pickup_start, pickupEnd: body.pickup_end };
+    // before the quote is looked at: a creation done again after its answer was lost says so, whatever its quote became
+    const taken = await this.d.repo.taken(
+      actor,
+      { sourceOrderId: body.source_order_id, ...schedule },
+      RECURRING_MAX,
+    );
+    if (taken) throw refuse("recurring_orders", taken);
+
+    const phone = verifiedPhone(await this.d.port.readAccount(actor));
+    // the fees announced with that quote are part of the yes (R205)
+    const quote = await this.d.port.readQuote(actor, body.quote_id);
+    if (quote?.promo) throw promoRefused();
     const first = nextRecurringDay(schedule, at.getTime());
     const terms = {
       paymentMode: body.payment_mode,
@@ -68,33 +79,29 @@ export class RecurringService {
     };
     await this.d.orders.check(
       actor,
-      orderBodyOf(usableCopy(source), terms, first, {
-        id: body.quote_id,
-        totalMillimes: body.accepted_total_millimes,
-      }),
+      orderBodyOf(
+        usableCopy(source),
+        terms,
+        first,
+        { id: body.quote_id, totalMillimes: body.accepted_total_millimes },
+        phone,
+      ),
     );
-    // the fees announced with that quote are part of the yes (R205)
-    const quote = await this.d.port.readQuote(actor, body.quote_id);
     if (!quote) throw new ApiError("NOT_FOUND");
-    const id = await this.d.repo.insert(
+    const made = await this.d.repo.insert(
       actor,
       {
         sourceOrderId: body.source_order_id,
         ...schedule,
         ...terms,
-        agreed: {
-          totalMillimes: quote.totalMillimes,
-          retryFeeMillimes: quote.announcedFees.retry_fee_millimes,
-          returnFeeMillimes: quote.announcedFees.return_fee_millimes,
-          travelFeeMillimes: quote.announcedFees.travel_fee_millimes,
-        },
+        agreed: agreedOf(quote.totalMillimes, quote.announcedFees),
         next: first,
         at,
       },
       RECURRING_MAX,
     );
-    if (!id) throw tooMany();
-    return this.d.repo.view(actor, id, at);
+    if ("refused" in made) throw refuse("recurring_orders", made.refused);
+    return this.d.repo.view(actor, made.id, at);
   }
 
   async stop(actor: Actor, id: string): Promise<RecurringOut> {
@@ -127,12 +134,21 @@ export class RecurringService {
     const source = await this.d.port.copySource(actor, r.sourceOrderId);
     const window = { day, startAt: row.startAt.toISOString(), endAt: row.endAt.toISOString() };
     try {
+      const phone = verifiedPhone(await this.d.port.readAccount(actor));
+      if ((await this.d.port.readQuote(actor, body.quote_id))?.promo) throw promoRefused();
       return await this.d.orders.create(
         actor,
-        orderBodyOf(usableCopy(source), r, window, {
-          id: body.quote_id,
-          totalMillimes: body.accepted_total_millimes,
-        }),
+        orderBodyOf(
+          usableCopy(source),
+          // R607: accepted again with the new price, never taken from the creation
+          {
+            paymentMode: r.paymentMode,
+            freightPayerAccepted: body.freight_payer_accepted ?? false,
+          },
+          window,
+          { id: body.quote_id, totalMillimes: body.accepted_total_millimes },
+          phone,
+        ),
         { scope, recurring: { id, day, agree: true } },
       );
     } catch (error) {

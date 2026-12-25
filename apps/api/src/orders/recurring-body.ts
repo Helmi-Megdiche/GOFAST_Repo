@@ -3,7 +3,7 @@ import type { RecurringDay } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { QuoteRequest } from "../pricing/pricing.service.ts";
 import { orderCopyOf, type CopySource } from "./order-copy.ts";
-import type { OrderCreate } from "./orders.service.ts";
+import type { AccountRow, OrderCreate } from "./orders.service.ts";
 import type { PaymentMode } from "./recurring.repo.ts";
 
 type Copy = components["schemas"]["OrderCopy"];
@@ -13,13 +13,23 @@ export function usableCopy(source: CopySource): Copy {
   const copy = orderCopyOf(source);
   const { sender, recipient } = copy;
   if (
-    [sender.name, sender.phone, sender.address.text, recipient.name, recipient.phone].some(
+    [sender.name, sender.address.text, recipient.name, recipient.phone].some(
       (v) => !v,
     ) ||
     !recipient.address.text
   )
     throw new ApiError("RULE_REFUSED", [{ name: "source_order_id", reason: "unavailable" }]);
   return copy;
+}
+
+/**
+ * R102: the sender phone of each order of a recurring one is the verified phone of the person who agreed, read when the order is made,
+ * never the source's: that phone was proved by SMS, so no new code is asked. The sender's name and address stay the source's.
+ */
+export function verifiedPhone(account: AccountRow | null): string {
+  if (!account?.phoneVerified || !account.phone)
+    throw new ApiError("RULE_REFUSED", [{ name: "sender.phone", reason: "phoneRequired" }]);
+  return account.phone;
 }
 
 const address = ({ pin, zone_id, ...a }: Copy["sender"]["address"]) => ({
@@ -47,13 +57,14 @@ export function orderBodyOf(
   terms: { paymentMode: PaymentMode; freightPayerAccepted: boolean },
   day: RecurringDay,
   quote: { id: string; totalMillimes: number },
+  senderPhone: string,
 ): OrderCreate {
   return {
     quote_id: quote.id,
     accepted_total_millimes: quote.totalMillimes,
     sender: {
       name: c.sender.name,
-      phone: c.sender.phone,
+      phone: senderPhone,
       address: address(c.sender.address),
       slot: { start_at: day.startAt, end_at: day.endAt },
     },

@@ -36,11 +36,27 @@ const RECENT_DAYS = 10;
 
 type Raw = Record<string, unknown>;
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
-const num = (v: unknown) => (v === null ? null : Number(v));
 const conflict = (name: string, reason: string) =>
   new ApiError("STATE_CONFLICT", [{ name, reason }]);
 
-/** The order of a day was not written: the recurring order stopped, or the day was decided meanwhile (R202). */
+/** What a quote said, as it is compared and kept (R205). */
+export const agreedOf = (
+  totalMillimes: number,
+  fees: OrderPlan["quote"]["announcedFees"],
+): AgreedPrice => ({
+  totalMillimes,
+  retryFeeMillimes: fees.retry_fee_millimes,
+  returnFeeMillimes: fees.return_fee_millimes,
+  travelFeeMillimes: fees.travel_fee_millimes,
+});
+
+type Same = Pick<RecurringRow, "sourceOrderId" | "weekdays" | "pickupStart" | "pickupEnd">;
+export type Taken = "alreadyActive" | "tooMany";
+
+/**
+ * The order of a day was not written: the recurring order stopped, or what allowed it changed meanwhile (the day decided, the
+ * person gone, another price agreed) (R202).
+ */
 export class RecurringGone extends Error {
   constructor(readonly why: "stopped" | "decided") {
     super(why);
@@ -67,9 +83,9 @@ const rowOf = (r: Raw): RecurringRow => ({
   freightPayerAccepted: Boolean(r.freight_payer_accepted),
   agreed: {
     totalMillimes: Number(r.agreed_total_millimes),
-    retryFeeMillimes: num(r.agreed_retry_fee_millimes),
-    returnFeeMillimes: num(r.agreed_return_fee_millimes),
-    travelFeeMillimes: num(r.agreed_travel_fee_millimes),
+    retryFeeMillimes: Number(r.agreed_retry_fee_millimes),
+    returnFeeMillimes: Number(r.agreed_return_fee_millimes),
+    travelFeeMillimes: Number(r.agreed_travel_fee_millimes),
   },
   next: { day: r.next_day as string, startAt: iso(r.next_start_at), endAt: iso(r.next_end_at) },
   stopped: r.stopped_at !== null,
@@ -132,11 +148,9 @@ async function insertDay(
  * The first step of the insert of an order made for a day (`OrdersRepo.insertIn`): the lock and the check. A stopped one, or a day
  * decided meanwhile, refuses the insert, so a stop or a skip that committed first wins.
  */
-export async function claimRecurringDay(
-  tx: Tx,
-  claim: NonNullable<OrderPlan["recurring"]>,
-  at: Date,
-): Promise<RecurringRow> {
+export async function claimRecurringDay(tx: Tx, plan: OrderPlan): Promise<RecurringRow> {
+  const claim = plan.recurring!;
+  const { at } = plan;
   const r = await locked(tx, claim.id);
   if (r.stopped) throw new RecurringGone("stopped");
   const row = await dayOf(tx, claim.id, claim.day);
@@ -144,7 +158,33 @@ export async function claimRecurringDay(
     ? row?.state === "waiting" && row.startAt > at
     : !row && r.next.day === claim.day;
   if (!open) throw new RecurringGone("decided");
+  // The worker's: nobody is at the screen, so what it decided on is checked again under the lock. The next pass decides.
+  if (!claim.agree && !(await stillAgreed(tx, claim.id, plan))) throw new RecurringGone("decided");
   return r;
+}
+
+/**
+ * The actor is still who agreed, still active (for a company: still a member of it, and it is not closed), and the quote still says
+ * what is agreed.
+ */
+async function stillAgreed(tx: Tx, id: string, plan: OrderPlan): Promise<boolean> {
+  const { actor, quote } = plan;
+  const company = actor.role === "merchant" ? actor.accountId : null;
+  const fees = agreedOf(quote.totalMillimes, quote.announcedFees);
+  const found = await tx.execute(
+    sql`select 1 from core.recurring_orders r
+          join core.accounts a on a.id = r.agreed_by and a.status = 'active'
+         where r.id = ${id}::uuid and a.id = ${actor.userId}::uuid
+           and r.agreed_total_millimes = ${fees.totalMillimes}
+           and r.agreed_retry_fee_millimes = ${fees.retryFeeMillimes}
+           and r.agreed_return_fee_millimes = ${fees.returnFeeMillimes}
+           and r.agreed_travel_fee_millimes = ${fees.travelFeeMillimes}
+           and (r.owner_company_id is null or exists (
+                 select 1 from core.company_members m join core.companies c on c.id = m.company_id
+                  where m.company_id = ${company}::uuid and m.account_id = a.id and m.removed_at is null
+                    and a.role = 'merchant' and c.status = 'active'))`,
+  );
+  return found.rows.length > 0;
 }
 
 /** The last step, in the same transaction: the day is `ordered`, and the worker's next day moves, or the customer's yes is kept. */
@@ -211,34 +251,31 @@ export class RecurringRepo {
     return found[0];
   }
 
-  /** How many of the owner's are live. */
-  liveCount(actor: Actor): Promise<number> {
-    return this.db.withActor(actor, (tx) => liveCount(tx, actor));
+  /** Why the owner cannot have this one as well, or null. */
+  taken(actor: Actor, n: Same, max: number): Promise<Taken | null> {
+    return this.db.withActor(actor, (tx) => taken(tx, actor, n, max));
   }
 
-  /** The new one, or null when the owner has `max` live ones: counted under a lock of the owner, so two calls cannot both pass. */
-  insert(actor: Actor, n: NewRecurring, max: number): Promise<string | null> {
+  /** The new one, or why not: looked at under a lock of the owner, so two calls cannot both pass. */
+  insert(actor: Actor, n: NewRecurring, max: number): Promise<{ id: string } | { refused: Taken }> {
     const owner = ownerOf(actor);
     return this.db.withActor(actor, async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`recurring:${owner.company ?? owner.account}`}, 0))`,
       );
-      if ((await liveCount(tx, actor)) >= max) return null;
-      const days = sql`array[${sql.join(
-        n.weekdays.map((d) => sql`${d}::smallint`),
-        sql`, `,
-      )}]`;
+      const refused = await taken(tx, actor, n, max);
+      if (refused) return { refused };
       const r = await tx.execute(
         sql`insert into core.recurring_orders (owner_account_id, owner_company_id, source_order_id, weekdays, pickup_start, pickup_end,
                   payment_mode, freight_payer_accepted, agreed_total_millimes, agreed_retry_fee_millimes, agreed_return_fee_millimes,
                   agreed_travel_fee_millimes, agreed_by, agreed_at, next_day, next_start_at, created_at)
-              values (${owner.account}::uuid, ${owner.company}::uuid, ${n.sourceOrderId}::uuid, ${days}, ${n.pickupStart}::time,
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${n.sourceOrderId}::uuid, ${daysOf(n.weekdays)}, ${n.pickupStart}::time,
                   ${n.pickupEnd}::time, ${n.paymentMode}, ${n.freightPayerAccepted}, ${n.agreed.totalMillimes}, ${n.agreed.retryFeeMillimes},
                   ${n.agreed.returnFeeMillimes}, ${n.agreed.travelFeeMillimes}, ${actor.userId}::uuid, ${n.at.toISOString()}::timestamptz,
                   ${n.next.day}::date, ${n.next.startAt}::timestamptz, ${n.at.toISOString()}::timestamptz)
               returning id`,
       );
-      return (r.rows[0] as Raw).id as string;
+      return { id: (r.rows[0] as Raw).id as string };
     });
   }
 
@@ -305,13 +342,25 @@ export class RecurringRepo {
   }
 }
 
-async function liveCount(tx: Tx, actor: Actor): Promise<number> {
+const daysOf = (weekdays: number[]) =>
+  sql`array[${sql.join(
+    weekdays.map((d) => sql`${d}::smallint`),
+    sql`, `,
+  )}]`;
+
+/** One live one per owner, source order, weekdays and window (the index `recurring_orders_same` too), and `max` live ones at most. */
+async function taken(tx: Tx, actor: Actor, n: Same, max: number): Promise<Taken | null> {
   const owner = ownerOf(actor);
   const r = await tx.execute(
-    sql`select count(*)::int as n from core.recurring_orders
+    sql`select count(*)::int as n,
+               count(*) filter (where source_order_id = ${n.sourceOrderId}::uuid and weekdays = ${daysOf(n.weekdays)}
+                 and pickup_start = ${n.pickupStart}::time and pickup_end = ${n.pickupEnd}::time)::int as same
+          from core.recurring_orders
          where stopped_at is null and (owner_account_id = ${owner.account}::uuid or owner_company_id = ${owner.company}::uuid)`,
   );
-  return Number((r.rows[0] as Raw).n);
+  const found = r.rows[0] as Raw;
+  if (Number(found.same) > 0) return "alreadyActive";
+  return Number(found.n) >= max ? "tooMany" : null;
 }
 
 /** The recurring orders as the contract shows them: the live ones first, their days read at once. */
@@ -357,6 +406,11 @@ async function views(tx: Tx, at: Date, where: SQL): Promise<RecurringOut[]> {
       service: raw.service as RecurringOut["service"],
       payment_mode: r.paymentMode,
       agreed_total_millimes: r.agreed.totalMillimes,
+      agreed_fees: {
+        retry_fee_millimes: r.agreed.retryFeeMillimes,
+        return_fee_millimes: r.agreed.returnFeeMillimes,
+        travel_fee_millimes: r.agreed.travelFeeMillimes,
+      },
       next_day: r.stopped
         ? null
         : { day: r.next.day, start_at: r.next.startAt, end_at: r.next.endAt },

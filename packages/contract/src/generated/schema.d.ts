@@ -11003,11 +11003,18 @@ export interface components {
         };
         RecurringDayOrder: {
             accepted_total_millimes: components["schemas"]["Money"];
+            /**
+             * @description R607, as `createOrder`. Accepted again with the new price of a `cashDelivery` day.
+             * @default false
+             */
+            freight_payer_accepted: boolean;
             /** @description A fresh quote with `pickup_start_at` of that day. */
             quote_id: components["schemas"]["ResourceId"];
         };
         /** @description A finished order repeated on chosen weekdays at one pickup window. Its content is never stored again: it is read from the source order. */
         RecurringOrder: {
+            /** @description R205. The announced fees said yes to with that total, as a quote's `announced_fees`. */
+            agreed_fees: components["schemas"]["AnnouncedFees"];
             /** @description R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes. */
             agreed_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
@@ -11050,6 +11057,8 @@ export interface components {
         };
         /** @description A recurring order with what its source order gives to each new one. */
         RecurringOrderDetail: {
+            /** @description R205. The announced fees said yes to with that total, as a quote's `announced_fees`. */
+            agreed_fees: components["schemas"]["AnnouncedFees"];
             /** @description R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes. */
             agreed_total_millimes: components["schemas"]["Money"];
             copy: components["schemas"]["OrderCopy"];

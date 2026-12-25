@@ -17,6 +17,7 @@ RecurringOrder:
       service,
       payment_mode,
       agreed_total_millimes,
+      agreed_fees,
       next_day,
       waiting,
       recent_days,
@@ -41,6 +42,9 @@ RecurringOrder:
     agreed_total_millimes:
       description: R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes.
       $ref: "common.yaml#/Money"
+    agreed_fees:
+      description: R205. The announced fees said yes to with that total, as a quote's `announced_fees`.
+      $ref: "quote.yaml#/AnnouncedFees"
     next_day:
       description: The next day not yet decided; null once stopped.
       oneOf: [{ $ref: "#/RecurringWindow" }, { type: "null" }]
@@ -72,6 +76,7 @@ RecurringOrderDetail:
       service,
       payment_mode,
       agreed_total_millimes,
+      agreed_fees,
       next_day,
       waiting,
       recent_days,
@@ -97,6 +102,9 @@ RecurringOrderDetail:
     agreed_total_millimes:
       description: R205. The total the customer last said yes to. A day whose price or announced fees differ waits for a new yes.
       $ref: "common.yaml#/Money"
+    agreed_fees:
+      description: R205. The announced fees said yes to with that total, as a quote's `announced_fees`.
+      $ref: "quote.yaml#/AnnouncedFees"
     next_day:
       description: The next day not yet decided; null once stopped.
       oneOf: [{ $ref: "#/RecurringWindow" }, { type: "null" }]
@@ -209,3 +217,7 @@ RecurringDayOrder:
       description: A fresh quote with `pickup_start_at` of that day.
       $ref: "common.yaml#/ResourceId"
     accepted_total_millimes: { $ref: "common.yaml#/Money" }
+    freight_payer_accepted:
+      type: boolean
+      default: false
+      description: R607, as `createOrder`. Accepted again with the new price of a `cashDelivery` day.
