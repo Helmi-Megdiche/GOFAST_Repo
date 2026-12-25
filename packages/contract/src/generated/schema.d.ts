@@ -928,6 +928,26 @@ export interface paths {
         patch: operations["updateCustomerRecord"];
         trace?: never;
     };
+    "/v1/customer-records/{id}/former-members/{account_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the account of a person removed from a company
+         * @description QH2 (R105, PRO-01, #387; Helmi, 25 Dec 2026). Admin only. A person removed from a company cannot sign in any more, so they ask GOFAST, and an admin closes the account. `id` is the company, `account_id` one of its `former_members`: a person who used the account, or one who was invited, never signed in and whose phone was verified for a phone order. The identity is erased as `closeMe` erases it, and it cannot be undone: name, phone, e-mail and sign-in; the orders, the invoices and the other accounting records stay. The same rules hold it back, each a 409 STATE_CONFLICT that writes nothing: `orders` `activeOrder` while an order the person created is not final, `amount_due` `amountDue` while they owe an amount, `claims` `openClaim` while a claim they opened is not resolved. Also 409 with the field `account_id`: `stillMember` for a person who is a member of a company (remove them first), `closed` for an account already closed, which also stops a call sent twice. An unknown company, or a person who was never its member, answers 404. Written in the audit log (R805) with the company and no name, phone or e-mail.
+         */
+        post: operations["closeFormerMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customer-records/{id}/reopen": {
         parameters: {
             query?: never;
@@ -2217,7 +2237,7 @@ export interface paths {
         post?: never;
         /**
          * Close the account
-         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18), and the documents staff filed on the person (`customer_document`, GES-02) are erased. Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim is open or to_complete that this person opened, or that anyone opened on an order this person owns or, when they are the last active member of a company, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
+         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18), and the documents staff filed on the person (`customer_document`, GES-02) are erased. Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (R605, GH-182). The last active member of a company who can sign in is refused with the same two reasons while any order of the company is not final, whoever created it, or an invoice of the company is not fully paid, due or not yet due (QA7; Helmi, 25 Dec 2026). A member invited who never signed in does not count as another active member (PROVISIONAL). Refused too (field `claims`, reason `openClaim`) while a claim is open or to_complete that this person opened, or that anyone opened on an order this person owns or, when they are the last active member of a company who can sign in, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
          */
         delete: operations["closeMe"];
         options?: never;
@@ -6564,6 +6584,14 @@ export interface components {
             /** @description The balance of `getCreditBalance` for a company, the unpaid return balance (R605) for a private customer. Null for a closed company. */
             outstanding_millimes: components["schemas"]["Money"] | null;
         };
+        /** @description A person removed from a company, whose account still holds their identity. */
+        CustomerFormerMember: {
+            account_id: components["schemas"]["ResourceId"];
+            email: string | null;
+            name: string | null;
+            phone: components["schemas"]["PhoneE164"] | null;
+            removed_at: components["schemas"]["UtcTimestamp"];
+        };
         /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
         CustomerLookup: {
             id: components["schemas"]["ResourceId"];
@@ -6598,6 +6626,8 @@ export interface components {
             /** @description The same for `email` (a password or a Google identity is set). */
             email_locked: boolean;
             finance: components["schemas"]["CustomerFinance"] | null;
+            /** @description QH2 (R105). The people removed from the company whose account is not closed, last removed first: `closeFormerMember` closes it on their request. Read by Admin only: null for every other role. Empty for a private customer. */
+            former_members: components["schemas"]["CustomerFormerMember"][] | null;
             id: components["schemas"]["ResourceId"];
             kind: components["schemas"]["CustomerRecordKind"];
             name: string | null;
@@ -14307,6 +14337,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    closeFormerMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account of the team member. */
+                account_id: components["parameters"]["MemberAccountId"];
+                id: components["parameters"]["CustomerRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The company, without the person in `former_members`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

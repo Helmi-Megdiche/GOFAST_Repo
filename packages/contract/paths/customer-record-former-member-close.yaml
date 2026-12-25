@@ -1,0 +1,30 @@
+post:
+  operationId: closeFormerMember
+  summary: Close the account of a person removed from a company
+  description: >-
+    QH2 (R105, PRO-01, #387; Helmi, 25 Dec 2026). Admin only. A person removed from a company cannot sign in any more, so they ask GOFAST, and an admin closes the
+    account. `id` is the company, `account_id` one of its `former_members`: a person who used the account, or one who was invited, never signed in and whose phone was verified
+    for a phone order. The identity is erased as `closeMe` erases it, and it cannot be undone: name, phone, e-mail and sign-in; the orders, the invoices and the other
+    accounting records stay. The same rules hold it back, each a 409 STATE_CONFLICT that writes nothing: `orders` `activeOrder` while an order the person created is not final,
+    `amount_due` `amountDue` while they owe an amount, `claims` `openClaim` while a claim they opened is not resolved. Also 409 with the field `account_id`: `stillMember` for a
+    person who is a member of a company (remove them first), `closed` for an account already closed, which also stops a call sent twice. An unknown company, or a person who was never
+    its member, answers 404. Written in the audit log (R805) with the company and no name, phone or e-mail.
+  tags: [merchants]
+  x-roles: [admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CustomerRecordId"
+    - $ref: "../parameters.yaml#/MemberAccountId"
+  responses:
+    "200":
+      description: The company, without the person in `former_members`.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecord" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

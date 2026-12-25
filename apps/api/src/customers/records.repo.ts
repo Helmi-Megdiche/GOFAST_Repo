@@ -44,6 +44,13 @@ export const recordErrorOf = (error: unknown): ApiError | undefined => {
   return definerErrorOf(error);
 };
 
+/** QH2: what holds back a close, as the fields of the 409 (those of closeMe). */
+const HELD_BY: Record<string, { name: string; reason: string }> = {
+  activeOrder: { name: "orders", reason: "activeOrder" },
+  amountDue: { name: "amount_due", reason: "amountDue" },
+  openClaim: { name: "claims", reason: "openClaim" },
+};
+
 const money = (v: unknown): number | null => (v == null ? null : Number(v));
 
 const finance = (r: Raw): Finance | null =>
@@ -90,8 +97,26 @@ const records = async (
     )
   ).rows as Raw[];
 
-/** One record with its person, its people and its addresses; the two lists are read under the actor (RLS). */
-async function read(tx: Tx, id: string, at: Date): Promise<CustomerRecordOut | null> {
+/** QH2: the people removed from the company whose account still holds their identity, last removed first. */
+async function formerMembers(
+  tx: Tx,
+  companyId: string,
+): Promise<NonNullable<CustomerRecordOut["former_members"]>> {
+  const found = await tx.execute(
+    sql`select a.id as account_id, a.full_name as name, a.phone_e164 as phone, a.email, m.removed_at
+          from core.company_members m join core.accounts a on a.id = m.account_id
+         where m.company_id = ${companyId}::uuid and m.removed_at is not null and a.status = 'active'
+           and not exists (select 1 from core.company_members o where o.account_id = a.id and o.removed_at is null)
+         order by m.removed_at desc, a.id`,
+  );
+  return (found.rows as Raw[]).map((r) => ({
+    ...(r as NonNullable<CustomerRecordOut["former_members"]>[number]),
+    removed_at: new Date(r.removed_at as string).toISOString(),
+  }));
+}
+
+/** One record with its person, its people and its addresses; the lists are read under the actor (RLS). */
+async function read(tx: Tx, actor: Actor, id: string, at: Date): Promise<CustomerRecordOut | null> {
   const found = (await records(tx, { id, limit: 1, at }))[0];
   if (!found) return null;
   const merchant = found.kind === "merchant";
@@ -131,6 +156,7 @@ async function read(tx: Tx, id: string, at: Date): Promise<CustomerRecordOut | n
     contact_locked: found.status !== "active" || !person || (person.contact_locked as boolean),
     email_locked: found.status !== "active" || !person || (person.email_locked as boolean),
     contacts,
+    former_members: actor.role !== "admin" ? null : merchant ? await formerMembers(tx, id) : [],
     addresses,
   };
 }
@@ -170,7 +196,7 @@ export class RecordsRepo implements RecordsPort {
   }
 
   get(actor: Actor, id: string, at: Date): Promise<CustomerRecordOut | null> {
-    return this.run(actor, (tx) => read(tx, id, at));
+    return this.run(actor, (tx) => read(tx, actor, id, at));
   }
 
   create(actor: Actor, body: CustomerRecordNew, at: Date): Promise<CustomerRecordOut> {
@@ -179,7 +205,7 @@ export class RecordsRepo implements RecordsPort {
         sql`select core.create_customer(${body.kind}, ${body.name}, ${body.contact_name}, ${body.phone}, ${body.email},
               ${body.tax_number}, ${body.locale}, ${at.toISOString()}::timestamptz) as id`,
       );
-      return (await read(tx, (r.rows[0] as { id: string }).id, at))!;
+      return (await read(tx, actor, (r.rows[0] as { id: string }).id, at))!;
     });
   }
 
@@ -194,7 +220,23 @@ export class RecordsRepo implements RecordsPort {
       await tx.execute(
         sql`select core.set_customer_suspension(${id}::uuid, ${suspended}::boolean, ${reason}, ${at.toISOString()}::timestamptz)`,
       );
-      return (await read(tx, id, at))!;
+      return (await read(tx, actor, id, at))!;
+    });
+  }
+
+  closeFormerMember(
+    actor: Actor,
+    id: string,
+    accountId: string,
+    at: Date,
+  ): Promise<CustomerRecordOut> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.close_former_member(${id}::uuid, ${accountId}::uuid) as outcome`,
+      );
+      const held = HELD_BY[(r.rows[0] as { outcome: string }).outcome];
+      if (held) throw new ApiError("STATE_CONFLICT", [held]);
+      return (await read(tx, actor, id, at))!;
     });
   }
 
@@ -214,7 +256,7 @@ export class RecordsRepo implements RecordsPort {
               ${body.email !== undefined}::boolean, ${body.email ?? null},
               ${at.toISOString()}::timestamptz)`,
       );
-      return (await read(tx, id, at))!;
+      return (await read(tx, actor, id, at))!;
     });
   }
 }

@@ -13,6 +13,7 @@ import { OrderStatusBadge } from "../orders/order-status";
 import { LateMarker } from "../orders/orders-screen";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { FormerMembers, type FormerMemberSteps } from "./former-members";
 
 /** The orders of one customer (DR03), newest first. */
 export function CustomerOrders({ id }: { id: string }) {
@@ -109,7 +110,10 @@ function Phone({ value }: { value: string }) {
 }
 
 /** The saved addresses and, for a company, its people. */
-export function CustomerPlaces({ record }: { record: CustomerRecord }) {
+export function CustomerPlaces({
+  record,
+  ...steps
+}: { record: CustomerRecord } & FormerMemberSteps) {
   const t = useTranslations("backoffice.client");
   const roles = useTranslations("team.roles");
   return (
@@ -140,31 +144,34 @@ export function CustomerPlaces({ record }: { record: CustomerRecord }) {
         )}
       </Card>
       {record.kind === "merchant" ? (
-        <Card as="section" aria-labelledby="users-title" className="flex min-w-0 flex-col gap-3">
-          <h2 id="users-title" className="text-h4">
-            {t("users")}
-          </h2>
-          {record.contacts.length === 0 ? (
-            <p className="text-muted">{t("noUsers")}</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-line">
-              {record.contacts.map((person) => (
-                <li key={person.account_id} className="flex flex-col gap-0.5 py-3 break-words">
-                  <span className="flex flex-wrap items-center gap-2 font-semibold">
-                    <Name>{person.name ?? "–"}</Name>
-                    <Badge>{roles(person.role)}</Badge>
-                  </span>
-                  {person.phone ? <Phone value={person.phone} /> : null}
-                  {person.email ? (
-                    <span className="self-start text-sm break-all text-muted">
-                      <Ltr>{person.email}</Ltr>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card as="section" aria-labelledby="users-title" className="flex min-w-0 flex-col gap-3">
+            <h2 id="users-title" className="text-h4">
+              {t("users")}
+            </h2>
+            {record.contacts.length === 0 ? (
+              <p className="text-muted">{t("noUsers")}</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {record.contacts.map((person) => (
+                  <li key={person.account_id} className="flex flex-col gap-0.5 py-3 break-words">
+                    <span className="flex flex-wrap items-center gap-2 font-semibold">
+                      <Name>{person.name ?? "–"}</Name>
+                      <Badge>{roles(person.role)}</Badge>
                     </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+                    {person.phone ? <Phone value={person.phone} /> : null}
+                    {person.email ? (
+                      <span className="self-start text-sm break-all text-muted">
+                        <Ltr>{person.email}</Ltr>
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <FormerMembers record={record} {...steps} />
+        </div>
       ) : null}
     </div>
   );

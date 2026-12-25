@@ -12,3 +12,12 @@ export function closeBlockerLink(blocker: CloseBlocker, space: OrderSpace) {
   } as const satisfies Record<CloseBlocker, { href: string; label: string }>;
   return links[blocker];
 }
+
+/** The sentence of the refusal. A merchant's order or invoice may be a colleague's, so those two speak of the company (QA7). */
+export function closeBlockerText(blocker: CloseBlocker, space: OrderSpace) {
+  if (space === "merchant") {
+    if (blocker === "activeOrder") return "refused.companyActiveOrder";
+    if (blocker === "amountDue") return "refused.companyAmountDue";
+  }
+  return `refused.${blocker}` as const;
+}

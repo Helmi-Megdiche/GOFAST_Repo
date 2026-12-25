@@ -6054,6 +6054,7 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
         .map((o) => o.id)
         .sort(),
     ).toEqual([
+      "closeFormerMember",
       "createCustomerRecord",
       "getCustomerRecord",
       "listCustomerRecords",
@@ -6061,6 +6062,14 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
       "suspendCustomerRecord",
       "updateCustomerRecord",
     ]);
+  });
+
+  it("QH2 R105: only the Admin closes the account of a person removed from a company", () => {
+    expect(op("closeFormerMember")["x-roles"]).toEqual(["admin"]);
+    expect(schemas.CustomerRecord?.required).toContain("former_members");
+    const former = (schemas.CustomerRecord?.properties as Record<string, { type?: string[] }>)
+      .former_members;
+    expect(former?.type).toEqual(["array", "null"]);
   });
 
   it("BO-10 R805: a suspension and a reopening need a reason; the record tells the suspension", () => {

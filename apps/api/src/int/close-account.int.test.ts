@@ -18,6 +18,7 @@ import pg from "pg";
 import { Logger } from "@nestjs/common";
 import { Keys, sessionKeyOf } from "../auth/crypto.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { identityScan } from "./identity-scan.ts";
 
 // GH-23 (R105): DELETE /v1/me over HTTP, against a real database and Redis: the refusal, the erasure, the sign-in after the close (T37),
 // the races with the real writers (B1) and the scan of everything that is stored (RV-18, S6). The definer itself is in close-account-db.int.test.ts.
@@ -422,24 +423,7 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
 
       // 1. The database. What the plan keeps is named: an order keeps its own names and addresses (Q1), nothing else.
-      const columns = await rows(
-        `select c.table_schema as s, c.table_name as t, c.column_name as c from information_schema.columns c
-           join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
-          where c.table_schema in ('core', 'gestion') and c.data_type in ('text', 'character varying', 'jsonb')`,
-      );
-      expect(columns.length).toBeGreaterThan(40);
-      const hits = async (needle: string) => {
-        const found: string[] = [];
-        for (const { s, t, c } of columns) {
-          const n = (
-            await rows(`select count(*)::int as n from ${s}.${t} where ${c}::text ilike $1`, [
-              `%${needle}%`,
-            ])
-          )[0]!.n as number;
-          if (n > 0) found.push(`${s}.${t}.${c}`);
-        }
-        return found;
-      };
+      const hits = await identityScan(rows);
       const phoneDigits = who.phone.slice(-8);
       // The one documented exception (GH-24 B3, G-26 PROVISIONAL, lead's ruling 7589640587): the text of a claim message is business data
       // and is kept after the close. Nothing else holds the name.

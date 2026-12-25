@@ -19,6 +19,7 @@ function setup() {
     create: vi.fn<RecordsPort["create"]>(),
     update: vi.fn<RecordsPort["update"]>(),
     setSuspension: vi.fn<RecordsPort["setSuspension"]>(),
+    closeFormerMember: vi.fn<RecordsPort["closeFormerMember"]>(),
   };
   const svc = new RecordsService({ port, now: () => AT });
   const sent = (): RecordListQuery => port.list.mock.calls[0]![1];

@@ -2794,6 +2794,32 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  closeFormerMember: {
+    success: 200,
+    prepare: async () => {
+      seq += 1;
+      const company = actors.merchant!.company!;
+      const id = String(
+        (
+          await q(
+            `insert into core.accounts (kind, role, full_name, phone_e164)
+               values ('merchant', 'merchant', 'Membre Matrice', $1) returning id`,
+            [`+2162367${String(1000 + seq)}`],
+          )
+        ).rows[0].id,
+      );
+      await q(
+        "insert into core.company_members (company_id, account_id, role, removed_at) values ($1, $2, 'user', now())",
+        [company, id],
+      );
+      return {
+        method: "POST",
+        url: `/v1/customer-records/${company}/former-members/${id}/close`,
+        snapshot: async () =>
+          String((await q("select status from core.accounts where id = $1", [id])).rows[0].status),
+      };
+    },
+  },
   reopenCustomerRecord: {
     success: 200,
     prepare: async () => {

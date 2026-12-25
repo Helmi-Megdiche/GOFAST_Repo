@@ -322,6 +322,8 @@ describe("GH-23 Q2: a merchant member closes only themself", () => {
       "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin'), ($1, $3, 'user')",
       [ids.companyA, ids.userA, second],
     );
+    // QA7: the other member counts only with a sign-in; the seed gives userA none.
+    await q("update core.accounts set password_hash = 'x' where id = $1", [ids.userA]);
     const mineActive = await order({ company: ids.companyA, creator: second }, "assigned");
     const theirs = await order({ company: ids.companyA, creator: ids.userA }, "received");
     // The second member created an active order: refused. The first member created one too (theirs): refused, until it is final.
@@ -770,8 +772,8 @@ describe("GH-23 B1: the account row is always locked first (two connections, bot
 });
 
 describe("#416 R105 PRO-01: the last active member of a company and the claims on its orders", () => {
-  /** A company of its own, with `closer` as admin; `others` as it says (an ended membership, a closed account, an active one). */
-  async function company(others: ("removed" | "closed" | "active")[] = []) {
+  /** A company of its own, with `closer` as admin; `others` as it says (an ended membership, a closed account, an active one, an invited admin who never signed in). */
+  async function company(others: ("removed" | "closed" | "active" | "invited")[] = []) {
     const id = (
       await one("insert into core.companies (legal_name) values ('Boutique Test') returning id")
     ).id as string;
@@ -786,7 +788,12 @@ describe("#416 R105 PRO-01: the last active member of a company and the claims o
     const closer = await join("admin");
     const rest: string[] = [];
     for (const kind of others) {
-      const user = await join("user");
+      const user = await join(kind === "invited" ? "admin" : "user");
+      if (kind === "invited")
+        await q(
+          "update core.accounts set password_hash = null, google_sub = null, phone_verified_at = null where id = $1",
+          [user],
+        );
       if (kind === "removed")
         await q("update core.company_members set removed_at = now() where account_id = $1", [user]);
       if (kind === "closed")
@@ -841,5 +848,85 @@ describe("#416 R105 PRO-01: the last active member of a company and the claims o
       [theirs.id, mine.closer],
     );
     expect(await closeAs(member(mine.closer, mine.id))).toBe("closed");
+  });
+
+  let invoiceSeq = 0;
+  /** A monthly invoice of the company (FIN-02), billed to `customer`; `due` 0 is fully paid. */
+  async function invoice(companyId: string, customer: string, due: number, dueOn = "2040-02-01") {
+    invoiceSeq += 1;
+    await q(
+      `insert into gestion.invoices (number, customer_id, company_id, issued_at, net_millimes, total_millimes, due_millimes, status,
+                                     buyer_name, period, due_on)
+       values ($1, $2, $3, '2026-01-02T08:00:00Z', 5000, 5000, $4::bigint,
+               case when $4::bigint = 0 then 'paid' when $4::bigint < 5000 then 'partial' else 'unpaid' end, 'Boutique Test', '2025-12', $5)`,
+      [`FAC-2026-77${String(10000 + invoiceSeq)}`, customer, companyId, due, dueOn],
+    );
+  }
+
+  it("QA7 R105 T37: the last active member is refused while an order of the company is not final, whoever created it", async () => {
+    for (const status of ["received", "in_transit"]) {
+      const c = await company(["removed"]);
+      await order({ company: c.id, creator: c.others[0]! }, status);
+      expect(await closeAs(member(c.closer, c.id)), status).toBe("activeOrder");
+    }
+  });
+
+  it("QA7 R105 T37: the last active member is refused while an invoice of the company is not fully paid", async () => {
+    for (const [name, due, dueOn] of [
+      ["unpaid", 5000, "2026-01-10"],
+      ["partially paid", 1200, "2026-01-10"],
+      ["not yet due", 5000, "2040-02-01"],
+    ] as const) {
+      const c = await company(["removed"]);
+      await invoice(c.id, c.others[0]!, due, dueOn);
+      expect(await closeAs(member(c.closer, c.id)), name).toBe("amountDue");
+      expect((await one("select status from core.accounts where id = $1", [c.closer])).status).toBe(
+        "active",
+      );
+    }
+  });
+
+  it("QA7 R105: a paid invoice and a finished order of the company do not block", async () => {
+    const c = await company(["removed"]);
+    await order({ company: c.id, creator: c.others[0]! }, "delivered");
+    await invoice(c.id, c.others[0]!, 0);
+    expect(await closeAs(member(c.closer, c.id))).toBe("closed");
+  });
+
+  it("QA7 R105: with another active member left, the company's order and invoice do not block", async () => {
+    const c = await company(["active", "removed"]);
+    await q("update core.company_members set role = 'admin' where account_id = $1", [c.others[0]]);
+    await order({ company: c.id, creator: c.others[1]! });
+    await invoice(c.id, c.others[1]!, 5000);
+    expect(await closeAs(member(c.closer, c.id))).toBe("closed");
+  });
+
+  it("QA7 R105: another company's order or invoice never blocks, also one the person left", async () => {
+    const mine = await company();
+    const theirs = await company(["removed"]);
+    await q(
+      "insert into core.company_members (company_id, account_id, role, removed_at) values ($1, $2, 'user', now())",
+      [theirs.id, mine.closer],
+    );
+    await order({ company: theirs.id, creator: theirs.others[0]! });
+    await invoice(theirs.id, mine.closer, 5000);
+    expect(await closeAs(member(mine.closer, mine.id))).toBe("closed");
+  });
+
+  it("QA7 R105 T37: an invited member who never signed in is not another active member: order, invoice and claim still block", async () => {
+    const running = await company(["invited"]);
+    await order({ company: running.id, creator: running.others[0]! }, "received");
+    const owing = await company(["invited"]);
+    await invoice(owing.id, owing.others[0]!, 5000);
+    const claimed = await company(["invited"]);
+    await claim(claimed.id, claimed.others[0]!);
+    for (const [c, outcome] of [
+      [running, "activeOrder"],
+      [owing, "amountDue"],
+      [claimed, "openClaim"],
+    ] as const)
+      expect(await closeAs(member(c.closer, c.id)), outcome).toBe(outcome);
+    const free = await company(["invited"]);
+    expect(await closeAs(member(free.closer, free.id))).toBe("closed");
   });
 });

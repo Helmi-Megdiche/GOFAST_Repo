@@ -106,6 +106,20 @@ CustomerContact:
         - type: "null"
     email: { type: [string, "null"] }
     role: { $ref: "team.yaml#/TeamRole" }
+CustomerFormerMember:
+  type: object
+  description: A person removed from a company, whose account still holds their identity.
+  required: [account_id, name, phone, email, removed_at]
+  additionalProperties: false
+  properties:
+    account_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"] }
+    phone:
+      oneOf:
+        - $ref: "common.yaml#/PhoneE164"
+        - type: "null"
+    email: { type: [string, "null"] }
+    removed_at: { $ref: "common.yaml#/UtcTimestamp" }
 CustomerAddress:
   type: object
   description: An address the customer saved, or a pickup point of the company (PRO-03). The addresses typed for one order are not here.
@@ -137,6 +151,7 @@ CustomerRecord:
     - revenue_30d_millimes
     - finance
     - contacts
+    - former_members
     - addresses
   additionalProperties: false
   properties:
@@ -190,6 +205,12 @@ CustomerRecord:
       type: array
       description: The people of the company, oldest first. Empty for a private customer.
       items: { $ref: "#/CustomerContact" }
+    former_members:
+      type: [array, "null"]
+      description: >-
+        QH2 (R105). The people removed from the company whose account is not closed, last removed first: `closeFormerMember` closes it on their request. Read by Admin only: null
+        for every other role. Empty for a private customer.
+      items: { $ref: "#/CustomerFormerMember" }
     addresses:
       type: array
       description: By label, then id.

@@ -106,4 +106,15 @@ export class RecordsController {
   ): Promise<CustomerRecordOut> {
     return this.records.reopen(req.actor!, id, body.reason);
   }
+
+  @Post("customer-records/:id/former-members/:account_id/close")
+  @HttpCode(200)
+  @Operation("closeFormerMember")
+  closeFormerMember(
+    @Param("id") id: string,
+    @Param("account_id") accountId: string,
+    @Req() req: FastifyRequest,
+  ): Promise<CustomerRecordOut> {
+    return this.records.closeFormerMember(req.actor!, id, accountId);
+  }
 }

@@ -340,6 +340,7 @@ describe("definer functions", () => {
       "claim_staff_view", // BO-12 (0088)
       "close_account",
       "close_empty_delivery", // #436 (0097): internal, ends a delivery mission with nothing left
+      "close_former_member", // QH2 (0174): owned by fastgo_account_writer, called by the app
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
       "contact_file_verdict", // GH-413 (0110)
@@ -997,6 +998,7 @@ describe("definer functions", () => {
           "update_customer",
           "customer_suspension", // BOR8 (0101)
           "set_customer_suspension",
+          "close_former_member", // QH2 (0174)
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({

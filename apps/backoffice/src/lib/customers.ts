@@ -261,6 +261,10 @@ const REASONS = [
   "noContact",
   "alreadySuspended",
   "notSuspended",
+  "activeOrder",
+  "amountDue",
+  "openClaim",
+  "stillMember",
 ] as const;
 /** A key of `backoffice.customers.errors`. */
 export type CustomerRefusal =
@@ -282,6 +286,10 @@ export function customerRefusalOf(status: number, body: unknown): CustomerRefusa
 /** The record changed under the dialog of BOR8: it is read again. */
 export const suspensionMoved = (refusal: CustomerRefusal): boolean =>
   refusal === "alreadySuspended" || refusal === "notSuspended" || refusal === "closed";
+
+/** QH2: closed meanwhile, or a member again: the dialog of the former member has nothing left to do. */
+export const formerMemberMoved = (refusal: CustomerRefusal): boolean =>
+  refusal === "closed" || refusal === "stillMember";
 
 // ---- Reads and steps --------------------------------------------------------------------------------------------------------------
 
@@ -360,6 +368,20 @@ export const reopenCustomer = (
       client.POST("/v1/customer-records/{id}/reopen", {
         params: { path: { id } },
         body: { reason },
+      }),
+    customerRefusalOf,
+  );
+
+/** QH2 (R105), Admin only: erases the identity of a person removed from the company, for good. No Idempotency-Key: a second send answers `closed`. */
+export const closeFormerMember = (
+  client: ApiClient,
+  id: string,
+  accountId: string,
+): Promise<CustomerStep<CustomerRecord>> =>
+  sendStep(
+    () =>
+      client.POST("/v1/customer-records/{id}/former-members/{account_id}/close", {
+        params: { path: { id, account_id: accountId } },
       }),
     customerRefusalOf,
   );

@@ -84,6 +84,7 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
         "getCustomerRecord",
         "updateCustomerRecord",
         "suspendCustomerRecord",
+        "closeFormerMember",
         "reopenCustomerRecord",
       ],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
