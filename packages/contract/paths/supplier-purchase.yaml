@@ -1,0 +1,78 @@
+get:
+  operationId: getSupplierPurchase
+  summary: Read a supplier purchase
+  description: >-
+    Addition to the cahier (GES-10). DR02: Direction, Opérations, Comptable and Admin read; every other role gets 403. 404: unknown or
+    removed.
+  tags: [driver]
+  x-roles: [management, operations, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/SupplierPurchaseId"
+  responses:
+    "200":
+      description: The purchase.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/supplier-purchase.yaml#/SupplierPurchase" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: updateSupplierPurchase
+  summary: Correct a supplier purchase
+  description: >-
+    Addition to the cahier (GES-10). Comptable only. The rules of `createSupplierPurchase` hold for the record as it would be. A purchase
+    dated in a closed accounting month cannot be changed, its expenses included, nor moved into one: 422 on `bought_on`, `monthClosed`,
+    whether the old or the new day is closed. The refusals on the expenses are on `add_expense_ids`; one it already covers is not checked again. 404: unknown or removed. Replay by state: a
+    call that changes nothing answers 200, closed month or not. The audit log keeps the amount, the day and the expenses before and
+    after; of the supplier, the reference and the note, only that they changed.
+  tags: [driver]
+  x-roles: [accountant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/SupplierPurchaseId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/supplier-purchase.yaml#/SupplierPurchaseChange" }
+  responses:
+    "200":
+      description: As it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/supplier-purchase.yaml#/SupplierPurchase" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: removeSupplierPurchase
+  summary: Remove a supplier purchase
+  description: >-
+    Addition to the cahier (GES-10). Comptable only. Kept as removed: it leaves the lists and the totals, and the fleet expenses it covered
+    are free again, otherwise unchanged. 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404:
+    unknown. Sent again, 204 and nothing is written. Written in the audit log.
+  tags: [driver]
+  x-roles: [accountant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/SupplierPurchaseId"
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

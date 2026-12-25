@@ -49,7 +49,7 @@ const EXPECTED: Record<string, Expect> = {
   // GES-09 (0146) RV-21: the recurring rounds, as the rounds.
   "core.recurring_rounds": { app: [], ro: "none", rls: true },
   "core.recurring_round_companies": { app: [], ro: "none", rls: true },
-  // CMD-11 (0180): the recurring orders, written by the app under RLS, column by column; the worker reaches them through two definers only.
+  // CMD-11 (0181): the recurring orders, written by the app under RLS, column by column; the worker reaches them through two definers only.
   "core.recurring_orders": {
     app: ["SELECT"],
     appCols: {
@@ -475,6 +475,9 @@ const EXPECTED: Record<string, Expect> = {
   "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
   "core.equipment": { app: [], ro: "none", rls: true },
   "gestion.fleet_expenses": { app: [], ro: "none", rls: true },
+  // GES-10 (0180): the supplier purchases, through the definers only
+  "gestion.supplier_purchases": { app: [], ro: "none", rls: true },
+  "gestion.supplier_purchase_expenses": { app: [], ro: "none", rls: true },
   // GES-06 (0153): HR files, leave and clocking, through the definers only
   "gestion.staff_files": { app: [], ro: "none", rls: true },
   "gestion.staff_leaves": { app: [], ro: "none", rls: true },
@@ -1062,6 +1065,22 @@ const DRIVER_WRITER: Record<string, Rights> = {
       ],
     },
   },
+  // GES-10 (0180): the accountant's alone, by the policies
+  "gestion.supplier_purchases": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "amount_millimes",
+        "bought_on",
+        "note",
+        "reference",
+        "removed_at",
+        "removed_by",
+        "supplier",
+      ],
+    },
+  },
+  "gestion.supplier_purchase_expenses": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.documents": {
     c: { SELECT: ["created_at", "expense_id", "file_id", "id", "kind", "removed_at"] },
   },
@@ -1391,7 +1410,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GES-09 (0146): the recurring rounds and their merchants.
   "core.recurring_rounds": { t: ["INSERT", "SELECT", "UPDATE"] },
   "core.recurring_round_companies": { t: ["DELETE", "INSERT", "SELECT"] },
-  // CMD-11 (0180): the worker's due list and the SMS of a day with no order.
+  // CMD-11 (0181): the worker's due list and the SMS of a day with no order.
   "core.recurring_orders": { t: ["SELECT"] },
   "core.recurring_order_days": { t: ["SELECT"] },
   "core.order_weight_prices": {
@@ -1774,7 +1793,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
   // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
-  // CMD-11 (0180): the role, to pick an admin of the company.
+  // CMD-11 (0181): the role, to pick an admin of the company.
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "removed_at", "role"] } },
   "core.return_charges": {
     c: {

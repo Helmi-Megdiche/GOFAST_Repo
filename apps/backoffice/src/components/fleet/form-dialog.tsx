@@ -33,7 +33,8 @@ export function useFleetWrite() {
     else if (answer.status === "refused") {
       setErrors(answer.errors);
       setProblem(answer.form);
-      if (answer.form === "monthClosed") stale.current = true;
+      // A choice that is no longer free: the list behind is behind too.
+      if (answer.form === "monthClosed" || answer.errors.expense_ids) stale.current = true;
     } else {
       setProblem(answer.status);
       if (answer.status === "unsure" || answer.status === "notFound") stale.current = true;

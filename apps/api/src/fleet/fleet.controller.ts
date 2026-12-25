@@ -166,6 +166,7 @@ export class FleetController {
       from?: string;
       to?: string;
       receipt?: string;
+      purchase?: string;
     },
     @Req() req: FastifyRequest,
   ): Promise<Schemas["FleetExpenseList"]> {
@@ -175,6 +176,7 @@ export class FleetController {
       from: query.from,
       to: query.to,
       receipt: query.receipt,
+      purchase: query.purchase,
       cursor: query.cursor,
       limit: limitOf(query),
     });

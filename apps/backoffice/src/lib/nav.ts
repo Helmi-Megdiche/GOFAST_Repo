@@ -12,7 +12,8 @@ import type { Messages } from "@fastgo/i18n";
 // GH-25 25b: the navigation of the back-office. Which screens a role is offered comes from the cahier's matrix (DR01 to DR36, p.51 and 52)
 // and nothing else: an item is shown when the role has anything but a dash on at least one of its rows; otherwise the page is "no access",
 // as the API answers 403 for the same rows. The server stays the authority (it checks the rights on every action). The sidebar is the
-// mockup's (docs/ui A01-Bord, admin chrome): 6 groups, and the 24 items of that chrome plus A26 (RH, GES-06) and A34 (campaigns, BO-18), which it does not draw.
+// mockup's (docs/ui A01-Bord, admin chrome): 6 groups, and the 24 items of that chrome plus A26 (RH, GES-06), A34 (campaigns, BO-18)
+// and A35 (supplier purchases, GES-10), which it does not draw.
 
 export type NavGroupKey =
   "pilotage" | "exploitation" | "relation" | "finance" | "gestion" | "administration";
@@ -122,6 +123,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       { id: "A19", slug: "factures", label: "factures", icon: "rcpt", rows: ["DR25"] },
       { id: "A21", slug: "reglements", label: "reglements", icon: "doc", rows: ["DR26"] },
+      { id: "A35", slug: "achats", label: "achats", icon: "box", rows: ["DR02"] },
       { id: "A23", slug: "reversements", label: "reversements", icon: "ref", rows: ["DR30"] },
       { id: "A24", slug: "comptabilite", label: "comptabilite", icon: "doc", rows: ["DR02"] },
     ],

@@ -48,7 +48,7 @@ const ORDERS = new Set([
   "getOrder",
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderCopy", // CMD-11: the same scope, read by the RLS
-  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0180), another's is 404
+  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0181), another's is 404
   "createRecurringOrder",
   "getRecurringOrder",
   "stopRecurringOrder",
@@ -208,6 +208,12 @@ const FLEET = new Set([
   "getFleetExpense",
   "updateFleetExpense",
   "removeFleetExpense",
+  // GES-10: the definers of 0180 check the STORED role.
+  "listSupplierPurchases",
+  "createSupplierPurchase",
+  "getSupplierPurchase",
+  "updateSupplierPurchase",
+  "removeSupplierPurchase",
 ]);
 
 /**

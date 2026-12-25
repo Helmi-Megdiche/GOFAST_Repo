@@ -25,6 +25,7 @@ export class ExpensesService {
       from?: string;
       to?: string;
       receipt?: string;
+      purchase?: string;
       cursor?: string;
       limit: number;
     },
@@ -38,7 +39,7 @@ export class ExpensesService {
       const r = await tx.execute(
         sql`select core.fleet_expense_list(${q.vehicleId ?? null}::uuid, ${q.category ?? null}, ${from}::date, ${to}::date,
               ${q.receipt === "missing"}::boolean, ${after?.[0] ?? null}::date, ${after?.[1] ?? null}::uuid,
-              ${q.limit + 1}::integer) as body`,
+              ${q.limit + 1}::integer, ${q.purchase === "missing"}::boolean) as body`,
       );
       return (r.rows[0] as { body: { items: Expense[]; total_millimes: number; count: number } })
         .body;

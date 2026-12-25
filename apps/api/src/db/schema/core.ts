@@ -1094,6 +1094,31 @@ export const fleetExpenses = pgSchema("gestion").table("fleet_expenses", {
   removedBy: uuid("removed_by").references(() => accounts.id),
 });
 
+/** GES-10 (0180): the supplier purchases, and the fleet expenses each covers. Written and read through definers only. */
+export const supplierPurchases = pgSchema("gestion").table("supplier_purchases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplier: text("supplier").notNull(),
+  reference: text("reference"),
+  boughtOn: date("bought_on").notNull(),
+  amountMillimes: millimes("amount_millimes").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
+});
+
+export const supplierPurchaseExpenses = pgSchema("gestion").table("supplier_purchase_expenses", {
+  expenseId: uuid("expense_id")
+    .primaryKey()
+    .references(() => fleetExpenses.id),
+  purchaseId: uuid("purchase_id")
+    .notNull()
+    .references(() => supplierPurchases.id),
+});
+
 /** ESP-07 (0145): the one rating of a delivery. Written and read through definers only, never with this view. */
 export const deliveryRatings = core.table("delivery_ratings", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1211,7 +1236,7 @@ export const emailSends = core.table("email_sends", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
 
-/** CMD-11 (0180): a finished order repeated on chosen weekdays; no personal data, the content is read from the source order. */
+/** CMD-11 (0181): a finished order repeated on chosen weekdays; no personal data, the content is read from the source order. */
 export const recurringOrders = core.table("recurring_orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   ownerAccountId: uuid("owner_account_id").references(() => accounts.id),
@@ -1238,7 +1263,7 @@ export const recurringOrders = core.table("recurring_orders", {
   stoppedAt: timestamp("stopped_at", { withTimezone: true }),
 });
 
-/** CMD-11 (0180): what became of one day of a recurring order, one row at most. */
+/** CMD-11 (0181): what became of one day of a recurring order, one row at most. */
 export const recurringOrderDays = core.table(
   "recurring_order_days",
   {

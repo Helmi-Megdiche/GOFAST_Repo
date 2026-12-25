@@ -468,14 +468,18 @@ export class OrdersRepo implements OrdersPort {
     }
     // R209: the code a caller read to the agent is the proof of the order of that call, and an order never confirms itself with its own proof.
     // The first order of a customer whose phone was proved that way waits for an agent, as a guest's first order does.
-    // Only orders made since that proof count: a colleague's earlier order says nothing about this person's phone.
+    // Only their own orders made since that proof count, never a colleague's: the ones they placed, or the ones staff took for them by phone,
+    // which always carry their phone as the sender's (R102, checked by the service).
     const ownProof =
       plan.customer !== null &&
       (
         await tx.execute(
           sql`select a.phone_proved_to_staff and not exists (select 1 from core.orders o
                 where (o.owner_account_id = ${owner.account}::uuid or o.owner_company_id = ${owner.company}::uuid)
-                  and o.created_at >= a.phone_verified_at) as own_proof
+                  and o.created_at >= a.phone_verified_at
+                  and (o.created_by = a.id
+                    or (o.sender_phone = a.phone_e164
+                      and exists (select 1 from core.accounts s where s.id = o.created_by and s.kind = 'staff')))) as own_proof
                 from core.accounts a where a.id = ${plan.customer.id}::uuid`,
         )
       ).rows[0]?.own_proof === true;

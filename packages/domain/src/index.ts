@@ -20,6 +20,7 @@ export * from "./driver/offline-code";
 export * from "./driver/performance";
 export * from "./driver/pin";
 export * from "./fleet";
+export * from "./purchases";
 export * from "./hash";
 export * from "./limits";
 export * from "./order/cancel";

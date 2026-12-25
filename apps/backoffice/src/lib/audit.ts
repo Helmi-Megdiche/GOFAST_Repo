@@ -155,6 +155,9 @@ const ACTIONS = [
   "fleetExpense.created",
   "fleetExpense.changed",
   "fleetExpense.removed",
+  "supplierPurchase.created",
+  "supplierPurchase.changed",
+  "supplierPurchase.removed",
   "zone.create",
   "zone.update",
 ] as const;
@@ -194,6 +197,7 @@ const ENTITIES = [
   "vehicleMaintenance",
   "equipment",
   "fleetExpense",
+  "supplierPurchase",
   "webhook",
   "zone",
 ] as const;
@@ -356,6 +360,7 @@ const DAY_FIELDS = [
   "starts_on",
   "ends_on",
   "spent_on",
+  "bought_on",
   "read_on",
   "due_on",
   "done_on",

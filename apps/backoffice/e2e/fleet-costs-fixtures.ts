@@ -101,6 +101,7 @@ const expense = (over: Partial<Expense> & Pick<Expense, "id" | "amount_millimes"
   supplier: null,
   note: null,
   receipts: [],
+  purchase: null,
   editable: true,
   entered_by: { id: "u1", name: "Nadia B." },
   entered_at: NOW,

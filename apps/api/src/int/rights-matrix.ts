@@ -131,6 +131,9 @@ export const ROWS: Row[] = [
       // GES-07: the expenses of the fleet are company figures too (the accountant reads them; Logistique reads them by DR19).
       read("listFleetExpenses"),
       read("getFleetExpense"),
+      // GES-10: the supplier purchases are company figures; the accountant enters them (DR26).
+      read("listSupplierPurchases"),
+      read("getSupplierPurchase"),
     ],
   },
   {
@@ -412,6 +415,10 @@ export const ROWS: Row[] = [
     letters: { Cpt: "G" },
     // INV3: the accountant enters, lists and cancels payments (the stored role is checked again by the definers of 0067).
     operations: [
+      // GES-10: what the company bought, entered by the accountant alone, as the payments.
+      write("createSupplierPurchase"),
+      write("updateSupplierPurchase"),
+      write("removeSupplierPurchase"),
       write("createPayment"),
       read("listPayments"),
       write("cancelPayment"),

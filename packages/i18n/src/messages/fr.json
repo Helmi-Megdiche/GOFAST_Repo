@@ -2336,7 +2336,8 @@
         "journal": "Journal d'audit",
         "parametres": "Paramètres",
         "rh": "RH",
-        "campagnes": "Campagnes"
+        "campagnes": "Campagnes",
+        "achats": "Achats"
       }
     },
     "roles": {
@@ -5298,7 +5299,10 @@
         "merchantQuoteApproved": "Devis validé",
         "merchantQuoteClosed": "Devis clos",
         "merchantQuoteContracted": "Contrat préparé depuis un devis",
-        "merchantQuotePrepared": "Devis préparé"
+        "merchantQuotePrepared": "Devis préparé",
+        "supplierPurchase_created": "Achat ajouté",
+        "supplierPurchase_changed": "Achat modifié",
+        "supplierPurchase_removed": "Achat retiré"
       },
       "entities": {
         "account": "Compte",
@@ -5337,7 +5341,8 @@
         "webhook": "Webhook",
         "staffFile": "Dossier RH",
         "campaign": "Campagne",
-        "merchantQuote": "Devis commerçant"
+        "merchantQuote": "Devis commerçant",
+        "supplierPurchase": "Achat"
       },
       "fields": {
         "name": "Nom",
@@ -5399,7 +5404,12 @@
         "from": "Du",
         "to": "Au",
         "leave_id": "Congé",
-        "shift_id": "Pointage"
+        "shift_id": "Pointage",
+        "bought_on": "Date de l'achat",
+        "expense_ids": "Dépenses couvertes",
+        "supplier": "Fournisseur",
+        "reference": "Numéro de facture",
+        "note": "Note"
       },
       "roles": {
         "driver": "Livreur",
@@ -7724,7 +7734,11 @@
         "notFound": "Cet élément n'existe plus. Fermez cette fenêtre pour actualiser la liste.",
         "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
         "unavailable": "Le service ne répond pas. Réessayez dans un instant.",
-        "unsure": "La connexion a été coupée : l'enregistrement n'est pas confirmé. Renvoyez sans rien changer, c'est sans risque ; avant de modifier la saisie, vérifiez la liste."
+        "unsure": "La connexion a été coupée : l'enregistrement n'est pas confirmé. Renvoyez sans rien changer, c'est sans risque ; avant de modifier la saisie, vérifiez la liste.",
+        "supplierRequired": "Indiquez le fournisseur.",
+        "expenseNotFound": "Une dépense cochée n'existe plus. La liste est actualisée : vérifiez la sélection.",
+        "expenseTaken": "Une dépense cochée est déjà couverte par un autre achat. La liste est actualisée : vérifiez la sélection.",
+        "tooManyExpenses": "Cochez au plus 100 dépenses."
       },
       "maintenance": {
         "add": "Ajouter un entretien",
@@ -7897,7 +7911,8 @@
         "receiptAdded": "Justificatif ajouté.",
         "correctKm": "Corriger le kilométrage",
         "correctKmOf": "Corriger le kilométrage : {category}, {day}",
-        "kmOnly": "Le mois est clôturé : seul le kilométrage peut encore être corrigé. Videz le champ pour le retirer."
+        "kmOnly": "Le mois est clôturé : seul le kilométrage peut encore être corrigé. Videz le champ pour le retirer.",
+        "purchase": "Achat : <what></what>"
       },
       "mileage": {
         "title": "Kilométrage",
@@ -8749,6 +8764,65 @@
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez."
       }
+    },
+    "purchases": {
+      "title": "Achats",
+      "subtitle": "Achats auprès des fournisseurs",
+      "add": "Ajouter un achat",
+      "editTitle": "Corriger l'achat",
+      "viewTitle": "Détail de l'achat",
+      "filtersLabel": "Filtrer les achats",
+      "search": "Fournisseur ou numéro",
+      "from": "Du",
+      "to": "Au",
+      "badPeriod": "La date de fin est avant la date de début.",
+      "clear": "Effacer les filtres",
+      "total": "Total",
+      "count": "{count, plural, one {<n>#</n> achat} other {<n>#</n> achats}}",
+      "caption": "Liste des achats",
+      "loading": "Chargement des achats…",
+      "error": "Impossible de charger les achats.",
+      "retry": "Réessayer",
+      "empty": "Aucun achat enregistré.",
+      "emptyFiltered": "Aucun achat ne correspond à ces filtres.",
+      "columns": {
+        "day": "Date",
+        "supplier": "Fournisseur",
+        "note": "Note",
+        "fleet": "Dont flotte",
+        "amount": "Montant",
+        "actions": "Actions"
+      },
+      "covered": "{count, plural, one {<n>#</n> dépense} other {<n>#</n> dépenses}}",
+      "overBadge": "Dépasse l'achat",
+      "closed": "Mois clôturé",
+      "view": "Voir",
+      "viewOf": "Voir l'achat : {supplier}",
+      "editOf": "Modifier l'achat : {supplier}",
+      "removeOf": "Retirer l'achat : {supplier}",
+      "supplier": "Fournisseur",
+      "reference": "Numéro de facture (facultatif)",
+      "referenceTaken": "Ce fournisseur a déjà un achat avec ce numéro.",
+      "day": "Date de l'achat",
+      "amount": "Montant TTC (TND)",
+      "note": "Ce qui a été acheté (facultatif)",
+      "expenses": "Dépenses de flotte couvertes",
+      "noExpenses": "Aucune dépense de flotte sans achat.",
+      "loadingExpenses": "Chargement des dépenses…",
+      "expensesError": "Impossible de charger les dépenses.",
+      "moreExpenses": "Afficher plus de dépenses",
+      "ticked": "{count, plural, =0 {Aucune dépense cochée} one {<n>#</n> dépense cochée} other {<n>#</n> dépenses cochées}}",
+      "over": "Les dépenses cochées dépassent le montant de l'achat. Vérifiez le montant ; l'enregistrement reste possible.",
+      "overRead": "Les dépenses couvertes dépassent le montant de l'achat.",
+      "noneCovered": "Aucune dépense de flotte.",
+      "enteredBy": "Saisi par",
+      "closedText": "Le mois est clôturé en comptabilité : cet achat ne peut plus être modifié.",
+      "close": "Fermer",
+      "removeTitle": "Retirer cet achat ?",
+      "removeText": "Il quitte la liste et le total. Les dépenses de flotte qu'il couvrait restent, sans achat.",
+      "added": "Achat ajouté.",
+      "saved": "Achat enregistré.",
+      "removed": "Achat retiré."
     }
   },
   "driverApp": {
