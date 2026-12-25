@@ -86,7 +86,8 @@ final class Order_Screen {
 	 * @param \WC_Order $order A sent order.
 	 */
 	private static function tracking( \WC_Order $order ) {
-		$number = '<bdi dir="ltr">' . esc_html( (string) $order->get_meta( Sender::TRACKING ) ) . '</bdi>';
+		// A span: wp_kses_post() drops a bdi.
+		$number = '<span dir="ltr">' . esc_html( (string) $order->get_meta( Sender::TRACKING ) ) . '</span>';
 		$url    = (string) $order->get_meta( Sender::TRACKING_URL );
 		echo wp_kses_post( '' === $url ? $number : '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $number . '</a>' );
 	}
@@ -120,8 +121,9 @@ final class Order_Screen {
 	private static function headline( \WC_Order $order ) {
 		switch ( $order->get_meta( Sender::STATE ) ) {
 			case 'sent':
-				if ( Sender::open_price( $order ) ) {
-					return __( 'New price to accept', 'gofast-delivery' );
+				$new = Sender::open_price( $order );
+				if ( $new ) {
+					return 'refused' === $new['status'] ? __( 'New price refused', 'gofast-delivery' ) : __( 'New price to accept', 'gofast-delivery' );
 				}
 				$status = Text::status( (string) $order->get_meta( Sender::STATUS ) );
 				return 'yes' === $order->get_meta( Sender::TEST )

@@ -9438,6 +9438,7 @@
     "notSentNote": "لم يُرسل إلى GOFAST. {reason}",
     "newPrice": "السعر الجديد بعد الوزن",
     "newPriceTitle": "سعر جديد في انتظار موافقتك",
+    "newPriceRefused": "تم رفض السعر الجديد",
     "howToAnswer": "التسليم في انتظار ردك. اختره من إجراءات الطلب.",
     "acceptPrice": "قبول سعر GOFAST الجديد",
     "refusePrice": "رفض سعر GOFAST الجديد",

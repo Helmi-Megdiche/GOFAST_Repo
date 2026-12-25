@@ -744,7 +744,7 @@ describe("PRO-08 a WooCommerce shop", () => {
     expect(await q("select shop_reference from core.orders where id = $1", [gofastId])).toEqual([
       { shop_reference: String(id) },
     ]);
-    const link = `<a href="${ORIGIN}/fr/suivi?n=${tracking}" target="_blank" rel="noopener">`;
+    const link = `<a href="${ORIGIN}/fr/suivi?n=${tracking}" target="_blank" rel="noopener"><span dir="ltr">${tracking}</span></a>`;
     expect(await orderPage(id)).toContain(link);
     expect((await admin.get("/wp-admin/admin.php?page=wc-orders")).body).toContain(link);
   });
@@ -781,6 +781,8 @@ describe("PRO-08 a WooCommerce shop", () => {
     expect((await inShop(id)).notes.join()).toContain("The new price is refused.");
     expect(page).toContain('value="gofast_accept_price"');
     expect(page).not.toContain('value="gofast_refuse_price"');
+    expect(page).toContain("<strong>New price refused</strong>");
+    expect(page).not.toContain("New price to accept");
   });
 
   it("PRO-08 R208: a price that moved since the page was opened, or was not on it, changes nothing", async () => {

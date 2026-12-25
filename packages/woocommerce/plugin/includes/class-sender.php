@@ -561,6 +561,9 @@ final class Sender {
 						$text = __( 'The price changed since you opened the order. Your answer was not taken: check the new price, then choose again.', 'gofast-delivery' );
 					} elseif ( 429 === $status ) {
 						$text = __( 'GOFAST received too many requests. Your answer was not taken: try again in a few minutes.', 'gofast-delivery' );
+					} elseif ( in_array( $status, array( 401, 403, 404 ), true ) ) {
+						// Another try does not help: the key was revoked, or it is of another company.
+						$text = Text::reason( 'key' );
 					} elseif ( 0 === $status ) {
 						$text = __( 'GOFAST did not answer. Check the price on the order before you answer again.', 'gofast-delivery' );
 					} else {

@@ -9438,6 +9438,7 @@
     "notSentNote": "Not sent to GOFAST. {reason}",
     "newPrice": "New price after weighing",
     "newPriceTitle": "New price to accept",
+    "newPriceRefused": "New price refused",
     "howToAnswer": "The delivery waits for your answer. Choose it in the order actions.",
     "acceptPrice": "Accept the new GOFAST price",
     "refusePrice": "Refuse the new GOFAST price",

@@ -86,7 +86,7 @@ final class Webhook {
 			return new \WP_REST_Response( array( 'taken' => false ), 200 );
 		}
 		if ( $weighed ) {
-			// The event holds no price: the order is read at GOFAST, at once and in the background.
+			// The event holds no price: the background queue reads the order at GOFAST.
 			as_enqueue_async_action( Sender::HOOK_SYNC, array( $id, 1 ), Sender::GROUP );
 			return new \WP_REST_Response( array( 'taken' => true ), 200 );
 		}

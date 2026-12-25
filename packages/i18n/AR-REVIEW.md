@@ -7921,6 +7921,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.needAdmin` | يجب أن يُنشئ المفتاح أحد مسؤولي شركتك لدى GOFAST. | La clé doit être créée par un administrateur de votre entreprise chez GOFAST. | [ ] |
 | `woocommercePlugin.needHttps` | يجب أن يبدأ عنوان متجرك بـ https:// حتى ترسل GOFAST الحالات. | L'adresse de votre boutique doit commencer par https:// pour que GOFAST envoie les statuts. | [ ] |
 | `woocommercePlugin.newPrice` | السعر الجديد بعد الوزن | Nouveau prix après pesée | [ ] |
+| `woocommercePlugin.newPriceRefused` | تم رفض السعر الجديد | Nouveau prix refusé | [ ] |
 | `woocommercePlugin.newPriceTitle` | سعر جديد في انتظار موافقتك | Nouveau prix à accepter | [ ] |
 | `woocommercePlugin.noAnswer` | لا تُجيب GOFAST. أعد المحاولة بعد بضع دقائق. | GOFAST ne répond pas. Réessayez dans quelques minutes. | [ ] |
 | `woocommercePlugin.notAllowed` | لا يحق لك القيام بهذا. | Vous n'avez pas le droit de faire cela. | [ ] |

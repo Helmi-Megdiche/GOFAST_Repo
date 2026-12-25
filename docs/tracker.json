@@ -1533,6 +1533,13 @@
    "prs": [564]
   },
   {
+   "id": "QA5",
+   "group": "merchants",
+   "title": "The shop's own order number, the tracking link and the answer to a new price for a shop's software and the WooCommerce module",
+   "state": "done",
+   "prs": [594]
+  },
+  {
    "id": "XC6",
    "group": "borest",
    "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",
