@@ -190,3 +190,8 @@ export const CASH_HANDOVER_CUTOFF_HOUR_TUNIS = 18;
 
 /** PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): R304, D8: the handover is due this many Tunis days after the oldest unremitted collection. */
 export const CASH_HANDOVER_DAY_OFFSET = 1;
+
+/** PROVISIONAL (CMD-11, the cahier is silent): the order of a recurring day is made this long before its pickup starts. */
+export const RECURRING_LEAD_MS = 24 * 3_600_000;
+/** PROVISIONAL (CMD-11): the most live recurring orders one customer or company has. */
+export const RECURRING_MAX = 20;

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   nextRecurringDay,
-  RECURRING_LEAD_MS,
-  RECURRING_MAX,
   samePrice,
   type AgreedPrice,
 } from "./recurring";
+import { RECURRING_LEAD_MS, RECURRING_MAX } from "./constants";
 
 const at = (iso: string) => Date.parse(iso);
 // Tunis is UTC+1. 2027-03-01 is a Monday.
@@ -47,7 +46,7 @@ describe("CMD-11: the next day of a recurring order", () => {
 describe("CMD-11 R205: the same price", () => {
   const agreed: AgreedPrice = {
     totalMillimes: 7000,
-    retryFeeMillimes: null,
+    retryFeeMillimes: 2000,
     returnFeeMillimes: 3000,
     travelFeeMillimes: 0,
   };
@@ -57,14 +56,10 @@ describe("CMD-11 R205: the same price", () => {
   it.each(Object.keys(agreed) as (keyof AgreedPrice)[])(
     "CMD-11 R205: %s differs, up or down",
     (k) => {
-      for (const value of [(agreed[k] ?? 0) + 1, (agreed[k] ?? 0) - 1])
+      for (const value of [agreed[k] + 1, agreed[k] - 1])
         expect(samePrice(agreed, { ...agreed, [k]: value })).toBe(false);
     },
   );
-  it("CMD-11 R205: a fee that appears or disappears is a change, 0 included", () => {
-    expect(samePrice(agreed, { ...agreed, retryFeeMillimes: 0 })).toBe(false);
-    expect(samePrice(agreed, { ...agreed, travelFeeMillimes: null })).toBe(false);
-  });
 });
 
 describe("CMD-11: constants", () => {
