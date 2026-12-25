@@ -1083,6 +1083,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.status_draft` | مسودة | Brouillon | [ ] |
 | `backoffice.audit.words.status_stopped` | موقوف | Arrêté | [ ] |
 | `backoffice.audit.yes` | نعم | Oui | [ ] |
+| `backoffice.bankStatements.errors.alreadyImported` | سبق استيراد هذا الملف. | Ce fichier a déjà été importé. | [ ] |
+| `backoffice.bankStatements.errors.empty` | تعذّرت قراءة أي سطر من هذا الملف. تحقّق من الأعمدة المختارة. | Aucune ligne de ce fichier ne peut être lue. Vérifiez les colonnes choisies. | [ ] |
+| `backoffice.bankStatements.errors.linesDecided` | تمت مطابقة أسطر من هذا الكشف أو وضعها جانبًا. ألغِ ذلك أولًا. | Des lignes de ce relevé ont été rapprochées ou mises de côté. Annulez d’abord ces actions. | [ ] |
+| `backoffice.bankStatements.errors.notDecided` | هذا السطر في انتظار المطابقة من قبل. حدّث القائمة. | Cette ligne est déjà à rapprocher. Actualisez la liste. | [ ] |
+| `backoffice.bankStatements.errors.notLast` | لا يمكن حذف سوى آخر كشف مستورد لهذا الحساب. | Seul le dernier relevé importé de ce compte peut être retiré. | [ ] |
+| `backoffice.bankStatements.errors.notMatchable` | لم يعد من الممكن مطابقة إحدى الدفعات المختارة. حدّث القائمة. | Un des règlements choisis ne peut plus être rapproché. Actualisez la liste. | [ ] |
+| `backoffice.bankStatements.errors.notToMatch` | لم يعد هذا السطر في انتظار المطابقة. حدّث القائمة. | Cette ligne n’est plus à rapprocher. Actualisez la liste. | [ ] |
+| `backoffice.bankStatements.errors.sumDiffers` | مجموع الدفعات المختارة لا يساوي مبلغ السطر. | Le total des règlements choisis n’est pas égal au montant de la ligne. | [ ] |
+| `backoffice.bankStatements.errors.tooManyLines` | عدد أسطر هذا الملف كبير جدًا. صدّر فترة أقصر. | Ce fichier a trop de lignes. Exportez une période plus courte. | [ ] |
 | `backoffice.campaigns.approve` | مصادقة | Valider | [ ] |
 | `backoffice.campaigns.approveConfirm` | المصادقة على الحملة | Valider la campagne | [ ] |
 | `backoffice.campaigns.approveEmail` | {count, plural, =0 {لن يتلقى أي شخص رسالة إلكترونية.} one {سيتلقى شخص واحد (<n>#</n>) رسالة إلكترونية.} two {سيتلقى شخصان (<n>#</n>) رسالة إلكترونية.} few {سيتلقى <n>#</n> أشخاص رسالة إلكترونية.} many {سيتلقى <n>#</n> شخصًا رسالة إلكترونية.} other {سيتلقى <n>#</n> شخص رسالة إلكترونية.}} | {count, plural, =0 {Personne ne recevra d'e-mail.} one {<n>#</n> personne recevra un e-mail.} other {<n>#</n> personnes recevront un e-mail.}} | [ ] |

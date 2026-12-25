@@ -8292,6 +8292,19 @@
         "leave": "Quitter"
       },
       "approveNow": "Ce sont les chiffres du moment : les personnes sont fixées au début de l'envoi."
+    },
+    "bankStatements": {
+      "errors": {
+        "alreadyImported": "Ce fichier a déjà été importé.",
+        "empty": "Aucune ligne de ce fichier ne peut être lue. Vérifiez les colonnes choisies.",
+        "tooManyLines": "Ce fichier a trop de lignes. Exportez une période plus courte.",
+        "notLast": "Seul le dernier relevé importé de ce compte peut être retiré.",
+        "linesDecided": "Des lignes de ce relevé ont été rapprochées ou mises de côté. Annulez d’abord ces actions.",
+        "notToMatch": "Cette ligne n’est plus à rapprocher. Actualisez la liste.",
+        "notMatchable": "Un des règlements choisis ne peut plus être rapproché. Actualisez la liste.",
+        "sumDiffers": "Le total des règlements choisis n’est pas égal au montant de la ligne.",
+        "notDecided": "Cette ligne est déjà à rapprocher. Actualisez la liste."
+      }
     }
   },
   "driverApp": {

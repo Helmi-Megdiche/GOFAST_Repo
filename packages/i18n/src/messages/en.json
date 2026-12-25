@@ -8292,6 +8292,19 @@
         "leave": "Leave"
       },
       "approveNow": "These are the numbers now: the people are taken when the sending begins."
+    },
+    "bankStatements": {
+      "errors": {
+        "alreadyImported": "This file has already been imported.",
+        "empty": "No line of this file can be read. Check the columns you chose.",
+        "tooManyLines": "This file has too many lines. Export a shorter period.",
+        "notLast": "Only the last statement imported for this account can be removed.",
+        "linesDecided": "Lines of this statement were matched or set aside. Undo those first.",
+        "notToMatch": "This line is no longer waiting for a match. Refresh the list.",
+        "notMatchable": "One of the chosen payments can no longer be matched. Refresh the list.",
+        "sumDiffers": "The total of the chosen payments does not equal the line amount.",
+        "notDecided": "This line is already waiting for a match. Refresh the list."
+      }
     }
   },
   "driverApp": {
