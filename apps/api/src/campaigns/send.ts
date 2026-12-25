@@ -56,7 +56,7 @@ const sendingHour = (at: Date): boolean => {
 };
 
 /**
- * One pass of the campaigns (BO-18, migration 0171, login `fastgo_worker`): prepares the queue, then claims, sends and records one
+ * One pass of the campaigns (BO-18, migration 0172, login `fastgo_worker`): prepares the queue, then claims, sends and records one
  * message at a time. The claim is committed before the send: a crash after it never sends twice (at most once), and only a
  * `NotSentError` is tried again. A `MailHeldError` counts no try and ends the e-mails of the pass; the SMS still leave. After
  * `campaignSmsFailuresInARow` SMS failures in a row the pass sends no more SMS; the e-mails go on. Nothing of a failure is logged but

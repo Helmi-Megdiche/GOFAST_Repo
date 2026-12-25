@@ -88,7 +88,7 @@ export const promoCodes = core.table("promo_codes", {
   stoppedAt: timestamp("stopped_at", { withTimezone: true }),
 });
 
-/** BO-18 (0171): the campaigns. Content never changes; `status` is draft, approved or stopped. */
+/** BO-18 (0172): the campaigns. Content never changes; `status` is draft, approved or stopped. */
 export const campaigns = core.table("campaigns", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -108,7 +108,7 @@ export const campaigns = core.table("campaigns", {
   cutShort: boolean("cut_short").notNull().default(false),
 });
 
-/** BO-18 (0171): one message of a campaign to one person on one channel; for definers only. No address is kept. */
+/** BO-18 (0172): one message of a campaign to one person on one channel; for definers only. No address is kept. */
 export const campaignMessages = core.table("campaign_messages", {
   id: uuid("id").primaryKey().defaultRandom(),
   campaignId: uuid("campaign_id").notNull(),

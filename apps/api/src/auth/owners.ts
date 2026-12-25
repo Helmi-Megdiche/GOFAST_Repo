@@ -333,7 +333,7 @@ const PROMO_CODES = new Set([
 ]);
 
 /**
- * BO-18 (YB1): the campaigns. Staff only; the check is the RLS of `core.campaigns` (0171) and the definers, which read the stored role.
+ * BO-18 (YB1): the campaigns. Staff only; the check is the RLS of `core.campaigns` (0172) and the definers, which read the stored role.
  * The way out of a message is public: the token is the proof.
  */
 const CAMPAIGNS = new Set([

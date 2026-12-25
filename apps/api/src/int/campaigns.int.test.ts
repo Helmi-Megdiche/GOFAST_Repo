@@ -737,6 +737,34 @@ describe("BO-18: an SMS provider that is down", () => {
     expect((await read(campaign.id)).sms_counts.sent).toBe(20);
   });
 
+  it("BO-18: three messages always refused never stand before the others", async () => {
+    for (let n = 0; n < 8; n++) await person({ notifyEmail: false });
+    const campaign = await approved();
+    // the first three people tried are refused for ever, as with a wrong number
+    const refused = new Set<string>();
+    const passes = [tunis("10:00"), tunis("10:05"), tunis("10:10"), tunis("10:15")];
+    const left: string[] = [];
+    for (const at of passes) {
+      const sms = {
+        send: async (to: string) => {
+          if (refused.size < 3) refused.add(to);
+          if (refused.has(to)) throw new NotSentError("wrong number");
+          left.push(to);
+        },
+      };
+      const f = fakes();
+      await pass({ ...f, deps: { ...f.deps, sms } }, at);
+    }
+    expect(new Set(left).size).toBe(5);
+    expect(left).toHaveLength(5);
+    expect((await read(campaign.id)).sms_counts).toEqual({
+      waiting: 0,
+      sent: 5,
+      failed: 3,
+      skipped: 0,
+    });
+  });
+
   it("BO-18: unknown failures count too", async () => {
     for (let n = 0; n < 5; n++) await person({ notifyEmail: false });
     await approved();

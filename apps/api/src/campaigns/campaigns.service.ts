@@ -6,7 +6,7 @@ import { PROVISIONAL } from "../provisional.ts";
 
 // BO-18 (YB1, provisional): the SMS and e-mail campaigns. Operations or admin prepares one; management approves it, never its author; it
 // can be stopped for good. This class refuses what the input alone decides (RV-22); the author, the state and the audit log are the
-// definers' of migration 0171. The worker sends (`send.ts`).
+// definers' of migration 0172. The worker sends (`send.ts`).
 
 export type CampaignOut = components["schemas"]["Campaign"];
 export type CampaignCreateIn = components["schemas"]["CampaignCreate"];

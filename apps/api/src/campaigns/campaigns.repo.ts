@@ -21,7 +21,7 @@ const pgDetail = (error: unknown): string | undefined => {
   return e.cause?.detail ?? e.detail;
 };
 
-/** What the definers of 0171 raise, as the API's own error (the contract's table). */
+/** What the definers of 0172 raise, as the API's own error (the contract's table). */
 export const campaignErrorOf = (error: unknown): ApiError | undefined => {
   const code = pgCode(error);
   const hint = pgHint(error);
@@ -98,7 +98,7 @@ async function withCounts(tx: Tx, found: Raw[]): Promise<CampaignRow[]> {
   });
 }
 
-/** BO-18: reads under the actor (RLS); every step runs its definer (0171) and the read of its result in one transaction. */
+/** BO-18: reads under the actor (RLS); every step runs its definer (0172) and the read of its result in one transaction. */
 export class CampaignsRepo implements CampaignsPort {
   constructor(private readonly db: Db) {}
 

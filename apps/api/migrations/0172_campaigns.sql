@@ -68,7 +68,7 @@ create table core.campaign_messages (
   constraint campaign_messages_attempts check (attempts >= 0),
   constraint campaign_messages_sent check ((status = 'sent') = (sent_at is not null))
 );
-create index campaign_messages_queued on core.campaign_messages (created_at, campaign_id, id) where status = 'queued';
+create index campaign_messages_queued on core.campaign_messages (attempts, created_at, campaign_id, id) where status = 'queued';
 create index campaign_messages_sending on core.campaign_messages (last_try_at) where status = 'sending';
 create index campaign_messages_counts on core.campaign_messages (campaign_id, channel, status);
 
@@ -344,9 +344,11 @@ begin
   loop
     select m.id, m.account_id, m.channel, c.audience, c.sms, c.email into v
       from core.campaign_messages m join core.campaigns c on c.id = m.campaign_id
-     where m.status = 'queued' and (m.last_try_at is null or m.last_try_at < p_pass) and (p_email or m.channel <> 'email') and (p_sms or m.channel <> 'sms')
+     where m.status = 'queued' and (m.last_try_at is null or m.last_try_at < p_pass)
+       and (p_email or m.channel <> 'email') and (p_sms or m.channel <> 'sms')
        and c.status = 'approved' and (p_at at time zone 'Africa/Tunis')::date between c.starts_on and c.ends_on
-     order by m.created_at, m.campaign_id, m.id
+     -- the least tried first: a message that keeps being refused never stands before the others
+     order by m.attempts, m.created_at, m.campaign_id, m.id
      limit 1
        for update of m skip locked;
     if not found then return; end if;
