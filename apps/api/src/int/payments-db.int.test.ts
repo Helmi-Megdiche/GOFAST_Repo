@@ -586,9 +586,21 @@ describe("#349: the cash a driver collected settles the invoice", () => {
 
   it("#349 R601 R606 cash recorded after the order ended lost makes the invoice and settles it (PROVISIONAL)", async () => {
     const c = await cashOrder(5000);
-    await lose(c.id);
+    await q("begin");
+    await q("set local session_replication_role = replica");
+    await q(
+      "update core.orders set status = 'lost', ended_at = '2026-12-11T08:00:00Z' where id = $1",
+      [c.id],
+    );
+    await q("commit");
     expect(await invoiceRows(c.id)).toEqual([]);
     await collect(c.driver, c.mission);
+    // Collected on 10 December at 23:30 UTC by the phone's clock: the invoice is never dated before the order ended.
+    const [dated] = await rows(
+      "select issued_at from gestion.invoices where source_order_id = $1",
+      [c.id],
+    );
+    expect((dated!.issued_at as Date).toISOString()).toBe("2026-12-11T08:00:00.000Z");
     expect(await invoiceRows(c.id)).toEqual([
       { total_millimes: "5000", due_millimes: "0", status: "paid" },
     ]);
