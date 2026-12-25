@@ -305,6 +305,27 @@ describe("FIN-11 the sign of the amounts", () => {
       ),
     ).toEqual([25_000]);
   });
+  it.each([
+    "Montant retrait;Montant dépôt",
+    "Withdrawal amount;Deposit amount",
+    "Montant débit;Montant versement",
+    "Retrait;Dépôt;Montant total",
+  ])("reads the two amount columns of %s, also as the last statement had them", (names) => {
+    const text = `Date;Libellé;${names}\n01/12/2026;A;2,000;;2,000\n02/12/2026;B;;5,000;5,000`;
+    const guessed = guessStatement(text);
+    expect(guessed.uncertain).toBe(false);
+    expect(millimes(text)).toEqual([-2000, 5000]);
+    expect(presetColumns(text, guessed.columns)).toMatchObject({
+      columns: guessed.columns,
+      uncertain: false,
+    });
+  });
+  it("keeps the amount column beside two columns of fees or counts", () => {
+    for (const names of ["Frais de retrait;Frais de dépôt", "Nombre de retraits;Nombre de dépôts"])
+      expect(millimes(`Date;Libellé;Montant;${names}\n01/12/2026;A;-25,000;1;2`)).toEqual([
+        -25_000,
+      ]);
+  });
   it("keeps the pair Retrait and Dépôt of the last statement, and doubts two debit columns", () => {
     const text = "Date;Libellé;Retrait;Dépôt\n01/12/2026;A;200,000;\n03/12/2026;B;;12,500";
     expect(presetColumns(text, guessColumns(text))).toMatchObject({ uncertain: false });

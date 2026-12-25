@@ -126,6 +126,31 @@ test("FIN-11 the button of A21 opens the statements; the menu keeps Règlements;
   expect(fake.unexpected).toEqual([]);
 });
 
+test("FIN-11 what was compared is asked again when midnight changes what is read", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(`${HOME}/import`);
+  // 23:55 in Tunis on 10 December: the last line is still in the future.
+  await page.clock.setFixedTime("2026-12-10T22:55:00Z");
+  const text = "Date;Libellé;Montant\n09/12/2026;A;1,000\n11/12/2026;DEMAIN;500,000";
+  await choose(page, file("releve-minuit.csv", text));
+  await page.getByRole("textbox", { name: "Compte bancaire" }).fill("Compte courant");
+  await expect(importButton(page)).toHaveText("Importer 1 ligne");
+  await compared(page).check();
+  // Nothing on the page changes at midnight by itself: the button finds it.
+  await page.clock.setFixedTime("2026-12-10T23:05:00Z");
+  await importButton(page).click();
+  await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  await expect(compared(page)).not.toBeChecked();
+  await expect(compared(page)).toBeFocused();
+  expect(posts(fake)).toHaveLength(0);
+  await compared(page).check();
+  await importButton(page).click();
+  await expect(page.getByRole("heading", { name: "Relevé importé" })).toBeFocused();
+  expect(posts(fake)).toHaveLength(1);
+});
+
 test("FIN-11 import a signed comma file; the same file is refused and nothing chosen is lost", async ({
   page,
 }) => {

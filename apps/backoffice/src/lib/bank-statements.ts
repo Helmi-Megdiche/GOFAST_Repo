@@ -78,6 +78,8 @@ const WEAK = {
   credit: /depot|versement|deposit|\bpaid in|ايداع/,
   amount: /^mouvements?\b/,
 };
+/** Beside a column of amounts, two of these are no pair of amounts. */
+const COUNTED = /frais|commission|\bfees?\b|nombre|\bnb|number|عمولة|عدد/;
 const notMoney = (name: string) =>
   BALANCE.test(name) || HEADERS.date.test(name) || HEADERS.reference.test(name);
 
@@ -103,15 +105,29 @@ function headerRoles(cells: string[]): Partial<Record<Role, number>> {
     found[role] = hit.column;
     taken.add(hit.column);
   }
-  if (found.amount !== undefined) return found;
   const weak = (role: keyof typeof WEAK) => {
-    const at = names.findIndex((n, c) => !taken.has(c) && WEAK[role].test(n) && !notMoney(n));
+    const at = names.findIndex(
+      (n, c) =>
+        (!taken.has(c) || c === found.amount) &&
+        WEAK[role].test(n) &&
+        !notMoney(n) &&
+        (found.amount === undefined || !COUNTED.test(n)),
+    );
     return at >= 0 ? at : undefined;
   };
   const debit = found.debit ?? weak("debit");
   const credit = found.credit ?? weak("credit");
-  if (debit !== undefined && credit !== undefined) return { ...found, debit, credit };
-  if (found.debit !== undefined || found.credit !== undefined) return found;
+  // Two columns named for a side each say more than an amount beside them ("Retrait;Dépôt;Montant total"), or are that amount
+  // ("Montant retrait;Montant dépôt").
+  if (debit !== undefined && credit !== undefined && debit !== credit) {
+    const { amount, ...others } = found;
+    const pair = { ...others, debit, credit };
+    return amount === undefined || amount === debit || amount === credit
+      ? pair
+      : { ...pair, amount };
+  }
+  if (found.amount !== undefined || found.debit !== undefined || found.credit !== undefined)
+    return found;
   const amount = weak("amount");
   return amount === undefined ? found : { ...found, amount };
 }

@@ -92,10 +92,8 @@ export function ImportScreen() {
     known: BankReadLine[];
   } | null>(null);
   const [removed, setRemoved] = useState(false);
-  // The file and the columns the person compared with the statement.
-  const [comparedFor, setComparedFor] = useState<{ loaded: Loaded; columnsKey: string } | null>(
-    null,
-  );
+  // The file, the columns and the day of what the person compared with the statement.
+  const [comparedFor, setComparedFor] = useState<{ loaded: Loaded; readKey: string } | null>(null);
   const [notCompared, setNotCompared] = useState(false);
   const reading = useRef(0);
   const accountBox = useRef<HTMLDivElement>(null);
@@ -134,11 +132,11 @@ export function ImportScreen() {
     !!preset?.changed &&
     columns?.decimal === preset.columns.decimal &&
     columns.date_format === preset.columns.date_format;
-  // The guess of the columns can be wrong: nothing leaves before the person compared what was read with the statement. Another file or
-  // another choice of columns asks again.
-  const columnsKey = JSON.stringify(columns);
+  // The guess of the columns can be wrong: nothing leaves before the person compared what was read with the statement. Another file,
+  // another choice of columns or another day (a line of tomorrow is read after midnight) asks again.
+  const readKey = JSON.stringify([columns, today]);
   const compared =
-    loaded !== null && comparedFor?.loaded === loaded && comparedFor.columnsKey === columnsKey;
+    loaded !== null && comparedFor?.loaded === loaded && comparedFor.readKey === readKey;
   const tooMany = read !== null && read.lines.length + read.skipped.length > BANK_LIMITS.rows;
 
   async function pick(file: File | null) {
@@ -148,6 +146,7 @@ export function ImportScreen() {
     setEdited(null);
     setFileProblem(null);
     setRemoved(false);
+    setNotCompared(false);
     step.setError(null);
     if (!file) return;
     const answer = await load(file);
@@ -166,7 +165,9 @@ export function ImportScreen() {
       accountBox.current?.querySelector<HTMLElement>("input, select")?.focus();
       return;
     }
-    if (!compared) {
+    // The page does not draw itself again at midnight.
+    if (!compared || todayTunis() !== today) {
+      setComparedFor(null);
       setNotCompared(true);
       document.getElementById("bank-compared")?.focus();
       return;
@@ -310,7 +311,7 @@ export function ImportScreen() {
             checked={compared}
             onChange={(e) => {
               setNotCompared(false);
-              setComparedFor(e.target.checked && loaded ? { loaded, columnsKey } : null);
+              setComparedFor(e.target.checked && loaded ? { loaded, readKey } : null);
             }}
           />
         ) : null}
