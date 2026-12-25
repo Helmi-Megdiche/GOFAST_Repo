@@ -53,3 +53,31 @@ Refund:
     refunded_on: { type: string, format: date }
     entered_by: { $ref: "payment.yaml#/PaymentActor" }
     entered_at: { $ref: "common.yaml#/UtcTimestamp" }
+# ZA1 (R606, R608, A20): what was paid back on one invoice, and what still can be.
+RefundableCreditNote:
+  type: object
+  required: [credit_note_id, credit_note_number, refundable_millimes]
+  additionalProperties: false
+  properties:
+    credit_note_id: { $ref: "common.yaml#/ResourceId" }
+    credit_note_number:
+      type: string
+      pattern: "^AV-[0-9]{4}-[0-9]{7}$"
+    refundable_millimes:
+      description: >-
+        The most `createRefund` accepts on this credit note now: min(its total − its refunds, what the customer paid beyond what they owe), and 0 when
+        nothing can be paid back (the customer had not paid, or it is all refunded). Two credit notes share the same overpaid amount: do not add them.
+      oneOf: [{ $ref: "common.yaml#/Money" }]
+InvoiceRefunds:
+  type: object
+  required: [refundable, items]
+  additionalProperties: false
+  properties:
+    refundable:
+      type: array
+      description: Every issued credit note of the invoice, oldest first.
+      items: { $ref: "#/RefundableCreditNote" }
+    items:
+      type: array
+      description: The refunds of the invoice, newest first.
+      items: { $ref: "#/Refund" }

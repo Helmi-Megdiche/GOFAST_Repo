@@ -1,7 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
-import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, stallBody } from "./helpers";
 import {
+  LOCALES,
+  VIEWPORTS,
+  alertOf,
+  apiError,
+  checkPage,
+  fakeApi,
+  me,
+  stallBody,
+} from "./helpers";
+import {
+  DRIVER_ID,
+  STAFF,
+  ZONE_BARDO,
+  ZONE_LAC,
+  catalogHandler,
   ID_A,
   ID_B,
   ID_C,
@@ -32,9 +46,21 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await page.setViewportSize(viewport);
-      const api = await fakeApi(page, { me: me("agent"), orders: pages });
-      await page.goto(`/${locale.code}/commandes`);
+      const api = await fakeApi(page, {
+        me: me("agent"),
+        orders: pages,
+        handlers: [catalogHandler],
+      });
+      await page.goto(`/${locale.code}/commandes?service=express&zone=${ZONE_LAC}&unassigned=1`);
       await expect(page.locator("main h1")).toBeVisible();
+      const t = messages[locale.code].backoffice.orders.list;
+      await expect(page.getByLabel(t.offer, { exact: true })).toHaveValue("express");
+      await expect(page.getByLabel(t.zone, { exact: true })).toHaveValue(ZONE_LAC);
+      await expect(page.getByLabel(t.zone, { exact: true }).locator("option")).toHaveCount(4);
+      await expect(page.getByRole("button", { name: t.unassigned, exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
       await expect(page.getByText("FG-R9XT-4MLA").first()).toBeVisible();
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
@@ -48,6 +74,14 @@ for (const locale of LOCALES) {
       await page.goto(`/${locale.code}/commandes/${ID_A}`);
       await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
       await expect(page.locator("main")).toContainText("FG-R9XT-4MLA-2");
+      const t = messages[locale.code].backoffice.orders.detail;
+      const card = page.getByRole("region", { name: t.driverCard.title, exact: true });
+      await expect(card).toContainText("Sami T.");
+      await expect(card).toContainText(t.driverCard.mission.delivery.accepted);
+      const history = page.getByRole("list", { name: t.history });
+      for (const name of ["Yasmine B.", "Mehdi K.", "Sami T."])
+        await expect(history).toContainText(name);
+      await expect(history).not.toContainText(messages[locale.code].account.closedName);
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
     });
@@ -349,7 +383,7 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(main).toContainText("Contre-remboursement à encaisser");
   await expect(main.locator("aside")).toContainText("48,500 TND");
   const history = main.getByRole("list").last().getByRole("listitem");
-  await expect(history).toHaveCount(3);
+  await expect(history).toHaveCount(5);
   await expect(history.first()).toContainText("En route");
   await expect(history.last()).toContainText("Reçue");
   // 26c-2: Cancel is the one action (the fixture's cancel_option is withFee, the order is not `received`); no confirm, assign or note.
@@ -560,4 +594,216 @@ test("R209 BO-05 A03 says nothing once the order is confirmed", async ({ page })
   await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP");
   await expect(page.getByText(LATE)).toHaveCount(0);
   await expect(page.getByText(REFUSALS)).toHaveCount(0);
+});
+
+const listCalls = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+  api.calls.filter((c) => c.path === "/v1/orders");
+
+test("BO-03 the offer, zone and no-driver filters are written to the address, sent to the API and go back to page 1", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+  const sent = (search: string) => expect.poll(() => listCalls(api).at(-1)?.search).toBe(search);
+  const offer = page.getByLabel("Offre", { exact: true });
+  const zones = page.getByLabel("Zone", { exact: true });
+  const picks = [
+    { pick: () => offer.selectOption("express"), query: "service=express" },
+    { pick: () => zones.selectOption({ label: "Bardo, Tunis" }), query: `zone=${ZONE_BARDO}` },
+    {
+      pick: () => page.getByRole("button", { name: "Sans livreur", exact: true }).click(),
+      query: "unassigned=1",
+    },
+  ];
+  for (const { pick, query } of picks) {
+    await page.goto("/fr/commandes?cursor=cur-1");
+    await expect(page.getByRole("link", { name: "FG-D7WS-3KCN" })).toBeVisible();
+    await pick();
+    await expect(page).toHaveURL(new RegExp(`/fr/commandes\\?${query}$`));
+    await sent(`?${query.replace("unassigned=1", "unassigned=true")}`);
+  }
+});
+
+test("BO-03 the offer, zone and no-driver filters in the address are read on arrival", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+  await page.goto(`/fr/commandes?service=standard&zone=${ZONE_BARDO}&unassigned=1`);
+  await expect(page.getByLabel("Offre", { exact: true })).toHaveValue("standard");
+  await expect(page.getByLabel("Zone", { exact: true })).toHaveValue(ZONE_BARDO);
+  await expect(page.getByRole("button", { name: "Sans livreur", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect
+    .poll(() => listCalls(api).at(-1)?.search)
+    .toBe(`?service=standard&zone=${ZONE_BARDO}&unassigned=true`);
+});
+
+test("BO-03 an unknown service and a malformed zone are ignored", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+  await page.goto("/fr/commandes?service=rocket&zone=lac-2");
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+  await expect(page.getByLabel("Offre", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Zone", { exact: true })).toHaveValue("");
+  expect(listCalls(api).at(-1)!.search).toBe("");
+});
+
+test("BO-03 typed dates and the focus survive a zone and a chip; Réinitialiser clears all", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+  await page.goto("/fr/commandes");
+  const from = page.getByLabel("Créée à partir du");
+  const tracking = page.getByLabel("Numéro de suivi");
+  const zones = page.getByLabel("Zone", { exact: true });
+  const chip = page.getByRole("button", { name: "Sans livreur", exact: true });
+  await from.fill("2026-12-01");
+  await zones.focus();
+  await zones.selectOption(ZONE_LAC);
+  await expect(page).toHaveURL(new RegExp(`zone=${ZONE_LAC}$`));
+  await expect(zones).toBeFocused();
+  await chip.click();
+  await expect(page).toHaveURL(/unassigned=1$/);
+  await expect(chip).toBeFocused();
+  await expect(from).toHaveValue("2026-12-01");
+  await tracking.fill("FG-12");
+  await page.getByRole("button", { name: "Filtrer", exact: true }).click();
+  await expect(page.getByText("Format attendu : FG-XXXX-XXXX.")).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page).toHaveURL(/\/fr\/commandes$/);
+  await expect(from).toHaveValue("");
+  await expect(tracking).toHaveValue("");
+  await expect(zones).toHaveValue("");
+  await expect(page.getByText("Format attendu : FG-XXXX-XXXX.")).toHaveCount(0);
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+});
+
+test("BO-03 a filter picked over a malformed tracking number drops it and reads the list", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+  await page.goto("/fr/commandes?tracking=FG-12");
+  await page.getByLabel("Offre", { exact: true }).selectOption("express");
+  await expect(page).toHaveURL(/\/fr\/commandes\?service=express$/);
+  await expect(page.getByLabel("Numéro de suivi")).toHaveValue("");
+  await expect(page.getByText("Format attendu : FG-XXXX-XXXX.")).toHaveCount(0);
+  await expect.poll(() => listCalls(api).at(-1)?.search).toBe("?service=express");
+});
+
+test("DR03 customer service gets the zones of the filter from GET /v1/services", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("customer_service"),
+    orders: pages,
+    handlers: [catalogHandler],
+  });
+  await page.goto("/fr/commandes");
+  await expect(page.getByLabel("Zone", { exact: true }).locator("option")).toHaveText([
+    "Toutes les zones",
+    "Bardo, Tunis",
+    "Cité El Khadra, Tunis",
+    "Lac 2, Tunis",
+  ]);
+  expect(api.calls.filter((c) => c.path.includes("/zones"))).toEqual([]);
+});
+
+test("BO-03 a failed zone read keeps the list and says so under the field", async ({ page }) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    orders: pages,
+    handlers: [
+      ({ path }) => (path === "/v1/services" ? apiError(403, "ACCESS_DENIED") : undefined),
+    ],
+  });
+  await page.goto(`/fr/commandes?zone=${ZONE_LAC}`);
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+  const zones = page.getByLabel("Zone", { exact: true });
+  await expect(zones).toHaveAccessibleDescription("Impossible de charger les zones.");
+  await expect(zones).toHaveValue(ZONE_LAC);
+  await expect(page.locator("main h1")).toHaveText("Commandes");
+  await expect(alertOf(page)).toHaveCount(0);
+});
+
+test("BO-03 a zone of the address shows as chosen while the list loads, and when it is not in it", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("agent"), orders: pages, handlers: [catalogHandler] });
+  const unknown = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0bff";
+  const zones = page.getByLabel("Zone", { exact: true });
+  await page.goto(`/fr/commandes?zone=${unknown}`);
+  await expect(zones.locator("option")).toHaveCount(5);
+  await expect(zones).toHaveValue(unknown);
+  await expect(zones.locator("option:checked")).toHaveText("Zone choisie, absente de la liste");
+  // The answer never comes, and the frozen clock keeps the 10 s limit of the client from ending the wait.
+  await stallBody(page, "/v1/services");
+  await page.clock.install();
+  await page.goto(`/fr/commandes?zone=${unknown}`);
+  await expect(zones).toHaveValue(unknown);
+  await expect(zones.locator("option:checked")).toHaveText("Chargement…");
+});
+
+const driverCard = (page: Page) => page.getByRole("region", { name: "Livreur", exact: true });
+
+test("BO-03 A03 the driver card: name, mission and phone; the file link only for who opens drivers", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("operations"), order: { status: 200, body: ORDER_A } });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  const card = driverCard(page);
+  await expect(card).toContainText("Livraison acceptée");
+  await expect(card.getByRole("link", { name: "Sami T.", exact: true })).toHaveAttribute(
+    "href",
+    `/fr/livreurs/${DRIVER_ID}`,
+  );
+  const call = card.getByRole("link", { name: "Appeler Sami T., +216 98 123 456" });
+  await expect(call).toHaveAttribute("href", "tel:+21698123456");
+  await expect(call).toHaveText("+216 98 123 456");
+  api.me = me("agent");
+  await page.reload();
+  await expect(card).toContainText("Sami T.");
+  await expect(card.getByRole("link", { name: "Sami T.", exact: true })).toHaveCount(0);
+  await expect(call).toBeVisible();
+});
+
+test("BO-03 A03 no active mission says so; a final order or no staff part has no driver card", async ({
+  page,
+}) => {
+  const none = { ...STAFF, driver: null, active_mission: null };
+  let body: unknown = { ...ORDER_A, staff: none };
+  await fakeApi(page, { me: me("agent"), order: () => ({ status: 200, body }) });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  await expect(driverCard(page)).toContainText("Aucun livreur en ce moment.");
+  for (const hidden of [
+    { ...ORDER_A, status: "delivered", staff: none },
+    { ...ORDER_A, staff: null },
+    { ...ORDER_A, staff: undefined },
+  ]) {
+    body = hidden;
+    await page.reload();
+    await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
+    await expect(driverCard(page)).toHaveCount(0);
+  }
+});
+
+test("BO-03 A03 the history says who made each step, and only the kind when there is no name", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    order: (id) => ({ status: 200, body: id === ID_A ? ORDER_A : ORDER_NO_COD }),
+  });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  const steps = page.getByRole("list", { name: "Historique" }).getByRole("listitem");
+  await expect(steps).toContainText([
+    "Sami T. (livreur)",
+    ", livreur",
+    "Mehdi K. (équipe)",
+    ", système",
+    "Yasmine B. (client)",
+  ]);
+  // No actor on the step: the date alone.
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(steps).toHaveCount(3);
+  await expect(steps.filter({ hasText: /\(|système/ })).toHaveCount(0);
 });

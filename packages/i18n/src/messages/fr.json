@@ -2511,7 +2511,15 @@
             "codMillimes": "Contre-remboursement (millimes)",
             "cod": "Contre-remboursement (TND)"
           }
-        }
+        },
+        "unassigned": "Sans livreur",
+        "offer": "Offre",
+        "offerAll": "Toutes les offres",
+        "zone": "Zone",
+        "zoneAll": "Toutes les zones",
+        "zoneLoading": "Chargement…",
+        "zoneUnlisted": "Zone choisie, absente de la liste",
+        "zonesError": "Impossible de charger les zones."
       },
       "detail": {
         "back": "Commandes",
@@ -2577,6 +2585,34 @@
           "pending": "Nouveau prix de <amount></amount> en attente du marchand depuis le <date></date>.",
           "refused": "Nouveau prix de <amount></amount> refusé par le marchand le <date></date>. La livraison est en attente.",
           "accepted": "Nouveau prix de <amount></amount> accepté par le marchand le <date></date>."
+        },
+        "driverCard": {
+          "title": "Livreur",
+          "none": "Aucun livreur en ce moment.",
+          "call": "Appeler {name}, {phone}",
+          "mission": {
+            "pickup": {
+              "proposed": "Collecte proposée, pas encore acceptée",
+              "accepted": "Collecte acceptée",
+              "arrived": "Sur place pour la collecte"
+            },
+            "delivery": {
+              "proposed": "Livraison proposée, pas encore acceptée",
+              "accepted": "Livraison acceptée",
+              "arrived": "Sur place pour la livraison"
+            }
+          }
+        },
+        "by": {
+          "system": "<date></date>, système",
+          "customer": "<date></date>, <name></name> (client)",
+          "staff": "<date></date>, <name></name> (équipe)",
+          "driver": "<date></date>, <name></name> (livreur)"
+        },
+        "byNoName": {
+          "customer": "<date></date>, client",
+          "staff": "<date></date>, équipe",
+          "driver": "<date></date>, livreur"
         }
       },
       "actions": {
@@ -4081,7 +4117,9 @@
         "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez.",
-        "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert."
+        "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert.",
+        "creditNoteNotFound": "Cet avoir est introuvable ou n'est pas émis. Actualisez la page.",
+        "exceedsRefundable": "Le montant dépasse ce qui peut être remboursé."
       },
       "pdf": {
         "label": "PDF",
@@ -4187,6 +4225,26 @@
         "queued": "En attente",
         "accepted": "Acceptée",
         "rejected": "Refusée"
+      },
+      "refunds": {
+        "title": "Remboursements",
+        "loading": "Chargement des remboursements…",
+        "error": "Les remboursements n'ont pas pu être chargés.",
+        "available": "Peut être remboursé : <amount></amount>",
+        "action": "Rembourser",
+        "actionOf": "Rembourser l'avoir {number}",
+        "empty": "Aucun remboursement.",
+        "unsure": "La réponse n'est pas arrivée : le remboursement est peut-être enregistré. Enregistrez encore pour renvoyer la même demande, elle ne comptera qu'une fois. Pour changer une valeur, fermez et vérifiez d'abord la liste.",
+        "nothingLeft": "Il n'y a rien à rembourser.",
+        "creditNote": "Avoir <number></number>",
+        "dialogTitle": "Enregistrer un remboursement",
+        "most": "Au plus <amount></amount>",
+        "date": "Date du remboursement",
+        "futureDate": "La date du remboursement ne peut pas être dans le futur.",
+        "final": "Une fois enregistré, un remboursement ne peut être ni modifié ni annulé.",
+        "confirm": "Enregistrer le remboursement",
+        "cancel": "Annuler",
+        "done": "Le remboursement est enregistré."
       }
     },
     "payments": {

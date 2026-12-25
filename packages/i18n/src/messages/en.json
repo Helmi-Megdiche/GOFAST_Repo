@@ -2511,7 +2511,15 @@
             "codMillimes": "Cash on delivery (millimes)",
             "cod": "Cash on delivery (TND)"
           }
-        }
+        },
+        "unassigned": "No driver",
+        "offer": "Service",
+        "offerAll": "All services",
+        "zone": "Zone",
+        "zoneAll": "All zones",
+        "zoneLoading": "Loading…",
+        "zoneUnlisted": "Chosen zone, not in the list",
+        "zonesError": "Could not load the zones."
       },
       "detail": {
         "back": "Orders",
@@ -2577,6 +2585,34 @@
           "pending": "New price of <amount></amount> waiting for the merchant since <date></date>.",
           "refused": "New price of <amount></amount> refused by the merchant on <date></date>. The delivery is on hold.",
           "accepted": "New price of <amount></amount> accepted by the merchant on <date></date>."
+        },
+        "driverCard": {
+          "title": "Driver",
+          "none": "No driver at the moment.",
+          "call": "Call {name}, {phone}",
+          "mission": {
+            "pickup": {
+              "proposed": "Pickup offered, not accepted yet",
+              "accepted": "Pickup accepted",
+              "arrived": "On site for the pickup"
+            },
+            "delivery": {
+              "proposed": "Delivery offered, not accepted yet",
+              "accepted": "Delivery accepted",
+              "arrived": "On site for the delivery"
+            }
+          }
+        },
+        "by": {
+          "system": "<date></date>, system",
+          "customer": "<date></date>, <name></name> (customer)",
+          "staff": "<date></date>, <name></name> (staff)",
+          "driver": "<date></date>, <name></name> (driver)"
+        },
+        "byNoName": {
+          "customer": "<date></date>, customer",
+          "staff": "<date></date>, staff",
+          "driver": "<date></date>, driver"
         }
       },
       "actions": {
@@ -4081,7 +4117,9 @@
         "scanDown": "The file scan is unavailable. Try again in a moment.",
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again.",
-        "monthClosed": "The month of this date is closed. Choose a date in the open month."
+        "monthClosed": "The month of this date is closed. Choose a date in the open month.",
+        "creditNoteNotFound": "This credit note was not found or is not issued. Reload the page.",
+        "exceedsRefundable": "The amount is more than what can be refunded."
       },
       "pdf": {
         "label": "PDF",
@@ -4187,6 +4225,26 @@
         "queued": "Waiting",
         "accepted": "Accepted",
         "rejected": "Rejected"
+      },
+      "refunds": {
+        "title": "Refunds",
+        "loading": "Loading the refunds…",
+        "error": "The refunds could not be loaded.",
+        "available": "Can be refunded: <amount></amount>",
+        "action": "Refund",
+        "actionOf": "Refund credit note {number}",
+        "empty": "No refund yet.",
+        "unsure": "No answer came back: the refund may be saved. Save again to resend the same request, it will count only once. To change a value, close and check the list first.",
+        "nothingLeft": "There is nothing to refund.",
+        "creditNote": "Credit note <number></number>",
+        "dialogTitle": "Record a refund",
+        "most": "At most <amount></amount>",
+        "date": "Refund date",
+        "futureDate": "The refund date cannot be in the future.",
+        "final": "Once saved, a refund cannot be changed or canceled.",
+        "confirm": "Save the refund",
+        "cancel": "Cancel",
+        "done": "The refund is saved."
       }
     },
     "payments": {

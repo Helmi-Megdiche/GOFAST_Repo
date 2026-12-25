@@ -423,6 +423,8 @@ export const ROWS: Row[] = [
       read("listPayments"),
       write("cancelPayment"),
       write("createRefund"),
+      // ZA1: the refunds of one invoice, for the same screen.
+      read("listInvoiceRefunds"),
       // INV6 (FIN-09): the accountant export holds payments and refunds, so it is the accountant's alone.
       read("exportAccounting"),
       // XA10 (GES-05): the accountant closes a month (PROVISIONAL, A24).

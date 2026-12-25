@@ -46,7 +46,7 @@
   "FE-13": {
    "state": "partial",
    "name": "Installable web app (PWA)",
-   "note": "Invoices in the installed app done (RC4); notifications built (#177), still to try on a real iPhone over HTTPS"
+   "note": "Invoices (#599) and notifications (#177) built; still to try on a real iPhone over HTTPS"
   },
   "CMD-01": {
    "state": "done",
@@ -274,7 +274,7 @@
   "LIV-10": {
    "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. Left: the web app on an iPhone cannot be opened without network yet, and trying #612 again on the phone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. Left: trying #612 again on the phone, and the web app on iPhone, which cannot open without network"
   },
   "FIN-01": {
    "state": "done",
@@ -297,7 +297,7 @@
   "FIN-05": {
    "state": "done",
    "name": "Offline payments with proof and traced cancel",
-   "note": "A payment or refund is recorded once, even after a database fault (#438)"
+   "note": "A payment or refund is recorded once, even after a database fault (#438). Refunds of a credit note are entered and listed on the invoice page (ZA1)"
   },
   "FIN-06": {
    "state": "done",
@@ -1269,6 +1269,20 @@
    "prs": [607, 629]
   },
   {
+   "id": "ZA1",
+   "group": "borest",
+   "title": "Refund of a credit note entered and listed on the invoice page",
+   "state": "done",
+   "prs": [634]
+  },
+  {
+   "id": "ZB1",
+   "group": "borest",
+   "title": "Orders: filters by offer, zone and no driver on the list; the driver and who made each step on the order page (BO-03)",
+   "state": "done",
+   "prs": [633]
+  },
+  {
    "id": "YB3",
    "group": "borest",
    "title": "Merchant quotes: from the website's request to a draft contract and its price grid, approved by Direction, with a PDF",
@@ -1574,7 +1588,7 @@
   {
    "id": "XC12",
    "group": "clientextras",
-   "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
+   "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (one reached a real phone on 25 Dec) (APP-04, APP-05)",
    "state": "done",
    "prs": [576, 578]
   },

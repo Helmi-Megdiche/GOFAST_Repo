@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Ajv2020 } from "ajv/dist/2020.js";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { createApp } from "../app.ts";
@@ -18,7 +19,7 @@ import { mergeOptions } from "../pricing/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
 import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
 import { FlakyStore } from "./flaky-store.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { expectDbError, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // INV4 (R501, R504, R605, R606, R607, R608; T25, T44; DR10, DR26): the hand-back of a returned parcel, the return fee it charges, the invoice at the
 // order's end, the credit note and the traced refund, over HTTP against a real database. The orders are seeded by the superuser (fake names and phones);
@@ -88,9 +89,14 @@ const deref = (node: Json): Json =>
       )
     : node;
 /** The answer's body against the contract's schema for that status (RV-12): it can fail. */
-const matchesContract = (path: string, status: number, body: unknown): boolean => {
+const matchesContract = (
+  path: string,
+  status: number,
+  body: unknown,
+  method: "get" | "post" = "post",
+): boolean => {
   const validate = ajv.compile({
-    ...deref(spec.paths[path].post.responses[String(status)]).content["application/json"].schema,
+    ...deref(spec.paths[path][method].responses[String(status)]).content["application/json"].schema,
     components: spec.components,
   });
   const ok = validate(body);
@@ -626,6 +632,176 @@ describe("T25 R606 R608 #358: credit note, refund, and what is still due", () =>
     expect(
       (await q("delete from core.idempotency_keys where scope like '%|' || $1", [key])).rowCount,
     ).toBe(1);
+
+  const read = async (invoice: string, cookie: string = accountant.cookie) =>
+    (await app.inject({
+      method: "GET",
+      url: `/v1/invoices/${invoice}/refunds`,
+      remoteAddress: "10.34.0.9",
+      headers: cookie ? { cookie: `session=${cookie}` } : {},
+    })) as unknown as { statusCode: number; json: () => Json };
+  /** The 200 answer, checked against the contract's schema. */
+  async function refundsOf(invoice: string): Promise<{ refundable: Json[]; items: Json[] }> {
+    const res = await read(invoice);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    expect(matchesContract("/v1/invoices/{id}/refunds", 200, res.json(), "get")).toBe(true);
+    return res.json() as { refundable: Json[]; items: Json[] };
+  }
+  const amounts = async (invoice: string) =>
+    (await refundsOf(invoice)).refundable.map((n) => [n.credit_note_id, n.refundable_millimes]);
+  /** An invoice of the whole freight (20000), no return fee, with `paid` paid on it (0: nothing). */
+  async function billed(paid: number): Promise<string> {
+    const o = await onItsWay();
+    await handBack(o.parcels[0]!, { fault: "gofast", reason: "erreur" });
+    const inv = (await invoiceOf(o.id))!;
+    if (paid > 0) expect((await pay(inv.id, paid)).statusCode).toBe(201);
+    return inv.id as string;
+  }
+  const refused = async (note: string, amount: number) => {
+    const res = await refund(note, amount);
+    expect([res.statusCode, res.json().error?.fields]).toEqual([
+      422,
+      [{ name: "amount_millimes", reason: "exceedsRefundable" }],
+    ]);
+  };
+
+  it("R606 DR26 no issued credit note: both lists are empty; an unknown invoice is 404", async () => {
+    const invoice = await billed(20000);
+    expect(await refundsOf(invoice)).toEqual({ refundable: [], items: [] });
+    const unknown = await read(randomUUID());
+    expect([unknown.statusCode, unknown.json().error.code]).toEqual([404, "NOT_FOUND"]);
+  });
+
+  it("R606 DR26 an issued credit note on an invoice nobody paid: refundable 0, and a refund of 1 is refused", async () => {
+    const invoice = await billed(0);
+    const note = await issuedNote(invoice, 5000);
+    expect(await amounts(invoice)).toEqual([[note, 0]]);
+    await refused(note, 1);
+    expect((await refundsOf(invoice)).items).toEqual([]);
+  });
+
+  it("R606 R608 DR26 a paid invoice: only the issued note is listed, what is announced is what is accepted, and each refund is listed newest first", async () => {
+    const invoice = await billed(20000);
+    const note = await issuedNote(invoice, 8000);
+    const proposed = await propose(invoice, 1000);
+    expect(proposed.statusCode).toBe(201);
+    const approved = (await propose(invoice, 2000)).json().id as string;
+    expect((await post(`/v1/credit-notes/${approved}/approve`, {}, ops.cookie)).statusCode).toBe(
+      200,
+    );
+    const first = await refundsOf(invoice);
+    const number = (await rows("select number from gestion.credit_notes where id = $1", [note]))[0]!
+      .number as string;
+    expect(first).toEqual({
+      refundable: [{ credit_note_id: note, credit_note_number: number, refundable_millimes: 8000 }],
+      items: [],
+    });
+    const settled = { due_millimes: "0", status: "paid" };
+    expect(await due(invoice)).toEqual(settled);
+
+    await refused(note, 8001);
+    expect((await refundsOf(invoice)).items).toEqual([]);
+
+    expect((await refund(note, 3000, { reference: "VIR-ZA1-A" })).statusCode).toBe(201);
+    const partial = await refundsOf(invoice);
+    expect(partial.items).toEqual([
+      expect.objectContaining({
+        credit_note_id: note,
+        credit_note_number: number,
+        invoice_id: invoice,
+        amount_millimes: 3000,
+        method: "transfer",
+        reference: "VIR-ZA1-A",
+        refunded_on: "2026-12-10",
+        entered_by: expect.objectContaining({ id: accountant.id }),
+      }),
+    ]);
+    expect(await amounts(invoice)).toEqual([[note, 5000]]);
+    expect(await due(invoice)).toEqual(settled);
+
+    // a later instant of the API clock, so the order of the list does not hang on the ids
+    clock.now += 1000;
+    try {
+      expect((await refund(note, 5000, { reference: "VIR-ZA1-B" })).statusCode).toBe(201);
+    } finally {
+      clock.now -= 1000;
+    }
+    expect((await refundsOf(invoice)).items.map((r) => r.reference)).toEqual([
+      "VIR-ZA1-B",
+      "VIR-ZA1-A",
+    ]);
+    expect(await amounts(invoice)).toEqual([[note, 0]]);
+    expect(await due(invoice)).toEqual(settled);
+    await refused(note, 1);
+  });
+
+  it("R606 DR26 two issued notes share the overpaid amount, oldest first: each shows min(own rest, overpaid), and refunding one lowers the other", async () => {
+    // 12000 paid of 20000, credited 8000 + 6000: the customer owes 6000 and paid 6000 too much
+    const invoice = await billed(12000);
+    const n1 = await issuedNote(invoice, 8000);
+    const n2 = await issuedNote(invoice, 6000);
+    expect(await amounts(invoice)).toEqual([
+      [n1, 6000],
+      [n2, 6000],
+    ]);
+    expect((await refund(n2, 4000)).statusCode).toBe(201);
+    expect(await amounts(invoice)).toEqual([
+      [n1, 2000],
+      [n2, 2000],
+    ]);
+    await refused(n1, 2001);
+  });
+
+  it("R606 DR26 a canceled payment no longer counts", async () => {
+    const invoice = await billed(0);
+    const paid = await pay(invoice, 20000);
+    const note = await issuedNote(invoice, 8000);
+    expect(await amounts(invoice)).toEqual([[note, 8000]]);
+    const canceled = await post(
+      `/v1/payments/${paid.json().id}/cancel`,
+      { reason: "saisie en double" },
+      accountant.cookie,
+    );
+    expect(canceled.statusCode, JSON.stringify(canceled.json())).toBe(200);
+    expect(await amounts(invoice)).toEqual([[note, 0]]);
+    await refused(note, 1);
+  });
+
+  it("R202 DR26 a replay of the same Idempotency-Key leaves one refund in the list", async () => {
+    const invoice = await billed(20000);
+    const note = await issuedNote(invoice, 8000);
+    const key = randomUUID();
+    expect((await refund(note, 1000, {}, key)).statusCode).toBe(201);
+    expect((await refund(note, 1000, {}, key)).statusCode).toBe(201);
+    expect((await refundsOf(invoice)).items).toHaveLength(1);
+    expect(await amounts(invoice)).toEqual([[note, 7000]]);
+  });
+
+  it("DR26 only the accountant reads the refunds: other staff and a customer are 403, no session 401, and the definer refuses another stored role", async () => {
+    const invoice = await billed(20000);
+    const others: Record<string, Who> = {
+      operations: ops,
+      agent,
+      customer_service: serviceDesk,
+      admin,
+      management: await person("management"),
+      logistics: await person("logistics"),
+      cashier: await person("cashier"),
+      hr: await person("hr"),
+      individual: await person("individual"),
+    };
+    for (const [role, who] of Object.entries(others)) {
+      expect([role, (await read(invoice, who.cookie)).statusCode]).toEqual([role, 403]);
+      // the role the request claims does not help: the definer reads the stored one
+      await expectDbError(
+        appDb.withActor({ userId: who.id, accountId: who.id, role: "accountant" }, (tx) =>
+          tx.execute(sql`select gestion.invoice_refunds(${invoice}::uuid)`),
+        ),
+        /forbidden/,
+      );
+    }
+    expect((await read(invoice, "")).statusCode).toBe(401);
+  });
 
   it("R202 DR26 complete() failing after the commit: 201 with the refund, and the same key never makes a second row after the 5 minute lock", async () => {
     const { note, invoice } = await refundable();

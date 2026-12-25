@@ -778,6 +778,8 @@ describe("GH-49 driver routes", () => {
       "addition",
     ],
     ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
+    // ZA1 (R606, R608, DR26): the refunds of one invoice, read by the accountant on A20.
+    ["listInvoiceRefunds", "GET", "/v1/invoices/{id}/refunds", ["accountant"], "none", "addition"],
     // INV6 (FIN-09): the accountant export, one CSV per kind and period.
     ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
     // XA9 (GES-05, DR02): the journals and the general ledger of A24.

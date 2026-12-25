@@ -18,7 +18,7 @@ Compared on 23 December 2026, in French, on production builds with example data:
 | 10 | P01 merchant home | No | Side menu |
 | 11 | D1 recipient link | **Yes, fixed:** the arrival time, the number and the status were white on white | No logo at the top; no "Je ne serai pas là" (the spec wins) |
 | 12 | A01 dashboard | No | Longer page; bars, not lines, for the orders per hour; "À traiter maintenant" is a card with tiles, not an orange band; no "Voir la carte" |
-| 13 | A02 orders | No | No driver column, no chips by zone and offer, no selection boxes, no "Imprimer les étiquettes" |
+| 13 | A02 orders | No | Added since by ZB1: "Sans livreur", and lists for the zone and the offer. No driver column, no selection boxes, no "Imprimer les étiquettes" |
 | 14 | A06 dispatch | No | The queue table scrolls sideways inside its card at 1440 px; longer driver cards; no "Mode de secours" and no "attendent depuis plus de 10 min" warning. The map was blank in the test, which loads no tiles or drivers |
 | 15 | A09 incidents | No | Two tabs, not one list with a side panel and its photo; the "Remises ratées" tab was not compared |
 | 16 | A19 invoices | No | Added since by RA17: customer name, due date, overdue mark and filter, El Fatoora state, summary tiles, CSV export. Left out: "Relancer"; the automatic reminders of FIN-07 are sent by the worker and listed on A20 (XA1) |

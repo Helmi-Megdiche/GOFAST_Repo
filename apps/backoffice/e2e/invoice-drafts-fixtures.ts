@@ -184,6 +184,9 @@ export function draftApi(init: { drafts?: Draft[]; pageSize?: number } = {}) {
       const found = state.invoices.find((i) => i.id === invoice[1]);
       return found ? { status: 200, body: found } : error(404, "NOT_FOUND");
     }
+    // R606: no credit note was issued on these invoices, so there is nothing to refund.
+    if (method === "GET" && /^\/v1\/invoices\/[^/]+\/refunds$/.test(path))
+      return { status: 200, body: { refundable: [], items: [] } };
     if (method === "GET" && (path === "/v1/credit-notes" || path === "/v1/payments"))
       return page([], query);
     return undefined;

@@ -42,7 +42,7 @@ describe("Schemathesis against the contract: cash, invoices and the fleet", () =
   // is off (the Cookie header is fixed). The amounts, the scopes and the pages are in invoices.int.test.ts.
   it("finds no difference on the invoice routes, signed in as the accountant", async () => {
     await schemathesis(
-      ["listInvoices", "getInvoice"],
+      ["listInvoices", "getInvoice", "listInvoiceRefunds"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${c.accountantCookie}`, `Origin: ${ORIGIN}`],
     );

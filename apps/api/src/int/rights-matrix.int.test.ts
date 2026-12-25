@@ -2935,6 +2935,14 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // ZA1: the refunds of one invoice, the accountant's alone.
+  listInvoiceRefunds: {
+    success: 200,
+    prepare: async () => {
+      const invoice = await newInvoice(actors.individual!);
+      return { method: "GET", url: `/v1/invoices/${invoice}/refunds` };
+    },
+  },
   // INV4 (DR26): the accountant refunds money against an issued credit note; every other role is refused before anything is written.
   createRefund: {
     success: 201,

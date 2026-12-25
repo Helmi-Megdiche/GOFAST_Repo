@@ -502,6 +502,8 @@ paths:
     $ref: paths/invoice-pdf.yaml
   /v1/invoices/{id}/receipt:
     $ref: paths/invoice-receipt.yaml
+  /v1/invoices/{id}/refunds:
+    $ref: paths/invoice-refunds.yaml
   /v1/invoice-totals:
     $ref: paths/invoice-totals.yaml
   /v1/invoice-drafts:
