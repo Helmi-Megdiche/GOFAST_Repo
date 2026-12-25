@@ -32,6 +32,8 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  /** The caller already knows about the closing that the next `close` event reports. */
+  const told = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -45,8 +47,10 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       onClose={() => {
+        const known = told.current;
+        told.current = false;
         // The browser sends `close` a moment after closing: opened again in between, this event is about the time before.
-        if (ref.current?.open) return;
+        if (known || ref.current?.open) return;
         // Chromium closes a dialog on a second Escape even when `cancel` was prevented: while locked it opens again, so the outcome shows.
         if (locked && open) ref.current?.showModal();
         else onClose();
@@ -60,7 +64,18 @@ export function Dialog({
         {title}
       </h2>
       <div className="mt-2 text-sm text-muted">{children}</div>
-      <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-3">
+      <form
+        method="dialog"
+        className="mt-5 flex flex-wrap justify-end gap-3"
+        onSubmit={(event) => {
+          // Told at once, not by the late `close` event: a caller that asks again in between would lose its question.
+          if (locked || !ref.current?.open) return;
+          event.preventDefault();
+          ref.current.close();
+          told.current = true;
+          onClose();
+        }}
+      >
         {actions}
       </form>
     </dialog>

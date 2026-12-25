@@ -118,14 +118,22 @@ describe("PRO-06: render", () => {
   });
 
   it("PRO-06: a stored text of any length costs what the lines drawn cost", async () => {
-    // Before the bound, one 10 000-character word took 46 s and stopped every other request.
-    const start = performance.now();
-    const texts = ["A", "ن", "a ", "\u0301", "\u064e", "\u200b", "\u200d"].map(
-      (c) => `a${c.repeat(50_000)}`,
-    );
-    for (const long of texts)
-      await render(model([{ ...label, name: long, address: long, landmark: long, city: long }]));
-    expect(performance.now() - start).toBeLessThan(5_000);
+    // Before the bound, one 10 000-character word took 46 s and stopped every other request. A text 50 times longer is timed against
+    // the shorter one in the same run, so the speed of the machine does not count (#575). Unbounded, it costs far more than 5 times.
+    const cost = async (text: string) => {
+      const start = performance.now();
+      await render(model([{ ...label, name: text, address: text, landmark: text, city: text }]));
+      return performance.now() - start;
+    };
+    await cost("a".repeat(1_000)); // Fonts and code are warm from here on.
+    for (const c of ["A", "ن", "a ", "\u0301", "\u064e", "\u200b", "\u200d"]) {
+      const best = { short: Infinity, long: Infinity };
+      for (let round = 0; round < 3; round++) {
+        best.short = Math.min(best.short, await cost(`a${c.repeat(1_000)}`));
+        best.long = Math.min(best.long, await cost(`a${c.repeat(50_000)}`));
+      }
+      expect(best.long / best.short, JSON.stringify(c)).toBeLessThan(5);
+    }
   }, 60_000);
 
   it("PRO-06: other work gets its turn while many labels are drawn", async () => {
