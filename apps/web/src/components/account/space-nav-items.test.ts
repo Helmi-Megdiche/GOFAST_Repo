@@ -11,16 +11,14 @@ describe("space nav", () => {
       "/compte/adresses",
       "/compte/profil",
     ]);
-    // PRO-01 to PRO-06: a user reads the team, the points, the money and the statements, and prints labels (EX12).
+    // PRO-01 to PRO-06: a user reads the team and the points, and prints labels (EX12); the money is the admins' (H5).
     for (const role of ["admin", "user"] as const) {
       expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
         "/pro",
         "/pro/commandes",
         "/pro/import",
         "/pro/etiquettes",
-        "/pro/cod",
-        ...(role === "admin" ? ["/pro/factures"] : []),
-        "/pro/releves",
+        ...(role === "admin" ? ["/pro/cod", "/pro/factures", "/pro/releves"] : []),
         "/pro/points",
         "/pro/equipe",
         "/pro/api",
@@ -58,10 +56,14 @@ describe("space nav", () => {
       "/pro/entreprise",
     ]);
     const adminOnly = SPACE_NAV.merchant.filter((e) => e.roles).map((e) => e.href);
-    expect(adminOnly).toEqual(["/pro/factures"]);
+    expect(adminOnly).toEqual(["/pro/cod", "/pro/factures", "/pro/releves"]);
   });
 
-  it("H5 EX09: invoices are for a company admin; a user has no entry", () => {
+  it("H5 EX09 EX11: invoices, COD and statements are for a company admin; a user has no entry", () => {
+    for (const key of ["cod", "statements"] as const) {
+      expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain(key);
+      expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain(key);
+    }
     expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("invoices");
     expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("invoices");
     expect(visibleNav("merchant", "admin", () => false).map((e) => e.key)).not.toContain(

@@ -12,6 +12,7 @@ get:
     written right to left, and numbers, amounts and codes stay left to right.
     PROVISIONAL (INV7, the cahier gives no layout): one A4 page per invoice, laid out after the C05 and A20 mockups; file name
     `<number>.pdf`.
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
   tags: [invoices]
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none

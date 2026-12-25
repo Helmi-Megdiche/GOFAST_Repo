@@ -211,7 +211,12 @@ function parts(body: string): Record<string, string | null> {
   return out;
 }
 
-async function fakeApi(page: Page) {
+/** `lowered`: still an `admin` to the screen, a `user` to the API (role changed while signed in). */
+async function fakeApi(
+  page: Page,
+  { role = "admin", lowered = false }: { role?: "admin" | "user"; lowered?: boolean } = {},
+) {
+  const refused = role === "user" || lowered;
   const state = {
     balance: BALANCE,
     calls: [] as Call[],
@@ -230,22 +235,25 @@ async function fakeApi(page: Page) {
     holdZone: null as null | Promise<void>,
   };
   await page.clock.setFixedTime(MORNING);
-  await page.addInitScript((accountId) => {
-    if (sessionStorage.getItem("seeded")) return;
-    sessionStorage.setItem("seeded", "1");
-    localStorage.setItem(
-      "fg.mock.session",
-      JSON.stringify({
-        accountId,
-        userId: accountId,
-        role: "admin",
-        kind: "merchant",
-        contract: "validated",
-        phoneVerified: true,
-        maskedPhone: "+216 20 ••• 011",
-      }),
-    );
-  }, COMPANY);
+  await page.addInitScript(
+    ({ accountId, role }) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(
+        "fg.mock.session",
+        JSON.stringify({
+          accountId,
+          userId: accountId,
+          role,
+          kind: "merchant",
+          contract: "validated",
+          phoneVerified: true,
+          maskedPhone: "+216 20 ••• 011",
+        }),
+      );
+    },
+    { accountId: COMPANY, role },
+  );
 
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
@@ -280,7 +288,7 @@ async function fakeApi(page: Page) {
         account_id: COMPANY,
         user_id: COMPANY,
         kind: "merchant",
-        role: "admin",
+        role,
         contract: "validated",
         phone_verified: true,
         email_verified: false,
@@ -303,7 +311,11 @@ async function fakeApi(page: Page) {
       });
     }
     if (path === "/v1/services") return ok(catalog());
-    if (path === "/v1/me/merchant-dashboard") return ok(DASHBOARD);
+    // H5, as the API: the money of a company is refused to who is not its admin.
+    if (refused && /^\/v1\/(credit-balance|cod-payouts|invoices)/.test(path))
+      return { status: 403, body: err(403) };
+    if (path === "/v1/me/merchant-dashboard")
+      return ok(refused ? { ...DASHBOARD, cod: null } : DASHBOARD);
     if (path === "/v1/credit-balance") return ok(state.balance);
     // P01 (R208): no price waits for an answer.
     if (method === "GET" && path === "/v1/orders") return ok({ items: [], next_cursor: null });
@@ -879,6 +891,15 @@ test("P01 PRO-05: one read failing leaves the other, and retry brings it back", 
   await expect(main(page)).toContainText("250,500");
 });
 
+const COD_NOTICE = {
+  fr: "Le contre-remboursement est réservé à un administrateur",
+  ar: "الدفع عند الاستلام مخصص لمسؤول",
+};
+const STATEMENTS_NOTICE = {
+  fr: "L'encours et les relevés sont réservés à un administrateur",
+  ar: "الرصيد المستحق والكشوفات مخصصة لمسؤول",
+};
+
 const PAGES = [
   { path: "/pro", name: "p01", ready: "[data-chart]" },
   { path: "/pro/import", name: "p02", ready: '[data-field="slot"]' },
@@ -906,6 +927,66 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+/** The calls on a money route. */
+const moneyCalls = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+  api.state.calls.filter((c) => /^\/v1\/(credit-balance|cod-payouts|invoices)/.test(c.path));
+const navLink = (page: Page, href: string) =>
+  page.getByRole("navigation").locator(`a[href$="${href}"]`);
+
+for (const locale of LOCALES) {
+  test(`EX09 EX11 H5: a company user has no money entry, tile or call; P01 works (${locale.code}, 360 px)`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, { role: "user" });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale.code}/pro`);
+    await expect(main(page).locator("[data-chart]").first()).toBeVisible();
+    await expect(navLink(page, "/pro/commandes").first()).toBeAttached();
+    for (const href of ["/pro/cod", "/pro/releves", "/pro/factures"])
+      await expect(navLink(page, href)).toHaveCount(0);
+    await expect(main(page)).not.toContainText("250,500");
+    // No load error.
+    await expect(main(page).getByRole("alert")).toHaveCount(0);
+    await checkPage(page, locale, `gh600-user-p01-${locale.code}`);
+    for (const [path, name] of [
+      ["/pro/releves", "releves"],
+      ["/pro/cod", "cod"],
+      [`/pro/cod/${PAYOUT}`, "payout"],
+    ] as const) {
+      await page.goto(`/${locale.code}${path}`);
+      const notice = path === "/pro/releves" ? STATEMENTS_NOTICE : COD_NOTICE;
+      await expect(main(page)).toContainText(notice[locale.code as "fr" | "ar"]);
+      await checkPage(page, locale, `gh600-user-${name}-${locale.code}`);
+    }
+    await page.waitForLoadState("networkidle");
+    expect(moneyCalls(api)).toEqual([]);
+  });
+}
+
+test("EX09 H5: a company user imports, pays on account can be chosen, and no balance is asked for", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { role: "user" });
+  await fillImport(page);
+  await expect(main(page).locator('option[value="account"]')).toBeEnabled();
+  await verify(page);
+  await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeVisible();
+  expect(moneyCalls(api)).toEqual([]);
+});
+
+test("EX09 EX12: an admin lowered to user while signed in keeps a working home, with no money tile", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { lowered: true });
+  await page.goto("/fr/pro");
+  await expect(main(page).locator("[data-chart]").first()).toBeVisible();
+  await expect.poll(() => api.calls("GET", "/v1/credit-balance").length).toBeGreaterThan(0);
+  await page.waitForLoadState("networkidle");
+  await expect(main(page)).not.toContainText("Impossible de charger");
+  await expect(main(page)).not.toContainText("250,500");
+  await expect(main(page)).toContainText("75 %");
+});
 
 for (const locale of ALL_LOCALES) {
   test(`PRO-01 P01: the heading is the company name (${locale.code})`, async ({ page }) => {

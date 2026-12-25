@@ -12,6 +12,7 @@ get:
     and an unknown or closed company answers 404. The cahier names the rule but no route: the route is an addition, read by the roles of DR14.
     PROVISIONAL (MER3, cahier silent on what counts): the three parts above, tax included like the limit (MER1); an invoice is late
     from the day after its `due_on` (Africa/Tunis); the limit is passed when balance + order total is above it (equal passes).
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED.
   tags: [merchants]
   x-roles: [merchant, management, operations, accountant, admin]
   x-replay: none

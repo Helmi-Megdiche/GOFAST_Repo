@@ -206,11 +206,14 @@ test("PRO-01: one failing read stays in its card, and retry brings it back", asy
   await expect(card(page, "legal")).toContainText("Boutique Test SARL");
 });
 
-test("PRO-01 EX12: a user of the company reads the same page", async ({ page }) => {
+test("PRO-01 EX12: a user of the company reads the same page, without the link to the statements (H5)", async ({
+  page,
+}) => {
   await fakeApi(page, { role: "user" });
   await page.goto("/fr/pro/entreprise");
   await expect(card(page, "legal")).toContainText("Boutique Test SARL");
   await expect(card(page, "contract")).toContainText("30 jours");
+  await expect(card(page, "contract").getByRole("link")).toHaveCount(0);
   await expect(
     page.getByRole("navigation").getByRole("link", { name: "Mon entreprise" }),
   ).toBeVisible();

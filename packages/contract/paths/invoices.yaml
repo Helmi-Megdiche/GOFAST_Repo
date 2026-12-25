@@ -7,6 +7,7 @@ get:
     Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never
     changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, MER2): it is listed here once the
     accountant has issued it, with `period` and `due_on`; before that it is a draft (`listInvoiceDrafts`). `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED.
   tags: [invoices]
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none

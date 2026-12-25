@@ -4,6 +4,7 @@ import { creditNoteModel, invoiceModel, receiptModel } from "./documents/model.t
 import type { CreditNoteRow, DocumentModel, PaymentRow } from "./documents/model.ts";
 import { render } from "./documents/render.ts";
 import type { InvoicesPort } from "./invoices.service.ts";
+import { requireMoneyReader, type CompanyMoneyPort } from "../merchants/company-money.ts";
 
 // INV7 (ESP-05): the invoice, the payment receipt and the credit note as PDFs, made on each call from what is stored and never kept. The scope
 // is that of reading the invoice (RLS of 0063 and 0070).
@@ -29,7 +30,12 @@ export const pdfFile = async (model: DocumentModel): Promise<PdfFile> => ({
 export class InvoiceDocumentsService {
   private readonly now: () => Date;
   constructor(
-    private readonly d: { invoices: InvoicesPort; port: InvoiceDocumentsPort; now?: () => Date },
+    private readonly d: {
+      invoices: InvoicesPort;
+      port: InvoiceDocumentsPort;
+      money: CompanyMoneyPort;
+      now?: () => Date;
+    },
   ) {
     this.now = d.now ?? (() => new Date());
   }
@@ -42,10 +48,12 @@ export class InvoiceDocumentsService {
   }
 
   async invoice(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    await requireMoneyReader(this.d.money, actor);
     return pdfFile(invoiceModel(await this.detail(actor, id), lang));
   }
 
   async receipt(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    await requireMoneyReader(this.d.money, actor);
     const invoice = await this.detail(actor, id);
     const payments = await this.d.port.payments(actor, id);
     if (!payments.some((p) => p.canceled_at === null))
@@ -54,6 +62,7 @@ export class InvoiceDocumentsService {
   }
 
   async creditNote(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
+    await requireMoneyReader(this.d.money, actor);
     const note = await this.d.port.issuedCreditNote(actor, id);
     if (!note) throw new ApiError("NOT_FOUND");
     return pdfFile(creditNoteModel(note, await this.detail(actor, note.invoice_id), lang));

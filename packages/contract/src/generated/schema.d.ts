@@ -473,7 +473,7 @@ export interface paths {
         };
         /**
          * List COD payouts
-         * @description MER4 (PRO-04, FIN-08, EX11, DR30). A merchant sees the payouts of its own company (EX11); the staff of the cahier's row see every company's (DR30: Direction, Opérations, Comptable, Admin). Newest `payout_on` first, then company name; cursor pagination. `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The statement per parcel is `getCodPayout`.
+         * @description MER4 (PRO-04, FIN-08, EX11, DR30). A merchant sees the payouts of its own company (EX11); the staff of the cahier's row see every company's (DR30: Direction, Opérations, Comptable, Admin). Newest `payout_on` first, then company name; cursor pagination. `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The statement per parcel is `getCodPayout`. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED.
          */
         get: operations["listCodPayouts"];
         put?: never;
@@ -497,7 +497,7 @@ export interface paths {
         };
         /**
          * Read one COD payout with its statement per parcel
-         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": `getCodPayoutPdf` (MER7). A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
+         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": `getCodPayoutPdf` (MER7). A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11). Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
          */
         get: operations["getCodPayout"];
         put?: never;
@@ -517,7 +517,7 @@ export interface paths {
         };
         /**
          * Download the statement of one COD payout as a PDF
-         * @description MER7 (PRO-04 "relevé téléchargeable", R707 "un relevé par colis", D10, EX11, DR30; screen P05). Same roles and scope as `getCodPayout`: another company's payout answers 404 like an unknown one (EX11). The file is made on each call from the stored payout, never stored: the company, the week, every parcel with its COD, fee and net, the overdue invoices taken, the totals and the transfer once recorded. The recipient's name is only in the merchant's file, never in the staff's (as `CodPayoutLine.recipient_name`). It is a statement, not an invoice (R708). The seller's legal mentions are visible placeholders until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, numbers, amounts and codes left to right. PROVISIONAL (MER7, the cahier gives no layout): the layout of the invoice PDF, on as many pages as the parcels need; file name `cod-<payout_on>.pdf`.
+         * @description MER7 (PRO-04 "relevé téléchargeable", R707 "un relevé par colis", D10, EX11, DR30; screen P05). Same roles and scope as `getCodPayout`: another company's payout answers 404 like an unknown one (EX11). The file is made on each call from the stored payout, never stored: the company, the week, every parcel with its COD, fee and net, the overdue invoices taken, the totals and the transfer once recorded. The recipient's name is only in the merchant's file, never in the staff's (as `CodPayoutLine.recipient_name`). It is a statement, not an invoice (R708). The seller's legal mentions are visible placeholders until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, numbers, amounts and codes left to right. PROVISIONAL (MER7, the cahier gives no layout): the layout of the invoice PDF, on as many pages as the parcels need; file name `cod-<payout_on>.pdf`. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
          */
         get: operations["getCodPayoutPdf"];
         put?: never;
@@ -661,7 +661,7 @@ export interface paths {
         };
         /**
          * The outstanding balance of a merchant company and whether it may still pay on account
-         * @description MER3 (PRO-05 "encours autorisé", R211, T41). The outstanding balance (encours) is what the company's orders paid on account still owe: `open_orders_millimes` (orders on account not ended yet, at their accepted total) + `unbilled_millimes` (the lines of the company's monthly drafts not yet issued: freight, cancel and return fees of ended orders) + `invoiced_due_millimes` (what its issued monthly invoices still owe after credit notes and payments). Payment on account stops (R211) while a monthly invoice is unpaid after its `due_on` (`invoiceOverdue`), and an order on account is refused when the balance plus its total would pass the contract's `credit_limit_millimes` (`creditLimitExceeded`, see `createOrder`); orders already made are not touched. A merchant reads its own company's (PRO-05) and must not send `company_id` (400 VALIDATION_FAILED `staffOnly`); staff send it (400 `required` without it) and an unknown or closed company answers 404. The cahier names the rule but no route: the route is an addition, read by the roles of DR14. PROVISIONAL (MER3, cahier silent on what counts): the three parts above, tax included like the limit (MER1); an invoice is late from the day after its `due_on` (Africa/Tunis); the limit is passed when balance + order total is above it (equal passes).
+         * @description MER3 (PRO-05 "encours autorisé", R211, T41). The outstanding balance (encours) is what the company's orders paid on account still owe: `open_orders_millimes` (orders on account not ended yet, at their accepted total) + `unbilled_millimes` (the lines of the company's monthly drafts not yet issued: freight, cancel and return fees of ended orders) + `invoiced_due_millimes` (what its issued monthly invoices still owe after credit notes and payments). Payment on account stops (R211) while a monthly invoice is unpaid after its `due_on` (`invoiceOverdue`), and an order on account is refused when the balance plus its total would pass the contract's `credit_limit_millimes` (`creditLimitExceeded`, see `createOrder`); orders already made are not touched. A merchant reads its own company's (PRO-05) and must not send `company_id` (400 VALIDATION_FAILED `staffOnly`); staff send it (400 `required` without it) and an unknown or closed company answers 404. The cahier names the rule but no route: the route is an addition, read by the roles of DR14. PROVISIONAL (MER3, cahier silent on what counts): the three parts above, tax included like the limit (MER1); an invoice is late from the day after its `due_on` (Africa/Tunis); the limit is passed when balance + order total is above it (equal passes). Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED.
          */
         get: operations["getCreditBalance"];
         put?: never;
@@ -745,7 +745,7 @@ export interface paths {
         };
         /**
          * Download one issued credit note as a PDF
-         * @description INV7 (ESP-05 "avoirs", R602, R603). Addition to the cahier. Only an `issued` credit note is a document (it has its AV number); a proposed or approved one answers 404 like an unknown one, for every role. Customers read the credit notes of their own invoices (scope of `getInvoice`, EX09); the staff roles of `getInvoice` read all. The PDF shows the credit note's number and day, the invoice it corrects (number and day), the buyer as written on that invoice and the amount credited, tax included. The internal reason is not printed (it is staff text). VAT and stamp are not split (INV2: one amount, reponses-gofast.md:30). Seller mentions, `lang` and right to left as `getInvoicePdf`. PROVISIONAL (INV7): one A4 page, file name `<number>.pdf`.
+         * @description INV7 (ESP-05 "avoirs", R602, R603). Addition to the cahier. Only an `issued` credit note is a document (it has its AV number); a proposed or approved one answers 404 like an unknown one, for every role. Customers read the credit notes of their own invoices (scope of `getInvoice`, EX09); the staff roles of `getInvoice` read all. The PDF shows the credit note's number and day, the invoice it corrects (number and day), the buyer as written on that invoice and the amount credited, tax included. The internal reason is not printed (it is staff text). VAT and stamp are not split (INV2: one amount, reponses-gofast.md:30). Seller mentions, `lang` and right to left as `getInvoicePdf`. PROVISIONAL (INV7): one A4 page, file name `<number>.pdf`. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
          */
         get: operations["getCreditNotePdf"];
         put?: never;
@@ -1986,7 +1986,7 @@ export interface paths {
         };
         /**
          * List invoices
-         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, MER2): it is listed here once the accountant has issued it, with `period` and `due_on`; before that it is a draft (`listInvoiceDrafts`). `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`.
+         * @description INV1 (FIN-01, ESP-05, DR25, EX09). A customer sees the invoices of their own account (a merchant: of the company's orders, whoever ordered); staff with a right on DR25 see all of them (Direction, Opérations, Service client and Admin read, Comptable manages). Newest first, cursor pagination. An invoice is created by the platform when an order ends (R601), never by a request, and is never changed after it is issued (R602). Orders paid on account are billed by the monthly invoice (FIN-02, MER2): it is listed here once the accountant has issued it, with `period` and `due_on`; before that it is a draft (`listInvoiceDrafts`). `customer_id` is a staff filter: a customer who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED.
          */
         get: operations["listInvoices"];
         put?: never;
@@ -2006,7 +2006,7 @@ export interface paths {
         };
         /**
          * Read one invoice with its buyer and lines
-         * @description Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another account's invoice answers 404 like an unknown one (EX09).
+         * @description Addition to the cahier (the back-office and the client space need the detail). Same roles and scope as `listInvoices`: another account's invoice answers 404 like an unknown one (EX09). Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
          */
         get: operations["getInvoice"];
         put?: never;
@@ -2026,7 +2026,7 @@ export interface paths {
         };
         /**
          * Download one invoice as a PDF
-         * @description INV7 (ESP-05 "Factures, reçus et avoirs en PDF, avec statut de règlement"). Addition to the cahier (its route table names no PDF route). Same roles and scope as `getInvoice`: another account's invoice answers 404 like an unknown one (EX09). The file is made on each call from the stored invoice, never stored: the seller block, the buyer as written at issue (R602), the lines, the totals, the settlement status and what is still due, and the El Fatoora identifier and QR once TTN accepted the invoice (FIN-03). VAT and stamp are printed as stored, never computed: a value not given yet prints as the visible placeholder `[TVA]` or `[TIMBRE]` (reponses-gofast.md:30). The seller's legal mentions (address, tax number, trade register, legal text) are visible placeholders such as `[ADRESSE]` and `[MATRICULE]` until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right. PROVISIONAL (INV7, the cahier gives no layout): one A4 page per invoice, laid out after the C05 and A20 mockups; file name `<number>.pdf`.
+         * @description INV7 (ESP-05 "Factures, reçus et avoirs en PDF, avec statut de règlement"). Addition to the cahier (its route table names no PDF route). Same roles and scope as `getInvoice`: another account's invoice answers 404 like an unknown one (EX09). The file is made on each call from the stored invoice, never stored: the seller block, the buyer as written at issue (R602), the lines, the totals, the settlement status and what is still due, and the El Fatoora identifier and QR once TTN accepted the invoice (FIN-03). VAT and stamp are printed as stored, never computed: a value not given yet prints as the visible placeholder `[TVA]` or `[TIMBRE]` (reponses-gofast.md:30). The seller's legal mentions (address, tax number, trade register, legal text) are visible placeholders such as `[ADRESSE]` and `[MATRICULE]` until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right. PROVISIONAL (INV7, the cahier gives no layout): one A4 page per invoice, laid out after the C05 and A20 mockups; file name `<number>.pdf`. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
          */
         get: operations["getInvoicePdf"];
         put?: never;
@@ -2046,7 +2046,7 @@ export interface paths {
         };
         /**
          * Download the payment receipt of one invoice as a PDF
-         * @description INV7 (ESP-05 "reçus", R608). Addition to the cahier. For the customer whose invoice it is (scope of `getInvoice`: another account's invoice answers 404 like an unknown one, EX09) and for the accountant. The other staff roles read the invoice, its status and what is due (DR25), but payment details stay the accountant's (the cahier gives `GET /v1/payments` to the Comptable only, DR26), so they get 403. The receipt lists every valid payment of the invoice, `manual` (entered by the accountant, R608) or `cashSession` (cash collected by the driver): day, mode, reference, amount; then the total paid, what is still due and the settlement status. A canceled payment is not on it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`. Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment. PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own; file name `receipt-<number>.pdf`.
+         * @description INV7 (ESP-05 "reçus", R608). Addition to the cahier. For the customer whose invoice it is (scope of `getInvoice`: another account's invoice answers 404 like an unknown one, EX09) and for the accountant. The other staff roles read the invoice, its status and what is due (DR25), but payment details stay the accountant's (the cahier gives `GET /v1/payments` to the Comptable only, DR26), so they get 403. The receipt lists every valid payment of the invoice, `manual` (entered by the accountant, R608) or `cashSession` (cash collected by the driver): day, mode, reference, amount; then the total paid, what is still due and the settlement status. A canceled payment is not on it. Made on each call, never stored, so it always shows the payments as they stand. Seller mentions, `lang` and right to left as `getInvoicePdf`. Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment. PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own; file name `receipt-<number>.pdf`. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
          */
         get: operations["getInvoiceReceipt"];
         put?: never;
@@ -2286,7 +2286,7 @@ export interface paths {
         };
         /**
          * The merchant space home (screen P01) and the COD figures of P04
-         * @description MER7 (PRO-04, PRO-05, EX11). The signed-in merchant's own company, read only: parcels in progress, the deliveries of the last 14 Tunis days, the delivery result and the reasons of the returns over the last 30 Tunis days, and the COD still on its way to the merchant. Every day is a day in Africa/Tunis and today is the last day of each span. The outstanding balance beside them on P01 is `getCreditBalance`, the payouts are `listCodPayouts`. A read, nothing is written or kept. The cahier names no route for this screen: the route is an addition. PROVISIONAL (MER7, cahier silent on what P01 counts): the definitions of the fields.
+         * @description MER7 (PRO-04, PRO-05, EX11). The signed-in merchant's own company, read only: parcels in progress, the deliveries of the last 14 Tunis days, the delivery result and the reasons of the returns over the last 30 Tunis days, and the COD still on its way to the merchant. Every day is a day in Africa/Tunis and today is the last day of each span. The outstanding balance beside them on P01 is `getCreditBalance`, the payouts are `listCodPayouts`. A read, nothing is written or kept. The cahier names no route for this screen: the route is an addition. PROVISIONAL (MER7, cahier silent on what P01 counts): the definitions of the fields. `cod` is null for a member who is not an admin of the company (H5); the rest is for every member.
          */
         get: operations["getMerchantDashboard"];
         put?: never;
@@ -8347,7 +8347,8 @@ export interface components {
             with_drivers_millimes: components["schemas"]["Money"];
         };
         MerchantDashboard: {
-            cod: components["schemas"]["MerchantCod"];
+            /** @description Null for a member who is not an admin of the company (H5). */
+            cod: components["schemas"]["MerchantCod"] | null;
             /** @description The last 14 days, oldest first, today last. A day with no delivery is there with 0. */
             deliveries_by_day: components["schemas"]["MerchantDeliveryDay"][];
             generated_at: components["schemas"]["UtcTimestamp"];

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, KpiTile } from "@fastgo/ui";
+import { Button, Card, KpiTile } from "@fastgo/ui";
 import { InvoiceDetailView } from "@/components/account/invoice-detail";
 import { InvoicesTable } from "@/components/account/invoices-list";
 import { MonthSelect, TableCard } from "@/components/account/orders-list";
@@ -17,31 +17,27 @@ import { invoicesPort } from "@/lib/data";
 import type { InvoicesSlice } from "@/lib/data/invoices";
 import { recentMonths } from "@/lib/data/orders-page";
 import type { Session } from "@/lib/data/session";
-import { useSession } from "@/lib/data/use-session";
+import { AdminOnly } from "./admin-only";
 import { LoadError, Loading } from "./load-state";
 
-/**
- * H5: a company `admin` sees the invoices, a `user` does not. For anyone else the children never
- * mount, so no invoice is asked for. Only the screen knows this rule: the API lets every member of the
- * company read its invoices (EX09). Goes inside `RequireSession`.
- */
-function AdminOnly({ children }: { children: (session: Session) => ReactNode }) {
-  const t = useTranslations("invoices.company");
-  const session = useSession();
-  if (session?.role !== "admin") return <Alert tone="info">{t("adminOnly")}</Alert>;
-  return <>{children(session)}</>;
-}
-
 export function CompanyInvoiceDetail({ number }: { number: string }) {
-  return <AdminOnly>{() => <InvoiceDetailView number={number} space="merchant" />}</AdminOnly>;
+  const t = useTranslations("invoices.company");
+  return (
+    <AdminOnly message={t("adminOnly")}>
+      {() => <InvoiceDetailView number={number} space="merchant" />}
+    </AdminOnly>
+  );
 }
 
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 
 /** /pro/factures (ESP-05, EX09). Another account starts from nothing: no earlier row is kept. */
 export function CompanyInvoices() {
+  const t = useTranslations("invoices.company");
   return (
-    <AdminOnly>{(session) => <Invoices key={session.accountId} session={session} />}</AdminOnly>
+    <AdminOnly message={t("adminOnly")}>
+      {(session) => <Invoices key={session.accountId} session={session} />}
+    </AdminOnly>
   );
 }
 

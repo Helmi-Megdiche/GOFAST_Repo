@@ -179,6 +179,7 @@ and the 15-minute expiry with a fake clock (R204, R205, R207), R101, R103, R104,
 draft, `?next=`, and every code case. Tests use `page.clock` and the fixture codes.
 
 `e2e/public-site.spec.ts` covers the public site:
+
 - every page in fr and ar at 1440 and 360 px, the home page in en, metadata and hreflang;
 - the tracking, zone check and contact (captcha, 5 MB exactly and 5 MB + 1 byte) flows (the driver application: `e2e/driver-application*.spec.ts`);
 - `/suivi`: the URL is the source of truth (search, `?n=` in lower case, bad number, nav link, Back);
@@ -245,20 +246,20 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 
 Rule: `ProfilePort` has capability flags. A screen with no API route is hidden on the api adapter (`FeatureGate`, nav filter), says "not available yet", and never shows mock data (RV-28). Each hidden screen has an api e2e test that fails if mock data renders.
 
-| Screen / port | With `account` on | Waits for |
-|---|---|---|
-| C09 name, language, notifications, phone (`ProfilePort`) | on the API (`GET`/`PATCH /v1/me`) | none |
-| C09 e-mail row, ESP-01 | on the API (`POST /v1/me/email-checks`, `PUT /v1/me/email`; a lost PUT answer is settled by one `GET /v1/me`); the profile says "Vérifié" or "Non vérifié" (`Me.email_verified`) | none |
-| C09 close account | on the API (`DELETE /v1/me`, GH-160) | none |
-| C09 Google card | hidden | Google on the API (#9) |
-| C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
-| C06, C07 claims (`ClaimsPort`) | on the API (`/v1/tickets`, files on `/v1/ticket-attachments`: uploaded one at a time as they are picked, sent by id; no invoice, no declared value: the contract has none; the cap counts the text as sent) | none |
-| C04, C05 invoices, `/pro/factures` (`invoicesPort()`) | on the API (`/v1/invoices`, `no-store`, PDFs, receipt and credit notes; see "The invoices") | none |
-| P06 pickup points, P07 team (`merchantPort()`) | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none |
-| C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
-| Company page `/pro/entreprise` (`merchantPort()`) | on the API (`GET /v1/me/company`, `GET /v1/contracts`: the approved one, else "pending" when a draft exists, never a draft's terms; team and pickup points give the counts). Read only: staff change the company (DR13) | none |
-| Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a return-balance route (R605) |
-| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is on the API under `account` | none |
+| Screen / port                                                            | With `account` on                                                                                                                                                                                                                                                       | Waits for                                      |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| C09 name, language, notifications, phone (`ProfilePort`)                 | on the API (`GET`/`PATCH /v1/me`)                                                                                                                                                                                                                                       | none                                           |
+| C09 e-mail row, ESP-01                                                   | on the API (`POST /v1/me/email-checks`, `PUT /v1/me/email`; a lost PUT answer is settled by one `GET /v1/me`); the profile says "Vérifié" or "Non vérifié" (`Me.email_verified`)                                                                                        | none                                           |
+| C09 close account                                                        | on the API (`DELETE /v1/me`, GH-160)                                                                                                                                                                                                                                    | none                                           |
+| C09 Google card                                                          | hidden                                                                                                                                                                                                                                                                  | Google on the API (#9)                         |
+| C08 address book, saved pickers in the order flow (`addressBookPort()`)  | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails)                                                                                                                             | none                                           |
+| C06, C07 claims (`ClaimsPort`)                                           | on the API (`/v1/tickets`, files on `/v1/ticket-attachments`: uploaded one at a time as they are picked, sent by id; no invoice, no declared value: the contract has none; the cap counts the text as sent)                                                             | none                                           |
+| C04, C05 invoices, `/pro/factures` (`invoicesPort()`)                    | on the API (`/v1/invoices`, `no-store`, PDFs, receipt and credit notes; see "The invoices")                                                                                                                                                                             | none                                           |
+| P06 pickup points, P07 team (`merchantPort()`)                           | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none                                           |
+| C01 home (`homePort()`)                                                  | on the API (see "C01 on the API")                                                                                                                                                                                                                                       | an amount-to-settle route; an ETA from the API |
+| Company page `/pro/entreprise` (`merchantPort()`)                        | on the API (`GET /v1/me/company`, `GET /v1/contracts`: the approved one, else "pending" when a draft exists, never a draft's terms; team and pickup points give the counts). Read only: staff change the company (DR13)                                                 | none                                           |
+| Order flow account reads (`orderAccountPort()`, under `auth`)            | on the API (see "The order flow under `auth`")                                                                                                                                                                                                                          | a return-balance route (R605)                  |
+| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is on the API under `account`                                                                                                                                                                                                     | none                                           |
 
 Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/data/prefs-queue.ts`).
 
@@ -281,7 +282,7 @@ Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/d
 ### The invoices (RC4, ESP-05, EX09)
 
 - `/compte/factures(/[number])` and `/pro/factures(/[number])`. The detail is one screen, `InvoiceDetailView`, and the rows one table, `InvoicesTable`, both with `space` (default `customer`, which `apps/client` uses).
-- H5: a company `admin` sees invoices, a `user` does not: `AdminOnly` (`components/pro/invoices-view.tsx`) shows a notice and mounts nothing, so no invoice call is made. The API does not check it: any member can read the company's invoices there, and `/pro/releves` and `/pro/cod` are open to every member.
+- H5 (GH-600): a company's invoices, statements and COD are for its `admin`s. The API answers a `user` 403 ACCESS_DENIED (RLS 0173 behind it) and `cod: null` on the dashboard. `AdminOnly` (`components/pro/admin-only.tsx`) on `/pro/factures`, `/pro/releves` and `/pro/cod` shows a notice and mounts nothing, so no money call is made; the nav entries are hidden, P01 has no COD or balance tile, the import reads no balance, and the mock ports refuse a `user` too.
 - A company has no `/v1/me/balance`: "Factures à régler" adds `due_millimes` over every page of the unpaid and partial invoices (an error, never a partial sum; no return fees). The list reads pages of 25 with "Afficher plus"; `?mois=YYYY-MM` sends Africa/Tunis dates to `from` and `to` (not `periodOf`, which is in UTC days).
 
 ### The contact form under `orders` (FE-06, GH-33)

@@ -301,6 +301,7 @@ describe("definer functions", () => {
       "answer_weight_price", // RA9 (0126): the merchant's answer
       "api_keys_of", // XA3 (0152)
       "app_customer_account", // APP-01 (0158): the app sign-in's one write, owned by fastgo_account_writer, called by the app
+      "app_money_company_id", // GH-600 (0173): the company whose money the caller reads, owned by fastgo_account_writer
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_promo_code", // CMD-10 (0131)
@@ -957,6 +958,7 @@ describe("definer functions", () => {
           "set_member_role",
           "team_actor",
           "team_members",
+          "app_money_company_id", // GH-600 (0173): called by the app and by its two money policies
           "create_customer", // BOR7 (0095)
           "customer_person",
           "update_customer",

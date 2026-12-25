@@ -40,7 +40,7 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
     { key: "orders", href: "/pro/commandes", ready: true },
     { key: "import", href: "/pro/import", ready: true },
     { key: "labels", href: "/pro/etiquettes", ready: true },
-    { key: "cod", href: "/pro/cod", ready: true },
+    { key: "cod", href: "/pro/cod", ready: true, roles: ["admin"] },
     {
       key: "invoices",
       href: "/pro/factures",
@@ -48,7 +48,7 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
       roles: ["admin"],
       feature: "invoices",
     },
-    { key: "statements", href: "/pro/releves", ready: true },
+    { key: "statements", href: "/pro/releves", ready: true, roles: ["admin"] },
     { key: "points", href: "/pro/points", ready: true },
     { key: "team", href: "/pro/equipe", ready: true },
     { key: "api", href: "/pro/api", ready: true },

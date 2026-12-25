@@ -12,6 +12,7 @@ import { InvoiceDocumentsService } from "./documents.service.ts";
 import { InvoicesController } from "./invoices.controller.ts";
 import { InvoicesRepo } from "./invoices.repo.ts";
 import { InvoicesService } from "./invoices.service.ts";
+import { CompanyMoneyRepo } from "../merchants/company-money.ts";
 
 /**
  * What INV1, INV2, INV7 (the PDFs) and MER2 (the monthly drafts) add to the HTTP app: the invoices of the customers, read by them and by the finance staff (FIN-01, ESP-05), and the credit
@@ -31,13 +32,18 @@ export function invoicesOptions(deps: {
     providers: [
       {
         provide: InvoicesService,
-        useValue: new InvoicesService({ port: new InvoicesRepo(deps.db), now: deps.now }),
+        useValue: new InvoicesService({
+          port: new InvoicesRepo(deps.db),
+          money: new CompanyMoneyRepo(deps.db),
+          now: deps.now,
+        }),
       },
       {
         provide: InvoiceDocumentsService,
         useValue: new InvoiceDocumentsService({
           invoices: new InvoicesRepo(deps.db),
           port: new InvoiceDocumentsRepo(deps.db),
+          money: new CompanyMoneyRepo(deps.db),
           now: deps.now,
         }),
       },

@@ -508,7 +508,8 @@ test("EX09: a company user has no entry, reads a notice, and no invoice is asked
       "Les factures sont réservées à un administrateur de votre entreprise.",
     );
     await expect(nav(page).getByRole("link", { name: "Commandes", exact: true })).toBeVisible();
-    await expect(nav(page).getByRole("link", { name: "Factures" })).toHaveCount(0);
+    for (const name of ["Factures", "Paiements à la livraison", "Relevés"])
+      await expect(nav(page).getByRole("link", { name })).toHaveCount(0);
   }
   await page.goto(`/fr/pro/reclamations/nouvelle?facture=${bill.number}`);
   await expect(main(page).getByRole("textbox", { name: "Numéro de suivi" })).toBeVisible();

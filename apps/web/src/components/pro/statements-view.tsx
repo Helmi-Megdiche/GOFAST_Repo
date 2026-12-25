@@ -22,11 +22,17 @@ import { Money } from "@/components/money";
 import { merchantMoneyPort } from "@/lib/data";
 import { usedPercent } from "@/lib/data/merchant-math";
 import type { CreditBalance, Statement } from "@/lib/data/merchant-money";
+import { AdminOnly } from "./admin-only";
 import { LoadError, Loading } from "./load-state";
 import { Day } from "./parts";
 
 /** PRO-05 (MER7, R211): the outstanding balance and the monthly statements. Two independent reads. */
 export function StatementsView() {
+  const t = useTranslations("merchantStatements");
+  return <AdminOnly message={t("adminOnly")}>{() => <StatementsBody />}</AdminOnly>;
+}
+
+function StatementsBody() {
   const t = useTranslations("merchantStatements");
   const balance = useLoader(
     (session) => merchantMoneyPort().creditBalance(session),

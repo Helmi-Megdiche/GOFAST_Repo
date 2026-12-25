@@ -45,7 +45,8 @@ export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: Import
     const [zones, points, balance] = await Promise.all([
       orderImportPort().zones(),
       optional(merchantPort().listPoints(session), []),
-      optional(merchantMoneyPort().creditBalance(session), null),
+      // H5: the balance is the admins'. A `user` asks for none; the server checks R211.
+      session.role === "admin" ? optional(merchantMoneyPort().creditBalance(session), null) : null,
     ]);
     const status = balance?.account_payment;
     return {

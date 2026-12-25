@@ -53,6 +53,7 @@ import { WebhooksService } from "./webhooks/webhooks.service.ts";
 import { TeamController } from "./team.controller.ts";
 import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
+import { CompanyMoneyRepo } from "./company-money.ts";
 
 /**
  * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
@@ -149,7 +150,11 @@ export function merchantsOptions(deps: {
       },
       {
         provide: CodPayoutsService,
-        useValue: new CodPayoutsService({ port: new CodPayoutsRepo(deps.db), now: deps.now }),
+        useValue: new CodPayoutsService({
+          port: new CodPayoutsRepo(deps.db),
+          money: new CompanyMoneyRepo(deps.db),
+          now: deps.now,
+        }),
       },
       {
         provide: ContractsService,
@@ -187,12 +192,20 @@ export function merchantsOptions(deps: {
       },
       {
         provide: CreditService,
-        useValue: new CreditService({ port: new CreditRepo(deps.db), now: deps.now }),
+        useValue: new CreditService({
+          port: new CreditRepo(deps.db),
+          money: new CompanyMoneyRepo(deps.db),
+          now: deps.now,
+        }),
       },
       { provide: LabelsService, useValue: new LabelsService({ port: new LabelsRepo(deps.db) }) },
       {
         provide: MerchantHomeService,
-        useValue: new MerchantHomeService({ port: new MerchantHomeRepo(deps.db), now: deps.now }),
+        useValue: new MerchantHomeService({
+          port: new MerchantHomeRepo(deps.db),
+          money: new CompanyMoneyRepo(deps.db),
+          now: deps.now,
+        }),
       },
       {
         provide: ApiKeysService,

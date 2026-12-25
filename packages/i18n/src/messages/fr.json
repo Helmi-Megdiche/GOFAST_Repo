@@ -9341,7 +9341,8 @@
       "planned": "Virement prévu le mardi <date></date>",
       "moving": "Virement en préparation",
       "both": "Dont <amount></amount> en cours de virement, le reste prévu le mardi <date></date>"
-    }
+    },
+    "adminOnly": "Les montants du contre-remboursement sont réservés à un administrateur de votre entreprise."
   },
   "merchantPayout": {
     "back": "Paiements à la livraison",
@@ -9409,7 +9410,8 @@
       "pdf": "PDF"
     },
     "download": "PDF",
-    "downloadOf": "Télécharger le relevé {number} en PDF"
+    "downloadOf": "Télécharger le relevé {number} en PDF",
+    "adminOnly": "L'encours et les relevés sont réservés à un administrateur de votre entreprise."
   },
   "merchantOrders": {
     "title": "Commandes",

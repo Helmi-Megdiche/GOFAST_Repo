@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { requireMoneyReader } from "./company-money";
 import {
   mockBalance,
   mockDashboard,
@@ -29,11 +30,26 @@ export const isStatement = (invoice: InvoiceSummary): invoice is Statement =>
 export function createMockMoney(now: () => number = Date.now): MerchantMoneyPort {
   return {
     kind: "mock",
-    dashboard: async (session) => mockDashboard(session.accountId, now()),
-    creditBalance: async (session) => mockBalance(session.accountId),
-    payouts: async (session) => mockPayouts(session.accountId),
-    payout: async (session, id) => mockPayout(session.accountId, id),
-    statements: async (session) => mockStatements(session.accountId),
+    dashboard: async (session) => {
+      const figures = mockDashboard(session.accountId, now());
+      return session.role === "admin" ? figures : { ...figures, cod: null };
+    },
+    creditBalance: async (session) => {
+      requireMoneyReader(session);
+      return mockBalance(session.accountId);
+    },
+    payouts: async (session) => {
+      requireMoneyReader(session);
+      return mockPayouts(session.accountId);
+    },
+    payout: async (session, id) => {
+      requireMoneyReader(session);
+      return mockPayout(session.accountId, id);
+    },
+    statements: async (session) => {
+      requireMoneyReader(session);
+      return mockStatements(session.accountId);
+    },
     payoutPdfHref: () => null,
     invoicePdfHref: () => null,
   };

@@ -27,11 +27,17 @@ import type { CodPayoutPage, CodPayoutSummary } from "@/lib/data/merchant-money"
 import { allPayouts, payoutsCsv } from "@/lib/data/payout-export";
 import type { Session } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
+import { AdminOnly } from "./admin-only";
 import { LoadError, Loading } from "./load-state";
 import { CodDue, Day, dayTag, signInAgain } from "./parts";
 
 /** P04 (MER7, PRO-04, D10): the COD on its way and the weekly payouts. Two independent reads. */
 export function CodView() {
+  const t = useTranslations("merchantCod");
+  return <AdminOnly message={t("adminOnly")}>{() => <Cod />}</AdminOnly>;
+}
+
+function Cod() {
   const t = useTranslations("merchantCod");
   const figures = useLoader(
     (session) => merchantMoneyPort().dashboard(session),

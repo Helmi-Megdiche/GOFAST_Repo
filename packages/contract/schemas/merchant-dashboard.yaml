@@ -19,7 +19,11 @@ MerchantDashboard:
         Why the parcels counted in `results_30d.returned` came back, most frequent first: the reason of the last failed delivery of each
         (R502). A parcel sent back with no failed delivery is in no row, so the counts may add up to less than `returned`.
       items: { $ref: "#/MerchantReturnReason" }
-    cod: { $ref: "#/MerchantCod" }
+    cod:
+      description: Null for a member who is not an admin of the company (H5).
+      oneOf:
+        - $ref: "#/MerchantCod"
+        - type: "null"
 MerchantParcelCounts:
   type: object
   required: [in_progress, to_collect_today, delivery_failed]

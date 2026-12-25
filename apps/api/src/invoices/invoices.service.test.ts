@@ -23,7 +23,11 @@ const make = (port: Partial<InvoicesPort> = {}) => {
   const list = vi.fn(async () => empty as InvoiceListOut | "badCursor");
   const get = vi.fn(async () => null);
   const totals = vi.fn(async () => figures);
-  const service = new InvoicesService({ port: { list, get, totals, ...port }, now: () => NOW });
+  const service = new InvoicesService({
+    port: { list, get, totals, ...port },
+    money: { isMoneyAdmin: async () => true },
+    now: () => NOW,
+  });
   return { list, get, totals, service };
 };
 

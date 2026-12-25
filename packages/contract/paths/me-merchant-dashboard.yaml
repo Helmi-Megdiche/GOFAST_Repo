@@ -8,6 +8,7 @@ get:
     `getCreditBalance`, the payouts are `listCodPayouts`. A read, nothing is written or kept. The cahier names no route for this screen:
     the route is an addition.
     PROVISIONAL (MER7, cahier silent on what P01 counts): the definitions of the fields.
+    `cod` is null for a member who is not an admin of the company (H5); the rest is for every member.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: none

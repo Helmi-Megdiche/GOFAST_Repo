@@ -9,6 +9,7 @@ get:
     printed (it is staff text). VAT and stamp are not split (INV2: one amount, reponses-gofast.md:30). Seller mentions, `lang` and right to
     left as `getInvoicePdf`.
     PROVISIONAL (INV7): one A4 page, file name `<number>.pdf`.
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
   tags: [invoices]
   x-roles: [individual, merchant, management, operations, customer_service, accountant, admin]
   x-replay: none

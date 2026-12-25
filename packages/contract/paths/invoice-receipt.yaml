@@ -12,6 +12,7 @@ get:
     Refusal: 409 STATE_CONFLICT, reason `noPayment`, while the invoice has no valid payment.
     PROVISIONAL (INV7, the cahier says "reçus" and nothing more): one receipt per invoice listing its payments, with no number of its own;
     file name `receipt-<number>.pdf`.
+    Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED, whether the id exists or not.
   tags: [invoices]
   x-roles: [individual, merchant, accountant]
   x-replay: none
