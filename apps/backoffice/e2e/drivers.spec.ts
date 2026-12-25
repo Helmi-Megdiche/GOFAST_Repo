@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
@@ -1586,6 +1586,36 @@ test("ZB3 BO-11 DR19 a lost answer to a close says so, and try again sends the s
     `POST /v1/drivers/${D_SAMI}/close`,
     `POST /v1/drivers/${D_SAMI}/close`,
   ]);
+});
+
+test("ZB3 BO-11 DR19 a close that went through without its answer: no retry is left that would reopen the access", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const { fake } = await open(page, "logistics", D_SAMI, { close: [{ status: 504 }] });
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  await expect(alertOf(page)).toContainText("La connexion a été coupée");
+  // The server did close it: the end of duty is a live event, and the page reads the driver again without being asked.
+  fake.state.drivers.find((d) => d.driver_id === D_SAMI)!.access_closed_at = CLOSED_AT;
+  await expect.poll(() => sockets.length).toBe(1);
+  const at = "2026-12-18T10:00:10Z";
+  sockets[0]!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  sockets[0]!.send(
+    JSON.stringify({
+      type: "event",
+      id: "00000000-0000-4000-8000-000000000001",
+      name: "driver.position",
+      at,
+      data: { driver_id: D_SAMI, on_duty: false },
+    }),
+  );
+  await expect(page.getByRole("button", { name: "Rouvrir l'accès" })).toBeVisible();
+  await expect(accessCard(page).getByRole("button", { name: "Réessayer" })).toHaveCount(0);
+  expect(fake.state.ends.map((e) => e.call)).toEqual([`POST /v1/drivers/${D_SAMI}/close`]);
 });
 
 test("ZB3 BO-11 DR19 reopening an access brings the page back", async ({ page }) => {

@@ -306,7 +306,9 @@ function Found({
       ) : null}
 
       {canEdit ? (
+        // A new card when the access changes under it (a colleague, or a close whose answer was lost): "try again" must never do the opposite.
         <AccessCard
+          key={open ? "open" : "closed"}
           driverId={item.driver_id}
           closed={!open}
           onDone={onChanged}
