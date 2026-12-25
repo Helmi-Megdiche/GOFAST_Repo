@@ -61,6 +61,14 @@ export async function createApp(
     }),
     { logger: process.env.NODE_ENV === "test" ? false : undefined },
   );
+  // FIN-11: the statement import carries up to 700 000 characters of a file, over 1 MiB in Arabic. This one route takes 4 MiB.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onRoute", (route) => {
+      if (route.method === "POST" && route.url === "/v1/bank-statements")
+        route.bodyLimit = 4 * 1_048_576;
+    });
   // GH-27: multipart bodies, only on the operations whose contract body is multipart; one file of at most MAX_ATTACHMENT_BYTES
   // (5 MB, FE-06), enforced while reading. A text field: 16 KiB (the longest, a 2 000-character message, is 8 000 bytes of UTF-8).
   registerMultipart(

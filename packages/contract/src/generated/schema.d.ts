@@ -304,6 +304,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bank-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the lines of the bank statements
+         * @description FIN-11 (YB2, DR26). The lines kept, newest bank day first, cursor pagination, with the counts per state.
+         */
+        get: operations["listBankLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-lines/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments a bank line could be matched to
+         * @description FIN-11 (YB2). Only payments that can be matched: entered by the accountant, transfer or cheque, not canceled, not matched. Without `q`: those with `paid_on` from 45 days before to 7 days after the bank day, the same amount as the line first, then the nearest day. With `q`: every one whose invoice number, customer name or payment reference holds it, whatever the day. At most 100. 404: unknown line.
+         */
+        get: operations["listBankLineCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-lines/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Match a bank line to payments
+         * @description FIN-11 (YB2). Links the line to payments already entered; no payment, invoice or accounting entry is created or changed, in an open or a closed month. Canceling a matched payment later frees its whole line. Refusals, with nothing written: 404 (unknown line); 409 STATE_CONFLICT on `line` with `notToMatch` (matched, set aside or money out); 422 RULE_REFUSED on `payment_ids` with `notMatchable` (one is unknown, canceled, cash or written by the platform, or already matched) or `sumDiffers` (their sum is not the line amount); 409 KEY_REUSED. Written in the audit log. Idempotent by key (R202).
+         */
+        post: operations["matchBankLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-lines/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a matched or set-aside bank line
+         * @description FIN-11 (YB2). Undoes a match (also an automatic one) or a set-aside; the line is `toMatch` again and the payments stay as they are. Refusals, with nothing written: 404 (unknown line); 409 STATE_CONFLICT on `line` with `notDecided` (neither matched nor set aside); 409 KEY_REUSED. Written in the audit log. Idempotent by key (R202).
+         */
+        post: operations["reopenBankLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-lines/{id}/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a bank line aside
+         * @description FIN-11 (YB2). The line needs no payment. Refusals, with nothing written: 404 (unknown line); 409 STATE_CONFLICT on `line` with `notToMatch` (matched, set aside or money out); 409 KEY_REUSED. Written in the audit log, without the reason. Idempotent by key (R202).
+         */
+        post: operations["setAsideBankLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the imported bank statements
+         * @description FIN-11 (YB2, DR26, FIN-05). The accountant's imported statements, newest first (`imported_at`), cursor pagination. A removed statement is not listed. Every other role gets 403.
+         */
+        get: operations["listBankStatements"];
+        put?: never;
+        /**
+         * Import a bank statement
+         * @description FIN-11 (YB2). The accountant sends the text of a CSV or TXT export and the columns to read it with; the server reads it with `readBankLines` of @fastgo/domain, with today in Africa/Tunis. A line is known by (account, day, signed amount, label and reference reduced to upper-case letters and digits, n-th occurrence of these in its file): a known line is not added again and is counted in `known_count` (their rows in `known_rows`); two identical lines of one file are both kept. A new incoming line is matched by itself only when exactly one payment (entered by the accountant, transfer or cheque, not canceled, not matched) has the same amount, a `paid_on` from 45 days before to 7 days after the bank day and a reference found in the line, and no other new line of the file claims it. A reference is cut into runs of letters and runs of digits (`bankRuns`; everything else, and each change between the two, is a limit; upper case, Latin digits) and is found when its runs are a contiguous sequence of whole runs of the line's label, or of the line's reference, never across the two; it needs at least 5 letters or digits, at least one digit and at most 10 runs. So `VIR-88102` is found in `VIR88102` and `10001` is not found in `9100017`. Nothing about payments or invoices changes. Refusals, with nothing written: 400 VALIDATION_FAILED on a field of the body with `invalid` (dotted path, such as `columns.date` or `columns.amount.debit`, also for a column beyond the widest row of the file), on `file` with `empty` (no line can be read) or `tooManyLines` (more than 5 000 rows read or skipped); 409 STATE_CONFLICT on `file` with `alreadyImported` (the same text was imported, whatever the account or the columns); 409 KEY_REUSED. Written in the audit log (ids, counts, account and file name only). Idempotent by key (R202).
+         */
+        post: operations["importBankStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the last import of an account
+         * @description FIN-11 (YB2). Removes the statement, its lines and their automatic matches; the payments stay as they are, and the file can be imported again. Refusals, with nothing written: 409 STATE_CONFLICT on `statement` with `notLast` (a later statement of this account exists) or `linesDecided` (a person matched or set aside one of its lines: reopen it first). 404: unknown. Sent again for a removed statement, 204 and nothing is written. Written in the audit log.
+         */
+        delete: operations["removeBankStatement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns": {
         parameters: {
             query?: never;
@@ -6050,6 +6194,162 @@ export interface components {
         AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "recurring" | "slotOver";
         /** @description The parcels picked up per round ("12 colis en moyenne"), to the nearest whole number: its rounds of the 30 days before today that picked up at least one parcel. Null without any. */
         AverageParcels: number | null;
+        /** @description Where the amount is. `signed`: one column, negative is money out. `split`: a debit and a credit column; exactly one of the two is filled with something other than zero, and the sign written inside is ignored. `direction`: an amount column (`column`) and a column (`direction`) saying C, CR, CREDIT, CRÉDIT or + (money in), D, DR, DB, DEBIT, DÉBIT or - (money out), in any case. */
+        BankAmountColumns: {
+            column: components["schemas"]["BankColumnIndex"];
+            /** @constant */
+            kind: "signed";
+        } | {
+            credit: components["schemas"]["BankColumnIndex"];
+            debit: components["schemas"]["BankColumnIndex"];
+            /** @constant */
+            kind: "split";
+        } | {
+            column: components["schemas"]["BankColumnIndex"];
+            direction: components["schemas"]["BankColumnIndex"];
+            /** @constant */
+            kind: "direction";
+        };
+        BankCandidateList: {
+            items: components["schemas"]["BankPayment"][];
+            /** @description True when more than 100 payments fit. */
+            truncated: boolean;
+        };
+        /** @description A column of the file, 0-based. */
+        BankColumnIndex: number;
+        /** @description How to read the file, chosen by the accountant. `BankColumns` of @fastgo/domain. */
+        BankColumns: {
+            amount: components["schemas"]["BankAmountColumns"];
+            date: components["schemas"]["BankColumnIndex"];
+            /** @enum {string} */
+            date_format: "dmy" | "mdy" | "ymd";
+            /**
+             * @description The decimal mark of the amounts. The other of the two may separate groups of three.
+             * @enum {string}
+             */
+            decimal: "," | ".";
+            /** @enum {string} */
+            delimiter: ";" | "," | "\t" | "|";
+            /** @description The 1-based row of the first data line. A line break inside quotes adds no row; an empty line is a row. */
+            first_row: number;
+            label: components["schemas"]["BankColumnIndex"];
+            /** @description Null when the file has no reference column. */
+            reference: components["schemas"]["BankColumnIndex"] | null;
+        };
+        BankLine: {
+            account: string;
+            /** @description Signed millimes, never 0. Negative is money out. */
+            amount_millimes: number;
+            /** @description True on a line matched by the import itself; false otherwise. */
+            automatic: boolean;
+            /** Format: date */
+            day: string;
+            id: components["schemas"]["ResourceId"];
+            label: string;
+            matched_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The payments of a matched line, whose sum is the line amount; empty otherwise. */
+            payments: components["schemas"]["BankPayment"][];
+            reference: string | null;
+            set_aside_reason: string | null;
+            state: components["schemas"]["BankLineState"];
+            statement_id: components["schemas"]["ResourceId"];
+            /** @description On a `toMatch` line, the only matchable payment of the same amount with `paid_on` from 45 days before to 7 days after the bank day; null when there is none or several, and on the other states. A person confirms it with `matchBankLine`. */
+            suggested_payment: components["schemas"]["BankPayment"] | null;
+        };
+        BankLineCounts: {
+            matched: number;
+            outgoing: number;
+            set_aside: number;
+            to_match: number;
+        };
+        BankLineList: {
+            /** @description Over all the lines of the same filters without `state`, not only the page. */
+            counts: components["schemas"]["BankLineCounts"];
+            items: components["schemas"]["BankLine"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description `outgoing` (a negative amount) is listed and never matched; else `matched`, `setAside`, else `toMatch`.
+         * @enum {string}
+         */
+        BankLineState: "toMatch" | "matched" | "setAside" | "outgoing";
+        BankMatchRequest: {
+            /** @description Their amounts add up exactly to the line amount (one transfer can pay several invoices). */
+            payment_ids: components["schemas"]["ResourceId"][];
+        };
+        /** @description A payment the accountant entered, by transfer or cheque, not canceled. */
+        BankPayment: {
+            amount_millimes: components["schemas"]["Money"];
+            /** @description The buyer as written on the invoice. */
+            customer_name: string;
+            id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            /** @enum {string} */
+            method: "transfer" | "check";
+            /** Format: date */
+            paid_on: string;
+            reference: string;
+        };
+        BankSetAsideRequest: {
+            /** @description Why the line has no payment (bank interest, cash deposited, a mistake). */
+            reason: string;
+        };
+        BankSkippedRow: {
+            /**
+             * @description `date`: not a day of this format. `future`: after today in Africa/Tunis. `amount`: unreadable, blank, zero, or its direction cannot be told. `label`: blank.
+             * @enum {string}
+             */
+            reason: "date" | "amount" | "future" | "label";
+            row: number;
+        };
+        BankStatement: components["schemas"]["BankStatementFields"];
+        BankStatementFields: {
+            account: string;
+            columns: components["schemas"]["BankColumns"];
+            file_name: string;
+            /**
+             * Format: date
+             * @description The first bank day read in the file, lines already known included.
+             */
+            first_day: string;
+            id: components["schemas"]["ResourceId"];
+            imported_at: components["schemas"]["UtcTimestamp"];
+            /** @description Null when the account of who imported was closed (R105). */
+            imported_by_name: string | null;
+            /** @description The lines of the file an earlier statement of this account already had; they were not added again. */
+            known_count: number;
+            /**
+             * Format: date
+             * @description The last bank day read in the file, lines already known included.
+             */
+            last_day: string;
+            /** @description The lines this import added. */
+            line_count: number;
+            /** @description The added lines that look like a line of another statement: the same account, day and amount with another text (other columns were probably chosen), or the same day, amount and text under another account name (the wrong account was probably chosen). The screen warns. */
+            look_alike_count: number;
+            /** @description True on the last imported statement of its account while no line of it was matched or set aside by a person. */
+            removable: boolean;
+            skipped: components["schemas"]["BankSkippedRow"][];
+        };
+        BankStatementImported: components["schemas"]["BankStatementFields"] & {
+            /** @description The 1-based rows of the file taken as already known (`known_count` of them), ascending: they were not added. The screen lists them, since one may be a second, separate operation. */
+            known_rows: number[];
+            /** @description The added lines matched by themselves. */
+            matched_count: number;
+        };
+        BankStatementImportRequest: {
+            /** @description The accountant's own name for the bank account. Names compare case-insensitively with spaces collapsed. */
+            account: string;
+            columns: components["schemas"]["BankColumns"];
+            /** @description The text of the file, decoded by the client. The same text (sha256) is taken once, whatever the account and the columns. */
+            content: string;
+            file_name: string;
+        };
+        BankStatementList: {
+            items: components["schemas"]["BankStatement"][];
+            next_cursor: string | null;
+        };
         /** @description Its content never changes and it is never deleted. No person, phone or address is ever given. */
         Campaign: {
             /** Format: date-time */
@@ -12911,6 +13211,8 @@ export interface components {
         AssignmentMissionId: string;
         /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
         AssignmentReason: components["schemas"]["StaffReason"];
+        BankLineId: string;
+        BankStatementId: string;
         CampaignId: string;
         CashSessionId: string;
         CodPayoutId: string;
@@ -13459,6 +13761,261 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listBankLines: {
+        parameters: {
+            query?: {
+                /** @description An account name, compared case-insensitively with spaces collapsed. */
+                account?: string;
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description The first bank day kept. */
+                from?: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                state?: components["schemas"]["BankLineState"];
+                statement_id?: components["schemas"]["ResourceId"];
+                /** @description The last bank day kept. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLineList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listBankLineCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["BankLineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCandidateList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    matchBankLine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["BankLineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description The line as it is now. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLine"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reopenBankLine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["BankLineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The line as it is now. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLine"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setAsideBankLine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["BankLineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankSetAsideRequest"];
+            };
+        };
+        responses: {
+            /** @description The line as it is now. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLine"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listBankStatements: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankStatementList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    importBankStatement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankStatementImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankStatementImported"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeBankStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BankStatementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

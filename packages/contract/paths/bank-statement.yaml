@@ -1,0 +1,23 @@
+delete:
+  operationId: removeBankStatement
+  summary: Remove the last import of an account
+  description: >-
+    FIN-11 (YB2). Removes the statement, its lines and their automatic matches; the payments stay as they are, and the file can be
+    imported again. Refusals, with nothing written: 409 STATE_CONFLICT on `statement` with `notLast` (a later statement of this account
+    exists) or `linesDecided` (a person matched or set aside one of its lines: reopen it first). 404: unknown. Sent again for a removed
+    statement, 204 and nothing is written. Written in the audit log.
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/BankStatementId"
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -414,6 +414,15 @@ export const ROWS: Row[] = [
       // INV5 (FIN-05): the proof of a payment, attached and read by the accountant only.
       write("uploadPaymentProof"),
       read("getPaymentProof"),
+      // FIN-11 (YB2): the bank statements and their match to payments, the accountant's (the definers of 0176 check the stored role).
+      read("listBankStatements"),
+      write("importBankStatement"),
+      write("removeBankStatement"),
+      read("listBankLines"),
+      read("listBankLineCandidates"),
+      write("matchBankLine"),
+      write("setAsideBankLine"),
+      write("reopenBankLine"),
     ],
   },
   {

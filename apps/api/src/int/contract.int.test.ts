@@ -48,6 +48,26 @@ describe("Schemathesis against the contract: cash, invoices and the fleet", () =
     );
   });
 
+  // FIN-11: the bank statements, signed in as the accountant. A made-up id is 404; a file of generated text reads no line (400) and the rest
+  // of the rules depend on what is stored, so `positive_data_acceptance` is off like for the cash routes. The rules are in
+  // bank-statements.int.test.ts.
+  it("FIN-11 finds no difference on the bank statement operations, signed in as the accountant", async () => {
+    await schemathesis(
+      [
+        "listBankStatements",
+        "importBankStatement",
+        "removeBankStatement",
+        "listBankLines",
+        "listBankLineCandidates",
+        "matchBankLine",
+        "setAsideBankLine",
+        "reopenBankLine",
+      ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.accountantCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // GES-07: mileage, maintenance, equipment and fleet expenses, signed in as Logistique. A made-up vehicle or record id is 404
   // and a rule across stored data is a documented 409 or 422 (`positive_data_acceptance`); the rules are in fleet.int.test.ts.
   it("GES-07 finds no difference on the fleet operations, signed in as Logistique", async () => {

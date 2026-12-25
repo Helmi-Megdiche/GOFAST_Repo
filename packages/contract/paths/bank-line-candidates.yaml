@@ -1,0 +1,28 @@
+get:
+  operationId: listBankLineCandidates
+  summary: Payments a bank line could be matched to
+  description: >-
+    FIN-11 (YB2). Only payments that can be matched: entered by the accountant, transfer or cheque, not canceled, not matched. Without
+    `q`: those with `paid_on` from 45 days before to 7 days after the bank day, the same amount as the line first, then the nearest day.
+    With `q`: every one whose invoice number, customer name or payment reference holds it, whatever the day. At most 100. 404: unknown
+    line.
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/BankLineId"
+    - name: q
+      in: query
+      schema: { type: string, minLength: 2, maxLength: 80 }
+  responses:
+    "200":
+      description: The payments.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/bank-statement.yaml#/BankCandidateList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

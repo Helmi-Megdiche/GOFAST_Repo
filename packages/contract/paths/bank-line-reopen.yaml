@@ -1,0 +1,26 @@
+post:
+  operationId: reopenBankLine
+  summary: Reopen a matched or set-aside bank line
+  description: >-
+    FIN-11 (YB2). Undoes a match (also an automatic one) or a set-aside; the line is `toMatch` again and the payments stay as they are.
+    Refusals, with nothing written: 404 (unknown line); 409 STATE_CONFLICT on `line` with `notDecided` (neither matched nor set aside);
+    409 KEY_REUSED. Written in the audit log. Idempotent by key (R202).
+  tags: [payments]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/BankLineId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The line as it is now. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/bank-statement.yaml#/BankLine" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

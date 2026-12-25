@@ -58,6 +58,18 @@ describe("labels", () => {
     for (const action of ["campaignPrepared", "campaignApproved", "campaignStopped"])
       expect(ACTION_KEYS[action]).toBe(action);
   });
+  it("FIN-11: the writes of a bank statement and of its lines have a name", () => {
+    expect(ENTITY_KEYS.bankStatement).toBe("bankStatement");
+    expect(ENTITY_KEYS.bankLine).toBe("bankLine");
+    for (const action of [
+      "bankStatementImported",
+      "bankStatementRemoved",
+      "bankLineMatched",
+      "bankLineSetAside",
+      "bankLineReopened",
+    ])
+      expect(ACTION_KEYS[action]).toBe(action);
+  });
   it("BO-15 A07: the writes of a round have a name", () => {
     for (const action of ["roundCreated", "roundUpdated", "roundAssigned", "roundCanceled"]) {
       expect(ACTION_KEYS[action]).toBe(action);

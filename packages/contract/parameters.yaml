@@ -416,3 +416,17 @@ RecurringDay:
   schema:
     type: string
     format: date
+BankStatementId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+BankLineId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
