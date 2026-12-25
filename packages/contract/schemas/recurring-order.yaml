@@ -160,7 +160,9 @@ RecurringPastDay:
     day: { type: string, format: date }
     start_at: { $ref: "common.yaml#/UtcTimestamp" }
     state:
-      description: A waiting day whose pickup start has passed reads `missed`.
+      description: >-
+        A waiting day whose pickup start has passed reads `missed`; one still to come when the recurring order was stopped reads `skipped`,
+        with no reason.
       type: string
       enum: [ordered, waiting, skipped, missed]
     reason:

@@ -430,6 +430,10 @@ describe("CMD-11: recurring orders", () => {
     const after = await ok(call(who, "POST", `/v1/recurring-orders/${r.id}/stop`));
     expect(after.waiting).toEqual([]);
     expect(after.recent_days).toMatchObject([{ day: D1.day, state: "skipped", reason: null }]);
+    clock = Date.parse(D1.start_at) + 1000;
+    expect((await read(who, r.id)).recent_days).toMatchObject([
+      { day: D1.day, state: "skipped", reason: null },
+    ]);
   });
 
   it("CMD-11: stop and skip make nothing; a skipped day moves to the next one", async () => {

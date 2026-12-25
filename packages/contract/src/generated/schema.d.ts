@@ -11350,7 +11350,7 @@ export interface components {
             reason: components["schemas"]["RecurringReason"] | null;
             start_at: components["schemas"]["UtcTimestamp"];
             /**
-             * @description A waiting day whose pickup start has passed reads `missed`.
+             * @description A waiting day whose pickup start has passed reads `missed`; one still to come when the recurring order was stopped reads `skipped`, with no reason.
              * @enum {string}
              */
             state: "ordered" | "waiting" | "skipped" | "missed";

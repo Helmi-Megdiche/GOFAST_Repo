@@ -428,8 +428,11 @@ async function views(tx: Tx, at: Date, where: SQL): Promise<RecurringOut[]> {
       recent_days: mine
         .filter((d) => Number(d.n) <= RECENT_DAYS)
         .map((d) => {
-          // once stopped, nobody can answer a day still to come
-          const dropped = r.stopped && open(d);
+          // a day still to come when it was stopped: nobody can answer it any more
+          const dropped =
+            d.state === "waiting" &&
+            raw.stopped_at !== null &&
+            new Date(d.start_at as string | Date) > new Date(raw.stopped_at as string | Date);
           // a day nobody answered is missed once its pickup started (no job)
           const state = dropped
             ? "skipped"
