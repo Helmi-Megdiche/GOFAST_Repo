@@ -151,6 +151,43 @@ test("FIN-11 what was compared is asked again when midnight changes what is read
   expect(posts(fake)).toHaveLength(1);
 });
 
+test("FIN-11 one tick is enough after midnight, also when the page already asked for it", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(`${HOME}/import`);
+  await page.clock.setFixedTime("2026-12-10T22:55:00Z");
+  const text = "Date;Libellé;Montant\n09/12/2026;A;1,000\n11/12/2026;DEMAIN;500,000";
+  await choose(page, file("releve-minuit.csv", text));
+  await page.getByRole("textbox", { name: "Compte bancaire" }).fill("Compte courant");
+  // Asked before midnight, then again after it: the page must read the file of the new day both times.
+  await importButton(page).click();
+  await expect(compared(page)).toBeFocused();
+  await page.clock.setFixedTime("2026-12-10T23:05:00Z");
+  await importButton(page).click();
+  await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  await compared(page).check();
+  await importButton(page).click();
+  await expect(page.getByRole("heading", { name: "Relevé importé" })).toBeFocused();
+  expect(posts(fake)).toHaveLength(1);
+});
+
+test("FIN-11 a tick given after midnight, before the file is read again, stays empty and says why", async ({
+  page,
+}) => {
+  await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(`${HOME}/import`);
+  await page.clock.setFixedTime("2026-12-10T22:55:00Z");
+  const text = "Date;Libellé;Montant\n09/12/2026;A;1,000\n11/12/2026;DEMAIN;500,000";
+  await choose(page, file("releve-minuit.csv", text));
+  await expect(importButton(page)).toHaveText("Importer 1 ligne");
+  await page.clock.setFixedTime("2026-12-10T23:05:00Z");
+  await compared(page).click();
+  await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  await expect(compared(page)).not.toBeChecked();
+  await expect(compared(page)).toHaveAttribute("aria-invalid", "true");
+});
+
 test("FIN-11 import a signed comma file; the same file is refused and nothing chosen is lost", async ({
   page,
 }) => {
@@ -285,6 +322,30 @@ test("FIN-11 the preview warns of an uncertain guess, rows left above, a doubtfu
   );
   await expect(warning("vérifiez l’ordre de la date")).toBeVisible();
   await expect(warning("1 ligne a plus de cellules")).toBeVisible();
+});
+
+test("FIN-11 the doubt about the amounts is said again when the separator is changed by hand", async ({
+  page,
+}) => {
+  await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(IMPORT);
+  const doubt = page
+    .locator("main section")
+    .nth(2)
+    .getByText("La colonne du montant n’est pas sûre");
+  const text = [
+    "Banque, agence, ville, pays, page, 1, 2",
+    "Titulaire, adresse, ville, pays, page, 1, 2",
+    "Releve, mois, annee, devise, page, 1, 2",
+    "Date;Libellé;Bordereau de retrait;Bordereau de versement;Montant",
+    "01/12/2026;A;4521;;-25",
+    "02/12/2026;B;;4522;40",
+  ].join("\n");
+  await choose(page, file("releve-separateur.csv", text));
+  await expect(select(page, "Séparateur")).toHaveValue(",");
+  await select(page, "Séparateur").selectOption(";");
+  await expect(importButton(page)).toHaveText("Importer 2 lignes");
+  await expect(doubt).toBeVisible();
 });
 
 test("FIN-11 a direction column with dots; a lost answer keeps its key and imports once", async ({

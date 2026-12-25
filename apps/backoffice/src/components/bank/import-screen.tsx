@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   BANK_LIMITS,
@@ -27,7 +27,6 @@ import {
   accountNames,
   decodeStatement,
   fetchStatements,
-  guessColumns,
   guessStatement,
   importStatement,
   presetColumns,
@@ -86,6 +85,8 @@ export function ImportScreen() {
   const [newName, setNewName] = useState("");
   const [noAccount, setNoAccount] = useState(false);
   const [edited, setEdited] = useState<BankColumns | null>(null);
+  // The guess made again for the separator the person chose.
+  const [guessedAgain, setGuessedAgain] = useState<ReturnType<typeof guessStatement> | null>(null);
   // With the lines the import took as already known, as the preview read them.
   const [result, setResult] = useState<{
     statement: BankStatementImported;
@@ -95,6 +96,7 @@ export function ImportScreen() {
   // The file, the columns and the day of what the person compared with the statement.
   const [comparedFor, setComparedFor] = useState<{ loaded: Loaded; readKey: string } | null>(null);
   const [notCompared, setNotCompared] = useState(false);
+  const [, readAgain] = useReducer((n: number) => n + 1, 0);
   const reading = useRef(0);
   const accountBox = useRef<HTMLDivElement>(null);
 
@@ -124,7 +126,7 @@ export function ImportScreen() {
     [text, columns, today],
   );
   // Until the person points at another amount column.
-  const offered = preset ?? guess;
+  const offered = guessedAgain ?? preset ?? guess;
   const uncertain =
     !!offered?.uncertain &&
     JSON.stringify(columns?.amount) === JSON.stringify(offered.columns.amount);
@@ -144,6 +146,7 @@ export function ImportScreen() {
     setPicked(file);
     setLoaded(null);
     setEdited(null);
+    setGuessedAgain(null);
     setFileProblem(null);
     setRemoved(false);
     setNotCompared(false);
@@ -165,8 +168,9 @@ export function ImportScreen() {
       accountBox.current?.querySelector<HTMLElement>("input, select")?.focus();
       return;
     }
-    // The page does not draw itself again at midnight.
+    // The page does not draw itself again at midnight, and the two states below may already be so: draw it, for the new day.
     if (!compared || todayTunis() !== today) {
+      readAgain();
       setComparedFor(null);
       setNotCompared(true);
       document.getElementById("bank-compared")?.focus();
@@ -287,9 +291,10 @@ export function ImportScreen() {
               onChange={(next) => {
                 step.setError(null);
                 // Another separator cuts other columns: they are guessed again.
-                setEdited(
-                  next.delimiter === columns.delimiter ? next : guessColumns(text, next.delimiter),
-                );
+                if (next.delimiter === columns.delimiter) return setEdited(next);
+                const again = guessStatement(text, next.delimiter);
+                setGuessedAgain(again);
+                setEdited(again.columns);
               }}
             />
           </>
@@ -310,7 +315,8 @@ export function ImportScreen() {
             error={notCompared && !compared ? p("comparedMissing") : undefined}
             checked={compared}
             onChange={(e) => {
-              setNotCompared(false);
+              // After midnight the file is read again first: the box stays empty, and says why.
+              setNotCompared(todayTunis() !== today);
               setComparedFor(e.target.checked && loaded ? { loaded, readKey } : null);
             }}
           />

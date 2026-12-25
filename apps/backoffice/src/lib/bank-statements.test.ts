@@ -326,6 +326,122 @@ describe("FIN-11 the sign of the amounts", () => {
         -25_000,
       ]);
   });
+  it("keeps the amount column beside two columns of slip numbers", () => {
+    for (const names of [
+      "Bordereau de retrait;Bordereau de versement",
+      "Bordereaux retraits;Bordereaux versements",
+      "Bon de retrait;Bon de versement",
+      "Reçu de retrait;Reçu de versement",
+      "Withdrawal slip;Deposit slip",
+      "Withdrawal receipt;Deposit receipt",
+      "وصل سحب;وصل إيداع",
+      "قسيمة السحب;قسيمة الإيداع",
+      "Bordereau débit;Bordereau crédit",
+      "Avis de débit;Avis de crédit",
+      "Reçu retrait;Reçu versement",
+      "Debit slip;Credit slip",
+      "Credit advice;Debit advice",
+      "قسائم السحب;قسائم الإيداع",
+      "إشعار مدين;إشعار دائن",
+    ]) {
+      const text = `Date;Libellé;Montant;${names}\n01/12/2026;A;-25,000;4521;\n02/12/2026;B;40,000;;4522`;
+      expect([names, ...millimes(text)]).toEqual([names, -25_000, 40_000]);
+      // Slip numbers are a guess: said on the page, and silent once the account's last statement had these columns.
+      const { columns, uncertain } = guessStatement(text);
+      expect([names, uncertain]).toEqual([names, true]);
+      expect([names, presetColumns(text, columns)?.uncertain]).toEqual([names, false]);
+      const slips: BankColumns = { ...columns, amount: { kind: "split", debit: 3, credit: 4 } };
+      expect([names, presetColumns(text, slips)?.uncertain ?? true]).toEqual([names, true]);
+    }
+  });
+  it.each([
+    "Retrait;Versement par bordereau",
+    "Retraits par bons de caisse;Versements",
+    "Retrait (bon de caisse);Dépôt (bordereau)",
+    "Withdrawals / vouchers;Deposits / receipts",
+    "Paid out;Paid in (receipts)",
+    "Retraits;Versements reçus de tiers",
+    "سحب;إيداع بوصل",
+    "Débit;Versement par bordereau",
+    "Total bordereau retrait;Total bordereau versement",
+  ])("reads the amounts of %s, whose names only mention a paper", (names) => {
+    for (const total of ["", ";Montant total"]) {
+      const text = `Date;Libellé;${names}${total}\n01/12/2026;A;25,000;;25,000\n02/12/2026;B;;40,000;40,000`;
+      expect(millimes(text)).toEqual([-25_000, 40_000]);
+      expect(guessStatement(text).uncertain).toBe(false);
+    }
+  });
+  it("keeps the pair when one side alone looks like slip numbers and nothing else names the amounts", () => {
+    const text = "Date;Libellé;Retraits;Versements reçus\n01/12/2026;A;25;\n02/12/2026;B;;40";
+    expect(millimes(text)).toEqual([-25_000, 40_000]);
+    expect(guessStatement(text).uncertain).toBe(false);
+  });
+  it("doubts two columns that look like slip numbers when nothing else names the amounts", () => {
+    for (const names of [
+      "Bordereau de retrait;Bordereau de versement",
+      "Retrait par chèque;Versement par bordereau",
+      "Débit (avis);Crédit (avis)",
+    ]) {
+      const text = `Date;Libellé;${names}\n01/12/2026;A;1200;\n02/12/2026;B;;300`;
+      const { columns, uncertain } = guessStatement(text);
+      expect([names, uncertain, ...millimes(text)]).toEqual([names, true, -1_200_000, 300_000]);
+      // The person confirmed them once: no word at the next import.
+      expect(presetColumns(text, columns)).toMatchObject({ columns, uncertain: false });
+    }
+  });
+  it("keeps the header of the table below a block of totals when its columns look like slip numbers", () => {
+    const amounts =
+      "Compte;Devise;Total débit;Total crédit\n123;TND;1200;300\nDate;Libellé;Versement par bordereau;Retrait par chèque\n01/12/2026;A;;1200\n02/12/2026;B;300;";
+    const { columns, uncertain } = guessStatement(amounts);
+    expect([uncertain, columns.first_row, ...millimes(amounts)]).toEqual([
+      true,
+      4,
+      -1_200_000,
+      300_000,
+    ]);
+    expect(presetColumns(amounts, columns)).toMatchObject({ columns, uncertain: false });
+    const slips =
+      "Du date;Compte;Total débit;Total crédit\n01/12/2026;123;25,000;40,000\nDate;Libellé;Bordereau de retrait;Bordereau de versement;Montant\n01/12/2026;A;445566;;-25,000\n02/12/2026;B;;445567;40,000";
+    expect([guessStatement(slips).uncertain, ...millimes(slips)]).toEqual([true, -25_000, 40_000]);
+  });
+  it("reads a pair as before when one side alone looks like slip numbers, also when that side is empty at first", () => {
+    for (const names of [
+      "Montant retrait;Versement par bordereau",
+      "Retrait;Versement par bordereau;Montant total",
+      "Retrait par chèque;Versement par bordereau;Montant total",
+    ]) {
+      const total = names.includes("total");
+      const row = (out: string, into: string) =>
+        `01/12/2026;A;${out};${into}${total ? `;${out || into}` : ""}`;
+      const text = [
+        `Date;Libellé;${names}`,
+        ...Array<string>(22).fill(row("25,000", "")),
+        row("", "40,000"),
+      ].join("\n");
+      const { columns, uncertain } = guessStatement(text);
+      expect([names, uncertain, columns.amount]).toEqual([
+        names,
+        false,
+        { kind: "split", debit: 2, credit: 3 },
+      ]);
+      expect(millimes(text).at(-1)).toBe(40_000);
+      expect(presetColumns(text, columns)).toMatchObject({ columns, uncertain: false });
+    }
+  });
+  it("reads as a pair two columns named for papers that repeat the amounts in whole numbers", () => {
+    const text =
+      "Date;Libellé;Retrait par chèque;Versement par bordereau;Montant total\n01/12/2026;A;1200;;1 200,000\n02/12/2026;B;0;300;300,000";
+    expect([guessStatement(text).uncertain, ...millimes(text)]).toEqual([
+      false,
+      -1_200_000,
+      300_000,
+    ]);
+  });
+  it("does not doubt a sound pair beside an empty column named for a paper", () => {
+    const text =
+      "Date;Libellé;Débit;Crédit;Bordereau de versement\n01/12/2026;A;25,000;;\n02/12/2026;B;;40,000;";
+    expect([guessStatement(text).uncertain, ...millimes(text)]).toEqual([false, -25_000, 40_000]);
+  });
   it("keeps the pair Retrait and Dépôt of the last statement, and doubts two debit columns", () => {
     const text = "Date;Libellé;Retrait;Dépôt\n01/12/2026;A;200,000;\n03/12/2026;B;;12,500";
     expect(presetColumns(text, guessColumns(text))).toMatchObject({ uncertain: false });
