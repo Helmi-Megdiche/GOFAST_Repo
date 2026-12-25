@@ -186,8 +186,8 @@ const several = (names: string[], ...roles: Role[]) =>
   roles.some((role) => names.filter((name) => says(role, name)).length > 1);
 
 /**
- * The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. `slips`: some of its columns were
- * taken for slip numbers, which is a guess.
+ * The header among the first rows: the one that names the most roles, 2 at least; -1 when none does. `slips`: the amounts were chosen
+ * without some of its columns, or are the columns that look like slip numbers when nothing else names the amounts.
  */
 function findHeader(rows: string[][]): {
   header: number;
@@ -195,26 +195,24 @@ function findHeader(rows: string[][]): {
   slips: boolean;
 } {
   let header = -1;
-  let slips = false;
   let roles: Partial<Record<Role, number>> = {};
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
-    const papers = slipsOf(rows[i]!, rows.slice(i + 1, i + 21));
-    let found = headerRoles(rows[i]!, papers);
-    // One side alone and no amount: the other side is the column that looked like slip numbers.
-    if (
-      papers.size === 1 &&
-      found.amount === undefined &&
-      (found.debit === undefined || found.credit === undefined)
-    )
-      found = headerRoles(rows[i]!);
+    const found = headerRoles(rows[i]!);
     const count = Object.keys(found).length;
     if (count >= 2 && count > Object.keys(roles).length) {
       header = i;
       roles = found;
-      slips = papers.size > 0;
     }
   }
-  return { header, roles, slips };
+  if (header < 0) return { header, roles, slips: false };
+  // Only now: a row above the table must not become the header because this one names slips.
+  const papers = slipsOf(rows[header]!, rows.slice(header + 1, header + 21));
+  const doubted = MONEY.some((role) => roles[role] !== undefined && papers.has(roles[role]));
+  if (!doubted) return { header, roles, slips: false };
+  const without = headerRoles(rows[header]!, papers);
+  const named =
+    without.amount !== undefined || (without.debit !== undefined && without.credit !== undefined);
+  return { header, roles: named ? without : roles, slips: true };
 }
 
 const NUMBER = /^[^\p{L}]*\d[^\p{L}]*$/u;

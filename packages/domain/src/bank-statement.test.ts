@@ -39,15 +39,21 @@ function walk(text: string): number {
   }
   return cells.push(cell);
 }
-/** The readers take 6 times a plain walk at most (measured 25 Dec 2026). Not a time: a slow machine slows both.
- * Says little of `detectDelimiter`, which reads only the start, and of a text in one cell. */
-const WALKS = 25;
+/**
+ * The most plain walks a reader may take, about four times what it takes (measured 25 Dec 2026: 3 at most to cut a text, 7 to read its
+ * lines). Not a time: a slow machine slows both. Says little of `detectDelimiter`, which reads only the start, and of a text in one cell.
+ */
+const WALKS = { cut: 12, read: 25 };
 /**
  * One long text must take about as long as the same amount in fifty short ones, whatever the machine; a reader that goes back over
  * the text takes up to fifty times as long. Both sides last about as long and run in turns, so a busy machine slows both; the best
  * of a few turns is kept. Against the plain walk, it also finds a reader that became many times slower at every size.
  */
-function expectLinear(text: (characters: number) => string, read: (text: string) => unknown) {
+function expectLinear(
+  text: (characters: number) => string,
+  read: (text: string) => unknown,
+  walks = WALKS.read,
+) {
   const long = text(BANK_LIMITS.characters);
   const short = text(BANK_LIMITS.characters / PARTS);
   const time = (work: () => void) => {
@@ -76,7 +82,7 @@ function expectLinear(text: (characters: number) => string, read: (text: string)
   }
   // Under a millisecond the clock says little.
   expect(whole / Math.max(parts, 1)).toBeLessThan(8);
-  expect(whole / Math.max(walked, 1)).toBeLessThan(WALKS);
+  expect(whole / Math.max(walked, 1)).toBeLessThan(walks);
 }
 const SLOW_MACHINE_MS = 60_000;
 
@@ -165,6 +171,7 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => shape.repeat(Math.floor(n / shape.length)),
         (text) => parseDelimited(text, ";"),
+        WALKS.cut,
       );
     },
     SLOW_MACHINE_MS,
@@ -175,6 +182,7 @@ describe("FIN-11 parseDelimited", () => {
       expectLinear(
         (n) => `"${"a;".repeat(n / 2)}`,
         (text) => parseDelimited(text, ";"),
+        WALKS.cut,
       );
     },
     SLOW_MACHINE_MS,
