@@ -46,7 +46,7 @@
   "FE-13": {
    "state": "partial",
    "name": "Installable web app (PWA)",
-   "note": "Invoices in the installed app not done; notifications built (#177), still to try on a real iPhone over HTTPS"
+   "note": "Invoices (#599) and notifications (#177) built; still to try on a real iPhone over HTTPS"
   },
   "CMD-01": {
    "state": "done",
@@ -234,12 +234,12 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b). Left: a real phone on a real server"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. Left: a real phone on a real server, and an iPhone"
   },
   "LIV-02": {
    "state": "partial",
    "name": "Duty status and position on duty",
-   "note": "Position with the screen locked built on Android (RC7). The Android app can send to the real API (A1b). Left: a day on 3 real phones (T13)"
+   "note": "Position with the screen locked built on Android (RC7). The Android app can send to the real API (A1b). One phone locked for about 33 min, plugged in and not moving, kept sending on 25 Dec. Left: the 30-minute walk on battery and a day on 3 real phones (T13)"
   },
   "LIV-03": {
    "state": "done",
@@ -272,9 +272,9 @@
    "name": "Cash of the day, ceiling, handover"
   },
   "LIV-10": {
-   "state": "done",
+   "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). Left: the try on a real phone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. Left: trying #612 again on the phone, and the web app on iPhone, which cannot open without network"
   },
   "FIN-01": {
    "state": "done",
@@ -1268,6 +1268,13 @@
    "prs": [634]
   },
   {
+   "id": "ZB1",
+   "group": "borest",
+   "title": "Orders: filters by offer, zone and no driver on the list; the driver and who made each step on the order page (BO-03)",
+   "state": "done",
+   "prs": [633]
+  },
+  {
    "id": "YB3",
    "group": "borest",
    "title": "Merchant quotes: from the website's request to a draft contract and its price grid, approved by Direction, with a PDF",
@@ -1573,7 +1580,7 @@
   {
    "id": "XC12",
    "group": "clientextras",
-   "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
+   "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (one reached a real phone on 25 Dec) (APP-04, APP-05)",
    "state": "done",
    "prs": [576, 578]
   },
@@ -1767,7 +1774,7 @@
   {
    "on": "Helmi",
    "what": "Phone session for the driver app",
-   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
+   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data. On 25 Dec, on the real API of a local server, T01, T16 and T27 passed on Android. Left: a 30-minute walk with the phone locked, then a day on 3 phones (T13), the fixes of #627 (driver app) and #628 (client app) to try again, and an iPhone (T02, T21, needs an HTTPS address)."
   },
   {
    "on": "Helmi",

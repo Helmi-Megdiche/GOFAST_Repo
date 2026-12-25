@@ -793,14 +793,19 @@ test("BO-04 DR04 Annuler goes back to A02", async ({ page }) => {
 const DR04_ROLES = ["agent", "operations", "admin"] as const;
 const OPEN_ORDERS_ONLY = ["logistics", "customer_service"] as const;
 
+/** A02 reads the services once itself, for its zone filter (ZB1): waited for, so what comes after belongs to the next page. */
+const listZonesRead = (api: Awaited<ReturnType<typeof setup>>) =>
+  expect.poll(() => calls(api, "GET", "/v1/services").length).toBe(1);
+
 for (const role of DR04_ROLES) {
   test(`BO-04 DR04 the ${role} sees the link on A02 and opens the page`, async ({ page }) => {
     const api = await setup(page, { role });
     await page.goto("/fr/commandes");
+    await listZonesRead(api);
     await page.getByRole("link", { name: "Nouvelle commande" }).click();
     await expect(page).toHaveURL(/\/fr\/commandes\/nouvelle$/);
     await expect(page.locator("main h1")).toHaveText("Commande par téléphone");
-    expect(calls(api, "GET", "/v1/services")).toHaveLength(1);
+    await expect.poll(() => calls(api, "GET", "/v1/services").length).toBe(2);
   });
 }
 
@@ -812,9 +817,10 @@ for (const role of OPEN_ORDERS_ONLY) {
     await page.goto("/fr/commandes");
     await expect(page.getByRole("table")).toBeVisible();
     await expect(page.getByRole("link", { name: "Nouvelle commande" })).toHaveCount(0);
+    await listZonesRead(api);
     await page.goto("/fr/commandes/nouvelle");
     await expect(page.locator("main h1")).toHaveText("Accès refusé");
-    expect(calls(api, "GET", "/v1/services")).toHaveLength(0);
+    expect(calls(api, "GET", "/v1/services")).toHaveLength(1);
     expect(calls(api, "GET", "/v1/customers")).toHaveLength(0);
     expect(api.unexpected).toEqual([]);
   });

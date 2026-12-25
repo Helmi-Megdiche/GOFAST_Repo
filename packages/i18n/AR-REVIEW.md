@@ -3856,6 +3856,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
 | `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |
+| `backoffice.orders.detail.by.customer` | <date></date>، <name></name> (العميل) | <date></date>, <name></name> (client) | [ ] |
+| `backoffice.orders.detail.by.driver` | <date></date>، <name></name> (السائق) | <date></date>, <name></name> (livreur) | [ ] |
+| `backoffice.orders.detail.by.staff` | <date></date>، <name></name> (الفريق) | <date></date>, <name></name> (équipe) | [ ] |
+| `backoffice.orders.detail.by.system` | <date></date>، النظام | <date></date>, système | [ ] |
+| `backoffice.orders.detail.byNoName.customer` | <date></date>، العميل | <date></date>, client | [ ] |
+| `backoffice.orders.detail.byNoName.driver` | <date></date>، السائق | <date></date>, livreur | [ ] |
+| `backoffice.orders.detail.byNoName.staff` | <date></date>، الفريق | <date></date>, équipe | [ ] |
 | `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
 | `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
 | `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |
@@ -3866,6 +3873,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.codTotal` | المبلغ المطلوب تحصيله عند الاستلام | Contre-remboursement à encaisser | [ ] |
 | `backoffice.orders.detail.created` | أُنشئ في <date></date> | Créée le <date></date> | [ ] |
 | `backoffice.orders.detail.delivery` | التسليم | Livraison | [ ] |
+| `backoffice.orders.detail.driverCard.call` | اتصل بـ {name}، {phone} | Appeler {name}, {phone} | [ ] |
+| `backoffice.orders.detail.driverCard.mission.delivery.accepted` | تم قبول التسليم | Livraison acceptée | [ ] |
+| `backoffice.orders.detail.driverCard.mission.delivery.arrived` | السائق في مكان التسليم | Sur place pour la livraison | [ ] |
+| `backoffice.orders.detail.driverCard.mission.delivery.proposed` | التسليم معروض ولم يُقبل بعد | Livraison proposée, pas encore acceptée | [ ] |
+| `backoffice.orders.detail.driverCard.mission.pickup.accepted` | تم قبول الاستلام | Collecte acceptée | [ ] |
+| `backoffice.orders.detail.driverCard.mission.pickup.arrived` | السائق في مكان الاستلام | Sur place pour la collecte | [ ] |
+| `backoffice.orders.detail.driverCard.mission.pickup.proposed` | الاستلام معروض ولم يُقبل بعد | Collecte proposée, pas encore acceptée | [ ] |
+| `backoffice.orders.detail.driverCard.none` | لا يوجد سائق حاليًا. | Aucun livreur en ce moment. | [ ] |
+| `backoffice.orders.detail.driverCard.title` | السائق | Livreur | [ ] |
 | `backoffice.orders.detail.error` | تعذّر تحميل الطلب. | Impossible de charger la commande. | [ ] |
 | `backoffice.orders.detail.eta` | الوصول المتوقع: <date></date> | Arrivée estimée : <date></date> | [ ] |
 | `backoffice.orders.detail.fragile` | قابل للكسر | Fragile | [ ] |
@@ -4005,6 +4021,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.lateBy` | متأخرة {hours, plural, =0 {<n>−{minutes}</n> د} other {<n>−{hours}</n> س <n>{mm}</n> د}} | En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
 | `backoffice.orders.list.next` | التالي | Suivant | [ ] |
+| `backoffice.orders.list.offer` | العرض | Offre | [ ] |
+| `backoffice.orders.list.offerAll` | كل العروض | Toutes les offres | [ ] |
 | `backoffice.orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |
 | `backoffice.orders.list.previous` | السابق | Précédent | [ ] |
 | `backoffice.orders.list.rangeInvalid` | تاريخ النهاية يسبق تاريخ البداية. | La date de fin précède la date de début. | [ ] |
@@ -4016,6 +4034,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.to` | أُنشئت حتى | Créée jusqu'au | [ ] |
 | `backoffice.orders.list.tracking` | رقم التتبع | Numéro de suivi | [ ] |
 | `backoffice.orders.list.trackingInvalid` | الصيغة المطلوبة: FG-XXXX-XXXX. | Format attendu : FG-XXXX-XXXX. | [ ] |
+| `backoffice.orders.list.unassigned` | بلا سائق | Sans livreur | [ ] |
+| `backoffice.orders.list.zone` | المنطقة | Zone | [ ] |
+| `backoffice.orders.list.zoneAll` | كل المناطق | Toutes les zones | [ ] |
+| `backoffice.orders.list.zoneLoading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.orders.list.zoneUnlisted` | المنطقة المختارة غير موجودة في القائمة | Zone choisie, absente de la liste | [ ] |
+| `backoffice.orders.list.zonesError` | تعذر تحميل المناطق. | Impossible de charger les zones. | [ ] |
 | `backoffice.orders.phoneOrder.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.orders.phoneOrder.catalogError` | تعذّر تحميل المعتمديات. | Impossible de charger les délégations. | [ ] |
 | `backoffice.orders.phoneOrder.checkOrders` | عرض قائمة الطلبات | Voir la liste des commandes | [ ] |

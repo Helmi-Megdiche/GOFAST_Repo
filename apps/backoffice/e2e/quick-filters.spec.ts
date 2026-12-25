@@ -12,7 +12,7 @@ import { fakeApi, me, type Call } from "./helpers";
 import { F_SAMI, HR_NOW, hrFake } from "./hr-fixtures";
 import { invoiceApi } from "./invoices-fixtures";
 import { merchantApi } from "./merchant-fixtures";
-import { ITEMS as ORDERS } from "./orders-fixtures";
+import { ITEMS as ORDERS, ZONE_BARDO, catalogHandler } from "./orders-fixtures";
 import { pricingApi } from "./pricing-fixtures";
 import { DAY, summary, LAC, MARSA } from "./rounds-fixtures";
 
@@ -81,6 +81,28 @@ const CASES: Case[] = [
       await pressed(page, "Reçue");
       await pressed(page, "Livrée");
       await pressed(page, "En retard");
+    },
+  },
+  {
+    screen: "orders, lists and a chip (BO-03)",
+    role: "agent",
+    path: "/fr/commandes",
+    setup: (page, role) =>
+      fakeApi(page, {
+        me: me(role),
+        orders: { status: 200, body: { items: ORDERS, next_cursor: null } },
+        handlers: [catalogHandler],
+      }),
+    pick: async (page) => {
+      await field(page, "Zone").selectOption(ZONE_BARDO);
+      await field(page, "Offre").selectOption("express");
+      await button(page, "Sans livreur").click();
+    },
+    search: `?service=express&zone=${ZONE_BARDO}&unassigned=1`,
+    shows: async (page) => {
+      await expect(field(page, "Zone")).toHaveValue(ZONE_BARDO);
+      await expect(field(page, "Offre")).toHaveValue("express");
+      await pressed(page, "Sans livreur");
     },
   },
   {

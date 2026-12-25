@@ -2511,7 +2511,15 @@
             "codMillimes": "Cash on delivery (millimes)",
             "cod": "Cash on delivery (TND)"
           }
-        }
+        },
+        "unassigned": "No driver",
+        "offer": "Service",
+        "offerAll": "All services",
+        "zone": "Zone",
+        "zoneAll": "All zones",
+        "zoneLoading": "Loading…",
+        "zoneUnlisted": "Chosen zone, not in the list",
+        "zonesError": "Could not load the zones."
       },
       "detail": {
         "back": "Orders",
@@ -2577,6 +2585,34 @@
           "pending": "New price of <amount></amount> waiting for the merchant since <date></date>.",
           "refused": "New price of <amount></amount> refused by the merchant on <date></date>. The delivery is on hold.",
           "accepted": "New price of <amount></amount> accepted by the merchant on <date></date>."
+        },
+        "driverCard": {
+          "title": "Driver",
+          "none": "No driver at the moment.",
+          "call": "Call {name}, {phone}",
+          "mission": {
+            "pickup": {
+              "proposed": "Pickup offered, not accepted yet",
+              "accepted": "Pickup accepted",
+              "arrived": "On site for the pickup"
+            },
+            "delivery": {
+              "proposed": "Delivery offered, not accepted yet",
+              "accepted": "Delivery accepted",
+              "arrived": "On site for the delivery"
+            }
+          }
+        },
+        "by": {
+          "system": "<date></date>, system",
+          "customer": "<date></date>, <name></name> (customer)",
+          "staff": "<date></date>, <name></name> (staff)",
+          "driver": "<date></date>, <name></name> (driver)"
+        },
+        "byNoName": {
+          "customer": "<date></date>, customer",
+          "staff": "<date></date>, staff",
+          "driver": "<date></date>, driver"
         }
       },
       "actions": {
