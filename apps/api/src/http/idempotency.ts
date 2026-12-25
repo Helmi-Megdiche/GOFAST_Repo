@@ -31,6 +31,7 @@ export type Begin =
 export const SAFE_TO_RUN_AGAIN: ReadonlySet<string> = new Set([
   "createOrder", // core.orders.idempotency_scope: `madeBefore` and `guestMadeBefore` (orders.service.ts)
   "createPartnerOrder", // the same for a live key; `core.partner_test_orders.scope` for a test key
+  "orderRecurringDay", // core.recurring_order_days: a day already ordered answers its order (recurring.service.ts)
   "createOrderImport", // the report and the orders of the lines have ids made from the scope (imports.service.ts)
   "createPayment", // gestion.entry_keys (0098)
   "createRefund", // gestion.entry_keys (0098)

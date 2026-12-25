@@ -22,6 +22,9 @@ import { OrderProofsController } from "./proofs.controller.ts";
 import { OrderProofsService } from "./proofs.service.ts";
 import { OrderRatingsController } from "./ratings.controller.ts";
 import { OrderRatingsService } from "./ratings.service.ts";
+import { RecurringController } from "./recurring.controller.ts";
+import { RecurringRepo } from "./recurring.repo.ts";
+import { RecurringService } from "./recurring.service.ts";
 
 /** The order and pricing services of one process, for the order routes and the order import (MER5). */
 export function orderServices(deps: {
@@ -67,6 +70,13 @@ export function ordersOptions(deps: {
   proofs?: { files: FileReader };
 }): Pick<AppOptions, "controllers" | "providers"> {
   const { service } = orderServices(deps);
+  // CMD-11: the recurring orders of a customer.
+  const recurring = new RecurringService({
+    repo: new RecurringRepo(deps.db),
+    orders: service,
+    port: new OrdersRepo(deps.db),
+    now: deps.now,
+  });
   // T11: the guard refuses a malformed tracking number (400) before the route; this counts it first.
   const hooks: InvalidInputHooks = {
     getTracking: (req) => service.malformedTracking({ ip: req.ip }),
@@ -89,11 +99,13 @@ export function ordersOptions(deps: {
       OrderDriverController,
       OrderCashReceiptsController,
       OrderChatController,
+      RecurringController,
       ...(proofs ? [OrderProofsController] : []),
     ],
     providers: [
       ...(proofs ? [{ provide: OrderProofsService, useValue: proofs }] : []),
       { provide: OrdersService, useValue: service },
+      { provide: RecurringService, useValue: recurring },
       { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
       { provide: OrderDriverService, useValue: new OrderDriverService(deps.db, deps.now) },
       { provide: OrderCashReceiptsService, useValue: new OrderCashReceiptsService(deps.db) },

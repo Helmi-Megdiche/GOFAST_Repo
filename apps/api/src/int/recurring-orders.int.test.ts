@@ -1,0 +1,580 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  recurringServices,
+  runRecurringOrders,
+  type RecurringServices,
+} from "../orders/recurring-orders-job.ts";
+import { runRecurringSms } from "../orders/recurring-sms.ts";
+import { startOrderWorld, type OrderWorld, type Who } from "./order-mail-setup.ts";
+import { addPriceList, removePriceLists } from "./price-grid.ts";
+
+// CMD-11, R205, R206: the recurring orders over HTTP and the worker's job, on a real database, with a moved clock. All data is fake.
+const ORIGIN = "https://gofast.example";
+const HOUR = 3_600_000;
+/** Monday 1 March 2027, 09:00 in Tunis (UTC+1). Every instant of this file comes from it. */
+const BASE = Date.parse("2027-03-01T08:00:00Z");
+/** Wednesdays 3, 10 and 17 March, 10:00 in Tunis. */
+const D1 = { day: "2027-03-03", start_at: "2027-03-03T09:00:00.000Z" };
+const D2 = { day: "2027-03-10", start_at: "2027-03-10T09:00:00.000Z" };
+const D3 = { day: "2027-03-17", start_at: "2027-03-17T09:00:00.000Z" };
+const due = (d: { start_at: string }) => Date.parse(d.start_at) - 24 * HOUR;
+
+let clock = BASE;
+const now = () => new Date(clock);
+let world: OrderWorld;
+let services: RecurringServices;
+let grids: string[] = [];
+let retryFee: string;
+
+beforeAll(async () => {
+  world = await startOrderWorld({ now });
+  services = recurringServices({
+    db: world.appDb,
+    redis: world.redis,
+    authSecret: "s".repeat(40),
+    now,
+  });
+  retryFee = (await world.q("select retry_fee_millimes as f from core.pricing_settings")).rows[0].f;
+}, 240_000);
+afterAll(async () => world?.stop());
+beforeEach(async () => {
+  clock = BASE;
+  await world.q("update core.recurring_orders set stopped_at = now() where stopped_at is null");
+  await world.q("delete from core.outbox where topic = 'sms.recurring'");
+  if (grids.length) await removePriceLists(world.q, grids.splice(0));
+  await world.q("update core.pricing_settings set retry_fee_millimes = $1", [retryFee]);
+});
+
+const call = (who: Who | null, method: "GET" | "POST", url: string, body?: unknown, key?: string) =>
+  world.app.inject({
+    method,
+    url,
+    remoteAddress: "10.62.0.1",
+    ...(body === undefined ? {} : { payload: body as object }),
+    headers: {
+      origin: ORIGIN,
+      ...(who ? { cookie: `session=${who.cookie}` } : {}),
+      ...(method === "POST" ? { "idempotency-key": key ?? randomUUID() } : {}),
+    },
+  });
+const ok = async (res: ReturnType<typeof call>, status = 200) => {
+  const r = await res;
+  expect(r.statusCode, r.body).toBe(status);
+  return r.json();
+};
+const reason = async (res: ReturnType<typeof call>, status = 422) =>
+  (await ok(res, status)).error.fields?.[0]?.reason as string;
+
+const count = async (text: string, values: unknown[] = []) =>
+  (await world.q(`select count(*)::int as n from ${text}`, values)).rows[0].n as number;
+const made = (id: string) => count("core.orders where idempotency_scope like $1", [`recurring:${id}:%`]);
+const smsRows = () => count("core.outbox where topic = 'sms.recurring'");
+
+const job = () => runRecurringOrders(world.workerDb, services, now);
+
+const address = ({ pin, zone_id, ...a }: any) => ({
+  ...a,
+  ...(pin ? { pin } : {}),
+  ...(zone_id ? { zone_id } : {}),
+});
+/** A quote for what a copy holds, at this pickup start. */
+const quoteFor = async (who: Who, c: any, startAt: string) =>
+  ok(
+    call(who, "POST", "/v1/quotes", {
+      service: c.service,
+      parcel_type: c.parcel.type,
+      parcels: c.parcel.parcels,
+      fragile: c.parcel.fragile,
+      declared_value_millimes: c.parcel.declared_value_millimes,
+      packaging: c.parcel.packaging,
+      departure: address(c.sender.address),
+      arrival: address(c.recipient.address),
+      pickup_start_at: startAt,
+    }),
+    201,
+  );
+
+/** A past order of `who`, finished. */
+async function source(who: Who, over: (body: any) => void = () => {}, status = "delivered") {
+  const body = (await world.orderBody(who)) as any;
+  body.sender.slot = {
+    start_at: new Date(clock + 24 * HOUR).toISOString(),
+    end_at: new Date(clock + 26 * HOUR).toISOString(),
+  };
+  over(body);
+  const order = await world.place(who, randomUUID(), body);
+  if (status !== "received")
+    await world.q("update core.orders set status = $2 where id = $1", [order.id, status]);
+  return order;
+}
+
+async function createBody(who: Who, sourceId: string, over: Record<string, unknown> = {}) {
+  const c = await ok(call(who, "GET", `/v1/orders/${sourceId}/copy`));
+  const quote = await quoteFor(who, c, D1.start_at);
+  return {
+    source_order_id: sourceId,
+    weekdays: [3],
+    pickup_start: "10:00",
+    pickup_end: "12:00",
+    payment_mode: "cashPickup",
+    quote_id: quote.id,
+    accepted_total_millimes: quote.total_millimes,
+    terms_accepted: true,
+    ...over,
+  };
+}
+async function recurring(
+  who: Who,
+  opts: { source?: (body: any) => void; create?: Record<string, unknown>; sourceId?: string } = {},
+) {
+  const sourceId = opts.sourceId ?? (await source(who, opts.source)).id;
+  const body = await createBody(who, sourceId, opts.create);
+  return ok(call(who, "POST", "/v1/recurring-orders", body), 201);
+}
+const read = (who: Who, id: string) => ok(call(who, "GET", `/v1/recurring-orders/${id}`));
+const sayYes = async (
+  who: Who,
+  id: string,
+  day: { day: string; start_at: string },
+  over: Record<string, unknown> = {},
+  key?: string,
+) => {
+  const detail = await read(who, id);
+  const quote = await quoteFor(who, detail.copy, day.start_at);
+  return call(
+    who,
+    "POST",
+    `/v1/recurring-orders/${id}/days/${day.day}/order`,
+    { quote_id: quote.id, accepted_total_millimes: quote.total_millimes, ...over },
+    key,
+  );
+};
+const newGrid = async (millimes: number) => {
+  grids.push(await addPriceList(world.q, [{ service: "standard", millimes }], { validFrom: now() }));
+};
+const lastDay = async (who: Who, id: string) => (await read(who, id)).recent_days[0];
+
+/** The job with something done between the quote and the write of one recurring order. */
+const jobWhile = (during: () => Promise<unknown>) => {
+  const quote = services.pricing.quote.bind(services.pricing);
+  let done = false;
+  const pricing = {
+    quote: async (...args: Parameters<typeof quote>) => {
+      const q = await quote(...args);
+      if (!done) {
+        done = true;
+        await during();
+      }
+      return q;
+    },
+  };
+  return runRecurringOrders(world.workerDb, { ...services, pricing }, now);
+};
+
+describe("CMD-11: recurring orders", () => {
+  it("CMD-11: creation makes no order, and shows the next day and the agreed total", async () => {
+    const who = await world.account("individual");
+    const order = await source(who);
+    const r = await recurring(who, { sourceId: order.id });
+    expect(r).toMatchObject({
+      source_order_id: order.id,
+      tracking_number: order.tracking_number,
+      recipient_name: "Destinataire Test",
+      weekdays: [3],
+      pickup_start: "10:00",
+      pickup_end: "12:00",
+      service: "standard",
+      payment_mode: "cashPickup",
+      next_day: { day: D1.day, start_at: D1.start_at, end_at: "2027-03-03T11:00:00.000Z" },
+      waiting: [],
+      recent_days: [],
+      created_at: new Date(BASE).toISOString(),
+      stopped_at: null,
+    });
+    expect(r.agreed_total_millimes).toBeGreaterThan(0);
+    expect(await made(r.id)).toBe(0);
+    expect((await ok(call(who, "GET", "/v1/recurring-orders"))).items[0]).toEqual(r);
+  });
+
+  it("CMD-11 R205 R202: the same price: one order 24 h before, two passes and two at once make one, then the next week", async () => {
+    const who = await world.account("individual");
+    const a = await recurring(who);
+    clock = due(D1);
+    await job();
+    await job();
+    expect(await made(a.id)).toBe(1);
+
+    const seen = await read(who, a.id);
+    expect(seen.next_day.day).toBe(D2.day);
+    expect(seen.recent_days).toMatchObject([{ day: D1.day, state: "ordered", reason: null }]);
+    const order = await ok(call(who, "GET", `/v1/orders/${seen.recent_days[0].order_id}`));
+    expect(order.tracking_number).toBe(seen.recent_days[0].tracking_number);
+    expect(order.total_millimes).toBe(a.agreed_total_millimes);
+    const slot = await world.q("select pickup_slot_start s, pickup_slot_end e from core.orders where id = $1", [order.id]);
+    expect([slot.rows[0].s.toISOString(), slot.rows[0].e.toISOString()]).toEqual([D1.start_at, "2027-03-03T11:00:00.000Z"]);
+
+    clock = due(D2);
+    await Promise.all([job(), job()]);
+    expect(await made(a.id)).toBe(2);
+    expect((await read(who, a.id)).next_day.day).toBe(D3.day);
+    expect(await smsRows()).toBe(0);
+  });
+
+  it("CMD-11: nothing is made earlier than 24 h before the pickup", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    clock = due(D1) - 1000;
+    await job();
+    expect(await made(r.id)).toBe(0);
+    expect((await read(who, r.id)).recent_days).toEqual([]);
+    clock = due(D1);
+    await job();
+    expect(await made(r.id)).toBe(1);
+  });
+
+  for (const [what, change] of [
+    ["a dearer grid", () => newGrid(19000)],
+    ["a cheaper grid", () => newGrid(1000)],
+    ["only a fee changed", () => world.q("update core.pricing_settings set retry_fee_millimes = retry_fee_millimes + 500")],
+  ] as const) {
+    it(`CMD-11 R205 R206: ${what}: the day waits for a yes, and the new price then goes alone`, async () => {
+      const who = await world.account("individual");
+      const r = await recurring(who);
+      clock = due(D1);
+      await change();
+      await job();
+      await job();
+      expect(await made(r.id)).toBe(0);
+      expect(await smsRows()).toBe(1);
+      const waiting = await read(who, r.id);
+      expect(waiting.waiting).toEqual([
+        { day: D1.day, start_at: D1.start_at, end_at: "2027-03-03T11:00:00.000Z", reason: "priceChanged" },
+      ]);
+      expect(waiting.next_day.day).toBe(D2.day);
+
+      const order = await ok(sayYes(who, r.id, D1), 201);
+      const agreed = await read(who, r.id);
+      expect(agreed.agreed_total_millimes).toBe(order.total_millimes);
+      expect(agreed.waiting).toEqual([]);
+      expect(agreed.recent_days[0]).toMatchObject({ state: "ordered", order_id: order.id, reason: null });
+      // a second yes, with another quote, answers the order already made
+      expect((await ok(sayYes(who, r.id, D1), 201)).id).toBe(order.id);
+      expect(await made(r.id)).toBe(1);
+
+      clock = due(D2);
+      await job();
+      expect(await made(r.id)).toBe(2);
+      expect(await smsRows()).toBe(1);
+    });
+  }
+
+  it("CMD-11 R205: the SMS goes to who agreed, with the date and the link, no address, name or amount", async () => {
+    const who = await world.account("individual");
+    const shop = await world.account("merchant");
+    await recurring(who);
+    await recurring(shop);
+    clock = due(D1);
+    await newGrid(19000);
+    await job();
+    const sent: [string, string][] = [];
+    await runRecurringSms(world.workerDb, { send: async (to: string, text: string) => void sent.push([to, text]) } as never, "https://app.gofast.example", now);
+    expect(sent.map(([to]) => to).sort()).toEqual([who.phone, shop.phone].sort());
+    const text = (phone: string) => sent.find(([to]) => to === phone)![1];
+    expect(text(who.phone)).toContain("https://app.gofast.example/fr/compte/commandes/recurrentes");
+    expect(text(shop.phone)).toContain("https://app.gofast.example/fr/pro/commandes/recurrentes");
+    expect(text(who.phone)).not.toMatch(/Rue|Destinataire|TND/);
+    expect(await count("core.outbox where topic = 'sms.recurring' and processed_at is null")).toBe(0);
+  });
+
+  it("CMD-11 R205: a yes with a stale total or an expired quote is refused and makes nothing", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    clock = due(D1);
+    await newGrid(19000);
+    await job();
+    expect(await reason(sayYes(who, r.id, D1, { accepted_total_millimes: r.agreed_total_millimes }))).toBe("quoteChanged");
+    const detail = await read(who, r.id);
+    const quote = await quoteFor(who, detail.copy, D1.start_at);
+    clock += HOUR;
+    const late = call(who, "POST", `/v1/recurring-orders/${r.id}/days/${D1.day}/order`, {
+      quote_id: quote.id,
+      accepted_total_millimes: quote.total_millimes,
+    });
+    expect((await ok(late, 410)).error.code).toBe("QUOTE_EXPIRED");
+    expect(await made(r.id)).toBe(0);
+    expect((await lastDay(who, r.id)).state).toBe("waiting");
+    // past the pickup start the day is missed, without a job
+    clock = Date.parse(D1.start_at);
+    const after = await read(who, r.id);
+    expect(after.waiting).toEqual([]);
+    expect(after.recent_days[0]).toMatchObject({ state: "missed", reason: "priceChanged" });
+    await ok(sayYes(who, r.id, D1), 409);
+  });
+
+  const refused = async (who: Who, r: any, why: string) => {
+    clock = due(D1);
+    await job();
+    expect(await made(r.id)).toBe(0);
+    expect((await read(who, r.id)).waiting).toMatchObject([{ day: D1.day, reason: why }]);
+    expect(await smsRows()).toBe(1);
+  };
+
+  it("CMD-11 R202: a suspended customer: waiting, no order", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    await world.q("update core.accounts set suspended_at = now(), suspension_reason = 'Essai' where id = $1", [who.id]);
+    await refused(who, r, "accountSuspended");
+  });
+
+  it("CMD-11 R605: an unpaid return fee with cash: waiting, no order", async () => {
+    const who = await world.account("individual");
+    const order = await source(who);
+    const r = await recurring(who, { sourceId: order.id });
+    await world.q(
+      "insert into core.return_charges (parcel_id, order_id, account_id, amount_millimes) select id, order_id, $2, 5000 from core.parcels where order_id = $1 limit 1",
+      [order.id, who.id],
+    );
+    await refused(who, r, "returnFeeDue");
+  });
+
+  const contract = async (who: Who, limit: number) => {
+    const company = (await world.q("select company_id as c from core.company_members where account_id = $1", [who.id])).rows[0].c;
+    const id = (
+      await world.q(
+        "insert into core.contracts (company_id, credit_limit_millimes, payment_terms_days, cod_cycle, created_by) values ($1, $2, 0, 'weekly', $3) returning id",
+        [company, limit, who.id],
+      )
+    ).rows[0].id;
+    await world.q("update core.contracts set status = 'approved', approved_by = $2, approved_at = now() where id = $1", [id, who.id]);
+    return company as string;
+  };
+
+  it("CMD-11 R211: a merchant over the credit limit: waiting, no order", async () => {
+    const who = await world.account("merchant");
+    const company = await contract(who, 1_000_000);
+    const r = await recurring(who, { create: { payment_mode: "account" } });
+    await world.q("update core.contracts set status = 'ended', ended_at = now() where company_id = $1", [company]);
+    await contract(who, 1);
+    await refused(who, r, "creditLimitExceeded");
+  });
+
+  it("CMD-11 R211: a merchant with a late invoice: waiting, no order", async () => {
+    const who = await world.account("merchant");
+    const company = await contract(who, 1_000_000);
+    const r = await recurring(who, { create: { payment_mode: "account" } });
+    await world.q(
+      `insert into gestion.invoices (number, customer_id, company_id, issued_at, net_millimes, total_millimes, due_millimes, buyer_name, period, due_on)
+         values ('FAC-2024-0000001', $1, $2, '2024-12-01T09:00:00Z', 1000, 1000, 1000, 'Societe Test', '2024-11', '2024-12-31')`,
+      [who.id, company],
+    );
+    await refused(who, r, "invoiceOverdue");
+  });
+
+  it("CMD-11: stop and skip make nothing; a skipped day moves to the next one", async () => {
+    const who = await world.account("individual");
+    const stopped = await recurring(who);
+    const skipped = await recurring(who);
+    const after = await ok(call(who, "POST", `/v1/recurring-orders/${stopped.id}/stop`));
+    expect(after).toMatchObject({ stopped_at: new Date(BASE).toISOString(), next_day: null });
+    expect((await ok(call(who, "POST", `/v1/recurring-orders/${stopped.id}/stop`))).stopped_at).toBe(after.stopped_at);
+    const moved = await ok(call(who, "POST", `/v1/recurring-orders/${skipped.id}/days/${D1.day}/skip`));
+    expect(moved.next_day.day).toBe(D2.day);
+    expect(moved.recent_days).toMatchObject([{ day: D1.day, state: "skipped", order_id: null }]);
+    const again = await ok(call(who, "POST", `/v1/recurring-orders/${skipped.id}/days/${D1.day}/skip`));
+    expect(again).toEqual(moved);
+    await ok(call(who, "POST", `/v1/recurring-orders/${skipped.id}/days/2027-03-24/skip`), 404);
+    await ok(call(who, "POST", `/v1/recurring-orders/${stopped.id}/days/${D1.day}/skip`), 409);
+    clock = due(D1);
+    await job();
+    expect([await made(stopped.id), await made(skipped.id)]).toEqual([0, 0]);
+    // a stopped one comes after the live ones
+    expect((await ok(call(who, "GET", "/v1/recurring-orders"))).items.map((x: any) => x.id)).toEqual([skipped.id, stopped.id]);
+  });
+
+  for (const [what, path] of [
+    ["stop", (id: string) => `/v1/recurring-orders/${id}/stop`],
+    ["skip", (id: string) => `/v1/recurring-orders/${id}/days/${D1.day}/skip`],
+  ] as const) {
+    it(`CMD-11 R202: a ${what} that commits between the due list and the insert wins`, async () => {
+      const who = await world.account("individual");
+      const r = await recurring(who);
+      clock = due(D1);
+      await jobWhile(() => ok(call(who, "POST", path(r.id))));
+      expect(await made(r.id)).toBe(0);
+      expect(await smsRows()).toBe(0);
+    });
+  }
+
+  it("CMD-11: the worker down past the pickup start: missed, late, the next future day", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    clock = Date.parse(D2.start_at) + HOUR;
+    await job();
+    await job();
+    expect(await made(r.id)).toBe(0);
+    const seen = await read(who, r.id);
+    expect(seen.recent_days).toMatchObject([{ day: D1.day, state: "missed", reason: "late" }]);
+    expect(seen.waiting).toEqual([]);
+    expect(seen.next_day.day).toBe(D3.day);
+    expect(await smsRows()).toBe(1);
+  });
+
+  it("CMD-11 R202: another account gets 404 on every route", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    const sourceId = r.source_order_id;
+    const body = await createBody(who, sourceId);
+    for (const other of [await world.account("individual"), await world.account("merchant")]) {
+      const day = `/v1/recurring-orders/${r.id}/days/${D1.day}`;
+      await ok(call(other, "GET", `/v1/recurring-orders/${r.id}`), 404);
+      await ok(call(other, "POST", `/v1/recurring-orders/${r.id}/stop`), 404);
+      await ok(call(other, "POST", `${day}/skip`), 404);
+      await ok(call(other, "POST", `${day}/order`, { quote_id: body.quote_id, accepted_total_millimes: 1 }), 404);
+      await ok(call(other, "POST", "/v1/recurring-orders", body), 404);
+      expect((await ok(call(other, "GET", "/v1/recurring-orders"))).items).toEqual([]);
+    }
+    await ok(call(null, "GET", "/v1/recurring-orders"), 401);
+    await ok(call(await world.account("operations"), "GET", "/v1/recurring-orders"), 403);
+    expect((await read(who, r.id)).stopped_at).toBeNull();
+  });
+
+  const colleagues = async () => {
+    const who = await world.account("merchant");
+    const colleague = await world.account("merchant");
+    await world.q(
+      "update core.company_members set company_id = (select company_id from core.company_members where account_id = $1) where account_id = $2",
+      [who.id, colleague.id],
+    );
+    return { who, colleague };
+  };
+  const holder = async (id: string) =>
+    (await world.q("select agreed_by from core.recurring_orders where id = $1", [id])).rows[0].agreed_by;
+  /** The pickup number of the company is now this account's (R102: an order's sender phone is the orderer's own, or proved). */
+  const handOver = async (from: Who, to: Who) => {
+    await world.q("update core.accounts set phone_e164 = null, phone_verified_at = null where id = $1", [from.id]);
+    await world.q("update core.accounts set phone_e164 = $2, phone_verified_at = now() where id = $1", [to.id, from.phone]);
+  };
+
+  it("CMD-11: a colleague of the company reads and skips; R102: a yes needs the sender phone to be theirs", async () => {
+    const { who, colleague } = await colleagues();
+    const r = await recurring(who);
+    clock = due(D1);
+    await newGrid(19000);
+    await job();
+    expect((await read(colleague, r.id)).waiting).toHaveLength(1);
+    expect((await ok(call(colleague, "GET", "/v1/recurring-orders"))).items.map((x: any) => x.id)).toContain(r.id);
+    expect(await reason(sayYes(colleague, r.id, D1))).toBe("phoneRequired");
+    expect(await made(r.id)).toBe(0);
+    await ok(call(colleague, "POST", `/v1/recurring-orders/${r.id}/days/${D1.day}/skip`));
+    expect((await lastDay(who, r.id)).state).toBe("skipped");
+  });
+
+  it("CMD-11: after the member left: holderGone, the SMS goes to an admin, and their yes makes them the holder", async () => {
+    const { who, colleague } = await colleagues();
+    const r = await recurring(who);
+    await world.q("update core.company_members set removed_at = now() where account_id = $1", [who.id]);
+    clock = due(D1);
+    await job();
+    expect(await made(r.id)).toBe(0);
+    expect((await read(colleague, r.id)).waiting).toMatchObject([{ day: D1.day, reason: "holderGone" }]);
+    const sent: string[] = [];
+    await runRecurringSms(world.workerDb, { send: async (to: string) => void sent.push(to) } as never, "https://app.gofast.example", now);
+    expect(sent).toEqual([colleague.phone]);
+    await handOver(who, colleague);
+    await ok(sayYes(colleague, r.id, D1), 201);
+    expect(await holder(r.id)).toBe(colleague.id);
+    clock = due(D2);
+    await job();
+    expect(await made(r.id)).toBe(2);
+  });
+
+  it("CMD-11: a closed account has nothing due", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    await world.q("update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, phone_verified_at = null where id = $1", [who.id]);
+    clock = due(D1);
+    await job();
+    expect(await made(r.id)).toBe(0);
+    expect(await count("core.recurring_order_days where recurring_order_id = $1", [r.id])).toBe(0);
+    expect(await smsRows()).toBe(0);
+  });
+
+  it("CMD-11: a database error on one does not stop another, and writes nothing", async () => {
+    const broken = await world.account("individual");
+    const fine = await world.account("individual");
+    const a = await recurring(broken);
+    const b = await recurring(fine);
+    await world.q(`create function core.test_break() returns trigger language plpgsql as
+      $$ begin if new.owner_account_id = '${broken.id}' then raise exception 'broken for the test'; end if; return new; end $$`);
+    await world.q("create trigger test_break before insert on core.orders for each row execute function core.test_break()");
+    try {
+      clock = due(D1);
+      await job();
+      expect([await made(a.id), await made(b.id)]).toEqual([0, 1]);
+      expect(await count("core.recurring_order_days where recurring_order_id = $1", [a.id])).toBe(0);
+      expect(await smsRows()).toBe(0);
+    } finally {
+      await world.q("drop trigger test_break on core.orders");
+      await world.q("drop function core.test_break()");
+    }
+    await job();
+    expect(await made(a.id)).toBe(1);
+  });
+
+  it("CMD-11 PRO-04: a merchant's COD per parcel is repeated", async () => {
+    const who = await world.account("merchant");
+    const r = await recurring(who, { source: (b) => (b.parcel.cod_millimes = [40000, 0]) });
+    expect((await read(who, r.id)).copy.parcel.cod_millimes).toEqual([40000, 0]);
+    clock = due(D1);
+    await job();
+    const cod = await world.q(
+      "select p.cod_millimes::int as c from core.parcels p join core.orders o on o.id = p.order_id where o.idempotency_scope = $1 order by p.position",
+      [`recurring:${r.id}:${D1.day}`],
+    );
+    expect(cod.rows.map((x: any) => x.c)).toEqual([40000, 0]);
+  });
+
+  it("CMD-11 SUI-03: a landmark the recipient corrected never appears in the detail", async () => {
+    const who = await world.account("individual");
+    const order = await source(who, () => {}, "received");
+    const token = "e".repeat(64);
+    await world.q(
+      "insert into core.recipient_links (order_id, token_hash, locale, expires_at) values ($1, $2, 'fr', now() + interval '1 day')",
+      [order.id, token],
+    );
+    await world.q("select core.recipient_link_apply($1, now(), null, 'Code de porte 9999', null, null, null, 3)", [token]);
+    await world.q("update core.orders set status = 'delivered' where id = $1", [order.id]);
+    const r = await recurring(who, { sourceId: order.id });
+    const detail = await read(who, r.id);
+    expect(detail.copy.recipient.address.landmark).toBe("");
+    expect(JSON.stringify(detail)).not.toContain("9999");
+  });
+
+  it("CMD-11: a source not finished, Programmée, more than 20, bad weekdays or an end before the start are refused", async () => {
+    const who = await world.account("individual");
+    const open = await source(who, () => {}, "received");
+    const post = (body: unknown) => call(who, "POST", "/v1/recurring-orders", body);
+    expect(await reason(post(await createBody(who, open.id)))).toBe("notFinished");
+
+    const order = await source(who);
+    const body = await createBody(who, order.id);
+    for (const weekdays of [[], [0], [8], [3, 3]]) await ok(post({ ...body, weekdays }), 400);
+    expect(await reason(post({ ...body, pickup_end: "10:00" }))).toBe("slotInvalid");
+    expect(await reason(post({ ...body, pickup_end: "09:00" }))).toBe("slotInvalid");
+    expect(await reason(post({ ...body, accepted_total_millimes: 1 }))).toBe("quoteChanged");
+    // the quote is for another pickup start than the first day
+    expect(await reason(post({ ...body, pickup_start: "11:00", pickup_end: "13:00" }))).toBe("quoteChanged");
+
+    await world.q("update core.orders set service = 'scheduled', delivery_slot_start = pickup_slot_start + interval '1 day', delivery_slot_end = pickup_slot_end + interval '1 day' where id = $1", [order.id]);
+    expect(await reason(post(body))).toBe("notRepeatable");
+    await world.q("update core.orders set service = 'standard', delivery_slot_start = null, delivery_slot_end = null where id = $1", [order.id]);
+
+    for (let i = 0; i < 19; i++) await ok(post(await createBody(who, order.id)), 201);
+    const two = await Promise.all([post(body), post(await createBody(who, order.id))]);
+    expect(two.map((x) => x.statusCode).sort()).toEqual([201, 422]);
+    expect(two.find((x) => x.statusCode === 422)!.json().error.fields[0]).toEqual({ name: "recurring_orders", reason: "tooMany" });
+    expect(await count("core.recurring_orders where owner_account_id = $1", [who.id])).toBe(20);
+  }, 60_000);
+});

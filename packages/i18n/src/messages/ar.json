@@ -2228,6 +2228,10 @@
     "alreadyStopped": "تم إيقاف هذا الرمز الترويجي من قبل."
   },
   "apiSms": {
+    "recurring": {
+      "priceChanged": "GOFAST: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url}",
+      "notPlaced": "GOFAST: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url}"
+    },
     "campaignOptOut": "للتوقف عن تلقي عروضنا: {link}",
     "code": "GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد.",
     "tracking": "GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}",

@@ -2228,6 +2228,10 @@
     "alreadyStopped": "Ce code promo est déjà arrêté."
   },
   "apiSms": {
+    "recurring": {
+      "priceChanged": "GOFAST : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
+      "notPlaced": "GOFAST : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
+    },
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
     "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
