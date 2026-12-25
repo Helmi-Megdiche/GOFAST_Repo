@@ -3656,8 +3656,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.error` | تعذّر تحميل الفواتير. | Impossible de charger les factures. | [ ] |
 | `backoffice.invoices.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد قليل. | Le service est occupé. Réessayez dans un instant. | [ ] |
 | `backoffice.invoices.errors.cashSessionPayment` | هذه الدفعة آتية من صندوق سائق: لا توجد وثيقة ورقية. | Ce règlement vient de la caisse d'un livreur : il n'a pas de justificatif papier. | [ ] |
+| `backoffice.invoices.errors.creditNoteNotFound` | هذا الإشعار الدائن غير موجود أو لم يصدر بعد. أعد تحميل الصفحة. | Cet avoir est introuvable ou n'est pas émis. Actualisez la page. | [ ] |
 | `backoffice.invoices.errors.exceedsDue` | المبلغ يتجاوز المتبقي على الفاتورة. | Le montant dépasse le reste dû de la facture. | [ ] |
 | `backoffice.invoices.errors.exceedsInvoice` | المبلغ يتجاوز ما يمكن خصمه من الفاتورة. | Le montant dépasse ce qui reste à créditer sur la facture. | [ ] |
+| `backoffice.invoices.errors.exceedsRefundable` | المبلغ يتجاوز ما يمكن استرجاعه. | Le montant dépasse ce qui peut être remboursé. | [ ] |
 | `backoffice.invoices.errors.forbidden` | دورك لا يخوّل لك تنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.invoices.errors.futureDate` | لا يمكن أن يكون تاريخ الدفع في المستقبل. | La date du règlement ne peut pas être dans le futur. | [ ] |
 | `backoffice.invoices.errors.infected` | رفض فحص مكافحة الفيروسات الملف. | Le fichier a été refusé par l'analyse antivirus. | [ ] |
@@ -3695,6 +3697,24 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.openOf` | فتح الفاتورة {number} | Ouvrir la facture {number} | [ ] |
 | `backoffice.invoices.pdf.label` | PDF | PDF | [ ] |
 | `backoffice.invoices.pdf.of` | PDF {number} | PDF {number} | [ ] |
+| `backoffice.invoices.refunds.action` | استرجاع المبلغ | Rembourser | [ ] |
+| `backoffice.invoices.refunds.actionOf` | استرجاع المبلغ للإشعار الدائن {number} | Rembourser l'avoir {number} | [ ] |
+| `backoffice.invoices.refunds.available` | يمكن استرجاع: <amount></amount> | Peut être remboursé : <amount></amount> | [ ] |
+| `backoffice.invoices.refunds.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.invoices.refunds.confirm` | تسجيل الاسترجاع | Enregistrer le remboursement | [ ] |
+| `backoffice.invoices.refunds.creditNote` | إشعار دائن <number></number> | Avoir <number></number> | [ ] |
+| `backoffice.invoices.refunds.date` | تاريخ الاسترجاع | Date du remboursement | [ ] |
+| `backoffice.invoices.refunds.dialogTitle` | تسجيل استرجاع مبلغ | Enregistrer un remboursement | [ ] |
+| `backoffice.invoices.refunds.done` | تم تسجيل استرجاع المبلغ. | Le remboursement est enregistré. | [ ] |
+| `backoffice.invoices.refunds.empty` | لا يوجد أي استرجاع. | Aucun remboursement. | [ ] |
+| `backoffice.invoices.refunds.error` | تعذّر تحميل المبالغ المسترجعة. | Les remboursements n'ont pas pu être chargés. | [ ] |
+| `backoffice.invoices.refunds.final` | بعد التسجيل لا يمكن تعديل استرجاع المبلغ ولا إلغاؤه. | Une fois enregistré, un remboursement ne peut être ni modifié ni annulé. | [ ] |
+| `backoffice.invoices.refunds.futureDate` | لا يمكن أن يكون تاريخ الاسترجاع في المستقبل. | La date du remboursement ne peut pas être dans le futur. | [ ] |
+| `backoffice.invoices.refunds.loading` | جارٍ تحميل المبالغ المسترجعة… | Chargement des remboursements… | [ ] |
+| `backoffice.invoices.refunds.most` | بحد أقصى <amount></amount> | Au plus <amount></amount> | [ ] |
+| `backoffice.invoices.refunds.nothingLeft` | لا يوجد ما يمكن استرجاعه. | Il n'y a rien à rembourser. | [ ] |
+| `backoffice.invoices.refunds.title` | المبالغ المسترجعة | Remboursements | [ ] |
+| `backoffice.invoices.refunds.unsure` | لم يصل الرد: قد يكون استرجاع المبلغ مسجَّلًا. سجّل مرة أخرى لإعادة إرسال الطلب نفسه، ولن يُحتسب إلا مرة واحدة. لتغيير أي قيمة، أغلق النافذة وتحقق من القائمة أولًا. | La réponse n'est pas arrivée : le remboursement est peut-être enregistré. Enregistrez encore pour renvoyer la même demande, elle ne comptera qu'une fois. Pour changer une valeur, fermez et vérifiez d'abord la liste. | [ ] |
 | `backoffice.invoices.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.invoices.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.invoices.search` | بحث | Chercher | [ ] |

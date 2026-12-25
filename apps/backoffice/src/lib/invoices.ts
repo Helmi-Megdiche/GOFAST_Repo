@@ -27,6 +27,9 @@ export type InvoiceTotals = components["schemas"]["InvoiceTotals"];
 export type ElFatooraStatus = components["schemas"]["ElFatooraStatus"];
 export type Payment = components["schemas"]["Payment"];
 export type PaymentCreate = components["schemas"]["PaymentCreateRequest"];
+export type Refund = components["schemas"]["Refund"];
+export type InvoiceRefunds = components["schemas"]["InvoiceRefunds"];
+export type RefundCreate = components["schemas"]["RefundCreateRequest"];
 
 export type { Failure, ListAnswer, OneAnswer };
 
@@ -47,6 +50,8 @@ export type Refusal =
   | "invoiceNotFound"
   | "proofExists"
   | "cashSessionPayment"
+  | "creditNoteNotFound"
+  | "exceedsRefundable"
   | "infected"
   | "invalidType"
   | "tooLarge"
@@ -79,6 +84,8 @@ export function refusalOf(status: number, body: unknown): Refusal | null {
       "monthClosed",
       "invoiceNotFound",
       "cashSessionPayment",
+      "creditNoteNotFound",
+      "exceedsRefundable",
       "infected",
       "invalidType",
       "tooLarge",
@@ -245,6 +252,33 @@ export async function cancelPayment(
       params: { path: { id }, header: { "Idempotency-Key": key } },
       body: { reason },
     });
+    return step(response, data, error);
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** GET /v1/invoices/{id}/refunds (R606, DR26): the refunds made, and what each issued credit note can still give back. */
+export async function fetchInvoiceRefunds(
+  client: ApiClient,
+  id: string,
+): Promise<OneAnswer<InvoiceRefunds>> {
+  return readOne(() => client.GET("/v1/invoices/{id}/refunds", { params: { path: { id } } }));
+}
+
+/** POST /v1/refunds (R606, R608): money paid back against an issued credit note. It is never changed nor canceled. */
+export async function createRefund(
+  client: ApiClient,
+  body: RefundCreate,
+  key: string,
+): Promise<StepAnswer<Refund>> {
+  try {
+    const { data, error, response } = await client.POST("/v1/refunds", {
+      params: { header: { "Idempotency-Key": key } },
+      body,
+    });
+    // This route scans no file: a 503 comes from a proxy and says nothing about an earlier try, so it is no refusal (the key is kept).
+    if (response.status === 503) return { status: "unavailable" };
     return step(response, data, error);
   } catch {
     return { status: "unavailable" };

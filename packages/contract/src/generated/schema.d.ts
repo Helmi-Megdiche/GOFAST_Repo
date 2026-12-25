@@ -2345,6 +2345,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoices/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the refunds of one invoice, and what can still be refunded
+         * @description ZA1 (R606, R608, DR26, A20). The accountant's view of the money paid back on one invoice: every refund, newest first (by `entered_at`), in one answer (each is entered by hand, so there are few), and for each issued credit note the amount `POST /v1/refunds` would still accept. A refund is never changed nor canceled. 404 when the invoice is unknown.
+         */
+        get: operations["listInvoiceRefunds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/loss-declarations/{id}/validate": {
         parameters: {
             query?: never;
@@ -4526,7 +4546,7 @@ export interface paths {
         put?: never;
         /**
          * Record a traced refund of an issued credit note
-         * @description INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); the amount is at most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route and no list yet (the back-office screens, INV5). Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`, `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `refunded_on`. 409 KEY_REUSED when the key was used with other content.
+         * @description INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); the amount is at most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route. What is left to refund is read with `listInvoiceRefunds`. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422 RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`, `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `refunded_on`. 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["createRefund"];
         delete?: never;
@@ -8787,6 +8807,12 @@ export interface components {
          * @example 2026-12
          */
         InvoicePeriod: string;
+        InvoiceRefunds: {
+            /** @description The refunds of the invoice, newest first. */
+            items: components["schemas"]["Refund"][];
+            /** @description Every issued credit note of the invoice, oldest first. */
+            refundable: components["schemas"]["RefundableCreditNote"][];
+        };
         /** @description FIN-07: one automatic reminder of an unpaid invoice, whatever the number of people it was sent to. A step is sent once. After an outage only the latest step reached is sent, so an earlier one can be missing. */
         InvoiceReminder: {
             /** @description E-mails sent. */
@@ -11478,6 +11504,12 @@ export interface components {
             reference: string;
             /** Format: date */
             refunded_on: string;
+        };
+        RefundableCreditNote: {
+            credit_note_id: components["schemas"]["ResourceId"];
+            credit_note_number: string;
+            /** @description The most `createRefund` accepts on this credit note now: min(its total − its refunds, what the customer paid beyond what they owe), and 0 when nothing can be paid back (the customer had not paid, or it is all refunded). Two credit notes share the same overpaid amount: do not add them. */
+            refundable_millimes: components["schemas"]["Money"];
         };
         /** @description R606 "un remboursement tracé", with the fields of R608 (mode, reference, date). */
         RefundCreateRequest: {
@@ -17750,6 +17782,33 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listInvoiceRefunds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refunds of the invoice; both lists are empty when no credit note was issued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRefunds"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

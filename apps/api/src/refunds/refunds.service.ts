@@ -10,6 +10,7 @@ import type { Actor } from "../http/session.ts";
 
 export type RefundOut = components["schemas"]["Refund"];
 export type RefundCreateIn = components["schemas"]["RefundCreateRequest"];
+export type InvoiceRefundsOut = components["schemas"]["InvoiceRefunds"];
 
 /** What the definer receives: the reference is trimmed, the instant is the API clock. */
 export type RefundEntry = {
@@ -25,12 +26,21 @@ export type RefundEntry = {
 
 export interface RefundsPort {
   create(actor: Actor, entry: RefundEntry): Promise<RefundOut>;
+  /** Null: no such invoice. */
+  listForInvoice(actor: Actor, invoiceId: string): Promise<InvoiceRefundsOut | null>;
 }
 
 export class RefundsService {
   private readonly now: () => Date;
   constructor(private readonly d: { port: RefundsPort; now?: () => Date }) {
     this.now = d.now ?? (() => new Date());
+  }
+
+  /** ZA1: the refunds of an invoice and what each issued credit note still allows; the figures are the database's (0182). */
+  async listForInvoice(actor: Actor, invoiceId: string): Promise<InvoiceRefundsOut> {
+    const found = await this.d.port.listForInvoice(actor, invoiceId);
+    if (!found) throw new ApiError("NOT_FOUND");
+    return found;
   }
 
   async create(

@@ -4,8 +4,8 @@ post:
   description: >-
     INV4 (R606, R608, DR26). When GOFAST is at fault and the customer had already paid, the accountant records the money paid back, with its
     mode, reference and date, against one issued credit note. PROVISIONAL (INV4): only the accountant (as for payments, DR26); the amount is at
-    most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route
-    and no list yet (the back-office screens, INV5).
+    most min(credit note total − its refunds, valid payments − (invoice total − issued credit notes) − refunds of the invoice); no cancel route.
+    What is left to refund is read with `listInvoiceRefunds`.
     Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 422
     RULE_REFUSED, reason `creditNoteNotFound` on `credit_note_id` (none, or not `issued`), `exceedsRefundable` on `amount_millimes`,
     `futureDate` (after today in Africa/Tunis) or `monthClosed` (its accounting month is closed, XA10) on `refunded_on`. 409 KEY_REUSED when the key was used with other content.

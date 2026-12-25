@@ -11,6 +11,8 @@ export type InvoiceTotals = components["schemas"]["InvoiceTotals"];
 export type CreditNote = components["schemas"]["CreditNote"];
 export type Payment = components["schemas"]["Payment"];
 export type InvoiceReminder = components["schemas"]["InvoiceReminder"];
+export type Refund = components["schemas"]["Refund"];
+type RefundCreate = components["schemas"]["RefundCreateRequest"];
 
 type Reply = { status: number; body?: unknown };
 
@@ -324,7 +326,7 @@ const today = () =>
     day: "2-digit",
   }).format(new Date());
 
-/** A stateful /v1 for invoices, credit notes and payments. `actor` is who is signed in (the test sets it before each sign-in). */
+/** A stateful /v1 for invoices, credit notes, payments and refunds. `actor` is who is signed in (the test sets it before each sign-in). */
 export function invoiceApi(
   init: {
     invoices?: InvoiceSummary[];
@@ -334,6 +336,7 @@ export function invoiceApi(
     pageSize?: number;
     /** FIN-07: the `reminders` of an invoice's detail, by id; an id without an entry has no such field. */
     reminders?: Record<string, InvoiceReminder[]>;
+    refunds?: Refund[];
   } = {},
 ) {
   const state = {
@@ -342,6 +345,7 @@ export function invoiceApi(
     invoices: structuredClone(init.invoices ?? INVOICES),
     notes: structuredClone(init.notes ?? NOTES),
     payments: structuredClone(init.payments ?? PAYMENTS),
+    refunds: structuredClone(init.refunds ?? []),
     /** GET /v1/invoice-totals; a test sets `totalsFail` to make the read fail. */
     totals: structuredClone(TOTALS),
     totalsFail: false,
@@ -360,6 +364,45 @@ export function invoiceApi(
     } satisfies Reply;
   };
   const keyOf = (call: Call) => call.headers["idempotency-key"];
+  // R606, as `gestion.create_refund` and `gestion.invoice_settle` compute it (migration 0069).
+  const sum = <T>(items: T[], amount: (item: T) => number) =>
+    items.reduce((total, item) => total + amount(item), 0);
+  const issuedOf = (invoiceId: string) =>
+    state.notes.filter((n) => n.invoice_id === invoiceId && n.status === "issued");
+  const paidOf = (invoiceId: string) =>
+    sum(
+      state.payments.filter((p) => p.invoice_id === invoiceId && p.status === "valid"),
+      (p) => p.amount_millimes,
+    );
+  const refundedOf = (match: (r: Refund) => boolean) =>
+    sum(state.refunds.filter(match), (r) => r.amount_millimes);
+  const creditedOf = (invoiceId: string) => sum(issuedOf(invoiceId), (n) => n.total_millimes);
+  const refundableOf = (n: CreditNote, total: number) =>
+    Math.max(
+      0,
+      Math.min(
+        n.total_millimes - refundedOf((r) => r.credit_note_id === n.id),
+        paidOf(n.invoice_id) -
+          refundedOf((r) => r.invoice_id === n.invoice_id) -
+          (total - creditedOf(n.invoice_id)),
+      ),
+    );
+  const settle = (inv: InvoiceSummary) => {
+    inv.due_millimes = Math.max(
+      inv.total_millimes -
+        creditedOf(inv.id) -
+        (paidOf(inv.id) - refundedOf((r) => r.invoice_id === inv.id)),
+      0,
+    );
+    inv.status =
+      inv.due_millimes === 0
+        ? "paid"
+        : inv.due_millimes === inv.total_millimes
+          ? "unpaid"
+          : "partial";
+  };
+  /** R202: the refund each key recorded, with the content it came with. */
+  const refundKeys = new Map<string, { content: string; refund: Refund }>();
   const handler = (call: Call): Reply | undefined => {
     const query = new URLSearchParams(call.search);
     const { method, path } = call;
@@ -399,7 +442,9 @@ export function invoiceApi(
         query,
       );
     }
-    const stepOf = (kind: "propose" | "approve" | "issue" | "create" | "cancel" | "proof") => {
+    const stepOf = (
+      kind: "propose" | "approve" | "issue" | "create" | "cancel" | "proof" | "refund",
+    ) => {
       if (!keyOf(call)) return error(400, "VALIDATION_FAILED", "required");
       const refusal = kind === "proof" ? state.refuseProof : state.refuse;
       if (refusal) {
@@ -461,8 +506,67 @@ export function invoiceApi(
             accepted_at: null,
           },
         });
+        const inv = state.invoices.find((i) => i.id === found.invoice_id);
+        if (inv) settle(inv);
       }
       return { status: 200, body: found };
+    }
+    const refundsOf = /^\/v1\/invoices\/([^/]+)\/refunds$/.exec(path);
+    if (method === "GET" && refundsOf) {
+      if (state.actor !== "acc-accountant") return error(403, "ACCESS_DENIED");
+      const inv = state.invoices.find((i) => i.id === refundsOf[1]);
+      if (!inv) return error(404, "NOT_FOUND");
+      return {
+        status: 200,
+        body: {
+          refundable: issuedOf(inv.id)
+            .sort((a, b) => (a.issued_at ?? "").localeCompare(b.issued_at ?? ""))
+            .map((n) => ({
+              credit_note_id: n.id,
+              credit_note_number: n.number!,
+              refundable_millimes: refundableOf(n, inv.total_millimes),
+            })),
+          items: state.refunds.filter((r) => r.invoice_id === inv.id),
+        },
+      };
+    }
+    if (method === "POST" && path === "/v1/refunds") {
+      if (state.actor !== "acc-accountant") return error(403, "ACCESS_DENIED");
+      const refused = stepOf("refund");
+      if (refused) return refused;
+      const body = call.body as RefundCreate;
+      const reference = body.reference.trim();
+      if (!reference) return error(400, "VALIDATION_FAILED", "required");
+      if (body.amount_millimes < 1) return error(400, "VALIDATION_FAILED", "invalid");
+      const content = JSON.stringify(body);
+      const first = refundKeys.get(keyOf(call)!);
+      if (first)
+        return first.content === content
+          ? { status: 201, body: first.refund }
+          : error(409, "KEY_REUSED");
+      const credit = state.notes.find((n) => n.id === body.credit_note_id && n.status === "issued");
+      const inv = state.invoices.find((i) => i.id === credit?.invoice_id);
+      if (!credit || !inv) return error(422, "RULE_REFUSED", "creditNoteNotFound");
+      if (body.refunded_on > today()) return error(422, "RULE_REFUSED", "futureDate");
+      if (body.amount_millimes > refundableOf(credit, inv.total_millimes))
+        return error(422, "RULE_REFUSED", "exceedsRefundable");
+      const refund: Refund = {
+        id: `ab1d7c1e-0a52-4c0e-9b6a-1c1a1f5b${String(900 + ++state.seq)}`,
+        credit_note_id: credit.id,
+        credit_note_number: credit.number!,
+        invoice_id: inv.id,
+        invoice_number: inv.number,
+        amount_millimes: body.amount_millimes,
+        method: body.method,
+        reference,
+        refunded_on: body.refunded_on,
+        entered_by: { id: state.actor, name: state.actorName },
+        entered_at: "2026-12-05T09:00:00Z",
+      };
+      state.refunds.unshift(refund);
+      refundKeys.set(keyOf(call)!, { content, refund });
+      settle(inv);
+      return { status: 201, body: refund };
     }
     if (method === "GET" && path === "/v1/payments") {
       const invoiceId = query.get("invoice_id");

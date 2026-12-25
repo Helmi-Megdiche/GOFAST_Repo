@@ -297,7 +297,7 @@
   "FIN-05": {
    "state": "done",
    "name": "Offline payments with proof and traced cancel",
-   "note": "A payment or refund is recorded once, even after a database fault (#438)"
+   "note": "A payment or refund is recorded once, even after a database fault (#438). Refunds of a credit note are entered and listed on the invoice page (ZA1)"
   },
   "FIN-06": {
    "state": "done",
@@ -1259,6 +1259,13 @@
    "title": "Import of a bank statement (CSV of any bank, columns chosen on screen), its lines matched to the payments",
    "state": "done",
    "prs": [607, 629]
+  },
+  {
+   "id": "ZA1",
+   "group": "borest",
+   "title": "Refund of a credit note entered and listed on the invoice page",
+   "state": "done",
+   "prs": [634]
   },
   {
    "id": "ZB1",

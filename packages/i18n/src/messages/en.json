@@ -4117,7 +4117,9 @@
         "scanDown": "The file scan is unavailable. Try again in a moment.",
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again.",
-        "monthClosed": "The month of this date is closed. Choose a date in the open month."
+        "monthClosed": "The month of this date is closed. Choose a date in the open month.",
+        "creditNoteNotFound": "This credit note was not found or is not issued. Reload the page.",
+        "exceedsRefundable": "The amount is more than what can be refunded."
       },
       "pdf": {
         "label": "PDF",
@@ -4223,6 +4225,26 @@
         "queued": "Waiting",
         "accepted": "Accepted",
         "rejected": "Rejected"
+      },
+      "refunds": {
+        "title": "Refunds",
+        "loading": "Loading the refunds…",
+        "error": "The refunds could not be loaded.",
+        "available": "Can be refunded: <amount></amount>",
+        "action": "Refund",
+        "actionOf": "Refund credit note {number}",
+        "empty": "No refund yet.",
+        "unsure": "No answer came back: the refund may be saved. Save again to resend the same request, it will count only once. To change a value, close and check the list first.",
+        "nothingLeft": "There is nothing to refund.",
+        "creditNote": "Credit note <number></number>",
+        "dialogTitle": "Record a refund",
+        "most": "At most <amount></amount>",
+        "date": "Refund date",
+        "futureDate": "The refund date cannot be in the future.",
+        "final": "Once saved, a refund cannot be changed or canceled.",
+        "confirm": "Save the refund",
+        "cancel": "Cancel",
+        "done": "The refund is saved."
       }
     },
     "payments": {
