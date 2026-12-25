@@ -643,4 +643,11 @@ describe("#575 signOut when the session is over before its answer", () => {
     await asked;
     expect(auth.currentSession()).toBeNull();
   });
+
+  it("#575 RV-31 cut with no session in memory and nothing ended since: not ok, the cookie may still live", async () => {
+    const { auth } = setup(async () => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await auth.signOut()).toEqual({ ok: false });
+  });
 });

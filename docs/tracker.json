@@ -1428,6 +1428,13 @@
    "prs": [581]
   },
   {
+   "id": "QC5",
+   "group": "borest",
+   "title": "Two people on one phone: an answer older than a sign-in is dropped; slow requests stop in time and a slow photo upload is given 90 s",
+   "state": "done",
+   "prs": [593]
+  },
+  {
    "id": "RA17",
    "group": "borest",
    "title": "Invoice list with customer, due date, late mark, El Fatoora state, totals and CSV export",

@@ -15,20 +15,17 @@ const ALLOWED: Record<string, string> = {
   "packages/ui/src/lib/live.ts": "the live channel, closed with the screen that opened it",
   "apps/web/src/lib/map/tiles.ts": "the public map file",
 };
-// Any use of the name `fetch` itself (called, aliased, `window.fetch`, `globalThis["fetch"]`), but not a
-// property or a parameter called so, nor the word in a text.
+// The name `fetch` itself, wherever it stands (called, aliased, given as an argument, put in an object),
+// except as the name of a property, `fetch: x`, or behind a dot. A parameter called so is refused too: name
+// it `send`, or nobody can tell it from the global one.
 const OUT = [
-  /(?<![.\w"'`-])fetch\b(?!\s*[?:,)]|["'`-])/,
-  // Given as an argument (first, after `??`, `||` or a ternary's `:`, last, in the middle), but not
-  // the parameter of an arrow, `(fetch) =>`, nor a shorthand property, `{ a, fetch, b }`.
-  /(?<=(\(|\s:|\?\?|\|\|)\s*)fetch\b(?=\s*[,)])(?![^()]*\)\s*=>)/,
-  /(?<=,\s*)fetch\b(?=\s*(,\s*)?\))(?!\s*,?\s*\)\s*=>)/,
-  /(?<=\([^(){}]*,\s*)fetch\b(?=\s*,)(?![^()]*\)\s*=>)/,
+  /(?<![.\w"'`-])fetch\b(?!\s*\??\s*:|["'`-])/,
   // The first choice of a ternary.
   /(?<=\?\s*)fetch\b(?=\s*:)/,
   /\b(window|globalThis|self)\s*(\.\s*fetch\b|\[)/,
   /["']openapi-fetch["']|\bcreateNativeFetch\b|\bCapacitorHttp\b/,
-  /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew (WebSocket|EventSource)\b/,
+  /\bXMLHttpRequest\b|\bsendBeacon\b|\bnew\s+(\w+\.)?(WebSocket|EventSource)\b/,
+  /=\s*(window|globalThis|self)\b(?!\s*\.)/,
 ];
 const FOLDERS = ["apps/web/src", "apps/client/src", "packages/native/src", "packages/ui/src"];
 const ROOT = path.resolve(__dirname, "../../../../..");
@@ -60,16 +57,20 @@ describe("GH-143: one door to the API", () => {
     "const f = x ? fetch : y;",
     "run(x ? y : fetch)",
     "run(options.send ?? fetch)",
+    "run(url(), fetch, opts)",
+    "run(x && fetch)",
+    "[fetch, x]",
+    "make({ locale, fetch, timeoutMs })",
+    "fetch?.(url)",
+    "(fetch) => 1",
+    "const { fetch: f } = window;",
+    "new window.WebSocket(url)",
   ])("sees %s", (line) => {
     expect(caught(line)).toBe(true);
   });
 
   it.each([
-    "(fetch) => 1",
-    "(a, fetch) => 1",
-    "(fetch, a) => 1",
     "const o = { fetch: x };",
-    "make({ locale, fetch, timeoutMs })",
     "fetch?: (input: Request) => Promise<Response>;",
     "const f = options.fetch;",
     "send(options.fetch)",
