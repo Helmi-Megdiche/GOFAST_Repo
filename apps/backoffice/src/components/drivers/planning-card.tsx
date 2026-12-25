@@ -29,11 +29,13 @@ export function PlanningCard({
   profileZones,
   zones,
   canEdit,
+  onAccessClosed,
 }: {
   driverId: string;
   profileZones: string[];
   zones: Zone[] | null;
   canEdit: boolean;
+  onAccessClosed: () => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail.planning");
   const { answer, reload, refresh } = useRead(
@@ -82,6 +84,7 @@ export function PlanningCard({
             setEditing(false);
             refresh();
           }}
+          onAccessClosed={onAccessClosed}
           onClose={(stale) => {
             setEditing(false);
             if (stale) refresh();

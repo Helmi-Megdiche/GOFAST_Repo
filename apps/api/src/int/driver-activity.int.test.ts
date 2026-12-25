@@ -506,7 +506,7 @@ describe("LIV-11 AL19 A13: the planning", () => {
     }
   });
 
-  it("LIV-11 DR36: the two definers of `gestion` check no role, so no login may call them, only the definer that needs them", async () => {
+  it("LIV-11 DR36: the two definers of `gestion` check no role, so no login may call them, only the definers that need them", async () => {
     const { rows } = await h.q(
       `select p.proname as fn, r.rolname as role
          from pg_proc p cross join pg_roles r
@@ -517,6 +517,8 @@ describe("LIV-11 AL19 A13: the planning", () => {
     );
     expect(rows).toEqual([
       { fn: "driver_leave_days", role: "fastgo_order_writer" },
+      // 0184 (ZB3): the end of an access settles the alerts of the days off.
+      { fn: "driver_unavailable_alert", role: "fastgo_driver_writer" },
       { fn: "driver_unavailable_alert", role: "fastgo_order_writer" },
     ]);
   });

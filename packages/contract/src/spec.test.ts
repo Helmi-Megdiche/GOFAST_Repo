@@ -1164,6 +1164,25 @@ describe("GH-49 driver routes", () => {
     expect(required("DriverListItem")).toContain("phone_registration_until");
   });
 
+  it("ZB3 BO-11 DR19 R702: the end of a driver: Logistique and Admin, replay by state, the refusals are named", () => {
+    for (const id of [
+      "updateDriver",
+      "closeDriverAccess",
+      "reopenDriverAccess",
+      "cancelDriverPhoneRegistration",
+    ]) {
+      expect((op(id)!.op["x-roles"] as string[]).slice().sort(), id).toEqual([
+        "admin",
+        "logistics",
+      ]);
+      expect(op(id)!.op["x-replay"], id).toBe("state");
+      expect(answerRef(id, "200"), id).toBe(schemaRef("DriverListItem"));
+    }
+    for (const word of ["openMission", "parcelsHeld", "openCashSession", "R105"])
+      expect(description("closeDriverAccess")).toContain(word);
+    expect(required("DriverListItem")).toContain("access_closed_at");
+  });
+
   it("POST /v1/sessions points to the driver sign-in instead of saying it does not exist", () => {
     const text = description("createSession");
     expect(text).toContain("POST /v1/driver/sessions");
@@ -2567,7 +2586,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(get.op["x-cahier"]).toBe("addition");
     expect(patch.op["x-cahier"]).toBe("addition");
     expect(patch.op["x-replay"]).toBe("state");
-    expect(Object.keys(patch.op.responses as Json)).not.toContain("409");
+    // ZB3: a closed access refuses the change (`accessClosed`).
+    expect(Object.keys(patch.op.responses as Json)).toContain("409");
   });
 
   it("R302 G-41 GES-03: the profile has zones, the licence and the vehicle of the driver; the papers are the vehicle's", () => {
@@ -2830,6 +2850,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       .map((o) => o.id)
       .sort();
     expect(additions).toEqual([
+      "cancelDriverPhoneRegistration", // ZB3, with closeDriverAccess, reopenDriverAccess and updateDriver
+      "closeDriverAccess",
       "createDriver",
       "getDispatchMap",
       "getDriver",
@@ -2846,7 +2868,9 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDrivers",
       "listRoundDrivers",
       "openDriverPhoneRegistration",
+      "reopenDriverAccess",
       "setDriverWeeklyHours",
+      "updateDriver",
       "updateDriverProfile",
     ]);
   });
@@ -2865,6 +2889,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
 
   it("BO-11 GH-223: a driver row has the profile fields and the paper states, no device id", () => {
     expect(Object.keys(props("DriverListItem")).sort()).toEqual([
+      "access_closed_at", // ZB3
       "device_platform",
       "driver_id",
       "inspection_until",

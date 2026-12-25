@@ -215,7 +215,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). A14 screen: list, papers, accept, refuse (RB5). Website form on the API: captcha, six papers, reference (RC8). Real identity papers wait for the INPDP filing"
+   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). A14 screen: list, papers, accept, refuse (RB5). Website form on the API: captcha, six papers, reference (RC8). End of a driver: close and reopen the access, correct the name, cancel a registration (ZB3). Real identity papers wait for the INPDP filing"
   },
   "BO-12": {
    "state": "done",
@@ -1280,6 +1280,13 @@
    "title": "Customer page: tabs for the customer's invoices and payments, and for their claims (BO-10)",
    "state": "done",
    "prs": [638]
+  },
+  {
+   "id": "ZB3",
+   "group": "borest",
+   "title": "End of a driver: close their access, correct their name, cancel an open phone registration (BO-11)",
+   "state": "done",
+   "prs": [PRNUM]
   },
   {
    "id": "YB3",

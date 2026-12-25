@@ -197,6 +197,7 @@ DriverListItem:
     - papers
     - renewals
     - phone_registration_until
+    - access_closed_at
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -241,6 +242,9 @@ DriverListItem:
       description: >-
         Until when the driver can register their phone with the SMS code (`openDriverPhoneRegistration`). Null when no registration is open:
         never opened, used, closed after too many wrong codes, or past its end.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    access_closed_at:
+      description: Since when the driver's access is closed (`closeDriverAccess`). Null while it is open.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
 DriverList:
   type: object
@@ -401,6 +405,13 @@ DriverCreate:
     phone:
       $ref: "common.yaml#/PhoneE164"
       description: The driver's own number. The first-launch code goes there.
+DriverChange:
+  type: object
+  description: BO-11. What `updateDriver` changes.
+  required: [name]
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
 DriverPhoneRegistrationRequest:
   type: object
   required: [phone]

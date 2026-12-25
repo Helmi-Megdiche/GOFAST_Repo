@@ -478,6 +478,11 @@ const DRIVER = new Set([
   "getDriver",
   "createDriver",
   "openDriverPhoneRegistration",
+  // ZB3 (BO-11): the definers of 0184 read the stored role (DR19) themselves.
+  "cancelDriverPhoneRegistration",
+  "updateDriver",
+  "closeDriverAccess",
+  "reopenDriverAccess",
   // GH-62: the definers of 0121 read the stored role themselves.
   "listDriverApplications",
   "getDriverApplication",

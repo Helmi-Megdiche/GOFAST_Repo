@@ -136,14 +136,17 @@ export type DriversAnswer =
   | { status: "rejected" }
   | Failure;
 
-/** GET /v1/drivers, one page. A 400 is a stale cursor: the screen starts again from the first page. */
+/** GET /v1/drivers, one page (`closed`: only the closed accesses, else only the open ones). A 400 is a stale cursor: the screen starts again from the first page. */
 export async function fetchDrivers(
   client: ApiClient,
   cursor: string | null,
+  closed = false,
 ): Promise<DriversAnswer> {
   try {
     const { data, response } = await client.GET("/v1/drivers", {
-      params: { query: { limit: 20, ...(cursor ? { cursor } : {}) } },
+      params: {
+        query: { limit: 20, ...(cursor ? { cursor } : {}), ...(closed ? { closed: true } : {}) },
+      },
     });
     if (response.ok && data)
       return {
@@ -224,6 +227,7 @@ export const fetchDriverPlanning = (client: ApiClient, id: string) =>
 export type WeeklyHoursAnswer =
   | { status: "ok"; planning: DriverPlanning }
   | { status: "unauthorized" | "forbidden" | "notFound" | "busy" | "unavailable" | "unsure" }
+  | { status: "accessClosed" }
   /** `days` is empty when the refusal names no weekday: the dialog says it for the whole form. */
   | { status: "refused"; days: HoursProblems };
 
@@ -245,6 +249,7 @@ export async function setWeeklyHours(
     }
     if (response.status === 404) return { status: "notFound" };
     if (response.status === 409 && isBusy(error)) return { status: "busy" };
+    if (response.status === 409 && isClosed(error)) return { status: "accessClosed" };
     return { status: writeFailure(response.status) };
   } catch {
     return { status: "unsure" };
@@ -302,6 +307,8 @@ export async function fetchDevices(client: ApiClient, driverId: string): Promise
   }
 }
 
+const isClosed = (error: unknown): boolean => hasField(error, "driver", "accessClosed");
+
 /** The field names the form can show an error on. The insurance and the inspection are the vehicle's (GES-03, lib/vehicles). */
 export const FORM_FIELDS = ["zones", "licence_until"] as const;
 export type FormField = (typeof FORM_FIELDS)[number];
@@ -355,7 +362,8 @@ const GATEWAY = new Set([502, 504]);
 const writeFailure = (code: number): Exclude<WriteFailure["status"], "invalid"> =>
   GATEWAY.has(code) ? "unsure" : failure(code);
 
-export type UpdateAnswer = { status: "ok"; profile: DriverProfile } | WriteFailure;
+export type UpdateAnswer =
+  { status: "ok"; profile: DriverProfile } | { status: "accessClosed" } | WriteFailure;
 
 /**
  * PATCH /v1/drivers/{id}/profile. Replay by state (x-replay: state): no Idempotency-Key, the same body can be sent again. A 409 `busy`
@@ -385,6 +393,7 @@ export async function updateProfile(
     }
     if (response.status === 404) return { status: "notFound" };
     if (response.status === 409 && isBusy(error)) return { status: "busy" };
+    if (response.status === 409 && isClosed(error)) return { status: "accessClosed" };
     return { status: writeFailure(response.status) };
   } catch {
     // A thrown fetch: the request may have been sent and applied. We cannot tell, so it is `unsure`.
@@ -424,7 +433,11 @@ export type PhoneRefusal =
 
 export type CreateAnswer = { status: "ok"; driver: DriverItem } | PhoneRefusal;
 export type RegistrationAnswer =
-  { status: "ok"; driver: DriverItem } | { status: "notFound" | "activePhone" } | PhoneRefusal;
+  | { status: "ok"; driver: DriverItem }
+  | { status: "notFound" }
+  | { status: "activePhone" }
+  | { status: "accessClosed" }
+  | PhoneRefusal;
 
 /** The form of a new driver, checked: the name trimmed, the phone as the API takes it (+216 and 8 digits). */
 export function newDriverOf(
@@ -490,8 +503,92 @@ export async function openPhoneRegistration(
     if (response.status === 404) return { status: "notFound" };
     if (response.status === 409 && hasField(error, "phone", "activePhone"))
       return { status: "activePhone" };
+    if (response.status === 409 && isClosed(error)) return { status: "accessClosed" };
     return phoneRefusal(response, error);
   } catch {
     return { status: "unsure" };
   }
 }
+
+// ZB3 BO-11 DR19: the end of a driver. Every write replays by state: no key, the same call can be sent again after a lost answer.
+
+export type CloseReason = "openMission" | "parcelsHeld" | "openCashSession";
+/** The order the screen lists them in. */
+const CLOSE_REASONS: CloseReason[] = ["openMission", "parcelsHeld", "openCashSession"];
+
+export type DriverWriteFailure = {
+  status: "unauthorized" | "forbidden" | "notFound" | "busy" | "unavailable" | "unsure";
+};
+export type DriverWriteAnswer = { status: "ok"; driver: DriverItem } | DriverWriteFailure;
+
+type Rejected = { status: "rejected"; code: number; error: unknown };
+
+async function writeDriver(
+  call: () => Promise<{ data?: DriverItem; error?: unknown; response: Response }>,
+): Promise<DriverWriteAnswer | Rejected> {
+  try {
+    const { data, error, response } = await call();
+    if (response.ok && data) return { status: "ok", driver: data };
+    if (response.status === 404) return { status: "notFound" };
+    if (response.status === 409 && isBusy(error)) return { status: "busy" };
+    if (response.status === 400 || response.status === 409)
+      return { status: "rejected", code: response.status, error };
+    return { status: writeFailure(response.status) };
+  } catch {
+    // The request may have been sent and applied. We cannot tell, so it is `unsure`.
+    return { status: "unsure" };
+  }
+}
+
+/** A 400 or 409 that the write has no word for: nothing was written. */
+const plain = (answer: DriverWriteAnswer | Rejected): DriverWriteAnswer =>
+  answer.status === "rejected" ? { status: "unavailable" } : answer;
+
+export type RenameAnswer = DriverWriteAnswer | { status: "invalid" | "accessClosed" };
+
+/** PATCH /v1/drivers/{id}: the name. */
+export async function renameDriver(
+  client: ApiClient,
+  id: string,
+  name: string,
+): Promise<RenameAnswer> {
+  const answer = await writeDriver(() =>
+    client.PATCH("/v1/drivers/{id}", { params: { path: { id } }, body: { name } }),
+  );
+  if (answer.status === "rejected") {
+    if (answer.code === 400) return { status: "invalid" };
+    if (isClosed(answer.error)) return { status: "accessClosed" };
+  }
+  return plain(answer);
+}
+
+/** DELETE /v1/drivers/{id}/phone-registration: it can be opened again. */
+export const cancelPhoneRegistration = async (
+  client: ApiClient,
+  id: string,
+): Promise<DriverWriteAnswer> =>
+  plain(
+    await writeDriver(() =>
+      client.DELETE("/v1/drivers/{id}/phone-registration", { params: { path: { id } } }),
+    ),
+  );
+
+export type CloseAnswer = DriverWriteAnswer | { status: "refused"; reasons: CloseReason[] };
+
+/** POST /v1/drivers/{id}/close. A 409 names everything that still holds the driver, one field per reason. */
+export async function closeAccess(client: ApiClient, id: string): Promise<CloseAnswer> {
+  const answer = await writeDriver(() =>
+    client.POST("/v1/drivers/{id}/close", { params: { path: { id } } }),
+  );
+  if (answer.status === "rejected") {
+    const reasons = CLOSE_REASONS.filter((r) => hasField(answer.error, "driver", r));
+    if (reasons.length > 0) return { status: "refused", reasons };
+  }
+  return plain(answer);
+}
+
+/** POST /v1/drivers/{id}/reopen. */
+export const reopenAccess = async (client: ApiClient, id: string): Promise<DriverWriteAnswer> =>
+  plain(
+    await writeDriver(() => client.POST("/v1/drivers/{id}/reopen", { params: { path: { id } } })),
+  );

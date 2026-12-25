@@ -32,8 +32,10 @@ export function DevicesCard({
   driverId: string;
   phone: string;
   registrationUntil: string | null;
-  /** A registration was opened, or refused because a phone is already registered: the screen reads the driver again. */
-  onRegistration: (what: "registrationOpened" | "activePhone") => void;
+  /** A registration was opened, cancelled or refused: the screen reads the driver again. */
+  onRegistration: (
+    what: "registrationOpened" | "registrationCancelled" | "activePhone" | "accessClosed",
+  ) => void;
   onRevoked: () => void;
   /** Any new action clears the notice of the previous one. */
   onActivity: () => void;

@@ -18,7 +18,8 @@ import { ConfirmDialog } from "../confirm-dialog";
 import { useSession } from "../session";
 import { useLeaveGuard } from "../zones/use-leave-guard";
 
-type Outcome = Exclude<WeeklyHoursAnswer["status"], "ok" | "unauthorized" | "refused"> | "form";
+type Outcome =
+  Exclude<WeeklyHoursAnswer["status"], "ok" | "unauthorized" | "refused" | "accessClosed"> | "form";
 
 /**
  * The weekly hours of a driver (LIV-11, Logistique and Admin): the whole week is sent. A lost answer keeps the form and says so (replay by
@@ -30,6 +31,7 @@ export function HoursDialog({
   profileZones,
   zones,
   onSaved,
+  onAccessClosed,
   onClose,
 }: {
   driverId: string;
@@ -37,6 +39,8 @@ export function HoursDialog({
   profileZones: string[];
   zones: Zone[];
   onSaved: (planning: DriverPlanning) => void;
+  /** ZB3: the access was closed in the meantime, nothing was saved. */
+  onAccessClosed: () => void;
   /** `stale`: an answer was lost, so the card may not show what the server holds. */
   onClose: (stale: boolean) => void;
 }) {
@@ -93,6 +97,8 @@ export function HoursDialog({
         return onSaved(answer.planning);
       case "unauthorized":
         return reload();
+      case "accessClosed":
+        return onAccessClosed();
       case "refused":
         return Object.keys(answer.days).length > 0 ? refuse(answer.days) : setOutcome("form");
       default:

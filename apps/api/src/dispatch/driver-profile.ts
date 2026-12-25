@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { components } from "@fastgo/contract";
 import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
+import { driverRefusal } from "../driver/registration.service.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -37,6 +38,7 @@ export class DriverProfileService {
   update(actor: Actor, id: string, body: DriverProfileChangeIn): Promise<DriverProfileOut> {
     return this.run(actor, async (tx) => {
       await this.mustExist(tx, id);
+      await tx.execute(sql`select core.driver_access_check(${id}::uuid)`);
       const zones = body.zones === undefined ? undefined : [...new Set(body.zones)];
       if (zones) {
         const known = (
@@ -85,7 +87,7 @@ export class DriverProfileService {
     try {
       return await this.db.withActor(actor, work);
     } catch (error) {
-      throw definerErrorOf(error) ?? error;
+      throw driverRefusal(error) ?? definerErrorOf(error) ?? error;
     }
   }
 

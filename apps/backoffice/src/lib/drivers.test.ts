@@ -26,6 +26,11 @@ import {
   patchBody,
   revokeDevice,
   updateProfile,
+  setWeeklyHours,
+  renameDriver,
+  cancelPhoneRegistration,
+  closeAccess,
+  reopenAccess,
   type DriverItem,
   type DriverProfile,
 } from "./drivers";
@@ -57,6 +62,7 @@ const item = (over: Partial<DriverItem> = {}): DriverItem => ({
   papers: { licence: "ok", insurance: "ok", inspection: "missing" },
   renewals: [],
   phone_registration_until: null,
+  access_closed_at: null,
   ...over,
 });
 
@@ -534,5 +540,103 @@ describe("BO-11 DR19 the new driver and the phone registration", () => {
   it("a cut is unsure", async () => {
     expect(await createDriver(throwing(), body)).toEqual({ status: "unsure" });
     expect(await openPhoneRegistration(throwing(), ID, body.phone)).toEqual({ status: "unsure" });
+  });
+});
+
+// ZB3 BO-11 DR19: the end of a driver.
+const conflict = (...fields: { name: string; reason: string }[]) => ({
+  error: { code: "STATE_CONFLICT", fields },
+});
+const reason = (value: string) => ({ name: "driver", reason: value });
+
+describe("ZB3 BO-11 DR19 the closed list", () => {
+  const empty = { items: [], next_cursor: null, renewals_total: 0 };
+  it("asks closed=true only for the closed accesses", async () => {
+    const open = answering(200, empty);
+    await fetchDrivers(open.client, null);
+    await fetchDrivers(open.client, "abc", true);
+    expect(open.seen.map((s) => s.line)).toEqual([
+      "GET /v1/drivers?limit=20",
+      "GET /v1/drivers?limit=20&cursor=abc&closed=true",
+    ]);
+  });
+});
+
+const WRITES = [
+  {
+    name: "renameDriver",
+    line: `PATCH /v1/drivers/${ID}`,
+    body: { name: "Sami Trabelsi" },
+    run: (c: ReturnType<typeof createApiClient>) => renameDriver(c, ID, "Sami Trabelsi"),
+  },
+  {
+    name: "cancelPhoneRegistration",
+    line: `DELETE /v1/drivers/${ID}/phone-registration`,
+    body: undefined,
+    run: (c: ReturnType<typeof createApiClient>) => cancelPhoneRegistration(c, ID),
+  },
+  {
+    name: "closeAccess",
+    line: `POST /v1/drivers/${ID}/close`,
+    body: undefined,
+    run: (c: ReturnType<typeof createApiClient>) => closeAccess(c, ID),
+  },
+  {
+    name: "reopenAccess",
+    line: `POST /v1/drivers/${ID}/reopen`,
+    body: undefined,
+    run: (c: ReturnType<typeof createApiClient>) => reopenAccess(c, ID),
+  },
+];
+
+describe.each(WRITES)("ZB3 BO-11 DR19 $name", ({ line, body, run }) => {
+  it("sends the call with no idempotency key and gives the driver back", async () => {
+    const { client, seen } = answering(200, item());
+    expect(await run(client)).toEqual({ status: "ok", driver: item() });
+    expect(seen.map((s) => [s.line, s.body])).toEqual([[line, body]]);
+    expect(seen[0]!.headers["idempotency-key"]).toBeUndefined();
+  });
+  it.each([
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [404, "notFound"],
+    [500, "unavailable"],
+    [502, "unsure"],
+    [504, "unsure"],
+  ])("maps %i to %s", async (code, status) => {
+    expect(await run(answering(code).client)).toEqual({ status });
+  });
+  it("a busy 409 wrote nothing; a cut is unsure", async () => {
+    expect(await run(answering(409, busy).client)).toEqual({ status: "busy" });
+    expect(await run(throwing())).toEqual({ status: "unsure" });
+  });
+});
+
+describe("ZB3 BO-11 DR19 the refusals", () => {
+  it("rename: a 400 is invalid, a closed access is said", async () => {
+    expect(await renameDriver(answering(400).client, ID, "x")).toEqual({ status: "invalid" });
+    const closed = answering(409, conflict(reason("accessClosed")));
+    expect(await renameDriver(closed.client, ID, "x")).toEqual({ status: "accessClosed" });
+  });
+  it("close: every reason the API gives, in a fixed order", async () => {
+    const { client } = answering(
+      409,
+      conflict(reason("openCashSession"), reason("openMission"), reason("parcelsHeld")),
+    );
+    expect(await closeAccess(client, ID)).toEqual({
+      status: "refused",
+      reasons: ["openMission", "parcelsHeld", "openCashSession"],
+    });
+  });
+  it("close: a 409 with no known reason is not called a refusal", async () => {
+    expect(await closeAccess(answering(409).client, ID)).toEqual({ status: "unavailable" });
+  });
+  it("the profile, the hours and the registration say that the access was closed", async () => {
+    const closed = () => answering(409, conflict(reason("accessClosed"))).client;
+    expect(await updateProfile(closed(), ID, { zones: [] })).toEqual({ status: "accessClosed" });
+    expect(await setWeeklyHours(closed(), ID, [])).toEqual({ status: "accessClosed" });
+    expect(await openPhoneRegistration(closed(), ID, "+21620123000")).toEqual({
+      status: "accessClosed",
+    });
   });
 });
