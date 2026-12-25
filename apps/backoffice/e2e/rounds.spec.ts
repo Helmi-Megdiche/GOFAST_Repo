@@ -650,6 +650,42 @@ test("BO-15 A07 #537 Back with a change asks: stay keeps the draft, leave goes b
   await expect(dialog).toHaveCount(0);
 });
 
+// The browser sends a dialog's `close` event a moment after it closed. Here it is held until the test lets it go.
+test("BO-15 A07 #537 Back right after stay asks again, before the closed dialog reports", async ({
+  page,
+}) => {
+  await editFromDispatch(page);
+  const name = page.getByRole("textbox", { name: fr.editor.name });
+  await name.fill("Autre");
+  await back(page);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(fr.leave.title);
+  await page.evaluate(() => {
+    const hold = (event: Event) => {
+      event.stopImmediatePropagation();
+      window.addEventListener(
+        "test:release",
+        () => {
+          window.removeEventListener("close", hold, true);
+          event.target?.dispatchEvent(new Event("close"));
+          document.body.dataset.released = "yes";
+        },
+        { once: true },
+      );
+    };
+    window.addEventListener("close", hold, true);
+  });
+  await dialog.getByRole("button", { name: fr.leave.keep }).click();
+  await expect(dialog).toHaveCount(0);
+  await back(page);
+  await expect(dialog).toContainText(fr.leave.title);
+  await page.evaluate(() => window.dispatchEvent(new Event("test:release")));
+  await expect(page.locator("body")).toHaveAttribute("data-released", "yes");
+  await expect(dialog).toContainText(fr.leave.title);
+  await dialog.getByRole("button", { name: fr.leave.confirm }).click();
+  await expect(page).toHaveURL(/\/fr\/dispatch$/);
+});
+
 test("BO-15 A07 #537 Back without a change does not ask", async ({ page }) => {
   await editFromDispatch(page);
   await back(page);
