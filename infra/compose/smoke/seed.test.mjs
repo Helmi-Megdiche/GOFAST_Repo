@@ -213,8 +213,11 @@ const staffOptions = (db, over = {}) => ({
   ...over,
 });
 
+/** The seeded account of a role as the database names it. */
+const staffOf = (role) => Object.values(SMOKE_STAFF).find((who) => who.role === role);
+
 describe("seedStaff (GH-224)", () => {
-  const ROLES = ["admin", "agent", "logistics", "cashier", "accountant"];
+  const ROLES = ["admin", "agent", "logistics", "cashier", "accountant", "operations", "customer_service"];
 
   it("creates the admin first with no --by, then the others by the admin, with the migrator", async () => {
     const db = stubDb();
@@ -227,7 +230,7 @@ describe("seedStaff (GH-224)", () => {
     assert.deepEqual(enrols.map((c) => c.user), ROLES.map(() => "fastgo_migrator"));
     assert.match(enrols[0].statement, new RegExp(`'${SMOKE_STAFF.admin.id}'::uuid, decode\\('[0-9a-f]+', 'hex'\\), null::uuid`));
     for (const [index, role] of ROLES.slice(1).entries()) {
-      assert.match(enrols[index + 1].statement, new RegExp(`'${SMOKE_STAFF[role].id}'::uuid, decode\\('[0-9a-f]+', 'hex'\\), '${SMOKE_STAFF.admin.id}'::uuid`));
+      assert.match(enrols[index + 1].statement, new RegExp(`'${staffOf(role).id}'::uuid, decode\\('[0-9a-f]+', 'hex'\\), '${SMOKE_STAFF.admin.id}'::uuid`));
     }
     const inserts = db.log.filter((c) => c.statement.startsWith("insert into core.accounts"));
     assert.deepEqual(inserts.map((c) => c.user), ROLES.map(() => "postgres"));
@@ -249,7 +252,7 @@ describe("seedStaff (GH-224)", () => {
     const db = stubDb();
     db.accounts.set(SMOKE_STAFF.admin.id, { enrolled: true });
     db.accounts.set(SMOKE_STAFF.agent.id, { enrolled: false });
-    for (const role of ["logistics", "cashier", "accountant"]) db.accounts.set(SMOKE_STAFF[role].id, { enrolled: true });
+    for (const role of ROLES.slice(2)) db.accounts.set(staffOf(role).id, { enrolled: true });
     const out = await seedStaff(staffOptions(db));
     assert.equal(out.admin.created, false);
     assert.equal(out.agent.created, true);
@@ -262,8 +265,8 @@ describe("seedStaff (GH-224)", () => {
     db.accounts.set(SMOKE_STAFF.admin.id, { enrolled: true });
     db.accounts.set(SMOKE_STAFF.agent.id, { enrolled: true });
     const out = await seedStaff(staffOptions(db));
-    assert.deepEqual(Object.values(out).map((who) => who.created), [false, false, true, true, true]);
-    assert.equal(db.log.filter((c) => c.statement.startsWith("insert")).length, 3);
+    assert.deepEqual(Object.values(out).map((who) => who.created), [false, false, true, true, true, true, true]);
+    assert.equal(db.log.filter((c) => c.statement.startsWith("insert")).length, 5);
   });
 
   it("never prints or sends the secret in clear, and keeps the password hash out of the result", async () => {

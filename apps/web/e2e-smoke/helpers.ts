@@ -21,8 +21,8 @@ import {
 } from "./stack";
 
 /**
- * What the real-stack tests do in a browser, shared by smoke.spec.ts, apps.spec.ts and day.spec.ts (GH-183). Nothing
- * here fakes an answer: each step reads what the API said.
+ * What the real-stack tests do in a browser, shared by smoke.spec.ts, apps.spec.ts, day.spec.ts, money.spec.ts
+ * and steps.ts (GH-183). Nothing here fakes an answer: each step reads what the API said.
  */
 
 export type Quote = { id: string; service: string; total_millimes: number };
@@ -196,11 +196,30 @@ export async function placeMerchantOrder(
   page: Page,
   origin: string,
   merchant: SeedAccount,
-  {
-    paymentMode = "cashPickup",
-    cod,
-  }: { paymentMode?: "cashPickup" | "cashDelivery"; cod?: (price: number) => number } = {},
+  options: OrderOptions = {},
 ): Promise<Order> {
+  const { quote, answer } = await sendMerchantOrder(page, origin, merchant, options);
+  expect(answer.status(), `POST /v1/orders as the merchant: ${await answer.text()}`).toBe(201);
+  const order = (await answer.json()) as Order;
+  expect(order.total_millimes).toBe(quote.total_millimes);
+  return order;
+}
+
+type OrderOptions = {
+  paymentMode?: "cashPickup" | "cashDelivery";
+  cod?: (price: number) => number;
+};
+
+/**
+ * The same order, sent and answered as the API chooses (a refusal too, money.spec.ts). Any signed-in account may send
+ * it: an individual's cash order goes the same way.
+ */
+export async function sendMerchantOrder(
+  page: Page,
+  origin: string,
+  merchant: SeedAccount,
+  { paymentMode = "cashPickup", cod }: OrderOptions = {},
+) {
   const catalog = await page.request.get("/v1/services");
   expect(catalog.status(), "GET /v1/services").toBe(200);
   const { zones } = (await catalog.json()) as { zones: { id: string; name: string }[] };
@@ -249,10 +268,7 @@ export async function placeMerchantOrder(
       ...(paymentMode === "cashDelivery" ? { freight_payer_accepted: true } : {}),
     },
   });
-  expect(created.status(), `POST /v1/orders as the merchant: ${await created.text()}`).toBe(201);
-  const order = (await created.json()) as Order;
-  expect(order.total_millimes).toBe(quote.total_millimes);
-  return order;
+  return { quote, answer: created };
 }
 
 // ── The driver app ───────────────────────────────────────────────────────────────────────────────────────────────

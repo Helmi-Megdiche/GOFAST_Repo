@@ -2,11 +2,13 @@
 // smoke tests sign in with (a customer and a merchant), and does nothing for one that already signs in (run it
 // twice: same state).
 // The code is read from the outbox with sms-code.sh, so the stack runs without the worker (`--scale worker=0`).
-// GH-224: it also creates fake staff accounts (admin, agent, logistics, cashier, accountant) with a password and a second factor, for the
+// GH-224: it also creates fake staff accounts (admin, agent, logistics, cashier, accountant,
+// operations, customer_service) with a password and a second factor, for the
 // real-stack tests of the staff routes (T60, DR03). See seedStaff below.
 // Usage: node smoke/seed.mjs [api base, default http://127.0.0.1:14000] [env file, default .env.example]
 // Prints one JSON line: { "phone", "password", "created", "merchant": { "phone", "password", "created" },
-// "staff": { "admin": { id, email, created }, "agent": {...}, "logistics": {...}, "cashier": {...}, "accountant": {...} } }.
+// "staff": { "admin": { id, email, created }, "agent": {...}, "logistics": {...}, "cashier": {...}, "accountant": {...},
+// "operations": {...}, "customer_service": {...} } }.
 // The values are fake and public (this repo is public); the TOTP secret is not printed.
 // NEVER run the seed with the worker running or a real SMS provider: +21621 is a real Tunisian mobile range, and only
 // the stopped worker keeps the code in the outbox instead of sending it. The seed checks the worker first and stops.
@@ -75,6 +77,19 @@ export const SMOKE_STAFF = Object.freeze({
     role: "accountant",
     name: "Comptable Smoke",
     email: "accountant.smoke@fastgo.example",
+  }),
+  // The money rehearsal: the roles that approve (R803) and that answer claims.
+  operations: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a6",
+    role: "operations",
+    name: "Exploitation Smoke",
+    email: "operations.smoke@fastgo.example",
+  }),
+  customerService: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a7",
+    role: "customer_service",
+    name: "Service Client Smoke",
+    email: "support.smoke@fastgo.example",
   }),
 });
 
