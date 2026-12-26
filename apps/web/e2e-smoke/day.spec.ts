@@ -1,39 +1,30 @@
 import { randomUUID } from "node:crypto";
-import {
-  devices,
-  expect,
-  test,
-  type Browser,
-  type BrowserContext,
-  type Page,
-} from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 import fr from "@fastgo/i18n/messages/fr.json";
 import {
   answered,
   call,
   DRIVER_URL,
-  driverFirstLaunch,
   fillOrder,
   fillZones,
-  FROM_ZONE,
   money,
   placeMerchantOrder,
-  refusals,
   signInThroughPage,
   staffSignIn,
-  TO_ZONE,
   type Order,
 } from "./helpers";
+import { BACKOFFICE_URL, seedAccount, seedMerchant, seedStaff, stopWorker } from "./stack";
 import {
-  BACKOFFICE_URL,
-  driverPhone,
-  recipientToken,
-  seedAccount,
-  seedMerchant,
-  seedStaff,
-  startWorker,
-  stopWorker,
-} from "./stack";
+  amountText,
+  daySteps,
+  fill,
+  lead,
+  person,
+  read,
+  recipientCode,
+  type Invoice,
+  type Person,
+} from "./steps";
 
 /**
  * GH-183: one whole delivery day on the real stack, nothing faked. A customer orders on an Android phone, the back
@@ -56,20 +47,6 @@ const GAP = 10_000;
 /** Tunis. */
 const POSITION = { latitude: 36.8, longitude: 10.18 };
 
-type Person = { context: BrowserContext; page: Page; forbidden: string[] };
-type Mission = {
-  id: string;
-  order_id?: string;
-  tracking_number?: string;
-  kind: "pickup" | "delivery";
-  status: string;
-  parcels: { items: { parcel_id: string; barcode: string }[] };
-};
-type Invoice = { id: string; number: string; issued_at: string; total_millimes: number };
-type OrderDetail = Order & {
-  events: { status: string; at: string }[];
-  parcels: { status: string }[];
-};
 type CashSession = {
   id: string;
   status: string;
@@ -79,16 +56,6 @@ type CashSession = {
   gap_millimes: number | null;
   receipts: { party: string; number: string }[];
 };
-
-/** `1000000` as the form field takes it: `1000,000`. Integers only. */
-const amountText = (millimes: number) =>
-  `${Math.floor(millimes / 1000)},${String(millimes % 1000).padStart(3, "0")}`;
-
-const fill = (text: string, values: Record<string, string>) =>
-  Object.entries(values).reduce((out, [key, value]) => out.replace(`{${key}}`, value), text);
-
-/** The text of a catalog message before its first tag or argument. */
-const lead = (text: string) => text.split(/<|\{/)[0]!.trim();
 
 test.describe("the delivery day", () => {
   test.describe.configure({ mode: "serial" });
@@ -109,17 +76,23 @@ test.describe("the delivery day", () => {
   let firstInvoice: Invoice;
   let cashSession = "";
 
-  async function person(
-    browser: Browser,
-    options: Parameters<Browser["newContext"]>[0] = {},
-  ): Promise<Person> {
-    const context = await browser.newContext({
-      ignoreHTTPSErrors: true,
-      locale: "fr-FR",
-      ...options,
-    });
-    return { context, page: await context.newPage(), forbidden: refusals(context) };
-  }
+  const {
+    orderDetail,
+    missions,
+    assign,
+    newDriver,
+    goOnDuty,
+    confirm,
+    driverCard,
+    dispatch,
+    acceptOffer,
+    missionOf,
+    pickUp,
+    arriveAndHand,
+    typeCode,
+    handOver,
+    invoiceOf,
+  } = daySteps(() => ({ agent, logistics, accountant, driver, who }));
 
   test.beforeAll(async ({ browser, baseURL }) => {
     customer = await person(browser, { ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
@@ -146,27 +119,7 @@ test.describe("the delivery day", () => {
     }
   });
 
-  // ── Reads and writes used by several steps ──────────────────────────────────────────────────────────────────────
-
-  async function read<T>(page: Page, url: string): Promise<T> {
-    const answer = await call(page, "GET", url);
-    expect(answer.status, `GET ${url}: ${JSON.stringify(answer.json)}`).toBe(200);
-    return answer.json as T;
-  }
-
-  const orderDetail = (order: Order) => read<OrderDetail>(logistics.page, `/v1/orders/${order.id}`);
-
-  const missions = async () =>
-    (await read<{ items: Mission[] }>(driver.page, "/v1/missions")).items;
-
-  const assign = (order: Order, via: "app" | "phone" = "app") =>
-    call(
-      logistics.page,
-      "POST",
-      "/v1/dispatch/assignments",
-      { order_id: order.id, driver_id: who.id, via },
-      { "Idempotency-Key": randomUUID() },
-    );
+  // ── Reads of the day alone ──────────────────────────────────────────────────────────────────────
 
   /** A refusal of the assignment route: its status and its reason, and no mission written for the driver. */
   async function refused(order: Order, status: number, reason: string) {
@@ -181,38 +134,6 @@ test.describe("the delivery day", () => {
     ).toEqual([]);
   }
 
-  /** A05: the agent confirms through the screen. */
-  async function confirm(order: Order) {
-    const page = agent.page;
-    const code = order.tracking_number;
-    await page
-      .getByRole("button", { name: fill(office.orders.toConfirm.confirmLabel, { code }) })
-      .click();
-    const confirmed = page.waitForResponse(answered("POST", `/v1/orders/${order.id}/confirm`));
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: office.orders.actions.confirmDialog.submit })
-      .click();
-    expect((await confirmed).status(), "the agent confirms").toBe(200);
-    await expect(page.getByRole("row").filter({ hasText: code })).toHaveCount(0);
-    expect((await orderDetail(order)).status).toBe("confirmed");
-  }
-
-  /** A06: the order picked in the queue; the driver's card in the ranked list. */
-  async function driverCard(order: Order) {
-    const page = logistics.page;
-    await page.goto(`${BACKOFFICE_URL}/fr/dispatch`);
-    await page
-      .getByRole("button", {
-        name: fill(office.dispatch.queue.selectAria, { code: order.tracking_number }),
-      })
-      .click();
-    return page
-      .getByRole("list", { name: office.dispatch.drivers.list })
-      .getByRole("listitem")
-      .filter({ hasText: who.name });
-  }
-
   /** A06: the driver's card says why, and has neither the app's offer nor the yes by phone. */
   async function notOffered(order: Order, reason: string) {
     const card = await driverCard(order);
@@ -224,131 +145,6 @@ test.describe("the delivery day", () => {
         card.getByRole("button", { name: fill(label, { name: who.name }), exact: true }),
       ).toHaveCount(0);
     return card;
-  }
-
-  /** A06: offer in the app, or record a yes given by phone, through the screen. */
-  async function dispatch(order: Order, via: "app" | "phone") {
-    const card = await driverCard(order);
-    const drivers = office.dispatch.drivers;
-    const label = via === "app" ? drivers.offerAria : drivers.phoneAria;
-    await card.getByRole("button", { name: fill(label, { name: who.name }), exact: true }).click();
-    const sent = logistics.page.waitForResponse(answered("POST", "/v1/dispatch/assignments"));
-    await logistics.page
-      .getByRole("button", { name: office.dispatch.confirm.confirm, exact: true })
-      .click();
-    expect((await sent).status(), `assigned (${via})`).toBe(201);
-  }
-
-  /** The offer rings on the driver's phone by itself; accepted there. */
-  async function acceptOffer(kind: Mission["kind"]) {
-    const alert = driver.page.getByRole("alertdialog");
-    await expect(alert).toBeVisible({ timeout: 30_000 });
-    const accepted = driver.page.waitForResponse(
-      (r) => r.request().method() === "POST" && /\/v1\/missions\/[^/]+\/accept$/.test(r.url()),
-    );
-    await alert.getByRole("button", { name: app.alert.accept }).click();
-    expect((await accepted).status(), `the ${kind} offer is accepted`).toBe(200);
-  }
-
-  /** The driver's mission of this order and leg, from the API. */
-  async function missionOf(order: Order, kind: Mission["kind"]) {
-    let found: Mission | undefined;
-    await expect
-      .poll(
-        async () => {
-          found = (await missions()).find(
-            (m) => m.tracking_number === order.tracking_number && m.kind === kind,
-          );
-          return found?.status;
-        },
-        { message: `the ${kind} mission` },
-      )
-      .toBeDefined();
-    return found!;
-  }
-
-  /** LIV-05: arrived, the barcode typed by hand, picked up. */
-  async function pickUp(order: Order) {
-    const page = driver.page;
-    const mission = await missionOf(order, "pickup");
-    await page.goto(`${DRIVER_URL}/fr/missions/${mission.id}`);
-    await page.getByRole("button", { name: app.pickup.arrive }).click();
-    await page.getByRole("link", { name: app.pickup.scan }).click();
-    for (const parcel of mission.parcels.items) {
-      await page.getByLabel(app.scan.manualLabel).fill(parcel.barcode);
-      await page.getByRole("button", { name: app.scan.add }).click();
-    }
-    await page.getByRole("button", { name: app.scan.confirm }).click();
-    await expect(page.getByText(app.pickup.doneNotice)).toBeVisible();
-    await expect
-      .poll(async () => (await orderDetail(order)).status, { message: "picked up on the API" })
-      .toBe("picked_up");
-  }
-
-  /** The delivery leg open and arrived, on the screen of the first parcel's code. */
-  async function arriveAndHand(order: Order) {
-    const page = driver.page;
-    const mission = await missionOf(order, "delivery");
-    await page.goto(`${DRIVER_URL}/fr/missions/${mission.id}`);
-    await page.getByRole("button", { name: app.pickup.arrive }).click();
-    const barcode = mission.parcels.items[0]!.barcode;
-    await page.getByRole("link", { name: fill(app.delivery.handFor, { barcode }) }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(app.code.title);
-    return mission;
-  }
-
-  /** The recipient's own phone: the personal link, which shows the code. */
-  async function recipientCode(browser: Browser, baseURL: string, order: Order) {
-    const recipient = await person(browser, { ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
-    try {
-      await recipient.page.goto(`/fr/d/${recipientToken(order.id)}`);
-      const shown = recipient.page.getByTestId("delivery-code");
-      // Four digits (R401), not the six of the SMS codes.
-      await expect(shown).toHaveText(/^\d{4}$/);
-      await expect(recipient.page.getByText(order.tracking_number)).toBeVisible();
-      expect(recipient.forbidden, "403 answers of the recipient").toEqual([]);
-      return (await shown.innerText()).trim();
-    } finally {
-      await recipient.context.close();
-    }
-  }
-
-  async function typeCode(code: string) {
-    for (const digit of code)
-      await driver.page.getByRole("button", { name: digit, exact: true }).click();
-  }
-
-  /** The right code, then AL12: the cash received is the expected amount. */
-  async function handOver(order: Order, code: string, cash: number) {
-    const page = driver.page;
-    await typeCode(code);
-    await page.getByRole("button", { name: app.code.submit }).click();
-    await expect(page).toHaveURL(/\/especes$/);
-    await expect(page.locator("main")).toContainText(money(cash));
-    const entered = page.waitForResponse(
-      (r) => r.request().method() === "POST" && /\/v1\/missions\/[^/]+\/cash$/.test(r.url()),
-    );
-    await page.getByRole("button", { name: app.cashEntry.asExpected }).click();
-    expect((await entered).status(), "the cash entry").toBeLessThan(300);
-    await expect(page).toHaveURL(/\/termine$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(app.deliveryDone.title);
-    await expect
-      .poll(async () => (await orderDetail(order)).status, { message: "delivered on the API" })
-      .toBe("delivered");
-    await page.getByRole("link", { name: app.deliveryDone.next }).click();
-  }
-
-  /** The invoice of an order, as the accountant reads it. */
-  async function invoiceOf(order: Order) {
-    const list = await read<{ items: Invoice[] }>(accountant.page, "/v1/invoices");
-    for (const item of list.items) {
-      const detail = await read<{ lines: { tracking_number: string }[] }>(
-        accountant.page,
-        `/v1/invoices/${item.id}`,
-      );
-      if (detail.lines.some((l) => l.tracking_number === order.tracking_number)) return item;
-    }
-    throw new Error(`no invoice holds ${order.tracking_number}`);
   }
 
   const session = () => read<CashSession>(cashier.page, `/v1/cash-sessions/${cashSession}`);
@@ -366,39 +162,8 @@ test.describe("the delivery day", () => {
     ] as const)
       await staffSignIn(each.page, account);
 
-    who.phone = driverPhone();
-    const digits = who.phone.slice(-6);
-    who.name = `${who.first} Jour${digits}`;
-    const back = logistics.page;
-    const made = await call(back, "POST", "/v1/drivers", { name: who.name, phone: who.phone });
-    expect(made.status, `createDriver by logistics: ${JSON.stringify(made.json)}`).toBe(201);
-    who.id = (made.json as { driver_id: string }).driver_id;
-    const open = await call(back, "POST", `/v1/drivers/${who.id}/phone-registration`, {
-      phone: who.phone,
-    });
-    expect(open.status, `phone registration: ${JSON.stringify(open.json)}`).toBe(200);
-
-    await driverFirstLaunch(driver.page, who.phone, who.pin);
-    await expect(driver.page.getByRole("heading", { name: app.home.offTitle })).toBeVisible();
-
-    const { zones } = await read<{ zones: { id: string; name: string }[] }>(back, "/v1/services");
-    const covered = [FROM_ZONE, TO_ZONE].map((name) => zones.find((z) => z.name === name)!.id);
-    const profile = await call(back, "PATCH", `/v1/drivers/${who.id}/profile`, { zones: covered });
-    expect(profile.status, `zones: ${JSON.stringify(profile.json)}`).toBe(200);
-    const vehicle = await call(back, "POST", "/v1/vehicles", {
-      name: `Moto Jour${digits}`,
-      kind: "moto",
-      plate: `${digits.slice(0, 3)} TU ${digits.slice(-4)}`,
-      driver_id: who.id,
-      insurance_until: "2020-01-01",
-      inspection_until: "2099-12-31",
-    });
-    expect(vehicle.status, `vehicle: ${JSON.stringify(vehicle.json)}`).toBe(201);
-    who.vehicle = (vehicle.json as { id: string }).id;
-
-    startWorker();
-    await driver.page.getByRole("button", { name: app.home.goOn }).click();
-    await expect(driver.page.getByRole("heading", { level: 1 })).toHaveText(app.missions.header);
+    await newDriver("Jour", "2020-01-01");
+    await goOnDuty();
   });
 
   test("SMK-21 T01 R209: the customer orders on an Android phone; the agent sees it arrive by itself", async () => {
