@@ -1984,9 +1984,29 @@ export interface paths {
         put?: never;
         /**
          * Close a driver's access
-         * @description Addition to the cahier (BO-11; it says nothing of the end of a driver). DR19: Logistique and Admin only. In one step: the phone is removed and its sessions end (as `deleteDevice`), an open phone registration is cancelled, the driver goes off duty and gets no offer any more, and their vehicle is free for another driver. The name, the number, the deliveries, the cash and the ratings are kept and still read; `listDrivers` shows the driver with `closed=true` only. This is not the closing of an account (R105): nothing is erased (PROVISIONAL). `reopenDriverAccess` undoes it. Equipment given to the driver stays on their record. Replay by state: an access already closed answers 200. Written in the audit log. Refused, with nothing written, by 409 STATE_CONFLICT on the field `driver`, one entry for each reason that applies: `openMission` (an offer or a mission not finished), `parcelsHeld` (parcels the driver still carries: picked up, on the road, not delivered, or going back to the sender without the depot; PROVISIONAL) and `openCashSession` (cash not handed over, a count the driver has not confirmed, R702, or a gap not decided, R704). A right count that the driver leaves without an answer holds it back for the delay of the setting `cash_answer_hours` only (PROVISIONAL). Unknown driver: 404.
+         * @description Addition to the cahier (BO-11; it says nothing of the end of a driver). DR19: Logistique and Admin only. In one step: the phone is removed and its sessions end (as `deleteDevice`), an open phone registration is cancelled, the driver goes off duty and gets no offer any more, and their vehicle is free for another driver. The name, the number, the deliveries, the cash and the ratings are kept and still read; `listDrivers` shows the driver with `closed=true` only. This is not the closing of an account (R105): nothing is erased (PROVISIONAL). `reopenDriverAccess` undoes it. Equipment given to the driver stays on their record. Replay by state: an access already closed answers 200. Written in the audit log. Refused, with nothing written, by 409 STATE_CONFLICT on the field `driver`, one entry for each reason that applies: `openMission` (an offer or a mission not finished), `parcelsHeld` (parcels the driver still carries: picked up, on the road, not delivered, or going back to the sender without the depot; PROVISIONAL) and `openCashSession` (cash not handed over, a count the driver has not confirmed, R702, or a gap not decided, R704). A right count that the driver leaves without an answer holds it back for the delay of the setting `cash_answer_hours` only (PROVISIONAL). For a driver who cannot be reached any more: `closeUnreachableDriver`. Unknown driver: 404.
          */
         post: operations["closeDriverAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/close-unreachable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the access of a driver who has disappeared
+         * @description Addition to the cahier (BO-11, WA5; it says nothing of a driver who disappears, so every step here is PROVISIONAL). DR19: Logistique and Admin only, with a `reason`. For a driver GOFAST cannot reach any more, whom `closeDriverAccess` refuses because of open work. In one step: an offer or a pickup not yet done is taken back and the order waits for another driver (as `unassignMission`); a delivery under way ends, and each parcel still on the road becomes `delivery_failed` without counting a try (R501); every parcel the driver still has is marked `to_recover` and logistics gets one `parcelsToRecover` alert. No parcel is declared lost: that stays DR11, with its two people. The cash of an `open` session is declared as 0 handed over, in the driver's place (`CashSession.declared_by`), so the cashier counts it (DR28) and the gap is decided as any other gap (R703 to R705, DR29): nothing is written off here. Then the access is closed as `closeDriverAccess` does. Replay by state: an access already closed answers 200 and changes nothing. Written in the audit log with the reason. Work given to the driver at the same moment: 409 STATE_CONFLICT, field `driver`, reason `workChanged`, nothing is written, try again. Unknown driver: 404.
+         */
+        post: operations["closeUnreachableDriver"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3888,7 +3908,7 @@ export interface paths {
         put?: never;
         /**
          * A picked up parcel arrives at the depot
-         * @description BO-08, DR10 (BOR6). `taken` to `at_depot` (regles.md, parcel states: passage through the depot or a check); an order still `picked_up` goes `in_transit`. A delivery offer nobody accepted, made before any parcel of the order passed through the depot, is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
+         * @description BO-08, DR10 (BOR6). `taken` to `at_depot` (regles.md, parcel states: passage through the depot or a check); an order still `picked_up` goes `in_transit`. A parcel to recover from a driver who disappeared (`recover_from`, WA5) arrives the same way: `taken` or `delivery_failed` goes `at_depot`, whatever its tries; `returning` keeps its state and only stops being to recover. Until then `retry` and `return` answer 409 `toRecover`. A delivery offer nobody accepted, made before any parcel of the order passed through the depot, is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
          */
         post: operations["receiveParcel"];
         delete?: never;
@@ -7090,6 +7110,8 @@ export interface components {
             /** @description The amount the cashier counted. Null until counted. */
             counted_millimes: components["schemas"]["Money"] | null;
             declared_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description WA5. Who declared 0 in the place of a driver who disappeared (`closeUnreachableDriver`). Null when the driver declared, or nobody yet. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            declared_by?: components["schemas"]["CashParty"] | null;
             /** @description The amount the driver says they hand over (D8). Null until declared. */
             declared_millimes: components["schemas"]["Money"] | null;
             driver: components["schemas"]["CashParty"];
@@ -7114,7 +7136,7 @@ export interface components {
             receipts: components["schemas"]["CashReceipt"][];
             /** @description Null until the gap is resolved (R704, R705). When management closes an escalated session, this is management's decision. */
             resolution: components["schemas"]["CashResolution"] | null;
-            /** @description True when the first decision on the gap was taken because the driver had not answered in time. It stays true when the driver answers later: `driver_confirmed_at`, `driver_agreed` and `driver_reason` then hold that late answer, which changes no decision. */
+            /** @description True when the first decision on the gap was taken because the driver had not answered in time, or when the server closed a count with no gap for the same cause (WA8; `resolution` is then null). It stays true when the driver answers later: `driver_confirmed_at`, `driver_agreed` and `driver_reason` then hold that late answer, which changes no decision. */
             settled_without_driver: boolean;
             status: components["schemas"]["CashSessionStatus"];
         };
@@ -7124,7 +7146,7 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted; the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed). From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704); management decides an `escalated` session, and its decision closes it. A `counted` session with a gap that the driver left without an answer until `driver_answer_due_at` is settled the same way, without the driver (`settled_without_driver`).
+         * @description FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted; the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed). From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704); management decides an `escalated` session, and its decision closes it. A `counted` session with a gap that the driver left without an answer until `driver_answer_due_at` is settled the same way, without the driver (`settled_without_driver`). A `counted` session with no gap that the driver left without an answer for the same delay is closed by the server (WA8, PROVISIONAL): `settled_without_driver` with no `resolution`, "not confirmed by the driver".
          * @enum {string}
          */
         CashSessionStatus: "open" | "declared" | "counted" | "gapPending" | "escalated" | "closed";
@@ -8259,6 +8281,10 @@ export interface components {
         /** @description BO-11. What `updateDriver` changes. */
         DriverChange: {
             name: string;
+        };
+        /** @description Why GOFAST gives the driver up (WA5). Staff only, kept in the audit log. */
+        DriverCloseUnreachable: {
+            reason: string;
         };
         /** @description BO-11. A new driver account (`createDriver`). */
         DriverCreate: {
@@ -10776,6 +10802,11 @@ export interface components {
             recipient_name: string | null;
             /** @description As on `ParcelQueueItem`. */
             recipient_slot: components["schemas"]["RecipientSlotChoice"] | null;
+            /** @description WA5. The driver who disappeared with the parcel, until staff get it back or the parcel ends. Null in any other case. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            recover_from?: {
+                driver_id: components["schemas"]["ResourceId"];
+                name: string;
+            } | null;
             /** @description R504. The return fee the order announced, charged at the hand-back unless GOFAST is at fault (R606). */
             return_fee_millimes: components["schemas"]["Money"];
             sender_name: string | null;
@@ -10835,10 +10866,10 @@ export interface components {
             status: components["schemas"]["ParcelStatus"];
         };
         /**
-         * @description What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first. `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18). `awaitMerchant` (R208, RA9): the parcel could leave, but the merchant has not accepted the price of the measured weight; once refused it is `decideReturn`. `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
+         * @description What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first. `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18). `recover` (WA5): a driver who disappeared still has the parcel; staff get it back (`receiveParcel`) or declare it lost. `awaitMerchant` (R208, RA9): the parcel could leave, but the merchant has not accepted the price of the measured weight; once refused it is `decideReturn`. `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
          * @enum {string|null}
          */
-        ParcelNextAction: "validateLoss" | "awaitRecipient" | "awaitMerchant" | "newAttempt" | "decideReturn" | "handBack" | null;
+        ParcelNextAction: "validateLoss" | "recover" | "awaitRecipient" | "awaitMerchant" | "newAttempt" | "decideReturn" | "handBack" | null;
         /** @description LIV-06, LIV-07, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code (checked online or offline), one photo with a position, or a signature image with a photo (`DeliveryProof`). The parcel is the path's. Which kind a parcel takes depends on its `proof_level` (see the route); the code is accepted at every level. Fields follow the `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location` (here `position`). */
         ParcelProofRequest: {
             client_sent_at: components["schemas"]["UtcTimestamp"];
@@ -10855,6 +10886,7 @@ export interface components {
             lost_damaged: number;
             price_answer: number;
             returning: number;
+            to_recover: number;
             undelivered: number;
         };
         /** @description A parcel of the queue of the incidents screen (26c-5, BO-08, BO-09). */
@@ -10887,10 +10919,10 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by phone (`open` and not validated yet, see `StaffAgentValidation`). `price_answer` (R208, RA9): the parcels GOFAST holds of an order whose new price waits for the merchant or was refused.
+         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by phone (`open` and not validated yet, see `StaffAgentValidation`). `price_answer` (R208, RA9): the parcels GOFAST holds of an order whose new price waits for the merchant or was refused. `to_recover` (WA5): the parcels a driver who disappeared still has; they are in no other tab of what waits at the depot or on its way back.
          * @enum {string}
          */
-        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged" | "agent_validation" | "price_answer";
+        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged" | "agent_validation" | "price_answer" | "to_recover";
         /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
         ParcelReturn: {
             from: components["schemas"]["ParcelStatus"];
@@ -12742,10 +12774,10 @@ export interface components {
             vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited its answer time, 48 h at first, or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver) and `smsHeld` (R904, PROVISIONAL (ZA8): the SMS of the campaigns are waiting because the provider refuses to send or is down; the same rule of one alert a day for each reason).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited its answer time, 48 h at first, or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page) and `parcelsToRecover` (R407, PROVISIONAL (WA5): a driver who disappeared still has parcels; the alert names the driver, the parcels are in the tab `to_recover` of A08). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver) and `smsHeld` (R904, PROVISIONAL (ZA8): the SMS of the campaigns are waiting because the provider refuses to send or is down; the same rule of one alert a day for each reason).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "ttnLookupRefused" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "emailsHeld" | "smsHeld";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "ttnLookupRefused" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "parcelsToRecover" | "emailsHeld" | "smsHeld";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -17603,6 +17635,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    closeUnreachableDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverCloseUnreachable"];
+            };
+        };
+        responses: {
+            /** @description The driver, with `access_closed_at` set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDriverPerformance: {
         parameters: {
             query?: never;
@@ -21097,7 +21162,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The parcel is in `at_depot`. */
+            /** @description The parcel is in `at_depot` (or still `returning`, recovered). */
             200: {
                 headers: {
                     [name: string]: unknown;

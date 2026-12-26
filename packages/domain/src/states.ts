@@ -150,6 +150,7 @@ export const SCAN_ALLOWED: readonly OrderStatus[] = Object.freeze([
 
 export type Refusal =
   | "attemptsExhausted"
+  | "toRecover"
   | "notReturning"
   | "illegalTransition"
   | "derivedState"
@@ -245,13 +246,20 @@ export type StaffParcelMove = keyof typeof STAFF_PARCEL_MOVES;
 /**
  * A staff move on a parcel: the state must be one the move starts from, and a retry needs an attempt left (R501: the order's maximum).
  * A return is allowed at any count (Q8, with a reason the route requires).
+ * WA5: a parcel to recover from a driver who disappeared must reach the depot first, whatever its tries; one that is `returning` is recovered
+ * without a move (the caller's case).
  */
 export function checkStaffParcelMove(
   kind: StaffParcelMove,
-  parcel: { status: ParcelStatus; attempts: number },
+  parcel: { status: ParcelStatus; attempts: number; toRecover?: boolean },
   attemptsMax: number,
 ): MoveResult {
   const move = STAFF_PARCEL_MOVES[kind];
+  if (parcel.toRecover) {
+    if (kind === "retry" || kind === "return") return { refused: "toRecover" };
+    if (kind === "receive")
+      return PARCEL_NEXT[parcel.status].includes(move.to) ? OK : illegal(parcel.status, move.to);
+  }
   if (!(move.from as readonly ParcelStatus[]).includes(parcel.status))
     return kind === "handBack" ? { refused: "notReturning" } : illegal(parcel.status, move.to);
   if (kind === "retry" && parcel.attempts >= attemptsMax) return { refused: "attemptsExhausted" };
@@ -265,19 +273,27 @@ export function checkStaffParcelMove(
  */
 export function assignableLeg(
   orderStatus: OrderStatus,
-  parcels: readonly { status: ParcelStatus; attempts: number }[],
+  parcels: readonly { status: ParcelStatus; attempts: number; toRecover?: boolean }[],
   attemptsMax: number,
 ): "pickup" | "delivery" | null {
   if (orderStatus === "confirmed") return "pickup";
   if (orderStatus !== "picked_up" && orderStatus !== "in_transit") return null;
   const ready = parcels.some(
-    (p) => p.status === "taken" || (p.status === "at_depot" && p.attempts < attemptsMax),
+    (p) =>
+      (p.status === "taken" && !p.toRecover) ||
+      (p.status === "at_depot" && p.attempts < attemptsMax),
   );
   return ready ? "delivery" : null;
 }
 
 export type ParcelNextAction =
-  "validateLoss" | "awaitRecipient" | "awaitMerchant" | "newAttempt" | "decideReturn" | "handBack";
+  | "validateLoss"
+  | "recover"
+  | "awaitRecipient"
+  | "awaitMerchant"
+  | "newAttempt"
+  | "decideReturn"
+  | "handBack";
 
 /**
  * BO-08 (A08): what staff do next with a parcel, and when the parcel leaves this step. The order of the cases is the contract's
@@ -294,6 +310,8 @@ export function parcelNextStep(
     orderStatus: OrderStatus;
     /** R208 (RA9): the order's open price: waiting for the merchant, refused by them, or none. */
     price: "pending" | "refused" | null;
+    /** WA5: a driver who disappeared still has it. */
+    toRecover: boolean;
   },
   settings: { answerHours: number; keepHours: number; attemptsMax: number },
 ): { action: ParcelNextAction | null; deadlineAt: string | null } {
@@ -306,6 +324,7 @@ export function parcelNextStep(
     deadlineAt,
   });
   if (parcel.lossOpen) return of("validateLoss");
+  if (parcel.toRecover) return of("recover");
   if (parcel.status === "returning") return of("handBack");
   // R208 (RA9): a parcel that could leave waits for the merchant; refused, staff decide. Due when the depot stops keeping it (D2).
   const held = () =>
