@@ -5,6 +5,6 @@
     "paths": { "@/*": ["./src/*"] },
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "e2e", "*.ts"],
-  "exclude": ["node_modules", "dist", "dist-e2e"]
+  "include": ["src", "e2e", "scripts/*.ts", "*.ts"],
+  "exclude": ["node_modules", "dist", "dist-e2e", "dist-e2e-api"]
 }

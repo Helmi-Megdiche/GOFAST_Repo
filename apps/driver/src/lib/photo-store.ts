@@ -1,3 +1,5 @@
+import { STORE_TIMEOUT_MS, inTime, transact } from "./idb";
+
 /**
  * LIV-10: the photos and signature images that wait to be sent, in IndexedDB (`fg.driver.photos`), one row per file id:
  * `{driverId, type, bytes}`. The bytes are an ArrayBuffer, not a Blob (WebKit). Nothing here throws and nothing is logged.
@@ -12,45 +14,13 @@ export type PhotoBackend = {
   owners(): Promise<[string, string][]>;
 };
 
-/** The longest an operation of the store may take before it counts as failed. Provisional, not in the cahier. */
-export const STORE_TIMEOUT_MS = 10_000;
-
-/** A store that does not answer is a store that failed: a screen or a run must not wait on it for ever. */
-function inTime<T>(work: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("timeout")), STORE_TIMEOUT_MS);
-    work.then(resolve, reject).finally(() => clearTimeout(timer));
-  });
-}
+export { STORE_TIMEOUT_MS };
 
 const DB_NAME = "fg.driver.photos";
 const TABLE = "photos";
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(TABLE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error("blocked"));
-  });
-}
-
-/** One transaction; resolves when it has committed (a full disk aborts it). */
-async function run<T>(mode: IDBTransactionMode, work: (table: IDBObjectStore) => () => T) {
-  const db = await open();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(TABLE, mode);
-      const result = work(transaction.objectStore(TABLE));
-      transaction.oncomplete = () => resolve(result());
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
-  } finally {
-    db.close();
-  }
-}
+const run = <T>(mode: IDBTransactionMode, work: (table: IDBObjectStore) => () => T) =>
+  transact(DB_NAME, TABLE, mode, work);
 
 export function indexedDbBackend(): PhotoBackend {
   return {

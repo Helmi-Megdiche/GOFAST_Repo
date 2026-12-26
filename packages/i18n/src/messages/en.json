@@ -8941,6 +8941,10 @@
       "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration.",
       "offline": "No network. GOFAST tries again by itself when it is back."
     },
+    "install": {
+      "title": "Install GOFAST Livreur",
+      "body": "Add the app to your home screen before you enter your number, then open it from its icon."
+    },
     "unknownDevice": {
       "title": "This device is not recognised.",
       "body": "Call your manager: <phone></phone>.",

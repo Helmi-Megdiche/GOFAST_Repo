@@ -8941,6 +8941,10 @@
       "alreadyRegistered": "Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement.",
       "offline": "Pas de réseau. GOFAST réessaie tout seul dès son retour."
     },
+    "install": {
+      "title": "Installez GOFAST Livreur",
+      "body": "Ajoutez l'application à votre écran d'accueil avant d'entrer votre numéro, puis ouvrez-la depuis son icône."
+    },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",
       "body": "Appelez votre responsable : <phone></phone>.",

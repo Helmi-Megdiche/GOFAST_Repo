@@ -1,7 +1,7 @@
 import type { StoredToken, TokenVault } from "@fastgo/native/session-token";
 import type { DriverSession, DutyState, Mission } from "../ports";
 
-/** PROVISIONAL: the server's fixed session length (#189). The copy opens nothing after it. */
+/** PROVISIONAL: the server's fixed session length (#189). The copy opens nothing after it, in the Android app and in the web app. */
 export const OFFLINE_OPEN_MS = 12 * 3600_000;
 /** How far in the future a sign-in may look before the phone's clock is not believed. */
 const CLOCK_SLACK_MS = 5 * 60_000;
@@ -10,7 +10,7 @@ export type OfflineMissions = { duty: DutyState; missions: Mission[] };
 
 type Copy = {
   v: 1;
-  /** SHA-256 of the session token the copy belongs to: another session never reads it. */
+  /** SHA-256 of the session token the copy belongs to: another session never reads it. In the web app, of one constant. */
   tokenHash: string;
   driverId: string;
   firstName: string;
@@ -53,8 +53,9 @@ const isCopy = (value: unknown): value is Copy =>
 
 /**
  * LIV-10, #612: what opens the app when it was closed and there is no network: who signed in and the missions under way, in a vault
- * of its own (the Android Keystore, never the web storage). Vault operations run in call order and none rejects: a Keystore failure
- * means no copy.
+ * of its own: the Android Keystore in the Android app, IndexedDB in the web app installed on the home screen (ZC2), where the session
+ * cookie is httpOnly, so the copy is bound to a constant and not to a token. Never in localStorage. Vault operations run in call order
+ * and none rejects: a vault failure means no copy.
  */
 export function createOfflineCopy(options: {
   vault: TokenVault;
@@ -157,6 +158,12 @@ export function createOfflineCopy(options: {
       }, null);
     },
     clear: (): Promise<void> => run(wipe, undefined),
+    /** Wipes a copy that is another driver's. */
+    keepOnly: (driverId: string): Promise<void> =>
+      run(async () => {
+        await load();
+        if (kept !== null && kept.driverId !== driverId) await wipe();
+      }, undefined),
   };
 }
 

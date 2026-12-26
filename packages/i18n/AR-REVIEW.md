@@ -6802,6 +6802,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.home.greeting` | مرحبًا {name} | Bonjour {name} | [ ] |
 | `driverApp.home.offBody` | انتقل إلى الخدمة لتلقي المهام. سيتم عندها مشاركة موقعك. | Passez en service pour recevoir des missions. Votre position sera alors partagée. | [ ] |
 | `driverApp.home.offTitle` | أنت خارج الخدمة | Vous êtes hors service | [ ] |
+| `driverApp.install.body` | أضف التطبيق إلى شاشتك الرئيسية قبل إدخال رقمك، ثم افتحه من أيقونته. | Ajoutez l'application à votre écran d'accueil avant d'entrer votre numéro, puis ouvrez-la depuis son icône. | [ ] |
+| `driverApp.install.title` | ثبّت GOFAST Livreur | Installez GOFAST Livreur | [ ] |
 | `driverApp.language.back` | رجوع | Retour | [ ] |
 | `driverApp.language.intro` | ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة. | Les écrans de mission et les messages de GOFAST utiliseront cette langue. | [ ] |
 | `driverApp.language.options.ar` | العربية | العربية | [ ] |
