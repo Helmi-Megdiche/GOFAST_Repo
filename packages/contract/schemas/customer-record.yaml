@@ -93,9 +93,29 @@ CustomerRecordCounts:
   properties:
     overdue: { type: integer, minimum: 0 }
     to_approve: { type: integer, minimum: 0 }
+OfferConsent:
+  type: object
+  description: >-
+    BO-18 (ZA8, PROVISIONAL): whether a person agrees to offers by SMS and e-mail, and when they last agreed or withdrew. The notices about
+    their orders do not depend on it.
+  required: [agreed, changed_at, source]
+  additionalProperties: false
+  properties:
+    agreed: { type: boolean }
+    changed_at:
+      description: Null when the person never chose, or chose before the dates were kept.
+      oneOf:
+        - $ref: "common.yaml#/UtcTimestamp"
+        - type: "null"
+    source:
+      type: [string, "null"]
+      enum: [profile, message_link, one_click, account_closed, other, null]
+      description: >-
+        Where they chose: their profile, the page a message links to, the unsubscribe button of their mailbox (RFC 8058), or the close of the
+        account. Null with `changed_at`.
 CustomerContact:
   type: object
-  required: [account_id, name, phone, email, role]
+  required: [account_id, name, phone, email, role, offers]
   additionalProperties: false
   properties:
     account_id: { $ref: "common.yaml#/ResourceId" }
@@ -106,6 +126,7 @@ CustomerContact:
         - type: "null"
     email: { type: [string, "null"] }
     role: { $ref: "team.yaml#/TeamRole" }
+    offers: { $ref: "#/OfferConsent" }
 CustomerFormerMember:
   type: object
   description: A person removed from a company, whose account still holds their identity.
@@ -145,6 +166,7 @@ CustomerRecord:
     - email
     - contact_locked
     - email_locked
+    - offers
     - tax_number
     - orders_30d
     - returned_30d
@@ -185,6 +207,11 @@ CustomerRecord:
     email_locked:
       type: boolean
       description: The same for `email` (a password or a Google identity is set).
+    offers:
+      description: BO-18. The consent of a private customer. Null for a company, whose people each have their own (`contacts`).
+      oneOf:
+        - $ref: "#/OfferConsent"
+        - type: "null"
     tax_number:
       type: [string, "null"]
       description: Matricule fiscal (PRO-01). Null for a private customer.

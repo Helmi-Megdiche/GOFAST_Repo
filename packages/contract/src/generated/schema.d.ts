@@ -3347,6 +3347,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/offer-opt-outs/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token of the message. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Open the page that stops the offers
+         * @description BO-18 (ZA8). The address of the `List-Unsubscribe` header, opened by a mailbox that has no one-click button. Changes nothing (mail scanners open links): it goes to the page of the site, where one button does it. The same answer for any token.
+         */
+        get: operations["openOfferOptOut"];
+        put?: never;
+        /**
+         * Stop receiving offers, from the unsubscribe button of a mailbox
+         * @description BO-18 (ZA8), RFC 8058 (`List-Unsubscribe-Post`). Called by the mailbox provider, with no session and no cookie. The effect of `createOfferOptOut`: no more offers by SMS nor by e-mail; the notices about orders are not touched. The body (`List-Unsubscribe=One-Click`, as a form or as multipart) is not read. 204 for any well-formed token, so the answer says nothing about a person. Limited per IP, very widely: a provider sends the requests of all its users from a few addresses.
+         */
+        post: operations["oneClickOfferOptOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/order-imports": {
         parameters: {
             query?: never;
@@ -7370,6 +7397,7 @@ export interface components {
             account_id: components["schemas"]["ResourceId"];
             email: string | null;
             name: string | null;
+            offers: components["schemas"]["OfferConsent"];
             phone: components["schemas"]["PhoneE164"] | null;
             role: components["schemas"]["TeamRole"];
         };
@@ -7437,6 +7465,8 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             kind: components["schemas"]["CustomerRecordKind"];
             name: string | null;
+            /** @description BO-18. The consent of a private customer. Null for a company, whose people each have their own (`contacts`). */
+            offers: components["schemas"]["OfferConsent"] | null;
             orders_30d: number;
             /** @description The phone of a private customer; for a company, the phone of its first active `admin`, by date (A11 "Appeler"). Null when there is none. */
             phone: components["schemas"]["PhoneE164"] | null;
@@ -9954,6 +9984,17 @@ export interface components {
         };
         /** @description A reading of the odometer, in km. */
         OdometerKm: number;
+        /** @description BO-18 (ZA8, PROVISIONAL): whether a person agrees to offers by SMS and e-mail, and when they last agreed or withdrew. The notices about their orders do not depend on it. */
+        OfferConsent: {
+            agreed: boolean;
+            /** @description Null when the person never chose, or chose before the dates were kept. */
+            changed_at: components["schemas"]["UtcTimestamp"] | null;
+            /**
+             * @description Where they chose: their profile, the page a message links to, the unsubscribe button of their mailbox (RFC 8058), or the close of the account. Null with `changed_at`.
+             * @enum {string|null}
+             */
+            source: "profile" | "message_link" | "one_click" | "account_closed" | "other" | null;
+        };
         OfferOptOut: {
             /** @description From the link of a message. It has no end date, as the way out must always work. */
             token: string;
@@ -12530,10 +12571,10 @@ export interface components {
             vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver) and `smsHeld` (R904, PROVISIONAL (ZA8): the SMS of the campaigns are waiting because the provider refuses to send or is down; the same rule of one alert a day for each reason).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "ttnLookupRefused" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "emailsHeld";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "ttnLookupRefused" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "emailsHeld" | "smsHeld";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -19889,6 +19930,54 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    openOfferOptOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token of the message. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To `/stop/{token}` on the same site. */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    oneClickOfferOptOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token of the message. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, or nothing to do. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
         };
     };
     createOrderImport: {
