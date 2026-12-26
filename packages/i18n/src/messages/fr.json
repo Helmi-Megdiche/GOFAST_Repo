@@ -2496,7 +2496,8 @@
           "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible",
           "smsHeld": "Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé",
           "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN",
-          "parcelsToRecover": "Des colis sont restés chez un livreur injoignable"
+          "parcelsToRecover": "Des colis sont restés chez un livreur injoignable",
+          "pickupToCheck": "Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -7644,7 +7645,8 @@
         "emailsHeld": "E-mails en attente",
         "smsHeld": "SMS en attente",
         "ttnLookupRefused": "Vérification refusée par TTN",
-        "parcelsToRecover": "Colis à récupérer"
+        "parcelsToRecover": "Colis à récupérer",
+        "pickupToCheck": "Collecte à vérifier"
       }
     },
     "documents": {

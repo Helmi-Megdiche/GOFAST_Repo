@@ -54,6 +54,7 @@ const KINDS: Record<StaffAlertKind, true> = {
   vehiclePaperEnding: true,
   driverUnavailable: true,
   parcelsToRecover: true,
+  pickupToCheck: true,
   emailsHeld: true,
   smsHeld: true,
 };

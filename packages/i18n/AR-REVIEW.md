@@ -699,6 +699,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
 | `backoffice.alerts.kinds.noDriverFound` | لم يتم العثور على سائق | Aucun livreur trouvé | [ ] |
 | `backoffice.alerts.kinds.parcelsToRecover` | طرود للاسترجاع | Colis à récupérer | [ ] |
+| `backoffice.alerts.kinds.pickupToCheck` | استلام للتحقّق | Collecte à vérifier | [ ] |
 | `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
 | `backoffice.alerts.kinds.proofFar` | تسليم بعيد عن العنوان | Remise loin de l'adresse | [ ] |
 | `backoffice.alerts.kinds.proofMissing` | إثبات مفقود | Preuve manquante | [ ] |
@@ -5922,6 +5923,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
 | `backoffice.shell.alerts.kind.parcelsToRecover` | بقيت طرود عند سائق تعذّر الوصول إليه | Des colis sont restés chez un livreur injoignable | [ ] |
+| `backoffice.shell.alerts.kind.pickupToCheck` | الطلب <n></n>: سائق تعذّر الوصول إليه كان قد وصل إلى مكان الاستلام. اسأل المرسل هل أُخذت طرود أو نقود | Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |
 | `backoffice.shell.alerts.kind.proofFar` | الطلب <n></n>: تم التسليم بعيداً عن العنوان | Commande <n></n> : remise loin de l'adresse | [ ] |
 | `backoffice.shell.alerts.kind.proofMissing` | الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن | Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise | [ ] |

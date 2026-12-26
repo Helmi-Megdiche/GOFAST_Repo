@@ -50,6 +50,7 @@ const KINDS = [
   ["claimAnswerLate", "R804", "customer_service"],
   ["driverUnavailable", "R302", "logistics"],
   ["parcelsToRecover", "R407", "logistics"],
+  ["pickupToCheck", "R407", "logistics"],
   ["emailsHeld", "R904", "operations"],
   ["smsHeld", "R904", "operations"],
   ["vehiclePaperEnding", "R302", "logistics"],

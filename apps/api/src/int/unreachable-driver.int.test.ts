@@ -123,7 +123,7 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
     expect((await h.list(d)).statusCode).toBe(401);
   });
 
-  it("DR19 R702: an accepted pickup with one parcel scanned: the order is confirmed again, the scanned parcel is to recover", async () => {
+  it("DR19 R407: arrived at a pickup never finished: the order is confirmed again and logistics is told to ask the sender", async () => {
     const d = await h.driver();
     const m = await h.delivery(d.id, {
       orderStatus: "assigned",
@@ -131,12 +131,12 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
       missionStatus: "arrived",
     });
     await h.q("update core.missions set kind = 'pickup' where id = $1", [m.mission]);
-    await h.q("update core.parcels set status = 'taken' where id = $1", [m.parcels[0]]);
     ok(await gone(d.id));
     expect(await mission(m.mission)).toEqual({ status: "finished", end_reason: "driverRemoved" });
     expect(await orderStatus(m.order)).toBe("confirmed");
-    expect(await parcel(m.parcels[0]!)).toMatchObject({ status: "taken", recover_from: d.id });
-    expect((await parcel(m.parcels[1]!)).recover_from).toBeNull();
+    for (const p of m.parcels)
+      expect(await parcel(p)).toMatchObject({ status: "to_collect", recover_from: null });
+    // what was taken or paid there is known by nobody: no parcel is marked, somebody asks
     expect(
       await rows(
         "select kind, rule, recipient_role, entity, entity_id, details from gestion.staff_alerts where driver_id = $1",
@@ -144,17 +144,28 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
       ),
     ).toEqual([
       {
-        kind: "parcelsToRecover",
+        kind: "pickupToCheck",
         rule: "R407",
         recipient_role: "logistics",
-        entity: "driver",
-        entity_id: d.id,
-        details: { parcels: 1 },
+        entity: "order",
+        entity_id: m.order,
+        details: {},
       },
     ]);
-    // found at the depot: the order stays confirmed, the pickup is someone else's
-    ok(await call("POST", `/v1/parcels/${m.parcels[0]}/depot`, ops, { from: "taken" }));
-    expect(await parcel(m.parcels[0]!)).toMatchObject({ status: "at_depot", recover_from: null });
+  });
+
+  it("DR19: a pickup accepted, not arrived: taken back with no alert", async () => {
+    const d = await h.driver();
+    const m = await h.delivery(d.id, {
+      orderStatus: "assigned",
+      parcelStatus: "to_collect",
+      missionStatus: "accepted",
+    });
+    await h.q("update core.missions set kind = 'pickup' where id = $1", [m.mission]);
+    ok(await gone(d.id));
+    expect(await mission(m.mission)).toEqual({ status: "finished", end_reason: "driverRemoved" });
+    expect(await orderStatus(m.order)).toBe("confirmed");
+    expect(await count("gestion.staff_alerts where driver_id = $1", [d.id])).toBe(0);
   });
 
   it("DR19 R501: picked up parcels offered to them or to another driver: to recover, the offer is withdrawn", async () => {
@@ -339,6 +350,30 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
     ).toEqual([409, "from:toRecover"]);
 
     const b = back.parcels[0]!;
+    // not back with the sender while nobody has it: no return fee
+    expect(
+      refusal(
+        await call("POST", `/v1/parcels/${b}/hand-back`, ops, { from: "returning", fault: "none" }),
+      ),
+    ).toEqual([409, "from:toRecover"]);
+
+    // R503: the recipient plans no next delivery of a parcel nobody has
+    const token = randomUUID();
+    await h.q(
+      "insert into core.recipient_links (order_id, token_hash, locale, expires_at) values ($1, $2, 'fr', now() + interval '1 day')",
+      [failed.order, token],
+    );
+    const link = async () =>
+      (await h.one("select core.recipient_link_extra($1, now()) as x", [token])).x as Json;
+    const slot = () =>
+      h.one(
+        "select core.recipient_link_apply($1, now(), null, null, null, now() + interval '20 hours', now() + interval '22 hours') as n",
+        [token],
+      );
+    expect((await link()).failed).toEqual([]);
+    expect((await slot()).n).toBe(0);
+    expect(await count("core.recipient_slot_choices where parcel_id = $1", [p])).toBe(0);
+
     expect(
       ok(await call("POST", `/v1/parcels/${b}/depot`, ops, { from: "returning" })),
     ).toMatchObject({ status: "returning" });
@@ -347,6 +382,8 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
     expect(
       ok(await call("POST", `/v1/parcels/${b}/depot`, ops, { from: "returning" })),
     ).toMatchObject({ status: "returning" });
+    // RV-01: at the depot, so no longer with the driver, also once the access is open again
+    expect(await rows("select core.parcels_held_by($1) as id", [d.id])).toEqual([]);
     expect((await audits(b)).at(-1)).toMatchObject({
       actor_id: ops.id,
       actor_role: "operations",
@@ -360,6 +397,14 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
       action: "parcel.recovered",
       details: { driver_id: d.id, order_id: failed.order },
     });
+
+    ok(await call("POST", `/v1/drivers/${d.id}/reopen`, log));
+    ok(await call("POST", `/v1/drivers/${d.id}/close`, log));
+    expect(await account(d.id)).toBe("closed");
+    ok(await call("POST", `/v1/drivers/${d.id}/reopen`, log));
+    ok(await gone(d.id));
+    expect((await parcel(b)).recover_from).toBeNull();
+    expect(await count("gestion.staff_alerts where driver_id = $1", [d.id])).toBe(1);
   });
 
   it("DR19 R501: recovered at the depot, then a second driver delivers it", async () => {

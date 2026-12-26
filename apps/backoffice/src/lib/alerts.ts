@@ -81,6 +81,7 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   driverAlertsRepeated: "delivery",
   driverUnavailable: "delivery",
   parcelsToRecover: "delivery",
+  pickupToCheck: "delivery",
   ceilingWarn: "cash",
   cashCeiling: "cash",
   cashNotRemitted: "cash",

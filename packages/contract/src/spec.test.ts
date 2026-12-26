@@ -4610,6 +4610,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["vehiclePaperEnding", "R302", "logistics"],
       ["driverUnavailable", "R302", "logistics"],
       ["parcelsToRecover", "R407", "logistics"],
+      ["pickupToCheck", "R407", "logistics"],
       ["emailsHeld", "R904", "operations"],
       ["smsHeld", "R904", "operations"],
     ];

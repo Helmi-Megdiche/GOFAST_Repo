@@ -548,6 +548,8 @@ export const parcels = core.table("parcels", {
   returnFault: text("return_fault"),
   /** WA5 (0202): the driver who disappeared with it, until staff get it back or the parcel ends. */
   recoverFrom: uuid("recover_from").references(() => accounts.id),
+  /** WA5 (0202): a `returning` parcel got back at the depot, so its last failure no longer says who carries it. Emptied by any change of state. */
+  recoveredAt: tstz("recovered_at"),
   createdAt: createdAt(),
   updatedAt: tstz("updated_at").notNull().defaultNow(),
 });

@@ -552,6 +552,8 @@ export class DispatchService {
             parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        // WA5: nobody has it, so it is not back with the sender: recovered first
+        if (f.toRecover) throw conflict("from", "toRecover");
         const checked = checkStaffParcelMove(
           "handBack",
           { status: f.parcelStatus, attempts: f.attempts },

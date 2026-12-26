@@ -718,7 +718,10 @@ const PUBLIC_READER: Record<string, Rights> = {
   },
   // GH-22: the tracking counts and lists the states of the parcels (never a weight, a value or a barcode).
   "core.parcels": {
-    c: { SELECT: ["attempts", "cod_millimes", "id", "order_id", "position", "status"] },
+    // recover_from: WA5 (0202), no next delivery to plan for a parcel nobody has
+    c: {
+      SELECT: ["attempts", "cod_millimes", "id", "order_id", "position", "recover_from", "status"],
+    },
   }, // GH-38 0053: the amount due; SUI-03: the failed attempts (the offer)
   "core.recipient_links": { t: ["SELECT"] },
   // GH-38 SUI-03 (0057): recipient_link_extra reads the latest failure of a parcel (never its note or photo), the choices and the time of a shared position.
@@ -1779,6 +1782,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "position",
         "recover_from", // WA5 (0202): the parcels of a driver who disappeared
+        "recovered_at",
         "size",
         "status",
         "weight_declared_g", // BOR6 R208 (0099): the parcel screen and the scale
@@ -1788,6 +1792,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       UPDATE: [
         "proof_level",
         "recover_from",
+        "recovered_at",
         "return_fault",
         "size",
         "status",

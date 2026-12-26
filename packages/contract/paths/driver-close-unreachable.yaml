@@ -6,7 +6,7 @@ post:
     `reason`. For a driver GOFAST cannot reach any more, whom `closeDriverAccess` refuses because of open work. In one step: an offer or a pickup not yet done is taken
     back and the order waits for another driver (as `unassignMission`); a delivery under way ends, and each parcel still on the road becomes
     `delivery_failed` without counting a try (R501); every parcel the driver still has is marked `to_recover` and logistics gets one
-    `parcelsToRecover` alert. No parcel is declared lost: that stays DR11, with its two people. The cash of an `open` session is declared as 0
+    `parcelsToRecover` alert. A pickup they had reached and not finished raises `pickupToCheck`: nothing says what was taken there. No parcel is declared lost: that stays DR11, with its two people. The cash of an `open` session is declared as 0
     handed over, in the driver's place (`CashSession.declared_by`), so the cashier counts it (DR28) and the gap is decided as any other gap
     (R703 to R705, DR29): nothing is written off here. Then the access is closed as `closeDriverAccess` does. Replay by state: an access already closed
     answers 200 and changes nothing. Written in the audit log with the reason. Work given to the driver at the same moment: 409

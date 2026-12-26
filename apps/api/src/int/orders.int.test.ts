@@ -2133,6 +2133,7 @@ describe("RV-21: protected columns", () => {
       ["size", "'large'", true],
       ["weight_declared_g", "1", true],
       ["recover_from", "null", false], // WA5 (0202): set and cleared by the definers only
+      ["recovered_at", "now()", false], // WA5 (0202)
       ["weight_measured_g", "1", true],
       ["declared_value_millimes", "1", true],
       ["cod_millimes", "1", false], // GH-26 RV-21 (0028) and GH-187 (0023): no UPDATE grant, frozen at order time

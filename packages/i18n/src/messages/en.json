@@ -2496,7 +2496,8 @@
           "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable",
           "smsHeld": "Campaign text messages are waiting: sending service unavailable or account refused",
           "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN",
-          "parcelsToRecover": "Parcels are still with an unreachable driver"
+          "parcelsToRecover": "Parcels are still with an unreachable driver",
+          "pickupToCheck": "Order <n></n>: unreachable driver, had arrived at the pickup. Ask the sender whether parcels or cash were taken"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -7644,7 +7645,8 @@
         "emailsHeld": "E-mails waiting",
         "smsHeld": "Text messages waiting",
         "ttnLookupRefused": "Check refused by TTN",
-        "parcelsToRecover": "Parcels to recover"
+        "parcelsToRecover": "Parcels to recover",
+        "pickupToCheck": "Pickup to check"
       }
     },
     "documents": {
