@@ -234,6 +234,39 @@ const tookOver = async (context: BrowserContext) => {
   return alive.length > 0 && alive.every(Boolean);
 };
 
+/**
+ * Waits for `done` once a new worker was let in. A browser replaces the old worker when it is idle and stopped; with the test tools
+ * attached Chromium may keep it running for minutes, so it is stopped here. A new worker that was not let in still waits after that.
+ */
+async function onceIdle(page: Page, context: BrowserContext, done: () => Promise<boolean>) {
+  const cdp = await context.newCDPSession(page);
+  const versions = new Map<string, string>();
+  cdp.on("ServiceWorker.workerVersionUpdated", (event) => {
+    for (const version of event.versions) versions.set(version.versionId, version.status);
+  });
+  // Only the worker about to be replaced: stopping the new one would cut the files of the page it just reloaded.
+  const old = () =>
+    [...versions.values()].includes("installed")
+      ? [...versions].filter(([, status]) => status === "activated").map(([id]) => id)
+      : [];
+  await cdp.send("ServiceWorker.enable");
+  await expect
+    .poll(async () => {
+      if (await done()) return true;
+      for (const versionId of old())
+        await cdp.send("ServiceWorker.stopWorker", { versionId }).catch(() => {});
+      return false;
+    })
+    .toBe(true);
+  await cdp.detach().catch(() => {});
+}
+const onNewBuild = (page: Page) => async () =>
+  (await page
+    .locator(NEW_BUILD_META)
+    .count()
+    // The page is reloading.
+    .catch(() => 0)) === 1;
+
 /** The windows of the app, as its workers count them. */
 const windows = async (context: BrowserContext) => {
   const counts = await Promise.all(
@@ -272,7 +305,7 @@ test("LIV-10 ZC2: a new version waits while a driver is on the missions, and is 
   // The app closed, then opened again. Opened while the worker is still changing, Chromium may keep the old one for minutes.
   const again = await context.newPage();
   await page.close();
-  await expect.poll(() => tookOver(context)).toBe(true);
+  await onceIdle(again, context, () => tookOver(context));
   await again.goto(`${stack.url}/`);
   await expect(again.locator(NEW_BUILD_META)).toHaveCount(1);
   await expect(again.getByText(FIRST.shop)).toBeVisible();
@@ -290,6 +323,7 @@ test("LIV-10 ZC2: a new version that waits at launch is applied at once", async 
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => waiting(page)).toBe(true);
   await page.reload();
+  await onceIdle(page, context, onNewBuild(page));
   await expect(page.locator(NEW_BUILD_META)).toHaveCount(1);
   await expect(page.getByText(FIRST.shop)).toBeVisible();
 });
@@ -325,6 +359,7 @@ test("LIV-10 ZC2: on the PIN screen with no digit typed, a new version applies b
   await controlled(page);
   stack.deploy();
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await onceIdle(page, context, onNewBuild(page));
   await expect(page.locator(NEW_BUILD_META)).toHaveCount(1);
 });
 
