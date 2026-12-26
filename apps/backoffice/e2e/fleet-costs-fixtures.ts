@@ -137,8 +137,22 @@ const EXPENSES = (): Expense[] => [
 ];
 
 const READINGS = (): Reading[] => [
-  { id: id("c1aa", 1), source: "typed", km: 18_240, read_on: "2026-12-12", can_remove: true },
-  { id: E_FUEL, source: "expense", km: 17_900, read_on: "2026-11-30", can_remove: false },
+  {
+    id: id("c1aa", 1),
+    source: "typed",
+    km: 18_240,
+    read_on: "2026-12-12",
+    can_remove: true,
+    replacement: null,
+  },
+  {
+    id: E_FUEL,
+    source: "expense",
+    km: 17_900,
+    read_on: "2026-11-30",
+    can_remove: false,
+    replacement: null,
+  },
 ];
 
 /** A reply given in turn instead of doing a write (the last one is not repeated). */
@@ -220,8 +234,10 @@ export function costsFake() {
       }
       if (method === "POST")
         return post(call, state.answers.mileage, () => {
+          const sent = call.body as Schemas["MileageReadingCreate"];
           const made = {
-            ...(call.body as { km: number; read_on: string }),
+            ...sent,
+            replacement: sent.replacement ?? null,
             id: id("c1aa", n++),
             source: "typed" as const,
             can_remove: true,
@@ -229,6 +245,8 @@ export function costsFake() {
           state.readings.unshift(made);
           return made;
         });
+      const refused = state.answers.mileage.shift();
+      if (refused) return refused;
       state.readings = state.readings.filter((r) => r.id !== readingId);
       return { status: 204 };
     }

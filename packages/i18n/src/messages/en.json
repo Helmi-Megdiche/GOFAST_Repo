@@ -8197,7 +8197,10 @@
         "supplierRequired": "Enter the supplier.",
         "expenseNotFound": "A ticked expense no longer exists. The list is refreshed: check your selection.",
         "expenseTaken": "A ticked expense is already covered by another purchase. The list is refreshed: check your selection.",
-        "tooManyExpenses": "Tick at most 100 expenses."
+        "tooManyExpenses": "Tick at most 100 expenses.",
+        "reasonRequired": "Give the reason for the replacement.",
+        "replacementSameDay": "The odometer was already replaced on that day.",
+        "laterReadings": "Readings of the new odometer do not fit the old one. Remove or correct them first."
       },
       "maintenance": {
         "add": "Add maintenance",
@@ -8394,7 +8397,14 @@
         "added": "Reading added.",
         "removed": "Reading removed.",
         "loading": "Loading the readings…",
-        "error": "Could not load the readings."
+        "error": "Could not load the readings.",
+        "replaced": "The odometer was replaced",
+        "newKm": "Reading of the new odometer (km)",
+        "previousKm": "Last reading of the old odometer (km)",
+        "reason": "Reason for the replacement",
+        "replacedLine": "Odometer replaced. Old odometer: <km></km>. Reason: <reason></reason>",
+        "belowEarlierHint": "This mileage is below a reading of an earlier day. If the odometer was replaced, tick “The odometer was replaced”.",
+        "belowOld": "This mileage is below a reading of the old odometer."
       },
       "cards": {
         "maintenance": "Maintenance to do",

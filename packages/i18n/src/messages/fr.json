@@ -8197,7 +8197,10 @@
         "supplierRequired": "Indiquez le fournisseur.",
         "expenseNotFound": "Une dépense cochée n'existe plus. La liste est actualisée : vérifiez la sélection.",
         "expenseTaken": "Une dépense cochée est déjà couverte par un autre achat. La liste est actualisée : vérifiez la sélection.",
-        "tooManyExpenses": "Cochez au plus 100 dépenses."
+        "tooManyExpenses": "Cochez au plus 100 dépenses.",
+        "reasonRequired": "Indiquez la raison du remplacement.",
+        "replacementSameDay": "Le compteur a déjà été remplacé ce jour-là.",
+        "laterReadings": "Des relevés du nouveau compteur ne s'accordent pas avec l'ancien. Retirez-les ou corrigez-les d'abord."
       },
       "maintenance": {
         "add": "Ajouter un entretien",
@@ -8394,7 +8397,14 @@
         "added": "Relevé ajouté.",
         "removed": "Relevé retiré.",
         "loading": "Chargement des relevés…",
-        "error": "Impossible de charger les relevés."
+        "error": "Impossible de charger les relevés.",
+        "replaced": "Le compteur a été remplacé",
+        "newKm": "Kilométrage du nouveau compteur (km)",
+        "previousKm": "Dernier kilométrage de l'ancien compteur (km)",
+        "reason": "Raison du remplacement",
+        "replacedLine": "Compteur remplacé. Ancien compteur : <km></km>. Raison : <reason></reason>",
+        "belowEarlierHint": "Ce kilométrage est inférieur à un relevé d'un jour antérieur. Si le compteur a été remplacé, cochez « Le compteur a été remplacé ».",
+        "belowOld": "Ce kilométrage est inférieur à un relevé de l'ancien compteur."
       },
       "cards": {
         "maintenance": "Entretiens à faire",

@@ -1117,6 +1117,9 @@ export const vehicleMileage = core.table("vehicle_mileage", {
     .references(() => vehicles.id),
   readOn: date("read_on").notNull(),
   km: integer("km").notNull(),
+  // 0201: both set on a replaced odometer, both NULL otherwise
+  replacedKm: integer("replaced_km"),
+  replacementReason: text("replacement_reason"),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => accounts.id),

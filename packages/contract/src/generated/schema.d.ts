@@ -6032,13 +6032,13 @@ export interface paths {
         };
         /**
          * List the mileage readings of a vehicle
-         * @description Addition to the cahier (GES-07, screen A27). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. The readings typed, those of the expenses with a `mileage_km` and those of the done maintenance with a `done_km`, in one list. Newest day first, then the highest km, cursor pagination. Removed readings, expenses and maintenance are not here. Unknown vehicle: 404. The current mileage of a vehicle (`Vehicle.mileage_km`) is the highest reading of the latest day.
+         * @description Addition to the cahier (GES-07, screen A27). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. The readings typed, those of the expenses with a `mileage_km` and those of the done maintenance with a `done_km`, in one list. Newest day first, a replacement first on its day, then the highest km, cursor pagination. Removed readings, expenses and maintenance are not here. Unknown vehicle: 404. The current mileage of a vehicle (`Vehicle.mileage_km`) is the highest reading of the latest day, or the replacement's when the odometer was replaced that day. The distance driven is the sum, over each odometer, of last minus first.
          */
         get: operations["listVehicleMileage"];
         put?: never;
         /**
          * Type a mileage reading
-         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404. A `read_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. PROVISIONAL: all of these rules.
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404. A `read_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. With `replacement`, the reading records a replaced odometer. A replacement is the last thing of its day (other readings of that day are of the old odometer), and "never goes back" holds inside one odometer only. Refusals after `futureDate`: `replacementSameDay` on `read_on` (one a day and vehicle); `mileageBelowEarlier` on `replacement.previous_km` (below a reading of the old odometer, the same day included); `mileageAboveLater` on `km` (above a later reading that would be of the new one). The planned maintenance not done keeps the km left: its `due_km` moves by `km - previous_km`, kept within 0 to 2000000. PROVISIONAL: all of these rules.
          */
         post: operations["addVehicleMileage"];
         delete?: never;
@@ -6059,7 +6059,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a typed mileage reading
-         * @description Addition to the cahier (GES-07), for a wrong entry. DR19: Logistique and Admin only. The reading is kept as removed and no longer counts. 404: unknown, a reading of another vehicle, or an id of an expense or a maintenance (those are corrected at their source). Sent again, 204 and nothing is written. Written in the audit log.
+         * @description Addition to the cahier (GES-07), for a wrong entry. DR19: Logistique and Admin only. The reading is kept as removed and no longer counts. 404: unknown, a reading of another vehicle, or an id of an expense or a maintenance (those are corrected at their source). A replacement is refused 409 STATE_CONFLICT on `id` with `laterReadings` when a reading of the new odometer is below one of the old (PROVISIONAL); once removed, the planned maintenance's `due_km` moves back by the same amount. Sent again, 204 and nothing is written. Written in the audit log.
          */
         delete: operations["removeVehicleMileage"];
         options?: never;
@@ -9828,6 +9828,8 @@ export interface components {
              * @description The day of the reading, in Africa/Tunis.
              */
             read_on: string;
+            /** @description Null unless this typed reading records a replaced odometer. */
+            replacement: components["schemas"]["OdometerReplacement"] | null;
             source: components["schemas"]["MileageReadingSource"];
         };
         MileageReadingCreate: {
@@ -9837,6 +9839,8 @@ export interface components {
              * @description In Africa/Tunis, not in the future (`futureDate`).
              */
             read_on: string;
+            /** @description Null or absent for a plain reading. */
+            replacement?: components["schemas"]["OdometerReplacement"] | null;
         };
         MileageReadingList: {
             items: components["schemas"]["MileageReading"][];
@@ -10118,6 +10122,11 @@ export interface components {
         };
         /** @description A reading of the odometer, in km. */
         OdometerKm: number;
+        /** @description PROVISIONAL (GES-07). The odometer was replaced: the reading's `km` is what the NEW one shows (lower, or higher when a used one is fitted), and `previous_km` is the last km of the old one. A replacement is the last thing of its day. */
+        OdometerReplacement: {
+            previous_km: components["schemas"]["OdometerKm"];
+            reason: string;
+        };
         /** @description BO-18 (ZA8, PROVISIONAL): whether a person agrees to offers by SMS and e-mail, and when they last agreed or withdrew. The notices about their orders do not depend on it. */
         OfferConsent: {
             agreed: boolean;

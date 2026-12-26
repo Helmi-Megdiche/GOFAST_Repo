@@ -3067,6 +3067,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.errors.futureDate` | لا يمكن أن يكون التاريخ في المستقبل. | La date ne peut pas être dans le futur. | [ ] |
 | `backoffice.fleet.errors.invalid` | هذه القيمة مرفوضة. | Cette valeur est refusée. | [ ] |
 | `backoffice.fleet.errors.kmInvalid` | أدخل عددًا صحيحًا من الكيلومترات، من 0 إلى 2,000,000. | Saisissez un nombre entier de kilomètres, de 0 à 2 000 000. | [ ] |
+| `backoffice.fleet.errors.laterReadings` | هناك قراءات للعداد الجديد لا تتوافق مع العداد القديم. احذفها أو صحّحها أولا. | Des relevés du nouveau compteur ne s'accordent pas avec l'ancien. Retirez-les ou corrigez-les d'abord. | [ ] |
 | `backoffice.fleet.errors.litresInvalid` | كمّية غير صالحة: أكبر من 0 وبرقمين عشريين على الأكثر. | Quantité invalide : plus de 0, avec 2 décimales au plus. | [ ] |
 | `backoffice.fleet.errors.methodRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
 | `backoffice.fleet.errors.mileageAboveLater` | هذه المسافة أكبر من قراءة في يوم لاحق. | Ce kilométrage dépasse un relevé d'un jour postérieur. | [ ] |
@@ -3076,7 +3077,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.errors.notFound` | هذا العنصر لم يعد موجودًا. أغلق النافذة لتحديث القائمة. | Cet élément n'existe plus. Fermez cette fenêtre pour actualiser la liste. | [ ] |
 | `backoffice.fleet.errors.notUsable` | لا يمكن أن يكون للمعدّة المفقودة أو المسحوبة حائز. | Un matériel perdu ou retiré ne peut pas être détenu. | [ ] |
 | `backoffice.fleet.errors.outOfService` | هذه المركبة خارج الخدمة. | Ce véhicule est retiré du service. | [ ] |
+| `backoffice.fleet.errors.reasonRequired` | اذكر سبب التغيير. | Indiquez la raison du remplacement. | [ ] |
 | `backoffice.fleet.errors.referenceTaken` | معدّة أخرى تحمل هذا المرجع. | Un autre matériel a déjà cette référence. | [ ] |
+| `backoffice.fleet.errors.replacementSameDay` | تم تغيير العداد بالفعل في ذلك اليوم. | Le compteur a déjà été remplacé ce jour-là. | [ ] |
 | `backoffice.fleet.errors.supplierRequired` | أدخل المزوّد. | Indiquez le fournisseur. | [ ] |
 | `backoffice.fleet.errors.tooManyExpenses` | حدّد 100 مصروف على الأكثر. | Cochez au plus 100 dépenses. | [ ] |
 | `backoffice.fleet.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة بعد قليل. | Le service ne répond pas. Réessayez dans un instant. | [ ] |
@@ -3243,17 +3246,24 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.maintenanceBannerLink` | عرض الصيانة | Voir les entretiens | [ ] |
 | `backoffice.fleet.mileage.add` | إضافة قراءة | Ajouter un relevé | [ ] |
 | `backoffice.fleet.mileage.added` | تمت إضافة القراءة. | Relevé ajouté. | [ ] |
+| `backoffice.fleet.mileage.belowEarlierHint` | هذه المسافة أقل من قراءة يوم سابق. إذا تم تغيير العداد، ضع علامة على «تم تغيير عداد المسافات». | Ce kilométrage est inférieur à un relevé d'un jour antérieur. Si le compteur a été remplacé, cochez « Le compteur a été remplacé ». | [ ] |
+| `backoffice.fleet.mileage.belowOld` | هذه المسافة أقل من قراءة للعداد القديم. | Ce kilométrage est inférieur à un relevé de l'ancien compteur. | [ ] |
 | `backoffice.fleet.mileage.day` | يوم القراءة | Jour du relevé | [ ] |
 | `backoffice.fleet.mileage.error` | تعذّر تحميل القراءات. | Impossible de charger les relevés. | [ ] |
 | `backoffice.fleet.mileage.km` | المسافة (كم) | Kilométrage (km) | [ ] |
 | `backoffice.fleet.mileage.last` | آخر القراءات | Derniers relevés | [ ] |
 | `backoffice.fleet.mileage.loading` | جارٍ تحميل القراءات… | Chargement des relevés… | [ ] |
+| `backoffice.fleet.mileage.newKm` | قراءة العداد الجديد (كم) | Kilométrage du nouveau compteur (km) | [ ] |
 | `backoffice.fleet.mileage.none` | لا توجد قراءة. | Aucun relevé. | [ ] |
+| `backoffice.fleet.mileage.previousKm` | آخر قراءة للعداد القديم (كم) | Dernier kilométrage de l'ancien compteur (km) | [ ] |
 | `backoffice.fleet.mileage.readOn` | قراءة يوم <date></date> | Relevé le <date></date> | [ ] |
+| `backoffice.fleet.mileage.reason` | سبب التغيير | Raison du remplacement | [ ] |
 | `backoffice.fleet.mileage.removeOf` | حذف قراءة {km} كم | Retirer le relevé de {km} km | [ ] |
 | `backoffice.fleet.mileage.removeText` | لتصحيح إدخال خاطئ. لن تُحتسب في المسافة. | Pour une saisie erronée. Il ne comptera plus dans le kilométrage. | [ ] |
 | `backoffice.fleet.mileage.removeTitle` | حذف هذه القراءة؟ | Retirer ce relevé ? | [ ] |
 | `backoffice.fleet.mileage.removed` | تم حذف القراءة. | Relevé retiré. | [ ] |
+| `backoffice.fleet.mileage.replaced` | تم تغيير عداد المسافات | Le compteur a été remplacé | [ ] |
+| `backoffice.fleet.mileage.replacedLine` | تم تغيير العداد. العداد القديم: <km></km>. السبب: <reason></reason> | Compteur remplacé. Ancien compteur : <km></km>. Raison : <reason></reason> | [ ] |
 | `backoffice.fleet.mileage.sources.expense` | من مصروف | Dépense | [ ] |
 | `backoffice.fleet.mileage.sources.maintenance` | من صيانة | Entretien | [ ] |
 | `backoffice.fleet.mileage.sources.typed` | مُدخلة | Saisi | [ ] |

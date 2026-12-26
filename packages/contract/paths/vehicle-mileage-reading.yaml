@@ -4,7 +4,8 @@ delete:
   description: >-
     Addition to the cahier (GES-07), for a wrong entry. DR19: Logistique and Admin only. The reading is kept as removed and no longer
     counts. 404: unknown, a reading of another vehicle, or an id of an expense or a maintenance (those are corrected at their source).
-    Sent again, 204 and nothing is written. Written in the audit log.
+    A replacement is refused 409 STATE_CONFLICT on `id` with `laterReadings` when a reading of the new odometer is below one of the old
+    (PROVISIONAL); once removed, the planned maintenance's `due_km` moves back by the same amount. Sent again, 204 and nothing is written. Written in the audit log.
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: state

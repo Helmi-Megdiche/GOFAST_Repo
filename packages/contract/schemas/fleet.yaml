@@ -11,9 +11,19 @@ MileageReadingSource:
     Where the reading comes from: `typed` (`addVehicleMileage`), an expense with `mileage_km` (its `spent_on`) or a done maintenance with
     `done_km` (its `done_on`). Nothing is copied from one to the other.
   enum: [typed, expense, maintenance]
+OdometerReplacement:
+  type: object
+  description: >-
+    PROVISIONAL (GES-07). The odometer was replaced: the reading's `km` is what the NEW one shows (lower, or higher when a used one is
+    fitted), and `previous_km` is the last km of the old one. A replacement is the last thing of its day.
+  required: [previous_km, reason]
+  additionalProperties: false
+  properties:
+    previous_km: { $ref: "#/OdometerKm" }
+    reason: { type: string, minLength: 1, maxLength: 200 }
 MileageReading:
   type: object
-  required: [id, source, km, read_on, can_remove]
+  required: [id, source, km, read_on, can_remove, replacement]
   additionalProperties: false
   properties:
     id:
@@ -25,6 +35,11 @@ MileageReading:
     can_remove:
       type: boolean
       description: True for a `typed` reading when the reader may remove it (logistics, admin). The others are corrected at their source.
+    replacement:
+      description: Null unless this typed reading records a replaced odometer.
+      oneOf:
+        - { $ref: "#/OdometerReplacement" }
+        - { type: "null" }
 MileageReadingList:
   type: object
   required: [items, next_cursor]
@@ -48,6 +63,11 @@ MileageReadingCreate:
         description: "In Africa/Tunis, not in the future (`futureDate`).",
       }
     km: { $ref: "#/OdometerKm" }
+    replacement:
+      description: Null or absent for a plain reading.
+      oneOf:
+        - { $ref: "#/OdometerReplacement" }
+        - { type: "null" }
 MaintenanceState:
   type: string
   description: >-
