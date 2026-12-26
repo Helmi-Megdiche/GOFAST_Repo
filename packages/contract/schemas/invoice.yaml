@@ -176,6 +176,24 @@ ElFatoora:
       ttn_reference: { type: "null" }
       qr_payload: { type: "null" }
       accepted_at: { type: "null" }
+ElFatooraSending:
+  type: object
+  required: [attempts, next_attempt_at, reject_code]
+  additionalProperties: false
+  description: >-
+    ZA5 (FIN-03, R604): how the sending goes, for staff only.
+  properties:
+    attempts:
+      type: integer
+      minimum: 0
+      description: How many times the worker took the document to send it or to look it up at TTN.
+    next_attempt_at:
+      description: When the next try is due, while the document is `queued` after at least one try. Null otherwise.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    reject_code:
+      type: [string, "null"]
+      minLength: 1
+      description: TTN's code while the document is `rejected`, null otherwise. A code only, never a message.
 InvoiceSummary:
   description: An invoice as the list returns it. No extra field is allowed.
   allOf:
@@ -220,6 +238,9 @@ InvoiceDetail:
         el_fatoora:
           $ref: "#/ElFatoora"
           description: Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8).
+        el_fatoora_sending:
+          $ref: "#/ElFatooraSending"
+          description: For staff only; a customer's answer never has this field.
         reminders:
           type: array
           items: { $ref: "#/InvoiceReminder" }

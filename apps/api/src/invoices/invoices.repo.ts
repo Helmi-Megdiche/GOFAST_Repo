@@ -206,6 +206,21 @@ export const elFatooraOf = (t: Raw | undefined): NonNullable<InvoiceDetailOut["e
   accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
 });
 
+/** ZA5: how the sending of a `gestion.ttn_submissions` row goes, for staff. No row is no try. */
+export const elFatooraSendingOf = (
+  t: Raw | undefined,
+): NonNullable<InvoiceDetailOut["el_fatoora_sending"]> => {
+  const attempts = Number(t?.attempts ?? 0);
+  return {
+    attempts,
+    next_attempt_at:
+      t?.status === "queued" && attempts > 0
+        ? new Date(t.next_attempt_at as string).toISOString()
+        : null,
+    reject_code: t?.status === "rejected" ? (t.reject_code as string) : null,
+  };
+};
+
 /** FIN-07: the reminders of an invoice by step; a step with nothing sent and nothing failed (still queued) is left out. */
 async function remindersOf(
   tx: Tx,
@@ -254,19 +269,20 @@ export async function readInvoice(
   // FIN-03: the same visibility as the invoice (the table's policy follows the invoice's). `sending` is `queued` to the reader.
   const t = (
     await tx.execute(
-      sql`select status, ttn_reference, qr_payload, accepted_at from gestion.ttn_submissions where invoice_id = ${id}::uuid`,
+      sql`select status, ttn_reference, qr_payload, accepted_at, attempts, next_attempt_at, reject_code
+                from gestion.ttn_submissions where invoice_id = ${id}::uuid`,
     )
   ).rows[0] as Raw | undefined;
-  // FIN-07: for staff only; a customer's answer has no `reminders` (the RLS hides the rows from them too).
-  const reminders =
+  // FIN-07, ZA5: for staff only; a customer's answer has no `reminders` (the RLS hides the rows from them too) and no sending.
+  const staffOnly =
     actor.role === "merchant" || actor.role === "individual"
       ? {}
-      : { reminders: await remindersOf(tx, id) };
+      : { reminders: await remindersOf(tx, id), el_fatoora_sending: elFatooraSendingOf(t) };
   const creditNotes = await creditNotesOf(tx, actor, [id]);
   return {
     ...summary(r),
     ...creditNotes(id),
-    ...reminders,
+    ...staffOnly,
     // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
     el_fatoora: elFatooraOf(t),
     buyer: {

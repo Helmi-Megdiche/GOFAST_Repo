@@ -72,6 +72,9 @@ CreditNote:
         invoice: `queued` also covers waiting for that, and `notSent` also covers a credit note whose invoice was never sent or was refused
         by TTN.
       oneOf: [{ $ref: "invoice.yaml#/ElFatoora" }, { type: "null" }]
+    el_fatoora_sending:
+      description: ZA5, how its sending goes; null until it is issued. Optional only until the API sends it.
+      oneOf: [{ $ref: "invoice.yaml#/ElFatooraSending" }, { type: "null" }]
     proposed_by: { $ref: "common.yaml#/ResourceId" }
     proposed_at: { $ref: "common.yaml#/UtcTimestamp" }
     approved_by:

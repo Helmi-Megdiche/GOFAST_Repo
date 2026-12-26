@@ -283,6 +283,7 @@ const INVOICES = new Set([
   "proposeCreditNote",
   "approveCreditNote",
   "issueCreditNote",
+  "resendCreditNote",
   // INV7 (ESP-05): the PDFs, the scope of reading the invoice: the RLS of 0063 and 0070 shows nothing else, and the repo answers "not found".
   "getInvoicePdf",
   "getInvoiceReceipt",

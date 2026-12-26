@@ -2473,7 +2473,8 @@
           "claimAnswerLate": "Réclamation <n></n> : délai de réponse au client dépassé",
           "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
           "driverUnavailable": "Un livreur signale une indisponibilité",
-          "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible"
+          "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible",
+          "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -4207,7 +4208,8 @@
             "rejected": "Refusée"
           },
           "reference": "Identifiant TTN",
-          "acceptedOn": "Acceptée le"
+          "acceptedOn": "Acceptée le",
+          "rejectCode": "Code de TTN"
         },
         "buyerName": "Nom",
         "period": "Mois facturé",
@@ -4256,9 +4258,13 @@
         "done": {
           "propose": "L'avoir est proposé : les opérations doivent le valider.",
           "approve": "L'avoir est validé : le comptable peut l'émettre.",
-          "issue": "L'avoir est émis."
+          "issue": "L'avoir est émis.",
+          "resend": "Avoir remis en file pour TTN."
         },
-        "claim": "Réclamation <ref></ref>"
+        "claim": "Réclamation <ref></ref>",
+        "resend": "Renvoyer à TTN",
+        "resendOf": "Renvoyer à TTN l'avoir {number}",
+        "resendHint": "Le numéro reste le même. Nous vérifions d'abord que TTN ne l'a pas déjà accepté : il n'est donc jamais enregistré deux fois."
       },
       "errors": {
         "sameActor": "Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé.",
@@ -7396,7 +7402,8 @@
         "claimAnswerLate": "Réponse en retard",
         "vehiclePaperEnding": "Document de véhicule à échéance",
         "driverUnavailable": "Indisponibilité d'un livreur",
-        "emailsHeld": "E-mails en attente"
+        "emailsHeld": "E-mails en attente",
+        "ttnLookupRefused": "Vérification refusée par TTN"
       }
     },
     "documents": {

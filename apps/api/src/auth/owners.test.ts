@@ -531,6 +531,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "reopenTicket",
       "requestAgentValidation",
       "rescheduleOrder",
+      "resendCreditNote",
       "resendStaffInvitation",
       "resolveCashGap",
       "retryParcel",

@@ -984,6 +984,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/credit-notes/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a credit note TTN refused again
+         * @description ZA5 (FIN-03, R604, DR25). The accountant asks for an issued credit note that TTN refused (`el_fatoora.status` `rejected`) to be sent again: it goes back to `queued` and leaves with the next pass. The document does not change (R602): same number, same amount. TTN is asked for that number first and the credit note is sent only when TTN does not have it, so TTN never gets a second document. The refusal is kept, with who asked and when, and its alert `ttnCreditNoteRejected` is closed by the server. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notRejected` (not issued yet, waiting, accepted, or already asked again). 409 KEY_REUSED when the key was used with other content. PROVISIONAL (ZA5): the cahier names no way to send a refused document again; no limit on the number of times.
+         */
+        post: operations["resendCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customer-phone-checks": {
         parameters: {
             query?: never;
@@ -7246,6 +7266,8 @@ export interface components {
             approved_by: components["schemas"]["ResourceId"] | null;
             /** @description FIN-03: where the issued credit note is with TTN (El Fatoora); null until it is issued. It is sent only after TTN accepted its invoice: `queued` also covers waiting for that, and `notSent` also covers a credit note whose invoice was never sent or was refused by TTN. */
             el_fatoora?: components["schemas"]["ElFatoora"] | null;
+            /** @description ZA5, how its sending goes; null until it is issued. Optional only until the API sends it. */
+            el_fatoora_sending?: components["schemas"]["ElFatooraSending"] | null;
             id: components["schemas"]["ResourceId"];
             invoice_id: components["schemas"]["ResourceId"];
             /** @description The number of the invoice it corrects (R602). */
@@ -8438,6 +8460,15 @@ export interface components {
             /** @description The unique identifier TTN gives the document. */
             ttn_reference: string | null;
         };
+        /** @description ZA5 (FIN-03, R604): how the sending goes, for staff only. */
+        ElFatooraSending: {
+            /** @description How many times the worker took the document to send it or to look it up at TTN. */
+            attempts: number;
+            /** @description When the next try is due, while the document is `queued` after at least one try. Null otherwise. */
+            next_attempt_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description TTN's code while the document is `rejected`, null otherwise. A code only, never a message. */
+            reject_code: string | null;
+        };
         /**
          * @description FIN-03, R604, of an invoice or an issued credit note. `notSent`: the document is not for TTN (an invoice issued before the TTN membership was opened; a credit note of such an invoice or of a refused one). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted) and, for a credit note, until its invoice is accepted. `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and, for an invoice, corrects it with a credit note (R602). PROVISIONAL (INV8): R604 names only the outage; `notSent` and `rejected` follow FIN-03 ("envoi activé dès que l'adhésion TTN est ouverte") and R602.
          * @enum {string}
@@ -8832,6 +8863,8 @@ export interface components {
             buyer: components["schemas"]["InvoiceBuyer"];
             /** @description Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8). */
             el_fatoora?: components["schemas"]["ElFatoora"];
+            /** @description For staff only; a customer's answer never has this field. */
+            el_fatoora_sending?: components["schemas"]["ElFatooraSending"];
             lines: components["schemas"]["InvoiceLine"][];
             /** @description FIN-07: the steps already handled (sent, or given up), by `step`, for staff only: a customer's answer never has this field. Empty before the first one. Optional only until the API sends it (XA1). */
             reminders?: components["schemas"]["InvoiceReminder"][];
@@ -9049,7 +9082,7 @@ export interface components {
             alert_id: string;
             /** Format: date-time */
             created_at: string;
-            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. */
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected`, `ttnDuplicate` or `ttnLookupRefused` alert; null for the other kinds. */
             document_number?: string | null;
             /**
              * Format: uuid
@@ -12389,7 +12422,7 @@ export interface components {
         StaffAlert: {
             /** Format: date-time */
             created_at: string;
-            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. */
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected`, `ttnDuplicate` or `ttnLookupRefused` alert; null for the other kinds. */
             document_number?: string | null;
             /** @description The driver concerned, if any. */
             driver: components["schemas"]["StaffAlertPerson"] | null;
@@ -12423,10 +12456,10 @@ export interface components {
             vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "emailsHeld";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "ttnLookupRefused" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "emailsHeld";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -15609,6 +15642,37 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resendCreditNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CreditNoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credit note waits to be sent again. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };

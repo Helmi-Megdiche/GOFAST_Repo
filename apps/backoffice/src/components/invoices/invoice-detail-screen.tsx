@@ -21,6 +21,7 @@ import { DateOnly, DateTime, ltrNumber, Money, Month, Name } from "@/components/
 import { Link } from "@/i18n/navigation";
 import {
   canPropose,
+  canResend,
   canSeePayments,
   creditStep,
   fetchCreditNotes,
@@ -34,6 +35,7 @@ import {
   type CreditNote,
   type Payment,
   type CreditStep,
+  type NoteStep,
   type InvoiceDetail,
 } from "@/lib/invoices";
 import { useSession } from "../session";
@@ -266,8 +268,14 @@ function RemindersCard({ invoice }: { invoice: InvoiceDetail }) {
   );
 }
 
-/** FIN-04: where an issued credit note is with TTN. It is sent after its invoice. */
-function NoteElFatoora({ fatoora }: { fatoora: NonNullable<CreditNote["el_fatoora"]> }) {
+/** FIN-04: where an issued credit note is with TTN. It is sent after its invoice. A refused one shows TTN's code (R604). */
+function NoteElFatoora({
+  fatoora,
+  rejectCode,
+}: {
+  fatoora: NonNullable<CreditNote["el_fatoora"]>;
+  rejectCode: string | null | undefined;
+}) {
   const t = useTranslations("backoffice.invoices.detail.elFatoora");
   const status = useTranslations("backoffice.invoices.creditNotes.elFatoora.status");
   return (
@@ -279,6 +287,11 @@ function NoteElFatoora({ fatoora }: { fatoora: NonNullable<CreditNote["el_fatoor
       {fatoora.status === "accepted" && fatoora.ttn_reference ? (
         <p className="break-all text-muted">
           {t("reference")} <Ltr mono>{fatoora.ttn_reference}</Ltr>
+        </p>
+      ) : null}
+      {fatoora.status === "rejected" && rejectCode ? (
+        <p className="break-all text-muted">
+          {t("rejectCode")} <Ltr mono>{rejectCode}</Ltr>
         </p>
       ) : null}
     </div>
@@ -299,13 +312,13 @@ function CreditNotesCard({
   onIssued: () => void;
 }) {
   const t = useTranslations("backoffice.invoices.creditNotes");
-  const [notice, setNotice] = useState<"propose" | "approve" | "issue" | null>(null);
+  const [notice, setNotice] = useState<"propose" | NoteStep | null>(null);
   const [creating, setCreating] = useState(false);
   const { answer, reload } = useRead(
     (client) => fetchCreditNotes(client, { invoice_id: invoice.id }),
     `credit-${invoice.id}`,
   );
-  const done = (kind: "propose" | "approve" | "issue") => {
+  const done = (kind: "propose" | NoteStep) => {
     setNotice(kind);
     setCreating(false);
     reload();
@@ -359,7 +372,7 @@ function CreditNoteList({
   invoiceId: string;
   role: BackofficeRole;
   personId: string;
-  onDone: (kind: "approve" | "issue") => void;
+  onDone: (kind: NoteStep) => void;
 }) {
   const paged = usePagedList(answer, (client, cursor) =>
     fetchCreditNotes(client, { invoice_id: invoiceId }, cursor),
@@ -372,6 +385,7 @@ function CreditNoteList({
             key={note.id}
             note={note}
             step={creditStep(role, note, personId)}
+            resend={canResend(role, note)}
             onDone={onDone}
           />
         ))}
@@ -390,16 +404,18 @@ function CreditNoteList({
 function NoteRow({
   note,
   step,
+  resend,
   onDone,
 }: {
   note: CreditNote;
   step: CreditStep | null;
-  onDone: (kind: "approve" | "issue") => void;
+  resend: boolean;
+  onDone: (kind: NoteStep) => void;
 }) {
   const t = useTranslations("backoffice.invoices.creditNotes");
   const locale = useLocale() as Locale;
   const { busy, error, run } = useStep<CreditNote>();
-  async function go(kind: CreditStep) {
+  async function go(kind: NoteStep) {
     const item = await run(`${kind}:${note.id}`, (client, key) =>
       stepCreditNote(client, kind, note.id, key),
     );
@@ -424,7 +440,12 @@ function NoteRow({
         <Money millimes={note.total_millimes} />
       </p>
       <p className="text-sm text-muted">{t.rich("reason", { reason: note.reason, b: bold })}</p>
-      {note.el_fatoora ? <NoteElFatoora fatoora={note.el_fatoora} /> : null}
+      {note.el_fatoora ? (
+        <NoteElFatoora
+          fatoora={note.el_fatoora}
+          rejectCode={note.el_fatoora_sending?.reject_code}
+        />
+      ) : null}
       {note.ticket_ref ? (
         <Link href={`/reclamations/${note.ticket_ref}`} className={LINK}>
           {t.rich("claim", { ref: () => <Ltr mono>{note.ticket_ref}</Ltr> })}
@@ -444,6 +465,22 @@ function NoteRow({
         >
           {busy ? t("sending") : t(step)}
         </Button>
+      ) : null}
+      {resend ? (
+        <>
+          <p className="text-sm text-muted">{t("resendHint")}</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            disabled={busy}
+            aria-busy={busy}
+            aria-label={t("resendOf", { number: note.number ?? "" })}
+            onClick={() => void go("resend")}
+          >
+            {busy ? t("sending") : t("resend")}
+          </Button>
+        </>
       ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
     </li>

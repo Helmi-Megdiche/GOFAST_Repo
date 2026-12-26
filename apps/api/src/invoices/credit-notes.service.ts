@@ -32,6 +32,8 @@ export interface CreditNotesPort {
   ): Promise<CreditNoteOut>;
   approve(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
   issue(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
+  /** ZA5 (R604): a credit note TTN refused goes back to the queue. */
+  resend(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
   /** INV5: `"badCursor"` when the cursor is not one this port gave. */
   list(actor: Actor, q: CreditNoteListQuery): Promise<CreditNoteListOut | "badCursor">;
 }
@@ -77,6 +79,10 @@ export class CreditNotesService {
 
   issue(actor: Actor, id: string): Promise<CreditNoteOut> {
     return this.d.port.issue(actor, this.now(), id);
+  }
+
+  resend(actor: Actor, id: string): Promise<CreditNoteOut> {
+    return this.d.port.resend(actor, this.now(), id);
   }
 
   /** INV5 (FIN-04, R803, DR25): newest proposal first. The roles are the contract's (the guard); the RLS of the table is the net. */

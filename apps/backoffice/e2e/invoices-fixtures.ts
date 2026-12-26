@@ -1,6 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { Call } from "./helpers";
-import { TODAY } from "./today";
+import { TODAY, TODAY_AT } from "./today";
 
 // Fake invoices, credit notes and payments for the back-office e2e (A19, A20, A21). Typed on the contract (a field that is missing or extra
 // fails the typecheck). Fake names only. `invoiceApi()` is a small stateful /v1 for them, plugged in `fakeApi({ handlers })`: the state is
@@ -238,6 +238,24 @@ export const NOTES: CreditNote[] = [
   }),
 ];
 
+export const NOTE_REJECTED = "8e1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d04";
+
+/** FIN-03 R604: an issued credit note of the paid invoice that TTN refused. Not in NOTES: a test that wants it passes it to `invoiceApi`. */
+export const REJECTED_NOTE: CreditNote = note({
+  id: NOTE_REJECTED,
+  status: "issued",
+  invoice_id: INV_PAID,
+  invoice_number: "FAC-2026-0000010",
+  number: "AV-2026-0000003",
+  total_millimes: 3000,
+  approved_by: "acc-operations",
+  approved_at: "2026-10-30T09:00:00Z",
+  issued_by: "acc-accountant",
+  issued_at: "2026-10-31T09:00:00Z",
+  el_fatoora: { status: "rejected", ttn_reference: null, qr_payload: null, accepted_at: null },
+  el_fatoora_sending: { attempts: 1, next_attempt_at: null, reject_code: "TTN-E042" },
+});
+
 export const PAY_VALID = "9f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e01";
 export const PAY_CANCELED = "9f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e02";
 export const PAY_CASH = "9f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e03";
@@ -438,7 +456,7 @@ export function invoiceApi(
       );
     }
     const stepOf = (
-      kind: "propose" | "approve" | "issue" | "create" | "cancel" | "proof" | "refund",
+      kind: "propose" | "approve" | "issue" | "resend" | "create" | "cancel" | "proof" | "refund",
     ) => {
       if (!keyOf(call)) return error(400, "VALIDATION_FAILED", "required");
       const refusal = kind === "proof" ? state.refuseProof : state.refuse;
@@ -504,6 +522,21 @@ export function invoiceApi(
         const inv = state.invoices.find((i) => i.id === found.invoice_id);
         if (inv) settle(inv);
       }
+      return { status: 200, body: found };
+    }
+    const resend = /^\/v1\/credit-notes\/([^/]+)\/resend$/.exec(path);
+    if (method === "POST" && resend) {
+      const refused = stepOf("resend");
+      if (refused) return refused;
+      if (state.actor !== "acc-accountant") return error(403, "ACCESS_DENIED");
+      const found = state.notes.find((n) => n.id === resend[1]);
+      if (!found) return error(404, "NOT_FOUND");
+      if (found.el_fatoora?.status !== "rejected")
+        return error(409, "STATE_CONFLICT", "notRejected");
+      Object.assign(found, {
+        el_fatoora: { status: "queued", ttn_reference: null, qr_payload: null, accepted_at: null },
+        el_fatoora_sending: { attempts: 1, next_attempt_at: TODAY_AT, reject_code: null },
+      });
       return { status: 200, body: found };
     }
     const refundsOf = /^\/v1\/invoices\/([^/]+)\/refunds$/.exec(path);
