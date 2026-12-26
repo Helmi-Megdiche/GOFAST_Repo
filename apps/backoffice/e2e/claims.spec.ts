@@ -1253,6 +1253,23 @@ test("T48 R801 BO-12: a subject changed to damage asks the date first; cancel ke
   expect(patches(fake).at(-1)).toEqual({ category: "loss" });
 });
 
+test("R202 R801 BO-12: a change whose answer was lost is sent again from the window and closes it", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2039");
+  await subject(page).selectOption("damage");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(frCatalog.claims.new.foundOn).fill("2026-12-21");
+  api.state.loseChange = true;
+  await dialog.getByRole("button", { name: "Changer le sujet" }).click();
+  await expect(dialog.getByText(/Le service ne répond pas/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Changer le sujet" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(subject(page)).toHaveValue("damage");
+  expect(patches(fake)).toHaveLength(2);
+});
+
 test("T48 R801 BO-12: a late change asks a reason; another refusal keeps what was typed", async ({
   page,
 }) => {

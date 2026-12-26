@@ -204,6 +204,8 @@ export function claimsApi(
     loseMessage: 0,
     /** The next POST /v1/credit-notes is refused with this reason. */
     refuseCredit: null as string | null,
+    /** The next PATCH of a ticket is done and its answer is lost. */
+    loseChange: false,
     /** The next PATCH of a ticket gets this answer. */
     refuseChange: null as Reply | null,
     replays: new Map<string, Reply>(),
@@ -397,7 +399,11 @@ export function claimsApi(
       return error(400, "VALIDATION_FAILED", "required", "found_on");
     if (body.category && body.category !== t.category && t.contact)
       return error(422, "RULE_REFUSED", "contactCategory", "category");
-    if (body.found_on && t.found_on) return error(422, "RULE_REFUSED", "alreadyStated", "found_on");
+    // The same finding again is a retry, no change.
+    if (body.found_on && t.found_on)
+      return body.found_on === t.found_on && (body.found_time ?? null) === t.found_time
+        ? null
+        : error(422, "RULE_REFUSED", "alreadyStated", "found_on");
     if (body.category !== t.category && dated(body.category) && !t.found_on && !body.found_on)
       return error(400, "VALIDATION_FAILED", "required", "found_on");
     if (body.found_on && body.found_on < LATE_BEFORE && !body.late_reason)
@@ -431,6 +437,10 @@ export function claimsApi(
     if (body.state === "open" && t.state === "resolved") {
       t.state = "open";
       t.reopenable_until = null;
+    }
+    if (state.loseChange) {
+      state.loseChange = false;
+      return "abort";
     }
     return { status: 200, body: view(t) };
   }

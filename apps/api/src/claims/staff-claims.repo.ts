@@ -149,24 +149,34 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     try {
       return await this.db.withActor(actor, async (tx) => {
         let sent = changes;
-        let unjudged = false;
+        let refusal: ApiError | undefined;
         if (report) {
           const { out: claim } = (
             await tx.execute(
               sql`select core.claim_staff_view(${ref}, ${at.toISOString()}::timestamptz) as out`,
             )
           ).rows[0] as { out: StaffViewRow };
-          if (claim.can_act && claim.category !== "contact" && claim.found_on === null) {
-            const stated = await judged(tx, claim.order!.code, report(new Date(claim.created_at)));
-            sent = { ...changes, late_reason: stated.lateReason ?? undefined };
-          } else unjudged = true;
+          // The definer refuses a contact request, and any other finding than the stored one.
+          if (claim.category !== "contact" && claim.found_on === null) {
+            try {
+              const stated = await judged(
+                tx,
+                claim.order!.code,
+                report(new Date(claim.created_at)),
+              );
+              sent = { ...changes, late_reason: stated.lateReason ?? undefined };
+            } catch (error) {
+              // Who may not act hears that first, from the definer.
+              if (claim.can_act || !(error instanceof ApiError)) throw error;
+              refusal = error;
+            }
+          }
         }
         const { rows } = await tx.execute(
           sql`select core.update_claim_staff(${ref}, ${JSON.stringify(sent)}::jsonb, ${at.toISOString()}::timestamptz)
                      || jsonb_build_object('credit', gestion.claim_credit(${ref})) as out`,
         );
-        // The definer refuses all these cases; the claim changed since the read if it did not. Nothing unjudged is kept.
-        if (unjudged) throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "changed" }]);
+        if (refusal) throw refusal;
         return (rows[0] as { out: StaffViewRow }).out;
       });
     } catch (error) {

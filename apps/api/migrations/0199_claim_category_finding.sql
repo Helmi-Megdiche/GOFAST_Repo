@@ -46,8 +46,9 @@ begin
   if v_after ? 'category' and (v_t.category = 'contact' or v_after ->> 'category' = 'contact') then
     raise exception 'contact category' using errcode = 'object_not_in_prerequisite_state', hint = 'contactCategory';
   end if;
-  -- R801: a finding is stated once, and a claim cannot move to damage or loss without one
-  if p_changes ? 'found_on' and v_found_on is not null then
+  -- R801: a finding is stated once (the same one again is a retry after a lost answer, no change), and a claim cannot move to damage or loss without one
+  if p_changes ? 'found_on' and v_found_on is not null
+     and (p_changes -> 'found_on', coalesce(p_changes -> 'found_time', 'null')) is distinct from (v_old -> 'found_on', v_old -> 'found_time') then
     raise exception 'found already stated' using errcode = 'object_not_in_prerequisite_state', hint = 'foundAlreadyStated';
   end if;
   if v_after ->> 'category' in ('damage', 'loss') and v_found_on is null and not p_changes ? 'found_on' then
@@ -69,9 +70,9 @@ begin
         status = case v_after ->> 'state' when 'resolved' then 'resolved' when 'open' then 'open' else status end,
         closed_at = case v_after ->> 'state' when 'resolved' then greatest(p_at, created_at, first_closed_at) when 'open' then null else closed_at end,
         waiting_since = case v_after ->> 'state' when 'open' then p_at else waiting_since end,
-        found_on = case when p_changes ? 'found_on' then (p_changes ->> 'found_on')::date else found_on end,
-        found_time = case when p_changes ? 'found_on' then (p_changes ->> 'found_time')::time else found_time end,
-        late_reason = case when p_changes ? 'found_on' then p_changes ->> 'late_reason' else late_reason end,
+        found_on = case when v_after ? 'found_on' then (p_changes ->> 'found_on')::date else found_on end,
+        found_time = case when v_after ? 'found_on' then (p_changes ->> 'found_time')::time else found_time end,
+        late_reason = case when v_after ? 'found_on' then p_changes ->> 'late_reason' else late_reason end,
         updated_at = case when v_after ? 'state' or v_after ? 'category' or v_after ? 'found_on' then greatest(updated_at, p_at) else updated_at end
       where id = v_t.id;
     if v_after ->> 'state' = 'open' then v_before := v_before || jsonb_build_object('closed_at', v_t.closed_at); end if;

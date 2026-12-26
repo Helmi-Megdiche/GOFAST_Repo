@@ -363,7 +363,7 @@ const WORDS = [
 ];
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
-/** The fields that are a calendar date: a promo code's days (CMD-10), the fleet's (GES-07) and the period of an HR read (GES-06). */
+/** The fields that are a calendar date: a promo code's days (CMD-10), the fleet's (GES-07), a claim's finding (R801) and the period of an HR read (GES-06). */
 const DAY_FIELDS = [
   "starts_on",
   "ends_on",
@@ -372,6 +372,7 @@ const DAY_FIELDS = [
   "read_on",
   "due_on",
   "done_on",
+  "found_on",
   "from",
   "to",
 ];

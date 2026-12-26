@@ -5768,7 +5768,9 @@
         "expense_ids": "Dépenses couvertes",
         "supplier": "Fournisseur",
         "reference": "Numéro de facture",
-        "note": "Note"
+        "note": "Note",
+        "found_on": "Date de la constatation",
+        "found_time": "Heure de la constatation"
       },
       "roles": {
         "driver": "Livreur",

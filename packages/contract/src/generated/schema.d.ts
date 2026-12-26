@@ -12927,7 +12927,7 @@ export interface components {
             customer: components["schemas"]["StaffTicketCustomer"] | null;
             /**
              * Format: date
-             * @description R801. The day the damage or the loss was found, in Tunis, as stated at the opening. Null for another category, for a claim older than this field, and for one that staff moved to `damage` or `loss`.
+             * @description R801. The day the damage or the loss was found, in Tunis, as stated at the opening, or when staff moved the claim to `damage` or `loss`. Null when it was never stated: another category, or a claim older than this field.
              */
             found_on: string | null;
             /** @description HH:MM, Africa/Tunis; null when it was not given. */
@@ -13461,7 +13461,7 @@ export interface components {
             category?: string;
             /**
              * Format: date
-             * @description R801: the day the damage or the loss was found, in Tunis. Goes with `category` `damage` or `loss` (400 `notAllowed` otherwise). Required when the claim moves to one of them and states no finding yet (400 `required`); refused once the claim has one (422 `alreadyStated`).
+             * @description R801: the day the damage or the loss was found, in Tunis. Goes with `category` `damage` or `loss` (400 `notAllowed` otherwise). Required when the claim moves to one of them and states no finding yet (400 `required`); another one is refused once the claim has one (422 `alreadyStated`), the same one again is no change.
              */
             found_on?: string;
             /** @description The hour of the finding, HH:MM, Africa/Tunis, when it is known. Without it the delay runs from the end of the day. */

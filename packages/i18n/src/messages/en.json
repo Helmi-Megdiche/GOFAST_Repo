@@ -5768,7 +5768,9 @@
         "expense_ids": "Covered expenses",
         "supplier": "Supplier",
         "reference": "Invoice number",
-        "note": "Note"
+        "note": "Note",
+        "found_on": "Date the problem was found",
+        "found_time": "Time the problem was found"
       },
       "roles": {
         "driver": "Driver",

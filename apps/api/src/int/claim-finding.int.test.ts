@@ -866,6 +866,31 @@ describe("T48 R801 BO-12: a claim moved to damage or loss", () => {
       );
   });
 
+  it("T48 R801 R202 BO-12: the same change sent again after a lost answer is saved and writes nothing", async () => {
+    for (const change of [
+      { category: "damage", ...found(NOW - HOUR) },
+      { category: "loss", found_on: found(NOW - HOUR).found_on },
+    ]) {
+      const { staff, ref } = await claim();
+      await expectPatch(staff, ref, change, "saved");
+      const before = await row(ref);
+      const audits = () =>
+        one("select count(*)::int as n from gestion.audit_events where entity_id = $1", [ref]);
+      const n = await audits();
+      clock.now += MINUTE;
+      await expectPatch(staff, ref, { ...change, late_reason: "Autre motif" }, "saved");
+      expect(await row(ref)).toEqual(before);
+      expect(await audits()).toEqual(n);
+      // The same day with another hour is another finding.
+      await expectPatch(
+        staff,
+        ref,
+        { ...change, found_time: "00:01" },
+        refusedRule("found_on", "alreadyStated"),
+      );
+    }
+  });
+
   it("T48 R801 BO-12: an old damage claim with no date still changes, and takes its date with the same subject", async () => {
     const { staff, ref } = await claim();
     await q("update core.tickets set category = 'damage' where ref = $1", [ref]);

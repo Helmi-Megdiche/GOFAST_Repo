@@ -979,6 +979,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.expense_ids` | المصاريف المشمولة | Dépenses couvertes | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
 | `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
+| `backoffice.audit.fields.found_on` | تاريخ ملاحظة المشكلة | Date de la constatation | [ ] |
+| `backoffice.audit.fields.found_time` | ساعة ملاحظة المشكلة | Heure de la constatation | [ ] |
 | `backoffice.audit.fields.from` | من | Du | [ ] |
 | `backoffice.audit.fields.fuel_ml` | الوقود (مل) | Carburant (ml) | [ ] |
 | `backoffice.audit.fields.full_name` | الاسم الكامل | Nom complet | [ ] |
