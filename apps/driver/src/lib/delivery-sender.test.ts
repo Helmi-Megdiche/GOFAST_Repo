@@ -14,6 +14,7 @@ import {
   type SubmitOptions,
 } from "./delivery-sender";
 import { missionView } from "./mission-view";
+import { createDriverClock, type DriverClock } from "./server-clock";
 import type { Mission } from "@/lib/data";
 
 const port = {
@@ -92,6 +93,11 @@ function fakeServer() {
     /** What the phone takes for the server's time, while it could not read it. */
     readNow: null as number | null,
     notOffered: new Set<string>(),
+    /**
+     * Set by a test of the phone's clock: called on every answer, and the server then judges the times of proofs and failures as the
+     * real one does.
+     */
+    heard: null as (() => void) | null,
   };
   const gate = async (mission: string, what: string) => {
     server.requests.push(`${mission} ${what}`);
@@ -99,6 +105,7 @@ function fakeServer() {
       await new Promise<void>((go) => server.waiting.push({ mission, go }));
     if (server.offline) return "offline" as const;
     if (server.down.has(mission)) return "unavailable" as const;
+    server.heard?.();
     return null;
   };
   const serverNow = () => at(server.readNow ?? server.now);
@@ -111,6 +118,22 @@ function fakeServer() {
     (server.handled.get(mission) ?? 0) >= (server.finishedAfter.get(mission) ?? 99)
       ? "finished"
       : (server.state.get(mission) ?? "arrived");
+  const answeredAt = () => (server.heard === null ? NOW : serverNow());
+  /** The times of the proofs and failures, by event id: the same id with another time is refused. */
+  const stamps = new Map<string, string>();
+  /** A refusal for the time of a proof or a failed delivery, with nothing written; null: the time passes. */
+  const timeRefusal = (mission: string, eventId: string, occurredAt: string) => {
+    if (server.heard === null) return null;
+    const known = stamps.get(eventId);
+    if (known !== undefined)
+      return known === occurredAt
+        ? null
+        : { ok: false, reason: "eventReused", serverNow: serverNow() };
+    if (beforeAcceptance(mission, occurredAt) || ahead(occurredAt))
+      return { ok: false, reason: "invalidTime", serverNow: serverNow() };
+    stamps.set(eventId, occurredAt);
+    return null;
+  };
   const notArrived = (mission: string, what: string) => {
     if (status(mission) !== "accepted") return false;
     server.early.push(`${mission} ${what}`);
@@ -163,10 +186,17 @@ function fakeServer() {
     async (
       mission: string,
       parcel: string,
-      request: { eventId: string; occurredAt: string; proof: { kind: string; code?: string } },
+      request: {
+        eventId: string;
+        occurredAt: string;
+        clientSentAt: string;
+        proof: { kind: string; code?: string };
+      },
     ) => {
       const no = await gate(mission, `${request.proof.kind} ${parcel}`);
       if (no !== null) return { ok: false, reason: no, serverNow: NOW };
+      const refusedTime = timeRefusal(mission, request.eventId, request.occurredAt);
+      if (refusedTime !== null) return refusedTime;
       if (events.has(request.eventId)) return events.get(request.eventId);
       if (notArrived(mission, "proof")) return { ok: false, reason: "illegalMove", serverNow: NOW };
       let answer: unknown;
@@ -176,17 +206,20 @@ function fakeServer() {
         const time = Date.parse(request.occurredAt);
         const late =
           time < (latest.get(mission) ?? 0) || beforeAcceptance(mission, request.occurredAt);
+        const untrusted =
+          server.heard !== null &&
+          Math.abs(Date.parse(request.clientSentAt) - Date.parse(at(server.now))) > 5 * 60_000;
         latest.set(mission, Math.max(time, latest.get(mission) ?? 0));
-        if (!late) {
+        if (!late && !untrusted) {
           server.effects.push(`${mission} ${request.proof.kind} ${parcel}`);
           server.handled.set(mission, (server.handled.get(mission) ?? 0) + 1);
         }
         answer = {
           ok: true,
-          status: late ? "rejected" : "verified",
-          reason: late ? "timeOutOfWindow" : null,
+          status: late || untrusted ? "rejected" : "verified",
+          reason: untrusted ? "clockUntrusted" : late ? "timeOutOfWindow" : null,
           missionStatus: status(mission),
-          serverNow: NOW,
+          serverNow: answeredAt(),
         };
       }
       events.set(request.eventId, answer);
@@ -200,6 +233,8 @@ function fakeServer() {
     ) => {
       const no = await gate(mission, "failure");
       if (no !== null) return { ok: false, reason: no, serverNow: NOW };
+      const refusedTime = timeRefusal(mission, failure.eventId, failure.occurredAt);
+      if (refusedTime !== null) return refusedTime;
       if (events.has(failure.eventId)) return events.get(failure.eventId);
       if (notArrived(mission, "failure"))
         return { ok: false, reason: "illegalMove", serverNow: NOW };
@@ -620,6 +655,25 @@ describe("LIV-10 arrival, pickup and failed pickup wait in the queue too", () =>
       expect(problems()).toEqual({});
     });
 
+    it("LIV-10 a tab that cannot write dates its arrival again by the proof the other tab added", async () => {
+      accepted("m1");
+      server.acceptedAt.set("m1", 10);
+      server.now = 200;
+      server.offline = true;
+      const [stuck, other] = [new DeliverySender("d1"), new DeliverySender("d1")];
+      broken.row = true;
+      send(stuck, arrival("m1", 5));
+      await flush();
+      broken.row = false;
+      send(other, photo("m1", "p1", 20));
+      await flush();
+      broken.row = true;
+      server.offline = false;
+      port.arrived.mockClear();
+      await stuck.retry();
+      expect(sentAt(port.arrived)).toEqual([at(5), at(20)]);
+    });
+
     it("LIV-10 two tabs: an arrival whose screen waits is dated again when the other tab's proof is behind it", async () => {
       accepted("m1");
       server.acceptedAt.set("m1", 10);
@@ -1023,6 +1077,198 @@ describe("LIV-10 arrival, pickup and failed pickup wait in the queue too", () =>
     ];
     localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [...good, ...bad] }));
     expect(items()).toEqual(good);
+  });
+});
+
+describe("R402 #582 every action is dated in the server's time, whatever the phone's clock says", () => {
+  const DAY = 86_400;
+  /** A phone whose clock is `skew` seconds out, with one page open that has heard the server. */
+  function phone(skew: number) {
+    const p = { real: 0, skew };
+    const clock = createDriverClock({
+      phoneNow: () => Date.parse(at(p.real + p.skew)),
+      elapsed: () => p.real * 1000,
+    });
+    const hear = () => clock.observe(at(server.now));
+    server.heard = hear;
+    server.state.set("m1", "accepted");
+    server.acceptedAt.set("m1", 0);
+    server.finishedAfter.set("m1", 1);
+    const sender = new DeliverySender("d1", clock);
+    sender.start({
+      noteServerTime: () => {},
+      refresh: async () => {
+        if (!server.offline) hear();
+      },
+    });
+    const pass = (seconds: number) => {
+      p.real += seconds;
+      server.now = p.real;
+    };
+    pass(10);
+    hear();
+    /** As the screens do: the press is dated by the clock. */
+    const press = <T extends Made>(made: T): T => {
+      const time = clock.press();
+      const a = made.action;
+      if (a.kind === "proof") Object.assign(a.request, { occurredAt: time, clientSentAt: time });
+      else if (a.kind === "failure" || a.kind === "pickupFailure") a.failure.occurredAt = time;
+      else a.event.occurredAt = time;
+      return made;
+    };
+    const go = async (made: Made) => {
+      send(sender, press(made));
+      await flush();
+    };
+    const back = async () => {
+      server.offline = false;
+      await sender.retry();
+      await flush();
+    };
+    return { p, clock, sender, pass, go, back };
+  }
+  const problems = () => loadQueue("d1").problems;
+  const proofs = () =>
+    port.submitProof.mock.calls.map((c) => c[2] as { eventId: string; occurredAt: string });
+  const secondsOf = (iso: string) => (Date.parse(iso) - Date.parse(NOW)) / 1000;
+
+  it("a fast clock put right without network between the arrival and the proof: both pass, and the cash", async () => {
+    const { p, sender, pass, go, back } = phone(600);
+    server.offline = true;
+    await go(arrival("m1", 0));
+    pass(60);
+    p.skew = 0;
+    await go(photo("m1", "p1", 0));
+    sender.queueCash(money("m1"));
+    pass(3600);
+    await back();
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 cash"]);
+    expect(problems()).toEqual({});
+    expect(items()).toEqual([]);
+  });
+
+  it("a slow clock: an arrival kept alone passes, then the proof", async () => {
+    const { pass, go, back } = phone(-600);
+    server.offline = true;
+    await go(arrival("m1", 0));
+    pass(300);
+    await back();
+    pass(60);
+    await go(photo("m1", "p1", 0));
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(problems()).toEqual({});
+  });
+
+  it.each([600, -600])("online with a clock %i s out, a photo and a code pass", async (skew) => {
+    const { pass, go } = phone(skew);
+    server.finishedAfter.set("m1", 2);
+    await go(arrival("m1", 0));
+    pass(60);
+    await go(photo("m1", "p1", 0));
+    pass(60);
+    await go(code("m1", "p2", 0));
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 code p2"]);
+    expect(problems()).toEqual({});
+  });
+
+  it("a clock set forward a week without network: the proof leaves with the server's time, never later", async () => {
+    const { p, pass, go, back } = phone(0);
+    await go(arrival("m1", 0));
+    server.offline = true;
+    p.skew = 7 * DAY;
+    pass(60);
+    await go(photo("m1", "p1", 0));
+    expect(
+      secondsOf((items()[0] as { request: { occurredAt: string } }).request.occurredAt),
+    ).toBeGreaterThan(DAY);
+    pass(3600);
+    await back();
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(secondsOf(proofs().at(-1)!.occurredAt)).toBeLessThanOrEqual(p.real + 4 * 60 + 1);
+    expect(problems()).toEqual({});
+  });
+
+  it("a proof two weeks old keeps its own date: the server judges it", async () => {
+    const { pass, go, back } = phone(0);
+    await go(arrival("m1", 0));
+    server.offline = true;
+    pass(60);
+    await go(photo("m1", "p1", 0));
+    const pressed = (items()[0] as { request: { occurredAt: string } }).request.occurredAt;
+    pass(14 * DAY);
+    await back();
+    expect(proofs().at(-1)!.occurredAt).toBe(pressed);
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+  });
+
+  it("a proof whose answer was lost leaves again with the same id and time, after the clock was changed too", async () => {
+    const { p, sender, pass, go } = phone(0);
+    await go(arrival("m1", 0));
+    const take = port.submitProof.getMockImplementation()!;
+    port.submitProof.mockImplementationOnce(async (...args: unknown[]) => {
+      await take(...args);
+      return { ok: false, reason: "offline", serverNow: NOW };
+    });
+    await go(photo("m1", "p1", 0));
+    p.skew = 7 * DAY;
+    pass(120);
+    await sender.retry();
+    const [first, second] = proofs();
+    expect(second).toMatchObject({ eventId: first!.eventId, occurredAt: first!.occurredAt });
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(problems()).toEqual({});
+  });
+
+  it("the server not heard since the clock moved, and not to be read: nothing is sent", async () => {
+    const { p, pass, go } = phone(0);
+    await go(arrival("m1", 0));
+    server.offline = true;
+    pass(60);
+    p.skew = -3600;
+    server.requests.length = 0;
+    await go(photo("m1", "p1", 0));
+    expect(server.requests).toEqual([]);
+    expect(items()).toHaveLength(1);
+  });
+
+  it("an arrival dated again stays before the proof behind it, when that one is sent later and as it is", async () => {
+    const { p, pass, go, back } = phone(0);
+    server.offline = true;
+    // Set forward four and a half minutes: ahead of what is sent, under the floor that is brought back.
+    p.skew = 270;
+    pass(60);
+    await go(arrival("m1", 0));
+    await go(photo("m1", "p1", 0));
+    // The arrival takes a minute to be answered: by then the proof is not ahead any more, and keeps its date.
+    const take = port.arrived.getMockImplementation()!;
+    port.arrived.mockImplementationOnce(async (...args: unknown[]) => {
+      const answer = await take(...args);
+      pass(60);
+      return answer;
+    });
+    await back();
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(problems()).toEqual({});
+  });
+
+  it("an arrival dated ahead takes the time of a proof pressed once the server set the clock back", async () => {
+    const { p, clock, pass, go, back } = phone(0);
+    server.offline = true;
+    p.skew = DAY;
+    pass(60);
+    await go(arrival("m1", 0));
+    // Heard, with nothing sent yet.
+    pass(60);
+    clock.observe(at(server.now));
+    await go(photo("m1", "p1", 0));
+    const [first, then] = items() as unknown as [
+      { event: { occurredAt: string } },
+      { request: { occurredAt: string } },
+    ];
+    expect(first.event.occurredAt).toBe(then.request.occurredAt);
+    await back();
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(problems()).toEqual({});
   });
 });
 
@@ -2257,8 +2503,15 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
     onStorage(event: { key: string }): void;
   };
 
-  /** One run; returns what went wrong. */
-  async function run(seed: number): Promise<string[]> {
+  /** What the clock that is wrong can be out by, in seconds. */
+  const SKEWS = [0, 600, -600, 90_000, -90_000];
+
+  /**
+   * One run; returns what went wrong. `storage`: a tab's writes fail now and then. `clock` (#582): they never do, and the phone's clock
+   * is wrong, is corrected and set again, the phone sleeps and pages are reopened; no time may cost the driver a proof.
+   */
+  async function run(seed: number, mode: "storage" | "clock" = "storage"): Promise<string[]> {
+    const clocked = mode === "clock";
     resetSenders();
     localStorage.clear();
     files.clear();
@@ -2266,9 +2519,37 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
     vi.stubGlobal("navigator", { onLine: true, locks: queuedLocks() });
     const next = random(seed);
     const failing = new Set<DeliverySender>();
-    const tabs = [new DeliverySender("d1"), new DeliverySender("d1")];
+    /** Milliseconds since the start: the true time, how much of it the phone slept through, and how far its clock is out. */
+    const phone = { real: 0, slept: 0, skew: 0 };
+    const clocks = new Map<DeliverySender, DriverClock>();
+    const wall = () => Date.parse(NOW) + phone.real + phone.skew;
+    const pass = (ms: number) => {
+      phone.real += ms;
+      server.now = phone.real / 1000;
+      vi.setSystemTime(wall());
+    };
+    /** The `Date` header of an answer: whole seconds. */
+    const header = () =>
+      new Date(Math.floor(Date.parse(at(server.now)) / 1000) * 1000).toISOString();
+    if (clocked) {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      phone.skew = SKEWS[Math.floor(next() * SKEWS.length)]! * 1000;
+      pass(0);
+      server.heard = () => {
+        for (const clock of clocks.values()) clock.observe(header());
+      };
+    }
     const inside = (tab: DeliverySender) => tab as unknown as Inside;
-    for (const tab of tabs) {
+    let tabs: DeliverySender[] = [];
+    /** A page: its own count of the time that passed, from zero. */
+    const open = (): DeliverySender => {
+      const opened = phone.real - phone.slept;
+      const clock = createDriverClock({
+        phoneNow: wall,
+        elapsed: () => phone.real - phone.slept - opened,
+      });
+      const tab = clocked ? new DeliverySender("d1", clock) : new DeliverySender("d1");
+      if (clocked) clocks.set(tab, clock);
       const write = inside(tab).update.bind(tab);
       inside(tab).update = (change) => {
         const before = localStorage.getItem(queueKey("d1"));
@@ -2283,17 +2564,46 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
                 setTimeout(() => inside(other).onStorage({ key: queueKey("d1") }), 0);
         }
       };
-      tab.start(deps);
-    }
+      tab.start(
+        clocked
+          ? {
+              noteServerTime: () => {},
+              refresh: async () => {
+                if (!server.offline) clock.observe(header());
+              },
+            }
+          : deps,
+      );
+      return tab;
+    };
+    tabs = [open(), open()];
     for (const m of MISSIONS) server.finishedAfter.set(m, 2);
     // A slow clock in one run of three: the first presses are dated before the acceptance. Not with a storage that fails too: a proof
     // that one tab holds in memory only is not seen behind the arrival the other tab sends.
-    const slow = next() < 0.33;
+    const slow = !clocked && next() < 0.33;
     for (const m of [...MISSIONS, ...PICKUPS]) {
       server.state.set(m, "accepted");
       if (slow) server.acceptedAt.set(m, 8);
+      if (clocked) server.acceptedAt.set(m, 0);
     }
-    server.now = 60;
+    if (clocked) server.heard!();
+    else server.now = 60;
+    /** By mission, what was pressed, in order. */
+    const order = new Map<string, string[]>();
+    const press = (m: string, what: string) => {
+      const list = order.get(m) ?? [];
+      if (!list.includes(what)) order.set(m, [...list, what]);
+    };
+    /** With a clock of its own, a press is dated by it, as the screens do. */
+    const dated = <T extends Made>(tab: DeliverySender, made: T): T => {
+      if (!clocked) return made;
+      const time = clocks.get(tab)!.press();
+      const a = made.action;
+      if (a.kind === "proof") Object.assign(a.request, { occurredAt: time, clientSentAt: time });
+      else if (a.kind === "failure" || a.kind === "pickupFailure") a.failure.occurredAt = time;
+      else a.event.occurredAt = time;
+      return made;
+    };
     /** What a tab's screens show: the server's state, moved on by the arrival it holds or saw answered (`mission-view.ts`). */
     const shown = (tab: DeliverySender, m: string) => {
       const [view] = missionView(
@@ -2307,7 +2617,8 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
     const arrive = (tab: DeliverySender, m: string, seconds: number) => {
       const left = new AbortController();
       if (next() < 0.6) setTimeout(() => left.abort(), 0);
-      const made = arrival(m, seconds);
+      const made = dated(tab, arrival(m, seconds));
+      press(m, `${m} arrived`);
       void tab.submit(made.action, { left: left.signal }).then(note(`${m} arrival`));
     };
     const collected = new Set<string>();
@@ -2321,9 +2632,25 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
       if (out.kind === "kept") void out.later?.then(note(key));
     };
     for (let step = 0; step < 25; step += 1) {
-      const tab = tabs[next() < 0.5 ? 0 : 1]!;
+      if (clocked) {
+        const ms = 1000 + Math.floor(next() * 399_000);
+        // Asleep: the clock goes on, the page's count does not.
+        if (next() < 0.15) phone.slept += ms;
+        if (next() < 0.15) phone.skew = SKEWS[Math.floor(next() * SKEWS.length)]! * 1000;
+        pass(ms);
+      }
+      const nth = next() < 0.5 ? 0 : 1;
+      let tab = tabs[nth]!;
       const what = next();
-      if (what < 0.15) {
+      if (clocked && what < 0.15) {
+        // Closed, and opened again.
+        if (what < 0.08) {
+          tab.stop();
+          clocks.delete(tab);
+          tab = open();
+          tabs[nth] = tab;
+        }
+      } else if (what < 0.15) {
         if (!failing.delete(tab) && !slow) failing.add(tab);
       } else if (what < 0.3) server.offline = !server.offline;
       else if (what < 0.4) void tab.retry();
@@ -2334,7 +2661,9 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
         if (shown(tab, m) === "accepted") arrive(tab, m, step + 1);
         else if (shown(tab, m) === "arrived" && !collected.has(m)) {
           collected.add(m);
-          const made = next() < 0.3 ? pickupFail(m, seconds) : pickup(m, seconds, 48_500);
+          const failed = next() < 0.3;
+          const made = dated(tab, failed ? pickupFail(m, seconds) : pickup(m, seconds, 48_500));
+          press(m, `${m} ${failed ? "pickupFailed" : "pickedUp"}`);
           const left = new AbortController();
           if (next() < 0.6) setTimeout(() => left.abort(), 0);
           void tab.submit(made.action, { ...made.options, left: left.signal }).then(note(m));
@@ -2347,7 +2676,9 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
         }
         if (pressed.has(`${m} ${p}`)) continue;
         pressed.add(`${m} ${p}`);
-        const made = next() < 0.2 ? failure(m, [p], step + 1) : photo(m, p, step + 1);
+        const failed = next() < 0.2;
+        const made = dated(tab, failed ? failure(m, [p], step + 1) : photo(m, p, step + 1));
+        press(m, `${m} ${failed ? "failure" : "photo"} ${p}`);
         const left = new AbortController();
         if (next() < 0.6) setTimeout(() => left.abort(), 0);
         void tab
@@ -2373,6 +2704,7 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
     failing.clear();
     for (let i = 0; i < 4; i += 1)
       for (const tab of tabs) {
+        if (clocked) pass(30_000);
         await tab.retry();
         await flush();
       }
@@ -2391,9 +2723,21 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
     const twice = (p: string) => /arrival (illegalMove|invalidTime)$/.test(p);
     wrong.push(
       ...problems
-        .filter((p) => !p.endsWith("timeOutOfWindow") && !twice(p))
+        .filter((p) =>
+          clocked ? !/arrival illegalMove$/.test(p) : !p.endsWith("timeOutOfWindow") && !twice(p),
+        )
         .map((p) => `problem ${p}`),
     );
+    if (clocked) {
+      vi.useRealTimers();
+      for (const [m, list] of order) {
+        const done = server.effects.filter((e) => e.startsWith(`${m} `) && !e.endsWith("cash"));
+        for (const what of list)
+          if (done.filter((e) => e === what).length !== 1) wrong.push(`${what}: not one effect`);
+        if (done.join() !== list.filter((w) => done.includes(w)).join())
+          wrong.push(`${m} order: pressed ${list.join()} done ${done.join()}`);
+      }
+    }
     for (const m of PICKUPS) {
       const ended = server.effects.filter(
         (e) => e === `${m} pickedUp` || e === `${m} pickupFailed`,
@@ -2430,16 +2774,26 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
   }
 
   // With SEEDS set, the groups do not overlap.
-  it.each([0, 1, 2, 3, 4, 5, 6, 7].map((k) => 1 + k * Math.max(10, SEEDS)))(
+  const GROUPS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => 1 + k * Math.max(10, SEEDS));
+  const TIMEOUT = Math.max(60_000, SEEDS * 2_000);
+  const faultsFrom = async (from: number, mode?: "clock") => {
+    const faults: Record<number, string[]> = {};
+    for (let seed = from; seed < from + SEEDS; seed += 1) {
+      const wrong = await run(seed, mode);
+      if (wrong.length > 0) faults[seed] = wrong;
+    }
+    return faults;
+  };
+
+  it.each(GROUPS)(
     "seeds from %i: nothing lost, repeated or falsely called lost",
-    async (from) => {
-      const faults: Record<number, string[]> = {};
-      for (let seed = from; seed < from + SEEDS; seed += 1) {
-        const wrong = await run(seed);
-        if (wrong.length > 0) faults[seed] = wrong;
-      }
-      expect(faults).toEqual({});
-    },
-    Math.max(60_000, SEEDS * 2_000),
+    async (from) => expect(await faultsFrom(from)).toEqual({}),
+    TIMEOUT,
+  );
+
+  it.each(GROUPS)(
+    "seeds from %i: a wrong phone clock never has a proof refused",
+    async (from) => expect(await faultsFrom(from, "clock")).toEqual({}),
+    TIMEOUT,
   );
 });

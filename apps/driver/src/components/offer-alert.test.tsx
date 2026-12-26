@@ -31,6 +31,7 @@ const provider = {
   offsetMs: 0,
   serverNowMs: () => Date.now() + provider.offsetMs,
   noteServerTime: vi.fn(),
+  learned: vi.fn<(change: (missions: Mission[]) => Mission[]) => void>(),
 };
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
@@ -117,6 +118,7 @@ beforeEach(() => {
     port.accept,
     port.refuse,
     port.expireDue,
+    provider.learned,
     sound.start,
     sound.stop,
     provider.refresh,
@@ -162,6 +164,30 @@ describe("AL05 alert component (LIV-03)", () => {
     expect(port.accept).toHaveBeenCalledTimes(1);
     await act(async () => finish(ok(base)));
     expect(dialog()).toBeNull();
+  });
+
+  it("LIV-10 an accepted offer is told to the provider at once, before the read; a refusal tells nothing", async () => {
+    provider.offers = [offer("a1", T0), offer("a2", T0 + 1000)];
+    port.accept.mockImplementation(async () => ok(offer("a1", T0)));
+    port.refuse.mockImplementation(async () => refusedOk("a2"));
+    await render();
+    await click(button(t.alert.accept));
+    expect(provider.learned).toHaveBeenCalledTimes(1);
+    const change = provider.learned.mock.calls[0]![0];
+    const taken = { ...offer("a1", T0), status: "accepted" };
+    const other = offer("z9", T0);
+    expect(change([other])).toEqual([other, taken]);
+    expect(change([offer("a1", T0), other])).toEqual([taken, other]);
+    // A read asked after the answer must not be voided by it.
+    expect(provider.learned.mock.invocationCallOrder[0]!).toBeLessThan(
+      provider.refresh.mock.invocationCallOrder[0]!,
+    );
+
+    await click(button(t.alert.refuse));
+    await typeReason("Trop loin");
+    await click(button(t.alert.send));
+    expect(port.refuse).toHaveBeenCalledTimes(1);
+    expect(provider.learned).toHaveBeenCalledTimes(1);
   });
 
   it("a storage problem shows the error line and the next click sends the same accept again (the server replays by state)", async () => {
