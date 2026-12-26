@@ -393,10 +393,18 @@ describe("R208: the weight gap tolerated is the one of the order", () => {
 
 describe("R801: the report delay of the order", () => {
   /** A damage claim at `plusMs` after the delivery of the order plus `hours`. */
-  async function report(code: string, deliveredAt: number, hours: number, plusMs: number) {
+  async function report(
+    code: string,
+    deliveredAt: number,
+    hours: number,
+    plusMs: number,
+    who = cust,
+    more: Json = {},
+  ) {
     clock.now = deliveredAt + hours * HOUR + plusMs;
     const found = new Date(deliveredAt - HOUR + HOUR).toISOString(); // Tunis (UTC+1) of one hour before
-    return call("POST", "/v1/tickets", cust, {
+    return call("POST", "/v1/tickets", who, {
+      ...more,
       order_code: code,
       category: "damage",
       found_on: found.slice(0, 10),
@@ -439,6 +447,33 @@ describe("R801: the report delay of the order", () => {
     expect([view.report_delay_hours, view.report_due_at]).toEqual([48, at(delivery + 48 * HOUR)]);
     clock.now = start;
     await restore();
+  });
+
+  it("R801 R804: staff need a reason only past the order's own delay, and the claim they open keeps the times of that day", async () => {
+    const start = clock.now;
+    const delivery = Math.ceil((Date.now() + 3 * HOUR) / 60_000) * 60_000;
+    await change("claim_report_delay_hours", 24);
+    await change("claim_answer_hours", 6);
+    await change("claim_reopen_days", 3);
+    const order = await deliveredOrder();
+    await deliveredAt(order, delivery);
+    await restore();
+
+    // The order keeps 24 h although the setting is 48 h again.
+    expect(refusal(await report(order.code, delivery, 24, 1, sc))[0]).toBe(422);
+    const late = await ok(
+      201,
+      report(order.code, delivery, 24, 1, sc, { late_reason: "Appel tardif" }),
+    );
+    const view = await staffView(late.ref as string);
+    expect([view.report_delay_hours, view.late_reason]).toEqual([24, "Appel tardif"]);
+    // The claim takes the times of its own day, not of the order's.
+    expect(
+      await one("select claim_reopen_days, claim_answer_hours from core.tickets where ref = $1", [
+        late.ref,
+      ]),
+    ).toEqual({ claim_reopen_days: 30, claim_answer_hours: 48 });
+    clock.now = start;
   });
 });
 

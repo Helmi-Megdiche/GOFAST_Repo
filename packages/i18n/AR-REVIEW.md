@@ -822,7 +822,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.roundCreated` | إنشاء جولة | Tournée créée | [ ] |
 | `backoffice.audit.actions.roundUpdated` | تعديل جولة | Tournée modifiée | [ ] |
 | `backoffice.audit.actions.settingChangeApproved` | المصادقة على تغيير إعداد | Changement de paramètre validé | [ ] |
+| `backoffice.audit.actions.settingChangeRefused` | رُفض تغيير إعداد | Changement de paramètre refusé | [ ] |
 | `backoffice.audit.actions.settingChangeRequested` | طلب تغيير إعداد | Changement de paramètre demandé | [ ] |
+| `backoffice.audit.actions.settingChangeWithdrawn` | سُحب طلب تغيير إعداد | Changement de paramètre retiré | [ ] |
 | `backoffice.audit.actions.signin_google` | دخول عبر Google | Connexion avec Google | [ ] |
 | `backoffice.audit.actions.signin_limited` | حجب الدخول (محاولات كثيرة) | Connexion bloquée (trop d'essais) | [ ] |
 | `backoffice.audit.actions.staffFile_changed` | تعديل ملف موظف | Dossier RH modifié | [ ] |
@@ -1067,6 +1069,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
 | `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
+| `backoffice.audit.settings.claim_answer_hours` | مهلة الرد على الشكوى | Délai de réponse à une réclamation | [ ] |
+| `backoffice.audit.settings.claim_flat_cap_millimes` | أقصى تعويض دون قيمة مصرّح بها | Indemnisation maximale sans valeur déclarée | [ ] |
+| `backoffice.audit.settings.claim_reopen_days` | مهلة إعادة فتح الشكوى (بالأيام) | Délai pour rouvrir une réclamation (jours) | [ ] |
+| `backoffice.audit.settings.claim_report_delay_hours` | مهلة الإبلاغ عن ضرر أو ضياع | Délai pour signaler un dommage ou une perte | [ ] |
 | `backoffice.audit.settings.claims_per_hour` | الشكاوى لكل عميل في الساعة | Réclamations par client et par heure | [ ] |
 | `backoffice.audit.settings.code_value_threshold_millimes` | القيمة المصرّح بها التي يصبح الرمز إلزاميًا فوقها | Valeur déclarée au-dessus de laquelle le code est obligatoire | [ ] |
 | `backoffice.audit.settings.confirm_alert_express_minutes` | تنبيه عن طلب سريع بانتظار التأكيد بعد | Alerte commande Express à confirmer après | [ ] |
@@ -1108,6 +1114,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.promise_express_hours` | مدة التوصيل السريع (س) | Délai de livraison express (h) | [ ] |
 | `backoffice.audit.settings.promise_standard_days` | مدة التوصيل العادي (أيام) | Délai de livraison standard (jours) | [ ] |
 | `backoffice.audit.settings.proof_distance_alert_m` | مسافة التنبيه لإثبات التسليم (م) | Distance d'alerte de la preuve (m) | [ ] |
+| `backoffice.audit.settings.quote_validity_minutes` | مدة صلاحية عرض السعر | Durée de validité d'un devis | [ ] |
 | `backoffice.audit.settings.rain` | المطر | Pluie | [ ] |
 | `backoffice.audit.settings.rain_ceiling_millimes` | سقف زيادة المطر | Plafond de la majoration de pluie | [ ] |
 | `backoffice.audit.settings.rain_surcharge_millimes` | زيادة المطر | Majoration de pluie | [ ] |
@@ -1115,6 +1122,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.retry_fee_millimes` | رسوم محاولة توصيل جديدة | Frais d'un nouvel essai de livraison | [ ] |
 | `backoffice.audit.settings.return_fee_millimes` | رسوم الإرجاع إلى المرسل، لكل طرد | Frais de retour à l'expéditeur, par colis | [ ] |
 | `backoffice.audit.settings.travel_fee_millimes` | رسوم التنقل، تعذّر الاستلام | Frais de déplacement, collecte impossible | [ ] |
+| `backoffice.audit.settings.weight_tolerance_flat_g` | فارق الوزن المسموح، الطرود الخفيفة | Écart de poids toléré, petits colis | [ ] |
+| `backoffice.audit.settings.weight_tolerance_flat_up_to_g` | الوزن المصرّح به الذي يُطبَّق الفارق الثابت إلى حدّه | Poids déclaré jusqu'auquel l'écart fixe s'applique | [ ] |
+| `backoffice.audit.settings.weight_tolerance_percent` | فارق الوزن المسموح فوق ذلك (%) | Écart de poids toléré au-delà (%) | [ ] |
 | `backoffice.audit.shift` | {day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}} | {day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}} | [ ] |
 | `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
 | `backoffice.audit.system` | النظام | Système | [ ] |
@@ -1700,7 +1710,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
 | `backoffice.claims.errors.orderNotFound` | الطلبية غير موجودة. | Commande introuvable. | [ ] |
 | `backoffice.claims.errors.reasonRequired` | أدخل السبب. | Saisissez le motif. | [ ] |
-| `backoffice.claims.errors.reportedLate` | انتهت مهلة {hours} ساعة. لفتح هذه التذكرة رغم ذلك، أدخل السبب. | Le délai de {hours} h est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif. | [ ] |
+| `backoffice.claims.errors.reportedLate` | انتهت مهلة الإبلاغ. لفتح هذه التذكرة رغم ذلك، أدخل السبب. | Le délai pour signaler est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif. | [ ] |
 | `backoffice.claims.errors.required` | أحد الحقول المطلوبة ناقص. | Un champ obligatoire manque. | [ ] |
 | `backoffice.claims.errors.resolved` | تم حلّ هذه الشكوى للتو. أعد فتحها للرد على العميل. | Cette réclamation vient d'être résolue. Rouvrez-la pour répondre au client. | [ ] |
 | `backoffice.claims.errors.stale` | تغيّرت الحالة في الأثناء. حدّث الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
@@ -1762,7 +1772,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.openLink` | فتح | Ouvrir | [ ] |
 | `backoffice.claims.openOf` | فتح {ref} | Ouvrir {ref} | [ ] |
 | `backoffice.claims.opened` | <ref></ref>، فُتحت في <date></date> | <ref></ref>, ouvert le <date></date> | [ ] |
-| `backoffice.claims.order.after` | بعد انتهاء مهلة {hours} ساعة | Après le délai de {hours} h | [ ] |
+| `backoffice.claims.order.after` | بعد انتهاء مهلة {hours, plural, few {# ساعات} other {# ساعة}} | Après le délai de {hours, plural, one {# h} other {# h}} | [ ] |
 | `backoffice.claims.order.code` | الرقم | Numéro | [ ] |
 | `backoffice.claims.order.declared` | القيمة المصرّح بها | Valeur déclarée | [ ] |
 | `backoffice.claims.order.deliveredOn` | سُلّمت في | Livrée le | [ ] |
@@ -1775,7 +1785,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.order.notDeclared` | غير مصرّح بها | Non déclarée | [ ] |
 | `backoffice.claims.order.reported` | الإبلاغ | Signalé | [ ] |
 | `backoffice.claims.order.title` | الطلبية | Commande | [ ] |
-| `backoffice.claims.order.within` | خلال {hours} ساعة، مقبول | Sous {hours} h, recevable | [ ] |
+| `backoffice.claims.order.within` | خلال {hours, plural, few {# ساعات} other {# ساعة}}، مقبول | Sous {hours, plural, one {# h} other {# h}}, recevable | [ ] |
 | `backoffice.claims.priority.critical` | حرجة | Critique | [ ] |
 | `backoffice.claims.priority.high` | عالية | Haute | [ ] |
 | `backoffice.claims.priority.normal` | عادية | Normale | [ ] |
@@ -5656,6 +5666,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
+| `backoffice.settings.claimsNote` | تحتفظ الطلبات والشكاوى المسجّلة سابقًا بقيمها. | Les commandes et les réclamations déjà enregistrées gardent leurs valeurs. | [ ] |
 | `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |
 | `backoffice.settings.deliveryNote` | تحتفظ الطلبات السابقة بالقيم القديمة. | Les commandes déjà passées gardent les anciennes valeurs. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
@@ -5665,7 +5676,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.errors.keyReused` | أُرسل هذا الطلب من قبل بمحتوى آخر. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
 | `backoffice.settings.errors.notApproved` | هذا العقد غير ساري. | Ce contrat n'est pas en vigueur. | [ ] |
 | `backoffice.settings.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
-| `backoffice.settings.errors.notPending` | تمت الموافقة على هذا الطلب من قبل. حدّث الصفحة. | Cette demande est déjà validée. Actualisez la page. | [ ] |
+| `backoffice.settings.errors.notPending` | هذا الطلب لم يعد قيد الانتظار. تم تحديث القائمة. | Cette demande n'est plus en attente. La liste a été actualisée. | [ ] |
 | `backoffice.settings.errors.outdated` | هذا الطلب متجاوَز: تغيرت القيمة في الأثناء. | Cette demande est dépassée : la valeur a changé entre-temps. | [ ] |
 | `backoffice.settings.errors.required` | يوجد حقل إجباري فارغ. | Un champ obligatoire est vide. | [ ] |
 | `backoffice.settings.errors.sameActor` | أنت من قدّم هذا الطلب: يجب أن يوافق عليه شخص آخر. | Vous avez fait cette demande : une autre personne doit la valider. | [ ] |
@@ -5682,14 +5693,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
 | `backoffice.settings.groups.parcels` | حدود الطرود والأشياء الممنوعة | Limites des colis et objets interdits | [ ] |
+| `backoffice.settings.groups.price` | الأسعار | Prix | [ ] |
 | `backoffice.settings.groups.promise` | وعد التسليم | Promesse de livraison | [ ] |
 | `backoffice.settings.groups.risk` | عتبات المخاطر | Seuils de risque | [ ] |
 | `backoffice.settings.initial` | القيمة الأولية | Valeur de départ | [ ] |
+| `backoffice.settings.keptNote` | يحتفظ كل عرض سعر أو طلب أو شكوى موجودة بقيمته. | Un devis, une commande ou une réclamation qui existe garde sa valeur. | [ ] |
 | `backoffice.settings.lastChange` | عُدّل في <date></date> | Modifié le <date></date> | [ ] |
 | `backoffice.settings.loading` | جارٍ تحميل الإعدادات… | Chargement des paramètres… | [ ] |
 | `backoffice.settings.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.off` | غير مفعّل | Désactivé | [ ] |
 | `backoffice.settings.parcelsNote` | يُرفض عند الطلب كل طرد أثقل من حد نوعه. أطول ضلع يُعرض فقط. بدون قيمة لا يوجد حد. | Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite. | [ ] |
+| `backoffice.settings.priceNote` | تحتفظ عروض الأسعار والطلبات السابقة بقيمها. | Les devis et les commandes déjà faits gardent leurs valeurs. | [ ] |
 | `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
 | `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
 | `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
@@ -5703,6 +5717,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.label.count` | القيمة الجديدة (العدد) | Nouvelle valeur (nombre) | [ ] |
 | `backoffice.settings.request.label.days` | القيمة الجديدة (بالأيام) | Nouvelle valeur (jours) | [ ] |
 | `backoffice.settings.request.label.grams` | الوزن الأقصى الجديد (كغ) | Nouveau poids maximal (kg) | [ ] |
+| `backoffice.settings.request.label.gramsGap` | الفارق المسموح الجديد (كغ) | Nouvel écart toléré (kg) | [ ] |
+| `backoffice.settings.request.label.gramsUpTo` | أقصى وزن مصرّح به الجديد (كغ) | Nouveau poids déclaré maximal (kg) | [ ] |
 | `backoffice.settings.request.label.hour` | القيمة الجديدة (الساعة، من 0 إلى 23) | Nouvelle valeur (heure, de 0 à 23) | [ ] |
 | `backoffice.settings.request.label.hours` | القيمة الجديدة (بالساعات) | Nouvelle valeur (heures) | [ ] |
 | `backoffice.settings.request.label.meters` | القيمة الجديدة (بالأمتار) | Nouvelle valeur (mètres) | [ ] |
@@ -5743,25 +5759,44 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.requests.change` | قبل ← بعد | Avant → Après | [ ] |
 | `backoffice.settings.requests.confirm` | الموافقة على التغيير | Valider le changement | [ ] |
 | `backoffice.settings.requests.creditNote` | يُطبَّق السقف الجديد على العقد الساري. | Le nouveau plafond s'applique au contrat en cours. | [ ] |
+| `backoffice.settings.requests.decidedBy` | صاحب القرار | Décision de | [ ] |
 | `backoffice.settings.requests.done` | تمت الموافقة على التغيير. | Changement validé. | [ ] |
 | `backoffice.settings.requests.empty` | لا توجد طلبات. | Aucune demande. | [ ] |
+| `backoffice.settings.requests.keeps` | لا تتغير القيمة. | La valeur ne change pas. | [ ] |
 | `backoffice.settings.requests.now` | تُطبَّق القيمة فور الموافقة. | La valeur s'applique dès la validation. | [ ] |
 | `backoffice.settings.requests.outdatedText` | تمت الموافقة على تغيير آخر أو تغيرت القيمة أو لم يعد العقد سارياً. | Un autre changement a été validé, la valeur a changé ou le contrat n'est plus en vigueur. | [ ] |
 | `backoffice.settings.requests.own` | طلبك: يوافق عليه شخص آخر. | Votre demande : une autre personne la valide. | [ ] |
 | `backoffice.settings.requests.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
 | `backoffice.settings.requests.promiseNote` | يسري الوعد الجديد على الطلبات المستلمة ابتداءً من الآن. | La nouvelle promesse compte pour les commandes enlevées à partir de maintenant. | [ ] |
+| `backoffice.settings.requests.refuse` | رفض | Refuser | [ ] |
+| `backoffice.settings.requests.refuseConfirm` | رفض الطلب | Refuser la demande | [ ] |
+| `backoffice.settings.requests.refuseOf` | رفض: {name} | Refuser : {name} | [ ] |
+| `backoffice.settings.requests.refuseTitle` | رفض الطلب | Refuser la demande | [ ] |
+| `backoffice.settings.requests.refused` | رُفض الطلب. لا تتغير القيمة. | Demande refusée. La valeur ne change pas. | [ ] |
+| `backoffice.settings.requests.refusedBy` | رفضه | Refusé par | [ ] |
+| `backoffice.settings.requests.refusing` | جارٍ الرفض… | Refus… | [ ] |
 | `backoffice.settings.requests.sending` | جارٍ الموافقة… | Validation… | [ ] |
 | `backoffice.settings.requests.setting` | الإعداد | Paramètre | [ ] |
 | `backoffice.settings.requests.state` | الحالة | État | [ ] |
 | `backoffice.settings.requests.states.approved` | تمت الموافقة | Validée | [ ] |
 | `backoffice.settings.requests.states.outdated` | متجاوَز | Dépassée | [ ] |
 | `backoffice.settings.requests.states.pending` | قيد الانتظار | En attente | [ ] |
+| `backoffice.settings.requests.states.refused` | مرفوض | Refusée | [ ] |
+| `backoffice.settings.requests.states.withdrawn` | مسحوب | Retirée | [ ] |
 | `backoffice.settings.requests.title` | الموافقة على التغيير | Valider le changement | [ ] |
 | `backoffice.settings.requests.unknown` | الاسم غير متاح | Nom non disponible | [ ] |
 | `backoffice.settings.requests.views.all` | الكل | Toutes | [ ] |
 | `backoffice.settings.requests.views.approved` | تمت الموافقة | Validées | [ ] |
+| `backoffice.settings.requests.views.closed` | مرفوضة ومسحوبة | Refusées et retirées | [ ] |
 | `backoffice.settings.requests.views.pending` | قيد الانتظار | En attente | [ ] |
 | `backoffice.settings.requests.viewsLabel` | تصفية الطلبات | Filtrer les demandes | [ ] |
+| `backoffice.settings.requests.withdraw` | سحب | Retirer | [ ] |
+| `backoffice.settings.requests.withdrawConfirm` | سحب الطلب | Retirer la demande | [ ] |
+| `backoffice.settings.requests.withdrawOf` | سحب: {name} | Retirer : {name} | [ ] |
+| `backoffice.settings.requests.withdrawTitle` | سحب الطلب | Retirer la demande | [ ] |
+| `backoffice.settings.requests.withdrawing` | جارٍ السحب… | Retrait… | [ ] |
+| `backoffice.settings.requests.withdrawn` | سُحب الطلب. لا تتغير القيمة. | Demande retirée. La valeur ne change pas. | [ ] |
+| `backoffice.settings.requests.withdrawnBy` | سحبه | Retiré par | [ ] |
 | `backoffice.settings.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.settings.tabs.requests` | الطلبات | Demandes | [ ] |
 | `backoffice.settings.tabs.values` | القيم السارية | Valeurs en vigueur | [ ] |
@@ -6304,7 +6339,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.numberRequired` | أدخل رقم التتبع. | Saisissez le numéro de suivi. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
 | `claims.new.errors.refused` | تم رفض الطلب. تحقق من الحقول وأعد المحاولة. | La demande a été refusée. Vérifiez les champs et réessayez. | [ ] |
-| `claims.new.errors.reportedLate` | انتهت مهلة {hours} ساعة. | Le délai de {hours} h est dépassé. | [ ] |
+| `claims.new.errors.reportedLate` | انتهت مهلة الإبلاغ. | Le délai de signalement est dépassé. | [ ] |
 | `claims.new.foundOn` | تاريخ ملاحظة المشكلة | Date de la constatation | [ ] |
 | `claims.new.foundOnHint` | اليوم الذي رأيت فيه الضرر أو لاحظت فيه أن الطرد مفقود. | Le jour où vous avez vu le dommage ou constaté que le colis manquait. | [ ] |
 | `claims.new.foundTime` | الساعة (إن كنت تعرفها) | Heure (si vous la connaissez) | [ ] |
@@ -6325,7 +6360,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.pick.title` | اختر الطلب المعني | Choisissez la commande concernée | [ ] |
 | `claims.new.ready` | جاهز للإرسال | Prêt à envoyer | [ ] |
 | `claims.new.removeAttachment` | إزالة {name} | Retirer {name} | [ ] |
-| `claims.new.reportedLate` | انتهت مهلة {hours} ساعة للإبلاغ عن فقدان أو ضرر. تُحتسب المهلة من التسليم أو من وقت ملاحظة المشكلة. لم تُرسل شكواك. | Le délai de {hours} h pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée. | [ ] |
+| `claims.new.reportedLate` | انتهت مهلة الإبلاغ عن فقدان أو ضرر. تُحتسب المهلة من التسليم أو من وقت ملاحظة المشكلة. لم تُرسل شكواك. | Le délai pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée. | [ ] |
 | `claims.new.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.new.retryName` | إعادة المحاولة: {name} | Réessayer {name} | [ ] |
 | `claims.new.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
@@ -6339,8 +6374,9 @@ native-speaker review before release (CLAUDE.md).
 | `claims.rules.declaredValue` | القيمة المصرّح بها للطلب | Valeur déclarée de la commande | [ ] |
 | `claims.rules.noDeclared` | في غياب قيمة مصرّح بها، يُطبَّق المبلغ الجزافي المنصوص عليه في الشروط العامة | Sans valeur déclarée, le forfait des CGV s'applique | [ ] |
 | `claims.rules.replyTime` | موعد الرد | Réponse attendue | [ ] |
-| `claims.rules.replyWithin` | خلال {hours} ساعة | Sous {hours} h | [ ] |
-| `claims.rules.reportDelay` | أبلغ عن الضرر أو الفقدان خلال {hours} ساعة من التسليم أو من اكتشافه. | Signalez un dommage ou une perte dans les {hours} h qui suivent la livraison ou la constatation. | [ ] |
+| `claims.rules.replyWithin` | خلال {hours, plural, one {ساعة واحدة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} | Sous {hours, plural, one {# h} other {# h}} | [ ] |
+| `claims.rules.reportDelay` | أبلغ عن الضرر أو الفقدان خلال {hours, plural, one {ساعة واحدة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} من التسليم أو من اكتشافه. | Signalez un dommage ou une perte dans les {hours, plural, one {# h} other {# h}} qui suivent la livraison ou la constatation. | [ ] |
+| `claims.rules.reportDelayPlain` | أبلغ عن الضرر أو الفقدان خلال المهلة المحددة للطلب، من التسليم أو من اكتشافه. | Signalez un dommage ou une perte dans le délai prévu à la commande, après la livraison ou la constatation. | [ ] |
 | `claims.rules.title` | للعلم | À savoir | [ ] |
 | `claims.state.archived` | مؤرشفة | Archivée | [ ] |
 | `claims.state.open` | مفتوحة | Ouverte | [ ] |
@@ -7409,14 +7445,16 @@ native-speaker review before release (CLAUDE.md).
 | `help.questions.absent.q` | ماذا يحدث إذا كان المستلم غائبًا؟ | Que se passe-t-il si le destinataire est absent ? | [ ] |
 | `help.questions.cancel.a` | نعم، ما دام السائق لم يستلم الطرد بعد. الإلغاء مجاني قبل وصول السائق. بعد وصوله، تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع. إذا تعذّر الاستلام بسببك، فقد تُطبَّق رسوم تنقل حسب الشروط العامة للبيع. بعد استلام الطرد، لا يعود الإلغاء ممكنًا: افتح شكوى. | Oui, tant que le livreur n'a pas pris le colis en charge. Avant son arrivée, l'annulation est gratuite. Après son arrivée, des frais d'annulation s'appliquent selon les CGV. Si une collecte a été impossible de votre fait, des frais de déplacement peuvent s'appliquer selon les CGV. Une fois le colis pris en charge, l'annulation n'est plus possible : ouvrez une réclamation. | [ ] |
 | `help.questions.cancel.q` | هل يمكنني إلغاء طلبي؟ | Puis-je annuler ma commande ? | [ ] |
-| `help.questions.damaged.a` | خلال {hours} ساعة من التسليم أو من اكتشاف المشكلة، سواء كان الطرد تالفًا أو مفقودًا. افتح شكوى من صفحة طلبك. لا يتجاوز التعويض القيمة المصرّح بها. في غياب قيمة مصرّح بها، يُطبَّق المبلغ الجزافي المنصوص عليه في الشروط العامة للبيع. | Dans les {hours} h qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique. | [ ] |
+| `help.questions.damaged.a` | خلال {hours, plural, one {ساعة واحدة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} من التسليم أو من اكتشاف المشكلة، سواء كان الطرد تالفًا أو مفقودًا. افتح شكوى من صفحة طلبك. لا يتجاوز التعويض القيمة المصرّح بها. في غياب قيمة مصرّح بها، يُطبَّق المبلغ الجزافي المنصوص عليه في الشروط العامة للبيع. | Dans les {hours, plural, one {# h} other {# h}} qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique. | [ ] |
+| `help.questions.damaged.aPlain` | خلال المهلة المحددة للطلب، من التسليم أو من اكتشاف المشكلة، سواء كان الطرد تالفًا أو مفقودًا. افتح شكوى من صفحة طلبك. لا يتجاوز التعويض القيمة المصرّح بها. في غياب قيمة مصرّح بها، يُطبَّق المبلغ الجزافي المنصوص عليه في الشروط العامة للبيع. | Dans le délai prévu à la commande, après la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique. | [ ] |
 | `help.questions.damaged.q` | متى يجب أن أبلغ عن طرد تالف؟ | Quand dois-je signaler un colis endommagé ? | [ ] |
 | `help.questions.deliveryCode.a` | يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لبعض الطرود، مثل التي يُدفع ثمنها عند الاستلام، يجب أيضًا أن يوافق موظف من GOFAST على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر. | Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour certains colis, comme ceux payés à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais. | [ ] |
 | `help.questions.deliveryCode.q` | ما فائدة رمز التسليم؟ | À quoi sert le code de remise ? | [ ] |
 | `help.questions.invoice.a` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. | [ ] |
 | `help.questions.invoice.aWithSpace` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. يجد الأفراد فواتيرهم بصيغة PDF في مساحتهم، ضمن قسم الفواتير؛ ويجدها مسؤول المؤسسة في مساحة التاجر، ضمن قسم الفواتير. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures ; l'administrateur d'une entreprise, dans son espace commerçant, rubrique Factures. | [ ] |
 | `help.questions.invoice.q` | كيف أحصل على فاتورتي؟ | Comment obtenir ma facture ? | [ ] |
-| `help.questions.price.a` | حسب العرض والمنطقة والمسافة والوزن. تظهر التفاصيل قبل التأكيد، والسعر مضمون لمدة 15 دقيقة. | Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti 15 minutes. | [ ] |
+| `help.questions.price.a` | حسب العرض والمنطقة والمسافة والوزن. تظهر التفاصيل قبل التأكيد، والسعر مضمون لمدة {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti {minutes, plural, one {# minute} other {# minutes}}. | [ ] |
+| `help.questions.price.aPlain` | حسب العرض والمنطقة والمسافة والوزن. تظهر التفاصيل قبل التأكيد، مع مدة ضمان السعر. | Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation, avec la durée pendant laquelle le prix est garanti. | [ ] |
 | `help.questions.price.q` | كيف يُحسب السعر؟ | Comment le prix est-il calculé ? | [ ] |
 | `help.searchLabel` | ابحث في المساعدة | Rechercher dans l'aide | [ ] |
 | `help.title` | كيف يمكننا مساعدتك؟ | Comment pouvons-nous aider ? | [ ] |
@@ -8236,12 +8274,12 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.example` | مبالغ على سبيل المثال. | Montants d'exemple. | [ ] |
 | `order.price.expired.accept` | قبول السعر الجديد | Accepter le nouveau prix | [ ] |
 | `order.price.expired.accepted` | تم قبول السعر الجديد. | Nouveau prix accepté. | [ ] |
-| `order.price.expired.text` | انتهت مدة الضمان البالغة 15 دقيقة. السعر الجديد: <next></next>. السابق: <previous></previous>. | La garantie de 15 minutes est passée. Nouveau prix : <next></next>. Avant : <previous></previous>. | [ ] |
+| `order.price.expired.text` | انتهت مدة الضمان البالغة {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. السعر الجديد: <next></next>. السابق: <previous></previous>. | La garantie de {minutes, plural, one {# minute} other {# minutes}} est passée. Nouveau prix : <next></next>. Avant : <previous></previous>. | [ ] |
 | `order.price.expired.title` | أُعيد حساب السعر. | Le prix a été recalculé. | [ ] |
 | `order.price.from` | ابتداءً من <amount></amount> | Dès <amount></amount> | [ ] |
 | `order.price.fromLabel` | السعر ابتداءً من | Prix dès | [ ] |
-| `order.price.guarantee` | شامل الضريبة، مضمون لمدة 15 دقيقة. مبالغ على سبيل المثال. | TTC, garanti 15 minutes. Montants d'exemple. | [ ] |
-| `order.price.guaranteePlain` | السعر مضمون لمدة 15 دقيقة. | Prix garanti 15 minutes. | [ ] |
+| `order.price.guarantee` | شامل الضريبة، مضمون لمدة {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. مبالغ على سبيل المثال. | TTC, garanti {minutes, plural, one {# minute} other {# minutes}}. Montants d'exemple. | [ ] |
+| `order.price.guaranteePlain` | السعر مضمون لمدة {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Prix garanti {minutes, plural, one {# minute} other {# minutes}}. | [ ] |
 | `order.price.lines.base` | الخدمة والمنطقة: {service}، المنطقة {zone} | Service et zone : {service}, zone {zone} | [ ] |
 | `order.price.lines.discount` | تخفيض | Remise | [ ] |
 | `order.price.lines.distance` | المسافة | Distance | [ ] |
