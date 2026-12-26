@@ -12,6 +12,9 @@ export type AuthFlow =
         phone: string;
         email: string;
         password: string;
+        /** PRO-01: a merchant's, only when typed. */
+        taxNumber?: string;
+        billingAddress?: string;
       };
       next: string;
       /** The proof from the api's verify step (never stored, lost on reload). */

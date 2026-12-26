@@ -2,7 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import { expect, test } from "./contract";
 import { uuid } from "./contract-fixtures";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
-import { axe, noOverflow } from "./helpers";
+import { axe, noOverflow, shot } from "./helpers";
 import { catalog } from "./funnel-api";
 import frCatalog from "@fastgo/i18n/messages/fr.json";
 import enCatalog from "@fastgo/i18n/messages/en.json";
@@ -537,6 +537,293 @@ test("C07 detail: a reply on a claim closed meanwhile (409 STATE_CONFLICT) says 
   await main(page).getByRole("button", { name: "Envoyer", exact: true }).click();
   await expect(main(page).getByText("Cette réclamation vient d'être close.")).toBeVisible();
   await expect(main(page).getByRole("button", { name: "Rouvrir la réclamation" })).toBeVisible();
+});
+
+// ── A claim GOFAST closed while the reply was being typed: the text is never lost. ─────────────
+const REOPEN_BY = "2027-01-01T09:00:00.000Z";
+const TYPED = "Voici mon explication, longue à retaper.";
+const MESSAGES = "POST /v1/tickets/T-3001/messages";
+const GET = "GET /v1/tickets/T-3001";
+const conflict = (reason: string): Reply => ({
+  status: 409,
+  body: err("STATE_CONFLICT", [{ name: "status", reason }]),
+});
+const KEPT = {
+  fr: {
+    reopen: "Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation.",
+    closed:
+      "Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation.",
+  },
+  ar: {
+    reopen: "نحتفظ بردّك هنا. لإرساله، أعد فتح الشكوى.",
+    closed: "نحتفظ بردّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة.",
+  },
+  en: {
+    reopen: "Your reply is kept here. To send it, reopen the claim.",
+    closed: "Your reply is kept here, but it can no longer be sent. Copy it into a new claim.",
+  },
+} as const;
+
+async function typeAndSend(page: Page, t: typeof frCatalog) {
+  await page.waitForLoadState("networkidle");
+  await main(page).getByLabel(t.claims.detail.reply.label).fill(TYPED);
+  await main(page).getByRole("button", { name: t.claims.detail.reply.submit, exact: true }).click();
+}
+
+for (const [lang, t] of [
+  ["fr", frCatalog],
+  ["ar", arCatalog],
+  ["en", enCatalog],
+] as const) {
+  test(`ESP-06 C07 detail: a claim closed while replying keeps the text, and sends it once reopened (${lang}, 360 px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    let claim: "open" | "resolved" | "reopened" = "open";
+    const api = await fakeApi(page, {
+      [GET]: () =>
+        ok(
+          claim === "resolved"
+            ? detail({ state: "resolved", reopenable_until: REOPEN_BY })
+            : detail(),
+        ),
+      [MESSAGES]: () => {
+        if (claim === "reopened") return { status: 201, body: detail().messages[0] };
+        claim = "resolved";
+        return conflict("resolved");
+      },
+      "POST /v1/tickets/T-3001/reopen": () => {
+        claim = "reopened";
+        return ok(summary());
+      },
+    });
+    await page.goto(`/${lang}/compte/reclamations/T-3001`);
+    await typeAndSend(page, t);
+    const box = main(page).getByLabel(t.claims.detail.reply.label);
+    const send = main(page).getByRole("button", {
+      name: t.claims.detail.reply.submit,
+      exact: true,
+    });
+    await expect(main(page).getByText(t.claims.detail.closedNow)).toBeVisible();
+    await expect(main(page).getByText(KEPT[lang].reopen)).toBeVisible();
+    await expect(box).toHaveValue(TYPED);
+    await expect(box).toHaveAttribute("readonly", "");
+    await expect(send).toHaveCount(0);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+    await shot(page, `claim-kept-text-${lang}-360`);
+
+    await main(page).getByRole("button", { name: t.claims.detail.reopen.button }).click();
+    await expect(send).toBeVisible();
+    await expect(main(page).getByText(t.claims.detail.closedNow)).toHaveCount(0);
+    await expect(main(page).getByText(KEPT[lang].reopen)).toHaveCount(0);
+    await expect(box).toHaveValue(TYPED);
+    await expect(box).not.toHaveAttribute("readonly", "");
+    await send.click();
+    await expect(box).toHaveValue("");
+    expect(api.calls(MESSAGES).at(-1)?.body).toEqual({ message: TYPED });
+    expect(api.calls(MESSAGES)).toHaveLength(2);
+    expect(api.state.unexpected).toEqual([]);
+  });
+}
+
+test("ESP-06 C07 detail: a claim archived while replying keeps the text to copy, with no reopen", async ({
+  page,
+}) => {
+  let archived = false;
+  await fakeApi(page, {
+    [GET]: () => ok(detail(archived ? { state: "archived" } : {})),
+    [MESSAGES]: () => {
+      archived = true;
+      return conflict("archived");
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await typeAndSend(page, frCatalog);
+  await expect(main(page).getByText(KEPT.fr.closed)).toBeVisible();
+  await expect(main(page).getByLabel("Votre réponse")).toHaveValue(TYPED);
+  await expect(main(page).getByRole("button", { name: "Envoyer", exact: true })).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: "Rouvrir la réclamation" })).toHaveCount(0);
+});
+
+test("ESP-06 C07 detail: the read after a 409 fails: the page and the text stay, Send works again", async ({
+  page,
+}) => {
+  let posts = 0;
+  let down = false;
+  const api = await fakeApi(page, {
+    [GET]: () => {
+      if (down) return { status: 500, body: err("INTERNAL_ERROR") };
+      return ok(detail(posts > 0 ? { state: "resolved", reopenable_until: REOPEN_BY } : {}));
+    },
+    [MESSAGES]: () => {
+      posts += 1;
+      down = posts === 1;
+      return conflict("resolved");
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await typeAndSend(page, frCatalog);
+  const box = main(page).getByLabel("Votre réponse");
+  const send = main(page).getByRole("button", { name: "Envoyer", exact: true });
+  await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toBeVisible();
+  await expect(main(page).getByText("Nous regardons cela.")).toBeVisible();
+  await expect(main(page).getByText(frCatalog.claims.detail.closedNow)).toHaveCount(0);
+  await expect(box).toHaveValue(TYPED);
+  await send.click();
+  await expect(main(page).getByText(frCatalog.claims.detail.closedNow)).toBeVisible();
+  await expect(box).toHaveValue(TYPED);
+  expect(api.calls(MESSAGES)).toHaveLength(2);
+});
+
+for (const older of ["fails", "answers the claim still open"] as const) {
+  test(`ESP-06 C07 detail: the read of a first reply ${older} after a second one met a closed claim: the text stays, closed`, async ({
+    page,
+  }) => {
+    let posts = 0;
+    let reads = 0;
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    const api = await fakeApi(page, {
+      [GET]: () => ok(detail(posts > 1 ? { state: "resolved", reopenable_until: REOPEN_BY } : {})),
+      [MESSAGES]: () => {
+        posts += 1;
+        return posts === 1 ? { status: 201, body: detail().messages[0] } : conflict("resolved");
+      },
+    });
+    await page.goto("/fr/compte/reclamations/T-3001");
+    await page.waitForLoadState("networkidle");
+    // Over the fake: only the read that follows the first reply is held.
+    await page.route("**/v1/tickets/T-3001", async (route) => {
+      if (route.request().method() !== "GET" || ++reads > 1) return route.fallback();
+      await held;
+      return route.fulfill(
+        older === "fails"
+          ? { status: 500, json: err("INTERNAL_ERROR") }
+          : { status: 200, json: detail() },
+      );
+    });
+    const box = main(page).getByLabel("Votre réponse");
+    const send = main(page).getByRole("button", { name: "Envoyer", exact: true });
+    await box.fill("Un premier message.");
+    await send.click();
+    await expect(box).toHaveValue("");
+    await expect.poll(() => reads).toBe(1);
+    await box.fill(TYPED);
+    await send.click();
+    await expect(main(page).getByText(KEPT.fr.reopen)).toBeVisible();
+    const answered = page.waitForResponse((r) => r.url().endsWith("/v1/tickets/T-3001"));
+    letGo();
+    await answered;
+    await page.waitForLoadState("networkidle");
+    await expect(main(page).getByText(KEPT.fr.reopen)).toBeVisible();
+    await expect(box).toHaveValue(TYPED);
+    await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toHaveCount(0);
+    expect(api.calls(MESSAGES)).toHaveLength(2);
+  });
+}
+
+test("ESP-06 C07 detail: a later good read takes away the error of an earlier one", async ({
+  page,
+}) => {
+  let posts = 0;
+  await fakeApi(page, {
+    [GET]: () => ok(detail(posts > 1 ? { state: "resolved", reopenable_until: REOPEN_BY } : {})),
+    [MESSAGES]: () => {
+      posts += 1;
+      return posts === 1 ? { status: 201, body: detail().messages[0] } : conflict("resolved");
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  // The read after the second reply is held until the one after the first has failed.
+  let reads = 0;
+  const waiting: (() => void)[] = [];
+  await page.route("**/v1/tickets/T-3001", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const turn = reads++;
+    await new Promise<void>((resolve) => (waiting[turn] = resolve));
+    return turn === 0
+      ? route.fulfill({ status: 500, json: err("INTERNAL_ERROR") })
+      : route.fallback();
+  });
+  const box = main(page).getByLabel("Votre réponse");
+  const send = main(page).getByRole("button", { name: "Envoyer", exact: true });
+  const failed = main(page).getByText(frCatalog.claims.detail.error.title);
+  await box.fill("Un premier message.");
+  await send.click();
+  await expect(box).toHaveValue("");
+  await box.fill(TYPED);
+  await send.click();
+  await expect.poll(() => waiting.length).toBe(2);
+  waiting[0]!();
+  await expect(failed).toBeVisible();
+  waiting[1]!();
+  await expect(main(page).getByText(KEPT.fr.reopen)).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await expect(box).toHaveValue(TYPED);
+});
+
+test("ESP-06 C07 detail: the read after a sent reply fails: the page stays, and can be read again", async ({
+  page,
+}) => {
+  let down = false;
+  await fakeApi(page, {
+    [GET]: () => (down ? { status: 500, body: err("INTERNAL_ERROR") } : ok(detail())),
+    [MESSAGES]: () => {
+      down = true;
+      return { status: 201, body: detail().messages[0] };
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await typeAndSend(page, frCatalog);
+  const box = main(page).getByLabel("Votre réponse");
+  await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toBeVisible();
+  await expect(main(page).getByText("Nous regardons cela.")).toBeVisible();
+  await box.fill(TYPED);
+  down = false;
+  await main(page).getByRole("button", { name: "Actualiser les échanges" }).click();
+  await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toHaveCount(0);
+  await expect(box).toHaveValue(TYPED);
+});
+
+test("ESP-06 C07 detail: the read after a reopen fails: the text stays, pressing again converges", async ({
+  page,
+}) => {
+  let claim: "open" | "resolved" | "reopened" = "open";
+  let down = false;
+  const api = await fakeApi(page, {
+    [GET]: () => {
+      if (down) return { status: 500, body: err("INTERNAL_ERROR") };
+      return ok(
+        claim === "resolved"
+          ? detail({ state: "resolved", reopenable_until: REOPEN_BY })
+          : detail(),
+      );
+    },
+    [MESSAGES]: () => {
+      claim = "resolved";
+      return conflict("resolved");
+    },
+    // Replay by state (x-replay): a second press answers 200 with the claim as it is now, open.
+    "POST /v1/tickets/T-3001/reopen": () => {
+      down = claim !== "reopened";
+      claim = "reopened";
+      return ok(summary());
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await typeAndSend(page, frCatalog);
+  const reopen = main(page).getByRole("button", { name: "Rouvrir la réclamation" });
+  const box = main(page).getByLabel("Votre réponse");
+  await reopen.click();
+  await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toBeVisible();
+  await expect(box).toHaveValue(TYPED);
+  await reopen.click();
+  await expect(main(page).getByRole("button", { name: "Envoyer", exact: true })).toBeVisible();
+  await expect(reopen).toHaveCount(0);
+  await expect(box).toHaveValue(TYPED);
+  expect(api.calls("POST /v1/tickets/T-3001/reopen")).toHaveLength(2);
 });
 
 test("C07 detail: a resolved claim is reopened with POST /v1/tickets/{ref}/reopen (no key, no body)", async ({

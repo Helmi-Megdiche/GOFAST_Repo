@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { signInUrl } from "@/lib/api/unauthorized";
@@ -59,17 +59,23 @@ export function useLoader<T>(
   }, [id, session]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // Asks again behind what is shown: a failure changes nothing, and answers false.
+  // Asks again behind what is shown: a failure changes nothing, and answers false. When two of them
+  // cross, the one asked last wins: an older answer or failure that comes after it is dropped.
+  const asked = useRef(0);
+  const applied = useRef(0);
   const refresh = async (): Promise<boolean> => {
     if (!session) return true;
+    const turn = ++asked.current;
     return load(session).then(
       (data) => {
+        if (turn < applied.current) return true;
+        applied.current = turn;
         setStored((now) =>
           now?.id === id ? { id, scope, result: { status: "ready", data } } : now,
         );
         return true;
       },
-      () => false,
+      () => turn < applied.current,
     );
   };
   // A reload of the same screen keeps the data it shows until the new answer arrives, so what the

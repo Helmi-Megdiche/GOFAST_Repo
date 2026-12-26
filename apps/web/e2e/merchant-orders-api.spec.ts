@@ -235,6 +235,7 @@ async function fakeApi(
         status: "active",
         legal_name: "Boutique Test",
         tax_number: "0000000/A/M/000",
+        billing_address: null,
         created_at: "2026-01-05T08:00:00Z",
       });
     if (path === "/v1/me/merchant-dashboard") return ok(DASHBOARD);

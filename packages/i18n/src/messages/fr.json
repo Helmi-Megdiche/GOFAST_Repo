@@ -967,7 +967,9 @@
       "documentRequired": "Ajoutez ce document.",
       "attachmentBadType": "Seuls les images et les PDF sont acceptés.",
       "nameTooLong": "Le nom ne peut pas dépasser 100 caractères.",
-      "messageTooLong": "Le message ne peut pas dépasser 2 000 caractères."
+      "messageTooLong": "Le message ne peut pas dépasser 2 000 caractères.",
+      "taxNumberInvalid": "Matricule fiscal invalide : des chiffres, des lettres latines, des espaces et les signes / . -, avec au moins un chiffre.",
+      "billingAddressInvalid": "Adresse de facturation invalide."
     },
     "serverErrors": {
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",
@@ -1477,7 +1479,13 @@
       "created": "Compte créé.",
       "emailLater": "Compte créé. Votre e-mail n'est pas encore ajouté : vous pourrez le confirmer plus tard, avec un code envoyé à cette adresse.",
       "emailLaterContinue": "Continuer",
-      "emailLaterConfirm": "Confirmer mon e-mail"
+      "emailLaterConfirm": "Confirmer mon e-mail",
+      "legalName": "Raison sociale",
+      "taxNumber": "Matricule fiscal (facultatif)",
+      "billingAddress": "Adresse de facturation (facultatif)",
+      "invoiceHint": "Le matricule et l'adresse sont imprimés sur vos factures. Vous pourrez les remplir plus tard sur la page de votre entreprise.",
+      "companyRefused": "Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise.",
+      "backToForm": "Revenir à l'inscription"
     },
     "code": {
       "title": "Saisissez le code reçu",
@@ -1731,6 +1739,13 @@
       "cod": "Le contre-remboursement n'est pas repris : ce formulaire ne le propose pas.",
       "continue": "Continuer",
       "cancel": "Annuler"
+    },
+    "ended": {
+      "delivered": "{count, plural, one {Votre colis est livré} other {Vos # colis sont livrés}}",
+      "partially_delivered": "Une partie de vos colis est livrée",
+      "returned": "{count, plural, one {Votre colis est rendu à l'expéditeur} other {Vos # colis sont rendus à l'expéditeur}}",
+      "returnedPartly": "Une partie de vos colis est rendue à l'expéditeur",
+      "lost": "{count, plural, one {Votre colis est perdu} other {Vos # colis sont perdus}}"
     }
   },
   "parcels": {
@@ -2096,7 +2111,9 @@
       "reply": {
         "label": "Votre réponse",
         "submit": "Envoyer",
-        "refresh": "Actualiser les échanges"
+        "refresh": "Actualiser les échanges",
+        "keptReopen": "Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation.",
+        "keptClosed": "Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation."
       },
       "reopen": {
         "text": "Cette réclamation est close. Vous pouvez la rouvrir si le problème continue.",
@@ -4978,6 +4995,13 @@
           "late": "La commande n'a pas pu être passée à temps.",
           "unknown": "La commande n'a pas pu être passée."
         }
+      },
+      "billing": {
+        "title": "Facturation",
+        "hint": "Imprimé sur les prochaines factures.",
+        "taxNumber": "Matricule fiscal",
+        "address": "Adresse de facturation",
+        "notGiven": "Non renseigné"
       }
     },
     "payouts": {
@@ -5731,6 +5755,7 @@
         "phone": "Téléphone",
         "email": "E-mail",
         "tax_number": "Matricule fiscal",
+        "billing_address": "Adresse de facturation",
         "contact_name": "Nom du contact",
         "code": "Code",
         "kind": "Type de remise",
@@ -6248,6 +6273,9 @@
         "phone": "Téléphone",
         "email": "E-mail (facultatif)",
         "taxNumber": "Matricule fiscal (facultatif)",
+        "taxNumberInvalid": "Utilisez des lettres latines, des chiffres, des espaces et les signes / . - avec au moins un chiffre.",
+        "billingAddress": "Adresse de facturation (facultatif)",
+        "billingHint": "Imprimée sur les prochaines factures. Les factures déjà émises ne changent pas.",
         "locale": "Langue des messages",
         "hint": "Rien n'est envoyé au client. Il active son compte avec ce numéro : inscription, ou « Mot de passe oublié » pour un commerçant. Une commande par téléphone exige un numéro vérifié.",
         "nameMissing": "Indiquez le nom.",
@@ -10123,7 +10151,8 @@
       "ended": "Cette livraison est terminée : le créneau ne peut plus être choisi.",
       "error": "Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant."
     },
-    "keepCopy": "Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison."
+    "keepCopy": "Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison.",
+    "report": "Signaler un problème"
   },
   "cookies": {
     "label": "Mesure d'audience",
@@ -10914,10 +10943,20 @@
       "title": "Informations légales",
       "name": "Raison sociale",
       "taxNumber": "Matricule fiscal",
-      "noTaxNumber": "Non renseigné",
       "since": "Client depuis",
-      "correct": "Pour corriger ces informations, <link>contactez GOFAST</link>.",
-      "error": "Impossible de charger les informations légales."
+      "correct": "Pour corriger la raison sociale, <link>contactez GOFAST</link>.",
+      "error": "Impossible de charger les informations légales.",
+      "billingAddress": "Adresse de facturation",
+      "notGiven": "Non renseigné",
+      "noneOnInvoices": "Vos factures ne porteront ni matricule fiscal ni adresse de facturation.",
+      "edit": "Modifier",
+      "formTitle": "Modifier les informations de facturation",
+      "appliesNext": "Les changements s'appliquent aux prochaines factures. Les factures déjà émises restent telles quelles.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saved": "Informations enregistrées.",
+      "failed": "L'enregistrement a échoué. Réessayez, ou annulez pour voir ce qui est enregistré.",
+      "closed": "Le compte de votre entreprise est fermé : ces informations ne peuvent plus être modifiées."
     },
     "contract": {
       "title": "Contrat",

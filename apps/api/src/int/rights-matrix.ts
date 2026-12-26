@@ -699,8 +699,9 @@ export const ROWS: Row[] = [
       write("updatePickupPoint"),
       write("setDefaultPickupPoint"),
       write("deletePickupPoint"),
-      // PRO-01: the company page. Read only: DR13 keeps "modify a client" to staff.
+      // PRO-01: the company page. WA2: its admin changes the tax number and the billing address; the legal name stays with staff (DR13).
       read("getMyCompany"),
+      write("updateMyCompany"),
     ],
   },
   {

@@ -235,8 +235,16 @@ test("DR13 an admin adds a merchant with its contact", async ({ page }) => {
   await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(dialog.getByText("Indiquez le nom du contact.")).toBeVisible();
   await field(page, "Nom du contact").fill("Sana M.");
-  await field(page, "Matricule fiscal (facultatif)").fill("9998887/D");
+  await field(page, "Matricule fiscal (facultatif)").fill("sans numéro");
+  await field(page, "Adresse de facturation (facultatif)").fill(" 9 rue de Rome, 1001 Tunis ");
   await dialog.getByRole("combobox", { name: "Langue des messages" }).selectOption("ar");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(field(page, "Matricule fiscal (facultatif)")).toHaveAccessibleDescription(
+    /au moins un chiffre/,
+  );
+  await expect(field(page, "Matricule fiscal (facultatif)")).toBeFocused();
+  expect(fake.calls.filter((c) => c.method === "POST")).toEqual([]);
+  await field(page, "Matricule fiscal (facultatif)").fill("9998887/D");
   await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(page).toHaveURL(`/fr/clients/${NEW_ID}`);
   expect(fake.calls.find((c) => c.method === "POST")!.body).toEqual({
@@ -246,8 +254,83 @@ test("DR13 an admin adds a merchant with its contact", async ({ page }) => {
     phone: "+21655999888",
     email: null,
     tax_number: "9998887/D",
+    billing_address: "9 rue de Rome, 1001 Tunis",
     locale: "ar",
   });
+});
+
+test("DR13 an operator adds a merchant with no tax number and no billing address", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "operations");
+  await page.goto("/fr/clients");
+  await page.getByRole("button", { name: "Ajouter un client" }).click();
+  const dialog = page.getByRole("dialog");
+  // A private customer has neither field.
+  await expect(dialog.getByRole("textbox", { name: /Adresse de facturation/ })).toHaveCount(0);
+  await dialog.getByRole("combobox", { name: "Type de client" }).selectOption("merchant");
+  await field(page, "Raison sociale").fill("Épicerie Sana");
+  await field(page, "Nom du contact").fill("Sana M.");
+  await field(page, "Téléphone").fill("55 999 888");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page).toHaveURL(`/fr/clients/${NEW_ID}`);
+  expect(fake.calls.find((c) => c.method === "POST")!.body).toMatchObject({
+    tax_number: null,
+    billing_address: null,
+  });
+});
+
+test("DR13 FIN-01 A11: an agent changes the billing address alone, clears it, and a bad tax number is not sent", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "agent");
+  await page.goto(`/fr/clients/${YASMINE_ID}?onglet=adresses`);
+  const billing = page.getByRole("region", { name: "Facturation" });
+  await expect(billing).toContainText("1234567/A");
+  await expect(billing).toContainText("45 avenue Habib Bourguiba, 1001 Tunis");
+  const patches = () => fake.calls.filter((c) => c.method === "PATCH");
+  const dialog = page.getByRole("dialog", { name: "Modifier le client" });
+  const save = dialog.getByRole("button", { name: "Enregistrer" });
+  const address = field(page, "Adresse de facturation (facultatif)");
+
+  await page.getByRole("button", { name: "Modifier" }).click();
+  await expect(address).toHaveValue("45 avenue Habib Bourguiba, 1001 Tunis");
+  await expect(address).toHaveAccessibleDescription(/factures déjà émises ne changent pas/);
+  await address.fill("2 rue du Lac, 1053 Tunis");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(billing).toContainText("2 rue du Lac, 1053 Tunis");
+  expect(patches().map((c) => c.body)).toEqual([{ billing_address: "2 rue du Lac, 1053 Tunis" }]);
+
+  await page.getByRole("button", { name: "Modifier" }).click();
+  await address.fill("");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(billing).toContainText("Non renseigné");
+  expect(patches().at(-1)!.body).toEqual({ billing_address: null });
+
+  await page.getByRole("button", { name: "Modifier" }).click();
+  await field(page, "Matricule fiscal (facultatif)").fill("MF_12");
+  await save.click();
+  await expect(field(page, "Matricule fiscal (facultatif)")).toHaveAccessibleDescription(
+    /au moins un chiffre/,
+  );
+  await expect(field(page, "Matricule fiscal (facultatif)")).toBeFocused();
+  expect(patches()).toHaveLength(2);
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("FIN-01 A11: a company with neither says so, a private customer has no billing block", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "customer_service");
+  await page.goto(`/fr/clients/${NOUR_ID}?onglet=adresses`);
+  const billing = page.getByRole("region", { name: "Facturation" });
+  await expect(billing.getByText("Non renseigné")).toHaveCount(2);
+  await page.goto(`/fr/clients/${AMEL_ID}?onglet=adresses`);
+  await expect(page.getByRole("region", { name: "Adresses" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Facturation" })).toHaveCount(0);
+  expect(fake.unexpected).toEqual([]);
 });
 
 test("DR13 A11: the head, and Modifier sends only what changed", async ({ page }) => {
@@ -262,7 +345,8 @@ test("DR13 A11: the head, and Modifier sends only what changed", async ({ page }
   await page.getByRole("button", { name: "Modifier" }).click();
   const dialog = page.getByRole("dialog", { name: "Modifier le client" });
   await expect(field(page, "Téléphone")).toHaveValue("+216 22 333 444");
-  await expect(dialog.getByRole("textbox", { name: "Matricule fiscal" })).toHaveCount(0);
+  await expect(dialog.getByRole("textbox", { name: /Matricule fiscal/ })).toHaveCount(0);
+  await expect(dialog.getByRole("textbox", { name: /Adresse de facturation/ })).toHaveCount(0);
   await field(page, "Nom").fill("Amel Ben S.");
   await field(page, "Téléphone").fill("20 123 456");
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
@@ -1471,6 +1555,42 @@ for (const locale of LOCALES) {
             fullPage: true,
           });
       }
+      expect(fake.unexpected).toEqual([]);
+    });
+  }
+}
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`FIN-01 A11 billing in ${locale.code} at ${viewport.width}px: the block and the edit dialog with its error, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+      const shot = async (name: string) => {
+        const wide = viewport.width === 1440 && locale.code !== "en";
+        if (SHOTS && (wide || (viewport.width === 360 && locale.code === "fr")))
+          await page.screenshot({
+            path: `${SHOTS}/${name}-${locale.code}-${viewport.width}.png`,
+            fullPage: name === "a11-billing",
+          });
+      };
+      await page.goto(`/${locale.code}/clients/${YASMINE_ID}?onglet=adresses`);
+      const billing = page.locator('section[aria-labelledby="billing-title"]');
+      await expect(billing).toContainText("45 avenue Habib Bourguiba");
+      await settled(page);
+      await checkPage(page, locale);
+      await shot("a11-billing");
+      const edit = { fr: "Modifier", ar: "تعديل", en: "Edit" }[locale.code];
+      await page.getByRole("button", { name: edit, exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await checkPage(page, locale);
+      await shot("edit");
+      await dialog.locator('input[maxlength="40"]').fill("ABC");
+      await dialog.locator("button:not([type=submit])").last().click();
+      await expect(dialog.locator('input[aria-invalid="true"]')).toBeFocused();
+      await checkPage(page, locale);
+      await shot("edit-error");
       expect(fake.unexpected).toEqual([]);
     });
   }

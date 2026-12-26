@@ -18,4 +18,14 @@ if [ "${VPN_SUBNET+set}" = set ]; then
     exit 64
   fi
 fi
+# LIV-01: STAGING_DRIVER_APP chooses the staging wall of the driver host. Set at all (even empty), it must be closed or open.
+if [ "${STAGING_DRIVER_APP+set}" = set ]; then
+  case "$STAGING_DRIVER_APP" in
+    closed | open) ;;
+    *)
+      echo "caddy: STAGING_DRIVER_APP must be closed or open (got: '$STAGING_DRIVER_APP'): refusing to start" >&2
+      exit 64
+      ;;
+  esac
+fi
 exec "$@"

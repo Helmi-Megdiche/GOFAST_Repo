@@ -519,22 +519,28 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signIn.submit` | تسجيل الدخول | Se connecter | [ ] |
 | `auth.signIn.submitting` | جارٍ تسجيل الدخول… | Connexion… | [ ] |
 | `auth.signIn.title` | تسجيل الدخول إلى حسابك | Connexion à votre compte | [ ] |
+| `auth.signUp.backToForm` | العودة إلى التسجيل | Revenir à l'inscription | [ ] |
+| `auth.signUp.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
+| `auth.signUp.companyRefused` | رُفض المعرّف الجبائي أو عنوان الفوترة، فلم يُنشأ الحساب. أعيدوا التسجيل. هذان الحقلان اختياريان، ويمكنكم ملؤهما لاحقًا في صفحة مؤسستكم. | Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.created` | تم إنشاء الحساب. | Compte créé. | [ ] |
 | `auth.signUp.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
 | `auth.signUp.emailLater` | تم إنشاء الحساب. لم تتم إضافة بريدك الإلكتروني بعد: يمكنك تأكيده لاحقًا برمز يُرسل إلى هذا العنوان. | Compte créé. Votre e-mail n'est pas encore ajouté : vous pourrez le confirmer plus tard, avec un code envoyé à cette adresse. | [ ] |
 | `auth.signUp.emailLaterConfirm` | تأكيد بريدي الإلكتروني | Confirmer mon e-mail | [ ] |
 | `auth.signUp.emailLaterContinue` | متابعة | Continuer | [ ] |
+| `auth.signUp.invoiceHint` | يُطبع المعرّف الجبائي والعنوان على فواتيركم. يمكنكم إضافتهما لاحقًا في صفحة مؤسستكم. | Le matricule et l'adresse sont imprimés sur vos factures. Vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.kindLegend` | نوع الحساب | Type de compte | [ ] |
 | `auth.signUp.kinds.customer.text` | شحنات عرضية | Envois ponctuels | [ ] |
 | `auth.signUp.kinds.customer.title` | فرد | Particulier | [ ] |
 | `auth.signUp.kinds.merchant.text` | كميات وعقد | Volumes et contrat | [ ] |
 | `auth.signUp.kinds.merchant.title` | تاجر | Commerçant | [ ] |
+| `auth.signUp.legalName` | الاسم الاجتماعي | Raison sociale | [ ] |
 | `auth.signUp.name` | الاسم الكامل | Nom complet | [ ] |
 | `auth.signUp.password` | كلمة المرور | Mot de passe | [ ] |
 | `auth.signUp.passwordHint` | {count} أحرف على الأقل | {count} caractères au minimum | [ ] |
 | `auth.signUp.phone` | الهاتف | Téléphone | [ ] |
 | `auth.signUp.phoneHint` | ستتلقى رمزًا برسالة نصية. | Vous recevrez un code par SMS. | [ ] |
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
+| `auth.signUp.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
 | `backoffice.accounting.accountLabel` | الحساب | Compte | [ ] |
@@ -960,6 +966,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.active` | مفعّل | Actif | [ ] |
 | `backoffice.audit.fields.amount_millimes` | المبلغ | Montant | [ ] |
 | `backoffice.audit.fields.assignee_id` | المكلّف | Responsable | [ ] |
+| `backoffice.audit.fields.billing_address` | عنوان الفوترة | Adresse de facturation | [ ] |
 | `backoffice.audit.fields.body_ar` | النص العربي | Texte arabe | [ ] |
 | `backoffice.audit.fields.body_en` | النص الإنجليزي | Texte anglais | [ ] |
 | `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
@@ -1848,6 +1855,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.active` | نشط | Actif | [ ] |
 | `backoffice.client.addresses` | العناوين | Adresses | [ ] |
 | `backoffice.client.back` | العملاء | Clients | [ ] |
+| `backoffice.client.billing.address` | عنوان الفوترة | Adresse de facturation | [ ] |
+| `backoffice.client.billing.hint` | يُطبع على الفواتير القادمة. | Imprimé sur les prochaines factures. | [ ] |
+| `backoffice.client.billing.notGiven` | غير مذكور | Non renseigné | [ ] |
+| `backoffice.client.billing.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
+| `backoffice.client.billing.title` | الفوترة | Facturation | [ ] |
 | `backoffice.client.call` | اتصال | Appeler | [ ] |
 | `backoffice.client.claims.openedOn` | فُتحت في | Ouverte le | [ ] |
 | `backoffice.client.closed` | مغلق | Fermé | [ ] |
@@ -2078,6 +2090,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
 | `backoffice.customers.errors.stillMember` | عاد هذا الشخص عضوًا في شركة. احذفه منها قبل إغلاق حسابه. | Cette personne est de nouveau membre d'une entreprise. Retirez-la avant de fermer son compte. | [ ] |
 | `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.customers.form.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
+| `backoffice.customers.form.billingHint` | يُطبع على الفواتير القادمة. الفواتير الصادرة لا تتغيّر. | Imprimée sur les prochaines factures. Les factures déjà émises ne changent pas. | [ ] |
 | `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.customers.form.companyName` | الاسم الاجتماعي | Raison sociale | [ ] |
 | `backoffice.customers.form.contactLocked` | العميل يستعمل حسابه: هو وحده من يغيّر هذا الحقل. | Le client utilise son compte : il modifie lui-même ce champ. | [ ] |
@@ -2101,6 +2115,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.form.saved` | تم تحديث العميل. | Client mis à jour. | [ ] |
 | `backoffice.customers.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.customers.form.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
+| `backoffice.customers.form.taxNumberInvalid` | استعمل حروفا لاتينية وأرقاما ومسافات والرموز ⁦/ . -⁩ مع رقم واحد على الأقل. | Utilisez des lettres latines, des chiffres, des espaces et les signes / . - avec au moins un chiffre. | [ ] |
 | `backoffice.customers.loading` | جارٍ تحميل العملاء… | Chargement des clients… | [ ] |
 | `backoffice.customers.noName` | عميل بلا اسم | Client sans nom | [ ] |
 | `backoffice.customers.open` | فتح | Ouvrir | [ ] |
@@ -6289,6 +6304,8 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.reopen.notClosed` | لم تعد هذه الشكوى مغلقة. تم تحديث الصفحة. | Cette réclamation n'est plus close. La page a été mise à jour. | [ ] |
 | `claims.detail.reopen.text` | هذه الشكوى مغلقة. يمكنك إعادة فتحها إذا استمرت المشكلة. | Cette réclamation est close. Vous pouvez la rouvrir si le problème continue. | [ ] |
 | `claims.detail.reopen.until` | ممكن حتى | Possible jusqu'au | [ ] |
+| `claims.detail.reply.keptClosed` | نحتفظ بردّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة. | Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation. | [ ] |
+| `claims.detail.reply.keptReopen` | نحتفظ بردّك هنا. لإرساله، أعد فتح الشكوى. | Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation. | [ ] |
 | `claims.detail.reply.label` | ردّك | Votre réponse | [ ] |
 | `claims.detail.reply.refresh` | تحديث المراسلات | Actualiser les échanges | [ ] |
 | `claims.detail.reply.submit` | إرسال | Envoyer | [ ] |
@@ -7461,6 +7478,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.attachmentBadType` | تُقبل الصور وملفات PDF فقط. | Seuls les images et les PDF sont acceptés. | [ ] |
 | `forms.errors.attachmentStorageFull` | لا يمكننا استقبال الملفات حاليا. أرسل رسالتك دون ملف، أو أعد المحاولة لاحقا. | Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard. | [ ] |
 | `forms.errors.attachmentTooLarge` | حجم الملف يتجاوز 5 ميغابايت. | Le fichier dépasse 5 Mo. | [ ] |
+| `forms.errors.billingAddressInvalid` | عنوان فوترة غير صالح. | Adresse de facturation invalide. | [ ] |
 | `forms.errors.captchaRequired` | أكّد أنك لست روبوتًا. | Confirmez que vous n'êtes pas un robot. | [ ] |
 | `forms.errors.codeIncomplete` | أدخل الرمز كاملًا. | Saisissez le code complet. | [ ] |
 | `forms.errors.countInvalid` | أدخل عددًا صحيحًا من 1 إلى 10. | Indiquez un nombre entier de 1 à 10. | [ ] |
@@ -7478,6 +7496,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.serviceRequired` | اختر خدمة. | Choisissez un service. | [ ] |
 | `forms.errors.slotPast` | انقضى هذا الموعد. اختر موعدًا آخر. | Ce créneau est passé. Choisissez-en un autre. | [ ] |
 | `forms.errors.slotRequired` | اختر موعدًا. | Choisissez un créneau. | [ ] |
+| `forms.errors.taxNumberInvalid` | معرّف جبائي غير صالح: أرقام وحروف لاتينية ومسافات والرموز / . - فقط، مع رقم واحد على الأقل. | Matricule fiscal invalide : des chiffres, des lettres latines, des espaces et les signes / . -, avec au moins un chiffre. | [ ] |
 | `forms.errors.termsRequired` | وافق على الشروط للمتابعة. | Acceptez les conditions pour continuer. | [ ] |
 | `forms.errors.trackingInvalid` | رقم التتبع يشبه ‎FG-7K4M-2QXP‎. | Le numéro de suivi ressemble à FG-7K4M-2QXP. | [ ] |
 | `forms.errors.weightInvalid` | أدخل الوزن بالكغ، مثلًا 2 أو 2.5. | Indiquez un poids en kg, par exemple 2 ou 2,5. | [ ] |
@@ -7745,10 +7764,20 @@ native-speaker review before release (CLAUDE.md).
 | `merchantCompany.contract.pending` | في انتظار الاعتماد | En attente de validation | [ ] |
 | `merchantCompany.contract.terms` | أجل الدفع | Délai de paiement | [ ] |
 | `merchantCompany.contract.title` | العقد | Contrat | [ ] |
-| `merchantCompany.legal.correct` | لتصحيح هذه المعلومات، <link>اتصل بـ GOFAST</link>. | Pour corriger ces informations, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.appliesNext` | تُطبَّق التغييرات على الفواتير القادمة. أما الفواتير الصادرة فتبقى كما هي. | Les changements s'appliquent aux prochaines factures. Les factures déjà émises restent telles quelles. | [ ] |
+| `merchantCompany.legal.billingAddress` | عنوان الفوترة | Adresse de facturation | [ ] |
+| `merchantCompany.legal.cancel` | إلغاء | Annuler | [ ] |
+| `merchantCompany.legal.closed` | حساب مؤسستكم مغلق: لم يعد بالإمكان تعديل هذه المعلومات. | Le compte de votre entreprise est fermé : ces informations ne peuvent plus être modifiées. | [ ] |
+| `merchantCompany.legal.correct` | لتصحيح الاسم الاجتماعي، <link>اتصلوا بـ GOFAST</link>. | Pour corriger la raison sociale, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.edit` | تعديل | Modifier | [ ] |
 | `merchantCompany.legal.error` | تعذّر تحميل المعلومات القانونية. | Impossible de charger les informations légales. | [ ] |
+| `merchantCompany.legal.failed` | تعذّر الحفظ. أعيدوا المحاولة، أو ألغوا لرؤية ما هو مسجَّل. | L'enregistrement a échoué. Réessayez, ou annulez pour voir ce qui est enregistré. | [ ] |
+| `merchantCompany.legal.formTitle` | تعديل معلومات الفوترة | Modifier les informations de facturation | [ ] |
 | `merchantCompany.legal.name` | الاسم الاجتماعي | Raison sociale | [ ] |
-| `merchantCompany.legal.noTaxNumber` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.noneOnInvoices` | لن تحمل فواتيركم معرّفًا جبائيًا ولا عنوان فوترة. | Vos factures ne porteront ni matricule fiscal ni adresse de facturation. | [ ] |
+| `merchantCompany.legal.notGiven` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.save` | حفظ | Enregistrer | [ ] |
+| `merchantCompany.legal.saved` | حُفظت المعلومات. | Informations enregistrées. | [ ] |
 | `merchantCompany.legal.since` | عميل منذ | Client depuis | [ ] |
 | `merchantCompany.legal.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `merchantCompany.legal.title` | المعلومات القانونية | Informations légales | [ ] |
@@ -8585,6 +8614,11 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.weightPrice.refusedTitle` | تم رفض السعر الجديد | Nouveau prix refusé | [ ] |
 | `orders.detail.weightPrice.title` | سعر جديد في انتظار موافقتك | Nouveau prix à accepter | [ ] |
 | `orders.detail.weightPrice.waiting` | {count, plural, one {يوجد طرد وزنه أكبر من المصرَّح به. التسليم في انتظار ردك.} two {يوجد طردان وزنهما أكبر من المصرَّح به. التسليم في انتظار ردك.} few {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} many {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} other {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.}} | {count, plural, one {Un colis pèse plus que déclaré. La livraison attend votre réponse.} other {Des colis pèsent plus que déclaré. La livraison attend votre réponse.}} | [ ] |
+| `orders.ended.delivered` | {count, plural, one {تم تسليم طردك} two {تم تسليم طردَيك} few {تم تسليم # طرود} many {تم تسليم # طردًا} other {تم تسليم # طرد}} | {count, plural, one {Votre colis est livré} other {Vos # colis sont livrés}} | [ ] |
+| `orders.ended.lost` | {count, plural, one {فُقد طردك} two {فُقد طرداك} few {فُقدت # طرود} many {فُقد # طردًا} other {فُقد # طرد}} | {count, plural, one {Votre colis est perdu} other {Vos # colis sont perdus}} | [ ] |
+| `orders.ended.partially_delivered` | تم تسليم جزء من طرودك | Une partie de vos colis est livrée | [ ] |
+| `orders.ended.returned` | {count, plural, one {تمت إعادة طردك إلى المرسل} two {تمت إعادة طردَيك إلى المرسل} few {تمت إعادة # طرود إلى المرسل} many {تمت إعادة # طردًا إلى المرسل} other {تمت إعادة # طرد إلى المرسل}} | {count, plural, one {Votre colis est rendu à l'expéditeur} other {Vos # colis sont rendus à l'expéditeur}} | [ ] |
+| `orders.ended.returnedPartly` | تمت إعادة جزء من طرودك إلى المرسل | Une partie de vos colis est rendue à l'expéditeur | [ ] |
 | `orders.list.allMonths` | كل الأشهر | Tous les mois | [ ] |
 | `orders.list.caption` | قائمة طلباتك | Liste de vos commandes | [ ] |
 | `orders.list.columns.action` | إجراء | Action | [ ] |
@@ -8840,6 +8874,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.keepCopy` | يُنصح بأخذ لقطة شاشة: يتوقف هذا الرابط بعد {hours} ساعة من انتهاء التسليم. | Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison. | [ ] |
 | `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
+| `recipientLink.report` | الإبلاغ عن مشكلة | Signaler un problème | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |
 | `recipientLink.share.button` | مشاركة موقعي | Partager ma position | [ ] |
 | `recipientLink.share.confirm` | تأكيد موقعي | Confirmer ma position | [ ] |

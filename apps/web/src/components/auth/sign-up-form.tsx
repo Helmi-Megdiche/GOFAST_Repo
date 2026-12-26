@@ -10,7 +10,11 @@ import { sharedAuthPort } from "@/lib/data";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { startFlow } from "@/lib/auth/flow";
 import { withNext } from "@/lib/auth/next";
-import { PASSWORD_MIN_LENGTH } from "@fastgo/domain";
+import {
+  BILLING_ADDRESS_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  TAX_NUMBER_MAX_LENGTH,
+} from "@fastgo/domain";
 import { signUpSchema } from "@/lib/order/schemas";
 import { GoogleSignIn, OrDivider } from "./google-sign-in";
 
@@ -21,11 +25,13 @@ type Values = {
   email: string;
   password: string;
   terms: boolean;
+  taxNumber: string;
+  billingAddress: string;
 };
 
 /**
- * W19 (ESP-01). Particulier and Commerçant share this form for now (company fields: Prompt 4,
- * PRO-01). The password stays in memory only, until the code step creates the account.
+ * W19 (ESP-01). Particulier and Commerçant share this form; a merchant also gives the company's
+ * legal name and, optionally, its tax number and billing address (PRO-01). The password stays in memory only, until the code step creates the account.
  */
 export function SignUpForm({ next }: { next: string | null }) {
   const t = useTranslations("auth.signUp");
@@ -33,7 +39,16 @@ export function SignUpForm({ next }: { next: string | null }) {
   const router = useRouter();
   const { register, handleSubmit, control, formState } = useForm<Values>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { kind: "customer", name: "", phone: "", email: "", password: "", terms: false },
+    defaultValues: {
+      kind: "customer",
+      name: "",
+      phone: "",
+      email: "",
+      password: "",
+      terms: false,
+      taxNumber: "",
+      billingAddress: "",
+    },
   });
   const { errors } = formState;
   // Controlled, unlike the other fields: react-hook-form keeps a text or a box changed before the
@@ -47,7 +62,12 @@ export function SignUpForm({ next }: { next: string | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the server HTML is read on mount only
   }, []);
 
+  const merchant = kind === "merchant";
+
   const onSubmit = handleSubmit((values) => {
+    // A customer never sends them, even if typed before switching back.
+    const taxNumber = values.kind === "merchant" ? values.taxNumber.trim() : "";
+    const billingAddress = values.kind === "merchant" ? values.billingAddress.trim() : "";
     startFlow({
       kind: "signUp",
       account: {
@@ -56,6 +76,8 @@ export function SignUpForm({ next }: { next: string | null }) {
         phone: values.phone,
         email: values.email,
         password: values.password,
+        ...(taxNumber ? { taxNumber } : {}),
+        ...(billingAddress ? { billingAddress } : {}),
       },
       next: next ?? "",
     });
@@ -103,8 +125,13 @@ export function SignUpForm({ next }: { next: string | null }) {
             />
           ))}
         </fieldset>
-        <Field label={t("name")} error={message(errors.name?.message)} required>
-          <Input {...register("name")} autoComplete="name" />
+        {/* A merchant's name is the company's: the invoice prints it. */}
+        <Field
+          label={merchant ? t("legalName") : t("name")}
+          error={message(errors.name?.message)}
+          required
+        >
+          <Input {...register("name")} autoComplete={merchant ? "organization" : "name"} />
         </Field>
         <Field
           label={t("phone")}
@@ -123,6 +150,26 @@ export function SignUpForm({ next }: { next: string | null }) {
         <Field label={t("email")} error={message(errors.email?.message)}>
           <Input {...register("email")} type="email" dir="ltr" autoComplete="email" />
         </Field>
+        {merchant ? (
+          <>
+            <Field label={t("taxNumber")} error={message(errors.taxNumber?.message)}>
+              <Input
+                {...register("taxNumber")}
+                dir="ltr"
+                autoComplete="off"
+                maxLength={TAX_NUMBER_MAX_LENGTH}
+              />
+            </Field>
+            <Field label={t("billingAddress")} hint={t("invoiceHint")}>
+              <Input
+                {...register("billingAddress")}
+                dir="auto"
+                autoComplete="street-address"
+                maxLength={BILLING_ADDRESS_MAX_LENGTH}
+              />
+            </Field>
+          </>
+        ) : null}
         <Field
           label={t("password")}
           hint={t("passwordHint", { count: PASSWORD_MIN_LENGTH })}

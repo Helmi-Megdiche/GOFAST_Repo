@@ -1,5 +1,11 @@
 import type { components, paths } from "@fastgo/contract";
-import { formatPhone, normalizePhone, rightOf, type BackofficeRole } from "@fastgo/domain";
+import {
+  formatPhone,
+  isTaxNumber,
+  normalizePhone,
+  rightOf,
+  type BackofficeRole,
+} from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { failureOf, readOne, sendStep, type Failure, type OneAnswer } from "./answers";
 import type { StepAnswerOf } from "./answers";
@@ -191,6 +197,7 @@ export type NewCustomerForm = {
   phone: string;
   email: string;
   taxNumber: string;
+  billingAddress: string;
   locale: Locale;
 };
 export type CustomerProblems = {
@@ -198,6 +205,7 @@ export type CustomerProblems = {
   contactName: boolean;
   phone: boolean;
   email: boolean;
+  taxNumber: boolean;
 };
 
 export function createBodyOf(
@@ -208,11 +216,13 @@ export function createBodyOf(
   const contactName = form.contactName.trim();
   const email = form.email.trim();
   const phone = normalizePhone(form.phone);
+  const taxNumber = form.taxNumber.trim();
   const problems = {
     name: name === "",
     contactName: merchant && contactName === "",
     phone: phone === null,
     email: email !== "" && !EMAIL.test(email),
+    taxNumber: merchant && taxNumber !== "" && !isTaxNumber(taxNumber),
   };
   if (Object.values(problems).some(Boolean) || phone === null) return { ok: false, problems };
   const person = {
@@ -222,10 +232,15 @@ export function createBodyOf(
     email: email || null,
     locale: form.locale,
   };
-  // The tax number and the contact are refused for a private customer: not even null. The generated type asks for the defaults.
+  // The tax number, the billing address and the contact are refused for a private customer: not even null. The generated type asks for the defaults.
   const body = (
     merchant
-      ? { ...person, contact_name: contactName, tax_number: form.taxNumber.trim() || null }
+      ? {
+          ...person,
+          contact_name: contactName,
+          tax_number: taxNumber || null,
+          billing_address: form.billingAddress.trim() || null,
+        }
       : person
   ) as CustomerRecordCreate;
   return { ok: true, body };
@@ -243,6 +258,7 @@ export const editFormOf = (r: CustomerRecord): EditCustomerForm => ({
   phone: r.phone ? formatPhone(r.phone) || r.phone : "",
   email: r.email ?? "",
   taxNumber: r.tax_number ?? "",
+  billingAddress: r.billing_address ?? "",
 });
 
 /** Only what changed; `patch` null is no call. A locked field is never sent, and a value the person never had may stay empty. */
@@ -257,6 +273,7 @@ export function patchOfRecord(
     phone: form.phone.trim(),
     email: form.email.trim(),
     taxNumber: form.taxNumber.trim(),
+    billingAddress: form.billingAddress.trim(),
   };
   const merchant = record.kind === "merchant";
   const problems: CustomerProblems = {
@@ -264,6 +281,7 @@ export function patchOfRecord(
     contactName: false,
     phone: false,
     email: false,
+    taxNumber: false,
   };
   const patch: CustomerRecordUpdate = {};
   if (next.name !== was.name) {
@@ -285,7 +303,13 @@ export function patchOfRecord(
     if (next.email !== "" && !EMAIL.test(next.email)) problems.email = true;
     else patch.email = next.email || null;
   }
-  if (merchant && next.taxNumber !== was.taxNumber) patch.tax_number = next.taxNumber || null;
+  // An older tax number stays valid: only a changed one is judged.
+  if (merchant && next.taxNumber !== was.taxNumber.trim()) {
+    if (next.taxNumber !== "" && !isTaxNumber(next.taxNumber)) problems.taxNumber = true;
+    else patch.tax_number = next.taxNumber || null;
+  }
+  if (merchant && next.billingAddress !== was.billingAddress.trim())
+    patch.billing_address = next.billingAddress || null;
   if (Object.values(problems).some(Boolean)) return { ok: false, problems };
   return { ok: true, patch: Object.keys(patch).length > 0 ? patch : null };
 }

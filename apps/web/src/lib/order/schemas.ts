@@ -6,6 +6,7 @@ import {
   PASSWORD_MIN_LENGTH,
   parseMillimes,
   MAX_PARCELS,
+  isTaxNumber,
 } from "@fastgo/domain";
 import type { AddressDraft } from "./draft";
 
@@ -25,7 +26,8 @@ export type OrderErrorCode =
   | "paymentRequired"
   | "termsRequired"
   | "passwordTooShort"
-  | "codeIncomplete";
+  | "codeIncomplete"
+  | "taxNumberInvalid";
 
 const code = (value: OrderErrorCode) => value;
 
@@ -133,18 +135,31 @@ export const recipientFormSchema = z.object({
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const signUpSchema = z.object({
-  kind: z.enum(["customer", "merchant"]),
-  name: requiredText,
-  phone: orderPhone,
-  email: z
-    .string()
-    .refine((value) => value.trim() === "" || EMAIL.test(value.trim()), code("emailInvalid")),
-  password: z
-    .string()
-    .refine((value) => value.length >= PASSWORD_MIN_LENGTH, code("passwordTooShort")),
-  terms: z.boolean().refine((value) => value, code("termsRequired")),
-});
+export const signUpSchema = z
+  .object({
+    kind: z.enum(["customer", "merchant"]),
+    name: requiredText,
+    phone: orderPhone,
+    email: z
+      .string()
+      .refine((value) => value.trim() === "" || EMAIL.test(value.trim()), code("emailInvalid")),
+    password: z
+      .string()
+      .refine((value) => value.length >= PASSWORD_MIN_LENGTH, code("passwordTooShort")),
+    terms: z.boolean().refine((value) => value, code("termsRequired")),
+    // PRO-01, FIN-01: the merchant's, both optional.
+    taxNumber: z.string(),
+    billingAddress: z.string(),
+  })
+  .refine(
+    (value) => value.kind !== "merchant" || !value.taxNumber.trim() || isTaxNumber(value.taxNumber),
+    {
+      path: ["taxNumber"],
+      message: code("taxNumberInvalid"),
+      // Said with the other fields' errors, not only once they are all right.
+      when: () => true,
+    },
+  );
 
 export const phoneOnlySchema = z.object({ phone: orderPhone });
 

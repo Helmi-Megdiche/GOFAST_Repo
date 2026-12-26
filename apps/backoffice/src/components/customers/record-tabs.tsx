@@ -110,6 +110,33 @@ function Phone({ value }: { value: string }) {
   );
 }
 
+/** FIN-01 R602: what the next invoices print about a company, apart from its saved addresses. */
+function Billing({ record }: { record: CustomerRecord }) {
+  const t = useTranslations("backoffice.client.billing");
+  return (
+    <Card as="section" aria-labelledby="billing-title" className="flex min-w-0 flex-col gap-3">
+      <div>
+        <h2 id="billing-title" className="text-h4">
+          {t("title")}
+        </h2>
+        <p className="text-sm text-muted">{t("hint")}</p>
+      </div>
+      <dl className="flex flex-col gap-3 break-words">
+        <div>
+          <dt className="text-sm text-muted">{t("taxNumber")}</dt>
+          <dd>{record.tax_number ? <Ltr>{record.tax_number}</Ltr> : t("notGiven")}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted">{t("address")}</dt>
+          <dd className="whitespace-pre-line">
+            {record.billing_address ? <Name>{record.billing_address}</Name> : t("notGiven")}
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
 /** The saved addresses and, for a company, its people. */
 export function CustomerPlaces({
   record,
@@ -146,6 +173,7 @@ export function CustomerPlaces({
       </Card>
       {record.kind === "merchant" ? (
         <div className="flex min-w-0 flex-col gap-4">
+          <Billing record={record} />
           <Card as="section" aria-labelledby="users-title" className="flex min-w-0 flex-col gap-3">
             <h2 id="users-title" className="text-h4">
               {t("users")}

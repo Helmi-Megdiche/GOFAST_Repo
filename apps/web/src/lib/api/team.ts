@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import type { CompanyContract } from "../data/company";
+import type { CompanyContract, CompanyProfile } from "../data/company";
 import type { MerchantPort } from "../data/ports";
 import { updateContract } from "../data/session";
 import type { MerchantResult, PickupPoint, PickupPointInput, TeamMember } from "../data/team";
@@ -9,6 +9,7 @@ import { AuthRequiredError, ServerError, asErrorBody, fieldNamesOf, traceIdOf } 
 type Client = ReturnType<typeof createApiClient>;
 type ApiMember = components["schemas"]["TeamMember"];
 type ApiPoint = components["schemas"]["PickupPoint"];
+type ApiCompany = components["schemas"]["Company"];
 
 /**
  * MER6: the merchant team and pickup points on the real API (/v1/me/team, /v1/me/pickup-points),
@@ -31,6 +32,7 @@ function refusal(status: number, error: unknown): MerchantResult<never> {
   if (status === 400) return { status: "invalid", fields: fieldNamesOf(error) };
   if (status === 403) return { status: "forbidden" };
   if (status === 404) return { status: "notFound" };
+  if (status === 409 && reasons.includes("closed")) return { status: "closed" };
   if (status === 409 && body?.code === "KEY_REUSED") return { status: "keyReused" };
   if (status === 409 && reasons.includes("lastAdmin")) return { status: "lastAdmin" };
   if (status === 429) return { status: "tooMany" };
@@ -53,6 +55,13 @@ const toMember = (member: ApiMember): TeamMember => ({
   role: member.role,
   passwordSet: member.password_set,
   joinedAt: member.joined_at,
+});
+
+const toCompany = (company: ApiCompany): CompanyProfile => ({
+  legalName: company.legal_name,
+  taxNumber: company.tax_number,
+  billingAddress: company.billing_address,
+  createdAt: company.created_at,
 });
 
 const toPoint = ({ id, label, text, landmark, pin, is_default }: ApiPoint): PickupPoint => ({
@@ -92,7 +101,19 @@ export function createApiMerchant(client: Client): MerchantPort {
     async getCompany() {
       const { data, error, response } = await client.GET("/v1/me/company", NO_STORE);
       if (!response.ok || !data) fail(response.status, error);
-      return { legalName: data.legal_name, taxNumber: data.tax_number, createdAt: data.created_at };
+      return toCompany(data);
+    },
+
+    async updateCompany(_session, { taxNumber, billingAddress }) {
+      const { data, error, response } = await client.PATCH("/v1/me/company", {
+        ...NO_STORE,
+        body: {
+          ...(taxNumber === undefined ? {} : { tax_number: taxNumber }),
+          ...(billingAddress === undefined ? {} : { billing_address: billingAddress }),
+        },
+      });
+      if (response.ok && data) return { status: "ok", value: toCompany(data) };
+      return refusal(response.status, error);
     },
 
     async getContract(): Promise<CompanyContract> {

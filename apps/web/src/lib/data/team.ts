@@ -48,6 +48,8 @@ export type MerchantResult<T> =
   | { status: "invalid"; fields: string[] }
   | { status: "forbidden" }
   | { status: "notFound" }
+  /** 409: the company account is closed. */
+  | { status: "closed" }
   /** 409: the company keeps at least one admin. */
   | { status: "lastAdmin" }
   /** 422: the phone or the e-mail already has an account (R101). */

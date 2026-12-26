@@ -229,6 +229,7 @@ const newForm = {
   phone: "20 123 456",
   email: "",
   taxNumber: "",
+  billingAddress: "",
   locale: "ar" as const,
 };
 
@@ -243,6 +244,7 @@ describe("DR13 the new customer form", () => {
         phone: "+21620123456",
         email: null,
         tax_number: null,
+        billing_address: null,
         locale: "ar",
       },
     });
@@ -252,7 +254,8 @@ describe("DR13 the new customer form", () => {
       ...newForm,
       kind: "individual",
       email: " a@x.tn ",
-      taxNumber: "1",
+      taxNumber: "x",
+      billingAddress: "9 rue X",
     });
     expect(made).toEqual({
       ok: true,
@@ -270,8 +273,32 @@ describe("DR13 the new customer form", () => {
       createBodyOf({ ...newForm, name: " ", contactName: "", phone: "12", email: "a@" }),
     ).toEqual({
       ok: false,
-      problems: { name: true, contactName: true, phone: true, email: true },
+      problems: {
+        name: true,
+        contactName: true,
+        phone: true,
+        email: true,
+        taxNumber: false,
+      },
     });
+  });
+  it("PRO-01 FIN-01: sends the tax number and the billing address trimmed", () => {
+    const made = createBodyOf({
+      ...newForm,
+      taxNumber: " 1234567/A ",
+      billingAddress: " 9 rue de Rome, Tunis ",
+    });
+    expect(made).toMatchObject({
+      ok: true,
+      body: { tax_number: "1234567/A", billing_address: "9 rue de Rome, Tunis" },
+    });
+  });
+  it("PRO-01: refuses a tax number without a digit or with other characters", () => {
+    for (const taxNumber of ["ABC", "12_34", "١٢٣"])
+      expect(createBodyOf({ ...newForm, taxNumber })).toMatchObject({
+        ok: false,
+        problems: { taxNumber: true },
+      });
   });
 });
 
@@ -289,6 +316,7 @@ const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
   email_locked: false,
   offers: null,
   tax_number: "7654321/B",
+  billing_address: "9 rue de Rome, Tunis",
   orders_30d: 0,
   returned_30d: 0,
   revenue_30d_millimes: null,
@@ -325,6 +353,7 @@ describe("DR13 only the changed fields", () => {
       phone: "+216 20 123 456",
       email: "rim@example.tn",
       taxNumber: "7654321/B",
+      billingAddress: "9 rue de Rome, Tunis",
     });
   });
   it("is no call when nothing changed, whatever the spacing", () => {
@@ -342,11 +371,50 @@ describe("DR13 only the changed fields", () => {
     const form = { ...editFormOf(record()), name: "", contactName: "", phone: "", email: "x" };
     expect(patchOfRecord(record(), form)).toEqual({
       ok: false,
-      problems: { name: true, contactName: true, phone: true, email: true },
+      problems: {
+        name: true,
+        contactName: true,
+        phone: true,
+        email: true,
+        taxNumber: false,
+      },
     });
   });
+  it("FIN-01: sends the billing address alone, an emptied one as null", () => {
+    const form = { ...editFormOf(record()), billingAddress: " 2 rue du Lac " };
+    expect(patchOfRecord(record(), form)).toEqual({
+      ok: true,
+      patch: { billing_address: "2 rue du Lac" },
+    });
+    expect(patchOfRecord(record(), { ...form, billingAddress: " " })).toEqual({
+      ok: true,
+      patch: { billing_address: null },
+    });
+  });
+  it("PRO-01: judges the tax number only when it was changed", () => {
+    const old = record({ tax_number: " ancien " });
+    expect(patchOfRecord(old, { ...editFormOf(old), name: "Maison Rim 2" })).toEqual({
+      ok: true,
+      patch: { name: "Maison Rim 2" },
+    });
+    expect(patchOfRecord(old, { ...editFormOf(old), taxNumber: "nouveau" })).toMatchObject({
+      ok: false,
+      problems: { taxNumber: true },
+    });
+  });
+  it("FIN-01: never sends a billing address or a tax number for a private customer", () => {
+    const person = record({ kind: "individual", tax_number: null, billing_address: null });
+    const form = { ...editFormOf(person), taxNumber: "x", billingAddress: "9 rue X" };
+    expect(patchOfRecord(person, form)).toEqual({ ok: true, patch: null });
+  });
   it("leaves alone a value the person never had, and the locked fields", () => {
-    const bare = record({ kind: "individual", name: null, email: null, tax_number: null });
+    const bare = record({
+      kind: "individual",
+      name: null,
+      email: null,
+      tax_number: null,
+      billing_address: null,
+    });
     expect(patchOfRecord(bare, editFormOf(bare))).toEqual({ ok: true, patch: null });
     const locked = record({ contact_locked: true, email_locked: true });
     const form = { ...editFormOf(locked), contactName: "X", phone: "1", email: "y" };

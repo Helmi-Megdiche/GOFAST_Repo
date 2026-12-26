@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Badge, Card, cn, Container, Timeline, TimelineItem } from "@fastgo/ui";
+import { Alert, Badge, Button, Card, cn, Container, Timeline, TimelineItem } from "@fastgo/ui";
 import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
 import { CashReceiptCard } from "@/components/cash-receipt";
 import { DateTime, Money } from "@/components/money";
 import { ArrivalTime } from "@/components/arrival-time";
+import { OrderStatusBadge } from "@/components/account/order-status";
+import { EndedSummary } from "@/components/ended-summary";
 import { Link } from "@/i18n/navigation";
 import { RecipientRatingCard } from "@/components/rating/recipient-rating-card";
 import { RecipientFailure } from "./recipient-failure";
@@ -83,6 +85,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
   const tr = useTranslations("tracking");
   const o = useTranslations("orders");
   const p = useTranslations("placeholders");
+  const parcels = useTranslations("parcels");
   const [link, setLink] = useState(initial);
   const d = useTranslations("driverTracking");
   const driver = useDeliveryDriver({
@@ -109,12 +112,12 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
   const showToPay = link.amountDueMillimes > 0 || receipts.length === 0;
   const driverName = driver?.state === "onTheWay" ? driver.firstName : null;
   const codes = link.parcels.filter((x) => x.deliveryCode !== null);
-  const client =
+  // Under way only: an ended order says its sentence instead.
+  const client = () =>
     link.status === "picked_up"
       ? o("client.picked_up", { count: link.parcels.length })
-      : ["delivered", "partially_delivered", "returned", "lost"].includes(link.status)
-        ? o(`client.${link.status}`, { outcome: o(`status.${link.status}`) })
-        : o(`client.${link.status}`);
+      : o(`client.${link.status}`, { outcome: o(`status.${link.status}`) });
+  const sender = link.senderName ? t("sender", { name: link.senderName }) : "";
   return (
     <>
       <div className="flex justify-end">
@@ -122,26 +125,64 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       </div>
       <Card tone="navy" className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm">
-            {link.etaUtc && arrivalOf(link.etaUtc).kind !== "at"
-              ? t("arrivalEndOfDay")
-              : t("arrival")}
-          </p>
+          {ended ? null : (
+            <p className="text-sm">
+              {link.etaUtc && arrivalOf(link.etaUtc).kind !== "at"
+                ? t("arrivalEndOfDay")
+                : t("arrival")}
+            </p>
+          )}
           <span dir="ltr" className="text-sm">
             {link.trackingNumber}
           </span>
         </div>
-        <h1 className="font-display text-2xl leading-tight font-bold">
-          {link.etaUtc ? <ArrivalTime value={link.etaUtc} /> : p("time")}
-        </h1>
-        <div aria-live="polite" className="flex flex-col gap-2">
-          <p className="text-sm">
-            {driverName ? d.rich("onTheWay", { name: () => <bdi>{driverName}</bdi> }) : client}
-            {link.senderName ? ` ${t("sender", { name: link.senderName })}` : ""}
-          </p>
-          <Badge tone="info" icon="truck">
-            {o(`status.${link.status}`)}
-          </Badge>
+        {ended ? (
+          <>
+            <EndedSummary
+              as="h1"
+              order={{
+                status: link.status,
+                parcelStatuses: link.parcels.map((parcel) => parcel.status),
+                history: link.history,
+              }}
+            />
+            {link.parcels.length > 1 ? (
+              <ul className="flex flex-col gap-1 text-sm">
+                {link.parcels.map((parcel) => (
+                  <li key={parcel.position}>
+                    {tr.rich("parcelLine", {
+                      n: () => <span dir="ltr">{parcel.position}</span>,
+                      status: parcels(`status.${parcel.status}`),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <h1 className="font-display text-2xl leading-tight font-bold">
+            {link.etaUtc ? <ArrivalTime value={link.etaUtc} /> : p("time")}
+          </h1>
+        )}
+        <div aria-live="polite" className="flex flex-col items-start gap-2">
+          {ended ? (
+            <>
+              {sender ? <p className="text-sm">{sender}</p> : null}
+              <OrderStatusBadge status={link.status} />
+            </>
+          ) : (
+            <>
+              <p className="text-sm">
+                {driverName
+                  ? d.rich("onTheWay", { name: () => <bdi>{driverName}</bdi> })
+                  : client()}
+                {sender ? ` ${sender}` : ""}
+              </p>
+              <Badge tone="info" icon="truck">
+                {o(`status.${link.status}`)}
+              </Badge>
+            </>
+          )}
         </div>
       </Card>
 
@@ -160,6 +201,12 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       </div>
 
       <RecipientRatingCard token={token} link={link} onLink={setLink} />
+
+      {ended ? (
+        <Button as={Link} href="/contact" variant="secondary">
+          {t("report")}
+        </Button>
+      ) : null}
 
       {link.lastFailure ? <RecipientFailure token={token} link={link} onLink={setLink} /> : null}
 

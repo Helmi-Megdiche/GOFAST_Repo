@@ -141,7 +141,7 @@
   "PRO-01": {
    "state": "done",
    "name": "Company account with several users",
-   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2). Team list, company page and contract terms for the company admins only (H5)"
+   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2), where the admin changes the tax number and the billing address, both asked at sign-up (WA2). Team list, company page and contract terms for the company admins only (H5)"
   },
   "PRO-02": {
    "state": "done",
@@ -278,7 +278,8 @@
   },
   "FIN-01": {
    "state": "done",
-   "name": "Automatic invoice at the end of an order"
+   "name": "Automatic invoice at the end of an order",
+   "note": "Carries the company's tax number and billing address as they were at issue (WA2)"
   },
   "FIN-02": {
    "state": "done",
@@ -576,6 +577,14 @@
    "state": "done",
    "prs": [666],
    "note": "Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures"
+  },
+  {
+   "id": "WA1",
+   "group": "jan15",
+   "title": "The driver app behind the staging password: the iPhone web app keeps its session, and a setting, off by default, lets the Android app's own calls through",
+   "state": "done",
+   "prs": [678],
+   "note": "Helmi says yes or no to the setting on server day. A real phone against a real server is still to try"
   },
   {
    "id": "S13",
@@ -1790,11 +1799,25 @@
    "prs": [628]
   },
   {
+   "id": "WA2",
+   "group": "merchants",
+   "title": "A company's tax number and billing address: asked at sign-up, changed by its admin or by staff, printed on the next invoices and sent to El Fatoora (PRO-01, FIN-01, FIN-03)",
+   "state": "done",
+   "prs": [681]
+  },
+  {
    "id": "ZC10",
    "group": "clientextras",
    "title": "The delivery times announced on the website follow the approved settings, a merchant chooses a default pickup point, and a typed claim reply is kept when a refresh fails",
    "state": "done",
    "prs": [673]
+  },
+  {
+   "id": "WC4",
+   "group": "clientextras",
+   "title": "The recipient's page and the public tracking say how an ended delivery ended instead of an arrival time, and a typed claim reply is kept when GOFAST closes the claim (SUI-01, SUI-02, ESP-06)",
+   "state": "done",
+   "prs": [683]
   },
   {
    "id": "ZC6",

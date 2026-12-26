@@ -111,6 +111,7 @@ describe("BOR7 get, create and update", () => {
         phone: "+21620000001",
         email: null,
         tax_number: "1",
+        billing_address: null,
         locale: "fr",
       },
       AT,
@@ -119,6 +120,7 @@ describe("BOR7 get, create and update", () => {
     const refused: [Record<string, unknown>, string, string][] = [
       [{ kind: "merchant" }, "contact_name", "required"],
       [{ kind: "individual", contact_name: "B" }, "contact_name", "invalid"],
+      [{ kind: "individual", billing_address: "Rue B" }, "billing_address", "invalid"],
       [{ kind: "individual", tax_number: "1" }, "tax_number", "invalid"],
       [{ kind: "individual", name: "  " }, "name", "minLength"],
     ];

@@ -3,6 +3,7 @@ import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { setCompanyIdentity } from "../merchants/company-identity.ts";
 import { nameCursorOf } from "../merchants/name-cursor.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -188,6 +189,7 @@ async function read(tx: Tx, actor: Actor, id: string, at: Date): Promise<Custome
     suspension: suspension(found),
     created_at: new Date(found.created_at as string).toISOString(),
     tax_number: found.tax_number as string | null,
+    billing_address: merchant ? await billingAddress(tx, id) : null,
     revenue_30d_millimes: money(found.revenue_30d_millimes),
     phone: (person?.phone as string | null) ?? null,
     phone_verified: (person?.phone_verified as boolean) ?? false,
@@ -201,6 +203,13 @@ async function read(tx: Tx, actor: Actor, id: string, at: Date): Promise<Custome
     addresses,
   };
 }
+
+const billingAddress = async (tx: Tx, company: string): Promise<string | null> =>
+  ((
+    await tx.execute(
+      sql`select a.line from core.companies c join core.addresses a on a.id = c.billing_address_id where c.id = ${company}::uuid`,
+    )
+  ).rows[0]?.line as string | undefined) ?? null;
 
 export class RecordsRepo implements RecordsPort {
   constructor(private readonly db: Db) {}
@@ -246,7 +255,10 @@ export class RecordsRepo implements RecordsPort {
         sql`select core.create_customer(${body.kind}, ${body.name}, ${body.contact_name}, ${body.phone}, ${body.email},
               ${body.tax_number}, ${body.locale}, ${at.toISOString()}::timestamptz) as id`,
       );
-      return (await read(tx, actor, (r.rows[0] as { id: string }).id, at))!;
+      const id = (r.rows[0] as { id: string }).id;
+      if (body.billing_address !== null)
+        await setCompanyIdentity(tx, id, { billing_address: body.billing_address }, at);
+      return (await read(tx, actor, id, at))!;
     });
   }
 
@@ -284,19 +296,22 @@ export class RecordsRepo implements RecordsPort {
   update(
     actor: Actor,
     id: string,
-    body: CustomerRecordUpdateIn,
+    { billing_address, ...body }: CustomerRecordUpdateIn,
     at: Date,
   ): Promise<CustomerRecordOut> {
     return this.run(actor, async (tx) => {
-      await tx.execute(
-        sql`select core.update_customer(${id}::uuid,
+      // one transaction: a refused field leaves the others as they were
+      if (Object.keys(body).length > 0)
+        await tx.execute(
+          sql`select core.update_customer(${id}::uuid,
               ${body.name !== undefined}::boolean, ${body.name ?? null},
               ${body.contact_name !== undefined}::boolean, ${body.contact_name ?? null},
               ${body.tax_number !== undefined}::boolean, ${body.tax_number ?? null},
               ${body.phone !== undefined}::boolean, ${body.phone ?? null},
               ${body.email !== undefined}::boolean, ${body.email ?? null},
               ${at.toISOString()}::timestamptz)`,
-      );
+        );
+      if (billing_address !== undefined) await setCompanyIdentity(tx, id, { billing_address }, at);
       return (await read(tx, actor, id, at))!;
     });
   }

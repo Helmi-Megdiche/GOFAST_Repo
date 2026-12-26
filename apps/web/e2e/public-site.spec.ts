@@ -2,10 +2,11 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
+import { formatDateParts } from "@fastgo/i18n";
 import ar from "@fastgo/i18n/messages/ar.json";
 import en from "@fastgo/i18n/messages/en.json";
 import fr from "@fastgo/i18n/messages/fr.json";
-import { axe, openBeforeScripts, openForm } from "./helpers";
+import { axe, endOrder, ENDED_AT, ENDED_STATES, openBeforeScripts, openForm } from "./helpers";
 
 // Screenshots for visual comparison with docs/ui/screenshots (test-results/ is git-ignored).
 // The references are 1080 px wide, so every page also gets a 1080 px shot.
@@ -795,6 +796,37 @@ test("tracking: the nav link Suivre un colis clears the result and the field", a
   await expect(page.getByLabel("Numéro de suivi")).toHaveValue("");
   await expect(page.getByText("Où est votre colis ?")).toBeVisible();
 });
+
+for (const lang of ["fr", "ar", "en"] as const) {
+  for (const ended of ENDED_STATES) {
+    test(`SUI-01 D5: /suivi of a ${ended.status} order shows no arrival time, ${lang} at 360px`, async ({
+      page,
+    }) => {
+      const t = { fr, ar, en }[lang];
+      await page.clock.setFixedTime(new Date("2026-12-26T09:00:00.000Z"));
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(`/${lang}/suivi?n=FG-7K4M-2QXP`);
+      const main = page.locator("main");
+      await expect(main.getByText(t.tracking.arrival)).toBeVisible();
+      await endOrder(page, ended.status, [ended.parcel]);
+      await page.reload();
+      const sentence = main.getByText(ended.text[lang], { exact: true });
+      // once: on a canceled order the client line would only repeat it
+      await expect(sentence).toHaveCount(1);
+      await expect(sentence).toBeVisible();
+      const date = formatDateParts(ENDED_AT, lang, "dateTime")
+        .map((part) => part.text)
+        .join("");
+      await expect(main.getByTestId("ended-summary")).toContainText(date);
+      await expect(main).not.toContainText(t.tracking.arrival);
+      await expect(main).not.toContainText(t.placeholders.time);
+      await expect(main).not.toContainText(/14[\s\u00a0]?h[\s\u00a0]?20|14:20|2:20/);
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page), "axe violations").toEqual([]);
+      await shot(page, `D5-suivi-${ended.status}-${lang}-360`);
+    });
+  }
+}
 
 test("tracking: an outcome order shows its client wording and the detail per parcel", async ({
   page,
