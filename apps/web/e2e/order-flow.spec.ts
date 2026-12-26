@@ -336,6 +336,38 @@ test("'Compte client' appears only for a merchant with a validated contract (R10
   ).toBeVisible();
 });
 
+test("PRO-03 P06: the default pickup point fills nothing once the person is in the address field", async ({
+  page,
+}) => {
+  await signInAs(page, "+216 71 000 001"); // merchant, contract validated
+  // The fake network time (25 ms here) waits for `answer`: no race with the machine.
+  await page.addInitScript(() => {
+    const wait = window.setTimeout.bind(window);
+    const held: (() => void)[] = [];
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+      typeof run === "function" && Math.round(ms ?? 0) === 25
+        ? held.push(() => run(...args))
+        : wait(run, ms, ...args)) as typeof window.setTimeout;
+    Object.assign(window, { answer: () => held.splice(0).forEach((run) => run()) });
+  });
+  const answer = () => page.evaluate(() => (window as unknown as { answer(): void }).answer());
+  await page.goto("/fr/commander/expediteur");
+  const address = textbox(page, "Adresse de collecte");
+  const point = page.getByRole("radio", { name: /Boutique Centre-ville/ });
+  await expect(async () => {
+    await answer();
+    await expect(point).toBeVisible({ timeout: 200 });
+  }).toPass();
+  // The list is there, and the default point's zone check is on its way.
+  await expect(point).toBeChecked();
+  await expect(address).toHaveValue("");
+  await address.focus();
+  await answer();
+  await expect(point).not.toBeChecked();
+  await page.keyboard.type("Rue");
+  await expect(address).toHaveValue("Rue");
+});
+
 test("a phone that already has an account is asked to sign in after the right code, then the order goes through (R101)", async ({
   page,
 }) => {

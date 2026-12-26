@@ -508,6 +508,26 @@ test("PRO-03 P06: the default point among several fills the empty address", asyn
   await expect(address(page)).toHaveValue(DEPOT.text);
 });
 
+for (const field of ["address", "landmark"] as const)
+  test(`PRO-03 P06: the default point fills nothing once the person is in the ${field} field`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, { points: [SHOP, { ...DEPOT, is_default: true }] });
+    let release = () => {};
+    api.state.hold = new Promise<void>((done) => (release = done));
+    await start(page);
+    const input = field === "address" ? address(page) : landmark(page);
+    await input.focus();
+    release();
+    await expect(card(page, DEPOT.label)).toBeVisible();
+    await expect(card(page, DEPOT.label)).not.toBeChecked();
+    await page.keyboard.type("Avenue");
+    await expect(input).toHaveValue("Avenue");
+    // Chosen by the person, the point still fills the address.
+    await card(page, DEPOT.label).check();
+    await expect(address(page)).toHaveValue(DEPOT.text);
+  });
+
 test("PRO-03 P06: the default point never replaces a typed address", async ({ page }) => {
   const api = await fakeApi(page, { points: [SHOP, { ...DEPOT, is_default: true }] });
   let release = () => {};
