@@ -774,7 +774,7 @@ jobs:
         working-directory: infra/compose
         run: |
           docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
-          docker compose --env-file smoke/smoke.env logs --no-color api web caddy backoffice driver migrate clamav >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+          docker compose --env-file smoke/smoke.env logs --no-color api ws worker web caddy backoffice driver migrate clamav >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
 
       - name: Upload the container logs
         if: ${{ failure() || cancelled() }}
@@ -820,7 +820,7 @@ jobs:
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           .github/scripts/deploy-settings.sh .github/scripts/deploy-settings.test.sh
-          infra/compose/smoke/sms-code.sh infra/compose/smoke/smoke-helpers.test.sh
+          infra/compose/smoke/sms-code.sh infra/compose/smoke/recipient-link.sh infra/compose/smoke/smoke-helpers.test.sh
           infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
           infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
           infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh infra/proof/waf/t58.sh infra/proof/test/t58.test.sh
