@@ -209,6 +209,13 @@ export async function startGate(
         resolve,
       );
       req.setTimeout(60_000, () => req.destroy(new Error("timeout")));
+      // the timeout above starts once connected: a cut network would leave the connection hanging for two minutes
+      const connecting = setTimeout(
+        () => req.destroy(new Error("no connection")),
+        config.connectMs ?? 30_000,
+      );
+      req.on("socket", (s) => s.once("secureConnect", () => clearTimeout(connecting)));
+      req.on("close", () => clearTimeout(connecting));
       req.on("error", reject);
       req.end(body);
     });
@@ -355,7 +362,11 @@ export async function startGate(
       stats.pages.distinct = pagePaths.size;
     }
     if (op?.rps) await pace(op.operationId, op.rps);
-    const upstream = await send(req.method, req.url, extra, body);
+    const upstream = await send(req.method, req.url, extra, body).catch((e) => {
+      stats.upstreamErrors++; // even when ZAP has given up waiting: this request was not tested
+      e.counted = true;
+      throw e;
+    });
     const status = upstream.statusCode;
     // Caddy answers these when the app behind it is down. An api route may answer 503 itself.
     if (status === 502 || status === 504 || (status === 503 && !op)) stats.unavailable++;
@@ -419,9 +430,9 @@ export async function startGate(
   const inner = https.createServer(
     { cert: readFileSync(config.cert), key: readFileSync(config.key) },
     (req, res) => {
-      handle(req, res).catch(() => {
-        // ZAP hanging up is not the server's fault
-        if (!req.socket.destroyed) stats.upstreamErrors++;
+      handle(req, res).catch((e) => {
+        // an answer cut by ZAP hanging up is not the server's fault
+        if (!e.counted && !req.socket.destroyed) stats.upstreamErrors++;
         log("upstream error");
         if (res.headersSent) return res.destroy();
         res.writeHead(502, { "content-length": "0", connection: "close" });

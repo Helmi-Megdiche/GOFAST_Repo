@@ -118,7 +118,7 @@ export function incomplete(role, { raw, origin, stats, ready, ops }) {
   const throttled = others.filter((o) => {
     const s = stats.ops[o.operationId] ?? {};
     const answers = ["2xx", "3xx", "4xx", "5xx"].reduce((n, k) => n + (s[k] ?? 0), 0);
-    return (s["429"] ?? 0) * 2 >= answers && s["429"] > 5;
+    return s["429"] === answers || (s["429"] * 2 >= answers && s["429"] > 5);
   });
   if (throttled.length)
     why.push(
@@ -358,6 +358,14 @@ export function markdown({ exit, run, sample, roles, findings: list }) {
       ),
     ),
     "",
+    ...(roles.some((r) => r.role === "visitor")
+      ? [
+          `Refuse after a few wrong codes, so only their refusal is tested: ${loadRoutes()
+            .limited.map((r) => r.operationId)
+            .join(", ")}.`,
+          "",
+        ]
+      : []),
     "## Refused by the gate",
     "",
     ...roles.map(

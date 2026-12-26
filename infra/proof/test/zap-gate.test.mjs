@@ -505,6 +505,64 @@ test("an app that goes down behind the server, a page error and a throttled page
   assert.equal(session.end, true, "the session probe alone does not see it");
 });
 
+test(
+  "a request the server never answered is counted, also when the client left first",
+  { timeout: 120_000 },
+  async () => {
+    const c = config();
+    const held = [];
+    let arrived;
+    // takes the connection and says nothing, like a network that was cut
+    const hole = net.createServer((socket) => {
+      socket.on("error", () => {});
+      held.push(socket);
+      arrived?.(socket);
+    });
+    await new Promise((r) => hole.listen(0, "127.0.0.1", r));
+    const start = () => startGate(c, SECRETS, { now: () => 0, sleep: async () => {} });
+    const real = c.dial.port;
+
+    const gate = await start();
+    c.dial.port = hole.address().port;
+    const reached = new Promise((r) => (arrived = r));
+    const client = net.connect(gate.port, "127.0.0.1", () =>
+      client.write(`CONNECT ${AUTHORITY} HTTP/1.1\r\nHost: ${AUTHORITY}\r\n\r\n`),
+    );
+    client.once("data", () => {
+      const secure = tls.connect({ socket: client, rejectUnauthorized: false }, () =>
+        secure.write(`GET /fr HTTP/1.1\r\nHost: ${AUTHORITY}\r\n\r\n`),
+      );
+      secure.on("error", () => {});
+    });
+    const upstreamSocket = await reached;
+    await new Promise((r) => client.on("close", r).destroy());
+    assert.equal(gate.stats.upstreamErrors, 0);
+    const counted = new Promise((r) => {
+      Object.defineProperty(gate.stats, "upstreamErrors", {
+        enumerable: true,
+        configurable: true,
+        get: () => 0,
+        set: r,
+      });
+    });
+    upstreamSocket.destroy();
+    assert.equal(await counted, 1);
+    c.dial.port = real;
+    await gate.stop();
+
+    // and the gate itself gives up on a connection that never comes
+    const impatient = await start();
+    Object.assign(c.dial, { port: hole.address().port });
+    c.connectMs = 50;
+    assert.equal(status(await request(impatient.port, "GET", "/fr")), 502);
+    c.dial.port = real;
+    delete c.connectMs;
+    assert.equal((await impatient.stop()).upstreamErrors, 1);
+    for (const s of held) s.destroy();
+    hole.close();
+  },
+);
+
 test("probes refuse what is not the staging server and the ZAP account", async () => {
   const refused = async (more, reason, secrets = SECRETS) => {
     const c = config(more);

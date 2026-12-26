@@ -512,6 +512,7 @@ test("report: apps that were down, throttled routes and an attack that did nothi
     s.requests = 5000;
     s.ops.getMe = { "2xx": 1, "4xx": 15, 429: 8 };
   });
+  assert.equal(change((s) => (s.ops.getMe = { "4xx": 2, 429: 2 })).status, 3, "only refusals");
   assert.match(throttled.one().why.join(), /mostly rate limited: getMe/);
   const page500 = change((s) =>
     Object.assign(s.pages, { failed: 1, failedPaths: ["/fr/compte/:x"] }),
