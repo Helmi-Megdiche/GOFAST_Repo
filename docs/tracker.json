@@ -539,6 +539,14 @@
    "note": "Scripts proven on the local stack. The run that counts waits on the staging server"
   },
   {
+   "id": "ZC5",
+   "group": "jan15",
+   "title": "Load test scripts (k6) for the website, quote, order, tracking and the back-office list",
+   "state": "done",
+   "prs": [666],
+   "note": "Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures"
+  },
+  {
    "id": "S13",
    "group": "jan15",
    "title": "Staging proofs on the server: ZAP, T60, k6",
@@ -1888,7 +1896,7 @@
   {
    "on": "Helmi",
    "what": "Give the k6 load figures",
-   "why": "Peak orders per day, peak factor and the p95 target, for the load test."
+   "why": "Three figures: orders on the busiest day within 12 months, how many times busier the peak hour is than the average hour, and the p95 target in milliseconds. The scripts are ready and refuse to run without them."
   },
   {
    "on": "Helmi",
