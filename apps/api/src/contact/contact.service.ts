@@ -16,6 +16,7 @@ import { sniffType } from "../files/sniff.ts";
 import { forgetObject } from "../files/upload.ts";
 import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
+import { isRedisLost } from "../auth/redis.ts";
 
 export type ContactRequestInput = Omit<components["schemas"]["ContactRequestInput"], "file">;
 export type ContactRequestCreated = components["schemas"]["ContactRequestCreated"];
@@ -96,7 +97,9 @@ export class ContactService {
 
   /** #241: the counters live in Redis; without them the form is 503, never unlimited. The error is not logged (it could hold a key). */
   private counters<T>(work: Promise<T>): Promise<T> {
-    return work.catch(() => {
+    return work.catch((error: unknown) => {
+      // T59: a lost Redis is the filter's 503, with its Retry-After and its one log line.
+      if (isRedisLost(error)) throw error;
       this.log.warn("contact counters unavailable");
       throw new ApiError("PROVIDER_UNAVAILABLE");
     });

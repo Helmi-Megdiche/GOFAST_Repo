@@ -120,7 +120,7 @@ On the driver and back-office hosts: `/v1/live` goes to `ws:4001`, `/v1/*` to `a
 
 | Path | Goes to |
 |---|---|
-| `/v1/*` | `api:4000` (Next never forwards `/v1`) |
+| `/v1/*` | `api:4000` (Next never forwards `/v1`); with two api copies (`--scale api=2`) the calls take turns, and a call that cannot connect to a copy goes to the next (T59) |
 | `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` reaches `/health` on the ws process. The WebSocket path for clients is `/ws/` |
 | `/stats/matomo.js`, `/stats/matomo.php` | `matomo:80`, the `/stats` prefix removed (FE-09, only with `compose.analytics.yaml`; otherwise 502) |
 | everything else under `/stats` | 404 (the Matomo admin is never public) |

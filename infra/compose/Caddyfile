@@ -208,6 +208,27 @@ Disallow: /
 	uri @hidden path_regexp (?i)^(/v1/driver/devices|/v1/recipient-links|/v1/offer-opt-outs|(?:/(?:fr|ar|en))?/(?:d|stop))/hidden $1/{vars.secret_segment}
 }
 
+# The api, in one copy or more (T59). `api` is one name with the address of every copy: Caddy asks for the list itself, or it would
+# keep to one copy. The copies take turns. A copy that is gone, or that a deploy moved to a new address, stays on the list for up to 5 s:
+# a call that cannot connect is tried again for longer than that, so the caller sees a wait, not a 502. Only a failed connection is tried
+# again (`lb_retry_match` matches nothing): once a call reached a copy, Caddy does not hand it to the next one. Argument: the door.
+(api) {
+	reverse_proxy {
+		dynamic a api 4000 {
+			refresh 5s
+		}
+		lb_policy round_robin # MUT-turns
+		lb_try_duration 7s # MUT-try
+		lb_retry_match {
+			expression false # MUT-once
+		}
+		transport http {
+			dial_timeout 1s
+		}
+		import upstream {args[0]}
+	}
+}
+
 # The live WebSocket and the api. Argument: the door.
 (v1) {
 	handle /v1/live {
@@ -221,9 +242,7 @@ Disallow: /
 		request_body {
 			max_size 6MB
 		}
-		reverse_proxy api:4000 {
-			import upstream {args[0]}
-		}
+		import api {args[0]}
 	}
 }
 
@@ -244,9 +263,7 @@ Disallow: /
 		request_body {
 			max_size 12MB
 		}
-		reverse_proxy api:4000 {
-			import upstream public
-		}
+		import api public
 	}
 	import v1 public
 	handle_path /ws/* {

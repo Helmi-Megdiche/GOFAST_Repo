@@ -405,7 +405,7 @@ matomo_count() { grep -c '^docker compose .* matomo$' "$CALLS"; }
 no_matomo_leak() { ! grep -qF FAKE-MATOMO "$CALLS" && [[ "$OUT" != *FAKE-MATOMO* ]] && no_secret_leak; }
 
 analytics_suite() { # script
-  local s="$1" v k i label
+  local s="$1" v k i label key
   local -a lines
   # Off: exactly today's docker calls.
   for label in none empty emptied; do
@@ -448,11 +448,14 @@ analytics_suite() { # script
     check "only ${MK[i]}: no value in the output" no_matomo_leak
   done
   # compose replaces $NAME in a value unless it is in single quotes, and prints the name: a part of a password in a public log
-  for v in 'MATOMO_DATABASE_PASSWORD=ab$FAKE-MATOMO-X' 'MATOMO_DATABASE_PASSWORD="ab$FAKE-MATOMO-X"' 'REDIS_PASSWORD=$FAKE-MATOMO-X'; do
-    new_env; matomo_env "$v"; refused_env "$s" "an unquoted dollar in ${v%%=*}" "single quotes around the value of ${v%%=*}"
+  # and the other ways compose takes a line, for a name this script does not read
+  for v in 'MATOMO_DATABASE_PASSWORD=ab$FAKE-MATOMO-X' 'MATOMO_DATABASE_PASSWORD="ab$FAKE-MATOMO-X"' 'REDIS_PASSWORD=$FAKE-MATOMO-X' \
+    'export REDIS_PASSWORD=ab$FAKE-MATOMO-X' ' REDIS_PASSWORD=ab$FAKE-MATOMO-X' 'REDIS_PASSWORD =ab$FAKE-MATOMO-X' 'REDIS_PASSWORD: ab$FAKE-MATOMO-X'; do
+    key=REDIS_PASSWORD; [[ "$v" = MATOMO* ]] && key=MATOMO_DATABASE_PASSWORD
+    new_env; matomo_env "$v"; refused_env "$s" "an unquoted dollar in '${v%%FAKE*}'" "single quotes around the value of $key,"
     check "that value is not shown" no_matomo_leak
   done
-  new_env; matomo_env "STAGING_PASSWORD_HASH='\$2a\$14\$fake'" "MATOMO_DATABASE_PASSWORD='ab\$cd'"; run_deploy "$s" "deploy $A $DA"
+  new_env; matomo_env "STAGING_PASSWORD_HASH='\$2a\$14\$fake'" "MATOMO_DATABASE_PASSWORD='ab\$cd'" "REDIS_PASSWORD: 'ab\$cd'" '# a note: 5$'; run_deploy "$s" "deploy $A $DA"
   check "a dollar in single quotes is fine" bash -c '[ "$1" = 0 ] && [ "$2" = 1 ]' _ "$RC" "$(matomo_count)"
   for v in '""' "''"; do
     new_env; matomo_env "MATOMO_DB_ROOT_PASSWORD=$v"; refused_env "$s" "a root password written $v is empty for compose too" "Missing: MATOMO_DB_ROOT_PASSWORD"

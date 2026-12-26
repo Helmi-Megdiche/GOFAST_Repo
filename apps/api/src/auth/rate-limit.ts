@@ -20,7 +20,12 @@ export class RateLimiter {
       .incr(key)
       .pttl(key)
       .exec();
-    const count = Number(res?.[1]?.[1] ?? 0);
+    // A command that failed inside the transaction is a reply here, not a rejection: a count that was not made must never read as 0,
+    // which would let the call pass.
+    const failed = res?.find(([error]) => error)?.[0];
+    if (failed) throw failed;
+    const count = res?.[1]?.[1];
+    if (typeof count !== "number") throw new Error("rate limit: no count");
     const ttl = Number(res?.[2]?.[1] ?? windowMs);
     return { allowed: count <= limit, count, retryAfterMs: ttl > 0 ? ttl : windowMs };
   }

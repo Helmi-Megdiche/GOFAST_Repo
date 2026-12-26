@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import type { components } from "@fastgo/contract";
+import { Logger } from "@nestjs/common";
 import { WebSocket, WebSocketServer } from "ws";
 import { sessionKeyOf } from "../auth/crypto.ts";
-import type { Redis } from "../auth/redis.ts";
+import { isRedisLost, type Redis } from "../auth/redis.ts";
 import { type StaffAccess, staffRefused } from "../http/door.ts";
 import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
 import { errorMessage } from "../http/messages.ts";
@@ -51,6 +52,7 @@ export function startLiveGateway(opts: {
     maxPayload: 1024,
     handleProtocols: (protocols) => (protocols.has(LIVE_PROTOCOL) ? LIVE_PROTOCOL : false),
   });
+  const log = new Logger("live");
   const conns = new Map<WebSocket, Conn>();
   const send = (ws: WebSocket, frame: LiveMessage) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame));
@@ -61,6 +63,7 @@ export function startLiveGateway(opts: {
     code: ErrorCode,
     acceptLanguage: string | undefined,
     retryAfterSeconds?: number,
+    traceId: string = randomUUID(),
   ) => {
     const status = STATUS_OF[code];
     const body = JSON.stringify({
@@ -68,7 +71,7 @@ export function startLiveGateway(opts: {
         code,
         message: errorMessage(code, acceptLanguage),
         fields: [],
-        trace_id: randomUUID(),
+        trace_id: traceId,
       },
     });
     const retry = retryAfterSeconds ? `retry-after: ${retryAfterSeconds}\r\n` : "";
@@ -126,8 +129,21 @@ export function startLiveGateway(opts: {
           heartbeat_seconds: heartbeatSeconds,
         });
       });
-    } catch {
-      if (!socket.destroyed) refuse(socket, "INTERNAL_ERROR", undefined);
+    } catch (error) {
+      if (socket.destroyed) return;
+      if (!isRedisLost(error)) return refuse(socket, "INTERNAL_ERROR", undefined);
+      // T59: the session cannot be read: refused before the upgrade, like the API's routes.
+      const traceId = randomUUID();
+      log.warn(
+        JSON.stringify({ event: "redis_unavailable", operation: "live", trace_id: traceId }),
+      );
+      refuse(
+        socket,
+        "PROVIDER_UNAVAILABLE",
+        req.headers["accept-language"],
+        PROVISIONAL.redisRetryAfterSeconds,
+        traceId,
+      );
     }
   };
   server.on("upgrade", (req, socket, head) => void onUpgrade(req, socket, head));
