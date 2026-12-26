@@ -2577,6 +2577,7 @@
         "zonesError": "Impossible de charger les zones.",
         "labels": {
           "button": "Imprimer les étiquettes",
+          "format": "Format des étiquettes",
           "busy": "Préparation…",
           "column": "Sélection",
           "selectOrder": "Sélectionner la commande {number}",

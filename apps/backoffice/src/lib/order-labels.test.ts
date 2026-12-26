@@ -66,13 +66,13 @@ describe("ZB7 BO-08 labels of the ticked orders", () => {
       },
     });
 
-  it("asks for the ticked orders, repeated, in the language", async () => {
+  it("asks for the ticked orders, repeated, in the language and the format", async () => {
     const seen: Request[] = [];
-    const answer = await fetchOrderLabels(client(200, null, seen), ["a", "b"], "ar");
+    const answer = await fetchOrderLabels(client(200, null, seen), ["a", "b"], "ar", "thermal");
     expect(answer.status).toBe("ok");
     const url = new URL(seen[0]!.url);
     expect(url.pathname).toBe("/v1/parcel-labels");
-    expect(url.search).toBe("?order_id=a&order_id=b&lang=ar");
+    expect(url.search).toBe("?order_id=a&order_id=b&lang=ar&format=thermal");
   });
 
   it.each([
@@ -83,6 +83,8 @@ describe("ZB7 BO-08 labels of the ticked orders", () => {
     [409, "busy", "unavailable"],
     [500, null, "unavailable"],
   ] as const)("answers a %i %s as %s", async (status, reason, expected) => {
-    expect((await fetchOrderLabels(client(status, reason), ["a"], "fr")).status).toBe(expected);
+    expect((await fetchOrderLabels(client(status, reason), ["a"], "fr", "a6")).status).toBe(
+      expected,
+    );
   });
 });

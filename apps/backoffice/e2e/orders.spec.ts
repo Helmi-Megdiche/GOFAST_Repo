@@ -430,7 +430,7 @@ for (const locale of LOCALES) {
     await expect(link).toHaveText(t.printLabels);
     await expect(link).toHaveAttribute(
       "href",
-      `/v1/parcel-labels?order_id=${ID_A}&lang=${locale.code}`,
+      `/v1/parcel-labels?order_id=${ID_A}&lang=${locale.code}&format=a6`,
     );
   });
 }

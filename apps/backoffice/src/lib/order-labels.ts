@@ -1,6 +1,7 @@
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 import { todayTunis } from "./dates";
+import type { LabelFormat } from "./label-format";
 
 // ZB7 BO-08 (mockup A02 "Imprimer les étiquettes"): the orders ticked on the list, and their labels in one PDF.
 
@@ -48,10 +49,11 @@ export async function fetchOrderLabels(
   client: ApiClient,
   ids: string[],
   lang: Locale,
+  format: LabelFormat,
 ): Promise<LabelsAnswer> {
   try {
     const { data, error, response } = await client.GET("/v1/parcel-labels", {
-      params: { query: { order_id: ids, lang } },
+      params: { query: { order_id: ids, lang, format } },
       querySerializer: { array: { style: "form", explode: true } },
       parseAs: "blob",
     });

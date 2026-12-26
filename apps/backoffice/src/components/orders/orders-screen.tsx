@@ -133,7 +133,8 @@ export function OrdersScreen() {
       <PageHeader
         title={nav("commandes")}
         actions={
-          <>
+          // Aligned at the top: the hint under the label format must not move the other buttons.
+          <div className="flex flex-wrap items-start gap-2">
             {role && canCreateOrder(role) ? (
               <Button as={Link} href="/commandes/nouvelle" size="sm">
                 {phoneOrder("newOrder")}
@@ -152,7 +153,7 @@ export function OrdersScreen() {
                 onStale={refresh}
               />
             ) : null}
-          </>
+          </div>
         }
       />
       <FilterBar
