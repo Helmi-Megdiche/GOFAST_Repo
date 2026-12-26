@@ -56,28 +56,38 @@ describe("PRO-06: the api adapter of the labels", () => {
     ]);
   });
 
-  it("PRO-06: print repeats order_id, sends the page language and returns the file", async () => {
+  it("PRO-06: print repeats order_id, sends the page language and the format, returns the file", async () => {
     const { labels, seen } = port(
       () => new Response("%PDF-1.4", { headers: { "Content-Type": "application/pdf" } }),
     );
-    const result = await labels.print(session, ids, "ar");
+    const result = await labels.print(session, ids, "ar", "thermal");
     expect(result.status).toBe("ok");
     if (result.status === "ok") expect(await result.pdf.text()).toBe("%PDF-1.4");
     const url = new URL(seen[0]!.url);
     expect(url.pathname).toBe("/v1/parcel-labels");
     expect(url.searchParams.getAll("order_id")).toEqual(ids);
     expect(url.searchParams.get("lang")).toBe("ar");
+    expect(url.searchParams.get("format")).toBe("thermal");
+  });
+
+  it("PRO-06: A6 is sent too, not left to the API's default", async () => {
+    const { labels, seen } = port(() => new Response("%PDF-1.4"));
+    await labels.print(session, ids, "fr", "a6");
+    expect(new URL(seen[0]!.url).searchParams.get("format")).toBe("a6");
   });
 
   it("PRO-06: 409 noParcelToLabel and 404 are results", async () => {
     const taken = port(() => refusal(409, "STATE_CONFLICT", "noParcelToLabel"));
-    expect(await taken.labels.print(session, ids, "fr")).toEqual({ status: "nothingToLabel" });
+    expect(await taken.labels.print(session, ids, "fr", "a6")).toEqual({
+      status: "nothingToLabel",
+    });
     const gone = port(() => refusal(404, "NOT_FOUND"));
-    expect(await gone.labels.print(session, ids, "fr")).toEqual({ status: "changed" });
+    expect(await gone.labels.print(session, ids, "fr", "a6")).toEqual({ status: "changed" });
   });
 
   it("PRO-06: 401, 500, another 409 and a cut throw", async () => {
-    const throwing = (answer: () => Response) => port(answer).labels.print(session, ids, "fr");
+    const throwing = (answer: () => Response) =>
+      port(answer).labels.print(session, ids, "fr", "a6");
     await expect(throwing(() => refusal(401, "AUTH_REQUIRED"))).rejects.toThrow(AuthRequiredError);
     await expect(throwing(() => refusal(500, "INTERNAL_ERROR"))).rejects.toThrow(ServerError);
     await expect(throwing(() => refusal(409, "STATE_CONFLICT"))).rejects.toThrow(ServerError);

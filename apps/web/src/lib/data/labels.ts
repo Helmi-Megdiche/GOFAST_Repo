@@ -14,6 +14,13 @@ export const NOT_PICKED_UP: OrderStatus[] = ["received", "confirmed", "assigned"
 /** PROVISIONAL (MER8): the contract takes 50 orders per call. */
 export const MAX_ORDERS = 50;
 
+/** The sizes the file comes in (contract, `format`): A6, or a thermal printer's 100 x 150 mm. */
+export const LABEL_FORMATS = ["a6", "thermal"] as const;
+export type LabelFormat = (typeof LABEL_FORMATS)[number];
+
+/** Page sizes of the mock file, in PDF points. */
+const PAGE_SIZE: Record<LabelFormat, string> = { a6: "298 420", thermal: "283.46 425.2" };
+
 export type LabelOrder = {
   id: string;
   code: string;
@@ -98,13 +105,13 @@ export async function listLabelOrders(session: Session): Promise<LabelOrder[]> {
   return mockRows(session);
 }
 
-/** A valid one-page A6 PDF that says it is an example: the real labels come from the API. */
-export function examplePdf(): string {
+/** A valid one-page PDF that says it is an example: the real labels come from the API. */
+export function examplePdf(format: LabelFormat): string {
   const text = "BT /F1 18 Tf 40 360 Td (EXEMPLE / SAMPLE) Tj ET";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 298 420] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_SIZE[format]}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,
     `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
@@ -125,6 +132,7 @@ export async function printLabels(
   session: Session,
   orderIds: string[],
   _locale: Locale,
+  format: LabelFormat,
 ): Promise<PrintResult> {
   await mockDelay();
   if (consumeFailNext("printLabels")) throw new NetworkError();
@@ -132,5 +140,5 @@ export async function printLabels(
   if (orderIds.some((id) => !mine.includes(id))) return { status: "changed" };
   if (!mockRows(session).some((row) => orderIds.includes(row.id)))
     return { status: "nothingToLabel" };
-  return { status: "ok", pdf: new Blob([examplePdf()], { type: "application/pdf" }) };
+  return { status: "ok", pdf: new Blob([examplePdf(format)], { type: "application/pdf" }) };
 }
