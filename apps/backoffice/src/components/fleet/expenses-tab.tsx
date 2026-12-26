@@ -56,7 +56,8 @@ import { Km, Litres, Notice, VehicleCell, VehicleOptions, useVehicleChoices } fr
 import { ReceiptPicker, useReceipt } from "./receipt";
 import { useAddressFilters } from "../use-address-filters";
 
-type Done = "added" | "addedWithoutReceipt" | "saved" | "removed" | "receiptAdded";
+type Done =
+  "added" | "addedWithoutReceipt" | "addedCheckReceipt" | "saved" | "removed" | "receiptAdded";
 
 /**
  * A27, tab Dépenses (GES-07, DR31): the expenses of the fleet and their receipts. The filters are in the address; the total and the count
@@ -616,7 +617,7 @@ function AttachDialog({
 }) {
   const t = useTranslations("backoffice.fleet.expenses");
   const actions = useTranslations("backoffice.fleet.actions");
-  const receipt = useReceipt();
+  const receipt = useReceipt("expense_receipt");
   async function submit() {
     if (await receipt.send(item.id)) onSent();
   }
@@ -637,7 +638,7 @@ function AttachDialog({
         {t(`categories.${item.category}`)} · <DateOnly value={item.spent_on} style="mediumDate" /> ·{" "}
         <Money millimes={item.amount_millimes} />
       </p>
-      <ReceiptPicker receipt={receipt} required />
+      <ReceiptPicker receipt={receipt} label={t("receipt")} required />
     </FormDialog>
   );
 }

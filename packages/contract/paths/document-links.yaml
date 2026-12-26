@@ -2,16 +2,17 @@ get:
   operationId: listDocumentLinks
   summary: Find what a new document can be linked to
   description: >-
-    Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles, expenses or HR files for one kind, with a label. An
+    Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles, expenses, HR files or supplier purchases for one kind, with a label. An
     order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a
     company), local (8 digits) or E.164; a closed private account is never here; for
     `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or
     without spaces), its name or its driver contains `q`. For `expense_receipt` (GES-07, PROVISIONAL), an expense not removed: its supplier, or
     the plate (with or without spaces) or name of its vehicle, contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. An HR file
-    (`staff_document`): its full name contains `q`, people with or without an account, and those who have left. The answer holds names, tracking numbers and plates only, never a
+    (`staff_document`): its full name contains `q`, people with or without an account, and those who have left. A supplier purchase (`purchase_document`, GES-10, PROVISIONAL), not removed: its supplier or number contains
+    `q`, or `q` is its day `YYYY-MM-DD`; newest first. The answer holds names, tracking numbers and plates only, never a
     phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent,
     customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics,
-    admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR36). Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31),
+    admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR36); `purchase_document` accountant, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31),
     although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`)
     applies.
   tags: [documents]

@@ -11,9 +11,10 @@ import { failureOf, listAnswer, type Failure, type ListAnswer, type StepAnswerOf
 import type { ApiClient } from "./api";
 import { dayNumber } from "./dates";
 import { wireName } from "./file-name";
-import { canReadOrderFile } from "./claims";
+import { canReadClaims, canReadOrderFile } from "./claims";
 import { readsExpenses } from "./fleet-view";
 import { canReadCompany } from "./merchants";
+import { readsPurchases } from "./purchases";
 import { canOpen, type ShellRole } from "./nav";
 
 // GES-02 (DR31, screen A28): the documents library. Who reads, adds and removes each kind is data of packages/domain; the API checks again.
@@ -29,7 +30,9 @@ const CHIP_KINDS = {
   preuves: ["delivery_proof"],
   contrats: ["contract"],
   vehicules: ["vehicle_document"],
-  justificatifs: ["expense_receipt"],
+  justificatifs: ["expense_receipt", "purchase_document", "payment_proof"],
+  reclamations: ["claim_file"],
+  reversements: ["cod_statement"],
   rh: ["staff_document"],
   autres: ["order_document", "customer_document", "driver_document"],
 } as const satisfies Record<string, readonly DocumentKind[]>;
@@ -115,18 +118,18 @@ export function documentQuery(
 
 // ---- Rows -----------------------------------------------------------------------------------------------------------------------
 
-export const iconOfDocument = (kind: DocumentKind): IconName =>
-  kind === "delivery_proof"
-    ? "cam"
-    : kind === "contract"
-      ? "doc"
-      : kind === "vehicle_document"
-        ? "shield"
-        : kind === "staff_document"
-          ? "users"
-          : kind === "expense_receipt"
-            ? "rcpt"
-            : "file";
+const ICON_OF: Partial<Record<DocumentKind, IconName>> = {
+  delivery_proof: "cam",
+  contract: "doc",
+  vehicle_document: "shield",
+  staff_document: "users",
+  expense_receipt: "rcpt",
+  purchase_document: "box",
+  claim_file: "msg",
+  payment_proof: "cash",
+  cod_statement: "ref",
+};
+export const iconOfDocument = (kind: DocumentKind): IconName => ICON_OF[kind] ?? "file";
 
 /**
  * The warning starts this many days before the expiry date. Provisional, unsourced (RV-07): the cahier gives no value for a library
@@ -139,7 +142,7 @@ export type Retention =
   | { kind: "today" }
   | { kind: "expiresIn"; days: number; soon: boolean }
   | { kind: "years" | "months"; count: number }
-  | { kind: "contract" | "unset" };
+  | { kind: "contract" | "claim" | "unset" };
 
 /** The "Conservation" cell. `today` is the calendar date in Africa/Tunis. */
 export function retentionOf(
@@ -159,13 +162,17 @@ export function retentionOf(
     return months % 12 === 0
       ? { kind: "years", count: months / 12 }
       : { kind: "months", count: months };
-  return { kind: doc.kind === "contract" ? "contract" : "unset" };
+  if (doc.kind === "contract") return { kind: "contract" };
+  return { kind: doc.kind === "claim_file" ? "claim" : "unset" };
 }
 
-/** "Lié à": the page of the order, the customer, the driver, the vehicle, the expenses or the HR file, or null when the role may not open it. */
+/**
+ * "Lié à": the page of the order, the customer, the driver, the vehicle, the expenses, the purchases, the claim or the HR file, or null when
+ * the role may not open it. The label of a claim is its reference, which its page takes.
+ */
 export function linkPath(
   role: ShellRole,
-  link: Pick<Document["link"], "type" | "id">,
+  link: Pick<Document["link"], "type" | "id"> & Partial<Pick<Document["link"], "label">>,
 ): string | null {
   // GES-06: an HR file, for those who read HR (DR36).
   if (link.type === "staff") return canOpen(role, "rh") ? `/rh/${link.id}` : null;
@@ -173,6 +180,13 @@ export function linkPath(
   // GES-07: an expense has no page of its own: the Dépenses tab, for those who read the expenses.
   if (link.type === "expense")
     return readsExpenses(role) && canOpen(role, "flotte") ? "/flotte?vue=depenses" : null;
+  // GES-10: a purchase has no page of its own either.
+  if (link.type === "purchase")
+    return readsPurchases(role) && canOpen(role, "achats") ? "/achats" : null;
+  if (link.type === "claim")
+    return link.label && canReadClaims(role) && canOpen(role, "reclamations")
+      ? `/reclamations/${encodeURIComponent(link.label)}`
+      : null;
   const [slug, may] =
     link.type === "order"
       ? (["commandes", canReadOrderFile(role)] as const)
@@ -260,11 +274,13 @@ export function createDocumentKeys(make: () => string = () => crypto.randomUUID(
   };
 }
 
-export type RemoveRefusal = "forbidden" | "gone" | "unavailable";
+export type RemoveRefusal = "forbidden" | "gone" | "monthClosed" | "unavailable";
 /** Null: nothing says whether the document was removed (a 5xx other than 503). "unavailable" is a removal that did not happen. */
 export const removeRefusalOf = (status: number): RemoveRefusal | null => {
   if (status === 403) return "forbidden";
   if (status === 404) return "gone";
+  // The only conflict of `removeDocument`: the accounting month of the expense or purchase was closed meanwhile (XA10).
+  if (status === 409) return "monthClosed";
   return status === 503 || (status >= 400 && status < 500) ? "unavailable" : null;
 };
 
@@ -360,7 +376,10 @@ export type OpenDocumentAnswer =
   | { status: "refused"; refusal: "gone" | "forbidden" }
   | { status: "unauthorized" | "unavailable" };
 
-/** GET /v1/documents/{source}/{id}/file: the bytes. Each call is written in the audit log. `lang` is for the invoices' PDF. */
+/** The sources whose PDF is written in the reader's language. */
+const LANG_SOURCES: readonly Document["source"][] = ["invoice", "credit_note", "cod_statement"];
+
+/** GET /v1/documents/{source}/{id}/file: the bytes. Each call is written in the audit log. `lang` is for the PDF of an invoice or a statement. */
 export async function openLibraryDocument(
   client: ApiClient,
   doc: Pick<Document, "source" | "id">,
@@ -370,7 +389,7 @@ export async function openLibraryDocument(
     const { data, response } = await client.GET("/v1/documents/{source}/{id}/file", {
       params: {
         path: { source: doc.source, id: doc.id },
-        query: doc.source === "invoice" || doc.source === "credit_note" ? { lang } : {},
+        query: LANG_SOURCES.includes(doc.source) ? { lang } : {},
       },
       parseAs: "blob",
     });

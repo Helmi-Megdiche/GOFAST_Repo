@@ -1448,6 +1448,13 @@
    "prs": [659]
   },
   {
+   "id": "ZB6",
+   "group": "borest",
+   "title": "Files on supplier purchases, and claim files, proofs of payment and COD statements in the documents library",
+   "state": "done",
+   "prs": [663]
+  },
+  {
    "id": "XA7",
    "group": "borest",
    "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",

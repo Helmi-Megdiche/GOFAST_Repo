@@ -7518,7 +7518,9 @@
         "vehicules": "Véhicules",
         "autres": "Autres",
         "justificatifs": "Justificatifs",
-        "rh": "RH"
+        "rh": "RH",
+        "reclamations": "Réclamations",
+        "reversements": "Reversements"
       },
       "caption": "Documents",
       "listHeading": "Liste des documents",
@@ -7540,7 +7542,11 @@
         "driver_document": "Document livreur",
         "vehicle_document": "Document véhicule",
         "expense_receipt": "Justificatif de dépense",
-        "staff_document": "Document RH"
+        "staff_document": "Document RH",
+        "purchase_document": "Pièce d'achat",
+        "claim_file": "Pièce jointe de réclamation",
+        "payment_proof": "Preuve de paiement",
+        "cod_statement": "Relevé COD"
       },
       "noName": "Nom effacé",
       "empty": "Aucun document.",
@@ -7558,7 +7564,8 @@
         "years": "{count, plural, one {<n>#</n> an} other {<n>#</n> ans}}",
         "months": "{count, plural, one {<n>#</n> mois} other {<n>#</n> mois}}",
         "contract": "Durée du contrat",
-        "unset": "À fixer"
+        "unset": "À fixer",
+        "claim": "Durée de la réclamation"
       },
       "failure": {
         "gone": "Ce document n'est plus disponible : il a été retiré ou effacé.",
@@ -7575,7 +7582,8 @@
         "forbidden": "Vous n'avez pas le droit de retirer ce document.",
         "gone": "Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste.",
         "unavailable": "Le retrait n'a pas abouti. Réessayez.",
-        "lost": "Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste."
+        "lost": "Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste.",
+        "monthClosed": "Le mois est clôturé en comptabilité : ce document ne peut plus être retiré."
       },
       "form": {
         "title": "Ajouter un document",
@@ -7587,7 +7595,8 @@
           "driver": "Livreur (nom)",
           "vehicle": "Véhicule (immatriculation, nom ou livreur)",
           "expense": "Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ)",
-          "staff": "Personne (nom)"
+          "staff": "Personne (nom)",
+          "purchase": "Achat (fournisseur, numéro ou jour AAAA-MM-JJ)"
         },
         "linkHint": "Saisissez au moins 2 caractères, puis choisissez dans la liste.",
         "searching": "Recherche…",
@@ -8258,7 +8267,9 @@
         "correctKm": "Corriger le kilométrage",
         "correctKmOf": "Corriger le kilométrage : {category}, {day}",
         "kmOnly": "Le mois est clôturé : seul le kilométrage peut encore être corrigé. Videz le champ pour le retirer.",
-        "purchase": "Achat : <what></what>"
+        "purchase": "Achat : <what></what>",
+        "addedCheckReceipt": "Dépense ajoutée. Vérifiez dans la liste si le justificatif est arrivé.",
+        "savedUnsure": "La dépense est enregistrée, mais nous ne savons pas si le justificatif est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois."
       },
       "mileage": {
         "title": "Kilométrage",
@@ -9137,7 +9148,8 @@
         "note": "Note",
         "fleet": "Dont flotte",
         "amount": "Montant",
-        "actions": "Actions"
+        "actions": "Actions",
+        "files": "Fichiers"
       },
       "covered": "{count, plural, one {<n>#</n> dépense} other {<n>#</n> dépenses}}",
       "overBadge": "Dépasse l'achat",
@@ -9168,7 +9180,17 @@
       "removeText": "Il quitte la liste et le total. Les dépenses de flotte qu'il couvrait restent, sans achat.",
       "added": "Achat ajouté.",
       "saved": "Achat enregistré.",
-      "removed": "Achat retiré."
+      "removed": "Achat retiré.",
+      "attachLabel": "Joindre un fichier : {supplier}, {day}",
+      "attachTitle": "Joindre un fichier",
+      "send": "Envoyer le fichier",
+      "retrySend": "Renvoyer le fichier",
+      "savedNotSent": "L'achat est enregistré, mais le fichier n'a pas été envoyé. Renvoyez-le ici : l'achat ne sera pas créé une deuxième fois.",
+      "skip": "Terminer sans fichier",
+      "addedWithoutFile": "Achat ajouté sans fichier.",
+      "fileAdded": "Fichier ajouté.",
+      "addedCheckFile": "Achat ajouté. Vérifiez dans la liste si le fichier est arrivé.",
+      "savedUnsure": "L'achat est enregistré, mais nous ne savons pas si le fichier est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois."
     }
   },
   "driverApp": {

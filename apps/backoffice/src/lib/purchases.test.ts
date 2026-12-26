@@ -10,6 +10,7 @@ import {
   purchaseForm,
   purchaseQuery,
   purchaseSearch,
+  attachesPurchaseFiles,
   readsPurchases,
   writesPurchases,
   type Purchase,
@@ -46,6 +47,7 @@ const purchase: Purchase = {
     },
   ],
   expenses_total_millimes: 1,
+  documents: [],
   editable: true,
   entered_by: { id: "u1", name: "Nadia B." },
   entered_at: "2026-12-20T10:00:00Z",
@@ -62,6 +64,11 @@ describe("GES-10 supplier purchases", () => {
       expect(readsPurchases(role)).toBe(false);
       expect(canOpen(role, "achats")).toBe(false);
     }
+  });
+
+  it("GES-10 DR31: the accountant and the admin attach a file, the other readers only open it", () => {
+    for (const role of ["management", "operations", "accountant", "admin"] as const)
+      expect(attachesPurchaseFiles(role)).toBe(role === "accountant" || role === "admin");
   });
 
   it("keeps the filters in the address and drops bad values", () => {

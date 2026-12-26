@@ -1,5 +1,6 @@
 import type { components, paths } from "@fastgo/contract";
 import {
+  DOCUMENTS,
   PURCHASE_MAX_MILLIMES,
   PURCHASE_READERS,
   PURCHASE_WRITERS,
@@ -28,6 +29,10 @@ export const readsPurchases = (role: BackofficeRole): boolean =>
   (PURCHASE_READERS as readonly string[]).includes(role);
 export const writesPurchases = (role: BackofficeRole): boolean =>
   (PURCHASE_WRITERS as readonly string[]).includes(role);
+
+/** GES-10, DR31: who adds a file to a purchase, in a closed month too. */
+export const attachesPurchaseFiles = (role: BackofficeRole): boolean =>
+  DOCUMENTS.purchase_document.adders.includes(role);
 
 /** The most expenses added in one save (the contract's PurchaseExpenseIds). */
 export const PURCHASE_MAX_EXPENSES = 100;

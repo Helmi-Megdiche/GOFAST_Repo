@@ -25,7 +25,7 @@ import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { VehicleOptions } from "./parts";
 import { ReceiptPicker, useReceipt } from "./receipt";
 
-export type ExpenseSaved = "added" | "addedWithoutReceipt" | "saved";
+export type ExpenseSaved = "added" | "addedWithoutReceipt" | "addedCheckReceipt" | "saved";
 
 /**
  * Add (with an optional receipt) or correct an expense. The expense is created first, then the receipt is sent. When the receipt does not
@@ -61,7 +61,7 @@ export function ExpenseDialog({
   const [created, setCreated] = useState<FleetExpense | null>(null);
   const write = useFleetWrite();
   const said = useFieldError(write.errors);
-  const receipt = useReceipt();
+  const receipt = useReceipt("expense_receipt");
   const change = (next: Partial<ExpenseForm>) => {
     setForm((f) => ({ ...f, ...next }));
     write.clear();
@@ -114,16 +114,22 @@ export function ExpenseDialog({
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => (created ? onSaved("addedWithoutReceipt") : onClose(write.stale.current))}
+      onClose={() =>
+        created
+          ? onSaved(receipt.unsure ? "addedCheckReceipt" : "addedWithoutReceipt")
+          : onClose(write.stale.current)
+      }
       wide={!created}
     >
       {created ? (
         <>
-          <Alert tone="warning">{t("savedNotSent")}</Alert>
+          {receipt.busy ? null : (
+            <Alert tone="warning">{t(receipt.unsure ? "savedUnsure" : "savedNotSent")}</Alert>
+          )}
           <p className="text-ink">
             {t(`categories.${created.category}`)} · <Money millimes={created.amount_millimes} />
           </p>
-          <ReceiptPicker receipt={receipt} required />
+          <ReceiptPicker receipt={receipt} label={t("receipt")} required />
         </>
       ) : (
         <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -229,7 +235,7 @@ export function ExpenseDialog({
           </Field>
           {item ? null : (
             <div className="sm:col-span-2">
-              <ReceiptPicker receipt={receipt} required={false} />
+              <ReceiptPicker receipt={receipt} label={t("receipt")} required={false} />
             </div>
           )}
         </div>
