@@ -7,7 +7,7 @@ post:
     an order and the next one after a refusal or a timeout (R303), which the dispatcher then makes by hand; an offer already sent stays with
     its driver, who can still accept it until it expires; the orders stay in the queue and the alerts of R303 are still raised; the pause
     never ends by itself. The delivery that a pickup gives at once to its own driver is not such an offer and goes on. The setting `auto_dispatch_lead_minutes` does not change. Already paused: 200 with the pause in force, nothing is
-    written. 409 STATE_CONFLICT, field `auto_dispatch`, reason `autoDispatchOff`: there is nothing to pause. Written in the audit log.
+    written. 409 STATE_CONFLICT, field `auto_dispatch`, reason `autoDispatchOff`: the setting is off, so the server makes no first offer and no pause can start (the next offer after a refusal, R303, goes on). Written in the audit log.
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: state

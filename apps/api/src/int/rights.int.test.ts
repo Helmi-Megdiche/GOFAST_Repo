@@ -117,6 +117,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.order_notes": { app: [], ro: "none", rls: true },
   // ZA6 (0189): the pauses of automatic dispatch, written and read by the definers of fastgo_order_writer only.
   "core.auto_dispatch_pauses": { app: [], ro: "none", rls: true },
+  "core.auto_dispatch_pause_waits": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -1394,6 +1395,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   // ZB7 (0186): a note is never changed; R105 deletes.
   "core.order_notes": { t: ["DELETE", "INSERT", "SELECT"] },
   // ZA6 (0189): a pause is only ever ended.
+  "core.auto_dispatch_pause_waits": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.auto_dispatch_pauses": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["resumed_at", "resumed_by"] },

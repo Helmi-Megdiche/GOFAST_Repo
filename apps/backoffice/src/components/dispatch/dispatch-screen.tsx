@@ -103,8 +103,12 @@ export function DispatchScreen() {
   const queueKey = filtersToSearch({ ...filters, order: null });
   // The zones seen so far: the contract has no list of zones, so the filter offers the ones the queue showed.
   const [zones, setZones] = useState<Record<string, string>>({});
+  // Which came first, the start of a queue read or the answer of a pause (useAutoPause).
+  const lastOrder = useRef(0);
+  const nextOrder = () => ++lastOrder.current;
   const { answer, reload, refresh } = useRead(
     async (client) => {
+      const started = nextOrder();
       const read = await fetchQueue(client, filtersToQueueQuery(filters));
       if (read.status === "ok")
         setZones((known) => {
@@ -113,7 +117,7 @@ export function DispatchScreen() {
           return Object.keys(next).length === Object.keys(known).length ? known : next;
         });
       // `at` is when the queue was read: the waiting times are counted from here, not from each render.
-      return { ...read, at: Date.now() };
+      return { ...read, at: Date.now(), started };
     },
     queueKey,
     ["order.status", "mission.status", "dispatch.pause"],
@@ -151,6 +155,7 @@ export function DispatchScreen() {
   }, [notice, confirm]);
 
   const autoPause = useAutoPause(answer, {
+    nextOrder,
     refresh,
     announce: (next) => {
       if (!running) setConfirm(null);

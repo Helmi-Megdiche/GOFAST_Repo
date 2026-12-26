@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button } from "@fastgo/ui";
 import { todayTunis } from "@/lib/dates";
@@ -20,15 +20,18 @@ type Outcome = "paused" | "resumed" | "off" | "gone" | "unavailable" | "forbidde
 
 /**
  * The pause as the screen knows it, and the two calls. `answer` is the queue read; the last good one is kept, so a read that runs or
- * fails never takes the band away. The answer of a call stands until a newer queue is read. `announce` puts a sentence in the notice of
+ * fails never takes the band away. The answer of a call stands until a queue whose read started after it: `nextOrder` numbers the starts of the
+ * reads and the answers of the calls (`started` on the read). `announce` puts a sentence in the notice of
  * the screen; `refresh` reads the queue again.
  */
 export function useAutoPause(
-  answer: (QueueAnswer & { at: number }) | null,
+  answer: (QueueAnswer & { at: number; started: number }) | null,
   {
+    nextOrder,
     announce,
     refresh,
   }: {
+    nextOrder: () => number;
     announce: (notice: { tone: "success" | "error"; text: string }) => void;
     refresh: () => void;
   },
@@ -39,12 +42,11 @@ export function useAutoPause(
   if (answer?.status === "ok" && answer !== kept) setKept(answer);
   const latest = answer?.status === "ok" ? answer : kept;
   const queue = latest?.status === "ok" ? latest.queue : null;
-  const latestRef = useRef(latest);
-  useEffect(() => {
-    latestRef.current = latest;
-  });
-  const [acted, setActed] = useState<{ pause: AutoPause | null; on: typeof latest } | null>(null);
-  const pause = acted && acted.on === latest ? acted.pause : (queue?.auto_dispatch_pause ?? null);
+  const [acted, setActed] = useState<{ pause: AutoPause | null; order: number } | null>(null);
+  const pause =
+    acted && (latest === null || latest.started < acted.order)
+      ? acted.pause
+      : (queue?.auto_dispatch_pause ?? null);
   // The ref stops a second click that comes before the button is drawn disabled.
   const busy = useRef(false);
   const [running, setRunning] = useState(false);
@@ -62,7 +64,7 @@ export function useAutoPause(
     }
     const outcome = result.status as Outcome;
     const done = outcome === "paused" || outcome === "resumed";
-    if (done) setActed({ pause: result.pause ?? null, on: latestRef.current });
+    if (done) setActed({ pause: result.pause ?? null, order: nextOrder() });
     announce({ tone: done ? "success" : "error", text: t(outcome) });
     refresh();
   };

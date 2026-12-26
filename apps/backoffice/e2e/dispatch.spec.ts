@@ -1377,6 +1377,50 @@ test("BO-15 ZA6 a cut connection says it may have been done and reads again; a f
   server.queueDown = false;
 });
 
+test("BO-15 ZA6 a queue read that started before the pause and lands after it keeps the band", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
+  const { server } = await pausable(page);
+  await open(page, "/fr/dispatch");
+  await expect(pauseButton(page)).toBeVisible();
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  const at = "2026-12-23T09:05:00Z";
+  const send = (frame: object) => sockets.at(-1)!.send(JSON.stringify(frame));
+  // the next queue read is held with the answer of before the pause; the ones after it fail
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let reads = 0;
+  await page.route(/\/v1\/dispatch\/queue/, async (route) => {
+    reads += 1;
+    if (reads > 1) return route.abort();
+    await held;
+    return route.fulfill({
+      json: queue([ITEM_1], { auto_dispatch_lead_minutes: 30, auto_dispatch_pause: null }),
+    });
+  });
+  send({ type: "ready", at, heartbeat_seconds: 25 });
+  send({
+    type: "event",
+    id: "00000000-0000-4000-8000-000000000002",
+    name: "order.status",
+    at,
+    data: {},
+  });
+  await expect.poll(() => reads).toBe(1);
+  await pauseButton(page).click();
+  await expect(band(page)).toBeVisible();
+  expect(server.pause).not.toBeNull();
+  const landed = page.waitForResponse(/\/v1\/dispatch\/queue/);
+  release();
+  await (await landed).finished();
+  // the old answer is drawn: its row says nothing of a pause
+  await expect(page.getByRole("table").getByText(fr.auto.state.searching)).toHaveCount(0);
+  await expect(band(page)).toBeVisible();
+  await expect(pauseButton(page)).toHaveCount(0);
+});
+
 test("BO-15 ZA6 the answer of a pause shows even when the queue cannot be read again", async ({
   page,
 }) => {

@@ -1093,6 +1093,31 @@ describe("BO-15 A07 R303: a refused or expired app offer of an order that waits 
     expect(await missionOf(a)).toMatchObject({ driver_id: next.id, status: "proposed" });
   });
 
+  it("BO-15 R303: during a pause, an order its round lets go alerts ten minutes after that, not at once", async () => {
+    await lead(600);
+    const a = await waitingPickup();
+    const round = await made([pick(a)]);
+    const pause = await call("POST", "/v1/dispatch/pauses", logistics.cookie);
+    expect(pause.statusCode).toBe(200);
+    const pass = (s: number) =>
+      runAutoDispatch(worker, () => new Date(env.clock.now + s * 1000)).then(() =>
+        count("gestion.staff_alerts", "kind = 'noDriverFound' and entity_id = $1::text", [a]),
+      );
+    try {
+      expect(await pass(0)).toBe(0);
+      expect(await pass(1800)).toBe(0);
+      expect((await call("DELETE", `/v1/rounds/${round.id}`, logistics.cookie)).statusCode).toBe(
+        204,
+      );
+      expect(await pass(1801)).toBe(0);
+      expect(await pass(2400)).toBe(0);
+      expect(await pass(2401)).toBe(1);
+    } finally {
+      await env.q("delete from core.auto_dispatch_pauses");
+      await lead(null);
+    }
+  });
+
   it("BO-15 R303: an order refused before it joined the round stays held", async () => {
     const a = await waitingPickup();
     const first = await driver();

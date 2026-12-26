@@ -1025,6 +1025,18 @@ export const autoDispatchPauses = core.table("auto_dispatch_pauses", {
   resumedAt: timestamp("resumed_at", { withTimezone: true }),
   resumedBy: uuid("resumed_by").references(() => accounts.id),
 });
+/** ZA6 (0189): during a pause, since when the server would search each leg (the delay of `noDriverFound`). The worker's pass only. */
+export const autoDispatchPauseWaits = core.table(
+  "auto_dispatch_pause_waits",
+  {
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    leg: text("leg").notNull(),
+    since: timestamp("since", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.leg] })],
+);
 
 /** FE-13 (0135), APP-04 (0160): the browsers and app devices an account is notified on. Secrets: reached through definers only, never read with this view. */
 export const pushSubscriptions = core.table("push_subscriptions", {

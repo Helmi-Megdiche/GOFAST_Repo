@@ -412,6 +412,7 @@ async function pickedUp(orderId: string, d: Driver, status: "taken" | "at_depot"
 
 beforeEach(async () => {
   await q(`delete from core.auto_dispatch_pauses`);
+  await q(`delete from core.auto_dispatch_pause_waits`);
   await q(`delete from core.auto_dispatch_choices`);
   await q(`delete from gestion.staff_alerts`);
   await q(`update core.missions set expires_at = null where status = 'proposed'`);
@@ -1264,6 +1265,8 @@ describe("BO-15 R303 DR08: the pause", () => {
     const o = await order({ slotHours: 2 });
     await paused();
     expect(await stateOf(o)).toBe("later");
+    expect(await auto()).toEqual(ZERO);
+    expect(await auto(HOUR_S)).toEqual(ZERO); // the pass that first sees it due
     expect(await auto(HOUR_S + 599)).toEqual(ZERO);
     expect(await auto(HOUR_S + 600)).toEqual({ ...ZERO, alerts: 1 });
   });
@@ -1297,6 +1300,7 @@ describe("BO-15 R303 DR08: the pause", () => {
     });
     const d = await ready({ name: "Resume A" });
     const o = await order({ confirmedAgo: 0 });
+    expect(await auto()).toEqual(ZERO);
     expect(await auto(600)).toEqual({ ...ZERO, alerts: 1 });
     await resumed(p.id);
     expect(await inForce()).toBeNull();
@@ -1328,6 +1332,7 @@ describe("BO-15 R303 DR08: the pause", () => {
       const p = await paused();
       const mine = (await legMissions(r))[0]!;
       expect((await refuse(mine.driver_id === a.id ? a : b, mine.id)).statusCode).toBe(200);
+      expect(await auto()).toEqual(ZERO);
       expect(await pass(121)).toMatchObject({ expired: 1, reoffered: 0, alerts: 2 });
       expect((await legMissions(o)).map((m) => m.status)).toEqual(["expired"]);
       expect((await legMissions(r)).map((m) => m.status)).toEqual(["refused"]);
@@ -1335,6 +1340,7 @@ describe("BO-15 R303 DR08: the pause", () => {
       expect((await alertsOf(o)).map((x) => x.kind)).toEqual(["missionRefusals"]);
       // ten minutes after its last offer ended, nobody has the order: the usual alert of R303 (the refusal at the clock, the expiry
       // two minutes later)
+      expect(await auto(120)).toEqual(ZERO);
       expect(await auto(599)).toEqual(ZERO);
       expect(await auto(600)).toEqual({ ...ZERO, alerts: 1 });
       expect(await noDriverAlerts(r)).toHaveLength(1);

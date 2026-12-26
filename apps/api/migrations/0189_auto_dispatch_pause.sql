@@ -6,13 +6,15 @@
 -- * While a pause is in force the server makes NO offer, first or again (`core.offer_due`, `core.dispatch_offers_due`). An offer already sent
 --   is untouched: it can be accepted and still expires (`core.run_offer_timeouts`, whose `missionRefusals` alerts go on).
 -- * `core.auto_dispatch_state` answers `paused` where it would answer `searching` or `nobody`. Its rules moved, unchanged, to
---   `core.auto_dispatch_plan`, which also gives when the first offer is due.
+--   `core.auto_dispatch_plan`.
 -- * `core.run_no_driver_alerts` also alerts, during a pause, an order the server would search, once nobody has had it for the usual delay.
+--   Nobody searches it, so the pass keeps in `core.auto_dispatch_pause_waits` since when it would: whatever held the order before (its lead
+--   time, a round, an offer), the delay counts from the first pass after that.
 -- * A round no longer holds an order whose app offer, made after the stop joined the round, was refused or expired (`core.round_holds`):
 --   it goes to the next driver (R303). `core.round_stops.joined_after` keeps the latest mission at the join, so no clock is compared.
 -- PROVISIONAL (the cahier names no pause; the protective choice each time): the pause covers the offers made again after a refusal or a
--- timeout too, it never ends by itself, and the setting `auto_dispatch_lead_minutes` does not change. With the setting off there is nothing
--- to pause.
+-- timeout too, it never ends by itself, and the setting `auto_dispatch_lead_minutes` does not change. With the setting off no pause can start
+-- (the offers after a refusal then go on, as before); a pause already in force stays, for them too.
 --
 -- Replaced functions, each from its latest body, changed only for this: `core.auto_dispatch_state` (0146), `core.offer_due` (0138),
 -- `core.round_holds` (0138), `core.dispatch_offers_due` and `core.run_no_driver_alerts` (0132). Time is `p_at` (RV-08).
@@ -48,6 +50,21 @@ grant select, insert, update (resumed_at, resumed_by) on core.auto_dispatch_paus
 create policy order_writer_select on core.auto_dispatch_pauses for select to fastgo_order_writer using (true);
 create policy order_writer_insert on core.auto_dispatch_pauses for insert to fastgo_order_writer with check (true);
 create policy order_writer_update on core.auto_dispatch_pauses for update to fastgo_order_writer using (true) with check (true);
+
+-- During a pause: the legs the server would search, and the first pass that saw each so. Emptied when no pause is in force.
+create table core.auto_dispatch_pause_waits (
+  order_id uuid not null references core.orders (id),
+  leg text not null check (leg in ('pickup', 'delivery')),
+  since timestamptz not null,
+  primary key (order_id, leg)
+);
+alter table core.auto_dispatch_pause_waits enable row level security;
+alter table core.auto_dispatch_pause_waits force row level security;
+revoke all on core.auto_dispatch_pause_waits from public;
+grant select, insert, delete on core.auto_dispatch_pause_waits to fastgo_order_writer;
+create policy order_writer_select on core.auto_dispatch_pause_waits for select to fastgo_order_writer using (true);
+create policy order_writer_insert on core.auto_dispatch_pause_waits for insert to fastgo_order_writer with check (true);
+create policy order_writer_delete on core.auto_dispatch_pause_waits for delete to fastgo_order_writer using (true);
 
 -- ---- when a stop joined its round ----------------------------------------------------------------------------------------------------------
 alter table core.round_stops add column joined_after uuid references core.missions (id);
@@ -87,8 +104,8 @@ create or replace function core.round_holds(p_order uuid, p_leg text, p_at times
 $$;
 
 -- ---- the state ----------------------------------------------------------------------------------------------------------------------------
--- The rules of 0146, unchanged, whatever a pause says; `due_at`: when the first offer is due. NULL state: automatic dispatch is off. Internal.
-create function core.auto_dispatch_plan(p_order uuid, p_leg text, p_at timestamptz) returns table (state text, due_at timestamptz)
+-- The rules of 0146, unchanged, whatever a pause says. NULL: automatic dispatch is off. Internal.
+create function core.auto_dispatch_plan(p_order uuid, p_leg text, p_at timestamptz) returns text
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_lead integer;
@@ -99,19 +116,19 @@ declare
   v_since timestamptz;
 begin
   select s.auto_dispatch_lead_minutes into v_lead from core.pricing_settings s;
-  if v_lead is null then return next; return; end if;
+  if v_lead is null then return null; end if;
   -- A07: a stop of an open round waits for this leg: the dispatcher gives the round
-  if core.round_holds(p_order, p_leg, p_at) then state := 'manual'; return next; return; end if;
+  if core.round_holds(p_order, p_leg, p_at) then return 'manual'; end if;
   select x.id, x.status, x.taken_back, x.expires_at, x.offered_at, x.finished_at into m from core.missions x
    where x.order_id = p_order and x.kind = p_leg order by x.offered_at desc, x.created_at desc, x.id desc limit 1;
   -- staff took it back: theirs until they offer it
-  if m.taken_back then state := 'manual'; return next; return; end if;
+  if m.taken_back then return 'manual'; end if;
   -- an offer with no end was never offered again by the server
-  if m.status in ('refused', 'expired') and m.expires_at is null then state := 'manual'; return next; return; end if;
+  if m.status in ('refused', 'expired') and m.expires_at is null then return 'manual'; end if;
   -- the pickup driver still has parcels: people arrange the hand-over
   if p_leg = 'delivery' and exists (select 1 from core.parcels p
                                      where p.order_id = p_order and p.status = 'taken' and p.id in (select core.delivery_ready_parcels(p_order))) then
-    state := 'manual'; return next; return;
+    return 'manual';
   end if;
   v_again := coalesce(m.status in ('refused', 'expired'), false);
   if p_leg = 'pickup' then
@@ -121,25 +138,22 @@ begin
       from core.delivery_ready_parcels(p_order) as ready (id) cross join lateral core.recipient_window(ready.id) c
      order by c.start_at, ready.id limit 1;
   end if;
-  -- when the server may make the FIRST offer (an offer again has no time of its own)
-  if not v_again then due_at := v_start - make_interval(mins => v_lead); end if;
   -- R302 "suitable vehicle": GOFAST has not given the rule (G-41), so the server makes no FIRST offer with a large parcel that leaves
   if not v_again and exists (select 1 from core.parcels p where p.order_id = p_order and p.size = 'large'
                                and (p_leg = 'pickup' or p.id in (select core.delivery_ready_parcels(p_order)))) then
-    state := 'manual'; return next; return;
+    return 'manual';
   end if;
   -- GES-09: the first offer waits for the recurring round; an offer already refused goes to the next driver (R303)
-  if p_leg = 'pickup' and not v_again and core.recurring_holds(p_order, p_at) then state := 'recurring'; return next; return; end if;
-  if v_end < p_at and not v_again then state := 'slotOver'; return next; return; end if;
-  if v_start - make_interval(mins => v_lead) > p_at and not v_again then state := 'later'; return next; return; end if;
+  if p_leg = 'pickup' and not v_again and core.recurring_holds(p_order, p_at) then return 'recurring'; end if;
+  if v_end < p_at and not v_again then return 'slotOver'; end if;
+  if v_start - make_interval(mins => v_lead) > p_at and not v_again then return 'later'; end if;
   -- `nobody`: the latest choice of the leg, made after the latest mission ended
   v_since := core.search_since(p_order, p_leg);
   if (select c.outcome = 'nobody' and (v_since is null or c.decided_at >= v_since) from core.auto_dispatch_choices c
        where c.order_id = p_order and c.leg = p_leg order by c.seq desc limit 1) then
-    state := 'nobody'; return next; return;
+    return 'nobody';
   end if;
-  state := 'searching';
-  return next;
+  return 'searching';
 end $$;
 revoke execute on function core.auto_dispatch_plan(uuid, text, timestamptz) from public;
 
@@ -148,9 +162,8 @@ revoke execute on function core.auto_dispatch_plan(uuid, text, timestamptz) from
 create or replace function core.auto_dispatch_state(p_order uuid, p_leg text, p_at timestamptz) returns text
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
-  v_state text;
+  v_state text := core.auto_dispatch_plan(p_order, p_leg, p_at);
 begin
-  select p.state into v_state from core.auto_dispatch_plan(p_order, p_leg, p_at) p;
   if v_state in ('searching', 'nobody') and exists (select 1 from core.auto_dispatch_pauses a where a.resumed_at is null) then
     return 'paused';
   end if;
@@ -208,33 +221,36 @@ declare
   v_alerts integer := 0;
   v_closed integer := 0;
   v_skipped integer := 0;
-  v_paused_at timestamptz;
+  v_paused boolean := false;
   r record;
 begin
   if p_at is null or p_alert_after_s is null then
     raise exception 'every argument is required' using errcode = 'null_value_not_allowed';
   end if;
   if (select s.auto_dispatch_lead_minutes from core.pricing_settings s) is not null then
-    v_paused_at := (select a.paused_at from core.auto_dispatch_pauses a where a.resumed_at is null);
+    v_paused := exists (select 1 from core.auto_dispatch_pauses a where a.resumed_at is null);
+  end if;
+  if v_paused then
+    with due as materialized (
+      select w.order_id, w.leg from core.dispatch_waiting() w where core.auto_dispatch_plan(w.order_id, w.leg, p_at) = 'searching'),
+    gone as (
+      delete from core.auto_dispatch_pause_waits x where not exists (select 1 from due d where d.order_id = x.order_id and d.leg = x.leg))
+    insert into core.auto_dispatch_pause_waits (order_id, leg, since) select d.order_id, d.leg, p_at from due d on conflict do nothing;
+  else
+    delete from core.auto_dispatch_pause_waits;
+  end if;
+  if (select s.auto_dispatch_lead_minutes from core.pricing_settings s) is not null then
     for r in select w.order_id, w.leg, k.key
                from core.dispatch_waiting() w
               cross join lateral (select 'R303:nobody:' || w.order_id || ':' || w.leg || ':' || (select count(*) from core.missions m
                        where m.order_id = w.order_id and m.kind = w.leg and m.accepted_at is not null) as key) k
-              -- the latest choice first: it is cheap, and most orders stop here (during a pause, an order with no choice may alert too)
-              where (v_paused_at is not null
-                     or (select c.outcome = 'nobody' and c.decided_at <= p_at - make_interval(secs => p_alert_after_s)
-                           from core.auto_dispatch_choices c where c.order_id = w.order_id and c.leg = w.leg order by c.seq desc limit 1))
+              -- the latest choice first: it is cheap, and most orders stop here
+              where (exists (select 1 from core.auto_dispatch_pause_waits x where x.order_id = w.order_id and x.leg = w.leg
+                                and x.since <= p_at - make_interval(secs => p_alert_after_s))
+                     or ((select c.outcome = 'nobody' and c.decided_at <= p_at - make_interval(secs => p_alert_after_s)
+                            from core.auto_dispatch_choices c where c.order_id = w.order_id and c.leg = w.leg order by c.seq desc limit 1)
+                         and core.auto_dispatch_plan(w.order_id, w.leg, p_at) = 'nobody'))
                 and not exists (select 1 from gestion.staff_alerts a where a.dedupe_key = k.key)
-                and exists (select 1 from core.auto_dispatch_plan(w.order_id, w.leg, p_at) p
-                             where (p.state = 'nobody'
-                                    and (select c.decided_at <= p_at - make_interval(secs => p_alert_after_s)
-                                           from core.auto_dispatch_choices c
-                                          where c.order_id = w.order_id and c.leg = w.leg order by c.seq desc limit 1))
-                                -- paused: nobody searches it, so the delay counts from the latest of the pause, the wait, the time the
-                                -- first offer was due and the end of the last offer
-                                or (v_paused_at is not null and p.state = 'searching'
-                                    and greatest(v_paused_at, w.waiting_since, p.due_at, core.search_since(w.order_id, w.leg))
-                                        <= p_at - make_interval(secs => p_alert_after_s)))
               order by w.sort_slot, w.waiting_since, w.order_id loop
      begin
       if gestion.order_alert('noDriverFound', 'R303', 'logistics', r.order_id, jsonb_build_object('leg', r.leg), r.key, p_at) then
