@@ -925,7 +925,7 @@ async function newPayout(company?: string): Promise<string> {
   ).rows[0].id as string;
 }
 /** INV2: a credit note of 1 millime proposed by customer service, and (approved) approved by operations: the accountant and operations are other people. */
-async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
+async function newCreditNote(status: "proposed" | "approved" | "rejected"): Promise<string> {
   // Born proposed (the guard of 0065 refuses anything else), then approved the way the definer does.
   const id = (
     await q(
@@ -934,11 +934,25 @@ async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
       [shared.individualInvoice, actors.customer_service!.id],
     )
   ).rows[0].id as string;
-  if (status === "approved")
+  if (status !== "proposed")
     await q(
       "update gestion.credit_notes set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
       [id, actors.operations!.id],
     );
+  // ZA5: issued (the trigger queues it), then refused by TTN.
+  if (status === "rejected") {
+    await q(
+      `update gestion.credit_notes set status = 'issued', issued_by = $2, issued_at = now(),
+              number = 'AV-2019-' || lpad((select count(*) + 1 from gestion.credit_notes where number like 'AV-2019-%')::text, 7, '0')
+        where id = $1`,
+      [id, actors.accountant!.id],
+    );
+    for (const set of [
+      "status = 'sending', attempts = 1, teif = '<x/>'",
+      "status = 'rejected', reject_code = 'bad-credit'",
+    ])
+      await q(`update gestion.ttn_submissions set ${set} where credit_note_id = $1`, [id]);
+  }
   return id;
 }
 async function seedShared() {
@@ -3157,6 +3171,20 @@ const DEFS: Record<string, Def> = {
         key: randomUUID(),
         snapshot: async () =>
           (await q("select status from gestion.credit_notes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
+  resendCreditNote: {
+    success: 200,
+    prepare: async () => {
+      const id = await newCreditNote("rejected");
+      return {
+        method: "POST",
+        url: `/v1/credit-notes/${id}/resend`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.ttn_submissions where credit_note_id = $1", [id]))
+            .rows[0].status,
       };
     },
   },

@@ -9,7 +9,9 @@ import {
   canSeeInvoices,
   canSeeInvoiceTotals,
   canSeePayments,
+  canResend,
   createRefund,
+  stepCreditNote,
   creditStep,
   fetchInvoiceRefunds,
   isPayableDate,
@@ -221,5 +223,35 @@ describe("R606 R608 DR26 refunds", () => {
     });
     const cut = { POST: vi.fn().mockRejectedValue(new TypeError("cut")) } as unknown as ApiClient;
     expect((await createRefund(cut, body, "k1")).status).toBe("unavailable");
+  });
+});
+
+describe("FIN-03 R604 resend of a refused credit note", () => {
+  const sent = (status: "rejected" | "queued" | "accepted" | "notSent") => ({
+    el_fatoora: { status, ttn_reference: null, qr_payload: null, accepted_at: null },
+  });
+  it("is offered to the accountant only, on a refused one only", () => {
+    expect(canResend("accountant", sent("rejected"))).toBe(true);
+    for (const status of ["queued", "accepted", "notSent"] as const)
+      expect(canResend("accountant", sent(status))).toBe(false);
+    expect(canResend("accountant", { el_fatoora: null })).toBe(false);
+    for (const role of ["management", "operations", "customer_service"] as const)
+      expect(canResend(role, sent("rejected"))).toBe(false);
+  });
+  it("R202 posts to /resend with the key, and names a moved state or a cut", async () => {
+    const post = vi.fn(async () => ({
+      error: { error: { code: "STATE_CONFLICT", fields: [{ reason: "notRejected" }] } },
+      response: new Response(null, { status: 409 }),
+    }));
+    const client = { POST: post } as unknown as ApiClient;
+    expect(await stepCreditNote(client, "resend", "n1", "k1")).toEqual({
+      status: "refused",
+      refusal: "stale",
+    });
+    expect(post).toHaveBeenCalledWith("/v1/credit-notes/{id}/resend", {
+      params: { path: { id: "n1" }, header: { "Idempotency-Key": "k1" } },
+    });
+    const cut = { POST: vi.fn().mockRejectedValue(new TypeError("cut")) } as unknown as ApiClient;
+    expect((await stepCreditNote(cut, "resend", "n1", "k1")).status).toBe("unavailable");
   });
 });

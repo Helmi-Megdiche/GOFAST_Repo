@@ -449,6 +449,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.webhook_deliveries": { app: [], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
+  // ZA5 (0187): the refusals kept when a credit note is sent again: no right for the app; written by resend_credit_note.
+  "gestion.ttn_resends": { app: [], ro: "none", rls: true },
   // XA1 (0130, FIN-07): the invoice reminders. The app reads five columns under RLS (the finance staff); the definers of fastgo_invoice_writer
   // write. Nothing for the read-only login.
   "gestion.invoice_reminder_messages": {
@@ -2405,9 +2407,10 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   // INV8 (0066): the TTN outbox (the guard trigger allows only its moves) and the two R604 alerts for the accountant (insert only).
   "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "gestion.ttn_resends": { t: ["INSERT", "SELECT"] },
   "gestion.staff_alerts": {
     c: {
-      // RA10 (0114): TTN's acceptance closes the open ttnDuplicate alert of the document.
+      // RA10 (0114), ZA5 (0187): the server closes the open TTN alerts of the document.
       SELECT: ["dedupe_key", "handled_at"],
       UPDATE: ["handled_at"],
       INSERT: [

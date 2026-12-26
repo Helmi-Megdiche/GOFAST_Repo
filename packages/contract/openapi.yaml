@@ -564,6 +564,8 @@ paths:
     $ref: paths/credit-note-approve.yaml
   /v1/credit-notes/{id}/issue:
     $ref: paths/credit-note-issue.yaml
+  /v1/credit-notes/{id}/resend:
+    $ref: paths/credit-note-resend.yaml
   /v1/credit-notes/{id}/pdf:
     $ref: paths/credit-note-pdf.yaml
   /v1/contracts:

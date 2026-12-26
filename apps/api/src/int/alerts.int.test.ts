@@ -41,6 +41,7 @@ const KINDS = [
   ["ttnRejected", "R604", "accountant"],
   ["ttnCreditNoteRejected", "R604", "accountant"],
   ["ttnDuplicate", "R604", "accountant"],
+  ["ttnLookupRefused", "R604", "accountant"],
   ["confirmationWaiting", "R210", "agent"],
   ["attemptsExhausted", "R501", "agent"],
   ["agentValidationRequested", "R401", "agent"],

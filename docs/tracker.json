@@ -1475,6 +1475,13 @@
    "prs": [487]
   },
   {
+   "id": "ZA5",
+   "group": "invoicing",
+   "title": "A look-up TTN refuses alerts the accountant, a call that hangs is cut, a refused credit note is sent again (fake TTN)",
+   "state": "done",
+   "prs": [654]
+  },
+  {
    "id": "RA11",
    "group": "borest",
    "title": "One mission over the cash ceiling, approved by the logistics manager with a reason",

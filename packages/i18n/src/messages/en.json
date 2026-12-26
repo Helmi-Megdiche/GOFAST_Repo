@@ -2473,7 +2473,8 @@
           "claimAnswerLate": "Claim <n></n>: the reply to the customer is overdue",
           "vehiclePaperEnding": "A vehicle paper is ending",
           "driverUnavailable": "A driver reports being unavailable",
-          "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable"
+          "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable",
+          "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -4222,7 +4223,8 @@
             "rejected": "Rejected"
           },
           "reference": "TTN identifier",
-          "acceptedOn": "Accepted on"
+          "acceptedOn": "Accepted on",
+          "rejectCode": "TTN code"
         },
         "buyerName": "Name",
         "period": "Billed month",
@@ -4271,9 +4273,13 @@
         "done": {
           "propose": "The credit note is proposed: operations must approve it.",
           "approve": "The credit note is approved: the accountant can issue it.",
-          "issue": "The credit note is issued."
+          "issue": "The credit note is issued.",
+          "resend": "The credit note is queued for TTN again."
         },
-        "claim": "Claim <ref></ref>"
+        "claim": "Claim <ref></ref>",
+        "resend": "Send to TTN again",
+        "resendOf": "Send to TTN again: credit note {number}",
+        "resendHint": "The number stays the same. We first check that TTN has not already accepted it, so it is never recorded twice."
       },
       "errors": {
         "sameActor": "You cannot approve or issue a credit note you proposed or approved yourself.",
@@ -7414,7 +7420,8 @@
         "claimAnswerLate": "Reply overdue",
         "vehiclePaperEnding": "Vehicle paper ending",
         "driverUnavailable": "Driver unavailable",
-        "emailsHeld": "E-mails waiting"
+        "emailsHeld": "E-mails waiting",
+        "ttnLookupRefused": "Check refused by TTN"
       }
     },
     "documents": {

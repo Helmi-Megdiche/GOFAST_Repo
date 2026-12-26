@@ -418,6 +418,8 @@ export const ROWS: Row[] = [
       read("getInvoicePdf"),
       read("getCreditNotePdf"),
       read("listCreditNotes"),
+      // ZA5: a credit note TTN refused is sent again.
+      write("resendCreditNote", ["G"]),
       // MER2 (FIN-02): the monthly drafts are read by the same staff; the accountant ("G") issues one.
       read("listInvoiceDrafts"),
       read("getInvoiceDraft"),
