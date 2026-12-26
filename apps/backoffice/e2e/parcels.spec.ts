@@ -407,7 +407,7 @@ for (const locale of LOCALES) {
     await expect(link).toHaveText(messages[locale.code].backoffice.parcels.detail.printLabel);
     await expect(link).toHaveAttribute(
       "href",
-      `/v1/parcel-labels?order_id=${ORDER}&parcel_id=${P1}&lang=${locale.code}`,
+      `/v1/parcel-labels?order_id=${ORDER}&parcel_id=${P1}&lang=${locale.code}&format=a6`,
     );
     await expect(link).toHaveAttribute("download", "");
   });

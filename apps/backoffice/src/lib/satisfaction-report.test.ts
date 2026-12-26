@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api";
-import { BOM } from "./orders-csv";
+import { CSV_BOM as BOM } from "@fastgo/domain";
 import { SATISFACTION, satisfactionLabels } from "./report-samples";
 import {
   fetchSatisfactionReport,
@@ -42,7 +42,7 @@ describe("BO-17 T31 the lines of the satisfaction report", () => {
     const text = satisfactionReportCsv(SATISFACTION, "ar", labels, csv);
     expect(text).not.toMatch(/[\u061C\u200E\u200F]/);
     // Header, total, 2 weeks, 5 stars, 4 words, 5 subjects, 2 drivers.
-    expect(text.slice(BOM.length).split("\r\n")).toHaveLength(20);
+    expect(text.slice(BOM.length, -2).split("\r\n")).toHaveLength(20);
     expect(satisfactionReportFileName(SATISFACTION)).toBe(
       "gofast-rapport-satisfaction-2026-12-01-2026-12-13.csv",
     );

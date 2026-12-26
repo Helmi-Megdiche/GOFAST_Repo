@@ -10,3 +10,8 @@ export function saveFile(blob: Blob, fileName: string) {
   // Revoked a moment later: Firefox and older Safari can cancel a download whose URL is revoked at once.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** A CSV built in the browser, as `saveFile`. */
+export function saveCsv(text: string, fileName: string) {
+  saveFile(new Blob([text], { type: "text/csv;charset=utf-8" }), fileName);
+}

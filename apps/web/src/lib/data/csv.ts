@@ -1,20 +1,8 @@
+import { csvFile } from "@fastgo/domain";
 import { saveBlob } from "../save-blob";
 
-/**
- * CSV files the merchant downloads (MER7): UTF-8 with a BOM, semicolons, CRLF, for Excel. A cell
- * that a spreadsheet would run as a formula (= + - @, tab, line feed or carriage return first) is prefixed
- * with an apostrophe, because names and cities come from a file someone else may have written.
- */
-const RISKY = /^[=+\-@\t\n\r]/;
-
-function cell(value: string): string {
-  const safe = RISKY.test(value) ? `'${value}` : value;
-  return /[;"\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
-export function toCsv(rows: readonly (readonly string[])[]): string {
-  return `\uFEFF${rows.map((row) => row.map(cell).join(";")).join("\r\n")}\r\n`;
-}
+/** CSV files the merchant downloads (MER7), written by the one writer of the platform: they hold names and cities from imported files. */
+export const toCsv = csvFile;
 
 /** Millimes as dinars with 3 decimals and no grouping, so a spreadsheet reads a number. */
 export function csvAmount(millimes: number, locale: string): string {

@@ -12,6 +12,7 @@ import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 import { returnProposed, returnReason, type FailedParcel } from "./incidents";
+import type { LabelFormat } from "./label-format";
 
 // BOR6 BO-08 BO-09 DR09 DR10 DR11 R208: A08, the parcels and returns screen and the parcel page. The tab is in the address (`?file=`).
 
@@ -107,7 +108,7 @@ export function parcelActions(
   };
 }
 
-// PRO-06 BO-08: the A6 labels, a PDF the API makes (GET /v1/parcel-labels).
+// PRO-06 BO-08: the labels, A6 or thermal, a PDF the API makes (GET /v1/parcel-labels).
 
 /** The DR10 roles: the ones the API lets print any order's labels. */
 export const canPrintLabels = (role: BackofficeRole) => hasAccess(role, ["DR10"]);
@@ -117,8 +118,13 @@ export const isLabelPrintable = (parcel: { status: ParcelStatus; barcode: string
   parcel.barcode !== "" && LABEL_PRINTABLE[parcel.status];
 
 /** The labels of an order, or of one of its parcels. */
-export const labelsHref = (orderId: string, lang: Locale, parcelId?: string): string =>
-  `/v1/parcel-labels?order_id=${orderId}${parcelId ? `&parcel_id=${parcelId}` : ""}&lang=${lang}`;
+export const labelsHref = (
+  orderId: string,
+  lang: Locale,
+  format: LabelFormat,
+  parcelId?: string,
+): string =>
+  `/v1/parcel-labels?order_id=${orderId}${parcelId ? `&parcel_id=${parcelId}` : ""}&lang=${lang}&format=${format}`;
 
 // LIV-07 R401: the validation of a delivery by phone.
 
