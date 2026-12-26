@@ -15,7 +15,8 @@ const errorBody = (fields: { name: string; reason: string }[] = []) => ({
   error: { code: "X", message: "x", fields, trace_id: "t" },
 });
 const auth = (signedIn = true) => ({
-  currentSession: () => (signedIn ? { driverId: DRIVER, firstName: "Sami", deviceId: "d" } : null),
+  currentSession: () =>
+    signedIn ? { driverId: DRIVER, firstName: "Sami", deviceId: "d", managerPhone: null } : null,
 });
 
 function setup(

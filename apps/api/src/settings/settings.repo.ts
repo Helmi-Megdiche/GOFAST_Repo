@@ -87,6 +87,7 @@ export const SETTING_NAMES = [
   "claim_flat_cap_millimes",
   "claim_reopen_days",
   "claim_answer_hours",
+  "driver_manager_phone",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {

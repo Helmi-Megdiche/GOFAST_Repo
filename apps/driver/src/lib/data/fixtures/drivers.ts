@@ -4,19 +4,27 @@
  */
 import { AMINE_ID, SAMI_ID, WALID_ID } from "./driver-ids";
 
-export type FixtureDriver = { id: string; firstName: string; pin: string | null };
+export type FixtureDriver = {
+  id: string;
+  firstName: string;
+  pin: string | null;
+  /** AL20: the number of the driver's logistics manager (fake), null when none is set. */
+  managerPhone: string | null;
+};
 
 /** The driver of the mockups (AL01, AL03, AL20). */
 export const SAMI: FixtureDriver & { pin: string } = {
   id: SAMI_ID,
   firstName: "Sami",
   pin: "2468",
+  managerPhone: "+21620000000",
 };
 /** A second fake driver: the tests that two drivers never share a PIN count, a session or a duty state use it. */
 export const AMINE: FixtureDriver & { pin: string } = {
   id: AMINE_ID,
   firstName: "Amine",
   pin: "1357",
+  managerPhone: null,
 };
 
 /**
@@ -27,6 +35,7 @@ export const WALID: FixtureDriver & { phone: string; smsCode: string } = {
   id: WALID_ID,
   firstName: "Walid",
   pin: null,
+  managerPhone: "+21620000000",
   phone: "+21629000111",
   smsCode: "730518",
 };

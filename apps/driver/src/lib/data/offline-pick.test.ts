@@ -53,7 +53,13 @@ describe("LIV-10 #612 where the offline copy exists", () => {
             }),
         ),
       );
-    answer(201, { driver_id: "d1", first_name: "Sami", on_duty: false });
+    answer(201, {
+      driver_id: "d1",
+      first_name: "Sami",
+      on_duty: false,
+      manager_phone: null,
+      pin_changed_at: null,
+    });
     expect((await auth.signIn("2468")).ok).toBe(true);
     expect(vault.clear).toHaveBeenCalledTimes(1);
     answer(204);

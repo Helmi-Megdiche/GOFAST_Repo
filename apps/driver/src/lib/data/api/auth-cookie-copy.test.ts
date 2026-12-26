@@ -9,8 +9,14 @@ import { FIXTURE_MISSIONS } from "../fixtures/missions";
 const DEVICE = "11111111-1111-4111-8111-111111111111";
 const DRIVER = "22222222-2222-4222-8222-222222222222";
 const OTHER = "33333333-3333-4333-8333-333333333333";
-const me = { driver_id: DRIVER, first_name: "Sami", on_duty: false };
-const session = { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE };
+const me = {
+  driver_id: DRIVER,
+  first_name: "Sami",
+  on_duty: false,
+  manager_phone: null,
+  pin_changed_at: null,
+};
+const session = { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE, managerPhone: null };
 const PIN = "4821";
 
 const json = (status: number, data?: unknown) =>

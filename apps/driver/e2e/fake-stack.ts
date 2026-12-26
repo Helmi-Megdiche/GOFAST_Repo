@@ -25,6 +25,8 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+export const MANAGER_PHONE = "+21620000000";
+
 export const NEW_BUILD_META = 'meta[name="fg-build"]';
 
 export type FakeDriver = {
@@ -115,6 +117,9 @@ export async function createFakeStack() {
   const sessions = new Map<string, FakeDriver>();
   const arrived = new Set<string>();
   let nextSession = 0;
+  /** AL20: the PINs changed since the start, and when (`pin_changed_at`). */
+  const pins = new Map<string, { pin: string; at: string }>();
+  const pinOf = (driver: FakeDriver) => pins.get(driver.id)?.pin ?? driver.pin;
   let deployed = false;
   let server: Server;
   let port = 0;
@@ -127,6 +132,8 @@ export async function createFakeStack() {
     driver_id: driver.id,
     first_name: driver.firstName,
     on_duty: true,
+    manager_phone: MANAGER_PHONE,
+    pin_changed_at: pins.get(driver.id)?.at ?? null,
   });
 
   function api(request: IncomingMessage, url: URL, body: unknown): Reply | null {
@@ -135,7 +142,7 @@ export async function createFakeStack() {
       return { status: 200, data: { first_name: FIRST.firstName, locked_until: null } };
     if (route === "POST /v1/driver/sessions") {
       const pin = (body as { pin?: string }).pin;
-      const driver = [FIRST, SECOND].find((d) => d.pin === pin);
+      const driver = [FIRST, SECOND].find((d) => pinOf(d) === pin);
       if (!driver) return failure(401, "AUTH_REQUIRED", "pin", "invalidCredentials");
       const token = `s${++nextSession}`;
       sessions.set(token, driver);
@@ -149,6 +156,7 @@ export async function createFakeStack() {
     const known = [
       "GET /v1/driver/session",
       "DELETE /v1/sessions",
+      "PUT /v1/driver/pin",
       "GET /v1/driver/duty",
       "GET /v1/missions",
       "GET /v1/missions/{id}/chat",
@@ -165,6 +173,13 @@ export async function createFakeStack() {
     switch (route) {
       case "GET /v1/driver/session":
         return { status: 200, data: me(driver) };
+      case "PUT /v1/driver/pin": {
+        const { current_pin, new_pin } = body as { current_pin: string; new_pin: string };
+        if (current_pin !== pinOf(driver))
+          return failure(422, "RULE_REFUSED", "current_pin", "wrong");
+        pins.set(driver.id, { pin: new_pin, at: now });
+        return { status: 204 };
+      }
       case "DELETE /v1/sessions":
         sessions.clear();
         return { status: 204 };

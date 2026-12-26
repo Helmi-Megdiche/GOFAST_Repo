@@ -1,14 +1,21 @@
 import { existsSync } from "node:fs";
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { CODE_LENGTH, DRIVER_PIN_LENGTH } from "@fastgo/domain";
+import { expect, test, type Page } from "@playwright/test";
 import fr from "@fastgo/i18n/messages/fr.json";
+import {
+  answered,
+  call,
+  DRIVER_URL,
+  driverFirstLaunch,
+  reactAttached,
+  refusals,
+  typePin,
+} from "./helpers";
 import {
   ADMIN_STATE,
   BACKOFFICE_URL,
   driverPhone,
   ensureAuthDir,
   seedStaff,
-  smsCode,
   staffCode,
 } from "./stack";
 
@@ -19,29 +26,12 @@ import {
  * its own browser contexts: localhost:18443 and localhost:18444 would share cookies in one, ports do not count.
  */
 
-const DRIVER_URL = new URL(process.env.SMOKE_DRIVER_URL ?? "https://driver.localhost:18443").origin;
-
 const office = fr.backoffice;
 const app = fr.driverApp;
 
 /** Fake driver. Not a first name of the app's fixtures, which the screens must never show. */
 const DRIVER = { name: "Karim Smoke", firstName: "Karim", pin: "7314" };
 const FIXTURE_NAMES = /\b(Sami|Amine|Walid)\b/;
-
-const answered =
-  (method: string, pathname: string) =>
-  (response: { url(): string; request(): { method(): string } }): boolean =>
-    response.request().method() === method && new URL(response.url()).pathname === pathname;
-
-/** Every 403 of the context: a block of the WAF (On in this run) or a refused origin. Read at the end of a test. */
-function refusals(context: BrowserContext): string[] {
-  const seen: string[] = [];
-  context.on("response", (response) => {
-    if (response.status() === 403)
-      seen.push(`${response.request().method()} ${new URL(response.url()).pathname}`);
-  });
-  return seen;
-}
 
 /** Console messages about the Content-Security-Policy of the page. */
 function cspErrors(page: Page): string[] {
@@ -50,32 +40,6 @@ function cspErrors(page: Page): string[] {
     if (/content[ -]security[ -]policy/i.test(message.text())) seen.push(message.text());
   });
   return seen;
-}
-
-/** A call from the page itself: same origin, its cookie and its Origin header, as the app sends it. */
-function call(page: Page, method: string, url: string, body?: unknown) {
-  return page.evaluate(
-    async ([method, url, body]) => {
-      const response = await fetch(url!, {
-        method,
-        ...(body ? { headers: { "content-type": "application/json" }, body } : {}),
-      });
-      return {
-        status: response.status,
-        json: (await response.json().catch(() => null)) as unknown,
-      };
-    },
-    [method, url, body === undefined ? "" : JSON.stringify(body)] as const,
-  );
-}
-
-/** React must be attached before a server-rendered control is used (RV-10): it adds a props key to the element. */
-async function reactAttached(control: Locator) {
-  await expect
-    .poll(() =>
-      control.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))),
-    )
-    .toBe(true);
 }
 
 // ── SMK-18 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,12 +121,6 @@ test.describe("the driver app", () => {
   const heading = (page: Page) => page.getByRole("heading", { level: 1 });
   const greeting = (message: string) => message.replace("{name}", DRIVER.firstName);
 
-  async function typePin(page: Page) {
-    expect(DRIVER.pin).toHaveLength(DRIVER_PIN_LENGTH);
-    for (const digit of DRIVER.pin)
-      await page.getByRole("button", { name: digit, exact: true }).click();
-  }
-
   /** The signed-in home of a driver off duty: its duty state is read from the API. */
   async function atHome(page: Page) {
     await expect(page).toHaveURL(`${DRIVER_URL}/fr/missions`);
@@ -199,29 +157,7 @@ test.describe("the driver app", () => {
       await staff.close();
     }
 
-    // A phone nobody knows: "/" leads to the unknown-device screen and its first launch.
-    await page.goto(DRIVER_URL);
-    await expect(heading(page)).toHaveText(app.unknownDevice.title);
-    await page.getByRole("link", { name: app.unknownDevice.start }).click();
-    await page.getByLabel(app.firstLaunch.phone.label).fill(phone.slice(4));
-    const sent = page.waitForResponse(answered("POST", "/v1/driver/registrations/code"));
-    await page.getByRole("button", { name: app.firstLaunch.phone.submit }).click();
-    expect((await sent).status(), "the API accepts the code request").toBe(202);
-    await expect(heading(page)).toHaveText(app.firstLaunch.code.title);
-
-    const smsText = await smsCode(phone, "driverRegistration");
-    await page
-      .getByLabel(app.firstLaunch.code.label.replace("{length}", String(CODE_LENGTH)))
-      .fill(smsText);
-    await page.getByRole("button", { name: app.firstLaunch.code.submit }).click();
-    await expect(heading(page)).toHaveText(app.firstLaunch.pin.choose);
-    await typePin(page);
-    await expect(heading(page)).toHaveText(app.firstLaunch.pin.confirm);
-    const enrolled = page.waitForResponse(answered("POST", "/v1/driver/registrations"));
-    const signedIn = page.waitForResponse(answered("POST", "/v1/driver/sessions"));
-    await typePin(page);
-    expect((await enrolled).status(), "the phone is enrolled").toBe(201);
-    expect((await signedIn).status(), "the PIN signs in").toBe(201);
+    await driverFirstLaunch(page, phone, DRIVER.pin);
     await atHome(page);
     expect((await call(page, "GET", "/v1/driver/session")).status, "the cookie works").toBe(200);
 
@@ -248,7 +184,7 @@ test.describe("the driver app", () => {
     await expect(heading(page)).toHaveText(greeting(app.signIn.greeting));
     await expect(page.locator("body")).not.toContainText(FIXTURE_NAMES);
     const again = page.waitForResponse(answered("POST", "/v1/driver/sessions"));
-    await typePin(page);
+    await typePin(page, DRIVER.pin);
     expect((await again).status(), "the PIN alone signs in").toBe(201);
     // The app goes back to the screen the driver signed out from, so the home is opened by its tab.
     await tabs.getByRole("link", { name: app.tabs.missions }).click();

@@ -5,7 +5,7 @@ import { OFFLINE_OPEN_MS, createOfflineCopy } from "./offline-copy";
 
 const DEVICE = "11111111-1111-4111-8111-111111111111";
 const NOW = Date.parse("2026-12-09T10:00:00Z");
-const session = { driverId: "d1", firstName: "Sami", deviceId: DEVICE };
+const session = { driverId: "d1", firstName: "Sami", deviceId: DEVICE, managerPhone: null };
 const duty = { onDuty: true, since: "2026-12-09T09:00:00.000Z" };
 const base = FIXTURE_MISSIONS[0]!;
 const mission = (id: string, status: "accepted" | "arrived" | "finished" | "proposed") => ({
@@ -157,5 +157,32 @@ describe("LIV-10 #612 the copy that opens the app without network", () => {
     await copy.saveMissions("d1", { duty, missions: [mission("m1", "accepted")] });
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe("AL20 the manager's number in the copy", () => {
+  const PHONE = "+21620000000";
+
+  it("is kept, so the call works after an offline start", async () => {
+    const { copy, kept } = make();
+    await copy.start({ ...session, managerPhone: PHONE }, "tok-1");
+    expect(await make(kept).copy.session("tok-1")).toEqual({ ...session, managerPhone: PHONE });
+  });
+
+  it("a copy written before this field stays valid and reads null", async () => {
+    const { kept } = await signedIn();
+    const old = JSON.parse(kept.state.stored!.token) as Record<string, unknown>;
+    delete old.managerPhone;
+    expect(old.v).toBe(1);
+    kept.state.stored = { ...kept.state.stored!, token: JSON.stringify(old) };
+    expect(await make(kept).copy.session("tok-1")).toEqual(session);
+  });
+
+  it("another number updates the copy of that driver only", async () => {
+    const { copy, kept } = await signedIn();
+    await copy.saveManagerPhone("d2", PHONE);
+    expect((await make(kept).copy.session("tok-1"))?.managerPhone).toBeNull();
+    await copy.saveManagerPhone("d1", PHONE);
+    expect((await make(kept).copy.session("tok-1"))?.managerPhone).toBe(PHONE);
   });
 });

@@ -354,10 +354,13 @@ test("PRO-03 P06: the default pickup point fills nothing once the person is in t
   await page.goto("/fr/commander/expediteur");
   const address = textbox(page, "Adresse de collecte");
   const point = page.getByRole("radio", { name: /Boutique Centre-ville/ });
-  await expect(async () => {
-    await answer();
-    await expect(point).toBeVisible({ timeout: 200 });
-  }).toPass();
+  // Look and answer in one step of the page: once the point shows, its zone check is held too, and
+  // a second answer would release it.
+  await page.waitForFunction(() => {
+    if (document.querySelector('input[name="pickup-point"]')) return true;
+    (window as unknown as { answer(): void }).answer();
+    return false;
+  });
   // The list is there, and the default point's zone check is on its way.
   await expect(point).toBeChecked();
   await expect(address).toHaveValue("");
