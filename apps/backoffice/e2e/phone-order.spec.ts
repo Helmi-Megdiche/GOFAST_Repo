@@ -1431,3 +1431,31 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+test("BO-04 DR04 a created order is not sent again while its page loads", async ({ page }) => {
+  const api = await setup(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname === `/fr/commandes/${ID_B}` && url.searchParams.has("_rsc"),
+    async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    },
+  );
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  const submit = aside(page).locator('button[type="submit"][form="po-order"]');
+  const navigation = page.waitForRequest((r) => r.url().includes(`/commandes/${ID_B}`));
+  await submit.click();
+  await navigation;
+  await expect(submit).toBeDisabled();
+  await submit.click({ force: true });
+  // Nothing else can send or change the order in that window.
+  await expect(label(region(page, "Collecte"), "Adresse de collecte")).toBeDisabled();
+  await expect(calculate(page)).toBeDisabled();
+  await expect(terms(page)).toBeDisabled();
+  release();
+  await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(1);
+});
