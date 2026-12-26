@@ -9347,7 +9347,56 @@
       "dutyOffline": "Pas de réseau. Réessayez quand il est de retour."
     },
     "profile": {
-      "signOut": "Se déconnecter"
+      "signOut": "Se déconnecter",
+      "callManager": "Appeler mon responsable",
+      "changePin": "Changer mon code PIN",
+      "help": "Aide",
+      "pinChanged": "Code PIN changé."
+    },
+    "changePin": {
+      "current": "Saisissez votre code actuel",
+      "next": "Choisissez votre nouveau code",
+      "confirm": "Saisissez-le une deuxième fois",
+      "step": "Étape {step} sur 3",
+      "saving": "Changement du code…",
+      "wrong": "Code actuel incorrect.",
+      "same": "Le nouveau code doit être différent de l'actuel.",
+      "mismatch": "Les deux codes PIN sont différents. Recommencez.",
+      "locked": "Trop d'essais. Vous pourrez réessayer à <at></at>.",
+      "unknown": "Pas de réponse. Votre code a peut-être déjà changé : si l'ancien est refusé, utilisez le nouveau.",
+      "offline": "Pas de réseau. Votre code n'a pas changé. Réessayez quand le réseau revient."
+    },
+    "help": {
+      "title": "Aide",
+      "back": "Retour",
+      "noMission": {
+        "question": "Je ne reçois pas de mission",
+        "answer": "Passez en service sur l'écran Missions. Vérifiez vos autorisations dans le profil : position, notifications, appareil photo. Si l'assurance ou la visite technique de votre véhicule n'est plus valable, aucune mission ne peut vous être donnée : appelez votre responsable."
+      },
+      "offline": {
+        "question": "Je n'ai pas de réseau",
+        "answer": "Continuez votre mission. Vos actions et vos photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez GOFAST quand le réseau revient."
+      },
+      "noCode": {
+        "question": "Le destinataire n'a pas son code",
+        "answer": "L'application montre les autres preuves possibles pour ce colis : une photo, ou une signature et une photo. Pour un colis à payer à la livraison ou de grande valeur, un agent doit d'abord valider au téléphone."
+      },
+      "failed": {
+        "question": "Je ne peux pas collecter ou livrer",
+        "answer": "Choisissez le motif dans la mission et prenez une photo. Le responsable est prévenu."
+      },
+      "cash": {
+        "question": "Les espèces",
+        "answer": "Saisissez chaque montant reçu dans la mission. L'onglet Caisse montre votre total et votre plafond. À la remise, vous et le caissier confirmez, et chacun reçoit un reçu."
+      },
+      "pin": {
+        "question": "Mon code PIN",
+        "answer": "Pour le changer, ouvrez Changer mon code PIN dans le profil. Après plusieurs codes faux, la connexion est bloquée quelques minutes. Code oublié : appelez votre responsable."
+      },
+      "lost": {
+        "question": "Téléphone perdu ou volé",
+        "answer": "Prévenez tout de suite votre responsable : il peut retirer ce téléphone à distance."
+      }
     },
     "dev": {
       "title": "Outil de développement",

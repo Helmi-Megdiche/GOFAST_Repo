@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { readStoredLocale } from "@/lib/locale";
 import { AppearanceScreen } from "@/screens/appearance";
 import { CashScreen } from "@/screens/cash";
+import { ChangePinScreen } from "@/screens/change-pin";
 import { CashEntryScreen } from "@/screens/cash-entry";
 import { ChatScreen } from "@/screens/chat";
 import { DeliveryCodeScreen } from "@/screens/delivery-code";
@@ -15,6 +16,7 @@ import { DeliveryPhotoScreen } from "@/screens/delivery-photo";
 import { DevScreen } from "@/screens/dev";
 import { FirstLaunchScreen } from "@/screens/first-launch";
 import { HandoverScreen } from "@/screens/handover";
+import { HelpScreen } from "@/screens/help";
 import { HistoryScreen } from "@/screens/history";
 import { HistoryDayScreen } from "@/screens/history-day";
 import { HomeScreen } from "@/screens/home";
@@ -76,6 +78,8 @@ export function App() {
               <Route path="en-attente" element={<PendingScreen />} />
               <Route path="autorisations" element={<PermissionsScreen />} />
               <Route path="profil" element={<ProfileScreen />} />
+              <Route path="profil/code-pin" element={<ChangePinScreen />} />
+              <Route path="profil/aide" element={<HelpScreen />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundScreen />} />
