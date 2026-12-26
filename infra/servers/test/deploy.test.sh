@@ -447,6 +447,9 @@ analytics_suite() { # script
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "${MS[i]}"; refused_env "$s" "only ${MK[i]}" "all four or none"
     check "only ${MK[i]}: no value in the output" no_matomo_leak
   done
+  for v in '""' "''"; do
+    new_env; matomo_env "MATOMO_DB_ROOT_PASSWORD=$v"; refused_env "$s" "a root password written $v is empty for compose too" "Missing: MATOMO_DB_ROOT_PASSWORD"
+  done
   new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "${MS[@]:0:2}"; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
   check "half the settings: rollback is refused too, both missing keys named, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *"Missing: MATOMO_DATABASE_PASSWORD MATOMO_DATABASE_DBNAME" ]]' _ "$RC" "$CALLS" "$OUT"
 
@@ -560,6 +563,7 @@ declare -a TWINS=(
   'matomooff|  :'
   'matomofile|  if true; then'
   'matomowarn|    compose_up --wait-timeout 300 --no-build matomo || exit 1'
+  'matomoquotes|given() { [ -z "$1" ] || echo 1; }'
   'matomolimit|    LIMIT=()'
   'matomoafter|matomo_up; printf "%s %s %s %s %s %s\n" "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current"'
 )

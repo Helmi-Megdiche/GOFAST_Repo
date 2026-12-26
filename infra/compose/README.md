@@ -188,7 +188,7 @@ By hand (a laptop):
 docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml --env-file <staging env file> up -d --wait
 ```
 
-- Services `matomo` (5.9.0-apache) and `matomo-db` (MariaDB 11.4 LTS, volume `matomo_db`, no host port). Variables, with fake values in `.env.staging.example`: `MATOMO_DB_ROOT_PASSWORD`, `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_PASSWORD`, `MATOMO_DATABASE_DBNAME` (no default, the stack stops if one is missing), `MATOMO_DATABASE_HOST` (default `matomo-db`), `MATOMO_PORT` (default 18081).
+- Services `matomo` (5.9.0-apache) and `matomo-db` (MariaDB 11.4 LTS, volume `matomo_db`, no host port). Variables, with fake values, commented out, in `.env.staging.example`: `MATOMO_DB_ROOT_PASSWORD`, `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_PASSWORD`, `MATOMO_DATABASE_DBNAME` (no default, the stack stops if one is missing), `MATOMO_DATABASE_HOST` (default `matomo-db`), `MATOMO_PORT` (default 18081).
 - Matomo's admin listens on `127.0.0.1:${MATOMO_PORT}` only. Reach it by tunnel: `ssh -L 18081:127.0.0.1:18081 <login>@<server>`, then `http://127.0.0.1:18081`. Caddy never serves it.
 - First run, through the tunnel: the install wizard (database fields come pre-filled from the variables; table prefix `matomo_`), create the super user (password in the team's password manager), then set:
   - one website, **site id 1** (the web build uses `NEXT_PUBLIC_MATOMO_SITE_ID`, default 1), with the site's public URL;

@@ -10,7 +10,8 @@
 # built and tested is exactly what runs. The commit, and the five digests, are kept in state/current and
 # state/previous, one line each, so a rollback also runs by digest.
 # FE-09: with the four MATOMO_ database settings in staging.env, Matomo (compose.analytics.yaml) is started after the health check, by a
-# second call. It never blocks or rolls back a deploy. Without them nothing changes.
+# second call. Matomo failing to start never blocks or rolls back a deploy. A part of the settings, or a bad MATOMO_PORT, is refused before
+# anything runs. Without them nothing changes.
 # RV-25: CI runs finish in any order, so an older commit is refused when a newer one is already running.
 # After the pulls, all five images (api, web, caddy with the WAF, backoffice, driver) must carry the revision label of that commit, else refused before `compose up`.
 #
@@ -54,6 +55,7 @@ done < "$ROOT/deploy.env"
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""
 # FE-09: one flag per Matomo setting, set when it has a value. The values are never kept: nothing here can print them.
+given() { case "$1" in "" | '""' | "''") ;; *) echo 1 ;; esac; } # compose reads "" and '' as empty # MUT-matomoquotes
 M_ROOT=""; M_USER=""; M_PASS=""; M_DB=""; M_PORT=18081; MATOMO=""
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 # compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
@@ -62,8 +64,8 @@ odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(expor
 while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
     VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;;
-    MATOMO_DB_ROOT_PASSWORD) M_ROOT=${v:+1} ;; MATOMO_DATABASE_USERNAME) M_USER=${v:+1} ;; MATOMO_DATABASE_PASSWORD) M_PASS=${v:+1} ;;
-    MATOMO_DATABASE_DBNAME) M_DB=${v:+1} ;; MATOMO_PORT) M_PORT=$v ;; *) ;; esac
+    MATOMO_DB_ROOT_PASSWORD) M_ROOT=$(given "$v") ;; MATOMO_DATABASE_USERNAME) M_USER=$(given "$v") ;; MATOMO_DATABASE_PASSWORD) M_PASS=$(given "$v") ;;
+    MATOMO_DATABASE_DBNAME) M_DB=$(given "$v") ;; MATOMO_PORT) M_PORT=$v ;; *) ;; esac
 done < "$SEC/staging.env"
 [[ "$DOMAIN" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "STAGING_DOMAIN in staging.env is missing or invalid"
 [[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain

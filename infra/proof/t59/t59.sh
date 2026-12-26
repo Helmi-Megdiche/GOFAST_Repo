@@ -12,7 +12,8 @@
 # /opt/gofast/secrets/staging-basic-password, which reaches curl through `-K -` (never argv, never a log).
 # Exit codes: 0 every row passed   1 a row failed (or a step could not run)   2 refused (guard, flag, missing file or python3)
 #             64 usage
-# On ANY exit after the stack was touched, a trap puts it back: Redis up, one api, one worker, and says so on stderr.
+# On ANY exit after the stack was touched, a trap puts it back: Redis up, one api, one worker, and says so on stderr; a dropped
+# SSH session (HUP, a dead terminal) included.
 # The screen is a temporary fake staff account (role agent, no password, one 15 minute session): the trap closes it too.
 # The database is read by psql as postgres in a read-only session (no host port) and every order goes through the API. The only two
 # direct writes are that account: written before the screen opens, closed in the trap.
@@ -20,6 +21,8 @@
 # GOFAST_ROOT, T59_STOP_SECONDS, T59_INTERVAL and T59_WAIT (seconds, default 30, 2 and 20) exist for the tests.
 set +x
 set -euo pipefail
+# a name the caller exported stays exported when assigned here, and would carry our value into docker's or curl's environment
+unset PW PASSWORD p SCREEN_COOKIE SCREEN_KEYS session value key keys reply code commands # MUT-exported
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null  # ../lib/staging-only.sh, sourced at run time (CI runs shellcheck without -x)
@@ -75,18 +78,26 @@ restore() {
 # shellcheck disable=SC2329
 cleanup() {
   local rc=$?
-  trap '' INT TERM # a second Ctrl-C must not cut the restore
+  # A dropped SSH session leaves a dead terminal: every write to it fails. No such failure may stop what follows.
+  set +e; trap - ERR # MUT-errexit
+  trap '' HUP INT TERM PIPE # a second Ctrl-C must not cut the restore; docker inherits these
   trap - EXIT
   stop_screen
   if [ "$TOUCHED" = 1 ]; then
     echo "t59: putting the stack back: Redis up, api=1, worker=1" >&2
-    if ! restore >&2; then
+    restore > "$WORK/restore.log" 2>&1 # to a file: docker must not depend on the terminal
+    local restored=$?
+    cat "$WORK/restore.log" >&2
+    if [ "$restored" != 0 ]; then
       echo "t59: RESTORE FAILED: look at 'docker compose -p $PROJECT ps' and fix it by hand" >&2
       if [ "$rc" = 0 ]; then rc=1; fi # MUT-restore-rc
     fi
   fi
   if [ "$ACCOUNT_OPEN" = 1 ]; then # MUT-close-account
-    if ! close_screen_account >&2; then
+    close_screen_account > "$WORK/close.log" 2>&1
+    local closed=$?
+    cat "$WORK/close.log" >&2
+    if [ "$closed" != 0 ]; then
       echo "t59: THE SCREEN'S STAFF ACCOUNT IS STILL OPEN" >&2
       if [ "$rc" = 0 ]; then rc=1; fi
     fi
@@ -95,7 +106,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap 'exit 130' HUP INT TERM
 trap 'echo "t59: a command failed at line $LINENO" >&2' ERR
 
 load_restic_env || exit 2

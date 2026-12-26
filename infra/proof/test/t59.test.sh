@@ -41,6 +41,7 @@ EOF2
 #!/usr/bin/env bash
 # fake screen.py: the cookie on stdin, one "ready" line, then it only stays alive; the fake gateway writes the other frames
 echo "python3 $*" >> "$CALLS"
+[ -z "${ENVLOG:-}" ] || env >> "$ENVLOG"
 IFS= read -r cookie || true
 printf '%s\n' "$cookie" >> "$ST/screen_cookie"
 [ -z "${FAKE_SCREEN_REFUSED:-}" ] || { echo "refused $FAKE_SCREEN_REFUSED"; exit 0; }
@@ -52,6 +53,8 @@ EOF2
   cat > "$BIN/docker" <<'EOF2'
 #!/usr/bin/env bash
 echo "docker $*" >> "$CALLS"
+[ -z "${ENVLOG:-}" ] || env >> "$ENVLOG"
+case " $* " in *" up "* | *" exec -T redis "* | *" -AtqX "*) echo " Container gofast  Running" >&2 || exit 1 ;; esac
 if [ "$1" = logs ]; then cat "$ST/log.${*: -1}" 2> /dev/null; exit 0; fi
 [ "$1" = compose ] || exit 0
 args=" $* "
@@ -134,6 +137,7 @@ EOF2
 #!/usr/bin/env bash
 # fake curl: logs argv, keeps the -K config (stdin), answers like the API through Caddy
 echo "curl $*" >> "$CALLS"
+[ -z "${ENVLOG:-}" ] || env >> "$ENVLOG"
 out=""; method=GET; url=""; key=""; data=""; prev=""
 for a in "$@"; do
   case "$prev" in -o) out="$a" ;; -X) method="$a" ;; --data-binary) data="${a#@}" ;; esac
@@ -191,6 +195,9 @@ case "$method $path" in
   "POST /v1/phone-checks/verify") answer 200 '{"phone_check_id":"11111111-1111-4111-8111-111111111111"}' ;;
   "POST /v1/accounts") : > "$ST/account"; : > "$ST/session"; answer 201 '{}' ;;
   "POST /v1/quotes")
+    if [ -n "${FAKE_HOLD:-}" ] && [ -f "$ST/screen_out" ]; then # wait here, the screen open, until the terminal is gone
+      : > "$ST/holding"; for _ in $(seq 1 600); do [ -f "$ST/go" ] && break; sleep 0.05; done
+    fi
     if [ -n "${FAKE_LIVE_QUOTE_FAIL:-}" ] && [ -f "$ST/screen_out" ]; then answer 500
     else answer 201 "{\"id\":\"$(newid)\",\"total_millimes\":48500}"; fi ;;
   "POST /v1/orders")
@@ -390,6 +397,34 @@ suite() { # script
     check "live: closing the account fails [$broken]: exit 1 and STILL OPEN, after the stack was put back" bash -c '[ "$1" = 1 ] && [[ "$2" == *"putting the stack back"*"t59: THE SCREEN'\''S STAFF ACCOUNT IS STILL OPEN"* ]]' _ "$RC" "$ERR"
   done
 
+  # names the caller exported must not carry the script's secrets into docker's, curl's or the screen's environment
+  new_env; EXTRA="ENVLOG=$T/env PW=x PASSWORD=x p=x SCREEN_COOKIE=x SCREEN_KEYS=x session=x value=x key=x keys=x reply=x code=x commands=x" run "$s" $FLAG; EXTRA=""
+  check "exported names: no secret in the environment of docker, curl or the screen" bash -c '[ "$1" = 0 ] && grep -q "^ST=" "$2" && ! grep -qE "^(PW|PASSWORD|p|SCREEN_COOKIE|SCREEN_KEYS|session|value|key|keys|reply|code|commands)=" "$2" && ! grep -qF -e "fake-basic" -e "t59-fake-password" "$2" && v=$(head -1 "$3") && ! grep -qF -e "${v#*=}" "$2"' _ "$RC" "$T/env" "$ST/screen_cookie"
+
+  # the SSH session drops while the screen is open: the terminal is gone (every write to it fails), HUP or not, with and without tee
+  local how wrap hup want
+  for how in plain tee no-signal; do
+    new_env; hup=hup; want=130
+    wrap='trap : HUP; bash "$1" "$2"; echo $? > "$3"'
+    case "$how" in
+      tee) wrap='trap : HUP; { trap : HUP; bash "$1" "$2"; echo $? > "$3"; } | tee "$4" > /dev/null' ;;
+      no-signal) hup=none; want=1 ;; # only the writes fail
+    esac
+    env -i PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" CFGLOG="$CFGLOG" ST="$ST" FAKE_GETENT="$H" FAKE_IP="$H" \
+      T59_STOP_SECONDS=2 T59_INTERVAL=0 T59_WAIT=1 FAKE_HOLD=1 \
+      "$(command -v python3)" -I "$TMP/hangup.py" "$ST" "$hup" bash -c "$wrap" _ "$s" "$FLAG" "$T/rc" "$T/tee" > /dev/null 2>&1
+    check "terminal lost [$how]: account closed, session deleted, api=1, worker=1, redis up, no work directory, exit $want" bash -c '[ -f "$1/holding" ] && [ ! -f "$1/staff_account" ] && [ -z "$(ls "$1/staff_sessions" 2> /dev/null)" ] && [ ! -f "$1/sessby" ] && [ "$(cat "$1/api")" = 1 ] && [ "$(cat "$1/worker")" = 1 ] && [ "$(cat "$1/redis")" = up ] && ! ls "$2"/ | grep -q t59-tmp && [ "$(cat "$3/rc")" = "$4" ]' _ "$ST" "$ROOT" "$T" "$want"
+  done
+
+  # only the reader of the rows goes away (tee killed, the terminal alive): a run cut short never exits 0
+  local line
+  new_env
+  env -i PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" CFGLOG="$CFGLOG" ST="$ST" FAKE_GETENT="$H" FAKE_IP="$H" T59_STOP_SECONDS=2 T59_INTERVAL=0 T59_WAIT=1 \
+    bash "$s" $FLAG 2> "$T/err" |
+    while IFS= read -r line; do case "$line" in *screen-open*) break ;; esac; done # read, not awk: it reads line by line
+  RC=${PIPESTATUS[0]}
+  check "reader of the rows gone: exit 141, account closed, session deleted, api=1, redis up" bash -c '[ "$1" = 141 ] && [ ! -f "$2/staff_account" ] && [ -z "$(ls "$2/staff_sessions" 2> /dev/null)" ] && [ -f "$2/screen_pid" ] && [ "$(cat "$2/api")" = 1 ] && [ "$(cat "$2/redis")" = up ]' _ "$RC" "$ST"
+
   # 5. Refused before anything runs.
   printf 'command() { if [ "$1 $2" = "-v python3" ]; then return 1; fi; builtin command "$@"; }\n' > "$TMP/nopython"
   new_env; EXTRA="BASH_ENV=$TMP/nopython" run "$s" $FLAG; EXTRA=""
@@ -511,6 +546,38 @@ EOF2
   check "screen.py: stops by itself after 15 minutes" grep -qE '^LIMIT_SECONDS = 15 \* 60' "$py"
 }
 
+# a terminal that goes away: runs a command on a pty and closes it once the fake stack is holding ($1/holding)
+cat > "$TMP/hangup.py" <<'EOF2'
+import os, pty, select, signal, sys, time
+st, forward, cmd = sys.argv[1], sys.argv[2] == "hup", sys.argv[3:]
+pid, fd = pty.fork()
+if pid == 0:
+    for s in (signal.SIGHUP, signal.SIGPIPE):  # as a login shell has them
+        signal.signal(s, signal.SIG_DFL)
+    os.execvp(cmd[0], cmd)
+deadline = time.monotonic() + 60
+def late():
+    if time.monotonic() > deadline:
+        os.killpg(pid, signal.SIGKILL)
+        sys.exit(1)
+while not os.path.exists(st + "/holding"):
+    late()
+    if os.waitpid(pid, os.WNOHANG)[0]:
+        sys.exit(1)
+    if select.select([fd], [], [], 0.02)[0]:
+        try:
+            os.read(fd, 65536)
+        except OSError:
+            time.sleep(0.02)
+os.close(fd)  # every write to the terminal now fails
+if forward:  # the kernel signals the session leader only; a login shell passes HUP on to its jobs
+    os.killpg(pid, signal.SIGHUP)
+open(st + "/go", "w").close()
+while not os.waitpid(pid, os.WNOHANG)[0]:
+    late()
+    time.sleep(0.02)
+EOF2
+
 if [ -z "${T59_TWIN:-}" ]; then echo "== screen.py"; screen_tests; fi
 echo "== t59.sh"
 suite "$REAL"
@@ -559,7 +626,7 @@ if [ "${1:-}" != --no-twins ]; then
   twin redis-not-stopped '/^  gcompose stop redis >&2$/d'
   twin db-count-skipped 's/dbn=\$(sql "select count(\*) from core.orders where id in (\$list)")/dbn=$n201/'
   twin restore-failure-hidden '/# MUT-restore-rc$/d'
-  twin second-signal-cuts "/trap '' INT TERM/d"
+  twin second-signal-cuts "/trap '' HUP INT TERM PIPE/d"
   twin loose-route-grep "s/grep -c '\"route\":\"\/v1\/me\",\"status\":401'/grep -c '\/v1\/me'/"
   twin no-since-copies 's/docker logs --since "\$since" "\$id" 2>&1 | grep -c .\"route/docker logs "$id" 2>\&1 | grep -c '"'"'"route/'
   twin int-test-pins 's/"x":10.1,"y":36.8/"x":10.05,"y":36.05/'
@@ -572,6 +639,8 @@ if [ "${1:-}" != --no-twins ]; then
   twin live-redis-not-stopped '/# MUT-live-stop$/d'
   twin account-not-closed 's/.*# MUT-close-account$/  if false; then # MUT-close-account/'
   twin one-copy-enough 's/row live copies-that-took-them 2 "\$took"/row live copies-that-took-them 2 2/'
+  twin errexit-in-cleanup '/# MUT-errexit$/d'
+  twin exported '/# MUT-exported$/d'
   twin after-event-not-read 's/row live event-after-redis 1 "\$n"/row live event-after-redis 1 1/'
   twins_report
 fi
