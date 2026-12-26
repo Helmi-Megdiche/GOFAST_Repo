@@ -508,6 +508,7 @@ describe("FIN-11 previewWarnings", () => {
       wider: 0,
       oneSide: false,
       decimalDoubt: false,
+      amountElsewhere: false,
     });
     expect(warnings(SPLIT)).toEqual({
       above: [],
@@ -516,9 +517,54 @@ describe("FIN-11 previewWarnings", () => {
       wider: 0,
       oneSide: false,
       decimalDoubt: false,
+      amountElsewhere: false,
     });
     // a delimiter at the end of each data line adds no filled cell
     expect(warnings("Date;Libellé;Montant\n01/12/2026;VIR;25,000;")).toMatchObject({ wider: 0 });
+  });
+  it("sees an amount left in another column on a row with nothing in the debit nor the credit", () => {
+    const HEADER = "Date;Libellé;Bordereau de retrait;Bordereau de versement;Montant";
+    const sides = ["01/12/2026;A;1200;0;1200", "02/12/2026;B;0;300;300"];
+    const elsewhere = (rows: string[], header = HEADER) =>
+      warnings([header, ...rows].join("\n")).amountElsewhere;
+    expect(elsewhere([...sides, "03/12/2026;C;0;0;50"])).toBe(true);
+    expect(elsewhere([...sides, "03/12/2026;C;;;50"])).toBe(true);
+    expect(elsewhere([...sides, "03/12/2026;C;;;٥٠"])).toBe(true);
+    // row 40 of the file, past the rows the columns are guessed from
+    const many = Array.from({ length: 38 }, (_, i) => sides[i % 2]!);
+    expect(elsewhere([...many, "03/12/2026;C;0;0;50"])).toBe(true);
+    expect(elsewhere([...sides, "03/12/2026;C;0;0;50"], "Date;Libellé;Débit;Crédit;Montant")).toBe(
+      true,
+    );
+    expect(
+      elsewhere([...sides, "03/12/2026;C;0;0;50"], "Date;Libellé;Débit;Crédit;Mouvement"),
+    ).toBe(true);
+    // a label that holds a day is no amount
+    expect(
+      elsewhere(
+        ["01/12/2026;SOLDE AU 30/11/2026;;", "01/12/2026;A;1200;", "02/12/2026;B;;300"],
+        "Date;Mouvement;Débit;Crédit",
+      ),
+    ).toBe(false);
+    // the opening balance left out by hand: the names are still those of the header
+    const opening = [HEADER, "01/12/2026;SOLDE INITIAL;0;0;500", ...sides, "03/12/2026;C;0;0;50"];
+    const below = { ...guessColumns(opening.join("\n")), first_row: 3 };
+    expect(warnings(opening.join("\n"), below).amountElsewhere).toBe(true);
+    expect(warnings(opening.slice(0, -1).join("\n"), below).amountElsewhere).toBe(false);
+    // a dated total has both sides
+    expect(elsewhere([...sides, "03/12/2026;TOTAL;1200;300;900"])).toBe(false);
+    expect(elsewhere(sides)).toBe(false);
+    expect(elsewhere([...sides, "03/12/2026;C;0;0;0,000"])).toBe(false);
+    expect(
+      elsewhere(
+        [...sides, "03/12/2026;C;0;0;50"],
+        "Date;Libellé;Bordereau de retrait;Bordereau de versement;Montant frais",
+      ),
+    ).toBe(false);
+    expect(elsewhere([...sides, ";TOTAL;1200;300;1550"])).toBe(false);
+    const text = [HEADER, ...sides, "03/12/2026;C;0;0;50"].join("\n");
+    const signed = { ...guessColumns(text), amount: { kind: "signed" as const, column: 4 } };
+    expect(warnings(text, signed).amountElsewhere).toBe(false);
   });
   it("names the rows above the first data row that read as bank lines", () => {
     expect(warnings(SIGNED, { ...guessColumns(SIGNED), first_row: 4 }).above).toEqual([2, 3]);
