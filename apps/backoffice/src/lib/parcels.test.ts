@@ -465,9 +465,11 @@ describe("PRO-06 BO-08 DR10: printing a label", () => {
   });
 
   it("R901: the download address, for an order or one parcel of it", () => {
-    expect(labelsHref("o-1", "ar")).toBe("/v1/parcel-labels?order_id=o-1&lang=ar");
-    expect(labelsHref("o-1", "fr", "p-1")).toBe(
-      "/v1/parcel-labels?order_id=o-1&parcel_id=p-1&lang=fr",
+    expect(labelsHref("o-1", "ar", "thermal")).toBe(
+      "/v1/parcel-labels?order_id=o-1&lang=ar&format=thermal",
+    );
+    expect(labelsHref("o-1", "fr", "a6", "p-1")).toBe(
+      "/v1/parcel-labels?order_id=o-1&parcel_id=p-1&lang=fr&format=a6",
     );
   });
 });

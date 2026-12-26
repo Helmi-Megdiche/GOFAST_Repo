@@ -133,13 +133,19 @@ export function OrdersScreen() {
       <PageHeader
         title={nav("commandes")}
         actions={
-          <>
+          // Aligned at the top: the hint under the label format must not move the other buttons.
+          <div className="flex flex-wrap items-start gap-2">
             {role && canCreateOrder(role) ? (
               <Button as={Link} href="/commandes/nouvelle" size="sm">
                 {phoneOrder("newOrder")}
               </Button>
             ) : null}
-            <ExportButton query={query} disabled={filters.errors.tracking} />
+            {/* Keyed on the filters, not the page: an export of filters that were left saves no file. */}
+            <ExportButton
+              key={`export ${listKey}`}
+              query={query}
+              disabled={filters.errors.tracking}
+            />
             {mayPrint ? (
               <LabelsButton
                 ids={ticked}
@@ -147,7 +153,7 @@ export function OrdersScreen() {
                 onStale={refresh}
               />
             ) : null}
-          </>
+          </div>
         }
       />
       <FilterBar

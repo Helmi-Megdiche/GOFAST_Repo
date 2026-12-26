@@ -295,9 +295,10 @@ describe("export", () => {
       change: () => ["x,y", ""],
       intact: (v) => (v ? "oui" : "non"),
     });
-    expect(csv.startsWith("\uFEFFdate,user")).toBe(true);
+    expect(csv.startsWith("\uFEFFdate;user")).toBe(true);
+    expect(csv.endsWith(",tr-1\r\n".slice(1))).toBe(true);
     expect(csv.split("\r\n")[1]).toBe(
-      `2026-12-22 10:00,'=1,admin,Action,staffUser.updated,Compte,99999999-2222-3333-4444-555555555555,"x,y",,"{""a"":1}",oui,tr-1`,
+      `2026-12-22 10:00;'=1;admin;Action;staffUser.updated;Compte;99999999-2222-3333-4444-555555555555;x,y;;"{""a"":1}";oui;tr-1`,
     );
   });
   it("names the file after the period", () => {
