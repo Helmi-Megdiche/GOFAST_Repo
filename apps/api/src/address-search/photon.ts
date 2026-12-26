@@ -72,6 +72,7 @@ export async function askPhoton(
   const box = ask.box;
   if (box) params.set("bbox", [box.minLng, box.minLat, box.maxLng, box.maxLat].join());
   try {
+    // eslint-disable-next-line regexp/no-super-linear-move -- our own setting
     const res = await fetcher(`${baseUrl.replace(/\/+$/, "")}/api?${params}`, {
       signal,
       redirect: "error",

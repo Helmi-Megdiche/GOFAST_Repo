@@ -39,7 +39,7 @@ CampaignEmailText:
       type: string
       minLength: 1
       maxLength: 120
-      pattern: "^[^\\r\\n]*\\S[^\\r\\n]*$"
+      pattern: "^[^\\S\\r\\n]*\\S[^\\r\\n]*$"
       description: One line.
     body:
       type: string

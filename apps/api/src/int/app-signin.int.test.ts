@@ -394,18 +394,18 @@ describe("APP-01: POST /v1/app/sessions", () => {
   });
 
   it("APP-01 #566 several agents order at once for the same account with no name: all served, no deadlock", async () => {
-    const cookies = await Promise.all(
-      Array.from({ length: 5 }, async () => {
-        const agent = (
-          await q(
-            `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'agent', 'Agent Test', $1)
-             returning id, extract(epoch from sessions_valid_from)::text as valid_from`,
-            [nextPhone()],
-          )
-        ).rows[0];
-        return new SessionStore(redis).create(agent.id, true, agent.valid_from);
-      }),
-    );
+    const cookies: string[] = [];
+    // #679: one connection, so one query at a time.
+    for (let i = 0; i < 5; i += 1) {
+      const agent = (
+        await q(
+          `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'agent', 'Agent Test', $1)
+           returning id, extract(epoch from sessions_valid_from)::text as valid_from`,
+          [nextPhone()],
+        )
+      ).rows[0];
+      cookies.push(await new SessionStore(redis).create(agent.id, true, agent.valid_from));
+    }
     // The one retry after a deadlock can hide it from the answers, so the retries are counted too.
     const before = deadlockRetries;
     const answers: number[] = [];

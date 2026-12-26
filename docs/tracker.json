@@ -595,6 +595,13 @@
    "note": "Helmi says yes or no to the setting on server day. A real phone against a real server is still to try"
   },
   {
+   "id": "WA7",
+   "group": "jan15",
+   "title": "Small hardening: production refuses http:// links in SMS and invitations, three slow text patterns fixed and a check that refuses new ones in the API, one query at a time on a database connection, and a stricter gate for the security scan",
+   "state": "done",
+   "prs": [689]
+  },
+  {
    "id": "S13",
    "group": "jan15",
    "title": "Staging proofs on the server: ZAP, T60, k6",

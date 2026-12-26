@@ -73,6 +73,7 @@ export type MultipartControl = {
 };
 
 /** The Fastify path of a contract path: `/v1/x/{id}` becomes `/v1/x/:id`. */
+// eslint-disable-next-line regexp/no-super-linear-move -- the paths of the contract
 const fastifyPath = (path: string) => path.replace(/\{([^}]+)\}/g, ":$1");
 
 const log = new Logger("Multipart");

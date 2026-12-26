@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createRedis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
+import { Db } from "../db/index.ts";
 import { ORIGIN, startDelivery, type Env, type Res } from "./driver-delivery-setup.ts";
+import { expectDbError } from "./harness.ts";
 
 // Slice ZB3 (BO-11, DR19, R702): the end of a driver. Logistique and Admin close an access, reopen it, correct the name and cancel an open
 // phone registration. Fake names, Tunisian-format fake phones. The rights of the four routes: rights-matrix.int.test.ts (DR19).
@@ -167,6 +172,79 @@ describe("ZB3 BO-11 DR19: closing a driver's access", () => {
     h.clock.now += 1000;
     expect(ok(await close(d.id)).access_closed_at).toBe(item.access_closed_at);
     expect(await audits(d.id)).toHaveLength(lines);
+  });
+
+  it("#295 T13 LIV-02: a driver closed by staff sends positions with the old session: 401, the definer says forbidden, nothing stored", async () => {
+    const d = await h.driver(); // on duty
+    const redis = createRedis(h.redisUrl);
+    const app = new Db(h.url("fastgo_app"), 1);
+    try {
+      const from = (
+        await h.one(
+          "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+          [d.id],
+        )
+      ).v as string;
+      const cookie = await new SessionStore(redis).create(d.id, true, from, {
+        deviceId: d.device,
+        bearer: false,
+      });
+      const point = () => ({
+        event_id: randomUUID(),
+        occurred_at: new Date(h.clock.now - 60_000).toISOString(), // taken on duty, before the closing
+        lat: 36.8065,
+        lng: 10.1815,
+        accuracy_m: 12.5,
+      });
+      const send = async (headers: Record<string, string>) =>
+        (
+          await h.app.inject({
+            method: "POST",
+            url: "/v1/positions",
+            remoteAddress: "10.27.0.2",
+            payload: { items: [point()] },
+            headers,
+          })
+        ).statusCode;
+      const transports = [
+        ["cookie", { cookie: `session=${cookie}`, origin: ORIGIN }],
+        ["bearer", { authorization: `Bearer ${d.bearer}` }],
+      ] as const;
+      const count = async () =>
+        (
+          await h.one("select count(*)::int as n from core.driver_positions where driver_id = $1", [
+            d.id,
+          ])
+        ).n as number;
+      // CONTROL: both sessions record a point before the closing
+      for (const [name, headers] of transports)
+        expect([name, await send(headers)]).toEqual([name, 200]);
+      expect(await count()).toBe(2);
+      // drivers are never suspended: the customers' definer does not know a driver account
+      const admin = (await h.staff("admin")).id;
+      await expectDbError(
+        app.withActor({ accountId: admin, userId: admin, role: "admin" }, (tx) =>
+          tx.execute(sql`select core.set_customer_suspension(${d.id}::uuid, true, 'x', now())`),
+        ),
+        /customer not found/,
+      );
+
+      ok(await close(d.id));
+      for (const [name, headers] of transports)
+        expect([name, await send(headers)]).toEqual([name, 401]);
+      await expectDbError(
+        app.withActor({ accountId: d.id, userId: d.id, role: "driver" }, (tx) =>
+          tx.execute(
+            sql`select core.record_positions(${JSON.stringify([point()])}::jsonb, ${new Date(h.clock.now).toISOString()}::timestamptz)`,
+          ),
+        ),
+        /forbidden/,
+      );
+      expect(await count()).toBe(2);
+    } finally {
+      await app.close();
+      redis.disconnect();
+    }
   });
 
   it("DR19: no new offer: a closed driver is refused by the assignment, as an unknown one", async () => {

@@ -7,12 +7,16 @@ export const CSV_BOM = "\uFEFF";
 
 /** A spreadsheet runs a cell that starts like this as a formula; spaces before the sign do not stop every one of them. */
 const FORMULA_START = /^(?:\s*[=+\-@]|[\t\r\n])/;
-/** A spreadsheet set to another separator cuts a cell at these: what follows must not start a formula either. */
-const FORMULA_INSIDE = /([;,\t\r\n][\s"]*)(?=[=+\-@])/g;
+/** A spreadsheet set to another separator cuts a cell at these, then may skip spaces and quotes. */
+const CELL_CUT = /[;,\t\r\n][\s"]*/g;
 
 /** One text field: guarded against formulas, then quoted when it holds `;`, a quote, a tab, CR or LF (inner quotes doubled). */
 export function csvCell(value: string): string {
-  const inside = value.replace(FORMULA_INSIDE, "$1'");
+  // What follows a cut must not start a formula either. GH-682: the sign is looked up after the match and not in the expression, so a long
+  // run of line breaks is read once (and no lookbehind: Safari before 16.4 cannot load a script that has one).
+  const inside = value.replace(CELL_CUT, (cut, at: number) =>
+    /[=+\-@]/.test(value.charAt(at + cut.length)) ? `${cut}'` : cut,
+  );
   const safe = FORMULA_START.test(value) ? `'${inside}` : inside;
   return /[;"\t\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

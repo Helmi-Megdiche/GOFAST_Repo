@@ -25,15 +25,13 @@ const documents = {} as Record<"kept" | "removed" | "only" | "licence", string>;
 let before: Record<string, unknown>;
 let after: Record<string, unknown>;
 
-const reasons = async () =>
-  Object.fromEntries(
-    await Promise.all(
-      Object.entries(drivers).map(async ([name, id]) => [
-        name,
-        (await one("select core.driver_block_reasons($1, null, $2) as r", [id, AT])).r,
-      ]),
-    ),
-  ) as Record<string, unknown>;
+const reasons = async () => {
+  const out: Record<string, unknown> = {};
+  // #679: one connection, so one query at a time.
+  for (const [name, id] of Object.entries(drivers))
+    out[name] = (await one("select core.driver_block_reasons($1, null, $2) as r", [id, AT])).r;
+  return out;
+};
 
 async function profile(
   driver: string,

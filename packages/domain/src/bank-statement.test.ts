@@ -483,3 +483,15 @@ describe("FIN-11 bankReferenceRuns", () => {
     expect(bankReferenceRuns("A1".repeat(5) + "B")).toBeNull();
   });
 });
+
+describe("GH-682: the currency of an amount cell", () => {
+  it("is looked for in linear time", () => {
+    // quadratic work would outlast the test by far
+    expect(parseBankAmount(`1${" ".repeat(700_000)}1`, ",")).toBeUndefined();
+  });
+
+  it("is still taken off with the spaces around it", () => {
+    for (const cell of ["48,500   TND", "TND   48,500", "48,500 \u00a0د. ت.", "-48,500\tDT"])
+      expect(Math.abs(parseBankAmount(cell, ",")!), cell).toBe(48_500);
+  });
+});

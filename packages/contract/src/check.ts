@@ -110,6 +110,7 @@ export function loadContractChecker(specPath = bundledSpec()): ContractChecker {
   }
   for (const list of routes.values()) list.sort((a, b) => b.literals - a.literals);
 
+  // eslint-disable-next-line regexp/no-super-linear-move -- the URLs of our own tests against the contract
   const pathOf = (url: string) => new URL(url, "http://x.invalid").pathname.replace(/\/+$/, "");
   const find = (method: string, url: string) => {
     const path = pathOf(url);

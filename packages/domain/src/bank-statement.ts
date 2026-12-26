@@ -165,7 +165,8 @@ export function parseBankDay(cell: string, format: BankDateFormat): string | nul
   return date.toISOString().slice(0, 10);
 }
 
-const CURRENCY = /^(?:TND|DT|د\.?\s?ت\.?)\s*|\s*(?:TND|DT|د\.?\s?ت\.?)$/i;
+// GH-682: no `\s*` before the one at the end (quadratic on a run of spaces); the text is trimmed after the removal.
+const CURRENCY = /^(?:TND|DT|د\.?\s?ت\.?)\s*|(?:TND|DT|د\.?\s?ت\.?)$/i;
 // Digits, plain or in groups of three with ONE group separator: space, no-break space, narrow no-break space, apostrophe, or
 // whichever of "," and "." is not the decimal mark.
 const amountPattern = (decimal: string, other: string) =>
