@@ -51,6 +51,13 @@ const GROUPS = {
     "confirm_alert_express_minutes",
     "confirm_alert_standard_minutes",
   ],
+  // ZA3 (R501, R503, D2, D8): what an order is told about its delivery.
+  delivery: [
+    "delivery_attempts_max",
+    "recipient_answer_hours",
+    "depot_keeping_hours",
+    "code_value_threshold_millimes",
+  ],
   // R803 (GH-239): the claims a customer may open in a rolling hour.
   claims: ["claims_per_hour"],
   promise: ["promise_express_hours", "promise_standard_days"],
@@ -79,6 +86,10 @@ const GROUPS = {
   ],
 } as const satisfies Record<string, readonly string[]>;
 export type SettingGroup = keyof typeof GROUPS | "other";
+
+/** A value an order keeps: its dialogs say that the orders already placed keep theirs. */
+export const isDeliverySetting = (name: string): boolean =>
+  (GROUPS.delivery as readonly string[]).includes(name);
 
 export function groupSettings(items: Setting[]): { group: SettingGroup; items: Setting[] }[] {
   const byName = new Map<string, Setting>(items.map((item) => [item.setting, item]));

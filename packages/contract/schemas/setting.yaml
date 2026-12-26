@@ -44,6 +44,10 @@ SettingName:
     - parcel_large_max_side_cm
     - forbidden_objects
     - claims_per_hour
+    - delivery_attempts_max
+    - recipient_answer_hours
+    - depot_keeping_hours
+    - code_value_threshold_millimes
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -78,6 +82,14 @@ SettingName:
     limit.
     Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling
     hour (createTicket); staff are not limited.
+    Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left;
+    `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure;
+    `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than
+    the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason
+    `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when
+    it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the
+    recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value
+    of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL.
 SurchargeSettingName:
   type: string
   enum:

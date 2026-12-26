@@ -100,6 +100,29 @@ describe("DR34 the cards of A33", () => {
       ["promise", ["promise_express_hours"]],
     ]);
   });
+  it("ZA3 the four delivery settings have their own card, in this order", () => {
+    const groups = groupSettings(
+      [
+        "code_value_threshold_millimes",
+        "claims_per_hour",
+        "depot_keeping_hours",
+        "delivery_attempts_max",
+        "recipient_answer_hours",
+      ].map((name) => setting(name)),
+    );
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      [
+        "delivery",
+        [
+          "delivery_attempts_max",
+          "recipient_answer_hours",
+          "depot_keeping_hours",
+          "code_value_threshold_millimes",
+        ],
+      ],
+      ["claims", ["claims_per_hour"]],
+    ]);
+  });
   it("R702 GH-466: the driver's answer delay sits in the cash card, after the handover cut-off", () => {
     const groups = groupSettings([
       setting("cash_answer_hours"),

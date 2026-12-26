@@ -222,6 +222,8 @@ export type QuoteOptions = {
   surcharges?: NonNullable<Quote["surcharges"]>;
   /** The fees the quote announces (R504, R505); by default those of the catalog below. */
   fees?: Quote["announced_fees"];
+  /** D8: the declared value above which the quote asks for the code; by default none. */
+  codeThreshold?: number;
 };
 
 let quotes = 0;
@@ -283,6 +285,7 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
       return_fee_millimes: 5_300,
       travel_fee_millimes: 5_200,
     },
+    code_value_threshold_millimes: options.codeThreshold ?? null,
     quoted_at: MORNING.toISOString(),
     expires_at: new Date(MORNING.getTime() + 15 * 60_000).toISOString(),
   };

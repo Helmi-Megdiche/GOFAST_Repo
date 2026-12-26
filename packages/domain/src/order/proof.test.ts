@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PROOF_VALUE_THRESHOLD_MILLIMES } from "./constants";
 import { handoverCodeRequired, proofFor, proofLevelFor } from "./proof";
 
 describe("proof of delivery", () => {
@@ -9,27 +8,26 @@ describe("proof of delivery", () => {
     [{ fragile: false, cod: true }, "codeElseAgentPhone"],
     [{ fragile: true, cod: true }, "codeElseAgentPhone"], // COD wins over fragile
   ])("%o gives %s", (parcel, rule) => {
-    expect(proofFor({ ...parcel, declaredValueMillimes: null }).rule).toBe(rule);
+    expect(proofFor({ ...parcel, declaredValueMillimes: null }, null).rule).toBe(rule);
   });
 
-  it("has no value threshold yet, so a high value changes nothing", () => {
-    expect(PROOF_VALUE_THRESHOLD_MILLIMES).toBeNull();
-    const result = proofFor({ fragile: false, cod: false, declaredValueMillimes: 9_000_000_000 });
-    expect(result.aboveValueThreshold).toBe(false);
+  it("R401 D8 a null threshold changes nothing, whatever the value", () => {
+    const parcel = { fragile: false, cod: false, declaredValueMillimes: 9_000_000_000 };
+    expect(proofFor(parcel, null)).toEqual({ rule: "codeOrPhotoPosition" });
   });
 
-  it("would flag a value above a threshold once GOFAST gives one (injected, cahier: above)", () => {
-    const parcel = { fragile: false, cod: false };
-    expect(
-      proofFor({ ...parcel, declaredValueMillimes: 500_001 }, 500_000).aboveValueThreshold,
-    ).toBe(true);
-    expect(
-      proofFor({ ...parcel, declaredValueMillimes: 500_000 }, 500_000).aboveValueThreshold,
-    ).toBe(false);
-    expect(proofFor({ ...parcel, declaredValueMillimes: null }, 500_000).aboveValueThreshold).toBe(
-      false,
-    );
-  });
+  it.each([false, true])(
+    "R401 D8 strictly above the threshold asks for the code, as COD (fragile: %s)",
+    (fragile) => {
+      const parcel = { fragile, cod: false };
+      const ordinary = fragile ? "codeOrSignaturePhoto" : "codeOrPhotoPosition";
+      const rule = (declaredValueMillimes: number | null) =>
+        proofFor({ ...parcel, declaredValueMillimes }, 500_000).rule;
+      expect(rule(500_001)).toBe("codeElseAgentPhone");
+      expect(rule(500_000)).toBe(ordinary);
+      expect(rule(null)).toBe(ordinary);
+    },
+  );
 });
 
 describe("proofLevelFor (strongest wins)", () => {
@@ -38,19 +36,19 @@ describe("proofLevelFor (strongest wins)", () => {
   const STRONGEST = "codeOrAgentPhoneWithSignatureAndPhoto";
 
   it("plain parcel: code or photo with position", () => {
-    expect(proofLevelFor(PLAIN, ORDER)).toBe("codeOrPhotoWithPosition");
+    expect(proofLevelFor(PLAIN, ORDER, null)).toBe("codeOrPhotoWithPosition");
   });
 
   it("fragile, or a stronger proof requested: the middle level", () => {
-    expect(proofLevelFor({ ...PLAIN, fragile: true }, ORDER)).toBe("codeOrSignatureAndPhoto");
-    expect(proofLevelFor(PLAIN, { ...ORDER, strongerProofRequested: true })).toBe(
+    expect(proofLevelFor({ ...PLAIN, fragile: true }, ORDER, null)).toBe("codeOrSignatureAndPhoto");
+    expect(proofLevelFor(PLAIN, { ...ORDER, strongerProofRequested: true }, null)).toBe(
       "codeOrSignatureAndPhoto",
     );
   });
 
   it("COD gives the strongest level, also with fragile", () => {
-    expect(proofLevelFor({ ...PLAIN, codMillimes: 20_000 }, ORDER)).toBe(STRONGEST);
-    expect(proofLevelFor({ fragile: true, codMillimes: 20_000 }, ORDER)).toBe(STRONGEST);
+    expect(proofLevelFor({ ...PLAIN, codMillimes: 20_000 }, ORDER, null)).toBe(STRONGEST);
+    expect(proofLevelFor({ fragile: true, codMillimes: 20_000 }, ORDER, null)).toBe(STRONGEST);
   });
 
   it("an order total strictly above the threshold gives every parcel the strongest level", () => {
@@ -74,10 +72,10 @@ describe("proofLevelFor (strongest wins)", () => {
   });
 
   it("handoverCodeRequired: COD or total above the threshold", () => {
-    expect(handoverCodeRequired({ ...PLAIN, codMillimes: 1 }, ORDER)).toBe(true);
+    expect(handoverCodeRequired({ ...PLAIN, codMillimes: 1 }, ORDER, null)).toBe(true);
     expect(
       handoverCodeRequired(PLAIN, { ...ORDER, totalDeclaredValueMillimes: 100_001 }, 100_000),
     ).toBe(true);
-    expect(handoverCodeRequired({ ...PLAIN, fragile: true }, ORDER)).toBe(false);
+    expect(handoverCodeRequired({ ...PLAIN, fragile: true }, ORDER, null)).toBe(false);
   });
 });

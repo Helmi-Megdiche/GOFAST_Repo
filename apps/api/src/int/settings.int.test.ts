@@ -423,7 +423,7 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(43);
+    expect(rules).toHaveLength(47);
     // FE-03: `forbidden_objects` takes a text, not a value; its bounds are those of each text (FE-03 below).
     for (const rule of rules.filter((r) => r.unit !== "texts")) {
       const name = rule.setting as string;
@@ -443,7 +443,12 @@ describe("DR34: the refusals", () => {
           ? [min, (await column("confirm_alert_standard_minutes"))! - 1]
           : name === "confirm_alert_standard_minutes"
             ? [(await column("confirm_alert_express_minutes"))! + 1, max]
-            : [min, max];
+            : // D2: the answer time is never longer than the keeping time.
+              name === "recipient_answer_hours"
+              ? [min, (await column("depot_keeping_hours"))!]
+              : name === "depot_keeping_hours"
+                ? [(await column("recipient_answer_hours"))!, max]
+                : [min, max];
       for (const good of goods)
         if (good !== current)
           expect((await ask(name, good, over)).status, `${name} ${good}`).toBe(201);

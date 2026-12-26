@@ -1068,15 +1068,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
 | `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
 | `backoffice.audit.settings.claims_per_hour` | الشكاوى لكل عميل في الساعة | Réclamations par client et par heure | [ ] |
+| `backoffice.audit.settings.code_value_threshold_millimes` | القيمة المصرّح بها التي يصبح الرمز إلزاميًا فوقها | Valeur déclarée au-dessus de laquelle le code est obligatoire | [ ] |
 | `backoffice.audit.settings.confirm_alert_express_minutes` | تنبيه عن طلب سريع بانتظار التأكيد بعد | Alerte commande Express à confirmer après | [ ] |
 | `backoffice.audit.settings.confirm_alert_standard_minutes` | تنبيه عن طلب عادي بانتظار التأكيد بعد | Alerte commande Standard à confirmer après | [ ] |
 | `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
 | `backoffice.audit.settings.cutoff_express_time` | الساعة القصوى، سريع | Heure limite, Express | [ ] |
 | `backoffice.audit.settings.cutoff_scheduled_time` | الساعة القصوى، مجدول | Heure limite, Programmée | [ ] |
 | `backoffice.audit.settings.cutoff_standard_time` | الساعة القصوى، عادي | Heure limite, Standard | [ ] |
+| `backoffice.audit.settings.delivery_attempts_max` | محاولات التسليم | Essais de livraison | [ ] |
 | `backoffice.audit.settings.demand` | الطلب المرتفع | Forte demande | [ ] |
 | `backoffice.audit.settings.demand_ceiling_millimes` | سقف زيادة الطلب المرتفع | Plafond de la majoration de forte demande | [ ] |
 | `backoffice.audit.settings.demand_surcharge_millimes` | زيادة الطلب المرتفع | Majoration de forte demande | [ ] |
+| `backoffice.audit.settings.depot_keeping_hours` | مدة حفظ الطرد غير المسلَّم في المستودع | Garde d'un colis non livré au dépôt | [ ] |
 | `backoffice.audit.settings.document_contract_months` | مدة حفظ العقود المودعة، بالأشهر | Conservation des contrats déposés, en mois | [ ] |
 | `backoffice.audit.settings.document_customer_months` | مدة حفظ وثائق الحرفاء، بالأشهر | Conservation des documents de client, en mois | [ ] |
 | `backoffice.audit.settings.document_driver_months` | مدة حفظ وثائق السائقين، بالأشهر | Conservation des documents de livreur, en mois | [ ] |
@@ -1108,6 +1111,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.rain` | المطر | Pluie | [ ] |
 | `backoffice.audit.settings.rain_ceiling_millimes` | سقف زيادة المطر | Plafond de la majoration de pluie | [ ] |
 | `backoffice.audit.settings.rain_surcharge_millimes` | زيادة المطر | Majoration de pluie | [ ] |
+| `backoffice.audit.settings.recipient_answer_hours` | مهلة رد المرسل إليه | Délai de réponse du destinataire | [ ] |
 | `backoffice.audit.settings.retry_fee_millimes` | رسوم محاولة توصيل جديدة | Frais d'un nouvel essai de livraison | [ ] |
 | `backoffice.audit.settings.return_fee_millimes` | رسوم الإرجاع إلى المرسل، لكل طرد | Frais de retour à l'expéditeur, par colis | [ ] |
 | `backoffice.audit.settings.travel_fee_millimes` | رسوم التنقل، تعذّر الاستلام | Frais de déplacement, collecte impossible | [ ] |
@@ -5648,10 +5652,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.status.planned` | مبرمجة | Planifiée | [ ] |
 | `backoffice.rounds.status.unassigned` | بدون سائق | Sans livreur | [ ] |
 | `backoffice.rounds.stopRefusal` | المحطة {position}، <code></code>: <reason></reason> | Arrêt {position}, <code></code> : <reason></reason> | [ ] |
+| `backoffice.settings.answerKeepNote` | لا يمكن أن تتجاوز مهلة رد المرسل إليه مدة الحفظ في المستودع. | Le délai de réponse du destinataire ne peut pas dépasser la garde au dépôt. | [ ] |
 | `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
 | `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |
+| `backoffice.settings.deliveryNote` | تحتفظ الطلبات السابقة بالقيم القديمة. | Les commandes déjà passées gardent les anciennes valeurs. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
 | `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
@@ -5670,6 +5676,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
 | `backoffice.settings.groups.claims` | الشكاوى | Réclamations | [ ] |
 | `backoffice.settings.groups.cutoffs` | الساعات القصوى للعروض | Heures limites des offres | [ ] |
+| `backoffice.settings.groups.delivery` | التسليم | Livraison | [ ] |
 | `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
 | `backoffice.settings.groups.documents` | مدة حفظ الوثائق | Conservation des documents | [ ] |
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
@@ -6785,7 +6792,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.chat.unread` | رسائل غير مقروءة: <count></count> | Messages non lus : <count></count> | [ ] |
 | `driverApp.chat.who` | أنت تراسل الشخص الذي قدّم الطلب. وهو ليس المستلم دائمًا. | Vous écrivez à la personne qui a passé la commande. Ce n'est pas toujours le destinataire. | [ ] |
 | `driverApp.chat.you` | أنت | Vous | [ ] |
-| `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
+| `driverApp.code.agentOnly` | يجب أن يؤكد وكيل هذا الطرد عبر الهاتف. | Un agent doit valider ce colis par téléphone. | [ ] |
 | `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
 | `driverApp.code.askNamed` | اطلب من {name} الرمز المكوّن من 4 أرقام الذي استلمه. | Demandez à {name} le code à 4 chiffres reçu. | [ ] |
 | `driverApp.code.cannotCheck` | لا يمكن التحقق من هذا الرمز دون شبكة. انتظر عودة الشبكة ثم حاول مرة أخرى. | Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez. | [ ] |
@@ -7404,7 +7411,7 @@ native-speaker review before release (CLAUDE.md).
 | `help.questions.cancel.q` | هل يمكنني إلغاء طلبي؟ | Puis-je annuler ma commande ? | [ ] |
 | `help.questions.damaged.a` | خلال {hours} ساعة من التسليم أو من اكتشاف المشكلة، سواء كان الطرد تالفًا أو مفقودًا. افتح شكوى من صفحة طلبك. لا يتجاوز التعويض القيمة المصرّح بها. في غياب قيمة مصرّح بها، يُطبَّق المبلغ الجزافي المنصوص عليه في الشروط العامة للبيع. | Dans les {hours} h qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique. | [ ] |
 | `help.questions.damaged.q` | متى يجب أن أبلغ عن طرد تالف؟ | Quand dois-je signaler un colis endommagé ? | [ ] |
-| `help.questions.deliveryCode.a` | يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لطرد يُدفع ثمنه عند الاستلام، يجب أيضًا أن يوافق موظف من GOFAST على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر. | Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour un colis payé à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais. | [ ] |
+| `help.questions.deliveryCode.a` | يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لبعض الطرود، مثل التي يُدفع ثمنها عند الاستلام، يجب أيضًا أن يوافق موظف من GOFAST على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر. | Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour certains colis, comme ceux payés à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais. | [ ] |
 | `help.questions.deliveryCode.q` | ما فائدة رمز التسليم؟ | À quoi sert le code de remise ? | [ ] |
 | `help.questions.invoice.a` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. | [ ] |
 | `help.questions.invoice.aWithSpace` | تُنشأ فاتورتك تلقائيًا عند انتهاء الخدمة، بما في ذلك بعد الإرجاع أو الإلغاء برسوم. التاجر الذي يدفع على الحساب له فاتورة مجمّعة كل شهر. يجد الأفراد فواتيرهم بصيغة PDF في مساحتهم، ضمن قسم الفواتير؛ ويجدها مسؤول المؤسسة في مساحة التاجر، ضمن قسم الفواتير. | Votre facture se crée seule à la fin du service, y compris après un retour ou une annulation avec frais. Un commerçant qui règle sur compte a une facture groupée par mois. Un particulier trouve ses factures en PDF dans son espace, rubrique Factures ; l'administrateur d'une entreprise, dans son espace commerçant, rubrique Factures. | [ ] |

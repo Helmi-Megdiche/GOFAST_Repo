@@ -722,7 +722,7 @@
       },
       "deliveryCode": {
         "q": "What is the delivery code for?",
-        "a": "It proves the delivery: a parcel only counts as delivered when there is proof. The recipient finds this code on their personal link and gives it to the driver at handover. Without the code, the driver asks for another proof depending on the parcel: a photo, or a signature and a photo. Without the code for a parcel paid on delivery, a GOFAST agent must also approve the handover by phone. After several wrong codes, an agent takes over."
+        "a": "It proves the delivery: a parcel only counts as delivered when there is proof. The recipient finds this code on their personal link and gives it to the driver at handover. Without the code, the driver asks for another proof depending on the parcel: a photo, or a signature and a photo. Without the code for some parcels, such as those paid on delivery, a GOFAST agent must also approve the handover by phone. After several wrong codes, an agent takes over."
       },
       "damaged": {
         "q": "When should I report a damaged parcel?",
@@ -5815,7 +5815,11 @@
         "parcel_medium_max_side_cm": "Longest side, medium parcel",
         "parcel_large_max_side_cm": "Longest side, large parcel",
         "forbidden_objects": "Prohibited items",
-        "claims_per_hour": "Claims per customer per hour"
+        "claims_per_hour": "Claims per customer per hour",
+        "delivery_attempts_max": "Delivery attempts",
+        "recipient_answer_hours": "Recipient's answer time",
+        "depot_keeping_hours": "Depot keeping time of an undelivered parcel",
+        "code_value_threshold_millimes": "Declared value above which the code is required"
       },
       "words": {
         "state_open": "Open",
@@ -6615,7 +6619,8 @@
         "documents": "Document retention",
         "cutoffs": "Cut-off times of the offers",
         "parcels": "Parcel limits and prohibited items",
-        "claims": "Claims"
+        "claims": "Claims",
+        "delivery": "Delivery"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -6744,7 +6749,9 @@
       "toSet": "To be set",
       "cutoffsNote": "Last time to order, shown on the website. For the Scheduled offer, the day before the delivery. A later order is still accepted.",
       "parcelsNote": "A parcel heavier than the limit of its type is refused when ordering. The longest side is only shown. With no value there is no limit.",
-      "noLimit": "No limit"
+      "noLimit": "No limit",
+      "deliveryNote": "Orders already placed keep the old values.",
+      "answerKeepNote": "The recipient's answer time cannot be longer than the depot keeping time."
     },
     "reports": {
       "orders": {
@@ -9523,7 +9530,7 @@
       "wrongNoCount": "Wrong code. Check the code and try again.",
       "locked": "Too many wrong codes. An agent must validate this parcel: tap “No code” to ask.",
       "cannotCheck": "This code cannot be checked without a network. Wait for the network, then try again.",
-      "agentOnly": "This parcel has a COD: an agent must validate by phone."
+      "agentOnly": "An agent must validate this parcel by phone."
     },
     "deliveryProof": {
       "title": "Signature and photo",

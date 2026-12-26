@@ -722,7 +722,7 @@
       },
       "deliveryCode": {
         "q": "À quoi sert le code de remise ?",
-        "a": "Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour un colis payé à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais."
+        "a": "Il sert à prouver la remise : un colis n'est considéré comme remis qu'avec une preuve. Le destinataire trouve ce code sur son lien personnel et le donne au livreur au moment de la remise. Sans code, le livreur demande une autre preuve selon l'envoi : une photo, ou une signature et une photo. Sans code pour certains colis, comme ceux payés à la livraison, un agent GOFAST doit aussi valider la remise au téléphone. Après plusieurs codes faux, un agent prend le relais."
       },
       "damaged": {
         "q": "Quand dois-je signaler un colis endommagé ?",
@@ -5815,7 +5815,11 @@
         "parcel_medium_max_side_cm": "Plus grand côté, colis moyen",
         "parcel_large_max_side_cm": "Plus grand côté, colis volumineux",
         "forbidden_objects": "Objets interdits",
-        "claims_per_hour": "Réclamations par client et par heure"
+        "claims_per_hour": "Réclamations par client et par heure",
+        "delivery_attempts_max": "Essais de livraison",
+        "recipient_answer_hours": "Délai de réponse du destinataire",
+        "depot_keeping_hours": "Garde d'un colis non livré au dépôt",
+        "code_value_threshold_millimes": "Valeur déclarée au-dessus de laquelle le code est obligatoire"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6615,7 +6619,8 @@
         "documents": "Conservation des documents",
         "cutoffs": "Heures limites des offres",
         "parcels": "Limites des colis et objets interdits",
-        "claims": "Réclamations"
+        "claims": "Réclamations",
+        "delivery": "Livraison"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -6744,7 +6749,9 @@
       "toSet": "À fixer",
       "cutoffsNote": "Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée.",
       "parcelsNote": "Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite.",
-      "noLimit": "Aucune limite"
+      "noLimit": "Aucune limite",
+      "deliveryNote": "Les commandes déjà passées gardent les anciennes valeurs.",
+      "answerKeepNote": "Le délai de réponse du destinataire ne peut pas dépasser la garde au dépôt."
     },
     "reports": {
       "orders": {
@@ -9523,7 +9530,7 @@
       "wrongNoCount": "Code incorrect. Vérifiez le code et réessayez.",
       "locked": "Trop de codes incorrects. Un agent doit valider ce colis : touchez « Pas de code » pour le demander.",
       "cannotCheck": "Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez.",
-      "agentOnly": "Ce colis a un COD : un agent doit valider par téléphone."
+      "agentOnly": "Un agent doit valider ce colis par téléphone."
     },
     "deliveryProof": {
       "title": "Signature et photo",

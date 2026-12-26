@@ -5,8 +5,6 @@
  * "Le serveur refuse tout autre changement d'état."
  */
 
-import { DELIVERY_ATTEMPTS_MAX } from "./order/constants";
-
 export type OrderStatus =
   | "received"
   | "confirmed"
@@ -245,18 +243,18 @@ export const STAFF_PARCEL_MOVES = Object.freeze({
 export type StaffParcelMove = keyof typeof STAFF_PARCEL_MOVES;
 
 /**
- * A staff move on a parcel: the state must be one the move starts from, and a retry needs an attempt left (R501: DELIVERY_ATTEMPTS_MAX).
+ * A staff move on a parcel: the state must be one the move starts from, and a retry needs an attempt left (R501: the order's maximum).
  * A return is allowed at any count (Q8, with a reason the route requires).
  */
 export function checkStaffParcelMove(
   kind: StaffParcelMove,
   parcel: { status: ParcelStatus; attempts: number },
+  attemptsMax: number,
 ): MoveResult {
   const move = STAFF_PARCEL_MOVES[kind];
   if (!(move.from as readonly ParcelStatus[]).includes(parcel.status))
     return kind === "handBack" ? { refused: "notReturning" } : illegal(parcel.status, move.to);
-  if (kind === "retry" && parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
-    return { refused: "attemptsExhausted" };
+  if (kind === "retry" && parcel.attempts >= attemptsMax) return { refused: "attemptsExhausted" };
   return PARCEL_NEXT[parcel.status].includes(move.to) ? OK : illegal(parcel.status, move.to);
 }
 
@@ -268,11 +266,12 @@ export function checkStaffParcelMove(
 export function assignableLeg(
   orderStatus: OrderStatus,
   parcels: readonly { status: ParcelStatus; attempts: number }[],
+  attemptsMax: number,
 ): "pickup" | "delivery" | null {
   if (orderStatus === "confirmed") return "pickup";
   if (orderStatus !== "picked_up" && orderStatus !== "in_transit") return null;
   const ready = parcels.some(
-    (p) => p.status === "taken" || (p.status === "at_depot" && p.attempts < DELIVERY_ATTEMPTS_MAX),
+    (p) => p.status === "taken" || (p.status === "at_depot" && p.attempts < attemptsMax),
   );
   return ready ? "delivery" : null;
 }
@@ -282,7 +281,7 @@ export type ParcelNextAction =
 
 /**
  * BO-08 (A08): what staff do next with a parcel, and when the parcel leaves this step. The order of the cases is the contract's
- * `ParcelNextAction`. `slotStart` is the window the recipient picked after the latest failure; the hours are settings (R503, D2). The API's
+ * `ParcelNextAction`. `slotStart` is the window the recipient picked after the latest failure; the hours and the attempts are the order's own (R501, R503, D2). The API's
  * queue computes the same in SQL (`core.parcel_next_step`); an int test keeps the two equal. Pure: no clock.
  */
 export function parcelNextStep(
@@ -296,7 +295,7 @@ export function parcelNextStep(
     /** R208 (RA9): the order's open price: waiting for the merchant, refused by them, or none. */
     price: "pending" | "refused" | null;
   },
-  settings: { answerHours: number; keepHours: number },
+  settings: { answerHours: number; keepHours: number; attemptsMax: number },
 ): { action: ParcelNextAction | null; deadlineAt: string | null } {
   const after = (hours: number) =>
     parcel.failedAt === null
@@ -315,7 +314,7 @@ export function parcelNextStep(
   if (parcel.status !== "delivery_failed" && parcel.status !== "at_depot") return of(null);
   // H4: a parcel found after its order ended has no new attempt.
   const final = parcel.status === "at_depot" && FINAL_ORDER_STATES.includes(parcel.orderStatus);
-  if (final || parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
+  if (final || parcel.attempts >= settings.attemptsMax)
     return of("decideReturn", after(settings.keepHours));
   if (parcel.slotStart === null && parcel.status === "delivery_failed")
     return of("awaitRecipient", after(settings.answerHours));

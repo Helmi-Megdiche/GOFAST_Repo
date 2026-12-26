@@ -1,4 +1,5 @@
 import { usesApi } from "../api/domains";
+import { MOCK_CODE_VALUE_THRESHOLD_MILLIMES } from "../data/mock-rules";
 import { isTargetVerified } from "../data/otp";
 import {
   isSlotInFuture,
@@ -7,6 +8,7 @@ import {
   priceKey,
   type PriceInput,
   normalizePhone,
+  proofFor,
   type ServiceCode,
   type ZoneResult,
 } from "@fastgo/domain";
@@ -165,6 +167,20 @@ export function quoteAskOf(draft: OrderDraft, service = draft.service.code): Quo
     pickupStartAt: draft.sender.slot?.startUtc ?? null,
     promoCode: draft.promoCode ?? null,
   };
+}
+
+/** D8, R401: the proof the review step announces, with the threshold of the quote (ZA3). */
+export function draftProof(draft: OrderDraft) {
+  const api = draft.quote?.api;
+  return proofFor(
+    {
+      fragile: draft.parcel.fragile,
+      // The order form has no COD amount yet: no parcel is treated as COD (answer to question 2).
+      cod: false,
+      declaredValueMillimes: draft.parcel.declaredValueMillimes ?? null,
+    },
+    api ? (api.codeValueThresholdMillimes ?? null) : MOCK_CODE_VALUE_THRESHOLD_MILLIMES,
+  );
 }
 
 export function quoteMatches(draft: OrderDraft): boolean {

@@ -31,6 +31,7 @@ const row = (id: string, barcode: string, over: Partial<Row> = {}): Row => ({
   tracking_number: "FG-7K4M-2QXP",
   status: "delivery_failed",
   attempts: 1,
+  attempts_max: 2,
   last_failure: failure,
   sender_name: "Maison Rim",
   next_action: "awaitRecipient",
@@ -70,6 +71,7 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   position: 1,
   parcel_count: 2,
   attempts: 1,
+  attempts_max: 2,
   last_failure: failure,
   recipient_slot: null,
   sender_name: "Maison Rim",
@@ -507,6 +509,12 @@ test("T18 R501 decideReturn: Retour proposé, the fee, no new try", async ({ pag
   await expect(page.locator("main")).toContainText(/Frais de retour annoncés : 5,000\s?TND/);
   await expect(button(page, "Nouvel essai")).toHaveCount(0);
   await expect(button(page, "Retour à l'expéditeur")).toBeVisible();
+});
+
+test("R501 ZA3 an order with three tries still offers one after the second", async ({ page }) => {
+  await openParcel(page, { parcel: detail({ attempts: 2, attempts_max: 3 }) });
+  await expect(page.locator("main")).toContainText("2 sur 3");
+  await expect(button(page, "Nouvel essai")).toBeVisible();
 });
 
 test("T44 DR10 hand back with no fault of GOFAST shows the fee and sends fault none", async ({

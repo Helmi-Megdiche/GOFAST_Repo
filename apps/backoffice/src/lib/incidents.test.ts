@@ -181,12 +181,15 @@ describe("canMoveParcel (DR10)", () => {
 
 describe("returnProposed (R501)", () => {
   it.each([
-    [0, false],
-    [1, false],
-    [2, true],
-    [3, true],
-  ])("%i failed tries: %s", (attempts, expected) => {
-    expect(returnProposed(attempts)).toBe(expected);
+    [0, 2, false],
+    [1, 2, false],
+    [2, 2, true],
+    [3, 2, true],
+    [2, 3, false],
+    [3, 3, true],
+    [1, 1, true],
+  ])("%i failed tries of %i: %s", (attempts, attempts_max, expected) => {
+    expect(returnProposed({ attempts, attempts_max })).toBe(expected);
   });
 });
 

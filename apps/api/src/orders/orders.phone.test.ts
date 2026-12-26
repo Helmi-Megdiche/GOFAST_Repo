@@ -45,6 +45,7 @@ const quote = (over: Partial<ReadQuote> = {}): ReadQuote =>
     totalMillimes: 6000,
     surcharges: [],
     announcedFees: { retry_fee_millimes: 0, return_fee_millimes: 5000, travel_fee_millimes: 5000 },
+    codeValueThresholdMillimes: null,
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
     quotedAt: new Date(NOW.getTime() - 60_000),
     expiresAt: new Date(NOW.getTime() + 600_000),

@@ -30,6 +30,7 @@ import {
 import { RECIPIENT_LINKS } from "../order-model";
 import { computeSlotOffer } from "../recipient-slots";
 import type { RecipientLinkRow } from "../recipient-links";
+import { MOCK_CODE_VALUE_THRESHOLD_MILLIMES } from "../mock-rules";
 
 /**
  * Fake orders for the mock (ESP-00). Every state is reached through `createMission` and
@@ -163,6 +164,7 @@ function createFixtureOrder(spec: OrderSpec): { ids: string[]; next: Next } {
       proofLevel: proofLevelFor(
         { fragile, codMillimes },
         { totalDeclaredValueMillimes: null, strongerProofRequested: false },
+        MOCK_CODE_VALUE_THRESHOLD_MILLIMES,
       ),
       attempts: 0,
       status: "to_collect",

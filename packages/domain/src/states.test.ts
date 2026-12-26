@@ -28,7 +28,6 @@ import {
   type ParcelStatus,
   assignableLeg,
 } from "./states";
-import { DELIVERY_ATTEMPTS_MAX } from "./order/constants";
 
 // The expected values are literals copied from regles.md "États" and NOT read from the tables under
 // test: a test that builds its expectation from ORDER_NEXT, PARCEL_NEXT... passes whatever they say (RV-12).
@@ -583,7 +582,7 @@ describe("checkStaffParcelMove (R2, R501, DR10): what staff may do with a parcel
     } as const;
     for (const kind of ["retry", "found", "return"] as const)
       for (const status of STATUSES) {
-        const got = checkStaffParcelMove(kind, { status, attempts: 0 });
+        const got = checkStaffParcelMove(kind, { status, attempts: 0 }, 2);
         const allowed = (ok[kind] as readonly string[]).includes(status);
         expect([kind, status, "ok" in got]).toEqual([kind, status, allowed]);
         if (!allowed) expect(got).toMatchObject({ refused: "illegalTransition", from: status });
@@ -596,22 +595,20 @@ describe("checkStaffParcelMove (R2, R501, DR10): what staff may do with a parcel
         expect(PARCEL_NEXT[from]).toContain(STAFF_PARCEL_MOVES[kind].to);
   });
 
-  it("R501: a retry is refused once the parcel failed DELIVERY_ATTEMPTS_MAX (2) times; a return is never refused for the count", () => {
-    expect(DELIVERY_ATTEMPTS_MAX).toBe(2);
-    expect(checkStaffParcelMove("retry", { status: "delivery_failed", attempts: 1 })).toEqual({
-      ok: true,
-    });
-    expect(checkStaffParcelMove("retry", { status: "delivery_failed", attempts: 2 })).toEqual({
-      refused: "attemptsExhausted",
-    });
-    expect(checkStaffParcelMove("retry", { status: "delivery_failed", attempts: 3 })).toEqual({
-      refused: "attemptsExhausted",
-    });
-    for (const attempts of [0, 1, 2, 5])
-      expect(checkStaffParcelMove("return", { status: "delivery_failed", attempts })).toEqual({
-        ok: true,
-      });
-  });
+  it.each([1, 2, 3])(
+    "R501: a retry is refused once the parcel failed the order's %i times; a return is never refused for the count",
+    (max) => {
+      const retry = (attempts: number) =>
+        checkStaffParcelMove("retry", { status: "delivery_failed", attempts }, max);
+      expect(retry(max - 1)).toEqual({ ok: true });
+      expect(retry(max)).toEqual({ refused: "attemptsExhausted" });
+      expect(retry(max + 1)).toEqual({ refused: "attemptsExhausted" });
+      for (const attempts of [0, 1, 2, 5])
+        expect(
+          checkStaffParcelMove("return", { status: "delivery_failed", attempts }, max),
+        ).toEqual({ ok: true });
+    },
+  );
 });
 
 describe("INV4 R501 R606 DR10: handBack, the sender gets a returning parcel back", () => {
@@ -632,7 +629,7 @@ describe("INV4 R501 R606 DR10: handBack, the sender gets a returning parcel back
     expect(STAFF_PARCEL_MOVES.handBack.to).toBe("returned");
     expect([...STAFF_PARCEL_MOVES.handBack.from]).toEqual(["returning"]);
     for (const status of STATUSES) {
-      const got = checkStaffParcelMove("handBack", { status, attempts: 0 });
+      const got = checkStaffParcelMove("handBack", { status, attempts: 0 }, 2);
       if (status === "returning") expect(got).toEqual({ ok: true });
       else expect([status, got]).toEqual([status, { refused: "notReturning" }]);
     }
@@ -739,18 +736,23 @@ describe("R301 R501 R503 assignableLeg: what staff can give a driver now", () =>
   const p = (status: ParcelStatus, attempts = 0) => ({ status, attempts });
 
   it("R301 a confirmed order: its pickup", () => {
-    expect(assignableLeg("confirmed", [p("to_collect")])).toBe("pickup");
+    expect(assignableLeg("confirmed", [p("to_collect")], 2)).toBe("pickup");
   });
 
   it("R501 R503 a picked up or in transit order with a ready parcel: its delivery", () => {
-    expect(assignableLeg("picked_up", [p("taken")])).toBe("delivery");
-    expect(assignableLeg("in_transit", [p("handed_over"), p("at_depot", 1)])).toBe("delivery");
+    expect(assignableLeg("picked_up", [p("taken")], 2)).toBe("delivery");
+    expect(assignableLeg("in_transit", [p("handed_over"), p("at_depot", 1)], 2)).toBe("delivery");
   });
 
   it("R501 a parcel at the depot with no attempt left, or in another state, is not ready", () => {
-    expect(assignableLeg("in_transit", [p("at_depot", DELIVERY_ATTEMPTS_MAX)])).toBeNull();
+    expect(assignableLeg("in_transit", [p("at_depot", 2)], 2)).toBeNull();
     for (const status of ["in_transit", "delivery_failed", "returning", "lost"] as const)
-      expect(assignableLeg("in_transit", [p(status)])).toBeNull();
+      expect(assignableLeg("in_transit", [p(status)], 2)).toBeNull();
+  });
+
+  it.each([1, 3])("R501 the order's maximum %i bounds the delivery leg", (max) => {
+    expect(assignableLeg("in_transit", [p("at_depot", max - 1)], max)).toBe("delivery");
+    expect(assignableLeg("in_transit", [p("at_depot", max)], max)).toBeNull();
   });
 
   it("H4 a final order stays final, even with a parcel found again; other states have no leg", () => {
@@ -764,14 +766,14 @@ describe("R301 R501 R503 assignableLeg: what staff can give a driver now", () =>
       "lost",
       "canceled",
     ] as const)
-      expect(assignableLeg(status, [p("at_depot")])).toBeNull();
+      expect(assignableLeg(status, [p("at_depot")], 2)).toBeNull();
   });
 });
 
 describe("BO-08 (BOR6): receive at the depot", () => {
   it("DR10: receive starts from taken only and ends at at_depot", () => {
     expect(STAFF_PARCEL_MOVES.receive).toEqual({ from: ["taken"], to: "at_depot" });
-    expect(checkStaffParcelMove("receive", { status: "taken", attempts: 0 })).toEqual(OK);
+    expect(checkStaffParcelMove("receive", { status: "taken", attempts: 0 }, 2)).toEqual(OK);
     for (const status of [
       "to_collect",
       "at_depot",
@@ -779,14 +781,14 @@ describe("BO-08 (BOR6): receive at the depot", () => {
       "delivery_failed",
       "lost",
     ] as const)
-      expect(checkStaffParcelMove("receive", { status, attempts: 0 })).toMatchObject({
+      expect(checkStaffParcelMove("receive", { status, attempts: 0 }, 2)).toMatchObject({
         refused: "illegalTransition",
       });
   });
 });
 
 describe("parcelNextStep (BO-08, R501, R503, T18)", () => {
-  const S = { answerHours: 24, keepHours: 48 };
+  const S = { answerHours: 24, keepHours: 48, attemptsMax: 2 };
   const failedAt = "2027-03-10T09:00:00.000Z";
   const slotStart = "2027-03-11T07:00:00.000Z";
   const base = {
@@ -861,6 +863,15 @@ describe("parcelNextStep (BO-08, R501, R503, T18)", () => {
         deadlineAt: day2,
       });
   });
+  it.each([1, 3])(
+    "R501: the order's maximum %i decides when the return is proposed",
+    (attemptsMax) => {
+      const next = (attempts: number) =>
+        parcelNextStep({ ...base, attempts }, { ...S, attemptsMax }).action;
+      expect(next(attemptsMax - 1)).toBe("awaitRecipient");
+      expect(next(attemptsMax)).toBe("decideReturn");
+    },
+  );
   it("H4: a parcel at the depot of a final order has no new attempt", () => {
     for (const orderStatus of FINAL_ORDER_STATES)
       expect(step({ status: "at_depot", attempts: 0, slotStart, orderStatus })).toEqual({

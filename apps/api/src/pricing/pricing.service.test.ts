@@ -162,6 +162,7 @@ class FakeStore implements PricingStore {
   }
   /** What the database writes on a quote (0107): distinct from the settings, so a price built from them is caught. */
   announced = { retry_fee_millimes: 1, return_fee_millimes: 2, travel_fee_millimes: 3 };
+  threshold: number | null = null;
   async promoFor() {
     return null;
   }
@@ -169,8 +170,9 @@ class FakeStore implements PricingStore {
     return null;
   }
   async saveQuote(_tx: never, q: Record<string, unknown>) {
-    this.saved.push({ ...q, announcedFees: this.announced });
-    return this.announced;
+    const written = { announcedFees: this.announced, codeValueThresholdMillimes: this.threshold };
+    this.saved.push({ ...q, ...written });
+    return written;
   }
   async readQuote(_tx: never, id: string) {
     const q = this.saved.find((x) => x.id === id) as { arrivalZoneId: string } | undefined;

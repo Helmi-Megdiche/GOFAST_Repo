@@ -44,6 +44,7 @@ import { writeOutbox } from "./outbox";
 import { saveRecipient } from "./address-book";
 import { mintRecipientLink } from "./recipient-links";
 import { canPayOnAccount, getSession } from "./session";
+import { MOCK_CODE_VALUE_THRESHOLD_MILLIMES } from "./mock-rules";
 
 /** Mock of POST /v1/orders with an Idempotency-Key header (R202, R203). */
 export type OrderError =
@@ -241,6 +242,7 @@ function writeAccountOrder(code: string, request: OrderRequest, at: number): voi
       proofLevel: proofLevelFor(
         { fragile: request.parcel.fragile, codMillimes: null },
         { totalDeclaredValueMillimes: declaredValueMillimes, strongerProofRequested },
+        MOCK_CODE_VALUE_THRESHOLD_MILLIMES,
       ),
       attempts: 0,
       status: "to_collect",

@@ -5,7 +5,6 @@ import {
   cashOrderBlocked,
   FINAL_ORDER_STATES,
   isStorableTimestamp,
-  DELIVERY_ATTEMPTS_MAX,
   MISSION_ACTIVE,
   holdReasonsOf,
   type HoldReason,
@@ -1061,7 +1060,8 @@ export class OrdersRepo implements OrdersPort {
         select o.status, o.created_at, o.payment_mode, o.owner_company_id is not null as company, o.service, o.total_millimes, o.lines,
                o.surcharges,
                o.address_unconfirmed, o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.delivery_slot_start, o.delivery_slot_end,
-               o.delivery_instructions, o.content, o.fragile, o.packaging, o.declared_value_millimes, o.recipient_locale,
+               o.delivery_instructions, o.content, o.fragile, o.packaging, o.declared_value_millimes, o.code_value_threshold_millimes,
+               o.recipient_locale,
                coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
                pa.line as pa_line, pa.landmark as pa_landmark, public.ST_X(pa.location::public.geometry) as pa_x, public.ST_Y(pa.location::public.geometry) as pa_y,
                r.name as r_name, r.phone_e164 as r_phone,
@@ -1124,6 +1124,8 @@ export class OrdersRepo implements OrdersPort {
       content: (r.content as string | null) ?? "",
       declaredValueMillimes:
         r.declared_value_millimes == null ? null : int(r.declared_value_millimes),
+      codeValueThresholdMillimes:
+        r.code_value_threshold_millimes == null ? null : int(r.code_value_threshold_millimes),
       fragile: Boolean(r.fragile),
       packaging: Boolean(r.packaging),
       surcharges: r.surcharges as EditStored["surcharges"],
@@ -1305,7 +1307,7 @@ export class OrdersRepo implements OrdersPort {
         await tx.execute(
           sql`select core.recipient_link_apply(${tokenHash}, ${at}::timestamptz, ${w.locale}, ${w.landmark},
                 ${w.position ? JSON.stringify(w.position) : null}::jsonb, ${w.slot?.start_at ?? null}::timestamptz,
-                ${w.slot?.end_at ?? null}::timestamptz, ${DELIVERY_ATTEMPTS_MAX}::integer)`,
+                ${w.slot?.end_at ?? null}::timestamptz)`,
         );
       // ESP-07 (0145): checked last; a refusal rolls the other changes back.
       if (w.rating !== null) {
