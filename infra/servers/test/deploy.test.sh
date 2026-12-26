@@ -41,6 +41,7 @@ new_env() { # fresh server root, fake bin, empty call log
   printf 'GHCR_OWNER=owner-x\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/repo.git\n' > "$ROOT/deploy.env"
   # ZC3: the checkout's VPN file (the fake git writes none), and the kernel setting vpn.sh makes.
   mkdir -p "$ROOT/repo/infra/compose" "$T/proc/sys/net/ipv4"; : > "$ROOT/repo/infra/compose/compose.vpn.yaml"
+  : > "$ROOT/repo/infra/compose/compose.analytics.yaml" # FE-09: the Matomo file of the checkout
   echo 1 > "$T/proc/sys/net/ipv4/ip_nonlocal_bind"
   printf '%s\n' "$TOKEN" > "$ROOT/secrets/ghcr-token"
   printf '%s\n' "$PW" > "$ROOT/secrets/staging-basic-password"
@@ -51,7 +52,8 @@ echo "docker $*" >> "$CALLS"
 case "$1" in
   login) cat > /dev/null ;;
   pull) if [ -n "${FAKE_PULL_FAIL:-}" ] && [[ "$*" == *"$FAKE_PULL_FAIL"* ]]; then exit 1; fi ;;
-  compose) if [[ " $* " == *" up "* ]]; then up="API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE BACKOFFICE_IMAGE=$BACKOFFICE_IMAGE DRIVER_IMAGE=$DRIVER_IMAGE"; echo "up $up" >> "$CALLS"; echo "${BACKOFFICE_DOMAIN:-}" > "$FAKE_LAST_UP.bo"; echo "$up" > "$FAKE_LAST_UP"; fi ;;
+  # FAKE_MATOMO_FAIL: the `up` of the matomo service fails.
+  compose) if [[ " $* " == *" up "* ]]; then [ -z "${FAKE_MATOMO_FAIL:-}" ] || [ "${!#}" != matomo ] || failed=1; [ "${!#}" != matomo ] || cp "$GOFAST_ROOT/state/current" "$FAKE_LAST_UP.recorded" 2> /dev/null; up="API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE BACKOFFICE_IMAGE=$BACKOFFICE_IMAGE DRIVER_IMAGE=$DRIVER_IMAGE"; echo "up $up" >> "$CALLS"; echo "${BACKOFFICE_DOMAIN:-}" > "$FAKE_LAST_UP.bo"; echo "$up" > "$FAKE_LAST_UP"; [ -z "${failed:-}" ] || exit 1; fi ;;
   # The revision label of an image: the commit its digest was built from (FAKE_REVMAP: "<digest> <sha>" lines).
   # FAKE_MISLABEL="<digest>=<value>" overrides it; an empty value is an image with no label at all.
   # FAKE_SITE: the address label of the web image ("none" = no label).
@@ -82,6 +84,8 @@ case " $* " in
 esac
 exit 0
 EOF
+  # `timeout <options> <seconds> <command>`: logged, then the command runs.
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "timeout $*" >> "$CALLS"' 'shift 3; exec "$@"' > "$BIN/timeout"
   chmod +x "$BIN"/*
   printf '%s\n' "$AD $A" "$AW $A" "$BD $B" "$BW $B" "$CD $C" "$CW $C" "$AC $A" "$BC $B" "$CC $C" "$AB $A" "$BB $B" "$CB $C" "$AV $A" "$BV $B" "$CV $C" > "$T/revmap"
 }
@@ -293,7 +297,9 @@ suite() { # script
   check "a state record without digests is refused, zero docker calls, state unchanged" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [ "$(cat "$3/current")" = "$4" ]' _ "$RC" "$CALLS" "$ROOT/state" "$A"
 
   # 9. Two deploys at once: the second is refused, nothing runs.
-  new_env; ( flock 9; sleep 4 ) 9> "$ROOT/state/lock" & holder=$!; sleep 0.6
+  # The holder says when it has the lock, and keeps it until killed: no guess about time, the twins run side by side.
+  new_env; ( flock 9; : > "$T/held"; exec sleep 60 ) 9> "$ROOT/state/lock" & holder=$!
+  for ((i = 0; i < 600; i++)); do [ -e "$T/held" ] && break; sleep 0.05; done
   run_deploy "$s" "deploy $A $DA"; kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
   check "a deploy already running: refused, zero calls" bash -c '[ "$1" != 0 ] && [ ! -s "$2" ]' _ "$RC" "$CALLS"
 
@@ -386,6 +392,108 @@ vpn_suite() { # script
   new_env; printf 'STAGING_DRIVER_APP=yes' >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAGING_DRIVER_APP on a last line without a newline" "STAGING_DRIVER_APP"
 }
 
+# FE-09: the four settings that start Matomo (fake values, each one recognisable so that a leak shows).
+MK=(MATOMO_DB_ROOT_PASSWORD MATOMO_DATABASE_USERNAME MATOMO_DATABASE_PASSWORD MATOMO_DATABASE_DBNAME)
+MS=("MATOMO_DB_ROOT_PASSWORD=FAKE-MATOMO-ROOT" "MATOMO_DATABASE_USERNAME=FAKE-MATOMO-USER"
+  "MATOMO_DATABASE_PASSWORD=FAKE-MATOMO-PASS" "MATOMO_DATABASE_DBNAME=FAKE-MATOMO-NAME")
+matomo_env() { staging_env "DRIVER_DOMAIN=$DRIVER" "${MS[@]}" "$@"; } # extra lines; a later line wins
+compose_calls() { grep '^docker compose ' "$CALLS"; }
+# The call that starts the stack, as it was before FE-09, and the one that starts Matomo.
+main_call() { printf 'docker compose --project-directory %s -f %s/compose.yaml -f %s/compose.staging.yaml --env-file %s up -d --wait --no-build' "$C_DIR" "$C_DIR" "$C_DIR" "$ROOT/secrets/staging.env"; }
+matomo_call() { printf 'docker compose --project-directory %s -f %s/compose.yaml -f %s/compose.staging.yaml -f %s/compose.analytics.yaml --env-file %s up -d --wait --wait-timeout 300 --no-build matomo' "$C_DIR" "$C_DIR" "$C_DIR" "$C_DIR" "$ROOT/secrets/staging.env"; }
+matomo_count() { grep -c '^docker compose .* matomo$' "$CALLS"; }
+no_matomo_leak() { ! grep -qF FAKE-MATOMO "$CALLS" && [[ "$OUT" != *FAKE-MATOMO* ]] && no_secret_leak; }
+
+analytics_suite() { # script
+  local s="$1" v k i label
+  local -a lines
+  # Off: exactly today's docker calls.
+  for label in none empty emptied; do
+    new_env; C_DIR="$ROOT/repo/infra/compose"
+    case "$label" in
+      none) ;;
+      empty) staging_env "DRIVER_DOMAIN=$DRIVER" "${MK[@]/%/=}" ;;
+      emptied) matomo_env "${MK[@]/%/=}" ;; # a later empty line wins, as for compose
+    esac
+    run_deploy "$s" "deploy $A $DA"
+    check "Matomo $label: deployed, one compose call, the two files, no word about Matomo" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ] && ! grep -q -e matomo -e analytics "$4" && [[ "$5" != *[Mm]atomo* ]]' _ "$RC" "$(compose_calls)" "$(main_call)" "$CALLS" "$OUT"
+  done
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" MATOMO_PORT=abc MATOMO_DATABASE_HOST=db.example.invalid; run_deploy "$s" "deploy $A $DA"
+  check "Matomo off: MATOMO_PORT and MATOMO_DATABASE_HOST are not looked at" bash -c '[ "$1" = 0 ] && ! grep -q matomo "$2"' _ "$RC" "$CALLS"
+
+  # On.
+  new_env; C_DIR="$ROOT/repo/infra/compose"; matomo_env; run_deploy "$s" "deploy $A $DA"
+  check "Matomo: deployed, no warning" bash -c '[ "$1" = 0 ] && [[ "$2" != *warning* ]]' _ "$RC" "$OUT"
+  check "Matomo: the usual call first, unchanged, then matomo alone with the third file" test "$(compose_calls)" = "$(main_call)"$'\n'"$(matomo_call)"
+  check "Matomo: both calls run the same images" bash -c '[ "$(grep -c "^up " "$1")" = 2 ] && [ "$(grep "^up " "$1" | sort -u | wc -l)" = 1 ]' _ "$CALLS"
+  check "Matomo: started after the last health probe" bash -c '[ "$(grep -n "^curl " "$1" | tail -1 | cut -d: -f1)" -lt "$(grep -n "^docker .* matomo$" "$1" | cut -d: -f1)" ]' _ "$CALLS"
+  check "Matomo: the release is recorded before it starts" test "$(cat "$T/lastup.recorded" 2> /dev/null)" = "$RA"
+  check "Matomo: a slow download cannot hold the deploy: 10 minutes at most, the main call has no limit" bash -c '[ "$(grep "^timeout" "$1" | cut -d" " -f1-6)" = "timeout -k 10 600 docker compose" ] && grep "^timeout" "$1" | grep -q " matomo$"' _ "$CALLS"
+  check "Matomo: no value of its settings and no password in a call or the output" no_matomo_leak
+  new_env; matomo_env; printf 'MATOMO_PORT=18090' >> "$ROOT/secrets/staging.env"; run_deploy "$s" "deploy $A $DA"
+  check "Matomo with a port of its own, on a last line without a newline: started" bash -c '[ "$1" = 0 ] && [ "$2" = 1 ]' _ "$RC" "$(matomo_count)"
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "${MS[@]:0:3}"; printf '%s' "${MS[3]}" >> "$ROOT/secrets/staging.env"; run_deploy "$s" "deploy $A $DA"
+  check "the fourth setting on a last line without a newline counts" bash -c '[ "$1" = 0 ] && [ "$2" = 1 ]' _ "$RC" "$(matomo_count)"
+
+  # Only some of the four: refused before docker, naming the missing keys.
+  for i in 0 1 2 3; do
+    for v in absent empty; do
+      new_env; lines=("${MS[@]}")
+      if [ "$v" = absent ]; then unset 'lines[i]'; else lines[i]="${MK[i]}="; fi
+      staging_env "DRIVER_DOMAIN=$DRIVER" "${lines[@]}"; refused_env "$s" "${MK[i]} $v" "Missing: ${MK[i]}"
+      check "${MK[i]} $v: the other keys are not named as missing, no value shown" bash -c 'r=${1#*Missing:}; [ "$r" = " $2" ]' _ "$OUT" "${MK[i]}"
+      check "${MK[i]} $v: no value in the output" no_matomo_leak
+    done
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "${MS[i]}"; refused_env "$s" "only ${MK[i]}" "all four or none"
+    check "only ${MK[i]}: no value in the output" no_matomo_leak
+  done
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "${MS[@]:0:2}"; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "half the settings: rollback is refused too, both missing keys named, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *"Missing: MATOMO_DATABASE_PASSWORD MATOMO_DATABASE_DBNAME" ]]' _ "$RC" "$CALLS" "$OUT"
+
+  # The port.
+  for v in "" 1 123456 018443 18081x ' 18081' 127.0.0.1:18081; do
+    new_env; matomo_env "MATOMO_PORT=$v"; refused_env "$s" "MATOMO_PORT '$v'" "MATOMO_PORT in staging.env is invalid"
+  done
+  # 18443 is HTTPS_PORT and 18444 BACKOFFICE_PORT here.
+  for v in 80 443 18443 18444 0080 00443; do
+    new_env; matomo_env "MATOMO_PORT=$v"; refused_env "$s" "MATOMO_PORT $v" "MATOMO_PORT in staging.env is taken"
+    check "MATOMO_PORT $v: no value in the output" no_matomo_leak
+  done
+  new_env; matomo_env BACKOFFICE_PORT=18081 BACKOFFICE_DOMAIN=localhost:18081; refused_env "$s" "the default MATOMO_PORT taken by BACKOFFICE_PORT" "MATOMO_PORT in staging.env is taken"
+  new_env; matomo_env HTTPS_PORT=18081; refused_env "$s" "the default MATOMO_PORT taken by HTTPS_PORT" "MATOMO_PORT in staging.env is taken"
+
+  # Never a gate.
+  new_env; matomo_env; set_state current "$RB"; set_state previous "$RA"; EXTRA="FAKE_MATOMO_FAIL=1" run_deploy "$s" "deploy $C $DC"
+  check "Matomo does not start: exit 0, deployed, a warning, no rollback" bash -c '[ "$1" = 0 ] && [[ "$2" == *"warning: Matomo did not start: "* && "$2" == *"deployed cccccccccccc"* && "$2" != *"rolling back"* ]] && [ "$3" = 1 ]' _ "$RC" "$OUT" "$(matomo_count)"
+  check "Matomo does not start: state/current and state/previous are written" bash -c '[ "$1" = "$2" ] && [ "$3" = "$4" ]' _ "$(state current)" "$C $DC" "$(state previous)" "$RB"
+  check "Matomo does not start: no value in the output" no_matomo_leak
+  new_env; matomo_env; set_state current "$RB"; EXTRA="FAKE_HEALTH_FAIL=$CD" run_deploy "$s" "deploy $C $DC"
+  check "health fails: rolled back, Matomo started once, with the release that stays" bash -c '[ "$1" = 1 ] && [[ "$2" == *"rolled back"* ]] && [ "$3" = 1 ]' _ "$RC" "$OUT" "$(matomo_count)"
+  check "health fails: the last up is the running release" last_up_is "$BD" "$BW" "$BC" "$BB" "$BV"
+  new_env; matomo_env; set_state current "$RB"; EXTRA="FAKE_HEALTH_FAIL=$CD FAKE_MATOMO_FAIL=1" run_deploy "$s" "deploy $C $DC"
+  check "health fails and Matomo does not start: still a good rollback (exit 1, not 2)" bash -c '[ "$1" = 1 ] && [[ "$2" == *"rolled back"* && "$2" == *"warning: Matomo did not start"* ]]' _ "$RC" "$OUT"
+  new_env; C_DIR="$ROOT/repo/infra/compose"; matomo_env; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "the rollback command starts Matomo too" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ]' _ "$RC" "$(compose_calls)" "$(main_call)"$'\n'"$(matomo_call)"
+  new_env; C_DIR="$ROOT/repo/infra/compose"; matomo_env; rm "$C_DIR/compose.analytics.yaml"; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "a release without compose.analytics.yaml: a warning, no Matomo call, rolled back" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ] && [[ "$4" == *"warning: this release has no compose.analytics.yaml"* ]] && [ "$5" = "$6" ]' _ "$RC" "$(compose_calls)" "$(main_call)" "$OUT" "$(state current)" "$RA"
+
+  # With the VPN.
+  new_env; vpn_env "${MS[@]}"; run_deploy "$s" "deploy $A $DA"
+  check "VPN and Matomo: the VPN file is in both calls" bash -c '[ "$1" = 0 ] && [ "$2" = 2 ] && [ "$3" = "compose.yaml compose.staging.yaml compose.vpn.yaml compose.analytics.yaml " ]' _ "$RC" "$(compose_calls | grep -c 'compose\.vpn\.yaml')" "$(up_files)"
+  new_env; vpn_env "${MS[@]}"; rm "$ROOT/repo/infra/compose/compose.vpn.yaml"; run_deploy "$s" "deploy $A $DA"
+  check "a release without the VPN file: the Matomo call gets the tunnel's origin too" bash -c '[ "$1" = 0 ] && [ "$2" = 1 ] && [ "$3" = localhost:18444 ]' _ "$RC" "$(matomo_count)" "$(cat "$T/lastup.bo")"
+
+  # A line compose reads and deploy.sh would not.
+  for v in "export MATOMO_DB_ROOT_PASSWORD=FAKE-MATOMO-X" " MATOMO_DATABASE_USERNAME=FAKE-MATOMO-X" "MATOMO_DATABASE_PASSWORD =FAKE-MATOMO-X" \
+    "MATOMO_DATABASE_DBNAME: FAKE-MATOMO-X" "export MATOMO_DATABASE_HOST=FAKE-MATOMO-X" "MATOMO_PORT : 443"; do
+    for k in on off; do
+      new_env; if [ "$k" = on ]; then matomo_env "$v"; else staging_env "DRIVER_DOMAIN=$DRIVER" "$v"; fi
+      refused_env "$s" "Matomo $k, staging.env line '${v%%[=:]*}'" "as KEY=value"
+      check "that line's value is not shown" no_matomo_leak
+    done
+  done
+}
+
 # ---- twins: broken copies of deploy.sh. Each marker is a comment at the end of the line it breaks.
 mutate() { # marker, replacement line, output file
   local marker="$1" repl="$2" out="$3" line n=0
@@ -399,6 +507,7 @@ mutate() { # marker, replacement line, output file
 echo "== deploy.sh against the suite"
 suite "$REAL"
 vpn_suite "$REAL"
+analytics_suite "$REAL"
 real_fail=$fail
 echo "   $pass ok, $fail failed"
 
@@ -444,13 +553,43 @@ declare -a TWINS=(
   'oldorigin|      :'
   'vpnfile|    if false; then :'
   'vpnwarn|  [ -z "$VPN_ADDR" ] || [ "$(probe_vpn)" = 200 ]'
+  'oddnames|odd=$(grep -Ev '"'"'^[A-Z_]+='"'"' "$SEC/staging.env" | grep -Eom 1 '"'"'^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP)[[:space:]]*[=:]'"'"')'
+  'matomopartial|  :'
+  'matomoport|  :'
+  'matomotaken|  :'
+  'matomooff|  :'
+  'matomofile|  if true; then'
+  'matomowarn|    compose_up --wait-timeout 300 --no-build matomo || exit 1'
+  'matomolimit|    LIMIT=()'
+  'matomoafter|matomo_up; printf "%s %s %s %s %s %s\n" "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current"'
 )
-for t in "${TWINS[@]}"; do
-  name=${t%%|*}; repl=${t#*|}
-  if ! mutate "$name" "$repl" "$TMP/mut-$name.sh"; then echo "  FAIL twin $name: marker MUT-$name not found in deploy.sh"; twin_fail=$((twin_fail+1)); continue; fi
-  pass=0; fail=0; VERBOSE=0; suite "$TMP/mut-$name.sh"; [ "$fail" -gt 0 ] || vpn_suite "$TMP/mut-$name.sh"; VERBOSE=1
-  if [ "$fail" -gt 0 ]; then echo "  ok   twin $name fails the suite as it must ($fail checks failed)"
-  else echo "  FAIL twin $name: the suite still passes on the broken copy"; twin_fail=$((twin_fail+1)); fi
+# Each twin runs in a background subshell (at most DEPLOY_TEST_JOBS at once) and writes its result line to $RES/<n>; the lines
+# are printed in the order of the list after the last twin. A twin with no result is a failure.
+twin_run() { # n, name, replacement line
+  local n="$1" name="$2" repl="$3" f="$TMP/mut-$1-$2.sh" u order="suite vpn_suite analytics_suite"
+  if ! mutate "$name" "$repl" "$f"; then echo "  FAIL twin $name: marker MUT-$name not found in deploy.sh" > "$RES/$n"; return; fi
+  # The suite most likely to catch it goes first. One failed check is enough; a twin that passes it still meets all three.
+  case "$name" in
+    vpn* | nonlocal | oddline | oldorigin | staffaccess | driverapp) order="vpn_suite suite analytics_suite" ;;
+    matomo* | oddnames) order="analytics_suite suite vpn_suite" ;;
+  esac
+  pass=0; fail=0; VERBOSE=0
+  for u in $order; do "$u" "$f"; [ "$fail" = 0 ] || break; done
+  if [ "$fail" -gt 0 ]; then echo "  ok   twin $name fails the suite as it must ($fail checks failed)" > "$RES/$n"
+  else echo "  FAIL twin $name: the suite still passes on the broken copy" > "$RES/$n"; fi
+}
+RES=$(mktemp -d "$TMP/twins.XXXX"); jobs=${DEPLOY_TEST_JOBS:-$(nproc)}; running=0
+for n in "${!TWINS[@]}"; do
+  if [ "$running" -ge "$jobs" ]; then wait -n; running=$((running - 1)); fi
+  twin_run "$n" "${TWINS[n]%%|*}" "${TWINS[n]#*|}" &
+  running=$((running + 1))
+done
+wait
+for n in "${!TWINS[@]}"; do
+  line=$(cat "$RES/$n" 2> /dev/null)
+  [ -n "$line" ] || line="  FAIL twin ${TWINS[n]%%|*}: no result"
+  echo "$line"
+  case "$line" in "  ok "*) ;; *) twin_fail=$((twin_fail+1)) ;; esac
 done
 
 echo "== result: suite failures $real_fail, twins that did not fail $twin_fail"

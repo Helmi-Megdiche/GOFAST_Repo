@@ -1,6 +1,7 @@
 # Audience measurement (FE-09): Matomo, self-hosted. Opt-in third file, not part of the default stack:
 #   docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml --env-file <staging env file> up -d --wait
-# Nothing is deployed by this file alone: infra/servers/deploy.sh still starts the two-file stack.
+# infra/servers/deploy.sh adds this file when staging.env sets the four MATOMO_ database settings: a second `up` for `matomo` once the
+# stack is healthy, whose failure is only a warning. Without them it starts the stack without this file.
 # Caddy routes only /stats/matomo.js and /stats/matomo.php to `matomo` (Caddyfile); the Matomo admin is never public,
 # it is reached through an SSH tunnel to 127.0.0.1:${MATOMO_PORT} (infra/servers/README.md). Without this file those two
 # paths answer 502, which is fine: the web calls them only when built with NEXT_PUBLIC_ANALYTICS=matomo.

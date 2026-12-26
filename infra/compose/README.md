@@ -173,7 +173,16 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 
 ## Audience measurement (FE-09)
 
-Matomo, self-hosted, in an opt-in third file. Nothing is deployed by default: `infra/servers/deploy.sh` still starts the two-file stack, and the web image shows the cookie banner only when it is built with `NEXT_PUBLIC_ANALYTICS=matomo` (repo variable `ANALYTICS`, empty by default).
+Matomo, self-hosted, in an opt-in third file. `infra/servers/deploy.sh` starts it when `staging.env` sets the four database settings below (all four, or none: a part of them stops the deploy before anything changes). The web image shows the cookie banner only when it is built with `NEXT_PUBLIC_ANALYTICS=matomo` (repo variable `ANALYTICS`, empty by default).
+
+- On the server: once the stack is healthy, `deploy.sh` runs a second `up` for `matomo` (and `matomo-db`). If it fails, the deploy stands and the log says `warning: Matomo did not start`. A release without `compose.analytics.yaml` (a rollback) gives a warning too. A `deploy.sh` older than this needs `setup.sh` run again.
+- Removing the settings later does not stop a running Matomo. Stop it on the server (the volumes and their data stay):
+
+```
+docker stop gofast-matomo-1 gofast-matomo-db-1
+```
+
+By hand (a laptop):
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml --env-file <staging env file> up -d --wait
@@ -187,7 +196,7 @@ docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml
   - Privacy > Delete old raw data after **[À FIXER] months** (GOFAST to decide);
   - tracking is **cookieless** (the web sets `disableCookies` before any hit);
   - `config/config.ini.php`, section `[General]`: `proxy_client_headers[] = HTTP_X_FORWARDED_FOR` (Caddy writes the client address there), and `trusted_hosts[] = <STAGING_DOMAIN>`.
-- Not done yet (open items): `deploy.sh` does not pass the third file, and the Matomo and MariaDB images are pulled from Docker Hub on the server, unlike the five app images from ghcr.io (`deploy.yml` does not build them). The WAF (Coraza, CRS) has not been run against `/stats/matomo.php` hits: check `DetectionOnly` logs on staging before relying on the numbers.
+- Not done yet (open items): the Matomo and MariaDB images are pulled from Docker Hub on the server, unlike the five app images from ghcr.io (`deploy.yml` does not build them). The WAF (Coraza, CRS) has not been run against `/stats/matomo.php` hits: check `DetectionOnly` logs on staging before relying on the numbers.
 
 ## Pinned images
 

@@ -335,7 +335,7 @@
   "FE-09": {
    "state": "done",
    "name": "Audience measurement after consent",
-   "note": "Matomo not deployed yet"
+   "note": "deploy.sh starts Matomo when its four settings are on the server; waits for the staging server"
   },
   "FE-10": {
    "state": "done",
