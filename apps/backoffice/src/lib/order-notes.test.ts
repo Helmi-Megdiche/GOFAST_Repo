@@ -34,6 +34,7 @@ describe("ZB7 A03 order notes", () => {
     [403, {}, "forbidden"],
     [404, {}, "notFound"],
     [409, body("note", "tooManyNotes"), "tooManyNotes"],
+    [409, body("note", "accountClosed"), "accountClosed"],
     [409, body("request", "busy"), "busy"],
     [409, body("Idempotency-Key", "reused", "KEY_REUSED"), "keyReused"],
     [409, {}, null],

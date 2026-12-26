@@ -32,7 +32,7 @@ import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
 import { DateTime, Money } from "../format";
 import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
 import { DiscountTerm } from "./discount-term";
-import { OrderNotes } from "./order-notes";
+import { OrderNotes, useNoteDraft, type NoteDraft } from "./order-notes";
 import { OrderStatusBadge } from "./order-status";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
@@ -55,6 +55,11 @@ const PROOF_TEXT = {
  * either. 26c-2 adds Confirm (DR05) and Cancel (DR06), each with a dialog and one request.
  */
 export function OrderDetailScreen({ id }: { id: string }) {
+  // Nothing said or typed about one order is carried to another.
+  return <OrderScreen key={id} id={id} />;
+}
+
+function OrderScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.orders.detail");
   // Live (LIVE2): a change of this order, of one of its parcels or of one of its missions reads it again, quietly. The missions count: a
   // driver who arrives at the pickup changes what a cancel costs, and no order or parcel event says so.
@@ -66,8 +71,8 @@ export function OrderDetailScreen({ id }: { id: string }) {
   );
   // What the last action answered. It lives here, not in the order: the order is read again after each action and the notice stays.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // ZB7: the note being typed, which stays for the same reason.
-  const [note, setNote] = useState("");
+  // ZB7: the note being written, which stays for the same reason.
+  const note = useNoteDraft(id);
   const acted = (next: Outcome) => {
     setOutcome(next);
     reload();
@@ -92,7 +97,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
       ) : answer.status !== "ok" ? (
         <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
       ) : (
-        <Found order={answer.order} onOutcome={acted} note={note} setNote={setNote} />
+        <Found order={answer.order} onOutcome={acted} note={note} />
       )}
     </>
   );
@@ -102,12 +107,10 @@ function Found({
   order,
   onOutcome,
   note,
-  setNote,
 }: {
   order: OrderDetail;
   onOutcome: (outcome: Outcome) => void;
-  note: string;
-  setNote: (text: string) => void;
+  note: NoteDraft;
 }) {
   const t = useTranslations("backoffice.orders.detail");
   const actions = useTranslations("backoffice.orders.actions");
@@ -315,7 +318,7 @@ function Found({
             ) : null}
           </Card>
           {staff && (staff.driver || !final) ? <DriverCard staff={staff} /> : null}
-          <OrderNotes orderId={order.id} text={note} setText={setNote} />
+          <OrderNotes orderId={order.id} draft={note} />
         </div>
       </div>
     </>

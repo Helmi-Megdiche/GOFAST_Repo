@@ -497,5 +497,52 @@ describe("ZB7 R105 the notes of a closed account", () => {
     expect((await close(both.individual.owner.id, "individual"))[0]!.r).toBe("closed");
     expect(await rows(both.individual.order)).toEqual([]);
     expect(await rows(both.merchant.order)).toHaveLength(1);
+
+    // Nothing is written after the erasure: no right could remove it. The company is still there.
+    const late = await add(staff, both.individual.order, "trop tard");
+    expect(problem(late)).toEqual([
+      409,
+      "STATE_CONFLICT",
+      [{ name: "note", reason: "accountClosed" }],
+    ]);
+    expect(await rows(both.individual.order)).toEqual([]);
+    expect((await add(staff, both.merchant.order, "la société reste")).status).toBe(201);
+  });
+
+  it("ZB7 R105 a note that waits for the close of the account is refused once it is closed", async () => {
+    const { individual } = await sides();
+    const staff = await named("agent");
+    await env.q("update core.orders set status = 'canceled' where id = $1", [individual.order]);
+    const open = async (user: string, role: string) => {
+      const c = new pg.Client({ connectionString: env.testDb.url("fastgo_app") });
+      await c.connect();
+      await c.query("begin");
+      await c.query(
+        "select set_config('app.user_id', $1, true), set_config('app.role', $2, true)",
+        [user, role],
+      );
+      return c;
+    };
+    const closing = await open(individual.owner.id, "individual");
+    const adding = await open(staff.id, "agent");
+    try {
+      expect((await closing.query("select core.close_account() as r")).rows[0].r).toBe("closed");
+      const pid = (await adding.query("select pg_backend_pid() as p")).rows[0].p as number;
+      let done = false;
+      const note = adding
+        .query("select core.add_order_note($1, 'x', now(), 100) as r", [individual.order])
+        .finally(() => (done = true));
+      const waiting = async () =>
+        (await env.q("select 1 from pg_locks where pid = $1 and not granted", [pid])).rowCount;
+      while (!done && !(await waiting())) await new Promise((r) => setImmediate(r));
+      expect(done).toBe(false);
+      await closing.query("commit");
+      expect((await note).rows[0].r).toEqual({ refused: "accountClosed" });
+      await adding.query("commit");
+    } finally {
+      await closing.end();
+      await adding.end();
+    }
+    expect(await rows(individual.order)).toEqual([]);
   });
 });

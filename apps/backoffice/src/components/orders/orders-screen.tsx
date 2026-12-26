@@ -297,12 +297,9 @@ function SelectionBar({
   return (
     <div className={count > 0 ? "flex flex-wrap items-center gap-3" : "sr-only"}>
       {/* Always mounted, so the first count is announced. */}
-      <p role="status" className="text-sm font-semibold">
-        {count > 0
-          ? [t("selected", { count }), full ? t("limit", { max: String(MAX_LABEL_ORDERS) }) : ""]
-              .filter(Boolean)
-              .join(" · ")
-          : ""}
+      <p role="status" className="flex flex-wrap gap-x-3 text-sm">
+        {count > 0 ? <span className="font-semibold">{t("selected", { count })}</span> : null}{" "}
+        {full ? <span>{t("limit", { max: String(MAX_LABEL_ORDERS) })}</span> : null}
       </p>
       {count > 0 ? (
         <Button size="sm" variant="ghost" onClick={onClear}>

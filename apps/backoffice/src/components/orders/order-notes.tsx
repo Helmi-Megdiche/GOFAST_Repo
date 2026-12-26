@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Textarea } from "@fastgo/ui";
 import {
@@ -18,25 +18,16 @@ import { Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 
 /**
- * ZB7 BO-08 (mockup A03 "Note interne"): the staff's notes on the order, for everyone who opens it (DR03). A note is added, never changed
- * or removed. Its own read, so its failure stays in this card. A refusal or a cut keeps the text; the retry of the same text keeps its key.
+ * The note being written: its text, its attempt and what was said about it. The screen of the order holds it, not the card: after a confirm
+ * or a cancel the order is read again and the card is drawn anew, and a note cut or still being sent must keep its key (R202), or it would
+ * be added twice, for good.
  */
-export function OrderNotes({
-  orderId,
-  text,
-  setText,
-}: {
-  orderId: string;
-  /** What is typed. The screen holds it: the order is read again after a confirm or a cancel, and this card is drawn anew. */
-  text: string;
-  setText: (text: string) => void;
-}) {
+export function useNoteDraft(orderId: string) {
   const t = useTranslations("backoffice.orders.detail.notes");
-  const { answer, reload } = useRead(
-    (client) => fetchOrderNotes(client, orderId),
-    `order-notes:${orderId}`,
-  );
+  const [text, setText] = useState("");
   const [problem, setProblem] = useState<ReturnType<typeof noteProblem>>(null);
+  /** How many notes this screen added: the card reads the list again at each. */
+  const [count, setCount] = useState(0);
   const [added, setAdded] = useState(false);
   const message = (refusal: NoteRefusal | "unavailable") =>
     t(`errors.${refusal}`, {
@@ -63,8 +54,35 @@ export function OrderNotes({
     if (!note) return;
     setText("");
     setAdded(true);
-    reload();
+    setCount((n) => n + 1);
   }
+  const type = (value: string) => {
+    setText(value);
+    setProblem(null);
+    setAdded(false);
+  };
+  return { text, type, problem: problem && message(problem), error, busy, added, count, add };
+}
+export type NoteDraft = ReturnType<typeof useNoteDraft>;
+
+/**
+ * ZB7 BO-08 (mockup A03 "Note interne"): the staff's notes on the order, for everyone who opens it (DR03). A note is added, never changed
+ * or removed. Its own read, so its failure stays in this card. A refusal or a cut keeps the text; the retry of the same text keeps its key.
+ */
+export function OrderNotes({ orderId, draft }: { orderId: string; draft: NoteDraft }) {
+  const t = useTranslations("backoffice.orders.detail.notes");
+  const { text, type, problem, error, busy, added, count, add } = draft;
+  // Quietly: the notes shown stay until the new list is there.
+  const { answer, reload, refresh } = useRead(
+    (client) => fetchOrderNotes(client, orderId),
+    `order-notes:${orderId}`,
+  );
+  const seen = useRef(count);
+  useEffect(() => {
+    if (seen.current === count) return;
+    seen.current = count;
+    refresh();
+  }, [count, refresh]);
 
   return (
     <Card as="section" aria-labelledby="notes-title" className="flex flex-col gap-3">
@@ -72,20 +90,13 @@ export function OrderNotes({
         {t("title")}
       </h2>
       <div className="flex flex-col gap-2">
-        <Field
-          label={<span className="sr-only">{t("label")}</span>}
-          error={problem ? message(problem) : undefined}
-        >
+        <Field label={<span className="sr-only">{t("label")}</span>} error={problem ?? undefined}>
           <Textarea
             dir="auto"
             placeholder={t("placeholder")}
             readOnly={busy}
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setProblem(null);
-              setAdded(false);
-            }}
+            onChange={(e) => type(e.target.value)}
           />
         </Field>
         {error ? <Alert tone="error">{error}</Alert> : null}

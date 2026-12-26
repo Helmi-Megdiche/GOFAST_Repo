@@ -3529,7 +3529,7 @@ export interface paths {
         put?: never;
         /**
          * Add an internal note to an order
-         * @description ZB7 (mockup A03, button "Ajouter"). Addition to the cahier. The order may be in any state, over or canceled too; nothing of the order changes. PROVISIONAL (the cahier is silent): everyone who opens an order writes (DR03, so the customer service too); a note is signed and dated, and is never changed or removed, a correction is a new note; 100 notes per order, then 409 STATE_CONFLICT (field `note`, reason `tooManyNotes`); the notes of a customer's own orders are erased when the account closes (R105), as the delivery instructions.
+         * @description ZB7 (mockup A03, button "Ajouter"). Addition to the cahier. The order may be in any state, over or canceled too; nothing of the order changes. PROVISIONAL (the cahier is silent): everyone who opens an order writes (DR03, so the customer service too); a note is signed and dated, and is never changed or removed, a correction is a new note; 100 notes per order, then 409 STATE_CONFLICT (field `note`, reason `tooManyNotes`); the notes of a customer's own orders are erased when the account closes (R105), as the delivery instructions, and none is added afterwards (409, field `note`, reason `accountClosed`).
          */
         post: operations["createOrderNote"];
         delete?: never;

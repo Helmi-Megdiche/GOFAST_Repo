@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
@@ -35,6 +35,11 @@ export function LabelsButton({
   const [said, setSaid] = useState<{ choice: string; problem: Problem } | null>(null);
   // A ref, not the state: two clicks in the same tick must send one request.
   const running = useRef(false);
+  // An answer is said about the selection as it stands then: the person may tick on while the file is made.
+  const latest = useRef(choice);
+  useEffect(() => {
+    latest.current = choice;
+  }, [choice]);
   // Once the selection changes, what was said is gone for good: ticking the same orders again does not bring it back.
   if (said && said.choice !== choice) setSaid(null);
   const problem = said?.choice === choice ? said.problem : null;
@@ -54,7 +59,7 @@ export function LabelsButton({
     if (answer.status === "ok") saveFile(answer.blob, labelsFileName(new Date()));
     else if (answer.status === "unauthorized") reloadSession();
     else {
-      setSaid({ choice, problem: answer.status });
+      setSaid({ choice: latest.current, problem: answer.status });
       if (answer.status === "nothingToPrint" || answer.status === "notFound") onStale();
     }
   };

@@ -977,6 +977,11 @@ for (const [name, reply, message] of [
     refused(409, "STATE_CONFLICT", "note", "tooManyNotes"),
     NOTES_TEXT.errors.tooManyNotes.replace("{max}", "100"),
   ],
+  [
+    "a closed account",
+    refused(409, "STATE_CONFLICT", "note", "accountClosed"),
+    NOTES_TEXT.errors.accountClosed,
+  ],
   ["busy", refused(409, "STATE_CONFLICT", "request", "busy"), NOTES_TEXT.errors.busy],
   ["forbidden", refused(403, "ACCESS_DENIED"), NOTES_TEXT.errors.forbidden],
   ["not found", refused(404, "NOT_FOUND"), NOTES_TEXT.errors.notFound],
@@ -1066,19 +1071,30 @@ test("ZB7 A03 a live re-read of the order keeps the typed note and the focus", a
   await expect(noteField(page)).toBeFocused();
 });
 
-test("ZB7 A03 a typed note is still there after the order is confirmed", async ({ page }) => {
+const noteSends = (api: { calls: Call[] }) =>
+  api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/notes"));
+
+/** A03 of an order an agent can confirm: the order is read again after it, and the page drawn anew. */
+async function openReceived(page: Page, post: (n: number) => typeof added | "abort" = () => added) {
+  const state: { notes: typeof NOTES } = { notes: [] };
+  let sent = 0;
   const api = await fakeApi(page, {
     me: me("agent"),
     order: { status: 200, body: ORDER_RECEIVED },
     handlers: [
-      (call) =>
-        call.method === "POST" && call.path.endsWith("/confirm")
-          ? { status: 200, body: { ...ORDER_RECEIVED, status: "confirmed" } }
-          : undefined,
+      (call) => {
+        if (call.method === "POST" && call.path.endsWith("/confirm"))
+          return { status: 200, body: { ...ORDER_RECEIVED, status: "confirmed" } };
+        if (!call.path.endsWith("/notes")) return undefined;
+        return call.method === "GET" ? { status: 200, body: { items: state.notes } } : post(sent++);
+      },
     ],
   });
   await page.goto(`/fr/commandes/${ORDER_RECEIVED.id}`);
-  await noteField(page).fill("Rappeler à midi");
+  await expect(noteField(page)).toBeVisible();
+  return { api, state };
+}
+async function confirmOrder(page: Page, api: { calls: Call[] }) {
   const reads = () =>
     api.calls.filter((c) => c.method === "GET" && c.path === `/v1/orders/${ORDER_RECEIVED.id}`)
       .length;
@@ -1086,7 +1102,54 @@ test("ZB7 A03 a typed note is still there after the order is confirmed", async (
   await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirmer la commande" }).click();
   await expect.poll(reads).toBeGreaterThan(before);
+  await expect(page.getByRole("status").filter({ hasText: "Commande confirmée." })).toBeVisible();
+  await expect(noteField(page)).toBeVisible();
+}
+
+test("ZB7 A03 a typed note is still there after the order is confirmed", async ({ page }) => {
+  const { api } = await openReceived(page);
+  await noteField(page).fill("Rappeler à midi");
+  await confirmOrder(page, api);
   await expect(noteField(page)).toHaveValue("Rappeler à midi");
+});
+
+test("ZB7 A03 R202 a cut note keeps its message and its key across a confirm", async ({ page }) => {
+  const { api } = await openReceived(page, (n) => (n === 0 ? "abort" : added));
+  await noteField(page).fill("Une seule fois");
+  await addButton(page).click();
+  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.errors.unavailable);
+  await confirmOrder(page, api);
+  await expect(noteField(page)).toHaveValue("Une seule fois");
+  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.errors.unavailable);
+  await addButton(page).click();
+  await expect(noteField(page)).toHaveValue("");
+  const keys = noteSends(api).map((c) => c.headers["idempotency-key"]);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test("ZB7 A03 a note still being sent during a confirm is not sent twice, and is then listed", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const { api, state } = await openReceived(page, () => added);
+  await page.route("**/v1/orders/*/notes", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await noteField(page).fill("Une seule fois");
+  await addButton(page).click();
+  await expect(addButton(page)).toHaveAttribute("aria-busy", "true");
+  await confirmOrder(page, api);
+  await expect(addButton(page)).toHaveAttribute("aria-busy", "true");
+  // forced: Playwright waits for a button that is `aria-disabled`, a person does not
+  await addButton(page).click({ force: true });
+  state.notes = [{ ...NOTES[0]!, text: "Une seule fois" }];
+  release();
+  await expect(noteField(page)).toHaveValue("");
+  await expect(noteCard(page).getByRole("listitem")).toContainText("Une seule fois");
+  expect(noteSends(api)).toHaveLength(1);
 });
 
 // ZB7 BO-08 (A02): tick orders, print their labels in one PDF. DR10 only.
@@ -1307,6 +1370,24 @@ test("ZB7 BO-08 the 409 stays said when the re-read unticks the order", async ({
   // the person's own next tick clears it
   await tick(page, "FG-7K4M-2QXP").check();
   await expect(page.getByText(LABELS.errors.nothingToPrint)).toHaveCount(0);
+});
+
+test("ZB7 BO-08 a failure is said even when another order was ticked meanwhile", async ({
+  page,
+}) => {
+  await openLabels(page, { labels: () => apiError(500, "INTERNAL") as never });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/v1/parcel-labels**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await tick(page, "FG-R9XT-4MLA").check();
+  await printButton(page).click();
+  await expect(page.getByRole("button", { name: LABELS.busy })).toBeVisible();
+  await tick(page, "FG-7K4M-2QXP").check();
+  release();
+  await expect(page.locator("main").getByRole("alert")).toContainText(LABELS.errors.unavailable);
 });
 
 test("ZB7 BO-08 a 401 on the labels reads the session again", async ({ page }) => {

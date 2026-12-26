@@ -6,11 +6,11 @@
 -- * A note is signed and dated, and is never changed or removed: no right to UPDATE it exists. A correction is a new note.
 -- * Any state of the order, over or canceled too. At most `p_max` (100) notes per order.
 -- * An account that closes takes with it the notes of its own orders (R105), the scope of the delivery instructions (0174). The orders of a
---   company stay with their notes.
+--   company stay with their notes. No note is added to such an order afterwards ("accountClosed"): no right could remove it.
 -- * No audit event, live event or outbox row, on purpose: the internal notes of a claim write none either, and the note keeps who and when.
 -- * No app login reads or writes the table: only the definers below, owned by `fastgo_order_writer`. Each checks its caller itself.
--- * Locks: the order's owner account FOR SHARE (a note added while that account closes waits for the close), then one advisory lock per
---   order, so the count is exact. The order row is not locked: the writers of orders are not held up by a note. Time is `p_at` (RV-08).
+-- * Locks: the order's owner account FOR SHARE (a note added while that account closes waits, then finds it closed), then one advisory lock
+--   per order, so the count is exact, then the key share lock of the foreign key on the order. Time is `p_at` (RV-08).
 
 do $$
 begin
@@ -58,11 +58,12 @@ begin
      where n.order_id = p_order);
 end $$;
 
--- `{"id", "created_at"}`, or `{"refused": "tooManyNotes"}`.
+-- `{"id", "created_at"}`, or `{"refused": "accountClosed" | "tooManyNotes"}`.
 create function core.add_order_note(p_order uuid, p_body text, p_at timestamptz, p_max integer) returns jsonb
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_owner uuid;
+  v_owner_status text;
   v_id uuid;
 begin
   if p_order is null or p_body is null or p_at is null or p_max is null then
@@ -73,7 +74,9 @@ begin
   if not found then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
   select o.owner_account_id into v_owner from core.orders o where o.id = p_order;
   if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
-  perform 1 from core.accounts a where a.id = v_owner for share;
+  -- The status as it stands once the lock is held (null for a company's order).
+  select a.status into v_owner_status from core.accounts a where a.id = v_owner for share;
+  if v_owner_status = 'closed' then return jsonb_build_object('refused', 'accountClosed'); end if;
   perform pg_advisory_xact_lock(hashtextextended('orderNotes:' || p_order::text, 0));
   if (select count(*) from core.order_notes n where n.order_id = p_order) >= p_max then
     return jsonb_build_object('refused', 'tooManyNotes');

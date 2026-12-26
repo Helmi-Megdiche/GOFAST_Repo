@@ -1085,7 +1085,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis ?",
+      "title": "D'où part le colis\u00a0?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1118,7 +1118,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous ?",
+      "title": "Que livrons-nous\u00a0?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -2650,7 +2650,8 @@
             "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
             "forbidden": "Vous n'avez pas le droit d'ajouter une note à cette commande.",
             "notFound": "Commande introuvable. Actualisez la page.",
-            "unavailable": "Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer."
+            "unavailable": "Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer.",
+            "accountClosed": "Le client a fermé son compte : aucune note ne peut plus être ajoutée à cette commande."
           }
         },
         "weightDeclared": "Déclaré : <weight></weight>",

@@ -2650,7 +2650,8 @@
             "keyReused": "This request was already sent with other content. Reload the page.",
             "forbidden": "You may not add a note to this order.",
             "notFound": "Order not found. Refresh the page.",
-            "unavailable": "The service is not answering. The note may be saved: read the list of notes again before you try again."
+            "unavailable": "The service is not answering. The note may be saved: read the list of notes again before you try again.",
+            "accountClosed": "The customer closed their account: no note can be added to this order any more."
           }
         },
         "weightDeclared": "Declared: <weight></weight>",

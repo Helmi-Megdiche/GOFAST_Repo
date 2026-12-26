@@ -3963,6 +3963,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.notes.by` | <name></name>، <date></date> | <name></name>, <date></date> | [ ] |
 | `backoffice.orders.detail.notes.empty` | لا توجد ملاحظات. | Aucune note. | [ ] |
 | `backoffice.orders.detail.notes.error` | تعذّر تحميل الملاحظات. | Impossible de charger les notes. | [ ] |
+| `backoffice.orders.detail.notes.errors.accountClosed` | أغلق العميل حسابه: لم يعد بالإمكان إضافة ملاحظة إلى هذا الطلب. | Le client a fermé son compte : aucune note ne peut plus être ajoutée à cette commande. | [ ] |
 | `backoffice.orders.detail.notes.errors.blank` | اكتب الملاحظة. | Écrivez la note. | [ ] |
 | `backoffice.orders.detail.notes.errors.busy` | لا يزال الطلب قيد المعالجة. أعد المحاولة بعد قليل. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.orders.detail.notes.errors.forbidden` | لا يحق لك إضافة ملاحظة إلى هذا الطلب. | Vous n'avez pas le droit d'ajouter une note à cette commande. | [ ] |
