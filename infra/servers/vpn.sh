@@ -106,7 +106,7 @@ render() {
     key=$(field PUBLIC_KEY "$f"); address=$(field ADDRESS "$f")
     # One damaged file would stop the interface for everyone at the next start.
     if ! [[ "$key" =~ $re_key && "$address" =~ $re_ipv4 ]]; then
-      printf '%s\n' "!! $f is damaged: delete it, then add the device again" >&2
+      printf '%s\n' "!! $f is damaged: run vpn.sh remove ${f##*/} (it also cuts the device if it is connected), then add the device again with a new key" >&2
       return 1 # MUT-devicefile
     fi
     say ""
@@ -150,7 +150,7 @@ run_check() {
 
 # --- setup --------------------------------------------------------------------------------------------------------------------
 setup() {
-  local address endpoint port bo_port changed=0 rc=0 pending="$WG/gofast-vpn.restart" f
+  local address endpoint port bo_port marked=0 rc=0 pending="$WG/gofast-vpn.restart" f had
   need_root
   # Every value is checked before anything changes. A port not given keeps the stored one.
   read_settings || true
@@ -163,9 +163,14 @@ setup() {
   valid_port "$port" || die "VPN_PORT must be a port number"
   valid_port "$bo_port" || die "BACKOFFICE_PORT must be a port number"
   case "$bo_port" in 80 | 443 | 8443 | 8444) die "BACKOFFICE_PORT cannot be 80, 443, 8443 or 8444" ;; esac # MUT-boport
-  if [ -n "$S_ADDRESS" ] && [ "$S_ADDRESS" != "$address" ] && [ -n "$(ls -A "$DEVICES" 2> /dev/null)" ]; then
-    die "VPN_ADDRESS cannot change while devices exist (vpn.sh list): remove them first" # MUT-change
-  fi
+  # Read from the devices themselves: the stored settings may be the damaged file this run repairs.
+  for f in "$DEVICES"/*; do
+    [ -f "$f" ] || continue
+    had=$(field ADDRESS "$f")
+    if [ -n "$had" ] && [ "${had%.*}" != "${address%.1}" ]; then
+      die "VPN_ADDRESS cannot change while devices exist (vpn.sh list): remove them first" # MUT-change
+    fi
+  done
 
   log "Packages"
   if ! command -v wg > /dev/null 2>&1 || ! command -v wg-quick > /dev/null 2>&1 || ! command -v iptables > /dev/null 2>&1; then
@@ -195,13 +200,15 @@ setup() {
   sysctl -q -p "$SYSCTL"
 
   log "WireGuard interface wg0"
-  [ ! -f "$CONF" ] || changed=1
-  write_conf || rc=$?
-  [ "$rc" != 2 ] || die "cannot write $CONF"
-  if [ "$rc" = 0 ]; then
-    # An interface that runs the old file needs a restart; the mark survives a failed one.
-    [ "$changed" = 0 ] || : > "$pending" # MUT-restart
+  # An interface that runs the old file needs a restart. The mark is set before the file changes and goes only after the restart, so
+  # a run that stops anywhere in between is made good by the next one.
+  if [ -f "$CONF" ] && [ ! -e "$pending" ]; then
+    marked=1
+    : > "$pending" # MUT-restart
   fi
+  write_conf || rc=$?
+  if [ "$rc" != 0 ] && [ "$marked" = 1 ]; then rm -f "$pending"; fi # nothing changed
+  [ "$rc" != 2 ] || die "cannot write $CONF"
   log "Firewall: the WireGuard port only (the back office's port is never opened)"
   ufw allow "$port/udp"
   systemctl enable --now wg-quick@wg0 9>&- # 9 is the lock: nothing that starts here may keep it
@@ -292,7 +299,7 @@ remove() { # name
     save_conf || kept=1
   fi
   if [ "$kept" != 0 ]; then
-    printf '%s\n' "!! $name is still in $CONF and WOULD COME BACK at the next start: free some disk space, then run vpn.sh remove $name again" >&2
+    printf '%s\n' "!! $name is still in $CONF and WOULD COME BACK at the next start: correct the cause shown above (a damaged device file, a full disk), then run vpn.sh remove $name again" >&2
     [ "$bad" != 0 ] || exit 1 # MUT-kept
   fi
   if [ "$bad" != 0 ]; then

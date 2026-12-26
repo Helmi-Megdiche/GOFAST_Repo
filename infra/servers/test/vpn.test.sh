@@ -95,7 +95,9 @@ EOF
   cat > "$BIN/mv" <<'EOF'
 #!/usr/bin/env bash
 [ -z "${FAKE_MV_FAIL:-}" ] || [[ "${!#}" != *"$FAKE_MV_FAIL" ]] || exit 1
-PATH=/usr/bin:/bin exec mv "$@"
+PATH=/usr/bin:/bin mv "$@" || exit 1
+# The script dies right after this move, as in a power cut.
+[ -z "${FAKE_MV_KILL:-}" ] || [[ "${!#}" != *"$FAKE_MV_KILL" ]] || kill -9 "$PPID"
 EOF
   chmod +x "$BIN"/*
 }
@@ -178,6 +180,10 @@ suite() { # script
   : > "$CALLS"; setup_ok
   check "the next run restarts what the failed one did not" called "systemctl restart wg-quick@wg0"
 
+  ready; EXTRA=("${SETUP[@]}" VPN_PORT=40000 FAKE_MV_KILL=wg0.conf); run setup
+  check "killed right after wg0.conf changed: the new file is there, no restart yet" bash -c '[ "$1" != 0 ] && grep -qx "ListenPort = 40000" "$2" && ! grep -q "systemctl restart" "$3"' _ "$RC" "$WG/wg0.conf" "$CALLS"
+  setup_ok; check "the next run restarts what the killed one did not" called "systemctl restart wg-quick@wg0"
+
   new_env; rm "$BIN/wg" "$BIN/wg-quick"; setup_ok
   check "no WireGuard yet: installs wireguard-tools and iptables, then works" bash -c '[ "$1" = 0 ] && grep -qx "apt-get install -y -q wireguard-tools iptables" "$2"' _ "$RC" "$CALLS"
 
@@ -185,6 +191,10 @@ suite() { # script
   ready; run add ali-phone "$K1"; before=$(snapshot); : > "$CALLS"
   EXTRA=(VPN_ADDRESS=10.20.31.1 VPN_ENDPOINT=vpn.example.invalid); run setup
   check "VPN_ADDRESS change with a device: refused, nothing changed" bash -c '[ "$1" != 0 ] && [ "$2" = "$3" ] && [ ! -s "$4" ]' _ "$RC" "$(snapshot)" "$before" "$CALLS"
+  echo "VPN_ADDRESS=" > "$WG/gofast-vpn.env"; before=$(snapshot); : > "$CALLS"
+  EXTRA=(VPN_ADDRESS=10.20.31.1 VPN_ENDPOINT=vpn.example.invalid); run setup
+  check "the same while the stored settings are damaged: refused, nothing changed" bash -c '[ "$1" != 0 ] && [ "$2" = "$3" ] && [ ! -s "$4" ]' _ "$RC" "$(snapshot)" "$before" "$CALLS"
+  setup_ok; check "the right address repairs damaged settings" bash -c '[ "$1" = 0 ] && grep -qx "VPN_ADDRESS=10.20.30.1" "$2"' _ "$RC" "$WG/gofast-vpn.env"
   run remove ali-phone; EXTRA=(VPN_ADDRESS=10.20.31.1 VPN_ENDPOINT=vpn.example.invalid); run setup
   check "VPN_ADDRESS change without devices: accepted" test "$RC" = 0
 
@@ -252,6 +262,10 @@ suite() { # script
     ready; before=$(cat "$WG/wg0.conf"); printf '%s\n' "$v" > "$WG/devices/cut-pc"; run add ali-phone "$K1"
     check "a damaged device file ('${v%%=*}'): refused by name, wg0.conf unchanged" bash -c '[ "$1" != 0 ] && [[ "$2" == *cut-pc* ]] && [ "$(cat "$3")" = "$4" ]' _ "$RC" "$OUT" "$WG/wg0.conf" "$before"
   done
+  ready; run add ali-phone "$K1"; printf 'PUBLIC_KEY=%s\n' "$K1" > "$WG/devices/ali-phone"; run add ali-pc "$K2"
+  check "a damaged device file: the message sends to remove, which cuts it live" bash -c '[[ "$1" == *"vpn.sh remove ali-phone"* ]]' _ "$OUT"
+  : > "$CALLS"; run remove ali-phone
+  check "remove a damaged device: its key is cut live and out of wg0.conf" bash -c 'grep -qxF "wg set wg0 peer $1 remove" "$2" && ! grep -qF "$1" "$3"' _ "$K1" "$CALLS" "$WG/wg0.conf"
   for v in 'VPN_ADDRESS=10.20.30.1$(touch "$FAKE/ran")' "VPN_PORT=" "VPN_ENDPOINT=x y" "BACKOFFICE_PORT=18444;id"; do
     ready; printf '%s\n' "$v" >> "$WG/gofast-vpn.env"; before=$(snapshot)
     run check; check "damaged settings '$v': check refuses, runs nothing" bash -c '[ "$1" != 0 ] && [[ "$2" == *damaged* ]] && [ ! -e "$3/ran" ]' _ "$RC" "$OUT" "$T"

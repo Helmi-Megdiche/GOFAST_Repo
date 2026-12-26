@@ -72,7 +72,7 @@ if getent group | awk -F: -v u="$user" '{n=split($4,m,","); for(i=1;i<=n;i++) if
 # ZC3: the person's VPN devices (vpn.sh names them <login> or <login>-<device>) still reach the back office until removed.
 for f in /etc/wireguard/devices/"$user" /etc/wireguard/devices/"$user"-*; do
   [ -f "$f" ] || continue
-  say "VPN device: $f (sudo bash vpn.sh remove ${f##*/})"
+  say "VPN device: $f (if it is theirs: sudo bash vpn.sh remove ${f##*/})"
   left=1
 done
 if grep -rIlw -- "$user" /etc/ssh /etc/sudoers.d /root/.ssh /opt/gofast 2>/dev/null | grep .; then left=1; fi
