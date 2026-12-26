@@ -193,3 +193,10 @@ export async function isDriverPin(
   if (chosen === undefined) return driver.pin !== null && pin === driver.pin;
   return (await digest(chosen.salt, pin)) === chosen.hash;
 }
+
+/** AL20: the PIN that replaces the driver's one, kept as first launch keeps it (salted hash). The returned write is synchronous. */
+export async function preparePin(driverId: string, pin: string): Promise<() => boolean> {
+  const salt = newSalt();
+  const hash = await digest(salt, pin);
+  return () => writeTable(PINS_KEY, readTable(PINS_KEY, isPinHash).set(driverId, { salt, hash }));
+}

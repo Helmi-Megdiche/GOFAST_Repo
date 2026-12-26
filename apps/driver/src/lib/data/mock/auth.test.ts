@@ -93,7 +93,12 @@ describe("signIn", () => {
     const result = await auth.signIn(SAMI.pin);
     expect(result).toEqual({
       ok: true,
-      session: { driverId: SAMI.id, firstName: SAMI.firstName, deviceId: DEVICE_A },
+      session: {
+        driverId: SAMI.id,
+        firstName: SAMI.firstName,
+        deviceId: DEVICE_A,
+        managerPhone: SAMI.managerPhone,
+      },
     });
     // the session holds the two ids only: the first name is read from the driver record each time (M4)
     expect(JSON.parse(localStorage.getItem("fg.driver.session") ?? "null")).toEqual({
@@ -208,6 +213,7 @@ describe("session (RV-19: read against the stored device and driver, not only th
       driverId: SAMI.id,
       firstName: SAMI.firstName,
       deviceId: DEVICE_A,
+      managerPhone: SAMI.managerPhone,
     });
   });
 
@@ -259,5 +265,70 @@ describe("session (RV-19: read against the stored device and driver, not only th
     expect(localStorage.getItem("fg.driver.session")).toBeNull();
     expect(localStorage.getItem("fg.driver.deviceId")).toBe(DEVICE_A);
     expect(await auth.deviceStatus()).toMatchObject({ known: true });
+  });
+});
+
+describe("AL20: the manager's number", () => {
+  it("Sami has one; Amine has none", async () => {
+    enrollDevice(DEVICE_A, SAMI.id);
+    await auth.signIn(SAMI.pin);
+    expect(auth.currentSession()?.managerPhone).toBe("+21620000000");
+    enrollDevice(DEVICE_A, AMINE.id);
+    await auth.signIn(AMINE.pin);
+    expect(auth.currentSession()?.managerPhone).toBeNull();
+  });
+});
+
+describe("AL20: changePin", () => {
+  const NEW = "9753";
+  const change = (current: string = SAMI.pin, next: string = NEW) =>
+    auth.changePin({ current, next });
+
+  async function signedIn() {
+    enrollDevice(DEVICE_A, SAMI.id);
+    await auth.signIn(SAMI.pin);
+  }
+
+  it("changes the PIN the next sign-in asks for, and stores no PIN", async () => {
+    await signedIn();
+    expect(await change()).toEqual({ ok: true });
+    expect(auth.currentSession()).not.toBeNull();
+    expect(dump()).not.toContain(NEW);
+    expect(dump()).not.toContain(SAMI.pin);
+    await auth.signOut();
+    expect(await auth.signIn(SAMI.pin)).toEqual(WRONG_ANSWER);
+    expect((await auth.signIn(NEW)).ok).toBe(true);
+  });
+
+  it("no session: signedOut, nothing changed", async () => {
+    enrollDevice(DEVICE_A, SAMI.id);
+    expect(await change()).toEqual({ ok: false, reason: "signedOut" });
+    expect((await auth.signIn(SAMI.pin)).ok).toBe(true);
+  });
+
+  it("badFormat, then unchanged, before the current PIN is looked at", async () => {
+    await signedIn();
+    expect(await change(SAMI.pin, "123")).toEqual({ ok: false, reason: "badFormat" });
+    expect(await change("abcd", NEW)).toEqual({ ok: false, reason: "badFormat" });
+    expect(await change(WRONG, WRONG)).toEqual({ ok: false, reason: "unchanged" });
+    for (let i = 0; i < DRIVER_PIN_MAX_ATTEMPTS; i += 1) await change("1", "1");
+    expect(await change()).toEqual({ ok: true });
+  });
+
+  it("wrong current PINs count with the sign-in's and lock both", async () => {
+    await signedIn();
+    for (let i = 0; i < DRIVER_PIN_MAX_ATTEMPTS - 2; i += 1) await auth.signIn(WRONG);
+    expect(await change(WRONG)).toEqual({ ok: false, reason: "wrong" });
+    const locked = { ok: false, reason: "locked", lockedUntil: T0 + DRIVER_PIN_LOCK_MS };
+    expect(await change(WRONG)).toEqual(locked);
+    expect(await change()).toEqual(locked);
+    expect(await auth.signIn(SAMI.pin)).toEqual(locked);
+  });
+
+  it("a right current PIN forgets the wrong ones", async () => {
+    await signedIn();
+    for (let i = 0; i < DRIVER_PIN_MAX_ATTEMPTS - 1; i += 1) await change(WRONG);
+    expect(await change()).toEqual({ ok: true });
+    expect(await change(WRONG)).toEqual({ ok: false, reason: "wrong" });
   });
 });

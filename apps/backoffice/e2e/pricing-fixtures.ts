@@ -234,6 +234,11 @@ const SETTINGS = [
   setting("claim_flat_cap_millimes", "millimes", 100_000, { minimum: 0, maximum: 100_000_000 }),
   setting("claim_reopen_days", "days", 30, { minimum: 1, maximum: 365 }),
   setting("claim_answer_hours", "hours", 48, { minimum: 1, maximum: 720 }),
+  setting("driver_manager_phone", "phone", null, {
+    nullable: true,
+    minimum: 21_600_000_000,
+    maximum: 21_699_999_999,
+  }),
   setting("forbidden_objects", "texts", null, { nullable: true, minimum: 1, maximum: 1000 }),
   setting("brand_new_setting", "furlongs", 7),
 ];

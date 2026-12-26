@@ -17,7 +17,9 @@ function setup(handler: (request: Request) => Promise<Response>, signedIn = true
   const duty = createApiDuty(
     {
       currentSession: () =>
-        signedIn ? { driverId: DRIVER, firstName: "Sami", deviceId: "d" } : null,
+        signedIn
+          ? { driverId: DRIVER, firstName: "Sami", deviceId: "d", managerPhone: null }
+          : null,
     },
     {
       fetch: fetchImpl,

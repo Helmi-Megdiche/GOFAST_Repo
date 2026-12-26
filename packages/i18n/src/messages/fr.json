@@ -5548,6 +5548,7 @@
         "driver_device_enrolled": "Téléphone de livreur enregistré",
         "driver_device_removed": "Téléphone de livreur retiré",
         "driver_phone_registrationOpened": "Enregistrement d'un téléphone de livreur ouvert",
+        "driver_pin_changed": "Code PIN d'un livreur changé",
         "driver_name_changed": "Nom d'un livreur corrigé",
         "driver_phone_registrationClosed": "Enregistrement d'un téléphone de livreur fermé",
         "lossDeclared": "Déclaration de perte",
@@ -5841,7 +5842,8 @@
         "claim_report_delay_hours": "Délai pour signaler un dommage ou une perte",
         "claim_flat_cap_millimes": "Indemnisation maximale sans valeur déclarée",
         "claim_reopen_days": "Délai pour rouvrir une réclamation (jours)",
-        "claim_answer_hours": "Délai de réponse à une réclamation"
+        "claim_answer_hours": "Délai de réponse à une réclamation",
+        "driver_manager_phone": "Numéro que les livreurs appellent"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6684,6 +6686,7 @@
           "hours": "Nouvelle valeur (heures)",
           "days": "Nouvelle valeur (jours)",
           "number": "Nouvelle valeur",
+          "phone": "Nouveau numéro",
           "months": "Nouvelle durée (mois)",
           "time": "Nouvelle heure limite (HH:MM)",
           "grams": "Nouveau poids maximal (kg)",
@@ -6709,6 +6712,9 @@
         "noTime": "Aucune heure limite",
         "noTexts": "Aucune liste",
         "invalidTime": "Saisissez une heure valide, par exemple 17:30.",
+        "phoneHint": "Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel.",
+        "invalidPhone": "Numéro invalide. Exemple : +216 20 000 000.",
+        "noPhone": "Aucun numéro : l'application ne montre pas l'appel",
         "texts": {
           "fr": "Liste en français",
           "ar": "Liste en arabe",
@@ -9347,7 +9353,56 @@
       "dutyOffline": "Pas de réseau. Réessayez quand il est de retour."
     },
     "profile": {
-      "signOut": "Se déconnecter"
+      "signOut": "Se déconnecter",
+      "callManager": "Appeler mon responsable",
+      "changePin": "Changer mon code PIN",
+      "help": "Aide",
+      "pinChanged": "Code PIN changé."
+    },
+    "changePin": {
+      "current": "Saisissez votre code actuel",
+      "next": "Choisissez votre nouveau code",
+      "confirm": "Saisissez-le une deuxième fois",
+      "step": "Étape {step} sur 3",
+      "saving": "Changement du code…",
+      "wrong": "Code actuel incorrect.",
+      "same": "Le nouveau code doit être différent de l'actuel.",
+      "mismatch": "Les deux codes PIN sont différents. Recommencez.",
+      "locked": "Trop d'essais. Vous pourrez réessayer à <at></at>.",
+      "unknown": "Pas de réponse. Votre code a peut-être déjà changé : si l'ancien est refusé, utilisez le nouveau.",
+      "offline": "Pas de réseau. Votre code n'a pas changé. Réessayez quand le réseau revient."
+    },
+    "help": {
+      "title": "Aide",
+      "back": "Retour",
+      "noMission": {
+        "question": "Je ne reçois pas de mission",
+        "answer": "Passez en service sur l'écran Missions. Vérifiez vos autorisations dans le profil : position, notifications, appareil photo. Si l'assurance ou la visite technique de votre véhicule n'est plus valable, aucune mission ne peut vous être donnée : appelez votre responsable."
+      },
+      "offline": {
+        "question": "Je n'ai pas de réseau",
+        "answer": "Continuez votre mission. Vos collectes, livraisons, encaissements et photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez GOFAST quand le réseau revient."
+      },
+      "noCode": {
+        "question": "Le destinataire n'a pas son code",
+        "answer": "L'application montre les autres preuves possibles pour ce colis : une photo, ou une signature et une photo. Pour un colis à payer à la livraison ou de grande valeur, un agent doit d'abord valider au téléphone."
+      },
+      "failed": {
+        "question": "Je ne peux pas collecter ou livrer",
+        "answer": "Choisissez le motif dans la mission et prenez une photo. Le responsable est prévenu."
+      },
+      "cash": {
+        "question": "Les espèces",
+        "answer": "Saisissez chaque montant reçu dans la mission. L'onglet Caisse montre votre total et votre plafond. À la remise, vous et le caissier confirmez, et chacun reçoit un reçu."
+      },
+      "pin": {
+        "question": "Mon code PIN",
+        "answer": "Pour le changer, ouvrez Changer mon code PIN dans le profil. Après plusieurs codes faux, la connexion est bloquée quelques minutes. Code oublié : appelez votre responsable."
+      },
+      "lost": {
+        "question": "Téléphone perdu ou volé",
+        "answer": "Prévenez tout de suite votre responsable : il peut retirer ce téléphone à distance."
+      }
     },
     "dev": {
       "title": "Outil de développement",

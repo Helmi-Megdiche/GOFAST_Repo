@@ -6,6 +6,10 @@ export const OFFLINE_OPEN_MS = 12 * 3600_000;
 /** How far in the future a sign-in may look before the phone's clock is not believed. */
 const CLOCK_SLACK_MS = 5 * 60_000;
 
+/** AL20: a number of the contract's form, else null. */
+export const readManagerPhone = (value: unknown): string | null =>
+  typeof value === "string" && /^\+216\d{8}$/.test(value) ? value : null;
+
 export type OfflineMissions = { duty: DutyState; missions: Mission[] };
 
 type Copy = {
@@ -14,6 +18,8 @@ type Copy = {
   tokenHash: string;
   driverId: string;
   firstName: string;
+  /** AL20. Absent in a copy written before it: read as null. */
+  managerPhone?: string | null;
   signedInAt: number;
   duty: DutyState | null;
   missions: Mission[] | null;
@@ -116,6 +122,28 @@ export function createOfflineCopy(options: {
     return age >= -CLOCK_SLACK_MS ? kept : null;
   }
 
+  /** The copy, if it is this driver's and still this window's: the only one that may be written again. */
+  async function own(driverId: string): Promise<Copy | null> {
+    await load();
+    if (kept === null || kept.driverId !== driverId) return null;
+    if (sessionKey) {
+      const key = sessionKey();
+      const same = key !== null && (await hash(key)) === kept.tokenHash;
+      if (!same || sessionKey() !== key) {
+        // Not this window's copy any more: the next read takes what is stored.
+        kept = null;
+        loaded = false;
+        return null;
+      }
+    }
+    return kept;
+  }
+
+  /** Writes only what differs. */
+  async function change(next: Copy) {
+    if (JSON.stringify(next) !== JSON.stringify(kept)) await write(next);
+  }
+
   return {
     /** At a successful sign-in only. */
     start(session: DriverSession, token: string): Promise<void> {
@@ -127,6 +155,7 @@ export function createOfflineCopy(options: {
           tokenHash: await hash(token),
           driverId: session.driverId,
           firstName: session.firstName,
+          managerPhone: session.managerPhone,
           signedInAt,
           duty: null,
           missions: null,
@@ -137,28 +166,29 @@ export function createOfflineCopy(options: {
       return run(async () => {
         const copy = await open();
         if (copy === null || copy.tokenHash !== (await hash(token))) return null;
-        return { driverId: copy.driverId, firstName: copy.firstName, deviceId: deviceId() };
+        return {
+          driverId: copy.driverId,
+          firstName: copy.firstName,
+          deviceId: deviceId(),
+          managerPhone: readManagerPhone(copy.managerPhone),
+        };
       }, null);
     },
     saveMissions(driverId: string, { duty, missions }: OfflineMissions): Promise<void> {
       return run(async () => {
-        await load();
-        if (kept === null || kept.driverId !== driverId) return;
-        if (sessionKey) {
-          const key = sessionKey();
-          const same = key !== null && (await hash(key)) === kept.tokenHash;
-          if (!same || sessionKey() !== key) {
-            // Not this window's copy any more: the next read takes what is stored.
-            kept = null;
-            loaded = false;
-            return;
-          }
-        }
+        const mine = await own(driverId);
+        if (mine === null) return;
         const under = duty.onDuty
           ? missions.filter((m) => m.status === "accepted" || m.status === "arrived")
           : [];
-        const next: Copy = { ...kept, duty, missions: under };
-        if (JSON.stringify(next) !== JSON.stringify(kept)) await write(next);
+        await change({ ...mine, duty, missions: under });
+      }, undefined);
+    },
+    /** AL20: a later session read brought another number. */
+    saveManagerPhone(driverId: string, managerPhone: string | null): Promise<void> {
+      return run(async () => {
+        const mine = await own(driverId);
+        if (mine !== null) await change({ ...mine, managerPhone });
       }, undefined);
     },
     missions(driverId: string): Promise<OfflineMissions | null> {

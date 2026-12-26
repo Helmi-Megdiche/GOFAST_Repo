@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { formatKg } from "@fastgo/domain";
+import { formatKg, formatPhone } from "@fastgo/domain";
 import { Ltr } from "@fastgo/ui";
 import {
   TEXT_LANGS,
@@ -49,6 +49,7 @@ export function SettingValueText({
   if (shown.kind === "noLimit") return <span>{t("noLimit")}</span>;
   if (shown.kind === "money") return <Money millimes={shown.millimes} />;
   if (shown.kind === "time") return <Ltr>{shown.hhmm}</Ltr>;
+  if (shown.kind === "phone") return <Ltr>{formatPhone(shown.phone)}</Ltr>;
   if (shown.kind === "kilograms")
     return (
       <span>

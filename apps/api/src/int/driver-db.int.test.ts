@@ -203,7 +203,8 @@ describe("GH-205: the definers", () => {
           and p.proname in ('driver_device_hint', 'driver_sign_in_row', 'driver_device_active', 'driver_me',
                             'remove_driver_device', 'touch_driver_device', 'driver_enrol', 'driver_create_account', 'set_driver_duty',
                             'driver_missions', 'accept_mission', 'refuse_mission', 'mission_arrived',
-                            'driver_devices_driver_check', 'driver_duty_track', 'record_positions') order by 1`,
+                            'driver_devices_driver_check', 'driver_duty_track', 'record_positions', 'driver_pin_hash',
+                            'change_driver_pin') order by 1`,
     );
     const pinned = {
       prosecdef: true,
@@ -216,6 +217,7 @@ describe("GH-205: the definers", () => {
     const writer = { owner: "fastgo_driver_writer", ...pinned, app: true };
     expect(fns.map(({ migrator: _m, ...f }) => f)).toEqual([
       { f: "accept_mission", ...writer },
+      { f: "change_driver_pin", ...writer },
       { f: "driver_create_account", ...writer, app: false },
       { f: "driver_device_active", ...reader },
       { f: "driver_device_hint", ...reader },
@@ -225,6 +227,7 @@ describe("GH-205: the definers", () => {
       { f: "driver_enrol", ...writer, app: false }, // GH-293 (0046): the form with a platform
       { f: "driver_me", ...reader },
       { f: "driver_missions", ...writer },
+      { f: "driver_pin_hash", ...reader },
       { f: "driver_sign_in_row", ...reader },
       { f: "mission_arrived", ...writer },
       { f: "record_positions", ...writer },
@@ -317,7 +320,9 @@ describe("GH-205: the definers", () => {
     const b = await account("driver");
     const me = (who: string, id: string) =>
       as({ user: who, role: "driver" }, "select * from core.driver_me($1)", [id]);
-    expect(await me(a, a)).toEqual([{ first_name: "Mohamed", on_duty: false }]);
+    expect(await me(a, a)).toEqual([
+      { first_name: "Mohamed", on_duty: false, manager_phone: null, pin_changed_at: null },
+    ]);
     expect(await me(a, b)).toEqual([]);
   });
 

@@ -788,6 +788,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_name_changed` | تصحيح اسم سائق | Nom d'un livreur corrigé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
+| `backoffice.audit.actions.driver_pin_changed` | تغيير رمز PIN لسائق | Code PIN d'un livreur changé | [ ] |
 | `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
 | `backoffice.audit.actions.equipment_created` | إضافة معدّة | Matériel ajouté | [ ] |
 | `backoffice.audit.actions.fleetExpense_changed` | تعديل مصروف | Dépense modifiée | [ ] |
@@ -1095,6 +1096,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.document_vehicle_months` | مدة حفظ وثائق المركبات، بالأشهر | Conservation des documents de véhicule, en mois | [ ] |
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
+| `backoffice.audit.settings.driver_manager_phone` | الرقم الذي يتصل به السائقون | Numéro que les livreurs appellent | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
 | `backoffice.audit.settings.forbidden_objects` | الأشياء الممنوعة | Objets interdits | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
@@ -5720,6 +5722,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
 | `backoffice.settings.request.done` | أُرسل الطلب. لا يتغير شيء قبل موافقة الإدارة. | Demande envoyée. Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.invalid` | أدخل عدداً صالحاً. | Saisissez un nombre valide. | [ ] |
+| `backoffice.settings.request.invalidPhone` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
 | `backoffice.settings.request.invalidTime` | أدخل ساعة صالحة، مثلاً 17:30. | Saisissez une heure valide, par exemple 17:30. | [ ] |
 | `backoffice.settings.request.label.centimeters` | أطول ضلع الجديد (سم) | Nouveau plus grand côté (cm) | [ ] |
 | `backoffice.settings.request.label.count` | القيمة الجديدة (العدد) | Nouvelle valeur (nombre) | [ ] |
@@ -5735,15 +5738,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.label.months` | المدة الجديدة (بالأشهر) | Nouvelle durée (mois) | [ ] |
 | `backoffice.settings.request.label.number` | القيمة الجديدة | Nouvelle valeur | [ ] |
 | `backoffice.settings.request.label.percent` | القيمة الجديدة (%) | Nouvelle valeur (%) | [ ] |
+| `backoffice.settings.request.label.phone` | الرقم الجديد | Nouveau numéro | [ ] |
 | `backoffice.settings.request.label.seconds` | القيمة الجديدة (بالثواني) | Nouvelle valeur (secondes) | [ ] |
 | `backoffice.settings.request.label.time` | الساعة القصوى الجديدة (HH:MM) | Nouvelle heure limite (HH:MM) | [ ] |
 | `backoffice.settings.request.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
+| `backoffice.settings.request.noPhone` | بدون رقم: لا يعرض التطبيق الاتصال | Aucun numéro : l'application ne montre pas l'appel | [ ] |
 | `backoffice.settings.request.noTexts` | بدون قائمة | Aucune liste | [ ] |
 | `backoffice.settings.request.noTime` | بدون ساعة قصوى | Aucune heure limite | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
 | `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
+| `backoffice.settings.request.phoneHint` | مسؤول اللوجستيك. ما دام فارغًا، لا يعرض التطبيق الاتصال. | Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
@@ -6815,6 +6821,17 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cashEntry.submitDifferent` | تأكيد مبلغ مختلف | Valider un montant différent | [ ] |
 | `driverApp.cashEntry.title` | الأموال المستلمة | Espèces reçues | [ ] |
 | `driverApp.cashEntry.toCollect` | المبلغ المطلوب تحصيله | Montant à encaisser | [ ] |
+| `driverApp.changePin.confirm` | أدخله مرة ثانية | Saisissez-le une deuxième fois | [ ] |
+| `driverApp.changePin.current` | أدخل رمزك الحالي | Saisissez votre code actuel | [ ] |
+| `driverApp.changePin.locked` | محاولات كثيرة جدًا. يمكنك المحاولة من جديد على الساعة <at></at>. | Trop d'essais. Vous pourrez réessayer à <at></at>. | [ ] |
+| `driverApp.changePin.mismatch` | رمزا PIN غير متطابقين. ابدأ من جديد. | Les deux codes PIN sont différents. Recommencez. | [ ] |
+| `driverApp.changePin.next` | اختر رمزك الجديد | Choisissez votre nouveau code | [ ] |
+| `driverApp.changePin.offline` | لا توجد شبكة. لم يتغيّر رمزك. حاول من جديد عند عودة الشبكة. | Pas de réseau. Votre code n'a pas changé. Réessayez quand le réseau revient. | [ ] |
+| `driverApp.changePin.same` | يجب أن يكون الرمز الجديد مختلفًا عن الحالي. | Le nouveau code doit être différent de l'actuel. | [ ] |
+| `driverApp.changePin.saving` | جارٍ تغيير الرمز… | Changement du code… | [ ] |
+| `driverApp.changePin.step` | الخطوة {step} من 3 | Étape {step} sur 3 | [ ] |
+| `driverApp.changePin.unknown` | لا يوجد رد. ربما تغيّر رمزك بالفعل: إذا رُفض الرمز القديم، استعمل الرمز الجديد. | Pas de réponse. Votre code a peut-être déjà changé : si l'ancien est refusé, utilisez le nouveau. | [ ] |
+| `driverApp.changePin.wrong` | الرمز الحالي غير صحيح. | Code actuel incorrect. | [ ] |
 | `driverApp.chat.back` | العودة إلى التسليم | Retour à la livraison | [ ] |
 | `driverApp.chat.closed` | لم تعد عملية التسليم جارية: المحادثة مغلقة. | La livraison n'est plus en cours : la conversation est fermée. | [ ] |
 | `driverApp.chat.customer` | العميل | Client | [ ] |
@@ -7056,6 +7073,22 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |
 | `driverApp.handover.waitingReceipt` | سيصلك هنا وصل بمجرد تأكيد التسليم. | Vous recevrez un reçu ici dès que la remise sera confirmée. | [ ] |
 | `driverApp.handover.waitingTitle` | توجّه إلى الصندوق | Présentez-vous à la caisse | [ ] |
+| `driverApp.help.back` | رجوع | Retour | [ ] |
+| `driverApp.help.cash.answer` | سجّل في المهمة كل مبلغ تستلمه. تعرض خانة الصندوق مجموع ما لديك والحد الأقصى. عند تسليم الصندوق، تؤكد أنت وأمين الصندوق، ويحصل كل منكما على وصل. | Saisissez chaque montant reçu dans la mission. L'onglet Caisse montre votre total et votre plafond. À la remise, vous et le caissier confirmez, et chacun reçoit un reçu. | [ ] |
+| `driverApp.help.cash.question` | المبالغ النقدية | Les espèces | [ ] |
+| `driverApp.help.failed.answer` | اختر السبب في المهمة والتقط صورة. يتم إبلاغ المسؤول. | Choisissez le motif dans la mission et prenez une photo. Le responsable est prévenu. | [ ] |
+| `driverApp.help.failed.question` | لا أستطيع الاستلام أو التسليم | Je ne peux pas collecter ou livrer | [ ] |
+| `driverApp.help.lost.answer` | أبلغ مسؤولك فورًا: يمكنه إزالة هذا الهاتف عن بُعد. | Prévenez tout de suite votre responsable : il peut retirer ce téléphone à distance. | [ ] |
+| `driverApp.help.lost.question` | ضاع الهاتف أو سُرق | Téléphone perdu ou volé | [ ] |
+| `driverApp.help.noCode.answer` | يعرض التطبيق وسائل الإثبات الأخرى الممكنة لهذا الطرد: صورة، أو توقيع وصورة. إذا كان الطرد بالدفع عند التسليم أو ذا قيمة عالية، يجب أولًا أن يؤكد وكيل عبر الهاتف. | L'application montre les autres preuves possibles pour ce colis : une photo, ou une signature et une photo. Pour un colis à payer à la livraison ou de grande valeur, un agent doit d'abord valider au téléphone. | [ ] |
+| `driverApp.help.noCode.question` | المستلم ليس لديه الرمز | Le destinataire n'a pas son code | [ ] |
+| `driverApp.help.noMission.answer` | انتقل إلى الخدمة من شاشة المهام. تحقّق من الأذونات في ملفك الشخصي: الموقع والإشعارات والكاميرا. إذا انتهت صلاحية تأمين مركبتك أو فحصها الفني، فلا يمكن إسناد أي مهمة إليك: اتصل بمسؤولك. | Passez en service sur l'écran Missions. Vérifiez vos autorisations dans le profil : position, notifications, appareil photo. Si l'assurance ou la visite technique de votre véhicule n'est plus valable, aucune mission ne peut vous être donnée : appelez votre responsable. | [ ] |
+| `driverApp.help.noMission.question` | لا تصلني أي مهمة | Je ne reçois pas de mission | [ ] |
+| `driverApp.help.offline.answer` | واصل مهمتك. تبقى عمليات الاستلام والتسليم والمبالغ النقدية والصور في الهاتف وتُرسل عند عودة الشبكة. على iPhone، افتح GOFAST من جديد عند عودة الشبكة. | Continuez votre mission. Vos collectes, livraisons, encaissements et photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez GOFAST quand le réseau revient. | [ ] |
+| `driverApp.help.offline.question` | ليست لديّ شبكة | Je n'ai pas de réseau | [ ] |
+| `driverApp.help.pin.answer` | لتغييره، افتح «تغيير رمز PIN» في ملفك الشخصي. بعد عدة رموز خاطئة، يُقفل تسجيل الدخول لبضع دقائق. نسيت الرمز: اتصل بمسؤولك. | Pour le changer, ouvrez Changer mon code PIN dans le profil. Après plusieurs codes faux, la connexion est bloquée quelques minutes. Code oublié : appelez votre responsable. | [ ] |
+| `driverApp.help.pin.question` | رمز PIN الخاص بي | Mon code PIN | [ ] |
+| `driverApp.help.title` | مساعدة | Aide | [ ] |
 | `driverApp.history.backToHistory` | العودة إلى السجل | Retour à l'historique | [ ] |
 | `driverApp.history.courses` | {count, plural, zero {<n></n> مهمة} one {مهمة واحدة} two {مهمتان} few {<n></n> مهام} many {<n></n> مهمة} other {<n></n> مهمة}} | {count, plural, one {<n></n> course} other {<n></n> courses}} | [ ] |
 | `driverApp.history.dayEmpty` | لا توجد مهام في هذا اليوم. | Aucune course ce jour-là. | [ ] |
@@ -7277,6 +7310,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.position.openPermissions` | عرض الأذونات | Voir les autorisations | [ ] |
 | `driverApp.position.resume` | استئناف الخدمة | Reprendre le service | [ ] |
 | `driverApp.position.unavailable` | تعذّر تحديد موقعك. تأكد من تفعيل خدمة الموقع في هاتفك. | Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone. | [ ] |
+| `driverApp.profile.callManager` | الاتصال بمسؤولي | Appeler mon responsable | [ ] |
+| `driverApp.profile.changePin` | تغيير رمز PIN | Changer mon code PIN | [ ] |
+| `driverApp.profile.help` | مساعدة | Aide | [ ] |
+| `driverApp.profile.pinChanged` | تم تغيير رمز PIN. | Code PIN changé. | [ ] |
 | `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
 | `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
 | `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |

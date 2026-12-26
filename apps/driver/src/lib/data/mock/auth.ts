@@ -10,13 +10,14 @@ import { readItem, removeItem, writeItem } from "../../storage";
 import { DEVICE_ID_KEY, getDeviceId } from "../device-id";
 import { findDriver } from "../fixtures/drivers";
 import type {
+  ChangePinResult,
   DeviceStatus,
   DriverAuthPort,
   DriverSession,
   SignInResult,
   SignOutResult,
 } from "../ports";
-import { isDriverPin, registerMockPhone, sendMockCode } from "./registration";
+import { isDriverPin, preparePin, registerMockPhone, sendMockCode } from "./registration";
 import { DEVICES_KEY, PIN_STATE_KEY, readTable, writeTable } from "./tables";
 
 export { DEVICE_ID_KEY, getDeviceId };
@@ -69,7 +70,12 @@ export function createMockAuthPort(): DriverAuthPort {
     if (deviceId !== getDeviceId()) return null;
     const driver = enrolledDriver(deviceId);
     if (driver === null || driver.id !== driverId) return null;
-    return { driverId: driver.id, firstName: driver.firstName, deviceId };
+    return {
+      driverId: driver.id,
+      firstName: driver.firstName,
+      deviceId,
+      managerPhone: driver.managerPhone,
+    };
   }
 
   return {
@@ -115,13 +121,45 @@ export function createMockAuthPort(): DriverAuthPort {
         notify();
         return {
           ok: true,
-          session: { driverId: driver.id, firstName: driver.firstName, deviceId },
+          session: {
+            driverId: driver.id,
+            firstName: driver.firstName,
+            deviceId,
+            managerPhone: driver.managerPhone,
+          },
         };
       }
       const afterLock = pinLock(after, at);
       if (afterLock.locked) return { ok: false, reason: "locked", lockedUntil: afterLock.until };
       // The count stays on the server side of the mock (it still locks); the phone is told nothing about it.
       return { ok: false, reason: "wrong" };
+    },
+
+    async changePin({ current, next }): Promise<ChangePinResult> {
+      const session = currentSession();
+      const driver = session === null ? null : findDriver(session.driverId);
+      if (driver === null) return { ok: false, reason: "signedOut" };
+      if (!/^\d+$/.test(current) || !isPinFormat(next)) return { ok: false, reason: "badFormat" };
+      if (current === next) return { ok: false, reason: "unchanged" };
+
+      // As in `signIn`: nothing is awaited between reading and writing the count.
+      const correct = await isDriverPin(driver, current);
+      const keepPin = await preparePin(driver.id, next);
+      const at = now();
+      const states = readTable(PIN_STATE_KEY, isPinState);
+      const before = states.get(driver.id) ?? INITIAL_PIN_STATE;
+      const lock = pinLock(before, at);
+      if (lock.locked) return { ok: false, reason: "locked", lockedUntil: lock.until };
+      const after = afterPinAttempt(before, correct, at);
+      states.set(driver.id, after);
+      if (!writeTable(PIN_STATE_KEY, states)) return { ok: false, reason: "unavailable" };
+      if (!correct) {
+        const afterLock = pinLock(after, at);
+        return afterLock.locked
+          ? { ok: false, reason: "locked", lockedUntil: afterLock.until }
+          : { ok: false, reason: "wrong" };
+      }
+      return keepPin() ? { ok: true } : { ok: false, reason: "unavailable" };
     },
 
     currentSession,
