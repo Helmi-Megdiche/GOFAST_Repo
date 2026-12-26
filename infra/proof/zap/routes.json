@@ -1,0 +1,134 @@
+{
+  "writes": [
+    {
+      "operationId": "createZoneCheck",
+      "why": "pricing service: reads zones, stores no outbox row and calls no other host.",
+      "body": {
+        "pin": {
+          "x": 10.18,
+          "y": 36.8
+        }
+      }
+    },
+    {
+      "operationId": "createQuote",
+      "why": "pricing repo: inserts core.quotes only (trigger quotes_fees), no outbox.",
+      "body": {
+        "service": "express",
+        "parcel_type": "document",
+        "parcels": [
+          {
+            "weight_g": 500
+          }
+        ],
+        "departure": {
+          "text": "1 rue du Test, Tunis",
+          "pin": {
+            "x": 10.18,
+            "y": 36.8
+          }
+        },
+        "arrival": {
+          "text": "2 rue du Test, Tunis",
+          "pin": {
+            "x": 10.19,
+            "y": 36.81
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createPriceSimulation",
+      "why": "simulation repo: every read is in a transaction set read only.",
+      "body": {
+        "prices": [
+          {
+            "service": "express",
+            "zone_id": null,
+            "base_millimes": 9000,
+            "packaging_millimes": null
+          }
+        ]
+      }
+    },
+    {
+      "operationId": "createReportPdf",
+      "why": "reports service: draws the PDF in process from the body, writes no row.",
+      "body": {
+        "report": "orders",
+        "lang": "fr",
+        "from": "2026-01-05",
+        "to": "2026-01-11",
+        "generated_at": "2026-01-12T09:00:00Z",
+        "tables": [
+          {
+            "title": "ZAP",
+            "columns": [
+              {
+                "label": "A",
+                "numeric": false
+              },
+              {
+                "label": "B",
+                "numeric": true
+              }
+            ],
+            "rows": [["a", "b"]]
+          }
+        ],
+        "note": ""
+      }
+    },
+    {
+      "operationId": "createAddress",
+      "why": "me repo: inserts core.addresses and an audit line, no trigger writes outbox.",
+      "body": {
+        "label": "ZAP",
+        "text": "1 rue du Test, Tunis"
+      }
+    },
+    {
+      "operationId": "updateAddress",
+      "why": "me repo: updates the account's own core.addresses row, no outbox.",
+      "body": {
+        "label": "ZAP",
+        "text": "1 rue du Test, Tunis"
+      }
+    },
+    {
+      "operationId": "createRecipient",
+      "why": "me repo: inserts core.addresses and core.recipients, no outbox.",
+      "body": {
+        "name": "ZAP test",
+        "phone": "+21600000999",
+        "address": "1 rue du Test, Tunis"
+      }
+    },
+    {
+      "operationId": "updateRecipient",
+      "why": "me repo: updates the account's own recipient and address, no outbox.",
+      "body": {
+        "name": "ZAP test",
+        "phone": "+21600000999",
+        "address": "1 rue du Test, Tunis"
+      }
+    },
+    {
+      "operationId": "createPickupPoint",
+      "why": "team repo: inserts core.addresses and an audit line, no outbox.",
+      "body": {
+        "label": "ZAP",
+        "text": "1 rue du Test, Tunis"
+      }
+    },
+    {
+      "operationId": "updatePickupPoint",
+      "why": "team repo: updates the company's own pickup address, no outbox.",
+      "body": {
+        "label": "ZAP",
+        "text": "1 rue du Test, Tunis"
+      }
+    }
+  ],
+  "skip": []
+}
