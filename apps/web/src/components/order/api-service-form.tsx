@@ -167,7 +167,7 @@ export function ApiServiceForm({
   }, [catalog, round]);
 
   const current = useNow();
-  // A price past its 15 minutes is no price: the card says it is being asked, and it is.
+  // A price past its validity is no price: the card says it is being asked, and it is.
   const quoteOf = (service: ServiceCode) => {
     const answer = answers[service];
     return answer?.status === "ok" &&

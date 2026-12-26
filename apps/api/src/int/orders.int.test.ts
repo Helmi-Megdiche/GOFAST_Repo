@@ -1909,6 +1909,12 @@ describe("RV-21: protected columns", () => {
       ["recipient_answer_hours", "9", false],
       ["depot_keeping_hours", "9", false],
       ["code_value_threshold_millimes", "1", false],
+      // ZA4 (0194): the gap, the report delay and the cap the order keeps, written by the database only.
+      ["weight_tolerance_flat_g", "9", false],
+      ["weight_tolerance_flat_up_to_g", "9", false],
+      ["weight_tolerance_percent", "9", false],
+      ["claim_report_delay_hours", "9", false],
+      ["claim_flat_cap_millimes", "1", false],
     ];
     it("lists every column of the table, so a new column cannot be forgotten", async () => {
       const r = await q(

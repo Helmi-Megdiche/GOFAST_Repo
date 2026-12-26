@@ -48,7 +48,10 @@ const UNKNOWN: ZoneResult = { status: "unknown" };
 describe("decideQuote (R201)", () => {
   const decide = (departure: ZoneResult | null, arrival: ZoneResult | null) => {
     const makeId = vi.fn(() => "quote-1");
-    return { result: decideQuote(INPUT, departure, arrival, T0, TABLE, makeId), makeId };
+    return {
+      result: decideQuote(INPUT, departure, arrival, T0, TABLE, makeId, 15 * 60_000),
+      makeId,
+    };
   };
 
   it.each([
@@ -83,5 +86,13 @@ describe("decideQuote (R201)", () => {
     expect(result.quote.id).toBe("quote-1");
     expect(result.quote.totalMillimes).toBe(6_000 + 2_500 + 0 + 1_000 + 1_805);
     expect(makeId).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([15, 20])("R205: the quote is valid for the %i minutes given", (minutes) => {
+    const makeId = () => "quote-1";
+    const result = decideQuote(INPUT, IN_ZONE, IN_ZONE, T0, TABLE, makeId, minutes * 60_000);
+    expect(result.status === "ok" && Date.parse(result.quote.expiresAt)).toBe(
+      T0 + minutes * 60_000,
+    );
   });
 });

@@ -423,7 +423,7 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(47);
+    expect(rules).toHaveLength(55);
     // FE-03: `forbidden_objects` takes a text, not a value; its bounds are those of each text (FE-03 below).
     for (const rule of rules.filter((r) => r.unit !== "texts")) {
       const name = rule.setting as string;

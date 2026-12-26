@@ -5719,6 +5719,9 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
     expect(op("listSettingChanges")["x-roles"]).toEqual(["management", "admin"]);
     expect(op("createSettingChange")["x-roles"]).toEqual(["admin"]);
     expect(op("approveSettingChange")["x-roles"]).toEqual(["management"]);
+    // ZA4: who approves may refuse; only the side that asks takes a request back.
+    expect(op("refuseSettingChange")["x-roles"]).toEqual(["management"]);
+    expect(op("withdrawSettingChange")["x-roles"]).toEqual(["admin"]);
   });
 
   it("a request names a known setting and a whole number, or null", () => {
@@ -5804,6 +5807,14 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "recipient_answer_hours",
       "depot_keeping_hours",
       "code_value_threshold_millimes",
+      "quote_validity_minutes",
+      "weight_tolerance_flat_g",
+      "weight_tolerance_flat_up_to_g",
+      "weight_tolerance_percent",
+      "claim_report_delay_hours",
+      "claim_flat_cap_millimes",
+      "claim_reopen_days",
+      "claim_answer_hours",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",
@@ -5824,6 +5835,9 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       approved_by: null,
       approved_by_name: null,
       approved_at: null,
+      closed_by: null,
+      closed_by_name: null,
+      closed_at: null,
     };
     expect(valid("SettingChange", change)).toBe(true);
     for (const name of Object.keys(change))

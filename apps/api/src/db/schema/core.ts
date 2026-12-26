@@ -207,7 +207,14 @@ export const pricingSettings = core.table("pricing_settings", {
   recipientAnswerHours: integer("recipient_answer_hours").notNull().default(24),
   depotKeepingHours: integer("depot_keeping_hours").notNull().default(48),
   codeValueThresholdMillimes: millimes("code_value_threshold_millimes"),
-  quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
+  quoteValidityMinutes: integer("quote_validity_minutes").notNull().default(15),
+  weightToleranceFlatG: integer("weight_tolerance_flat_g").notNull().default(500),
+  weightToleranceFlatUpToG: integer("weight_tolerance_flat_up_to_g").notNull().default(5000),
+  weightTolerancePercent: integer("weight_tolerance_percent").notNull().default(10),
+  claimReportDelayHours: integer("claim_report_delay_hours").notNull().default(48),
+  claimFlatCapMillimes: millimes("claim_flat_cap_millimes").notNull().default(100000),
+  claimReopenDays: integer("claim_reopen_days").notNull().default(30),
+  claimAnswerHours: integer("claim_answer_hours").notNull().default(48),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
   taxBasis: text("tax_basis"),
@@ -486,6 +493,14 @@ export const orders = core.table("orders", {
   recipientAnswerHours: integer("recipient_answer_hours").notNull().default(24),
   depotKeepingHours: integer("depot_keeping_hours").notNull().default(48),
   codeValueThresholdMillimes: bigint("code_value_threshold_millimes", { mode: "number" }),
+  /** ZA4 (0194): the weight gap, report delay and flat cap the order keeps, written by the database at creation. */
+  weightToleranceFlatG: integer("weight_tolerance_flat_g").notNull().default(500),
+  weightToleranceFlatUpToG: integer("weight_tolerance_flat_up_to_g").notNull().default(5000),
+  weightTolerancePercent: integer("weight_tolerance_percent").notNull().default(10),
+  claimReportDelayHours: integer("claim_report_delay_hours").notNull().default(48),
+  claimFlatCapMillimes: bigint("claim_flat_cap_millimes", { mode: "number" })
+    .notNull()
+    .default(100000),
   canceledBy: uuid("canceled_by").references(() => accounts.id),
 });
 
@@ -675,6 +690,9 @@ export const tickets = core.table("tickets", {
   foundTime: time("found_time"),
   // Why staff took it after the delay. The app login has no SELECT on it: the staff read it through core.claim_staff_view.
   lateReason: text("late_reason"),
+  // ZA4 (0194): the reopening and answer times the claim keeps, written by the database at its opening.
+  claimReopenDays: integer("claim_reopen_days").notNull().default(30),
+  claimAnswerHours: integer("claim_answer_hours").notNull().default(48),
 });
 
 export const ticketMessages = core.table("ticket_messages", {

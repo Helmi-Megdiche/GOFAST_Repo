@@ -1,4 +1,3 @@
-import { CLAIM_REPORT_DELAY_HOURS } from "../order/constants";
 import { tunisTimeToUtc } from "../order/slots";
 
 const HOUR = 3_600_000;
@@ -64,16 +63,16 @@ export type ReportFacts = {
 };
 
 /**
- * R801: until when a damage or a loss can be reported (epoch ms, included): 48 h "après la livraison ou la constatation". The cahier
+ * R801: until when a damage or a loss can be reported (epoch ms, included): `delayHours` (its order's own) "après la livraison ou la constatation". The cahier
  * allows both, so the LATEST of the dates we have counts, for the customer. A day with no hour counts to its end. Null: no such delay
  * (another category), or nothing to count from.
  */
-export function claimReportDeadlineMs(facts: ReportFacts): number | null {
+export function claimReportDeadlineMs(facts: ReportFacts, delayHours: number): number | null {
   if (!hasReportDelay(facts.category)) return null;
   const starts = [
     facts.finding && (rangeOf(facts.finding)?.to ?? null),
     facts.deliveredAtMs,
     facts.category === "loss" ? facts.lossValidatedAtMs : null,
   ].filter((start) => start !== null);
-  return starts.length === 0 ? null : Math.max(...starts) + CLAIM_REPORT_DELAY_HOURS * HOUR;
+  return starts.length === 0 ? null : Math.max(...starts) + delayHours * HOUR;
 }

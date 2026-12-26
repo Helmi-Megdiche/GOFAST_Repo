@@ -4,12 +4,7 @@ import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Card, KeyValue, Ltr, type BadgeTone } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
-import {
-  CLAIM_ATTACHMENT_MAX_BYTES,
-  CLAIM_FLAT_CAP_MILLIMES,
-  CLAIM_REPLY_DELAY_HOURS,
-  CLAIM_REPORT_DELAY_HOURS,
-} from "@fastgo/domain";
+import { CLAIM_ATTACHMENT_MAX_BYTES } from "@fastgo/domain";
 import type { AttachmentMeta } from "@/lib/data/claim-model";
 import type { ClaimOrderInfo, ClaimState } from "@/lib/data/claims";
 import { createRequestKeys } from "@/lib/data/request-keys";
@@ -60,34 +55,44 @@ export function useLostSend() {
 }
 
 /**
- * R801 (the report delay), R802 (the declared value, or the flat cap of the CGV) and R804 (the reply
- * time) as C07 shows them. The values come from constants.ts; no refund is computed.
+ * R801 (the report delay), R802 (the declared value, or the flat amount) and R804 (the reply time) as C07 shows them. The times are
+ * the claim's own; null where not known (the report delay is then said with no number, the reply time left out). No refund is computed.
  */
-export function ClaimRules({ order }: { order: ClaimOrderInfo | null }) {
+export function ClaimRules({
+  order,
+  reportDelayHours,
+  answerHours,
+}: {
+  order: ClaimOrderInfo | null;
+  reportDelayHours: number | null;
+  answerHours: number | null;
+}) {
   const t = useTranslations("claims.rules");
   const declared = order?.declaredValueMillimes ?? null;
+  const flatCap = order?.flatCapMillimes;
+  const cap =
+    !order || order.declaredValueUnknown
+      ? null
+      : declared !== null
+        ? { term: t("declaredValue"), value: <Money millimes={declared} /> }
+        : flatCap !== undefined
+          ? { term: t("noDeclared"), value: <Money millimes={flatCap} /> }
+          : null;
   return (
     <Card className="flex flex-col gap-3">
       <h3 className="text-h5">{t("title")}</h3>
-      <p className="text-sm">{t("reportDelay", { hours: CLAIM_REPORT_DELAY_HOURS })}</p>
-      {order && !order.declaredValueUnknown ? (
-        <KeyValue
-          items={[
-            declared !== null
-              ? { term: t("declaredValue"), value: <Money millimes={declared} /> }
-              : { term: t("noDeclared"), value: <Money millimes={CLAIM_FLAT_CAP_MILLIMES} /> },
-          ]}
-        />
-      ) : null}
+      <p className="text-sm">
+        {reportDelayHours === null
+          ? t("reportDelayPlain")
+          : t("reportDelay", { hours: reportDelayHours })}
+      </p>
+      {cap ? <KeyValue items={[cap]} /> : null}
       <p className="text-sm text-muted">{t("cap")}</p>
-      <KeyValue
-        items={[
-          {
-            term: t("replyTime"),
-            value: t("replyWithin", { hours: CLAIM_REPLY_DELAY_HOURS }),
-          },
-        ]}
-      />
+      {answerHours === null ? null : (
+        <KeyValue
+          items={[{ term: t("replyTime"), value: t("replyWithin", { hours: answerHours }) }]}
+        />
+      )}
     </Card>
   );
 }

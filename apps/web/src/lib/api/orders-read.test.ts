@@ -37,6 +37,7 @@ const PARCEL: Order["parcels"][number] = {
   type: "medium",
   weight_declared_g: 1500,
   weight_measured_g: null,
+  weight_tolerance_g: 500,
   proof_level: "codeOrPhotoWithPosition",
   proof_at: null,
   status: "to_collect",
@@ -314,6 +315,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
         attempts: 0,
         weightDeclaredG: 1500,
         weightMeasuredG: null,
+        weightToleranceG: 500,
         weightOverTolerance: false,
         failureReason: null,
         proof: null,
@@ -542,6 +544,19 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
       { fragile: true, weightMeasuredG: 9000, weightOverTolerance: true, proof: null },
       { fragile: true, weightMeasuredG: 1500, weightOverTolerance: false, proof: null },
     ]);
+  });
+
+  it("R208: the tolerance is the parcel's own (1 kg), not today's value", async () => {
+    const order = apiOrder({
+      parcels: [{ ...PARCEL, weight_tolerance_g: 1000, weight_measured_g: 2500 }],
+    });
+    const { orders } = setup(happy(order));
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.order.parcels[0]).toMatchObject({
+      weightToleranceG: 1000,
+      weightOverTolerance: false,
+    });
   });
 
   it("S7: loss_reported and attempts are read from the order, not left at their default", async () => {

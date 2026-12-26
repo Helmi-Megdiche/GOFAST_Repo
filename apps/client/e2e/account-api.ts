@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n/locales";
 import { fakeApi, me, signIn, type Answer } from "./helpers";
+import { funnelReply } from "../../web/e2e/funnel-api";
 import { office, saved, type SavedAddress, type SavedRecipient } from "./order-api";
 
 /** The account screens of the app (XC13) on a faked `/v1`, typed on the contract. Fake data only. */
@@ -23,6 +24,8 @@ export const ticket = (over: Partial<Ticket> = {}): Ticket => ({
   updated_at: "2026-10-21T09:00:00Z",
   found_on: null,
   found_time: null,
+  report_delay_hours: 48,
+  answer_hours: 48,
   reopenable_until: null,
   messages: [
     {
@@ -129,6 +132,7 @@ export async function accountApi(page: Page, locale: Locale = "fr") {
   let uploads = 0;
 
   Object.assign(api.answers, {
+    "GET /v1/services": () => funnelReply("GET /v1/services", null) as Answer,
     "GET /v1/me/addresses": () => ({ status: 200, body: book.addresses }),
     "GET /v1/me/recipients": () => ({ status: 200, body: book.recipients }),
     "POST /v1/me/addresses": (call) => {

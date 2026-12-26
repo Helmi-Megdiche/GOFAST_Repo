@@ -7,6 +7,7 @@ import {
   type Slot,
 } from "@fastgo/domain";
 import { EXAMPLE_PRICE_TABLE } from "../data/fixtures/pricing";
+import { MOCK_QUOTE_VALIDITY_MS } from "../data/mock-rules";
 import { PICKUP_WINDOWS } from "../data/fixtures/slots";
 
 // The rules are in @fastgo/domain and hold no amount and no hours. Until the API serves them, the
@@ -21,7 +22,7 @@ export const exampleMakeQuote = (
   input: PriceInput,
   at: number,
   id: string = crypto.randomUUID(),
-): Quote => makeQuoteWith(input, at, EXAMPLE_PRICE_TABLE, id);
+): Quote => makeQuoteWith(input, at, EXAMPLE_PRICE_TABLE, id, MOCK_QUOTE_VALIDITY_MS);
 
 /** The example pickup slots that start after `at`. */
 export const exampleAvailableSlots = (at: number): Slot[] => availableSlotsWith(at, PICKUP_WINDOWS);

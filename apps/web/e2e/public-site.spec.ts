@@ -517,10 +517,11 @@ for (const [locale, messages] of Object.entries({ fr, ar, en })) {
     await page.waitForLoadState("networkidle");
     const main = page.locator("main");
     const answers = {
-      order: [questions.price.a, questions.cancel.a],
+      // R205 R801: on the mock, today's values.
+      order: [questions.price.aPlain.split(".")[0]!, questions.cancel.a],
       tracking: [questions.absent.a, questions.deliveryCode.a],
       payment: [questions.invoice.aWithSpace],
-      claims: [questions.damaged.a.replace("{hours}", "48")],
+      claims: [locale === "ar" ? "48 ساعة" : "48 h"],
     };
     for (const [topic, texts] of Object.entries(answers)) {
       await page

@@ -323,6 +323,8 @@ const EXPECTED: Record<string, Expect> = {
     app: [],
     appCols: {
       SELECT: [
+        "claim_answer_hours",
+        "claim_reopen_days",
         "archived_at",
         "assignee_id",
         "category",
@@ -1556,6 +1558,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "cancel_fee",
         "cancel_fee_millimes",
         "canceled_at",
+        "claim_report_delay_hours",
         "created_at",
         "created_by",
         "declared_value_millimes", // BO-12 (0088): the cap of R802 on a claim
@@ -1632,6 +1635,8 @@ const ORDER_WRITER: Record<string, Rights> = {
       SELECT: [
         "assignee_id",
         "category",
+        "claim_answer_hours", // ZA4 (0194)
+        "claim_reopen_days",
         "closed_at",
         "created_at",
         "first_closed_at",
@@ -1958,6 +1963,8 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: {
       SELECT: [
         "auto_dispatch_lead_minutes", // BO-15 (0132)
+        "claim_answer_hours", // ZA4 (0194): the times stamped on a claim
+        "claim_reopen_days",
         "confirm_alert_express_minutes", // BOR4 (0093): the delays of core.run_confirmation_alerts
         "confirm_alert_standard_minutes",
         "document_contract_months", // GES-02 (0133): keep_months of the library
@@ -2034,6 +2041,8 @@ const ORDER_WRITER: Record<string, Rights> = {
 // default: the definers write 'client' and the insert policy forces it); the app has no INSERT at all.
 // GH-27: also the owner of create_contact_request (0032).
 const CLAIM_WRITER: Record<string, Rights> = {
+  // ZA4 (0194): the trigger that stamps a claim's times
+  "core.pricing_settings": { c: { SELECT: ["claim_answer_hours", "claim_reopen_days"] } },
   "core.accounts": { c: { SELECT: ["id", "role", "status"], UPDATE: ["updated_at"] } },
   "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
   "core.orders": {
@@ -2042,6 +2051,8 @@ const CLAIM_WRITER: Record<string, Rights> = {
   "core.tickets": {
     c: {
       SELECT: [
+        "claim_answer_hours",
+        "claim_reopen_days",
         "closed_at",
         "created_at",
         "first_closed_at",
@@ -2148,6 +2159,15 @@ const SETTING_COLUMNS = [
   "rain_active",
   "rain_ceiling_millimes",
   "rain_surcharge_millimes",
+  // ZA4 (0194)
+  "quote_validity_minutes",
+  "weight_tolerance_flat_g",
+  "weight_tolerance_flat_up_to_g",
+  "weight_tolerance_percent",
+  "claim_report_delay_hours",
+  "claim_flat_cap_millimes",
+  "claim_reopen_days",
+  "claim_answer_hours",
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
@@ -2252,7 +2272,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
   // ADM3 (0086): the changes, and the settings an approval writes (by column: the keys of gestion.setting_rule).
   "gestion.setting_changes": {
     t: ["INSERT", "SELECT"],
-    c: { UPDATE: ["approved_at", "approved_by", "status"] },
+    c: { UPDATE: ["approved_at", "approved_by", "closed_at", "closed_by", "status"] },
   },
   "core.pricing_settings": { c: { SELECT: SETTING_COLUMNS, UPDATE: SETTING_COLUMNS } },
   "core.orders": {
@@ -2261,6 +2281,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "arrival_zone_id", // 0161 (QB1): the delivery zone of the breakdown
         "cancel_fee",
         "cancel_fee_millimes",
+        "claim_flat_cap_millimes",
         "content", // PRO-09 (0178): the product of the returns analysis
         "created_at", // ADM2 (0083): with price_list_id, the grid of an order (price_grid_of_order)
         "created_by",
@@ -2312,7 +2333,17 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "core.pickup_fees": { t: ["SELECT"] },
   // BOR3 (0091): the claim a credit note compensates.
   "core.tickets": {
-    c: { SELECT: ["category", "first_closed_at", "id", "order_id", "ref", "status"] },
+    c: {
+      SELECT: [
+        "category",
+        "claim_reopen_days",
+        "first_closed_at",
+        "id",
+        "order_id",
+        "ref",
+        "status",
+      ],
+    },
   },
   // INV2 (0065): the credit notes. The three definers insert, and move a credit note along by column (the guard trigger allows only the two steps).
   "gestion.credit_notes": {

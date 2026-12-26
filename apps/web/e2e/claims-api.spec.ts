@@ -3,6 +3,7 @@ import { expect, test } from "./contract";
 import { uuid } from "./contract-fixtures";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { axe, noOverflow } from "./helpers";
+import { catalog } from "./funnel-api";
 import frCatalog from "@fastgo/i18n/messages/fr.json";
 import enCatalog from "@fastgo/i18n/messages/en.json";
 import arCatalog from "@fastgo/i18n/messages/ar.json";
@@ -67,6 +68,8 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   reopenable_until: null,
   found_on: "2026-12-01",
   found_time: null,
+  report_delay_hours: 48,
+  answer_hours: 48,
   ...over,
 });
 const order = (code: string, service: Order["service"] = "express"): Order => ({
@@ -94,6 +97,7 @@ const order = (code: string, service: Order["service"] = "express"): Order => ({
       type: "medium",
       weight_declared_g: 1500,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "to_collect",
@@ -157,7 +161,11 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
     };
     state.calls.push(call);
     // The session refresh every account page makes.
-    const handler = on[key] ?? (key === "GET /v1/me" ? () => ok(ME) : undefined);
+    const handler =
+      on[key] ??
+      (key === "GET /v1/me" ? () => ok(ME) : undefined) ??
+      // ZA4: the answer time of a new claim is read from the catalog.
+      (key === "GET /v1/services" ? () => ok(catalog()) : undefined);
     if (!handler) {
       state.unexpected.push(key);
       return route.fulfill({ status: 501 });
@@ -309,7 +317,8 @@ test("C07 new: without a file the form sends the contract body alone, with a key
   // RV-28: the API gives no declared value, so the rules block neither shows one nor the flat cap.
   await expect(main(page).getByText("Valeur déclarée de la commande")).toHaveCount(0);
   await expect(main(page).getByText("Sans valeur déclarée")).toHaveCount(0);
-  await expect(main(page).getByText("dans les 48 h qui suivent")).toBeVisible();
+  // R801: the order keeps its own delay, so a new claim says it with no number.
+  await expect(main(page).getByText("dans le délai prévu à la commande")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Le colis est arrivé cabossé.");
@@ -851,8 +860,6 @@ for (const [locale, t] of [
   ["en", enCatalog],
 ] as const) {
   const texts = t.claims.new;
-  const withHours = (text: string) => text.replace("{hours}", "48");
-
   test(`T48 R801 C07 new (${locale}): the date of the finding is asked for a damage or a loss only, and a late claim is refused clearly`, async ({
     page,
   }) => {
@@ -903,15 +910,13 @@ for (const [locale, t] of [
     await foundOn.fill("2026-12-01");
     await foundTime.fill("14:20");
     await send.click();
-    const refusal = main(page)
-      .getByRole("alert")
-      .filter({ hasText: withHours(texts.reportedLate) });
+    const refusal = main(page).getByRole("alert").filter({ hasText: texts.reportedLate });
     await expect(refusal).toBeVisible();
     await expect(refusal.getByRole("link", { name: texts.contact })).toHaveAttribute(
       "href",
       `/${locale}/contact`,
     );
-    await expect(main(page).getByText(withHours(texts.errors.reportedLate))).toBeVisible();
+    await expect(main(page).getByText(texts.errors.reportedLate)).toBeVisible();
     await expect(foundOn).toHaveAttribute("aria-invalid", "true");
     await expect(foundOn).toBeFocused();
     await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
@@ -938,6 +943,27 @@ for (const [locale, t] of [
     expect(await axe(page)).toEqual([]);
   });
 }
+
+test("R801 R804: a claim of 72 h says 72 h; a new one takes the catalog's answer time", async ({
+  page,
+}) => {
+  const terms = {
+    quote_validity_minutes: 15,
+    claim_report_delay_hours: 48,
+    claim_answer_hours: 72,
+  };
+  await fakeApi(page, {
+    "GET /v1/orders": () => orders(ORDER),
+    "GET /v1/services": () => ok(catalog({ terms })),
+    "GET /v1/tickets/T-3001": () => ok(detail({ report_delay_hours: 96, answer_hours: 24 })),
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await expect(main(page)).toContainText("dans les 96 h qui suivent");
+  await expect(main(page)).toContainText("Sous 24 h");
+  await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
+  await expect(main(page)).toContainText("Sous 72 h");
+  await expect(main(page)).toContainText("dans le délai prévu à la commande");
+});
 
 test("T48 R801 C07 detail: a claim with no date of finding has no such line", async ({ page }) => {
   await fakeApi(page, {

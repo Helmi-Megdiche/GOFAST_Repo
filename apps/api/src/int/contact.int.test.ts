@@ -274,6 +274,23 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
     expect(stored.ContentType).toBe("image/jpeg");
   });
 
+  it("R804: a contact request keeps the reopening and answer times of the day it was sent", async () => {
+    const times = async (days: number, hours: number) =>
+      q("update core.pricing_settings set claim_reopen_days = $1, claim_answer_hours = $2", [
+        days,
+        hours,
+      ]);
+    await times(3, 6);
+    const res = await send(multipartForm(fields(await solved()), []));
+    await times(30, 48);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    const { rows } = await q(
+      "select claim_reopen_days, claim_answer_hours from core.tickets where ref = $1",
+      [res.json().reference],
+    );
+    expect(rows).toEqual([{ claim_reopen_days: 3, claim_answer_hours: 6 }]);
+  });
+
   it("400 for 5 MB + 1, with nothing in the database or the bucket", async () => {
     await refusedWithNothingStored(
       async () => send(multipartForm(fields(await solved()), [jpeg(MAX_ATTACHMENT_BYTES + 1)])),

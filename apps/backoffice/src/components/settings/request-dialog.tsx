@@ -11,6 +11,7 @@ import {
   fetchAllPending,
   formatTime,
   isDeliverySetting,
+  isKeptSetting,
   parseSettingTexts,
   parseSettingValue,
   pendingFor,
@@ -92,6 +93,13 @@ export function RequestDialog({
   const [badLang, setBadLang] = useState<TextLang>("fr");
   const areas = useRef<Partial<Record<TextLang, HTMLTextAreaElement>>>({});
   const bound = (n: number, unit: string) => (unit === "grams" ? formatKg(n, locale) : n);
+  // A tolerance is a gap, not a largest weight.
+  const labelKey =
+    target?.setting === "weight_tolerance_flat_g"
+      ? "gramsGap"
+      : target?.setting === "weight_tolerance_flat_up_to_g"
+        ? "gramsUpTo"
+        : (UNITS.find((u) => u === target?.unit) ?? "number");
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLInputElement>(null);
 
@@ -192,7 +200,7 @@ export function RequestDialog({
             </div>
           ) : (
             <Field
-              label={t(`label.${UNITS.find((u) => u === target.unit) ?? "number"}`)}
+              label={t(`label.${labelKey}`)}
               required
               hint={
                 target.unit === "millimes" || target.unit === "time"
@@ -238,6 +246,7 @@ export function RequestDialog({
           ) : null}
           {target.setting === "auto_dispatch_lead_minutes" ? <p>{a("autoDispatchNote")}</p> : null}
           {isDeliverySetting(target.setting) ? <p>{a("deliveryNote")}</p> : null}
+          {isKeptSetting(target.setting) ? <p>{a("keptNote")}</p> : null}
           {target.setting === "recipient_answer_hours" ||
           target.setting === "depot_keeping_hours" ? (
             <p>{a("answerKeepNote")}</p>

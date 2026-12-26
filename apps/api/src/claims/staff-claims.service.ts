@@ -2,7 +2,6 @@ import type { components } from "@fastgo/contract";
 import {
   CLAIM_DUE_SOON_HOURS,
   CLAIM_LATE_REASON_MAX_CHARS,
-  CLAIM_REPLY_DELAY_HOURS,
   CLAIM_TEMPLATE_TITLE_MAX_CHARS,
   type ClaimStatus,
   claimAnswerDueMs,
@@ -42,6 +41,9 @@ type Stored = {
   first_closed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** R804: the claim's own times, kept from its opening; not answered. */
+  claim_reopen_days: number;
+  claim_answer_hours: number;
 };
 type Given = "state" | "answer_due_at" | "created_at" | "updated_at";
 /** A queue line as `core.claim_queue` gives it; `key` is its place in the order of the view. */
@@ -156,6 +158,24 @@ const stored = <T extends TicketTemplateUpdate>(body: T): T => {
   return out;
 };
 
+/** A row without what the database gives only to decide: the API derives the answer's own fields from it. */
+const answered = <T extends Stored>(row: T) =>
+  Object.fromEntries(Object.entries(row).filter(([k]) => !ONLY_STORED.has(k))) as Omit<
+    T,
+    keyof Stored | "key" | "loss_validated_at"
+  >;
+const ONLY_STORED = new Set([
+  "key",
+  "status",
+  "waiting_since",
+  "first_closed_at",
+  "created_at",
+  "updated_at",
+  "loss_validated_at",
+  "claim_reopen_days",
+  "claim_answer_hours",
+]);
+
 export class StaffClaimsService {
   private readonly now: () => Date;
   constructor(private readonly d: { port: StaffClaimsPort; now?: () => Date }) {
@@ -164,13 +184,16 @@ export class StaffClaimsService {
 
   private shared(r: Stored, at: Date) {
     const state = claimStateOf(
-      { status: STATUS[r.status], closedAt: r.first_closed_at },
+      { status: STATUS[r.status], closedAt: r.first_closed_at, reopenDays: r.claim_reopen_days },
       at.getTime(),
     );
     return {
       state: state === "toComplete" ? ("to_complete" as const) : state,
       answer_due_at: isoOrNull(
-        claimAnswerDueMs(r.waiting_since === null ? null : Date.parse(r.waiting_since)),
+        claimAnswerDueMs(
+          r.waiting_since === null ? null : Date.parse(r.waiting_since),
+          r.claim_answer_hours,
+        ),
       ),
       created_at: iso(r.created_at),
       updated_at: iso(r.updated_at),
@@ -178,22 +201,38 @@ export class StaffClaimsService {
   }
 
   private ticket(row: StaffViewRow, at: Date): StaffTicket {
-    const { status, waiting_since, first_closed_at, loss_validated_at, ...rest } = row;
-    const facts = this.shared({ ...row, status, waiting_since, first_closed_at }, at);
+    const { first_closed_at, loss_validated_at, claim_reopen_days } = row;
+    const rest = answered(row);
+    const facts = this.shared(row, at);
     return {
       ...rest,
       ...facts,
-      report_due_at: isoOrNull(
-        claimReportDeadlineMs({
-          category: row.category,
-          finding: row.found_on ? { foundOn: row.found_on, foundTime: row.found_time } : null,
-          deliveredAtMs: msOrNull(row.order?.delivered_at),
-          lossValidatedAtMs: msOrNull(loss_validated_at),
-        }),
-      ),
+      // null for a contact request, which has no delay
+      report_due_at:
+        row.report_delay_hours === null
+          ? null
+          : isoOrNull(
+              claimReportDeadlineMs(
+                {
+                  category: row.category,
+                  finding: row.found_on
+                    ? { foundOn: row.found_on, foundTime: row.found_time }
+                    : null,
+                  deliveredAtMs: msOrNull(row.order?.delivered_at),
+                  lossValidatedAtMs: msOrNull(loss_validated_at),
+                },
+                row.report_delay_hours,
+              ),
+            ),
       reopenable_until:
         facts.state === "resolved"
-          ? isoOrNull(reopenableUntilMs({ status: "resolved", closedAt: first_closed_at }))
+          ? isoOrNull(
+              reopenableUntilMs({
+                status: "resolved",
+                closedAt: first_closed_at,
+                reopenDays: claim_reopen_days,
+              }),
+            )
           : null,
       credit: row.credit && {
         ...row.credit,
@@ -214,18 +253,13 @@ export class StaffClaimsService {
     const { cursor, ...filters } = q;
     const after = cursor === undefined ? null : readCursor(q.view, cursor);
     const at = this.now();
-    // Late or due soon: the answer is due within the margin from now.
-    const dueBefore = new Date(
-      at.getTime() + (CLAIM_DUE_SOON_HOURS - CLAIM_REPLY_DELAY_HOURS) * HOUR,
-    );
+    // Late or due soon: the answer (by each claim's own hours) is due within the margin from now.
+    const dueBefore = new Date(at.getTime() + CLAIM_DUE_SOON_HOURS * HOUR);
     const { items, counts } = await this.d.port.queue(actor, { ...filters, dueBefore, after }, at);
     const page = items.slice(0, q.limit);
     const last = page[page.length - 1];
     return {
-      items: page.map(({ key: _key, status, waiting_since, first_closed_at, ...item }) => ({
-        ...item,
-        ...this.shared({ ...item, status, waiting_since, first_closed_at }, at),
-      })),
+      items: page.map((row) => ({ ...answered(row), ...this.shared(row, at) })),
       counts,
       next_cursor: items.length > q.limit && last ? cursorOf(q.view, last.key) : null,
     };

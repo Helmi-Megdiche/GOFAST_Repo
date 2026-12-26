@@ -3,6 +3,7 @@ import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { LOCALES, VIEWPORTS, checkPage } from "./helpers";
+import { catalog } from "./funnel-api";
 
 /**
  * RC2 (ESP-06, EX10, T30, R804 for merchants): /pro/reclamations on the API adapter. Every /v1 call
@@ -63,6 +64,8 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   reopenable_until: null,
   found_on: "2026-12-01",
   found_time: null,
+  report_delay_hours: 48,
+  answer_hours: 48,
   ...over,
 });
 
@@ -92,6 +95,7 @@ const ORDER: Order = {
       type: "medium",
       weight_declared_g: 1500,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "to_collect",
@@ -124,6 +128,7 @@ async function fakeApi(
     },
   );
   const always: Record<string, Handler> = {
+    "GET /v1/services": () => ok(catalog()),
     "GET /v1/me": () =>
       ok({
         account_id: COMPANY,
@@ -499,5 +504,5 @@ test("T48 R801: another order number clears the late refusal", async ({ page }) 
   await expect(refusal).toBeVisible();
   await number.fill("FG-");
   await expect(refusal).toHaveCount(0);
-  await expect(main(page).getByText("Le délai de 48 h est dépassé.")).toHaveCount(0);
+  await expect(main(page).getByText("Le délai de signalement est dépassé.")).toHaveCount(0);
 });

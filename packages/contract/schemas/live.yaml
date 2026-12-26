@@ -159,7 +159,7 @@ StaffAlertKind:
     details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an
     invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and
     `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated`
-    (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert
+    (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited its answer time, 48 h at first, or more for an answer; the alert
     names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable`
     (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting
     because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).

@@ -309,7 +309,12 @@ function detailOf(
       weightDeclaredG: p.weight_declared_g,
       weightMeasuredG: p.weight_measured_g,
       codMillimes: p.cod_millimes,
-      weightOverTolerance: exceedsWeightTolerance(p.weight_declared_g, p.weight_measured_g),
+      weightToleranceG: p.weight_tolerance_g,
+      weightOverTolerance: exceedsWeightTolerance(
+        p.weight_declared_g,
+        p.weight_measured_g,
+        p.weight_tolerance_g,
+      ),
       failureReason: null,
       proof: proofByParcel.get(p.id) ?? null,
     })),

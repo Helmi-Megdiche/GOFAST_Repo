@@ -1,4 +1,4 @@
-import { CLAIM_FLAT_CAP_MILLIMES, isStorableTimestamp } from "@fastgo/domain";
+import { isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -112,7 +112,7 @@ export class CreditNotesRepo implements CreditNotesPort {
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select gestion.propose_credit_note(${invoiceId}::uuid, ${total}::bigint, ${reason}, ${at.toISOString()}::timestamptz,
-                                               ${ticketRef}, ${CLAIM_FLAT_CAP_MILLIMES}::bigint,
+                                               ${ticketRef},
                                                ${scope}, ${expiresAt}::timestamptz) as id`,
       ),
     );

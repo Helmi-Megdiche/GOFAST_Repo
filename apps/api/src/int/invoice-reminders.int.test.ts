@@ -380,7 +380,7 @@ describe("FIN-07: what holds or ends a reminder", () => {
     const id = await run(
       sc,
       "customer_service",
-      "select gestion.propose_credit_note($1::uuid, $2::bigint, 'Geste test', $3::timestamptz, null, 100000, null, null) as id",
+      "select gestion.propose_credit_note($1::uuid, $2::bigint, 'Geste test', $3::timestamptz, null, null, null) as id",
       [invoiceId, amount, at],
     );
     return {

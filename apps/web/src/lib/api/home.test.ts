@@ -44,6 +44,7 @@ const parcel = (over: Partial<Parcel> = {}): Parcel => ({
   type: "medium",
   weight_declared_g: 1500,
   weight_measured_g: null,
+  weight_tolerance_g: 500,
   proof_level: "codeOrPhotoWithPosition",
   proof_at: null,
   status: "to_collect",

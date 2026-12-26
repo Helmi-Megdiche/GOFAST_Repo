@@ -654,6 +654,10 @@ paths:
     $ref: paths/setting-changes.yaml
   /v1/setting-changes/{id}/approve:
     $ref: paths/setting-change-approve.yaml
+  /v1/setting-changes/{id}/refuse:
+    $ref: paths/setting-change-refuse.yaml
+  /v1/setting-changes/{id}/withdraw:
+    $ref: paths/setting-change-withdraw.yaml
   /v1/users:
     $ref: paths/users.yaml
   /v1/users/{id}:

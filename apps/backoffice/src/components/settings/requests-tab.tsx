@@ -14,6 +14,10 @@ import {
   type ChangeView,
   type SettingChange,
   isDeliverySetting,
+  isKeptSetting,
+  refuseSettingChange,
+  withdrawSettingChange,
+  withdrawState,
 } from "@/lib/settings";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateTime, Name } from "../format";
@@ -27,13 +31,43 @@ import { AllTexts, LocalText, SettingValueText, useSettingName, useSettingStep }
 const STACKED_TEXT =
   "group-data-stacked/table:@max-[600px]:block group-data-stacked/table:@max-[600px]:text-start";
 
-const TONES = { pending: "warning", outdated: "neutral", approved: "success" } as const;
+const TONES = {
+  pending: "warning",
+  outdated: "neutral",
+  approved: "success",
+  refused: "danger",
+  withdrawn: "neutral",
+} as const;
 
-/** A33 "Demandes" (DR34, CC3): admin asks, management approves, never its own request. */
+const SEND = {
+  approve: approveSettingChange,
+  refuse: refuseSettingChange,
+  withdraw: withdrawSettingChange,
+} as const;
+type Decision = keyof typeof SEND;
+/** The words of each decision's dialog. */
+const DIALOG = {
+  approve: { title: "title", confirm: "confirm", sending: "sending", done: "done" },
+  refuse: {
+    title: "refuseTitle",
+    confirm: "refuseConfirm",
+    sending: "refusing",
+    done: "refused",
+  },
+  withdraw: {
+    title: "withdrawTitle",
+    confirm: "withdrawConfirm",
+    sending: "withdrawing",
+    done: "withdrawn",
+  },
+} as const;
+
+/** A33 "Demandes" (DR34, CC3): admin asks, management approves or refuses, never its own approval; the asker may withdraw. */
 export function RequestsTab({
   view,
   version,
   canApprove,
+  canAsk,
   onView,
   onOpen,
   onChanged,
@@ -41,10 +75,11 @@ export function RequestsTab({
   view: ChangeView;
   version: number;
   canApprove: boolean;
+  canAsk: boolean;
   onView: (view: ChangeView) => void;
   /** A dialog opens: the old notice goes, the list stays (a new read would drop its button, where the focus comes back). */
   onOpen: () => void;
-  onChanged: (message: string | null) => void;
+  onChanged: (message: string | null, tone?: "success" | "warning") => void;
 }) {
   const t = useTranslations("backoffice.settings");
   const r = useTranslations("backoffice.settings.requests");
@@ -55,16 +90,28 @@ export function RequestsTab({
   );
   // The step lives here, outside the dialog: a cut keeps its key for the retry (R202).
   const step = useSettingStep<SettingChange>();
-  const [approving, setApproving] = useState<SettingChange | null>(null);
-  const close = (message: string | null) => {
+  const [open, setOpen] = useState<{ change: SettingChange; decision: Decision } | null>(null);
+  const words = DIALOG[open?.decision ?? "approve"];
+  const close = (message: string | null, tone?: "success" | "warning") => {
     const stale = step.error !== null;
     step.setError(null);
-    setApproving(null);
-    if (message || stale) onChanged(message);
+    setOpen(null);
+    if (message || stale) onChanged(message, tone);
   };
-  async function confirm(id: string) {
-    const done = await step.run(id, (client, key) => approveSettingChange(client, id, key));
-    if (done) close(r("done"));
+  async function confirm({ change, decision }: { change: SettingChange; decision: Decision }) {
+    // The decision is part of the attempt: each route needs its own key.
+    const done = await step.run(
+      `${decision}:${change.id}`,
+      (client, key) => SEND[decision](client, change.id, key),
+      (refusal) => {
+        // Someone decided first: nothing is left to confirm, the list is read again.
+        if (refusal !== "notPending") return;
+        step.setError(null);
+        setOpen(null);
+        onChanged(t("errors.notPending"), "warning");
+      },
+    );
+    if (done) close(r(DIALOG[decision].done));
   }
   return (
     <div className="flex flex-col gap-3">
@@ -89,31 +136,32 @@ export function RequestsTab({
             answer={answer}
             view={view}
             canApprove={canApprove}
-            onApprove={(change) => {
+            canAsk={canAsk}
+            onDecide={(change, decision) => {
               onOpen();
-              setApproving(change);
+              setOpen({ change, decision });
             }}
           />
         )}
       </Card>
       <ConfirmDialog
-        open={approving !== null}
-        title={r("title")}
-        confirm={r("confirm")}
+        open={open !== null}
+        title={r(words.title)}
+        confirm={r(words.confirm)}
         cancel={r("cancel")}
-        sending={r("sending")}
+        sending={r(words.sending)}
         busy={step.busy}
         error={step.error}
-        onConfirm={() => approving && void confirm(approving.id)}
+        onConfirm={() => open && void confirm(open)}
         onClose={() => close(null)}
       >
-        {approving ? <ApprovalText change={approving} /> : null}
+        {open ? <DecisionText change={open.change} decision={open.decision} /> : null}
       </ConfirmDialog>
     </div>
   );
 }
 
-function ApprovalText({ change }: { change: SettingChange }) {
+function DecisionText({ change, decision }: { change: SettingChange; decision: Decision }) {
   const a = useTranslations("backoffice.settings");
   const r = useTranslations("backoffice.settings.requests");
   const request = useTranslations("backoffice.settings.request");
@@ -161,11 +209,20 @@ function ApprovalText({ change }: { change: SettingChange }) {
           </div>
         </dl>
       ) : null}
-      <p>{r("now")}</p>
-      {change.setting === "credit_limit_millimes" ? <p>{r("creditNote")}</p> : null}
-      {change.setting.startsWith("promise_") ? <p>{r("promiseNote")}</p> : null}
-      {isDeliverySetting(change.setting) ? <p>{a("deliveryNote")}</p> : null}
-      {change.unit === "months" && change.value_after !== null ? <p>{r("periodNote")}</p> : null}
+      {decision !== "approve" ? (
+        <p className="font-semibold text-ink">{r("keeps")}</p>
+      ) : (
+        <>
+          <p>{r("now")}</p>
+          {change.setting === "credit_limit_millimes" ? <p>{r("creditNote")}</p> : null}
+          {change.setting.startsWith("promise_") ? <p>{r("promiseNote")}</p> : null}
+          {isDeliverySetting(change.setting) ? <p>{a("deliveryNote")}</p> : null}
+          {isKeptSetting(change.setting) ? <p>{a("keptNote")}</p> : null}
+          {change.unit === "months" && change.value_after !== null ? (
+            <p>{r("periodNote")}</p>
+          ) : null}
+        </>
+      )}
     </>
   );
 }
@@ -174,12 +231,14 @@ function RequestsTable({
   answer,
   view,
   canApprove,
-  onApprove,
+  canAsk,
+  onDecide,
 }: {
   answer: Extract<ListAnswer<SettingChange>, { status: "ok" }>;
   view: ChangeView;
   canApprove: boolean;
-  onApprove: (change: SettingChange) => void;
+  canAsk: boolean;
+  onDecide: (change: SettingChange, decision: Decision) => void;
 }) {
   const t = useTranslations("backoffice.settings.requests");
   const name = useSettingName();
@@ -201,7 +260,7 @@ function RequestsTable({
               <Th>{t("change")}</Th>
               <Th>{t("asked")}</Th>
               <Th>{t("state")}</Th>
-              <Th>{t("approvedBy")}</Th>
+              <Th>{t("decidedBy")}</Th>
               <Th>
                 <span className="sr-only">{t("action")}</span>
               </Th>
@@ -212,6 +271,21 @@ function RequestsTable({
               const status = changeState(change);
               const can = canApprove ? approveState(change, me) : "none";
               const label = name(change.setting);
+              const open = status === "pending" || status === "outdated";
+              const refusable = canApprove && open;
+              const withdrawable = canAsk && withdrawState(change, me);
+              const acts = can === "approvable" || can === "own" || refusable || withdrawable;
+              const closed = status === "refused" || status === "withdrawn";
+              const by = closed ? change.closed_by_name : change.approved_by_name;
+              const at = closed ? change.closed_at : change.approved_at;
+              const decidedLabel =
+                status === "approved"
+                  ? t("approvedBy")
+                  : status === "refused"
+                    ? t("refusedBy")
+                    : status === "withdrawn"
+                      ? t("withdrawnBy")
+                      : undefined;
               return (
                 <Tr key={change.id} data-change={change.id}>
                   <Td label={t("setting")}>
@@ -268,36 +342,54 @@ function RequestsTable({
                       ) : null}
                     </span>
                   </Td>
-                  <Td
-                    label={status === "approved" ? t("approvedBy") : undefined}
-                    className={HIDE_EMPTY}
-                  >
-                    {status === "approved" ? (
+                  <Td label={decidedLabel} className={HIDE_EMPTY}>
+                    {decidedLabel ? (
                       <span className="flex flex-col">
-                        <Name>{change.approved_by_name ?? t("unknown")}</Name>
-                        {change.approved_at ? (
+                        <Name>{by ?? t("unknown")}</Name>
+                        {at ? (
                           <span className="text-2xs text-muted">
-                            <DateTime value={change.approved_at} />
+                            <DateTime value={at} />
                           </span>
                         ) : null}
                       </span>
                     ) : null}
                   </Td>
-                  <Td
-                    label={can === "approvable" || can === "own" ? t("action") : undefined}
-                    className={HIDE_EMPTY}
-                  >
-                    {can === "approvable" ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={t("approveOf", { name: label })}
-                        onClick={() => onApprove(change)}
-                      >
-                        {t("approve")}
-                      </Button>
-                    ) : can === "own" ? (
-                      <span className="text-2xs text-muted">{t("own")}</span>
+                  <Td label={acts ? t("action") : undefined} className={HIDE_EMPTY}>
+                    {acts ? (
+                      <span className="inline-flex flex-wrap items-center gap-2 xl:flex-nowrap">
+                        {can === "approvable" ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-label={t("approveOf", { name: label })}
+                            onClick={() => onDecide(change, "approve")}
+                          >
+                            {t("approve")}
+                          </Button>
+                        ) : can === "own" ? (
+                          <span className="text-2xs text-muted">{t("own")}</span>
+                        ) : null}
+                        {refusable ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t("refuseOf", { name: label })}
+                            onClick={() => onDecide(change, "refuse")}
+                          >
+                            {t("refuse")}
+                          </Button>
+                        ) : null}
+                        {withdrawable ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t("withdrawOf", { name: label })}
+                            onClick={() => onDecide(change, "withdraw")}
+                          >
+                            {t("withdraw")}
+                          </Button>
+                        ) : null}
+                      </span>
                     ) : null}
                   </Td>
                 </Tr>
