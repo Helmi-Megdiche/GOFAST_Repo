@@ -344,6 +344,7 @@ async function fakeApi(
         status: "active",
         legal_name: COMPANY_NAME,
         tax_number: "0000000/A/M/000",
+        billing_address: null,
         created_at: "2026-01-05T08:00:00Z",
       });
     }

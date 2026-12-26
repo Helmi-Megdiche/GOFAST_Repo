@@ -185,6 +185,7 @@ const company = {
   id: ID,
   legal_name: "Boutique Test SARL",
   tax_number: null,
+  billing_address: null,
   status: "active",
   created_at: "2025-03-01T10:00:00Z",
 };
@@ -210,9 +211,52 @@ describe("company", () => {
     expect(await port.getCompany(SESSION)).toEqual({
       legalName: "Boutique Test SARL",
       taxNumber: null,
+      billingAddress: null,
       createdAt: "2025-03-01T10:00:00Z",
     });
     expect(calls).toMatchObject([{ method: "GET", path: "/v1/me/company", cache: "no-store" }]);
+  });
+
+  it("PRO-01 FIN-01: updates only what is given, null removing a value, and answers the company", async () => {
+    const { calls, port } = setup(() =>
+      json(200, { ...company, billing_address: "5 rue Exemple, Tunis" }),
+    );
+    expect(
+      await port.updateCompany(SESSION, {
+        billingAddress: "5 rue Exemple, Tunis",
+        taxNumber: null,
+      }),
+    ).toEqual({
+      status: "ok",
+      value: {
+        legalName: "Boutique Test SARL",
+        taxNumber: null,
+        billingAddress: "5 rue Exemple, Tunis",
+        createdAt: "2025-03-01T10:00:00Z",
+      },
+    });
+    expect(calls).toMatchObject([{ method: "PATCH", path: "/v1/me/company", cache: "no-store" }]);
+    expect(JSON.parse(calls[0]!.body)).toEqual({
+      tax_number: null,
+      billing_address: "5 rue Exemple, Tunis",
+    });
+
+    const one = setup(() => json(200, company));
+    await one.port.updateCompany(SESSION, { taxNumber: "1234567A" });
+    expect(JSON.parse(one.calls[0]!.body)).toEqual({ tax_number: "1234567A" });
+  });
+
+  it("PRO-01 EX12: 400 names the field, 403 forbidden, 409 closed; a 500 is thrown", async () => {
+    const answer = (status: number, body: unknown) =>
+      setup(() => json(status, body)).port.updateCompany(SESSION, { taxNumber: "1" });
+    expect(
+      await answer(400, err("VALIDATION_FAILED", [{ name: "tax_number", reason: "invalid" }])),
+    ).toEqual({ status: "invalid", fields: ["tax_number"] });
+    expect(await answer(403, err("ACCESS_DENIED"))).toEqual({ status: "forbidden" });
+    expect(await answer(409, err("STATE_CONFLICT", [{ name: "id", reason: "closed" }]))).toEqual({
+      status: "closed",
+    });
+    await expect(answer(500, err("INTERNAL_ERROR"))).rejects.toThrow(ServerError);
   });
 
   it("PRO-01 R104: the approved contract gives its terms, and no draft is asked for", async () => {

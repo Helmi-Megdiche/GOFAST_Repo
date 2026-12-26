@@ -21,7 +21,7 @@ import {
   type Session,
 } from "../data/session";
 import type { createApiClient } from "./client";
-import { NetworkError } from "./errors";
+import { NetworkError, fieldNamesOf } from "./errors";
 import { codeRefusal, firstField, waitAfter } from "./code-answers";
 
 type Me = components["schemas"]["Me"];
@@ -177,6 +177,8 @@ export function createApiAuth(
             password: input.password,
             locale: input.locale,
             terms_accepted: true,
+            ...(input.taxNumber ? { tax_number: input.taxNumber } : {}),
+            ...(input.billingAddress ? { billing_address: input.billingAddress } : {}),
           },
         });
         if (response.status === 201 && data) {
@@ -186,6 +188,12 @@ export function createApiAuth(
           return { status: "created", session };
         }
         if (response.status === 429) return wait(response);
+        if (
+          response.status === 400 &&
+          fieldNamesOf(error).some((name) => name === "tax_number" || name === "billing_address")
+        ) {
+          return { status: "companyRefused" };
+        }
         // 400 and 403: the proof or the form is refused. Back to the form, so a retry cannot loop.
         if (response.status === 400 || response.status === 403) return { status: "notVerified" };
         if (response.status === 422) {

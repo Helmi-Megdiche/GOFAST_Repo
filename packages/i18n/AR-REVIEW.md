@@ -519,22 +519,28 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signIn.submit` | تسجيل الدخول | Se connecter | [ ] |
 | `auth.signIn.submitting` | جارٍ تسجيل الدخول… | Connexion… | [ ] |
 | `auth.signIn.title` | تسجيل الدخول إلى حسابك | Connexion à votre compte | [ ] |
+| `auth.signUp.backToForm` | العودة إلى التسجيل | Revenir à l'inscription | [ ] |
+| `auth.signUp.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
+| `auth.signUp.companyRefused` | رُفض المعرّف الجبائي أو عنوان الفوترة، فلم يُنشأ الحساب. أعيدوا التسجيل. هذان الحقلان اختياريان، ويمكنكم ملؤهما لاحقًا في صفحة مؤسستكم. | Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.created` | تم إنشاء الحساب. | Compte créé. | [ ] |
 | `auth.signUp.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
 | `auth.signUp.emailLater` | تم إنشاء الحساب. لم تتم إضافة بريدك الإلكتروني بعد: يمكنك تأكيده لاحقًا برمز يُرسل إلى هذا العنوان. | Compte créé. Votre e-mail n'est pas encore ajouté : vous pourrez le confirmer plus tard, avec un code envoyé à cette adresse. | [ ] |
 | `auth.signUp.emailLaterConfirm` | تأكيد بريدي الإلكتروني | Confirmer mon e-mail | [ ] |
 | `auth.signUp.emailLaterContinue` | متابعة | Continuer | [ ] |
+| `auth.signUp.invoiceHint` | يُطبع المعرّف الجبائي والعنوان على فواتيركم. يمكنكم إضافتهما لاحقًا في صفحة مؤسستكم. | Le matricule et l'adresse sont imprimés sur vos factures. Vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.kindLegend` | نوع الحساب | Type de compte | [ ] |
 | `auth.signUp.kinds.customer.text` | شحنات عرضية | Envois ponctuels | [ ] |
 | `auth.signUp.kinds.customer.title` | فرد | Particulier | [ ] |
 | `auth.signUp.kinds.merchant.text` | كميات وعقد | Volumes et contrat | [ ] |
 | `auth.signUp.kinds.merchant.title` | تاجر | Commerçant | [ ] |
+| `auth.signUp.legalName` | الاسم الاجتماعي | Raison sociale | [ ] |
 | `auth.signUp.name` | الاسم الكامل | Nom complet | [ ] |
 | `auth.signUp.password` | كلمة المرور | Mot de passe | [ ] |
 | `auth.signUp.passwordHint` | {count} أحرف على الأقل | {count} caractères au minimum | [ ] |
 | `auth.signUp.phone` | الهاتف | Téléphone | [ ] |
 | `auth.signUp.phoneHint` | ستتلقى رمزًا برسالة نصية. | Vous recevrez un code par SMS. | [ ] |
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
+| `auth.signUp.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
 | `backoffice.accounting.accountLabel` | الحساب | Compte | [ ] |
@@ -7423,6 +7429,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.attachmentBadType` | تُقبل الصور وملفات PDF فقط. | Seuls les images et les PDF sont acceptés. | [ ] |
 | `forms.errors.attachmentStorageFull` | لا يمكننا استقبال الملفات حاليا. أرسل رسالتك دون ملف، أو أعد المحاولة لاحقا. | Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard. | [ ] |
 | `forms.errors.attachmentTooLarge` | حجم الملف يتجاوز 5 ميغابايت. | Le fichier dépasse 5 Mo. | [ ] |
+| `forms.errors.billingAddressInvalid` | عنوان فوترة غير صالح. | Adresse de facturation invalide. | [ ] |
 | `forms.errors.captchaRequired` | أكّد أنك لست روبوتًا. | Confirmez que vous n'êtes pas un robot. | [ ] |
 | `forms.errors.codeIncomplete` | أدخل الرمز كاملًا. | Saisissez le code complet. | [ ] |
 | `forms.errors.countInvalid` | أدخل عددًا صحيحًا من 1 إلى 10. | Indiquez un nombre entier de 1 à 10. | [ ] |
@@ -7440,6 +7447,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.serviceRequired` | اختر خدمة. | Choisissez un service. | [ ] |
 | `forms.errors.slotPast` | انقضى هذا الموعد. اختر موعدًا آخر. | Ce créneau est passé. Choisissez-en un autre. | [ ] |
 | `forms.errors.slotRequired` | اختر موعدًا. | Choisissez un créneau. | [ ] |
+| `forms.errors.taxNumberInvalid` | معرّف جبائي غير صالح: أرقام وحروف لاتينية ومسافات والرموز / . - فقط، مع رقم واحد على الأقل. | Matricule fiscal invalide : des chiffres, des lettres latines, des espaces et les signes / . -, avec au moins un chiffre. | [ ] |
 | `forms.errors.termsRequired` | وافق على الشروط للمتابعة. | Acceptez les conditions pour continuer. | [ ] |
 | `forms.errors.trackingInvalid` | رقم التتبع يشبه ‎FG-7K4M-2QXP‎. | Le numéro de suivi ressemble à FG-7K4M-2QXP. | [ ] |
 | `forms.errors.weightInvalid` | أدخل الوزن بالكغ، مثلًا 2 أو 2.5. | Indiquez un poids en kg, par exemple 2 ou 2,5. | [ ] |
@@ -7707,10 +7715,20 @@ native-speaker review before release (CLAUDE.md).
 | `merchantCompany.contract.pending` | في انتظار الاعتماد | En attente de validation | [ ] |
 | `merchantCompany.contract.terms` | أجل الدفع | Délai de paiement | [ ] |
 | `merchantCompany.contract.title` | العقد | Contrat | [ ] |
-| `merchantCompany.legal.correct` | لتصحيح هذه المعلومات، <link>اتصل بـ GOFAST</link>. | Pour corriger ces informations, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.appliesNext` | تُطبَّق التغييرات على الفواتير القادمة. أما الفواتير الصادرة فتبقى كما هي. | Les changements s'appliquent aux prochaines factures. Les factures déjà émises restent telles quelles. | [ ] |
+| `merchantCompany.legal.billingAddress` | عنوان الفوترة | Adresse de facturation | [ ] |
+| `merchantCompany.legal.cancel` | إلغاء | Annuler | [ ] |
+| `merchantCompany.legal.closed` | حساب مؤسستكم مغلق: لم يعد بالإمكان تعديل هذه المعلومات. | Le compte de votre entreprise est fermé : ces informations ne peuvent plus être modifiées. | [ ] |
+| `merchantCompany.legal.correct` | لتصحيح الاسم الاجتماعي، <link>اتصلوا بـ GOFAST</link>. | Pour corriger la raison sociale, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.edit` | تعديل | Modifier | [ ] |
 | `merchantCompany.legal.error` | تعذّر تحميل المعلومات القانونية. | Impossible de charger les informations légales. | [ ] |
+| `merchantCompany.legal.failed` | تعذّر الحفظ. أعيدوا المحاولة، أو ألغوا لرؤية ما هو مسجَّل. | L'enregistrement a échoué. Réessayez, ou annulez pour voir ce qui est enregistré. | [ ] |
+| `merchantCompany.legal.formTitle` | تعديل معلومات الفوترة | Modifier les informations de facturation | [ ] |
 | `merchantCompany.legal.name` | الاسم الاجتماعي | Raison sociale | [ ] |
-| `merchantCompany.legal.noTaxNumber` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.noneOnInvoices` | لن تحمل فواتيركم معرّفًا جبائيًا ولا عنوان فوترة. | Vos factures ne porteront ni matricule fiscal ni adresse de facturation. | [ ] |
+| `merchantCompany.legal.notGiven` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.save` | حفظ | Enregistrer | [ ] |
+| `merchantCompany.legal.saved` | حُفظت المعلومات. | Informations enregistrées. | [ ] |
 | `merchantCompany.legal.since` | عميل منذ | Client depuis | [ ] |
 | `merchantCompany.legal.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `merchantCompany.legal.title` | المعلومات القانونية | Informations légales | [ ] |

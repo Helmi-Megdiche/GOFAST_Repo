@@ -388,6 +388,105 @@ test("sign-up: the code step sends the phone, then the account, with e-mail null
   noUnexpected(api);
 });
 
+// ── The merchant's sign-up (PRO-01, FIN-01) ─────────────────────────────────────────────────
+async function fillMerchant(page: Page, company: { tax?: string; address?: string } = {}) {
+  await open(page, "/fr/inscription");
+  await page.getByRole("radio", { name: /Commerçant/ }).check({ force: true });
+  await expect(input(page, "name")).toHaveAttribute("autocomplete", "organization");
+  await expect(page.getByRole("textbox", { name: "Raison sociale" })).toBeVisible();
+  await input(page, "name").fill("Boutique Test SARL");
+  await input(page, "phone").fill(PHONE);
+  await input(page, "password").fill(PASSWORD);
+  if (company.tax !== undefined) await input(page, "taxNumber").fill(company.tax);
+  if (company.address !== undefined) await input(page, "billingAddress").fill(company.address);
+  await input(page, "terms").check();
+}
+
+for (const [title, company, sent] of [
+  ["left empty send nothing", { tax: "  ", address: "" }, {}],
+  [
+    "filled are sent, trimmed",
+    { tax: " 1234567A/M/000 ", address: " 5 rue Exemple, Tunis " },
+    { tax_number: "1234567A/M/000", billing_address: "5 rue Exemple, Tunis" },
+  ],
+] as const) {
+  test(`PRO-01 FIN-01: a merchant's optional invoice fields ${title}`, async ({ page }) => {
+    const api = await fakeApi(page);
+    api.state.on["POST /v1/accounts"] = () => ({ status: 422, body: refused("phoneTaken") });
+    await fillMerchant(page, company);
+    await submit(page).click();
+    await expect(page).toHaveURL(/\/fr\/code$/);
+    await enterCode(page);
+    await expect(page.getByText("Ce numéro a déjà un compte.")).toBeVisible();
+    const body = api.calls("POST /v1/accounts")[0]?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ kind: "merchant", name: "Boutique Test SARL", ...sent });
+    for (const key of ["tax_number", "billing_address"]) expect(key in body).toBe(key in sent);
+    noUnexpected(api);
+  });
+}
+
+test("PRO-01: a customer sends neither, even if typed before switching back", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.on["POST /v1/accounts"] = () => ({ status: 422, body: refused("phoneTaken") });
+  await fillMerchant(page, { tax: "ABC", address: "5 rue Exemple" });
+  await page.getByRole("radio", { name: /Particulier/ }).check({ force: true });
+  await expect(input(page, "taxNumber")).toHaveCount(0);
+  await submit(page).click();
+  await expect(page).toHaveURL(/\/fr\/code$/);
+  await enterCode(page);
+  await expect(page.getByText("Ce numéro a déjà un compte.")).toBeVisible();
+  const body = api.calls("POST /v1/accounts")[0]?.body as Record<string, unknown>;
+  expect(body).toMatchObject({ kind: "customer" });
+  expect(body).not.toHaveProperty("tax_number");
+  expect(body).not.toHaveProperty("billing_address");
+});
+
+test("PRO-01: an invalid tax number is said on the field", async ({ page }) => {
+  const api = await fakeApi(page);
+  await fillMerchant(page, { tax: "ABC" });
+  await submit(page).click();
+  await expect(input(page, "taxNumber")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/Matricule fiscal invalide/)).toBeVisible();
+  await expect(page).toHaveURL(/\/fr\/inscription$/);
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(0);
+});
+
+test("PRO-01: a server refusal of the tax number says so and leads back to the form", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.on["POST /v1/accounts"] = () => ({
+    status: 400,
+    body: {
+      error: {
+        code: "VALIDATION_FAILED",
+        message: "x",
+        fields: [{ name: "tax_number", reason: "invalid" }],
+        trace_id: "tr-1",
+      },
+    },
+  });
+  await fillMerchant(page, { tax: "1234567A" });
+  await submit(page).click();
+  await enterCode(page);
+  await expect(page.getByText(/a été refusé : le compte n'est pas créé/)).toBeVisible();
+  await page.getByRole("link", { name: "Revenir à l'inscription" }).click();
+  await expect(page).toHaveURL(/\/fr\/inscription$/);
+});
+
+for (const locale of [...LOCALES, { code: "en", dir: "ltr" }]) {
+  for (const viewport of VIEWPORTS) {
+    test(`PRO-01: merchant sign-up in ${locale.code} at ${viewport.width}px`, async ({ page }) => {
+      await fakeApi(page);
+      await page.setViewportSize(viewport);
+      await open(page, `/${locale.code}/inscription`);
+      await page.locator('main input[value="merchant"]').check({ force: true });
+      await expect(input(page, "taxNumber")).toBeVisible();
+      await checkPage(page, locale, `pro01-signup-${locale.code}-${viewport.width}`);
+    });
+  }
+}
+
 test("code: wrong shows the attempts left, locked shows a time, expired asks for a new code", async ({
   page,
 }) => {
