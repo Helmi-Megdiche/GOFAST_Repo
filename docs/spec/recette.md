@@ -51,7 +51,7 @@ What is left, 16 rows:
 | Mobile ("Terrain") | Real Android phones and iPhone, weak network, locked screen | Manual, test log | End of S2, then before the pilot | G2, G3 | One Android phone on 22 Dec, on mock data, and on 25 Dec on the real API of a local server (T01, T16, T27). iPhone and the locked-screen day not done |
 | Load | FastGo's 12-month volume, with a margin for peaks | k6 | S6, then before L2 | G3 | Not done |
 | Code security | Code, secrets, dependencies | Semgrep, Gitleaks, Trivy | Every merge | Merge | Gitleaks in CI on every PR (#67). Semgrep and Trivy not done |
-| Application security | Common flaws, then external pentest | OWASP ZAP, external firm | Weekly, S6, before L2 | G3 | Not done |
+| Application security | Common flaws, then external pentest | OWASP ZAP, external firm | Weekly, S6, before L2 | G3 | Not done. Ready: `infra/proof/zap/` (GH-235), one ZAP run per role, tried on the local stack only. The run waits for staging |
 | Fraud | False handover, false code, cash gap, double entry | Dedicated scenarios | S6 | G3 | Not done |
 | Accessibility | WCAG 2.1 AA on sign-up, order and tracking | axe-core, manual screen reader | Every night, then S6 | G3 | axe-core in e2e; manual not done |
 | Acceptance ("Recette") | The scenarios, played by future users | Checklist | S6, before L2 | G3 | Not done |

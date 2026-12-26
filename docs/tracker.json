@@ -523,6 +523,14 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "ZC4",
+   "group": "jan15",
+   "title": "Security scan (OWASP ZAP) of the website, the back office, the driver app and the API, one run per role",
+   "state": "done",
+   "prs": [648],
+   "note": "Scripts proven on the local stack. The run that counts waits on the staging server"
+  },
+  {
    "id": "S13",
    "group": "jan15",
    "title": "Staging proofs on the server: ZAP, T60, k6",

@@ -1,0 +1,103 @@
+# OWASP ZAP scan scripts (#235, ZC4): their tests, then a real pass over the smoke stack on the runner, fake data only.
+# Runs only when the scan scripts (or what they lean on) change, or by hand. Not a required check.
+# It never scans staging: the target `local` is the stack this job starts. The staging run is by hand (infra/proof/zap/zap.md).
+name: ZAP scan (local stack)
+
+on:
+  pull_request:
+    paths:
+      - infra/proof/zap/**
+      - infra/proof/test/zap*
+      - infra/proof/lib/**
+      - apps/api/src/auth/sessions.ts # accounts.sh writes sessions in this format
+      - .github/workflows/zap.yml
+  workflow_dispatch:
+    inputs:
+      active:
+        description: "Active scan: none (passive) or quick (2 min a role). A full one is run by hand, see infra/proof/zap/zap.md"
+        type: choice
+        options: [none, quick]
+        default: quick
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: ZAP on the local stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      # The same mirror as the smoke job of ci.yml: Docker Hub limits anonymous pulls.
+      - name: Pull Docker Hub images through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { sudo cat "$f" 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the contract package and bundle the contract
+        run: |
+          npm install -g corepack@latest
+          corepack enable
+          pnpm install --frozen-lockfile --filter @fastgo/contract
+          pnpm --filter @fastgo/contract bundle
+
+      - name: Shellcheck
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt
+          koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d
+          infra/proof/zap/zap.sh infra/proof/zap/targets.sh infra/proof/zap/accounts.sh
+          infra/proof/test/zap.test.sh infra/proof/test/zap-accounts.test.sh
+
+      - name: Tests of the scan scripts (guard, gate, accounts, report)
+        run: |
+          node --test infra/proof/test/zap-gate.test.mjs infra/proof/test/zap-tools.test.mjs
+          bash infra/proof/test/zap.test.sh
+          bash infra/proof/test/zap-accounts.test.sh
+
+      # No worker, so nothing can be sent. The WAF only logs: in blocking mode an active scan would test the WAF, not the api.
+      - name: Build and start the stack
+        working-directory: infra/compose
+        env:
+          WAF_ENGINE: DetectionOnly
+        run: |
+          docker compose --env-file smoke/smoke.env build api web caddy backoffice driver
+          docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --scale worker=0
+
+      # A finding (exit 1) is for a person to read, it does not fail the job. A refused, broken, leaking or incomplete scan does.
+      # A pull request scans one role of each kind (about 5 minutes), a run by hand all fourteen.
+      - name: Scan
+        env:
+          ACTIVE: ${{ inputs.active || 'quick' }}
+          ROLES: ${{ inputs.active && 'visitor,individual,merchant,driver,partner,agent,operations,logistics,customer_service,accountant,management,admin,cashier,hr' || 'visitor,merchant,driver,partner,admin' }}
+        run: |
+          rc=0
+          bash infra/proof/zap/accounts.sh on local | bash infra/proof/zap/zap.sh local --jobs 4 --active "$ACTIVE" --roles "$ROLES" --out zap-out || rc=$?
+          cat zap-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          [ "$rc" -le 1 ]
+
+      # Fails when one SMS, e-mail, push or webhook was queued since the accounts were made.
+      - name: Close the accounts, and prove that nothing was queued to be sent
+        if: ${{ always() }}
+        run: bash infra/proof/zap/accounts.sh off local
+
+      - name: Upload the summaries (no request, answer, token or attack text in them)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-summary
+          path: zap-out
+          retention-days: 14

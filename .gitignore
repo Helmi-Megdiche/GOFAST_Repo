@@ -24,3 +24,5 @@ playwright-report-smoke/
 apps/web/e2e-smoke/.auth/
 dump.rdb
 vendor/
+# ZAP scan reports (infra/proof/zap/zap.md)
+/zap-*/
