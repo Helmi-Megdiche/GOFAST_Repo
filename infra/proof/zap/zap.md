@@ -33,7 +33,7 @@ From a PC with Docker, Node 24 and the VPN on, in Linux or WSL (Git Bash is not 
 
 5. After each pass and each group of roles, always, even after a failure: `ssh <login>@<server> sudo bash /opt/gofast/repo/infra/proof/zap/accounts.sh off staging`. It closes the accounts and their sessions. Exit 1 with a list: a message was queued, find out why before the next pass. `on` refuses to start while the last scan is not closed.
 6. Set `WAF_ENGINE` back and deploy.
-7. Read `summary.md`. "Reached" counts the API operations the scan called, "answered 2xx" those that got past the input checks at least once. "Active scan: cut" on a full pass means the time limit came first: that role is incomplete. ZAP lists about five places of a finding that is everywhere, so the places are a sample. Exit codes of `zap.sh`: 0 pass, 1 findings, 2 refused, 3 incomplete (never a pass), 4 a secret was found in the report, which is then deleted.
+7. Read `summary.md`. "Reached" counts the API operations the scan called, "answered 2xx" those that got past the input checks at least once. A page or route that answered a server error is the finding `gofast-5xx`; an app that was down, or a route that mostly refused for too many requests, makes the role incomplete. "Active scan: cut" on a full pass means the time limit came first: that role is incomplete. ZAP lists about five places of a finding that is everywhere, so the places are a sample. Exit codes of `zap.sh`: 0 pass, 1 findings, 2 refused, 3 incomplete (never a pass), 4 a secret was found in the report, which is then deleted.
 
 A High is fixed. A Medium is fixed, or accepted by Helmi with a reason: one entry in `accepted.json` (`rule`, `place`, or `*` for every place, needed when the places are a sample, `reason`, `by`, `date`), by pull request.
 
@@ -53,6 +53,7 @@ The workflow `ZAP scan (local stack)` does the same on GitHub: five roles when t
 - Writes outside `routes.json`: sign-in, orders, missions, payments, uploads. Their rights and input checks are in the API tests; the external pentest covers them.
 - Attacks in the address itself (`/v1/orders/<attack>`): the gate refuses them, because they could reach a route that is not on the list. The API's own tests cover these ids. Query values and the bodies of the ten writes are attacked.
 - Script attacks that only work inside the browser (ZAP rule 40026, off): it opens every page in a browser for each attack, which takes hours a role. Left to the external pentest.
+- Public tracking and the recipient's link behind a right code: the API refuses an address after 20 wrong ones, and the scan has no right one (`limited` in `routes.json`).
 - The next pages of a list: ZAP cannot make a valid cursor, so it sends none.
 - Pages that only appear after a click in JavaScript: the spider reads links, it drives no browser.
 - Cross-site request checks: the gate adds the right `Origin` itself.

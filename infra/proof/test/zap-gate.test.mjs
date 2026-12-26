@@ -83,6 +83,7 @@ before(async () => {
             : {};
         if (server.staging && !req.headers.authorization) return json(401, {}, robots);
         if (req.url.startsWith("/?q=")) return json(server.waf ? 403 : 200, {}, robots);
+        if (server.down && !req.url.startsWith("/v1/")) return json(server.down, {}, robots);
         if (req.url === "/") return json(200, {}, robots);
         if (req.url === "/v1/me") return req.headers.cookie ? json(200, server.me) : json(401, {});
         if (req.url === "/v1/me/addresses") return json(200, { items: [{ id: UUID }] });
@@ -435,7 +436,8 @@ test("statistics and files hold no secret, url or id", async () => {
   await request(gate.port, "DELETE", "/v1/orders");
   const stats = await gate.stop();
   assert.deepEqual(stats.ops, { getOrder: { "2xx": 1 } });
-  assert.deepEqual(stats.pages, { requests: 1, ok: 1, distinct: 1 });
+  const none = { limited: 0, failed: 0, failedPaths: [] };
+  assert.deepEqual(stats.pages, { requests: 1, ok: 1, distinct: 1, ...none });
   assert.deepEqual(stats.refused, { host: 0, method: 2, route: 0, page: 1 });
   assert.deepEqual(stats.session, { start: true, end: true });
   assert.equal(stats.requests, 2);
@@ -481,6 +483,26 @@ test("requests are spaced at the given rate", async () => {
     [2000, 4000],
   );
   await slow.stop();
+});
+
+test("an app that goes down behind the server, a page error and a throttled page are counted", async () => {
+  const gate = await open();
+  for (const code of [null, 502, 500, 429, 404]) {
+    server.down = code;
+    await request(gate.port, "GET", "/fr/compte/Token_123?q=needle");
+  }
+  server.down = null;
+  const { pages, unavailable, session } = await gate.stop();
+  assert.equal(unavailable, 1);
+  assert.deepEqual(pages, {
+    requests: 5,
+    ok: 1,
+    distinct: 1,
+    limited: 1,
+    failed: 2,
+    failedPaths: ["/fr/compte/:x"],
+  });
+  assert.equal(session.end, true, "the session probe alone does not see it");
 });
 
 test("probes refuse what is not the staging server and the ZAP account", async () => {

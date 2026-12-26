@@ -132,5 +132,19 @@
       }
     }
   ],
-  "skip": []
+  "skip": [],
+  "limited": [
+    {
+      "operationId": "getTracking",
+      "why": "refuses an address after 20 wrong codes in 10 minutes, and the scan has no right one: only its refusal is tested."
+    },
+    {
+      "operationId": "getRecipientLink",
+      "why": "refuses an address after 20 wrong codes in 10 minutes, and the scan has no right one: only its refusal is tested."
+    },
+    {
+      "operationId": "getRecipientLinkDriver",
+      "why": "refuses an address after 20 wrong codes in 10 minutes, and the scan has no right one: only its refusal is tested."
+    }
+  ]
 }

@@ -57,7 +57,7 @@ const SENDING = [
 
 test("routes.json names real operations, each with a reason", () => {
   const ids = new Set(everyOp.map((o) => o.operationId));
-  for (const entry of [...routes.writes, ...routes.skip]) {
+  for (const entry of [...routes.writes, ...routes.skip, ...routes.limited]) {
     assert.ok(ids.has(entry.operationId), entry.operationId);
     assert.ok(entry.why.length > 20, entry.operationId);
   }
@@ -240,7 +240,8 @@ const goodStats = () => {
     refused: { host: 1, method: 0, route: 2, page: 0 },
     refusedHosts: { "evil.test:443": 1 },
     ops,
-    pages: { requests: 3, ok: 3, distinct: 3 },
+    pages: { requests: 3, ok: 3, distinct: 3, limited: 0, failed: 0, failedPaths: [] },
+    unavailable: 0,
     upstreamErrors: 0,
     session: { start: true, end: true },
   };
@@ -481,6 +482,59 @@ test("report: a ZAP report that does not name the site is incomplete, a default 
   assert.deepEqual(why({ site: [{ "@name": "https://a.test:443" }] }), []);
   assert.equal(why({ site: [] }).length, 1);
   assert.equal(why({}).length, 1);
+});
+
+test("report: apps that were down, throttled routes and an attack that did nothing are incomplete", () => {
+  const change = (edit) => {
+    const stats = goodStats();
+    edit(stats);
+    return report({ stats });
+  };
+  const down = change((s) => {
+    Object.assign(s.pages, { requests: 4000, ok: 1, failed: 3999, failedPaths: ["/fr/compte"] });
+    s.unavailable = 3999;
+  });
+  assert.equal(down.status, 3);
+  assert.match(down.md(), /1 of 4000/);
+  assert.match(down.one().why.join(), /was down for 3999 requests/);
+  assert.equal(change((s) => (s.pages.limited = 1)).status, 3);
+  const throttled = change((s) => {
+    s.requests = 5000;
+    s.ops.getMe = { "2xx": 1, "4xx": 15, 429: 8 };
+  });
+  assert.match(throttled.one().why.join(), /mostly rate limited: getMe/);
+  const page500 = change((s) =>
+    Object.assign(s.pages, { failed: 1, failedPaths: ["/fr/compte/:x"] }),
+  );
+  assert.equal(page500.status, 1);
+  assert.match(page500.md(), /gofast-5xx .*GET \/fr\/compte\/:x/);
+  const idle = { level: "full", log: BEFORE + TOOK("activeScan", "00:00:00") };
+  assert.equal(report(idle).status, 3);
+  assert.equal(report({ alerts: [alert("40012", 3, [])] }).status, 1, "an alert with no place");
+});
+
+test("report: a route that limits wrong codes on purpose does not make the visitor incomplete", () => {
+  const ops = roleOps(contract, routes, "visitor");
+  assert.deepEqual(
+    routes.limited.map((r) => r.operationId),
+    ["getTracking", "getRecipientLink", "getRecipientLinkDriver"],
+  );
+  const why = (id) =>
+    incomplete("visitor", {
+      raw: { site: [{ "@name": ORIGIN }] },
+      origin: ORIGIN,
+      ready: { ok: true },
+      ops,
+      stats: {
+        ...goodStats(),
+        ops: {
+          ...Object.fromEntries(ops.map((o) => [o.operationId, { "2xx": 1 }])),
+          [id]: { "4xx": 90, 429: 80 },
+        },
+      },
+    });
+  for (const { operationId } of routes.limited) assert.deepEqual(why(operationId), []);
+  assert.match(why("createQuote").join(), /mostly rate limited: createQuote/);
 });
 
 test("report: a server error is a finding, with the operation it came from", () => {

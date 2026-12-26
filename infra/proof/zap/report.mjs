@@ -4,9 +4,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { judge } from "./gate.mjs";
+import { judge, pageRoute } from "./gate.mjs";
 import { QUICK_MINUTES } from "./plan.mjs";
-import { ROLES } from "./spec.mjs";
+import { loadRoutes, ROLES } from "./spec.mjs";
 
 const RISKS = ["Informational", "Low", "Medium", "High"];
 const readJson = (file) => {
@@ -16,12 +16,6 @@ const readJson = (file) => {
     return null;
   }
 };
-
-const pageRoute = (path) =>
-  path
-    .split("/")
-    .map((s) => (s === "" || /^[a-z-]{1,40}$/.test(s) ? s : ":x"))
-    .join("/");
 
 /** Where an alert instance was, or null for a request the gate would have refused (ZAP only saw the gate's 403). */
 function placeOf(instance, origin, ops) {
@@ -53,8 +47,11 @@ export function findings(raw, origin, ops) {
   let dropped = 0;
   for (const alert of (raw.site ?? []).flatMap((s) => s.alerts ?? [])) {
     const rule = String(alert.alertRef ?? alert.pluginid);
-    for (const instance of alert.instances ?? []) {
-      const place = placeOf(instance, origin, ops);
+    // an alert with no place is still an alert
+    for (const instance of alert.instances?.length ? alert.instances : [null]) {
+      const place = instance
+        ? placeOf(instance, origin, ops)
+        : { method: "GET", route: "(ZAP names no place)", param: "" };
       if (!place) {
         dropped++;
         continue; // MUT-refused
@@ -75,7 +72,7 @@ export function findings(raw, origin, ops) {
         };
         out.set(key, f);
       }
-      f.sampled ||= alert.instances.length >= SAMPLE;
+      f.sampled ||= (alert.instances?.length ?? 0) >= SAMPLE;
       f.count++;
       if (
         !f.places.some(
@@ -103,6 +100,8 @@ export function incomplete(role, { raw, origin, stats, ready, ops }) {
   const sum = (key) => Object.values(stats.ops).reduce((n, o) => n + (o[key] ?? 0), 0);
   if (role !== "visitor" && sum("401")) why.push("a signed-in request was answered 401"); // MUT-401
   if (stats.upstreamErrors) why.push("the server did not answer some requests");
+  if (stats.unavailable)
+    why.push(`an app behind the server was down for ${stats.unavailable} requests`); // MUT-down
   if (!sum("2xx")) why.push("no allowed API operation answered 2xx");
   if (role !== "partner" && !stats.pages.ok) why.push("no page loaded");
   const missed = ops.filter((o) => !stats.ops[o.operationId]).map((o) => o.operationId);
@@ -110,28 +109,51 @@ export function incomplete(role, { raw, origin, stats, ready, ops }) {
     why.push(
       `${missed.length} of ${ops.length} API operations were never requested: ${missed.slice(0, 5).join(", ")}`,
     ); // MUT-missed
-  if (sum("429") > stats.requests * 0.05)
+  const guarded = new Set(loadRoutes().limited.map((r) => r.operationId));
+  const others = ops.filter((o) => !guarded.has(o.operationId));
+  const refused = others.reduce((n, o) => n + (stats.ops[o.operationId]?.["429"] ?? 0), 0);
+  if (refused > stats.requests * 0.05 || stats.pages.limited > stats.pages.requests * 0.05)
     why.push("more than 5 % of the requests were rate limited");
+  // the "5 %" is of all requests: one route that mostly refused was still not tested
+  const throttled = others.filter((o) => {
+    const s = stats.ops[o.operationId] ?? {};
+    const answers = ["2xx", "3xx", "4xx", "5xx"].reduce((n, k) => n + (s[k] ?? 0), 0);
+    return (s["429"] ?? 0) * 2 >= answers && s["429"] > 5;
+  });
+  if (throttled.length)
+    why.push(
+      `mostly rate limited: ${throttled
+        .map((o) => o.operationId)
+        .slice(0, 5)
+        .join(", ")}`,
+    );
   return why;
 }
 
-/** Our own finding: under a scan the API must refuse, never fail. */
+/** Our own finding: under a scan the API and the pages must refuse, never fail. */
 function serverErrors(stats, ops) {
   const places = ops
     .filter((o) => stats?.ops[o.operationId]?.["5xx"])
-    .map((o) => ({ method: o.method, route: o.path, param: "" }));
+    .map((o) => ({ method: o.method, route: o.path, param: "" }))
+    .concat(
+      (stats?.pages.failedPaths ?? []).map((p) => ({
+        method: "GET",
+        route: p,
+        param: "",
+      })),
+    );
   if (!places.length) return [];
   return [
     {
       rule: "gofast-5xx",
       plugin: "gofast-5xx",
-      name: "The API answered a server error (5xx)",
+      name: "The API or a page answered a server error (5xx)",
       risk: "Medium",
       confidence: 3,
       cwe: 755,
       places,
-      sampled: false,
-      count: ops.reduce((n, o) => n + (stats.ops[o.operationId]?.["5xx"] ?? 0), 0),
+      sampled: stats.pages.failedPaths.length >= 20,
+      count: ops.reduce((n, o) => n + (stats.ops[o.operationId]?.["5xx"] ?? 0), stats.pages.failed),
     },
   ];
 }
@@ -146,9 +168,9 @@ export function jobState(log, plan, type) {
     log ?? "",
   );
   if (!t) return "not run";
-  return Number(t[1]) * 3600 + Number(t[2]) * 60 + Number(t[3]) >= limit * 60 - 5
-    ? "cut"
-    : "finished"; // MUT-cut
+  const seconds = Number(t[1]) * 3600 + Number(t[2]) * 60 + Number(t[3]);
+  if (type === "activeScan" && seconds < 5) return "not run"; // nothing to attack: far too short for one rule
+  return seconds >= limit * 60 - 5 ? "cut" : "finished"; // MUT-cut
 }
 
 export function one(role, work) {
@@ -292,7 +314,7 @@ export function markdown({ exit, run, sample, roles, findings: list }) {
     row(
       "Role",
       "Requests",
-      "Pages loaded",
+      "Pages loaded, of requests",
       "API operations reached (answered 2xx)",
       "Active scan",
       "Complete",
@@ -303,7 +325,7 @@ export function markdown({ exit, run, sample, roles, findings: list }) {
       row(
         r.role,
         r.requests,
-        `${r.pages.ok}${r.spider === "cut" ? " (search cut)" : ""}`,
+        `${r.pages.ok} of ${r.pages.requests}${r.spider === "cut" ? " (search cut)" : ""}`,
         `${r.ops.reached} of ${r.ops.total} (${r.ops.answered})`,
         r.active,
         r.complete ? "yes" : `no: ${r.why.join("; ")}`,

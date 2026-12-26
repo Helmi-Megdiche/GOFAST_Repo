@@ -33,6 +33,13 @@ function normalise(decoded) {
   return out;
 }
 
+/** A page address with nothing private in it: a token or an id becomes `:x`. */
+export const pageRoute = (path) =>
+  path
+    .split("/")
+    .map((s) => (s === "" || /^[a-z-]{1,40}$/.test(s) ? s : ":x"))
+    .join("/");
+
 /** The op whose template fits these segments, the one with the most literal segments first. */
 function matchOp(segs, ops, method, param = () => true) {
   let best = null;
@@ -152,8 +159,9 @@ export async function startGate(
     refused: { host: 0, method: 0, route: 0, page: 0 },
     refusedHosts: {},
     ops: {},
-    pages: { requests: 0, ok: 0, distinct: 0 },
+    pages: { requests: 0, ok: 0, distinct: 0, limited: 0, failed: 0, failedPaths: [] },
     upstreamErrors: 0,
+    unavailable: 0,
     session: { start: false, end: false },
   };
   const pagePaths = new Set();
@@ -349,6 +357,8 @@ export async function startGate(
     if (op?.rps) await pace(op.operationId, op.rps);
     const upstream = await send(req.method, req.url, extra, body);
     const status = upstream.statusCode;
+    // Caddy answers these when the app behind it is down. An api route may answer 503 itself.
+    if (status === 502 || status === 504 || (status === 503 && !op)) stats.unavailable++;
     if (opStats) {
       const keys = [
         `${Math.floor(status / 100)}xx`,
@@ -356,6 +366,13 @@ export async function startGate(
       ];
       for (const k of keys) opStats[k] = (opStats[k] ?? 0) + 1;
     } else if ((status >= 200 && status < 300) || status === 304) stats.pages.ok++;
+    else if (status === 429) stats.pages.limited++;
+    else if (status >= 500) {
+      stats.pages.failed++;
+      const page = pageRoute(req.url.split("?")[0]);
+      const known = stats.pages.failedPaths;
+      if (known.length < 20 && !known.includes(page)) known.push(page);
+    }
 
     const headers = responseHeaders(upstream.rawHeaders, scrub);
     const type = upstream.headers["content-type"];
