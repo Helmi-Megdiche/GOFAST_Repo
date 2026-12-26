@@ -51,7 +51,7 @@ StaffAlert:
       type: [string, "null"]
       pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
       description: >-
-        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
+        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected`, `ttnDuplicate` or `ttnLookupRefused` alert; null for the other kinds.
     ticket_ref:
       type: [string, "null"]
       pattern: "^T-[0-9]{4,}$"

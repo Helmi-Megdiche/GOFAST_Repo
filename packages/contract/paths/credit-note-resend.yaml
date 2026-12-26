@@ -1,0 +1,29 @@
+post:
+  operationId: resendCreditNote
+  summary: Send a credit note TTN refused again
+  description: >-
+    ZA5 (FIN-03, R604, DR25). The accountant asks for an issued credit note that TTN refused (`el_fatoora.status` `rejected`) to be sent again:
+    it goes back to `queued` and leaves with the next pass. The document does not change (R602): same number, same amount. TTN is asked for that number
+    first and the credit note is sent only when TTN does not have it, so TTN never gets a second document. The refusal is kept, with who asked and
+    when, and its alert `ttnCreditNoteRejected` is closed by the server. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT
+    on `status`, reason `notRejected` (not issued yet, waiting, accepted, or already asked again). 409 KEY_REUSED when the key was used with other content.
+    PROVISIONAL (ZA5): the cahier names no way to send a refused document again; no limit on the number of times.
+  tags: [invoices]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CreditNoteId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The credit note waits to be sent again. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/credit-note.yaml#/CreditNote" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
