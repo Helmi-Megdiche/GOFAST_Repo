@@ -370,7 +370,8 @@ describe("SUI-02: what the page shows", () => {
       remoteAddress: ip,
     });
     expect(res.statusCode).toBe(200);
-    expect(res.body).not.toContain("9753");
+    // as a whole value: a random id or a time can hold these digits
+    expect(res.body).not.toMatch(/(?<![\w.-])9753(?![\w.-])/);
     expect(res.body).not.toContain("code");
   });
 });
