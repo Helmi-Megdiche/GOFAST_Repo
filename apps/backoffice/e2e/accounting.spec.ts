@@ -21,6 +21,7 @@ import {
   stallBody,
   type Call,
 } from "./helpers";
+import { TODAY, TODAY_AT, onToday } from "./today";
 
 // GES-05 INV9 FIN-09 DR02 DR26 (A24 Comptabilité), against a faked /v1: the journals, the ledger, the trial balance, the month closing and
 // the accountant export of INV6.
@@ -45,6 +46,7 @@ async function signIn(
   refusal?: { status: number; body: unknown },
   books: Books = {},
 ) {
+  await onToday(page);
   const reads: string[] = [];
   const steps: { path: string; body: unknown }[] = [];
   const handler = ({ method, path, search, body }: Call) => {
@@ -97,13 +99,7 @@ async function signIn(
 /** The months read apart from the books, so `reads.at(-1)` stays the last read of a table. */
 const books = (reads: string[]) => reads.filter((r) => !r.startsWith("/v1/accounting-months"));
 
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Tunis",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+const today = () => TODAY;
 
 const KINDS = [
   ["invoices", "Factures"],
@@ -176,7 +172,7 @@ test("FIN-09: an export that stalls has a minute, then the screen says it failed
 }) => {
   await signIn(page, "accountant");
   await stallBody(page, PATH);
-  await page.clock.install();
+  await page.clock.install({ time: TODAY_AT });
   await page.goto("/fr/comptabilite");
   const invoices = page.getByRole("button", { name: "Factures", exact: true });
   await invoices.click();
@@ -479,8 +475,8 @@ const closeButton = (page: Page) =>
 const dialog = (page: Page) => page.getByRole("dialog");
 
 async function open(page: Page, role: Role, api: Books = {}, path = "/fr/comptabilite") {
-  await page.clock.setFixedTime(NOW);
   const signed = await signIn(page, role, undefined, api);
+  await page.clock.setFixedTime(NOW);
   await page.goto(path);
   return signed;
 }

@@ -4,6 +4,7 @@ import { parseCsv } from "./csv";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
 import { expectLinesHeld, threeFiles, type PdfBody } from "./report-files";
 import { emptyReport, report } from "./reports-fixtures";
+import { TODAY, onToday } from "./today";
 
 // BOR9 BO-17 DR32 T31 (A29 Rapports, the orders report), against a faked /v1.
 
@@ -21,6 +22,7 @@ async function signIn(
     body: report(from, to),
   }),
 ) {
+  await onToday(page);
   const asked: { from: string; to: string }[] = [];
   const fake = await fakeApi(page, {
     me: me(role),
@@ -37,13 +39,7 @@ async function signIn(
   return { fake, asked };
 }
 
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Tunis",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+const today = () => TODAY;
 
 const main = (page: Page) => page.locator("main");
 const from = (page: Page) => page.getByLabel("Du", { exact: true });

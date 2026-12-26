@@ -1,13 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { NOUR, RIM, RUNNING, YASMINE, draftApi, invoiceNumber } from "./invoice-drafts-fixtures";
+import { onToday } from "./today";
 
 // FIN-02 R601 R602 R603, T22, DR25 (A19 "Brouillons" and the draft), against a faked /v1 (invoice-drafts-fixtures.ts, typed on the contract).
 
 type Role = Parameters<typeof me>[0] & string;
 type Api = ReturnType<typeof draftApi>;
-const signIn = (page: Page, api: Api, role: Role = "accountant") =>
-  fakeApi(page, { me: me(role), handlers: [api.handler] });
+const signIn = async (page: Page, api: Api, role: Role = "accountant") => {
+  await onToday(page);
+  return fakeApi(page, { me: me(role), handlers: [api.handler] });
+};
 
 const issueAll = (page: Page) =>
   page.getByRole("button", { name: /^Émettre les factures mensuelles/ });
@@ -147,6 +150,7 @@ test("FIN-02: the count cannot be read: the button stays, and the dialog shows t
   page,
 }) => {
   const api = draftApi();
+  await onToday(page);
   await fakeApi(page, {
     me: me("accountant"),
     handlers: [

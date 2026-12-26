@@ -10,12 +10,14 @@ import {
   todayTunis,
   tuesday,
 } from "./merchant-fixtures";
+import { onToday } from "./today";
 
 // MER9 FIN-08 R707 D10, T28, DR30 (A23 Reversements COD and the statement), against a stateful fake /v1 (merchant-fixtures.ts).
 
 type Role = Parameters<typeof me>[0] & string;
 
 async function signIn(page: Page, api: ReturnType<typeof merchantApi>, role: Role) {
+  await onToday(page);
   return fakeApi(page, { me: me(role), handlers: [api.handler] });
 }
 const rows = (page: Page) => page.locator("main tr[data-payout]");
@@ -178,6 +180,7 @@ test("FIN-08: prepared by someone else is skipped, not an error; a 401 stops the
 }) => {
   const api = merchantApi();
   let status: 409 | 401 = 409;
+  await onToday(page);
   const fake = await fakeApi(page, {
     me: me("accountant"),
     handlers: [

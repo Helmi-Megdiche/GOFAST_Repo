@@ -25,6 +25,7 @@ import {
   note,
   payment,
 } from "./invoices-fixtures";
+import { TODAY, onToday } from "./today";
 
 // INV5 FIN-04 FIN-05 FIN-07, T24 T26 CC1, DR25 DR26 (A19 Factures, A20 Fiche facture, A21 Règlements), against a faked /v1. The answers are typed
 // on the contract (invoices-fixtures.ts) and the fake keeps its state, so three sign-ins can work on the same data.
@@ -40,6 +41,7 @@ const NAMES: Record<string, string> = {
 async function signIn(page: Page, api: ReturnType<typeof invoiceApi>, role: Role) {
   api.state.actor = `acc-${role}`;
   api.state.actorName = NAMES[role] ?? "Nadia B.";
+  await onToday(page);
   return fakeApi(page, { me: me(role, { name: api.state.actorName }), handlers: [api.handler] });
 }
 const proofPng = (bytes: number) => ({
@@ -47,13 +49,7 @@ const proofPng = (bytes: number) => ({
   mimeType: "image/png",
   buffer: Buffer.alloc(bytes, 1),
 });
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Tunis",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+const today = () => TODAY;
 
 const ALL = [
   ["A19", "/factures"],
@@ -400,6 +396,7 @@ test("R803 BO-12: a proposal made from a claim links back to it, another one doe
       }),
     ],
   });
+  await onToday(page);
   await fakeApi(page, { me: me("operations"), handlers: [api.handler] });
   await page.goto(`/fr/factures/${INV_UNPAID}`);
   await expect(page.getByRole("link", { name: /^Réclamation/ })).toHaveCount(1);
@@ -535,7 +532,7 @@ test("T26 DR26: only the accountant sees Règlements and enters a payment; a can
   await expect(page.getByLabel("Montant (TND)")).toHaveValue(/^1\s638,000$/);
   await expect(page.getByLabel("Date du règlement")).toHaveValue(today());
   // Refused locally: a date in the future, an empty reference. Nothing is sent.
-  const tomorrow = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const tomorrow = "2026-12-24";
   await page.getByLabel("Date du règlement").fill(tomorrow);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Choisissez une date qui n'est pas dans le futur.")).toBeVisible();
@@ -915,9 +912,9 @@ async function openRa17(
   page: Page,
   { role = "accountant", path = "/fr/factures", ...init }: Ra17Init = {},
 ) {
-  await page.clock.setFixedTime(RA17_NOW);
   const api = invoiceApi({ invoices: RA17_INVOICES, ...init });
   const fake = await signIn(page, api, role);
+  await page.clock.setFixedTime(RA17_NOW);
   await page.goto(path);
   return { api, fake };
 }

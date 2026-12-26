@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { Call } from "./helpers";
+import { TODAY, TODAY_AT } from "./today";
 
 // FIN-02: a small stateful /v1 for the monthly drafts and the invoices they become, typed on the contract, plugged in
 // `fakeApi({ handlers })`. Months follow today's date in Africa/Tunis. Fake names only.
@@ -10,13 +11,7 @@ export type Invoice = components["schemas"]["InvoiceDetail"];
 
 type Reply = { status: number; body?: unknown } | "abort";
 
-export const todayTunis = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Tunis",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+export const todayTunis = () => TODAY;
 /** The month (YYYY-MM) `back` months before the current one. */
 export const month = (back: number): string => {
   const at = new Date(`${todayTunis().slice(0, 7)}-15T00:00:00Z`);
@@ -107,7 +102,7 @@ export function draftApi(init: { drafts?: Draft[]; pageSize?: number } = {}) {
       id: `5b1d7c1e-0a52-4c0e-9b6a-${String(n).padStart(12, "0")}`,
       number: invoiceNumber(n),
       status: "unpaid",
-      issued_at: new Date().toISOString(),
+      issued_at: TODAY_AT,
       customer_id: "6c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b01",
       net_millimes: d.net_millimes,
       vat_millimes: d.vat_millimes,

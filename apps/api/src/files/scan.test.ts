@@ -85,10 +85,11 @@ describe("GH-230 LIV-10: the clamd client (INSTREAM over TCP)", () => {
   });
 
   it("M3: an answer longer than the cap (no NUL, no end) is ScanUnavailable at once, not after the timeout", async () => {
-    const started = Date.now();
     const scanner = await clamd(() => "x".repeat(MAX_ANSWER_BYTES + 1));
-    await expect(scanner.scan(Buffer.from("x"))).rejects.toBeInstanceOf(ScanUnavailable);
-    expect(Date.now() - started).toBeLessThan(1000);
+    const error = await scanner.scan(Buffer.from("x")).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ScanUnavailable);
+    // The cause says which guard spoke, whatever the speed of the machine.
+    expect((error as ScanUnavailable).cause).toMatchObject({ message: "clamd answer too long" });
   });
 
   it("is ScanUnavailable when nothing listens (a clamd that is down is never 'clean')", async () => {
