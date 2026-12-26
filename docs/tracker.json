@@ -1343,6 +1343,13 @@
    "prs": [652]
   },
   {
+   "id": "ZA7",
+   "group": "borest",
+   "title": "Back office: a customer's recurring orders, read only, and a mark on an order that one placed (CMD-11)",
+   "state": "done",
+   "prs": [664]
+  },
+  {
    "id": "ZB7",
    "group": "borest",
    "title": "Internal notes on the order page, and the labels of several orders printed at once from the list (BO-03, BO-08)",
