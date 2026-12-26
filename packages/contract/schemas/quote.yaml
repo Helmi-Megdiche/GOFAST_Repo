@@ -63,7 +63,12 @@ ServiceCatalog:
     terms:
       type: object
       description: ZA4. The times the pages announce, as set today (A33). An order or a claim that exists keeps its own.
-      required: [quote_validity_minutes, claim_report_delay_hours, claim_answer_hours]
+      required:
+        - quote_validity_minutes
+        - claim_report_delay_hours
+        - claim_answer_hours
+        - promise_express_hours
+        - promise_standard_days
       additionalProperties: false
       properties:
         quote_validity_minutes:
@@ -76,6 +81,18 @@ ServiceCatalog:
           }
         claim_answer_hours:
           { type: integer, minimum: 1, description: R804. Within which GOFAST answers a claim. }
+        promise_express_hours:
+          {
+            type: integer,
+            minimum: 1,
+            description: "FE-02, SUI-01. Express: hours after the pickup within which the order is delivered.",
+          }
+        promise_standard_days:
+          {
+            type: integer,
+            minimum: 1,
+            description: "FE-02, SUI-01. Standard: 1 is by the end of the day of the pickup, 2 by the end of the next day.",
+          }
     zones:
       type: array
       description: The active délégations, for the picker. Never a polygon.

@@ -8166,18 +8166,17 @@ native-speaker review before release (CLAUDE.md).
 | `offerOptOut.unknownText` | هذا الرابط لا يطابق أي رسالة. افتحه من جديد من الرسالة القصيرة أو الإلكترونية، أو أوقف العروض من ملفك الشخصي. | Ce lien ne correspond à aucun message. Ouvrez-le de nouveau depuis le SMS ou l'e-mail, ou désactivez les offres dans votre profil. | [ ] |
 | `offerOptOut.unknownTitle` | رابط غير معروف | Lien inconnu | [ ] |
 | `offerOptOut.wait` | محاولات كثيرة. أعد المحاولة بعد بضع دقائق. | Trop d'essais. Réessayez dans quelques minutes. | [ ] |
-| `offers.express.delay` | أقل من ساعة | Moins de 1 h | [ ] |
-| `offers.express.delayCell` | أقل من ساعة | Moins de 1 h | [ ] |
+| `offers.delayUnknown` | تُعرض المدة عند الطلب | Délai indiqué à la commande | [ ] |
+| `offers.express.delay` | أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `offers.express.name` | سريع | Express | [ ] |
 | `offers.express.tagline` | لما لا يحتمل الانتظار. | Pour ce qui ne peut pas attendre. | [ ] |
 | `offers.scheduled.delay` | في الموعد الذي تختاره | Au créneau choisi | [ ] |
 | `offers.scheduled.delayCell` | الموعد الذي تختاره | Créneau choisi | [ ] |
 | `offers.scheduled.name` | مجدول | Programmée | [ ] |
 | `offers.scheduled.tagline` | يعرف المستلم الموعد مسبقًا. | Le destinataire connaît l'heure à l'avance. | [ ] |
-| `offers.standard.delay` | في نفس اليوم | Dans la journée | [ ] |
-| `offers.standard.delayCell` | في نفس اليوم | Dans la journée | [ ] |
+| `offers.standard.delay` | {days, plural, one {في نفس اليوم} two {في يومين على الأكثر} few {في # أيام على الأكثر} many {في # يومًا على الأكثر} other {في # يوم على الأكثر}} | {days, plural, one {Dans la journée} other {En # jours au plus}} | [ ] |
 | `offers.standard.name` | عادي | Standard | [ ] |
-| `offers.standard.tagline` | يُستلم ويُسلَّم قبل الساعة المحددة. | Récupéré et livré avant l'heure limite. | [ ] |
+| `offers.standard.tagline` | نستلمه ونوصله ضمن المدة المعلنة. | Récupéré et livré dans le délai annoncé. | [ ] |
 | `order.address.checkFailed` | تعذّر التحقق من العنوان حاليًا. | L'adresse ne peut pas être vérifiée pour le moment. | [ ] |
 | `order.address.checking` | جارٍ التحقق من العنوان… | Vérification de l'adresse… | [ ] |
 | `order.address.delegation` | المعتمدية | Délégation | [ ] |
@@ -8380,9 +8379,9 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.proofs.codeOrSignaturePhoto` | رمز يُرسل إلى المستلم، أو توقيع وصورة | Code envoyé au destinataire, ou signature et photo | [ ] |
 | `order.review.returnBalance.text` | عليك <amount></amount> مقابل طرود مُرجَعة. يجب تسوية هذا الرصيد قبل أي طلب نقدي جديد. | Vous devez <amount></amount> pour des colis retournés. Ce solde doit être réglé avant une nouvelle commande en espèces. | [ ] |
 | `order.review.returnBalance.title` | رسوم إرجاع يجب تسويتها | Frais de retour à régler | [ ] |
-| `order.review.serviceLines.express` | {service}، في أقل من ساعة | {service}, en moins de 1 h | [ ] |
+| `order.review.serviceLines.express` | {service}، في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | {service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `order.review.serviceLines.scheduled` | {service}، {slot} | {service}, {slot} | [ ] |
-| `order.review.serviceLines.standard` | {service}، قبل {time} | {service}, avant {time} | [ ] |
+| `order.review.serviceLines.standard` | {service}، {days, plural, one {في يوم الاستلام} two {في يومين على الأكثر من الاستلام} few {في # أيام على الأكثر من الاستلام} many {في # يومًا على الأكثر من الاستلام} other {في # يوم على الأكثر من الاستلام}} | {service}, {days, plural, one {le jour de l'enlèvement} other {en # jours au plus après l'enlèvement}} | [ ] |
 | `order.review.submit` | تأكيد الطلب | Valider la commande | [ ] |
 | `order.review.submitAmount` | تأكيد، <amount></amount> | Valider, <amount></amount> | [ ] |
 | `order.review.submitting` | جارٍ التأكيد… | Validation… | [ ] |
@@ -8400,9 +8399,9 @@ native-speaker review before release (CLAUDE.md).
 | `order.sender.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
 | `order.sender.title` | من أين ينطلق الطرد؟ | D'où part le colis ? | [ ] |
 | `order.service.changeParcels` | تعديل الطرود | Modifier les colis | [ ] |
-| `order.service.delays.express` | يُسلَّم في أقل من ساعة | Livré en moins de 1 h | [ ] |
+| `order.service.delays.express` | يُسلَّم في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `order.service.delays.scheduled` | اختر موعدك | Choisissez votre créneau | [ ] |
-| `order.service.delays.standard` | يُسلَّم اليوم قبل {time} | Livré aujourd'hui avant {time} | [ ] |
+| `order.service.delays.standard` | {days, plural, one {يُسلَّم في يوم الاستلام} two {يُسلَّم في يومين على الأكثر من الاستلام} few {يُسلَّم في # أيام على الأكثر من الاستلام} many {يُسلَّم في # يومًا على الأكثر من الاستلام} other {يُسلَّم في # يوم على الأكثر من الاستلام}} | {days, plural, one {Livré le jour de l'enlèvement} other {Livré en # jours au plus après l'enlèvement}} | [ ] |
 | `order.service.legend` | الخدمة | Service | [ ] |
 | `order.service.notAvailable` | غير متاح بعد. | Pas encore disponible. | [ ] |
 | `order.service.parcelsRefused` | تتجاوز هذه الطرود الحد المسموح (العدد أو الوزن). | Ces colis dépassent la limite (nombre ou poids). | [ ] |
@@ -8628,6 +8627,9 @@ native-speaker review before release (CLAUDE.md).
 | `parcels.status.taken` | تم أخذه | Pris | [ ] |
 | `parcels.status.to_collect` | بانتظار الاستلام | À prendre | [ ] |
 | `pickupPoints.add` | إضافة نقطة | Ajouter un point | [ ] |
+| `pickupPoints.default` | الافتراضية | Par défaut | [ ] |
+| `pickupPoints.defaultFailed` | تعذّر تغيير النقطة الافتراضية. أعد المحاولة. | Le point par défaut n'a pas pu être changé. Réessayez. | [ ] |
+| `pickupPoints.defaultSaved` | تم حفظ نقطة الاستلام الافتراضية. | Point par défaut enregistré. | [ ] |
 | `pickupPoints.edit` | تعديل | Modifier | [ ] |
 | `pickupPoints.editLabel` | تعديل {label} | Modifier {label} | [ ] |
 | `pickupPoints.empty` | لا توجد أي نقطة استلام. | Aucun point d'enlèvement. | [ ] |
@@ -8656,6 +8658,8 @@ native-speaker review before release (CLAUDE.md).
 | `pickupPoints.removeFailed` | فشل الحذف. أعد المحاولة. | La suppression a échoué. Réessayez. | [ ] |
 | `pickupPoints.removeLabel` | حذف {label} | Supprimer {label} | [ ] |
 | `pickupPoints.removed` | تم حذف نقطة الاستلام. | Point d'enlèvement supprimé. | [ ] |
+| `pickupPoints.setDefault` | تعيين كافتراضية | Définir par défaut | [ ] |
+| `pickupPoints.setDefaultLabel` | تعيين {label} كافتراضية | Définir {label} par défaut | [ ] |
 | `pickupPoints.title` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `placeholders.address` | [العنوان] | [ADRESSE] | [ ] |
 | `placeholders.answer` | [الجواب] | [RÉPONSE] | [ ] |
