@@ -78,6 +78,20 @@ describe("T13 LIV-02 positions API adapter: POST /v1/positions", () => {
     });
   });
 
+  it("T13 R402 400 inTheFuture says so: the sender dates the point again instead of dropping it", async () => {
+    const { port } = setup(async () =>
+      json(
+        400,
+        errorBody("VALIDATION_FAILED", [{ name: "items[0].occurred_at", reason: "inTheFuture" }]),
+      ),
+    );
+    expect(await port.send(DRIVER, [item("a"), item("b")])).toEqual({
+      kind: "invalid",
+      indexes: [0],
+      ahead: true,
+    });
+  });
+
   it("T13 400 with no readable index drops the whole batch", async () => {
     const { port } = setup(async () => json(400, errorBody("VALIDATION_FAILED")));
     expect(await port.send(DRIVER, [item("a"), item("b")])).toEqual({

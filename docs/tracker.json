@@ -523,6 +523,14 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "ZC9b",
+   "group": "jan15",
+   "title": "Driver app: dispatch sees the position of a driver whose phone has a wrong clock",
+   "state": "done",
+   "prs": [670],
+   "note": "To try on a real phone with the clock 10 minutes ahead and behind"
+  },
+  {
    "id": "ZC9",
    "group": "jan15",
    "title": "Driver app: a phone with a wrong clock no longer has a delivery proof refused, and the latest answers are kept for a reopen without network",

@@ -11072,7 +11072,7 @@ export interface components {
             lat: number;
             /** @description WGS84 */
             lng: number;
-            /** @description When the phone read the position, by its clock. */
+            /** @description When the phone read the position, in the server's time as the phone keeps it from the `Date` headers (#582), not by the phone's own clock. */
             occurred_at: components["schemas"]["UtcTimestamp"];
         };
         /** @description Only a `discount` line may be negative. */
