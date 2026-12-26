@@ -1,4 +1,4 @@
-/** A CSV as rows of fields (quotes doubled, CRLF), without its BOM. */
+/** A CSV of the platform as rows of fields (`;`, quotes doubled, CRLF after every row), without its BOM. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [[""]];
   const add = (row: string[], c: string) => row.push(row.pop()! + c);
@@ -12,10 +12,11 @@ export function parseCsv(text: string): string[][] {
       else if (c === '"') quoted = false;
       else add(row, c);
     } else if (c === '"') quoted = true;
-    else if (c === ",") row.push("");
+    else if (c === ";") row.push("");
     else if (c === "\r" && s[i + 1] === "\n") {
-      rows.push([""]);
       i++;
+      // The CRLF after the last row starts no other one.
+      if (i < s.length - 1) rows.push([""]);
     } else add(row, c);
   }
   return rows;

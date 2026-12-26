@@ -139,7 +139,12 @@ export function OrdersScreen() {
                 {phoneOrder("newOrder")}
               </Button>
             ) : null}
-            <ExportButton query={query} disabled={filters.errors.tracking} />
+            {/* Keyed on the filters, not the page: an export of filters that were left saves no file. */}
+            <ExportButton
+              key={`export ${listKey}`}
+              query={query}
+              disabled={filters.errors.tracking}
+            />
             {mayPrint ? (
               <LabelsButton
                 ids={ticked}

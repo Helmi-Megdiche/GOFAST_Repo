@@ -1,4 +1,4 @@
-import { BOM, csvCell } from "./orders-csv";
+import { csvFile } from "@fastgo/domain";
 
 // BO-17 T31: the frame of the CSV files of A29. One tidy row per line, each starting with the period of the report.
 
@@ -10,7 +10,7 @@ export const plainRate = (rate: string | null): string =>
 
 export function tidyCsv(report: Period, headers: string[], lines: string[][]): string {
   const rows = [headers, ...lines.map((line) => [report.from, report.to, ...line])];
-  return BOM + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+  return csvFile(rows);
 }
 
 export const csvFileName = (kind: string, { from, to }: Period): string =>

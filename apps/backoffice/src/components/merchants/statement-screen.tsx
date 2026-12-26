@@ -36,7 +36,7 @@ import { todayTunis } from "@/lib/dates";
 import { canSeeInvoices, isPayableDate } from "@/lib/invoices";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import { saveFile } from "../save-file";
+import { saveCsv } from "../save-file";
 import { HIDE_EMPTY, LINK, PayoutStatusBadge, useMerchantStep, useRole } from "./shared";
 
 /** A23 "Relevé" (PRO-04, R707, DR30): the figures, one line per parcel, the invoices deducted, and the transfer recorded by the accountant. */
@@ -124,7 +124,7 @@ function StatementView({
         net: t("net"),
       },
     });
-    saveFile(new Blob([csv], { type: "text/csv;charset=utf-8" }), statementFileName(payout));
+    saveCsv(csv, statementFileName(payout));
   };
   return (
     <>

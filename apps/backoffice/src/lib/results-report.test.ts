@@ -1,7 +1,7 @@
 import { FAILURE_REASONS } from "@fastgo/domain";
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api";
-import { BOM } from "./orders-csv";
+import { CSV_BOM as BOM } from "@fastgo/domain";
 import {
   RESULT_REASONS,
   fetchResultsReport,
@@ -141,9 +141,9 @@ describe("BO-17 T31 the lines of the results report, shared by the screen and th
     expect(text.startsWith(BOM)).toBe(true);
     expect(text).not.toMatch(/[\u061C\u200E\u200F]/);
     const [header, ...lines] = text
-      .slice(BOM.length)
+      .slice(BOM.length, -2)
       .split("\r\n")
-      .map((l) => l.split(","));
+      .map((l) => l.split(";"));
     expect(header).toEqual([
       "Du",
       "Au",

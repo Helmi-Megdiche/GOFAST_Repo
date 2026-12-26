@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { CSV_BOM, csvCell, csvFile } from "./csv";
+
+// One CSV writer for every file of the platform: it opens in columns in French Excel, and no cell runs as a formula.
+
+describe("csvCell", () => {
+  it("leaves a plain value alone, a comma too, Arabic and an accented name", () => {
+    for (const v of ["abc", "16,660 TND", "Hélène Bénédicte", "محمد بن علي"])
+      expect(csvCell(v)).toBe(v);
+  });
+
+  it("quotes a `;`, a quote, a tab, CR or LF, and doubles inner quotes", () => {
+    expect(csvCell("a;b")).toBe('"a;b"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell("a\tb")).toBe('"a\tb"');
+    expect(csvCell("a\rb")).toBe('"a\rb"');
+    expect(csvCell("a\nb")).toBe('"a\nb"');
+  });
+
+  it.each(["=1+1", "+1", "-1", "@x", " =1", "\u00a0+1", "\tx", "\rx", "\nx"])(
+    "guards %j with a leading apostrophe",
+    (v) => {
+      expect(csvCell(v).replace(/^"/, "")).toMatch(/^'/);
+    },
+  );
+
+  it("quotes a guarded value that also needs quotes", () => {
+    expect(csvCell("=A1;B1")).toBe(`"'=A1;B1"`);
+  });
+
+  it("guards a formula after a separator or a line break inside a cell, where a spreadsheet may cut it", () => {
+    expect(csvCell("vu;=1+1")).toBe(`"vu;'=1+1"`);
+    expect(csvCell("vu,=1+1")).toBe("vu,'=1+1");
+    expect(csvCell("vu; @x;-2")).toBe(`"vu; '@x;'-2"`);
+    expect(csvCell("vu\t+1")).toBe(`"vu\t'+1"`);
+    expect(csvCell("vu\n+1")).toBe(`"vu\n'+1"`);
+    expect(csvCell('x;"=1+1;')).toBe(`"x;""'=1+1;"`);
+    expect(csvCell("x,\u00a0=1")).toBe("x,\u00a0'=1");
+    expect(csvCell("a-b, c=d")).toBe("a-b, c=d");
+  });
+});
+
+describe("csvFile", () => {
+  it("starts with the BOM, separates with `;` and ends every row with CRLF, the last one too", () => {
+    expect(CSV_BOM).toBe("\uFEFF");
+    expect(
+      csvFile([
+        ["a", "b"],
+        ["c;d", "e"],
+      ]),
+    ).toBe('\uFEFFa;b\r\n"c;d";e\r\n');
+  });
+
+  it("writes a number as it is, unguarded, and null as an empty cell", () => {
+    expect(csvFile([[-5000, 0, null, ""]])).toBe("\uFEFF-5000;0;;\r\n");
+  });
+
+  it("keeps a blank row blank", () => {
+    expect(csvFile([["a"], [""], ["b"]])).toBe("\uFEFFa\r\n\r\nb\r\n");
+  });
+
+  it("gives the BOM alone for no row", () => expect(csvFile([])).toBe("\uFEFF"));
+
+  it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])(
+    "refuses %s: money is never a float",
+    (n) => {
+      expect(() => csvFile([[n]])).toThrow(/integer/);
+    },
+  );
+});

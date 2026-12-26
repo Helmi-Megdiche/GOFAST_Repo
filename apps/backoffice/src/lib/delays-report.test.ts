@@ -8,7 +8,7 @@ import {
   type DelaysCsvLabels,
   type DelaysReport,
 } from "./delays-report";
-import { BOM } from "./orders-csv";
+import { CSV_BOM as BOM } from "@fastgo/domain";
 
 const counts = (orders: number, on_time: number, late: number, awaited: number) => ({
   orders,
@@ -65,13 +65,13 @@ describe("BO-17 T31 the lines of the delays report, shared by the screen and the
     const text = delaysReportCsv(REPORT, "ar", labels, csvLabels);
     expect(text.startsWith(BOM)).toBe(true);
     expect(text).not.toMatch(/[\u061C\u200E\u200F]/);
-    const lines = text.slice(BOM.length).split("\r\n");
+    const lines = text.slice(BOM.length, -2).split("\r\n");
     expect(lines).toHaveLength(1 + 1 + 3 + 2);
     expect(lines[0]).toBe(
-      "Du,Au,Regroupement,Ligne,Commandes,À l'heure,Ponctualité,Livrées en retard,Pas encore livrées",
+      "Du;Au;Regroupement;Ligne;Commandes;À l'heure;Ponctualité;Livrées en retard;Pas encore livrées",
     );
-    expect(lines[2]).toBe("2026-12-01,2026-12-22,offre,O:express,0,0,,0,0");
-    expect(lines.at(-1)).toMatch(/,zone de livraison,Zone non renseignée,2,1,[^,]+,0,1$/);
+    expect(lines[2]).toBe("2026-12-01;2026-12-22;offre;O:express;0;0;;0;0");
+    expect(lines.at(-1)).toMatch(/;zone de livraison;Zone non renseignée;2;1;[^;]+;0;1$/);
   });
   it("T31 the file is named after the report and its period", () => {
     expect(delaysReportFileName(REPORT)).toBe("gofast-rapport-delais-2026-12-01-2026-12-22.csv");

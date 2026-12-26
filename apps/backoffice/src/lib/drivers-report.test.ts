@@ -9,7 +9,7 @@ import {
   type DriversReport,
 } from "./drivers-report";
 import { formatPercent } from "./drivers";
-import { BOM } from "./orders-csv";
+import { CSV_BOM as BOM } from "@fastgo/domain";
 
 const counts = (
   missions: number,
@@ -89,15 +89,15 @@ describe("BO-17 T31 the lines of the drivers report, shared by the screen and th
     expect(text.startsWith(BOM)).toBe(true);
     // No invisible direction mark: a spreadsheet would read the cell as text.
     expect(text).not.toMatch(/[\u061C\u200E\u200F]/);
-    const lines = text.slice(BOM.length).split("\r\n");
+    const lines = text.slice(BOM.length, -2).split("\r\n");
     expect(lines).toHaveLength(5);
     expect(lines[0]).toBe(
-      "Du,Au,Regroupement,Ligne,Courses,Réussies,Réussite,Avec horaire,À l'heure,Ponctualité,En retard,Livraisons,Livraisons avec réclamation,Notes,Note moyenne",
+      "Du;Au;Regroupement;Ligne;Courses;Réussies;Réussite;Avec horaire;À l'heure;Ponctualité;En retard;Livraisons;Livraisons avec réclamation;Notes;Note moyenne",
     );
     expect(lines[2]).toMatch(
-      /^2026-12-01,2026-12-22,livreur,'=1\+1,250,249,[^,]+,100,97,[^,]+,3,130,3,21,"4,8"$/,
+      /^2026-12-01;2026-12-22;livreur;'=1\+1;250;249;[^;]+;100;97;[^;]+;3;130;3;21;4,8$/,
     );
-    expect(lines[3]).toMatch(/,Nom non renseigné,1,0,[^,]+,0,0,,0,0,0,0,$/);
+    expect(lines[3]).toMatch(/;Nom non renseigné;1;0;[^;]+;0;0;;0;0;0;0;$/);
   });
   it("T31 the file is named after the report and its period", () => {
     expect(driversReportFileName(REPORT)).toBe("gofast-rapport-livreurs-2026-12-01-2026-12-22.csv");
