@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi, contactFile } from "./claims-fixtures";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import frCatalog from "@fastgo/i18n/messages/fr.json";
@@ -938,3 +938,178 @@ for (const locale of LOCALES)
       await page.locator("main [data-new-template]").click();
       await checkPage(page, locale);
     });
+
+// BO-12 DR21 live: `claim.changed` on /v1/live, the socket faked as in live.spec.ts. The page's clock is installed, so the debounce is run
+// by hand and no test waits for it.
+
+async function liveSignIn(page: Page, options?: Parameters<typeof claimsApi>[1]) {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const signed = await signIn(page, "customer_service", options);
+  await page.clock.install({ time: NOW });
+  let n = 0;
+  const send = (name: string, data: Record<string, unknown>) => {
+    const id = `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+    const at = NOW.toISOString();
+    sockets.at(-1)!.send(JSON.stringify({ type: "event", id, name, at, data }));
+  };
+  const open = async (path: string) => {
+    await page.goto(path);
+    await expect.poll(() => sockets.length).toBe(1);
+    const at = NOW.toISOString();
+    sockets[0]!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  };
+  return {
+    ...signed,
+    open,
+    changed: (ref: string) => send("claim.changed", { ticket_ref: ref }),
+    /** An alert shows in the tray: every frame sent before it has then reached the page. */
+    delivered: async () => {
+      send("alert.created", {
+        alert_id: "7d1c1e0a-0a52-4c0e-9b6a-1c1a1f5b2001",
+        kind: "claimAnswerLate",
+        rule: "R804",
+        recipient_role: "customer_service",
+        driver_id: null,
+        order_id: null,
+        tracking_number: null,
+        ticket_ref: "T-2036",
+        created_at: NOW.toISOString(),
+      });
+      await expect(page.getByRole("list", { name: "Alertes" })).toBeVisible();
+    },
+  };
+}
+
+test("BO-12 DR21 live: a colleague's answer appears on A16 and what is typed, attached and open stays", async ({
+  page,
+}) => {
+  const { api, fake, open, changed, delivered } = await liveSignIn(page, { invoices: 2 });
+  await open("/fr/reclamations/T-2041");
+  await expect(messages(page)).toHaveCount(1);
+  await replyBox(page).fill("Je regarde la");
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toBeVisible();
+  await chip(page, "Modèles").click();
+  await expect(chip(page, "Accusé de réception")).toBeVisible();
+  await credit(page).getByRole("textbox", { name: "Montant" }).fill("12,500");
+  const reads = () => sent(fake, "GET", "/v1/tickets/T-2041/staff-view").length;
+  const before = reads();
+
+  // Another claim's event reads nothing.
+  changed("T-2044");
+  await delivered();
+  await page.clock.runFor(3000);
+
+  // A colleague answers, and a credit note of theirs takes all of the first invoice.
+  const ticket = api.find("T-2041")!;
+  ticket.messages.push({
+    ...ticket.messages[0]!,
+    id: "msg-colleague",
+    author: "staff",
+    author_name: "Sami K.",
+    body: "Je m'en occupe aussi.",
+  });
+  ticket.notes.push({
+    id: "note-colleague",
+    number: null,
+    status: "proposed",
+    total_millimes: 90_000,
+    invoice_id: INVOICE,
+    invoice_number: "FAC-2026-0000007",
+  } as (typeof ticket.notes)[number]);
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+
+  await expect(messages(page)).toHaveCount(2);
+  await expect(messages(page).nth(1)).toContainText("Je m'en occupe aussi.");
+  expect(reads()).toBe(before + 1);
+  await expect(replyBox(page)).toHaveValue("Je regarde la");
+  await expect(pickedRow(page, "constat.pdf")).toBeVisible();
+  await expect(chip(page, "Accusé de réception")).toBeVisible();
+  // What was typed stays with its invoice: it never moves to the other one by itself.
+  await expect(credit(page).getByRole("combobox", { name: "Facture" })).toHaveValue(INVOICE);
+});
+
+test("BO-12 T30 live: an answer being typed when a colleague resolves the claim never becomes a note by itself", async ({
+  page,
+}) => {
+  const { api, fake, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Bonjour, votre colis arrive demain.");
+  api.find("T-2041")!.state = "resolved";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Résolue");
+  await expect(replyBox(page)).toHaveValue("Bonjour, votre colis arrive demain.");
+  await expect(page.getByRole("status").filter({ hasText: "Rouvrez-la" })).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+  // Only the person makes it a note.
+  await chip(page, "Note interne").click();
+  await expect(noteBox(page)).toHaveValue("Bonjour, votre colis arrive demain.");
+  await expect(addNote(page)).toBeEnabled();
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")).toHaveLength(0);
+});
+
+test("BO-12 T30 live: a note box entered on a resolved claim stays one when a colleague reopens it", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  api.find("T-2041")!.state = "resolved";
+  await open("/fr/reclamations/T-2041");
+  await noteBox(page).focus();
+  api.find("T-2041")!.state = "open";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Ouverte");
+  await noteBox(page).fill("À vérifier avec Sami.");
+  await expect(send(page)).toHaveCount(0);
+  await expect(addNote(page)).toBeEnabled();
+});
+
+test("BO-12 T30 live: a file picked for a note stays with the note when the claim is reopened behind the file window", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  api.find("T-2041")!.state = "resolved";
+  await open("/fr/reclamations/T-2041");
+  const chooser = page.waitForEvent("filechooser");
+  await joindre(page).click();
+  const files = await chooser;
+  api.find("T-2041")!.state = "open";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Ouverte");
+  await files.setFiles(pdf());
+  await expect(pickedRow(page, "constat.pdf")).toBeVisible();
+  await expect(noteBox(page)).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
+});
+
+test("BO-12 DR21 live: a new claim appears on A15, the loaded pages and the new-ticket dialog stay", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page, { pageSize: 3 });
+  await open("/fr/reclamations");
+  await expect(rows(page)).toHaveCount(3);
+  await page.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await page.getByRole("button", { name: "Nouveau ticket" }).click();
+  const code = page.getByRole("dialog").getByRole("textbox").first();
+  await code.fill("FG-Q2PV");
+
+  api.state.tickets.unshift({ ...api.find("T-2036")!, ref: "T-2050" });
+  changed("T-2050");
+  await delivered();
+  await page.clock.runFor(3000);
+
+  await expect(row(page, "T-2050")).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(6);
+  await expect(code).toHaveValue("FG-Q2PV");
+});

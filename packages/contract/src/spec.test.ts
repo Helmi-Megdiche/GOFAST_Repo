@@ -4450,9 +4450,16 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       "driver.position",
       "order.message",
       "driver.message",
+      "claim.changed",
     ]);
     for (const n of schemas.LiveEventName?.enum as string[])
       expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
+  });
+
+  it("BO-12 DR21 claim.changed carries the claim's reference and nothing else (closed object)", () => {
+    expect(check("LiveClaimChanged", { ticket_ref: "T-2041" })).toEqual([]);
+    for (const bad of [{}, { ticket_ref: "2041" }, { ticket_ref: "T-2041", status: "open" }])
+      expect(check("LiveClaimChanged", bad).length).toBeGreaterThan(0);
   });
 
   it("R604 alert.created names the invoice or credit note of a TTN alert: optional, nullable, a FAC- or AV- number only", () => {

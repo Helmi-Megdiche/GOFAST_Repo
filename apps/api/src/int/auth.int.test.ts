@@ -174,6 +174,9 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     const me = await call("GET", "/v1/me", { cookie: first });
     expect(me.statusCode).toBe(200);
     expect(me.json().phone).toBe(PHONE);
+    // #651: the person's own data is never kept by a browser or a proxy, nor is the sign-up's answer or a refusal.
+    for (const answer of [res, me, await call("GET", "/v1/me")])
+      expect(answer.headers["cache-control"]).toBe("no-store");
   });
 
   it("ESP-01 R105 GH-214: the phone sign-up stores the time of the accepted terms, on the API clock", async () => {

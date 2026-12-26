@@ -334,10 +334,11 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     setPending(current);
     setSending(true);
     void placeOrder(client, JSON.parse(current.body) as OrderCreate, current.key).then((answer) => {
+      // Created: the form stays frozen and sending until the page of the order replaces this one, or a second order could go.
+      if (answer.status === "created") return router.push(`/commandes/${answer.id}`);
       setSending(false);
       // Only an answer that proves nothing was written lifts the freeze and drops the key (a 401/403 on a retry proves nothing).
       setPending(keepsKey(answer, retrying) ? current : null);
-      if (answer.status === "created") return router.push(`/commandes/${answer.id}`);
       if (answer.status === "unauthorized") return reloadSession();
       if (
         answer.status === "quoteExpired" ||

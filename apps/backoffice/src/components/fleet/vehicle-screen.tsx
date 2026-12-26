@@ -228,9 +228,9 @@ function EditForm({
 }) {
   const t = useTranslations("backoffice.fleet.form");
   const { client, reload: reloadSession } = useSession();
-  // What the form was filled from. The vehicle can be read again under it: a change made by somebody else is not one of this form.
-  const [loaded] = useState(vehicle);
-  const [form, setForm] = useState<VehicleForm>(() => formFromVehicle(vehicle));
+  // Only the fields the person touched. The vehicle can be read again under the form: the others follow it and are never sent.
+  const [edits, setEdits] = useState<Partial<VehicleForm>>({});
+  const form: VehicleForm = { ...formFromVehicle(vehicle), ...edits };
   // The fields of the saves whose answer never came.
   const unsure = useRef(new Set<string>());
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -264,7 +264,7 @@ function EditForm({
     onActivity();
     setOutcome(null);
     const partial = incompleteDates(fields.current!);
-    const made = changeBody(loaded, form, unsure.current);
+    const made = changeBody(vehicle, form, unsure.current);
     if ("errors" in made || Object.keys(partial).length > 0) {
       setErrors({ ...partial, ...("errors" in made ? made.errors : {}) });
       return;
@@ -280,26 +280,28 @@ function EditForm({
         {t("editTitle")}
       </h2>
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-        <div ref={fields}>
-          <VehicleFields
-            columns
-            form={form}
-            errors={errors}
-            retired={!vehicle.in_service}
-            current={{ vehicleId: vehicle.id, driver: vehicle.driver }}
-            choice={{
-              drivers: drivers.answer?.status === "ok" ? drivers.answer.drivers : null,
-              failed: drivers.answer !== null && drivers.answer.status !== "ok",
-              retry: drivers.reload,
-            }}
-            onChange={(next) => {
-              setForm((f) => ({ ...f, ...next }));
-              setErrors({});
-              setOutcome(null);
-              onActivity();
-            }}
-          />
-        </div>
+        <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+          <div ref={fields}>
+            <VehicleFields
+              columns
+              form={form}
+              errors={errors}
+              retired={!vehicle.in_service}
+              current={{ vehicleId: vehicle.id, driver: vehicle.driver }}
+              choice={{
+                drivers: drivers.answer?.status === "ok" ? drivers.answer.drivers : null,
+                failed: drivers.answer !== null && drivers.answer.status !== "ok",
+                retry: drivers.reload,
+              }}
+              onChange={(next) => {
+                setEdits((e) => ({ ...e, ...next }));
+                setErrors({});
+                setOutcome(null);
+                onActivity();
+              }}
+            />
+          </div>
+        </fieldset>
         {outcome === "noChange" ? <Alert tone="info">{t("noChange")}</Alert> : null}
         {outcome && outcome !== "noChange" ? (
           <Alert tone="error">{t(`errors.${outcome}`)}</Alert>

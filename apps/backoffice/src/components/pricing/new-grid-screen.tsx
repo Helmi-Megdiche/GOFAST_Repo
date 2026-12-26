@@ -95,6 +95,8 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
   const [errors, setErrors] = useState<GridErrors | null>(null);
   const [noContract, setNoContract] = useState(false);
   const step = usePriceStep<PriceList>();
+  // Stays true until the page of the grids replaces this one: a second click would make a second grid.
+  const [made, setMade] = useState(false);
   const { form, flag } = useFocusInvalid();
 
   // Another grid is the target: the prices on screen belong to the previous one, and a contract's prices are secret (R206).
@@ -154,6 +156,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
       createPriceList(client, parsed.body, key),
     );
     if (!done) return;
+    setMade(true);
     router.push(
       `/contrats?onglet=grilles${done.contract_id ? "&portee=contrat" : ""}&grille=${done.id}&nouvelle=1`,
     );
@@ -240,8 +243,13 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
       {shown === null ? null : (
         <>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
-          <Button type="submit" className="self-start" disabled={step.busy} aria-busy={step.busy}>
-            {step.busy ? t("sending") : t("submit")}
+          <Button
+            type="submit"
+            className="self-start"
+            disabled={step.busy || made}
+            aria-busy={step.busy || made}
+          >
+            {step.busy || made ? t("sending") : t("submit")}
           </Button>
         </>
       )}

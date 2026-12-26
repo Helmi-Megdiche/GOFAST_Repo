@@ -101,3 +101,11 @@ time: the dispatcher calls the driver (`via: phone`, BO-07).
 
 The data is `LiveOrderMessage` and `LiveDriverMessage`: ids and which side wrote, never the text. `order.message` is the first event of the
 website: its page opens the channel only while the chat is open. Staff receive neither, as they have no read of the chat.
+
+## Events of the claims (BO-12, DR21)
+
+| Name            | Written when                                                                                              | Received by                                                                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claim.changed` | a claim is opened or changes, a message or a note is written, a credit note of a claim is made or changes | management, operations, agent, logistics, customer_service, accountant, admin; a contact request: operations, agent, customer_service and admin only; never a customer |
+
+The data is `LiveClaimChanged`: the claim's reference, nothing else. A15 and A16 read the claim again by REST.

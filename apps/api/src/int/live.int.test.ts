@@ -726,6 +726,10 @@ describe("LIVE1 gateway start and stop", () => {
   });
 });
 
+// seedMerchants writes fixed phones: one call for the file.
+let seeded: ReturnType<typeof seedMerchants> | undefined;
+const merchantsOnce = () => (seeded ??= seedMerchants(testDb));
+
 describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by the database triggers of 0064", () => {
   beforeAll(async () => {
     workerDb = new Db(testDb.url("fastgo_worker"), 2);
@@ -737,8 +741,7 @@ describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by th
   });
 
   it("LIVE2 an order state change reaches the staff who read orders, not a customer; ids and states only", async () => {
-    const merchants = await seedMerchants(testDb);
-    const o = await seedOrder(testDb, merchants, await individual(testDb));
+    const o = await seedOrder(testDb, await merchantsOnce(), await individual(testDb));
     const sc = await account("customer_service");
     const cust = await account("individual");
     const a = await open({ cookie: sc.session, origin: ORIGIN });
@@ -801,6 +804,68 @@ describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by th
     await ca!.silence(300);
     await cg!.silence(0);
     for (const c of [cl, ca, cg]) c!.ws.close();
+  });
+});
+
+describe("BO-12 DR21 claims live: who receives `claim.changed` (0188)", () => {
+  beforeAll(async () => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+    await listen(5000, undefined, undefined, 40);
+  });
+  afterAll(async () => {
+    await stop();
+    await workerDb.close();
+  });
+
+  const HANDLERS = ["operations", "agent", "customer_service", "admin"];
+  const READERS = [...HANDLERS, "management", "logistics", "accountant"];
+  const OTHERS = ["cashier", "hr", "individual", "merchant"];
+  /** One open socket per role, plus a driver's, another customer's and the claim's own customer's. */
+  async function everyone() {
+    const me = await account("individual");
+    const sessions: [string, string][] = [["owner", me.session]];
+    for (const role of [...READERS, ...OTHERS])
+      sessions.push([role, (await account(role)).session]);
+    sessions.push(["driver", (await driver()).cookie]);
+    const sockets = new Map<string, Client>();
+    for (const [name, cookie] of sessions) {
+      const c = await open({ cookie, origin: ORIGIN });
+      await c.next("ready");
+      sockets.set(name, c);
+    }
+    return { me, sockets };
+  }
+  /** Publishes what is pending, then: `heard` receive one `claim.changed` of `ref`, everyone else nothing. */
+  async function heardBy(sockets: Map<string, Client>, ref: string, heard: string[]) {
+    await runLiveOutbox(workerDb, redis);
+    for (const role of heard) {
+      const ev = await sockets.get(role)!.next("event");
+      expect([role, ev.name, ev.data]).toEqual([role, "claim.changed", { ticket_ref: ref }]);
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    for (const [name, c] of sockets)
+      expect([name, c.frames.filter((f) => f.type === "event")]).toEqual([name, []]);
+  }
+
+  it("BO-12 DR21: a customer's claim reaches the seven reading roles, no customer, merchant, driver, cashier or HR", async () => {
+    const { me, sockets } = await everyone();
+    const o = await seedOrder(testDb, await merchantsOnce(), await individual(testDb));
+    const ref = (
+      await q(
+        "insert into core.tickets (order_id, opened_by, category) values ($1, $2, 'damage') returning ref",
+        [o.id, me.id],
+      )
+    ).rows[0].ref as string;
+    await heardBy(sockets, ref, READERS);
+    for (const c of sockets.values()) c.ws.close();
+  });
+
+  it("BO-12 DR21: a contact request reaches the roles that handle claims only", async () => {
+    const { sockets } = await everyone();
+    const ref = (await q("insert into core.tickets (category) values ('contact') returning ref"))
+      .rows[0].ref as string;
+    await heardBy(sockets, ref, HANDLERS);
+    for (const c of sockets.values()) c.ws.close();
   });
 });
 
