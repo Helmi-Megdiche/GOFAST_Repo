@@ -6693,7 +6693,7 @@
       "cutoffsNote": "Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée.",
       "parcelsNote": "Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite.",
       "noLimit": "Aucune limite",
-      "deliveryNote": "Les commandes et les devis déjà faits gardent les anciennes valeurs.",
+      "deliveryNote": "Les commandes déjà passées gardent les anciennes valeurs.",
       "answerKeepNote": "Le délai de réponse du destinataire ne peut pas dépasser la garde au dépôt."
     },
     "reports": {

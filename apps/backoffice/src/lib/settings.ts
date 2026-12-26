@@ -87,7 +87,7 @@ const GROUPS = {
 } as const satisfies Record<string, readonly string[]>;
 export type SettingGroup = keyof typeof GROUPS | "other";
 
-/** A value an order or a quote keeps: its dialogs say that older ones keep theirs. */
+/** A value an order keeps: its dialogs say that the orders already placed keep theirs. */
 export const isDeliverySetting = (name: string): boolean =>
   (GROUPS.delivery as readonly string[]).includes(name);
 

@@ -1433,6 +1433,13 @@
    "prs": [659]
   },
   {
+   "id": "ZA3",
+   "group": "borest",
+   "title": "The number of delivery tries, the recipient's answer time, the depot keeping time and the declared value that needs a code are settings approved by the management",
+   "state": "done",
+   "prs": [NNN]
+  },
+  {
    "id": "XA7",
    "group": "borest",
    "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",

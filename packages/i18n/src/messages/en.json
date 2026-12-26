@@ -6693,7 +6693,7 @@
       "cutoffsNote": "Last time to order, shown on the website. For the Scheduled offer, the day before the delivery. A later order is still accepted.",
       "parcelsNote": "A parcel heavier than the limit of its type is refused when ordering. The longest side is only shown. With no value there is no limit.",
       "noLimit": "No limit",
-      "deliveryNote": "Orders and quotes already made keep the old values.",
+      "deliveryNote": "Orders already placed keep the old values.",
       "answerKeepNote": "The recipient's answer time cannot be longer than the depot keeping time."
     },
     "reports": {

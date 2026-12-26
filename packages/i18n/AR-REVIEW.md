@@ -5590,7 +5590,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
 | `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |
-| `backoffice.settings.deliveryNote` | تحتفظ الطلبات وعروض الأسعار السابقة بالقيم القديمة. | Les commandes et les devis déjà faits gardent les anciennes valeurs. | [ ] |
+| `backoffice.settings.deliveryNote` | تحتفظ الطلبات السابقة بالقيم القديمة. | Les commandes déjà passées gardent les anciennes valeurs. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
 | `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
