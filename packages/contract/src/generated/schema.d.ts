@@ -4507,8 +4507,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List my recurring orders
-         * @description CMD-11. An individual lists the account's, a merchant the company's. The live ones first, then the stopped ones; at most 50, no cursor.
+         * List my recurring orders, or those of one customer (staff)
+         * @description CMD-11. An individual lists the account's, a merchant the company's. BO-10, DR03: staff read those of one customer and must name it (`customer_record_id`, else 400 VALIDATION_FAILED `required`); they create, answer, skip and stop nothing. The live ones first, then the stopped ones; at most 50, no cursor.
          */
         get: operations["listRecurringOrders"];
         put?: never;
@@ -10551,6 +10551,8 @@ export interface components {
             driver: components["schemas"]["OrderStaffDriver"] | null;
             /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order: `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's orders recently). Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin); always empty for the other staff roles. */
             hold_reasons: ("latePayment" | "repeatedRefusals")[];
+            /** @description CMD-11, BO-10. The recurring order this order was placed by (by itself, or after the customer's yes to a day), with the customer record it belongs to. Null for any other order. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            recurring_order?: components["schemas"]["OrderStaffRecurring"] | null;
         };
         /** @description The driver of the active mission, as staff see it. */
         OrderStaffDriver: {
@@ -10567,6 +10569,10 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "accepted" | "arrived";
+        };
+        OrderStaffRecurring: {
+            customer_record_id: components["schemas"]["ResourceId"];
+            id: components["schemas"]["ResourceId"];
         };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
@@ -11731,7 +11737,7 @@ export interface components {
             state: "ordered" | "waiting" | "skipped" | "missed";
             tracking_number: components["schemas"]["TrackingNumber"] | null;
         };
-        /** @description Why no order was made: `priceChanged`, `holderGone` (the person who agreed is gone), `late` (the pickup start was past), or the reason of the refusal `createOrder` or `createQuote` would give (`accountSuspended`, `returnFeeDue`, `invoiceOverdue`, `creditLimitExceeded`, `contractRequired`, `outOfZone`, `tooHeavy`, `priceUnavailable`, `phoneRequired`, `unavailable`, ...). */
+        /** @description Why no order was made: `priceChanged`, `holderGone` (the person who agreed is gone), `late` (the pickup start was past), or the reason of the refusal `createOrder` or `createQuote` would give (`accountSuspended`, `returnFeeDue`, `invoiceOverdue`, `creditLimitExceeded`, `contractRequired`, `outOfZone`, `tooHeavy`, `priceUnavailable`, `phoneRequired`, `unavailable`, ...). BO-10, DR02, DR14: for a staff role that does not confirm orders (DR05), the four that tell the customer's debts, credit or contract (`returnFeeDue`, `invoiceOverdue`, `creditLimitExceeded`, `contractRequired`) read `paymentRefused`. */
         RecurringReason: string;
         RecurringRound: {
             average_parcels: components["schemas"]["AverageParcels"];
@@ -22042,7 +22048,10 @@ export interface operations {
     };
     listRecurringOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Staff only, and required for them: a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The `id` of a customer record (A11): this private customer or this company. An unknown id answers an empty list. */
+                customer_record_id?: components["schemas"]["ResourceId"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

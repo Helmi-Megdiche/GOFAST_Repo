@@ -25,6 +25,8 @@ import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { canEdit } from "@/lib/edit-order";
 import { sameId } from "@/lib/live";
+import { canReadCustomerOrders } from "@/lib/customers";
+import { canReadCompany } from "@/lib/merchants";
 import { canOpen } from "@/lib/nav";
 import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
@@ -137,6 +139,9 @@ function Found({
         actions={
           <>
             <OrderStatusBadge status={order.status} />
+            {staff?.recurring_order ? (
+              <RecurringMark customerId={staff.recurring_order.customer_record_id} />
+            ) : null}
             {role && canConfirm(role, order.status) ? (
               <Button size="sm" onClick={() => setDialog("confirm")}>
                 {actions("confirm")}
@@ -336,6 +341,25 @@ function StepBy({ at, actor }: { at: string; actor: Actor }) {
   if (actor.kind === "system") return t.rich("by.system", { date });
   if (actor.name === null) return t.rich(`byNoName.${actor.kind}`, { date });
   return t.rich(`by.${actor.kind}`, { date, name: () => <bdi>{actor.name}</bdi> });
+}
+
+/** CMD-11: a recurrence placed this order. It leads to the customer's recurring orders for who may open the customer. */
+function RecurringMark({ customerId }: { customerId: string }) {
+  const t = useTranslations("backoffice.orders.detail.recurring");
+  const role = useRole();
+  if (!role || !canReadCompany(role) || !canReadCustomerOrders(role))
+    return <Badge tone="info">{t("mark")}</Badge>;
+  return (
+    <Link
+      href={`/clients/${customerId}?onglet=recurrentes`}
+      aria-label={t("open")}
+      className="inline-flex rounded-full hover:opacity-80"
+    >
+      <Badge tone="info" icon="ar">
+        {t("mark")}
+      </Badge>
+    </Link>
+  );
 }
 
 /** The driver of the active mission and where that mission is. */

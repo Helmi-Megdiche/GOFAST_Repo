@@ -177,6 +177,8 @@ RecurringReason:
     Why no order was made: `priceChanged`, `holderGone` (the person who agreed is gone), `late` (the pickup start was past), or the
     reason of the refusal `createOrder` or `createQuote` would give (`accountSuspended`, `returnFeeDue`, `invoiceOverdue`,
     `creditLimitExceeded`, `contractRequired`, `outOfZone`, `tooHeavy`, `priceUnavailable`, `phoneRequired`, `unavailable`, ...).
+    BO-10, DR02, DR14: for a staff role that does not confirm orders (DR05), the four that tell the customer's debts, credit or contract
+    (`returnFeeDue`, `invoiceOverdue`, `creditLimitExceeded`, `contractRequired`) read `paymentRefused`.
 RecurringOrderCreate:
   type: object
   x-cahier: addition

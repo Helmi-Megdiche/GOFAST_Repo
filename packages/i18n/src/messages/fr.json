@@ -2710,7 +2710,11 @@
         },
         "weightDeclared": "Déclaré : <weight></weight>",
         "weightMeasured": "Mesuré : <weight></weight>",
-        "attemptsCount": "Tentatives : <n></n>"
+        "attemptsCount": "Tentatives : <n></n>",
+        "recurring": {
+          "mark": "Commande récurrente",
+          "open": "Commande récurrente : voir celles du client"
+        }
       },
       "actions": {
         "confirm": "Confirmer",
@@ -4850,7 +4854,8 @@
         "adressesUsers": "Adresses et utilisateurs",
         "factures": "Factures et règlements",
         "reclamations": "Réclamations",
-        "reclamationsCounted": "Réclamations (<n>{count}</n>)"
+        "reclamationsCounted": "Réclamations (<n>{count}</n>)",
+        "recurrentes": "Commandes récurrentes"
       },
       "orders": {
         "caption": "Commandes du client",
@@ -4912,6 +4917,58 @@
       },
       "claims": {
         "openedOn": "Ouverte le"
+      },
+      "recurring": {
+        "caption": "Commandes récurrentes du client",
+        "note": "Le client gère ses commandes récurrentes depuis son espace : vous ne pouvez pas les modifier ici.",
+        "viewsLabel": "Filtrer les commandes récurrentes",
+        "views": {
+          "all": "Toutes",
+          "live": "En cours",
+          "waiting": "Attend le client",
+          "stopped": "Arrêtées"
+        },
+        "empty": {
+          "all": "Aucune commande récurrente.",
+          "live": "Aucune commande récurrente en cours.",
+          "waiting": "Aucune commande récurrente n'attend le client.",
+          "stopped": "Aucune commande récurrente arrêtée."
+        },
+        "onlyLatest": "Seules les 50 plus récentes sont listées.",
+        "loading": "Chargement des commandes récurrentes…",
+        "error": "Impossible de charger les commandes récurrentes.",
+        "source": "Commande d'origine",
+        "rhythm": "Rythme",
+        "next": "Prochain passage",
+        "last": "Dernière commande passée",
+        "price": "Prix convenu",
+        "state": "État",
+        "noneYet": "Aucune pour l'instant",
+        "noneRecently": "Aucune sur les 10 derniers jours prévus",
+        "status": {
+          "active": "Active",
+          "waiting": "Attend l'accord du client",
+          "stopped": "Arrêtée"
+        },
+        "stoppedOn": "Depuis le <date></date>",
+        "missed": "Jour manqué : <date></date>",
+        "reasons": {
+          "priceChanged": "Le prix ou les frais ont changé.",
+          "accountSuspended": "Le compte du client est suspendu.",
+          "returnFeeDue": "Le client doit un solde de frais de retour.",
+          "invoiceOverdue": "Une facture du client est en retard.",
+          "creditLimitExceeded": "La commande dépasserait l'encours autorisé.",
+          "contractRequired": "Le paiement sur compte demande un contrat validé.",
+          "outOfZone": "Une des adresses n'est plus desservie.",
+          "tooHeavy": "Un colis dépasse le poids maximal.",
+          "priceUnavailable": "Aucun prix n'est disponible pour cette commande.",
+          "phoneRequired": "Le compte n'a pas de numéro de téléphone confirmé.",
+          "holderGone": "La personne qui avait donné son accord n'est plus sur le compte.",
+          "unavailable": "La commande d'origine n'a plus toutes ses informations.",
+          "paymentRefused": "Le paiement a été refusé : demandez le détail à un agent ou au comptable.",
+          "late": "La commande n'a pas pu être passée à temps.",
+          "unknown": "La commande n'a pas pu être passée."
+        }
       }
     },
     "payouts": {

@@ -196,6 +196,7 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
       { kind: "customer", name: null },
     ]);
     expect(detail?.staff).toEqual({
+      recurring_order: null,
       channel: "phone",
       hold_reasons: ["latePayment"], // R209 BO-05
       driver: { id: "d1", name: "Driver Test", phone: "+21620000009" },
@@ -222,6 +223,7 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
     });
     const detail = await repo.get(staff, "11111111-1111-4111-8111-111111111111");
     expect(detail?.staff).toEqual({
+      recurring_order: null,
       channel: "web",
       hold_reasons: [],
       driver: null,

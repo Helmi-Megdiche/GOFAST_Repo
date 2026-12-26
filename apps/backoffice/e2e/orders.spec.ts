@@ -1502,3 +1502,72 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+const RECORD = "0196f000-0000-7000-8000-00000000c001";
+const RECURRING_ORDER = {
+  ...ORDER_A,
+  staff: { ...STAFF, recurring_order: { id: "rec-1", customer_record_id: RECORD } },
+};
+const header = (page: Page) => page.locator("main h1").locator("../..");
+
+for (const role of ["operations", "agent", "customer_service", "admin", "logistics"] as const) {
+  test(`CMD-11 BO-10 DR03 A03 (${role}): the order of a recurrence says so`, async ({ page }) => {
+    const api = await fakeApi(page, {
+      me: me(role),
+      order: { status: 200, body: RECURRING_ORDER },
+      handlers: [notesHandler(() => NOTES)],
+    });
+    await page.goto(`/fr/commandes/${ID_A}`);
+    await expect(header(page)).toContainText("Commande récurrente");
+    const link = header(page).getByRole("link", { name: /Commande récurrente/ });
+    // Logistics cannot open a customer: the mark alone.
+    if (role === "logistics") await expect(link).toHaveCount(0);
+    else await expect(link).toHaveAttribute("href", `/fr/clients/${RECORD}?onglet=recurrentes`);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+for (const [name, staff] of [
+  ["null", { ...STAFF, recurring_order: null }],
+  ["absent", STAFF],
+] as const) {
+  test(`CMD-11 A03: no mark when the recurrence is ${name}`, async ({ page }) => {
+    await fakeApi(page, {
+      me: me("operations"),
+      order: { status: 200, body: { ...ORDER_A, staff } },
+      handlers: [notesHandler(() => NOTES)],
+    });
+    await page.goto(`/fr/commandes/${ID_A}`);
+    await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
+    await expect(page.locator("main")).not.toContainText("Commande récurrente");
+  });
+}
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`CMD-11 A03 mark in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await fakeApi(page, {
+        me: me("operations"),
+        order: { status: 200, body: RECURRING_ORDER },
+        handlers: [notesHandler(() => NOTES)],
+      });
+      await page.goto(`/${locale.code}/commandes/${ID_A}`);
+      const t = messages[locale.code].backoffice.orders.detail;
+      await expect(header(page)).toContainText(t.recurring.mark);
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      for (const theme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await checkPage(page, locale);
+        const dir = process.env.SHOTS_DIR;
+        if (dir && locale.code !== "en" && (theme === "light" || viewport.width === 1440))
+          await page.screenshot({
+            path: `${dir}/cmd11-a03-${locale.code}-${viewport.width}-${theme}.png`,
+          });
+      }
+    });
+  }
+}

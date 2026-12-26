@@ -48,8 +48,8 @@ const ORDERS = new Set([
   "getOrder",
   "getOrderSlip", // CLX1: the same read, printed
   "getOrderCopy", // CMD-11: the same scope, read by the RLS
-  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0181), another's is 404
-  "createRecurringOrder",
+  "listRecurringOrders", // CMD-11: the owner's rows only (RLS of 0181); BO-10, DR03: staff read one customer's (RLS of 0193)
+  "createRecurringOrder", // CMD-11: this one and the next four are the owner's alone, another's is 404
   "getRecurringOrder",
   "stopRecurringOrder",
   "orderRecurringDay",
