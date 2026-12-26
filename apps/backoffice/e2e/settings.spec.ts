@@ -197,6 +197,37 @@ test("DR34 A33: units, a rule that is off, and a setting the screen does not kno
   await expect(dialog).toContainText("hors des limites");
 });
 
+test("AL20 DR34: admin asks for the number drivers call; it reads +216, left to right", async ({
+  page,
+}) => {
+  const f = fakes();
+  const fake = await signIn(page, f, "admin");
+  await page.goto("/fr/parametres");
+  const number = row(page, "driver_manager_phone");
+  await expect(number).toContainText("Numéro que les livreurs appellent");
+  await expect(number).toContainText("À fixer");
+  await number.getByRole("button").click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  await expect(dialog).toContainText(
+    "Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel.",
+  );
+  const field = dialog.getByRole("textbox", { name: "Nouveau numéro" });
+  await expect(field).toHaveAttribute("type", "tel");
+  await expect(field).toHaveAttribute("dir", "ltr");
+  await field.fill("71 234");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog).toContainText("Numéro invalide.");
+  await field.fill("71 234 567");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(number.locator('[dir="ltr"]').filter({ hasText: "+216 71 234 567" })).toBeVisible();
+  expect(fake.calls.find((c) => c.method === "POST")!.body).toEqual({
+    setting: "driver_manager_phone",
+    value: 21_671_234_567,
+  });
+  expect(fake.unexpected).toEqual([]);
+});
+
 test("R211 DR34: admin asks for a new credit ceiling from the contracts", async ({ page }) => {
   const f = fakes();
   const fake = await signIn(page, f, "admin");
@@ -355,7 +386,7 @@ test("BO-15 A33: automatic dispatch has its card, reads off, and says what an em
   const lead = row(page, "auto_dispatch_lead_minutes");
   await expect(lead).toContainText("Dispatch automatique : début de la recherche avant le créneau");
   await expect(lead).toContainText("Désactivé");
-  await expect(group.locator("li[data-setting]")).toHaveCount(4);
+  await expect(group.locator("li[data-setting]")).toHaveCount(5);
   await lead.getByRole("button").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Une valeur vide désactive le dispatch automatique");

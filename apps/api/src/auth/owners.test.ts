@@ -196,6 +196,10 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it("LIV-01: changeDriverPin is on the allow-list (the actor names the driver)", async () => {
+    expect(await new AuthOwners().allows(actor, op("changeDriverPin"))).toBe(true);
+  });
+
   it.each(["getDriverDuty", "setDriverDuty"])(
     "GH-205 DA2: %s is on the allow-list (the RLS and set_driver_duty decide)",
     async (id) => {
@@ -259,6 +263,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "cancelOrder",
       "cancelPayment",
       "cancelRound",
+      "changeDriverPin",
       "checkWeeklyControl",
       "closeAccountingMonth",
       "closeDriverAccess", // ZB3

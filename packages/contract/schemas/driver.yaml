@@ -41,8 +41,8 @@ DriverSignedIn:
   type: object
   description: >-
     The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the
-    session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings.
-  required: [driver_id, first_name, on_duty, session_token]
+    session id to send as `Authorization: Bearer`. It carries no phone of the driver, no e-mail and no earnings.
+  required: [driver_id, first_name, on_duty, manager_phone, pin_changed_at, session_token]
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -50,6 +50,14 @@ DriverSignedIn:
     on_duty:
       type: boolean
       description: LIV-02. True while the driver is available.
+    manager_phone:
+      type: [string, "null"]
+      pattern: "^\\+216[0-9]{8}$"
+      description: AL20. The number a driver calls to reach the logistics manager (setting `driver_manager_phone`). Null until it is set.
+    pin_changed_at:
+      type: [string, "null"]
+      format: date-time
+      description: The last `changeDriverPin` on this phone. Null while the PIN is the one chosen at the enrolment.
     session_token:
       type: [string, "null"]
       description: >-
@@ -57,8 +65,8 @@ DriverSignedIn:
         never in `localStorage`. Not a JWT.
 DriverMe:
   type: object
-  description: The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings.
-  required: [driver_id, first_name, on_duty]
+  description: The signed-in driver (`GET /v1/driver/session`). It carries no phone of the driver, no e-mail and no earnings.
+  required: [driver_id, first_name, on_duty, manager_phone, pin_changed_at]
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -66,6 +74,30 @@ DriverMe:
     on_duty:
       type: boolean
       description: LIV-02. True while the driver is available.
+    manager_phone:
+      type: [string, "null"]
+      pattern: "^\\+216[0-9]{8}$"
+      description: AL20. The number a driver calls to reach the logistics manager (setting `driver_manager_phone`). Null until it is set.
+    pin_changed_at:
+      type: [string, "null"]
+      format: date-time
+      description: The last `changeDriverPin` on this phone. Null while the PIN is the one chosen at the enrolment.
+DriverPinChange:
+  type: object
+  description: The PIN in force and the one that replaces it (`changeDriverPin`). Never logged.
+  required: [current_pin, new_pin]
+  additionalProperties: false
+  properties:
+    current_pin:
+      type: string
+      pattern: "^[0-9]+$"
+      format: password
+      description: Digits only. Of another length than the server setting, it is a wrong PIN.
+    new_pin:
+      type: string
+      pattern: "^[0-9]+$"
+      format: password
+      description: Digits only. The number of digits is a server setting (team decision, #189).
 Device:
   type: object
   description: >-

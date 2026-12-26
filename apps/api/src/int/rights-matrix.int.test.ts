@@ -4432,6 +4432,25 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // LIV-01: a driver changes the PIN of his own phone; a refused role writes nothing.
+  changeDriverPin: {
+    success: 204,
+    prepare: async (actor) => {
+      const own = actor.role === "driver" ? await driverActor() : undefined;
+      const target = own ?? (await driverActor());
+      return {
+        method: "PUT",
+        url: "/v1/driver/pin",
+        body: { current_pin: PIN, new_pin: "7305" },
+        cookie: own?.cookie,
+        snapshot: async () =>
+          JSON.stringify(
+            (await q("select pin_hash from core.driver_devices where id = $1", [target.device]))
+              .rows,
+          ),
+      };
+    },
+  },
   // GH-293 (EX16, LIV-02): a driver sends the position of his own phone; a refused role writes nothing.
   createPositions: {
     success: 200,

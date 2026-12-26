@@ -828,7 +828,7 @@ describe("CMD-11: recurring orders", () => {
     const r = await recurring(who, { sourceId: order.id });
     const detail = await read(who, r.id);
     expect(detail.copy.recipient.address.landmark).toBe("");
-    expect(JSON.stringify(detail)).not.toContain("9999");
+    expect(JSON.stringify(detail)).not.toContain("Code de porte");
   });
 
   it("CMD-11: a source not finished, Programmée, more than 20, bad weekdays or an end before the start are refused", async () => {

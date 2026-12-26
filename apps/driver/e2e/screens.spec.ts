@@ -114,6 +114,7 @@ for (const locale of LOCALES) {
       await tabs.getByRole("link", { name: t.tabs.profile }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(SAMI.firstName);
       // ZC8 made the profile longer than the phone.
+      await expect(page.getByRole("list", { name: t.vehicle.listLabel })).toBeVisible();
       await wholePage(page);
       await checkScreen(page, locale, "al20");
     });

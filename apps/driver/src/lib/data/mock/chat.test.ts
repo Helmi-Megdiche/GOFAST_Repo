@@ -7,7 +7,9 @@ import { CHAT_KEY, MISSIONS_KEY, OFFLINE_KEY } from "./tables";
 let driver: string | null = SAMI_ID;
 const port = createMockChatPort({
   currentSession: () =>
-    driver === null ? null : { driverId: driver, firstName: "x", deviceId: "d" },
+    driver === null
+      ? null
+      : { driverId: driver, firstName: "x", deviceId: "d", managerPhone: null },
 });
 const setStatus = (status: string) =>
   localStorage.setItem(

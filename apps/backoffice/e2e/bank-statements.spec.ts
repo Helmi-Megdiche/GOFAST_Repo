@@ -348,6 +348,70 @@ test("FIN-11 the doubt about the amounts is said again when the separator is cha
   await expect(doubt).toBeVisible();
 });
 
+test("FIN-11 the doubt about the amounts survives a change of account after an edit by hand", async ({
+  page,
+}) => {
+  // The last statement of one account took the two slip numbers for the debit and the credit.
+  const wrong = {
+    ...statement(1).columns,
+    label: 1,
+    reference: 2,
+    amount: { kind: "split" as const, debit: 3, credit: 4 },
+  };
+  const statements = [
+    statement(1, { account: "Compte ancien", columns: wrong }),
+    statement(2, {
+      account: "Compte courant",
+      columns: { ...statement(2).columns, amount: { kind: "signed", column: 5 } },
+    }),
+  ];
+  await signIn(page, bankApi({ lines: [], statements }));
+  await page.goto(IMPORT);
+  const doubt = page
+    .locator("main section")
+    .nth(2)
+    .getByText("La colonne du montant n’est pas sûre");
+  const text = [
+    "Date;Libellé;Référence;Bordereau de retrait;Bordereau de versement;Montant",
+    "01/12/2026;A;R1;4521;;-25",
+    "02/12/2026;B;R2;;4522;40",
+  ].join("\n");
+  await choose(page, file("releve-comptes.csv", text));
+  const account = select(page, "Compte bancaire");
+  await account.selectOption("Compte ancien");
+  await expect(select(page, "Colonne du débit")).toHaveValue("3");
+  await expect(doubt).toBeVisible();
+  await select(page, "Colonne du libellé").selectOption("2");
+  await expect(doubt).toBeVisible();
+  for (const other of ["Compte courant", { label: "Un autre compte…" }, ""]) {
+    await account.selectOption(other);
+    await expect(select(page, "Colonne du débit")).toHaveValue("3");
+    await expect(doubt).toBeVisible();
+  }
+  await select(page, "Montants").selectOption("signed");
+  await select(page, "Colonne du montant").selectOption("5");
+  await expect(doubt).toHaveCount(0);
+});
+
+test("FIN-11 an amount left in another column than the debit and the credit is doubted", async ({
+  page,
+}) => {
+  await signIn(page, bankApi({ lines: [], statements: [] }));
+  await page.goto(IMPORT);
+  const text = [
+    "Date;Libellé;Bordereau de retrait;Bordereau de versement;Montant",
+    "01/12/2026;A;1200;0;1200",
+    "02/12/2026;B;0;300;300",
+    "03/12/2026;C;0;0;50",
+  ].join("\n");
+  await choose(page, file("releve-ailleurs.csv", text));
+  await expect(select(page, "Montants")).toHaveValue("split");
+  await expect(page.locator("main [data-skipped]")).toContainText("Ligne 4");
+  await expect(
+    page.locator("main section").nth(2).getByText("La colonne du montant n’est pas sûre"),
+  ).toBeVisible();
+});
+
 test("FIN-11 a direction column with dots; a lost answer keeps its key and imports once", async ({
   page,
 }) => {
