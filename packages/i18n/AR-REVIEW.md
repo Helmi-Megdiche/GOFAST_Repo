@@ -519,22 +519,28 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signIn.submit` | تسجيل الدخول | Se connecter | [ ] |
 | `auth.signIn.submitting` | جارٍ تسجيل الدخول… | Connexion… | [ ] |
 | `auth.signIn.title` | تسجيل الدخول إلى حسابك | Connexion à votre compte | [ ] |
+| `auth.signUp.backToForm` | العودة إلى التسجيل | Revenir à l'inscription | [ ] |
+| `auth.signUp.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
+| `auth.signUp.companyRefused` | رُفض المعرّف الجبائي أو عنوان الفوترة، فلم يُنشأ الحساب. أعيدوا التسجيل. هذان الحقلان اختياريان، ويمكنكم ملؤهما لاحقًا في صفحة مؤسستكم. | Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.created` | تم إنشاء الحساب. | Compte créé. | [ ] |
 | `auth.signUp.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
 | `auth.signUp.emailLater` | تم إنشاء الحساب. لم تتم إضافة بريدك الإلكتروني بعد: يمكنك تأكيده لاحقًا برمز يُرسل إلى هذا العنوان. | Compte créé. Votre e-mail n'est pas encore ajouté : vous pourrez le confirmer plus tard, avec un code envoyé à cette adresse. | [ ] |
 | `auth.signUp.emailLaterConfirm` | تأكيد بريدي الإلكتروني | Confirmer mon e-mail | [ ] |
 | `auth.signUp.emailLaterContinue` | متابعة | Continuer | [ ] |
+| `auth.signUp.invoiceHint` | يُطبع المعرّف الجبائي والعنوان على فواتيركم. يمكنكم إضافتهما لاحقًا في صفحة مؤسستكم. | Le matricule et l'adresse sont imprimés sur vos factures. Vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.kindLegend` | نوع الحساب | Type de compte | [ ] |
 | `auth.signUp.kinds.customer.text` | شحنات عرضية | Envois ponctuels | [ ] |
 | `auth.signUp.kinds.customer.title` | فرد | Particulier | [ ] |
 | `auth.signUp.kinds.merchant.text` | كميات وعقد | Volumes et contrat | [ ] |
 | `auth.signUp.kinds.merchant.title` | تاجر | Commerçant | [ ] |
+| `auth.signUp.legalName` | الاسم الاجتماعي | Raison sociale | [ ] |
 | `auth.signUp.name` | الاسم الكامل | Nom complet | [ ] |
 | `auth.signUp.password` | كلمة المرور | Mot de passe | [ ] |
 | `auth.signUp.passwordHint` | {count} أحرف على الأقل | {count} caractères au minimum | [ ] |
 | `auth.signUp.phone` | الهاتف | Téléphone | [ ] |
 | `auth.signUp.phoneHint` | ستتلقى رمزًا برسالة نصية. | Vous recevrez un code par SMS. | [ ] |
 | `auth.signUp.submit` | متابعة | Continuer | [ ] |
+| `auth.signUp.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
 | `auth.signUp.terms` | أوافق على <cgv>شروط البيع</cgv> و<privacy>سياسة الخصوصية</privacy>. | J'accepte les <cgv>CGV</cgv> et la <privacy>politique de confidentialité</privacy>. | [ ] |
 | `auth.signUp.title` | إنشاء حساب | Créer un compte | [ ] |
 | `backoffice.accounting.accountLabel` | الحساب | Compte | [ ] |
@@ -788,6 +794,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_name_changed` | تصحيح اسم سائق | Nom d'un livreur corrigé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
+| `backoffice.audit.actions.driver_pin_changed` | تغيير رمز PIN لسائق | Code PIN d'un livreur changé | [ ] |
 | `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
 | `backoffice.audit.actions.equipment_created` | إضافة معدّة | Matériel ajouté | [ ] |
 | `backoffice.audit.actions.fleetExpense_changed` | تعديل مصروف | Dépense modifiée | [ ] |
@@ -959,6 +966,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.active` | مفعّل | Actif | [ ] |
 | `backoffice.audit.fields.amount_millimes` | المبلغ | Montant | [ ] |
 | `backoffice.audit.fields.assignee_id` | المكلّف | Responsable | [ ] |
+| `backoffice.audit.fields.billing_address` | عنوان الفوترة | Adresse de facturation | [ ] |
 | `backoffice.audit.fields.body_ar` | النص العربي | Texte arabe | [ ] |
 | `backoffice.audit.fields.body_en` | النص الإنجليزي | Texte anglais | [ ] |
 | `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
@@ -1097,6 +1105,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.document_vehicle_months` | مدة حفظ وثائق المركبات، بالأشهر | Conservation des documents de véhicule, en mois | [ ] |
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
+| `backoffice.audit.settings.driver_manager_phone` | الرقم الذي يتصل به السائقون | Numéro que les livreurs appellent | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
 | `backoffice.audit.settings.forbidden_objects` | الأشياء الممنوعة | Objets interdits | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
@@ -1854,6 +1863,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.active` | نشط | Actif | [ ] |
 | `backoffice.client.addresses` | العناوين | Adresses | [ ] |
 | `backoffice.client.back` | العملاء | Clients | [ ] |
+| `backoffice.client.billing.address` | عنوان الفوترة | Adresse de facturation | [ ] |
+| `backoffice.client.billing.hint` | يُطبع على الفواتير القادمة. | Imprimé sur les prochaines factures. | [ ] |
+| `backoffice.client.billing.notGiven` | غير مذكور | Non renseigné | [ ] |
+| `backoffice.client.billing.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
+| `backoffice.client.billing.title` | الفوترة | Facturation | [ ] |
 | `backoffice.client.call` | اتصال | Appeler | [ ] |
 | `backoffice.client.claims.openedOn` | فُتحت في | Ouverte le | [ ] |
 | `backoffice.client.closed` | مغلق | Fermé | [ ] |
@@ -2084,6 +2098,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
 | `backoffice.customers.errors.stillMember` | عاد هذا الشخص عضوًا في شركة. احذفه منها قبل إغلاق حسابه. | Cette personne est de nouveau membre d'une entreprise. Retirez-la avant de fermer son compte. | [ ] |
 | `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.customers.form.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
+| `backoffice.customers.form.billingHint` | يُطبع على الفواتير القادمة. الفواتير الصادرة لا تتغيّر. | Imprimée sur les prochaines factures. Les factures déjà émises ne changent pas. | [ ] |
 | `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.customers.form.companyName` | الاسم الاجتماعي | Raison sociale | [ ] |
 | `backoffice.customers.form.contactLocked` | العميل يستعمل حسابه: هو وحده من يغيّر هذا الحقل. | Le client utilise son compte : il modifie lui-même ce champ. | [ ] |
@@ -2107,6 +2123,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.form.saved` | تم تحديث العميل. | Client mis à jour. | [ ] |
 | `backoffice.customers.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.customers.form.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
+| `backoffice.customers.form.taxNumberInvalid` | استعمل حروفا لاتينية وأرقاما ومسافات والرموز ⁦/ . -⁩ مع رقم واحد على الأقل. | Utilisez des lettres latines, des chiffres, des espaces et les signes / . - avec au moins un chiffre. | [ ] |
 | `backoffice.customers.loading` | جارٍ تحميل العملاء… | Chargement des clients… | [ ] |
 | `backoffice.customers.noName` | عميل بلا اسم | Client sans nom | [ ] |
 | `backoffice.customers.open` | فتح | Ouvrir | [ ] |
@@ -5729,6 +5746,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
 | `backoffice.settings.request.done` | أُرسل الطلب. لا يتغير شيء قبل موافقة الإدارة. | Demande envoyée. Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.invalid` | أدخل عدداً صالحاً. | Saisissez un nombre valide. | [ ] |
+| `backoffice.settings.request.invalidPhone` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
 | `backoffice.settings.request.invalidTime` | أدخل ساعة صالحة، مثلاً 17:30. | Saisissez une heure valide, par exemple 17:30. | [ ] |
 | `backoffice.settings.request.label.centimeters` | أطول ضلع الجديد (سم) | Nouveau plus grand côté (cm) | [ ] |
 | `backoffice.settings.request.label.count` | القيمة الجديدة (العدد) | Nouvelle valeur (nombre) | [ ] |
@@ -5744,15 +5762,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.label.months` | المدة الجديدة (بالأشهر) | Nouvelle durée (mois) | [ ] |
 | `backoffice.settings.request.label.number` | القيمة الجديدة | Nouvelle valeur | [ ] |
 | `backoffice.settings.request.label.percent` | القيمة الجديدة (%) | Nouvelle valeur (%) | [ ] |
+| `backoffice.settings.request.label.phone` | الرقم الجديد | Nouveau numéro | [ ] |
 | `backoffice.settings.request.label.seconds` | القيمة الجديدة (بالثواني) | Nouvelle valeur (secondes) | [ ] |
 | `backoffice.settings.request.label.time` | الساعة القصوى الجديدة (HH:MM) | Nouvelle heure limite (HH:MM) | [ ] |
 | `backoffice.settings.request.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
+| `backoffice.settings.request.noPhone` | بدون رقم: لا يعرض التطبيق الاتصال | Aucun numéro : l'application ne montre pas l'appel | [ ] |
 | `backoffice.settings.request.noTexts` | بدون قائمة | Aucune liste | [ ] |
 | `backoffice.settings.request.noTime` | بدون ساعة قصوى | Aucune heure limite | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
 | `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
+| `backoffice.settings.request.phoneHint` | مسؤول اللوجستيك. ما دام فارغًا، لا يعرض التطبيق الاتصال. | Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
@@ -6824,6 +6845,17 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cashEntry.submitDifferent` | تأكيد مبلغ مختلف | Valider un montant différent | [ ] |
 | `driverApp.cashEntry.title` | الأموال المستلمة | Espèces reçues | [ ] |
 | `driverApp.cashEntry.toCollect` | المبلغ المطلوب تحصيله | Montant à encaisser | [ ] |
+| `driverApp.changePin.confirm` | أدخله مرة ثانية | Saisissez-le une deuxième fois | [ ] |
+| `driverApp.changePin.current` | أدخل رمزك الحالي | Saisissez votre code actuel | [ ] |
+| `driverApp.changePin.locked` | محاولات كثيرة جدًا. يمكنك المحاولة من جديد على الساعة <at></at>. | Trop d'essais. Vous pourrez réessayer à <at></at>. | [ ] |
+| `driverApp.changePin.mismatch` | رمزا PIN غير متطابقين. ابدأ من جديد. | Les deux codes PIN sont différents. Recommencez. | [ ] |
+| `driverApp.changePin.next` | اختر رمزك الجديد | Choisissez votre nouveau code | [ ] |
+| `driverApp.changePin.offline` | لا توجد شبكة. لم يتغيّر رمزك. حاول من جديد عند عودة الشبكة. | Pas de réseau. Votre code n'a pas changé. Réessayez quand le réseau revient. | [ ] |
+| `driverApp.changePin.same` | يجب أن يكون الرمز الجديد مختلفًا عن الحالي. | Le nouveau code doit être différent de l'actuel. | [ ] |
+| `driverApp.changePin.saving` | جارٍ تغيير الرمز… | Changement du code… | [ ] |
+| `driverApp.changePin.step` | الخطوة {step} من 3 | Étape {step} sur 3 | [ ] |
+| `driverApp.changePin.unknown` | لا يوجد رد. ربما تغيّر رمزك بالفعل: إذا رُفض الرمز القديم، استعمل الرمز الجديد. | Pas de réponse. Votre code a peut-être déjà changé : si l'ancien est refusé, utilisez le nouveau. | [ ] |
+| `driverApp.changePin.wrong` | الرمز الحالي غير صحيح. | Code actuel incorrect. | [ ] |
 | `driverApp.chat.back` | العودة إلى التسليم | Retour à la livraison | [ ] |
 | `driverApp.chat.closed` | لم تعد عملية التسليم جارية: المحادثة مغلقة. | La livraison n'est plus en cours : la conversation est fermée. | [ ] |
 | `driverApp.chat.customer` | العميل | Client | [ ] |
@@ -7065,6 +7097,22 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |
 | `driverApp.handover.waitingReceipt` | سيصلك هنا وصل بمجرد تأكيد التسليم. | Vous recevrez un reçu ici dès que la remise sera confirmée. | [ ] |
 | `driverApp.handover.waitingTitle` | توجّه إلى الصندوق | Présentez-vous à la caisse | [ ] |
+| `driverApp.help.back` | رجوع | Retour | [ ] |
+| `driverApp.help.cash.answer` | سجّل في المهمة كل مبلغ تستلمه. تعرض خانة الصندوق مجموع ما لديك والحد الأقصى. عند تسليم الصندوق، تؤكد أنت وأمين الصندوق، ويحصل كل منكما على وصل. | Saisissez chaque montant reçu dans la mission. L'onglet Caisse montre votre total et votre plafond. À la remise, vous et le caissier confirmez, et chacun reçoit un reçu. | [ ] |
+| `driverApp.help.cash.question` | المبالغ النقدية | Les espèces | [ ] |
+| `driverApp.help.failed.answer` | اختر السبب في المهمة والتقط صورة. يتم إبلاغ المسؤول. | Choisissez le motif dans la mission et prenez une photo. Le responsable est prévenu. | [ ] |
+| `driverApp.help.failed.question` | لا أستطيع الاستلام أو التسليم | Je ne peux pas collecter ou livrer | [ ] |
+| `driverApp.help.lost.answer` | أبلغ مسؤولك فورًا: يمكنه إزالة هذا الهاتف عن بُعد. | Prévenez tout de suite votre responsable : il peut retirer ce téléphone à distance. | [ ] |
+| `driverApp.help.lost.question` | ضاع الهاتف أو سُرق | Téléphone perdu ou volé | [ ] |
+| `driverApp.help.noCode.answer` | يعرض التطبيق وسائل الإثبات الأخرى الممكنة لهذا الطرد: صورة، أو توقيع وصورة. إذا كان الطرد بالدفع عند التسليم أو ذا قيمة عالية، يجب أولًا أن يؤكد وكيل عبر الهاتف. | L'application montre les autres preuves possibles pour ce colis : une photo, ou une signature et une photo. Pour un colis à payer à la livraison ou de grande valeur, un agent doit d'abord valider au téléphone. | [ ] |
+| `driverApp.help.noCode.question` | المستلم ليس لديه الرمز | Le destinataire n'a pas son code | [ ] |
+| `driverApp.help.noMission.answer` | انتقل إلى الخدمة من شاشة المهام. تحقّق من الأذونات في ملفك الشخصي: الموقع والإشعارات والكاميرا. إذا انتهت صلاحية تأمين مركبتك أو فحصها الفني، فلا يمكن إسناد أي مهمة إليك: اتصل بمسؤولك. | Passez en service sur l'écran Missions. Vérifiez vos autorisations dans le profil : position, notifications, appareil photo. Si l'assurance ou la visite technique de votre véhicule n'est plus valable, aucune mission ne peut vous être donnée : appelez votre responsable. | [ ] |
+| `driverApp.help.noMission.question` | لا تصلني أي مهمة | Je ne reçois pas de mission | [ ] |
+| `driverApp.help.offline.answer` | واصل مهمتك. تبقى عمليات الاستلام والتسليم والمبالغ النقدية والصور في الهاتف وتُرسل عند عودة الشبكة. على iPhone، افتح GOFAST من جديد عند عودة الشبكة. | Continuez votre mission. Vos collectes, livraisons, encaissements et photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez GOFAST quand le réseau revient. | [ ] |
+| `driverApp.help.offline.question` | ليست لديّ شبكة | Je n'ai pas de réseau | [ ] |
+| `driverApp.help.pin.answer` | لتغييره، افتح «تغيير رمز PIN» في ملفك الشخصي. بعد عدة رموز خاطئة، يُقفل تسجيل الدخول لبضع دقائق. نسيت الرمز: اتصل بمسؤولك. | Pour le changer, ouvrez Changer mon code PIN dans le profil. Après plusieurs codes faux, la connexion est bloquée quelques minutes. Code oublié : appelez votre responsable. | [ ] |
+| `driverApp.help.pin.question` | رمز PIN الخاص بي | Mon code PIN | [ ] |
+| `driverApp.help.title` | مساعدة | Aide | [ ] |
 | `driverApp.history.backToHistory` | العودة إلى السجل | Retour à l'historique | [ ] |
 | `driverApp.history.courses` | {count, plural, zero {<n></n> مهمة} one {مهمة واحدة} two {مهمتان} few {<n></n> مهام} many {<n></n> مهمة} other {<n></n> مهمة}} | {count, plural, one {<n></n> course} other {<n></n> courses}} | [ ] |
 | `driverApp.history.dayEmpty` | لا توجد مهام في هذا اليوم. | Aucune course ce jour-là. | [ ] |
@@ -7286,6 +7334,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.position.openPermissions` | عرض الأذونات | Voir les autorisations | [ ] |
 | `driverApp.position.resume` | استئناف الخدمة | Reprendre le service | [ ] |
 | `driverApp.position.unavailable` | تعذّر تحديد موقعك. تأكد من تفعيل خدمة الموقع في هاتفك. | Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone. | [ ] |
+| `driverApp.profile.callManager` | الاتصال بمسؤولي | Appeler mon responsable | [ ] |
+| `driverApp.profile.changePin` | تغيير رمز PIN | Changer mon code PIN | [ ] |
+| `driverApp.profile.help` | مساعدة | Aide | [ ] |
+| `driverApp.profile.pinChanged` | تم تغيير رمز PIN. | Code PIN changé. | [ ] |
 | `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
 | `driverApp.proof.codeOrAgentPhoneWithSignatureAndPhoto` | الرمز إلزامي؛ وإلا تحقق هاتفي مع توقيع وصورة | Code obligatoire ; à défaut, validation par téléphone avec signature et photo | [ ] |
 | `driverApp.proof.codeOrPhotoWithPosition` | رمز أو صورة مع الموقع | Code ou photo avec position | [ ] |
@@ -7433,6 +7485,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.attachmentBadType` | تُقبل الصور وملفات PDF فقط. | Seuls les images et les PDF sont acceptés. | [ ] |
 | `forms.errors.attachmentStorageFull` | لا يمكننا استقبال الملفات حاليا. أرسل رسالتك دون ملف، أو أعد المحاولة لاحقا. | Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard. | [ ] |
 | `forms.errors.attachmentTooLarge` | حجم الملف يتجاوز 5 ميغابايت. | Le fichier dépasse 5 Mo. | [ ] |
+| `forms.errors.billingAddressInvalid` | عنوان فوترة غير صالح. | Adresse de facturation invalide. | [ ] |
 | `forms.errors.captchaRequired` | أكّد أنك لست روبوتًا. | Confirmez que vous n'êtes pas un robot. | [ ] |
 | `forms.errors.codeIncomplete` | أدخل الرمز كاملًا. | Saisissez le code complet. | [ ] |
 | `forms.errors.countInvalid` | أدخل عددًا صحيحًا من 1 إلى 10. | Indiquez un nombre entier de 1 à 10. | [ ] |
@@ -7450,6 +7503,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.serviceRequired` | اختر خدمة. | Choisissez un service. | [ ] |
 | `forms.errors.slotPast` | انقضى هذا الموعد. اختر موعدًا آخر. | Ce créneau est passé. Choisissez-en un autre. | [ ] |
 | `forms.errors.slotRequired` | اختر موعدًا. | Choisissez un créneau. | [ ] |
+| `forms.errors.taxNumberInvalid` | معرّف جبائي غير صالح: أرقام وحروف لاتينية ومسافات والرموز / . - فقط، مع رقم واحد على الأقل. | Matricule fiscal invalide : des chiffres, des lettres latines, des espaces et les signes / . -, avec au moins un chiffre. | [ ] |
 | `forms.errors.termsRequired` | وافق على الشروط للمتابعة. | Acceptez les conditions pour continuer. | [ ] |
 | `forms.errors.trackingInvalid` | رقم التتبع يشبه ‎FG-7K4M-2QXP‎. | Le numéro de suivi ressemble à FG-7K4M-2QXP. | [ ] |
 | `forms.errors.weightInvalid` | أدخل الوزن بالكغ، مثلًا 2 أو 2.5. | Indiquez un poids en kg, par exemple 2 ou 2,5. | [ ] |
@@ -7717,10 +7771,20 @@ native-speaker review before release (CLAUDE.md).
 | `merchantCompany.contract.pending` | في انتظار الاعتماد | En attente de validation | [ ] |
 | `merchantCompany.contract.terms` | أجل الدفع | Délai de paiement | [ ] |
 | `merchantCompany.contract.title` | العقد | Contrat | [ ] |
-| `merchantCompany.legal.correct` | لتصحيح هذه المعلومات، <link>اتصل بـ GOFAST</link>. | Pour corriger ces informations, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.appliesNext` | تُطبَّق التغييرات على الفواتير القادمة. أما الفواتير الصادرة فتبقى كما هي. | Les changements s'appliquent aux prochaines factures. Les factures déjà émises restent telles quelles. | [ ] |
+| `merchantCompany.legal.billingAddress` | عنوان الفوترة | Adresse de facturation | [ ] |
+| `merchantCompany.legal.cancel` | إلغاء | Annuler | [ ] |
+| `merchantCompany.legal.closed` | حساب مؤسستكم مغلق: لم يعد بالإمكان تعديل هذه المعلومات. | Le compte de votre entreprise est fermé : ces informations ne peuvent plus être modifiées. | [ ] |
+| `merchantCompany.legal.correct` | لتصحيح الاسم الاجتماعي، <link>اتصلوا بـ GOFAST</link>. | Pour corriger la raison sociale, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.edit` | تعديل | Modifier | [ ] |
 | `merchantCompany.legal.error` | تعذّر تحميل المعلومات القانونية. | Impossible de charger les informations légales. | [ ] |
+| `merchantCompany.legal.failed` | تعذّر الحفظ. أعيدوا المحاولة، أو ألغوا لرؤية ما هو مسجَّل. | L'enregistrement a échoué. Réessayez, ou annulez pour voir ce qui est enregistré. | [ ] |
+| `merchantCompany.legal.formTitle` | تعديل معلومات الفوترة | Modifier les informations de facturation | [ ] |
 | `merchantCompany.legal.name` | الاسم الاجتماعي | Raison sociale | [ ] |
-| `merchantCompany.legal.noTaxNumber` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.noneOnInvoices` | لن تحمل فواتيركم معرّفًا جبائيًا ولا عنوان فوترة. | Vos factures ne porteront ni matricule fiscal ni adresse de facturation. | [ ] |
+| `merchantCompany.legal.notGiven` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.save` | حفظ | Enregistrer | [ ] |
+| `merchantCompany.legal.saved` | حُفظت المعلومات. | Informations enregistrées. | [ ] |
 | `merchantCompany.legal.since` | عميل منذ | Client depuis | [ ] |
 | `merchantCompany.legal.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `merchantCompany.legal.title` | المعلومات القانونية | Informations légales | [ ] |

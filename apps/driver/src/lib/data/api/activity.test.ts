@@ -42,7 +42,9 @@ function setup(handler: (request: Request) => Promise<Response>, driver: string 
   const activity = createApiActivity(
     {
       currentSession: () =>
-        current === null ? null : { driverId: current, firstName: "Sami", deviceId: "d" },
+        current === null
+          ? null
+          : { driverId: current, firstName: "Sami", deviceId: "d", managerPhone: null },
     },
     {
       fetch: fetchImpl,

@@ -142,7 +142,12 @@ function teif(
     `<Dtm><DateText format="ddMMyy" functionCode="I-31">${tunisDate(doc.issuedAt)}</DateText></Dtm>` +
     `<PartnerSection>` +
     `<PartnerDetails functionCode="I-62"><Nad><PartyIdentifier type="I-01">${e(seller.taxId)}</PartyIdentifier></Nad></PartnerDetails>` +
-    `<PartnerDetails functionCode="I-64"><Nad><PartyName>${e(doc.buyer.name)}</PartyName>` +
+    `<PartnerDetails functionCode="I-64"><Nad>` +
+    // PROVISIONAL (WA2): the buyer's tax number as the seller's; left out for a private customer, who has none.
+    (doc.buyer.taxNumber === null
+      ? ""
+      : `<PartyIdentifier type="I-01">${e(doc.buyer.taxNumber)}</PartyIdentifier>`) +
+    `<PartyName>${e(doc.buyer.name)}</PartyName>` +
     (doc.buyer.address === null ? "" : `<PartyAddress>${e(doc.buyer.address)}</PartyAddress>`) +
     `</Nad></PartnerDetails>` +
     `</PartnerSection>` +

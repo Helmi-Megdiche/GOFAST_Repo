@@ -141,7 +141,7 @@
   "PRO-01": {
    "state": "done",
    "name": "Company account with several users",
-   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2). Team list, company page and contract terms for the company admins only (H5)"
+   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2), where the admin changes the tax number and the billing address, both asked at sign-up (WA2). Team list, company page and contract terms for the company admins only (H5)"
   },
   "PRO-02": {
    "state": "done",
@@ -234,7 +234,7 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). Left: a real phone on a real server, and a try on a real iPhone"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). The driver can change their PIN, call the manager and read the help from the profile (ZC11). Left: a real phone on a real server, and a try on a real iPhone"
   },
   "LIV-02": {
    "state": "partial",
@@ -278,7 +278,8 @@
   },
   "FIN-01": {
    "state": "done",
-   "name": "Automatic invoice at the end of an order"
+   "name": "Automatic invoice at the end of an order",
+   "note": "Carries the company's tax number and billing address as they were at issue (WA2)"
   },
   "FIN-02": {
    "state": "done",
@@ -523,12 +524,27 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "WC1",
+   "group": "jan15",
+   "title": "Rehearsal of a whole delivery day on the real system: order, confirmation, dispatch, delivery with the code, cash with a gap, invoice",
+   "state": "done",
+   "prs": [680]
+  },
+  {
    "id": "ZC9b",
    "group": "jan15",
    "title": "Driver app: dispatch sees the position of a driver whose phone has a wrong clock",
    "state": "done",
    "prs": [670],
    "note": "To try on a real phone with the clock 10 minutes ahead and behind"
+  },
+  {
+   "id": "ZC11",
+   "group": "jan15",
+   "title": "The driver calls the manager, changes their PIN and reads the help from their profile",
+   "state": "done",
+   "prs": [675],
+   "note": "GOFAST gives the number to call; the row is hidden until then. To try on a real phone"
   },
   {
    "id": "ZC9",
@@ -1787,6 +1803,13 @@
    "title": "Android client app: six faults found on a real phone, clock, largest text size, Back, arrival time (APP-01, SUI-01)",
    "state": "done",
    "prs": [628]
+  },
+  {
+   "id": "WA2",
+   "group": "merchants",
+   "title": "A company's tax number and billing address: asked at sign-up, changed by its admin or by staff, printed on the next invoices and sent to El Fatoora (PRO-01, FIN-01, FIN-03)",
+   "state": "done",
+   "prs": [681]
   },
   {
    "id": "ZC10",

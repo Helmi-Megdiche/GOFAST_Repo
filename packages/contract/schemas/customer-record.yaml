@@ -168,6 +168,7 @@ CustomerRecord:
     - email_locked
     - offers
     - tax_number
+    - billing_address
     - orders_30d
     - returned_30d
     - revenue_30d_millimes
@@ -215,6 +216,9 @@ CustomerRecord:
     tax_number:
       type: [string, "null"]
       description: Matricule fiscal (PRO-01). Null for a private customer.
+    billing_address:
+      type: [string, "null"]
+      description: The address on the invoices of a company (FIN-01). Null for a private customer.
     orders_30d: { type: integer, minimum: 0 }
     returned_30d: { type: integer, minimum: 0 }
     revenue_30d_millimes:
@@ -277,11 +281,13 @@ CustomerRecordCreate:
     phone: { $ref: "common.yaml#/PhoneE164" }
     email: { type: [string, "null"], format: email, maxLength: 254, default: null }
     tax_number:
-      type: [string, "null"]
-      minLength: 1
-      maxLength: 40
+      description: Merchant only.
       default: null
-      description: Merchant only. No format is checked, the cahier gives none.
+      $ref: "company.yaml#/TaxNumberInput"
+    billing_address:
+      description: Merchant only.
+      default: null
+      $ref: "company.yaml#/BillingAddressInput"
     locale:
       $ref: "common.yaml#/Locale"
       description: The language of the messages to this person. French when absent.
@@ -292,6 +298,9 @@ CustomerRecordUpdate:
   properties:
     name: { type: string, minLength: 1, maxLength: 120 }
     contact_name: { type: string, minLength: 1, maxLength: 120 }
-    tax_number: { type: [string, "null"], minLength: 1, maxLength: 40 }
+    tax_number:
+      $ref: "company.yaml#/TaxNumberInput"
+    billing_address:
+      $ref: "company.yaml#/BillingAddressInput"
     phone: { $ref: "common.yaml#/PhoneE164" }
     email: { type: [string, "null"], format: email, maxLength: 254 }

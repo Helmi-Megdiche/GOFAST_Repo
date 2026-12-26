@@ -327,6 +327,7 @@ describe("definer functions", () => {
       "cancel_driver_registration", // ZB3 (0185), as the six others of the end of a driver
       "cancel_order",
       "cash_weight_price_moved", // R208 (0129): a trigger function
+      "change_driver_pin", // LIV-01 (0197): the driver's own, owned by fastgo_driver_writer
       "claim_actor",
       "claim_assignees", // BO-12 (0088)
       "claim_attachment_file", // GH-413 (0110), as claim_attachments and the two helpers
@@ -434,6 +435,7 @@ describe("definer functions", () => {
       "driver_missions",
       "driver_on_the_way", // SUI-06 (0151): internal, owned by fastgo_order_writer, as the two that call it
       "driver_performance", // RB4 (0119): DR19, owned by fastgo_order_writer, called by the app; it checks the role
+      "driver_pin_hash", // LIV-01 (0197): the hash the API verifies, the caller's own
       "driver_planning", // LIV-11 (0154)
       "driver_planning_days", // LIV-11 (0154): internal
       "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
@@ -664,6 +666,7 @@ describe("definer functions", () => {
       "send_mission_message", // ESP-07 (0157)
       "send_order_message", // ESP-07 (0157)
       "session_account",
+      "set_company_identity", // WA2 (0198): owned by fastgo_account_writer, called by the app
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
       "set_driver_shifts", // LIV-11 (0154)
@@ -1058,6 +1061,7 @@ describe("definer functions", () => {
           "create_customer", // BOR7 (0095)
           "customer_person",
           "update_customer",
+          "set_company_identity", // WA2 (0198)
           "customer_suspension", // BOR8 (0101)
           "set_customer_suspension",
           "close_former_member", // QH2 (0174)
@@ -1131,6 +1135,7 @@ describe("definer functions", () => {
         "driver_register_device",
         "driver_registration_open",
         "driver_registration_wrong_code",
+        "change_driver_pin", // LIV-01 (0197)
         // GH-62 (0121): the app calls all eight
         "accept_driver_application",
         "add_driver_application_file",
@@ -1221,6 +1226,7 @@ describe("definer functions", () => {
             "driver_register_device",
             "driver_registration_open",
             "driver_registration_wrong_code",
+            "change_driver_pin", // LIV-01 (0197)
             "accept_driver_application", // GH-62
             "add_driver_application_file", // GH-62
             "driver_application_documents", // GH-62

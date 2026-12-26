@@ -17,7 +17,13 @@ const json = (status: number, data: unknown, headers: Record<string, string> = {
 const errorBody = (code: string, fields: { name: string; reason: string }[] = []) => ({
   error: { code, message: "x", fields, trace_id: "t1" },
 });
-const me = { driver_id: DRIVER, first_name: "Sami", on_duty: false };
+const me = {
+  driver_id: DRIVER,
+  first_name: "Sami",
+  on_duty: false,
+  manager_phone: null,
+  pin_changed_at: null,
+};
 const signedIn = { ...me, session_token: null };
 
 type Fetch = (request: Request) => Promise<Response>;
@@ -108,7 +114,7 @@ describe("signIn (POST /v1/driver/sessions)", () => {
     const result = await auth.signIn(PIN);
     expect(result).toEqual({
       ok: true,
-      session: { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE },
+      session: { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE, managerPhone: null },
     });
     expect(await bodyOf(fetchImpl.mock.calls[0]![0])).toEqual({
       device_id: DEVICE,
@@ -119,6 +125,7 @@ describe("signIn (POST /v1/driver/sessions)", () => {
       driverId: DRIVER,
       firstName: "Sami",
       deviceId: DEVICE,
+      managerPhone: null,
     });
   });
 
@@ -218,11 +225,17 @@ describe("restore (GET /v1/driver/session)", () => {
   it("200: the session, kept in memory", async () => {
     const { auth, fetchImpl } = setup(async () => json(200, me));
     expect(auth.currentSession()).toBeNull();
-    expect(await auth.restore()).toEqual({ driverId: DRIVER, firstName: "Sami", deviceId: DEVICE });
+    expect(await auth.restore()).toEqual({
+      driverId: DRIVER,
+      firstName: "Sami",
+      deviceId: DEVICE,
+      managerPhone: null,
+    });
     expect(auth.currentSession()).toEqual({
       driverId: DRIVER,
       firstName: "Sami",
       deviceId: DEVICE,
+      managerPhone: null,
     });
     expect(new URL(fetchImpl.mock.calls[0]![0].url).pathname).toBe("/v1/driver/session");
   });
@@ -415,7 +428,7 @@ describe("S4: a sign-in whose answer was lost asks the server", () => {
     });
     expect(await auth.signIn(PIN)).toEqual({
       ok: true,
-      session: { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE },
+      session: { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE, managerPhone: null },
     });
     expect(new URL(fetchImpl.mock.calls[1]![0].url).pathname).toBe("/v1/driver/session");
   });

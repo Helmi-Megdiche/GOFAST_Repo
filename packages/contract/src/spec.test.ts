@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -519,6 +520,7 @@ describe("GH-49 driver routes", () => {
     ["getDriverDuty", "GET", "/v1/driver/duty", ["driver"], "none", "addition"],
     ["setDriverDuty", "PUT", "/v1/driver/duty", ["driver"], "state", "addition"],
     ["listMissions", "GET", "/v1/missions", ["driver"], "none", "cahier"],
+    ["changeDriverPin", "PUT", "/v1/driver/pin", ["driver"], "none", "addition"],
     ["acceptMission", "POST", "/v1/missions/{id}/accept", ["driver"], "state", "cahier"],
     ["refuseMission", "POST", "/v1/missions/{id}/refuse", ["driver"], "state", "cahier"],
     ["createMissionEvent", "POST", "/v1/missions/{id}/events", ["driver"], "event", "cahier"],
@@ -1138,7 +1140,13 @@ describe("GH-49 driver routes", () => {
     expect(props("DriverSignInRequest").pin).toMatchObject({ type: "string", pattern: "^[0-9]+$" });
     expect(JSON.stringify(props("DriverSignInRequest").pin)).toContain("G-31");
     expect(answerRef("createDriverSession", "201")).toBe(schemaRef("DriverSignedIn"));
-    expect(required("DriverMe")).toEqual(["driver_id", "first_name", "on_duty"]);
+    expect(required("DriverMe")).toEqual([
+      "driver_id",
+      "first_name",
+      "on_duty",
+      "manager_phone",
+      "pin_changed_at",
+    ]);
     const text = description("createDriverSession");
     expect(text).toContain("invalidCredentials");
     expect(text).toMatch(/never by the phone/);
@@ -1352,6 +1360,7 @@ describe("GH-49 driver routes", () => {
     expect(bearer).toEqual(
       [
         "acceptMission",
+        "changeDriverPin", // AL20 (ZC11)
         "confirmCashCount",
         "createMissionEvent",
         "createMissionPhoto",
@@ -1439,6 +1448,17 @@ describe("GH-49 driver routes", () => {
     expect(schemas.PhoneCheckPurpose?.enum).toContain("appSignIn");
   });
 
+  it("AL20 the PIN change: a wrong PIN never ends the session, the count is the sign-in's, no key and no replay", () => {
+    expect(required("DriverPinChange")).toEqual(["current_pin", "new_pin"]);
+    expect(Object.keys(op("changeDriverPin")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["204", "409", "422", "429"]),
+    );
+    const said = description("changeDriverPin");
+    expect(said).toMatch(/`current_pin`, reason `wrong`, never 401/);
+    expect(said).toMatch(/in one count/);
+    expect(said).toMatch(/ends every other session/);
+  });
+
   it("#186 decisions: Android signs in for a bearer, the iPhone PWA keeps the cookie, both one Redis session", () => {
     const signIn = props("DriverSignInRequest");
     expect(signIn.transport).toMatchObject({
@@ -1451,6 +1471,8 @@ describe("GH-49 driver routes", () => {
       "driver_id",
       "first_name",
       "on_duty",
+      "manager_phone",
+      "pin_changed_at",
       "session_token",
     ]);
     // Ala's review: DriverSignedIn is DriverMe plus session_token, field for field, so the two cannot drift.
@@ -5236,15 +5258,46 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
     ).not.toEqual([]);
   });
 
-  it("PRO-01: a merchant reads its own company, read only, with the Company schema", () => {
+  it("PRO-01: a merchant reads its own company, with the Company schema", () => {
     const mine = op("getMyCompany");
     expect(mine["x-roles"]).toEqual(["merchant"]);
     expect(mine["x-replay"]).toBe("none");
     expect(mine["x-cahier"]).toBe("addition");
     expect(Object.keys(mine.responses as object).sort()).toEqual(["200", "401", "403", "500"]);
     expect(JSON.stringify(mine.responses)).toContain("#/components/schemas/Company");
-    expect(String(mine.description)).toContain("DR13");
   });
+
+  it("WA2 PRO-01 FIN-01 R602: a merchant changes the tax number and the billing address, never the legal name", () => {
+    const change = op("updateMyCompany");
+    expect(change["x-roles"]).toEqual(["merchant"]);
+    expect(change["x-replay"]).toBe("none");
+    expect(String(change.description)).toContain("R602");
+    expect(String(change.description)).toContain("DR13");
+    expect(check("CompanyIdentityUpdate", { tax_number: "1234567A/M/000" })).toEqual([]);
+    expect(check("CompanyIdentityUpdate", { tax_number: null, billing_address: null })).toEqual([]);
+    for (const bad of [
+      {},
+      { legal_name: "Autre" },
+      { tax_number: "" },
+      { tax_number: "SANS CHIFFRE" },
+      { tax_number: "1234567<A>" },
+      { tax_number: "1".repeat(41) },
+      { billing_address: "" },
+      { billing_address: "x".repeat(301) },
+    ])
+      expect(check("CompanyIdentityUpdate", bad), JSON.stringify(bad)).not.toEqual([]);
+  });
+
+  it("WA2: a long wrong tax number is refused at once (a public route reads it, and Ajv tries the pattern whatever the length)", () => {
+    const pattern = String((schemas.TaxNumberInput as { pattern?: string }).pattern);
+    // Quadratic time would take minutes here: the limit stops it, it measures nothing.
+    const refused = runInNewContext(
+      "new RegExp(pattern, 'u').test('1'.repeat(1_000_000) + '<')",
+      { pattern },
+      { timeout: 10_000 },
+    ) as boolean;
+    expect(refused).toBe(false);
+  }, 20_000);
 
   it("MER7 R211: editOrder names the credit refusals of a raised price on account", () => {
     const edit = String(op("editOrder").description);
@@ -5836,6 +5889,7 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "claim_flat_cap_millimes",
       "claim_reopen_days",
       "claim_answer_hours",
+      "driver_manager_phone", // AL20 (ZC11)
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

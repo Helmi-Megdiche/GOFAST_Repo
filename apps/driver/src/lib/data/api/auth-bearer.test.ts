@@ -15,8 +15,14 @@ const DEVICE = "11111111-1111-4111-8111-111111111111";
 const DRIVER = "22222222-2222-4222-8222-222222222222";
 const PIN = "4821";
 const CODE = "990011";
-const me = { driver_id: DRIVER, first_name: "Sami", on_duty: false };
-const session = { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE };
+const me = {
+  driver_id: DRIVER,
+  first_name: "Sami",
+  on_duty: false,
+  manager_phone: null,
+  pin_changed_at: null,
+};
+const session = { driverId: DRIVER, firstName: "Sami", deviceId: DEVICE, managerPhone: null };
 const registration = { phone: "+21620000000", code: CODE, pin: PIN };
 
 type Answer = { status: number; data?: unknown; headers?: Record<string, string> };

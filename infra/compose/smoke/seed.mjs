@@ -2,11 +2,11 @@
 // smoke tests sign in with (a customer and a merchant), and does nothing for one that already signs in (run it
 // twice: same state).
 // The code is read from the outbox with sms-code.sh, so the stack runs without the worker (`--scale worker=0`).
-// GH-224: it also creates two fake staff accounts (an admin and an agent) with a password and a second factor, for the
+// GH-224: it also creates fake staff accounts (admin, agent, logistics, cashier, accountant) with a password and a second factor, for the
 // real-stack tests of the staff routes (T60, DR03). See seedStaff below.
 // Usage: node smoke/seed.mjs [api base, default http://127.0.0.1:14000] [env file, default .env.example]
 // Prints one JSON line: { "phone", "password", "created", "merchant": { "phone", "password", "created" },
-// "staff": { "admin": { id, email, created }, "agent": {...} } }.
+// "staff": { "admin": { id, email, created }, "agent": {...}, "logistics": {...}, "cashier": {...}, "accountant": {...} } }.
 // The values are fake and public (this repo is public); the TOTP secret is not printed.
 // NEVER run the seed with the worker running or a real SMS provider: +21621 is a real Tunisian mobile range, and only
 // the stopped worker keeps the code in the outbox instead of sending it. The seed checks the worker first and stops.
@@ -56,6 +56,25 @@ export const SMOKE_STAFF = Object.freeze({
     role: "agent",
     name: "Agent Smoke",
     email: "agent.smoke@fastgo.example",
+  }),
+  // The delivery day: each step is done by the role the cahier gives it.
+  logistics: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a3",
+    role: "logistics",
+    name: "Logistique Smoke",
+    email: "logistics.smoke@fastgo.example",
+  }),
+  cashier: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a4",
+    role: "cashier",
+    name: "Caisse Smoke",
+    email: "cashier.smoke@fastgo.example",
+  }),
+  accountant: Object.freeze({
+    id: "5a0c0000-0000-4000-8000-0000000000a5",
+    role: "accountant",
+    name: "Comptable Smoke",
+    email: "accountant.smoke@fastgo.example",
   }),
 });
 
@@ -250,10 +269,10 @@ async function ensureAccount(call, readCode, kind, { phone, password, name }) {
 }
 
 /**
- * GH-224: the two staff accounts, only through operator paths that exist: the superuser of the compose database (the login that
+ * GH-224: the staff accounts of SMOKE_STAFF, only through operator paths that exist: the superuser of the compose database (the login that
  * db-setup uses) inserts the account rows, because the app and the migrator have no INSERT right on core.accounts (no policy);
  * the migrator login enrols them with core.staff_totp_enrol, the definer that `staff:totp enrol` calls (the admin first, with no
- * --by, as the first setup; the agent by the admin). `staff:totp enrol` itself makes a random secret; the smoke test must know
+ * --by, as the first setup; the others by the admin). `staff:totp enrol` itself makes a random secret; the smoke test must know
  * the secret, so the same definer is called with the fixed fake one, encrypted by the same api code. No API route, no change to
  * the sign-in. The password hash is made by the api's own Passwords class. Run twice, it changes nothing.
  * `options` exist for the tests: `sql(user, statement)`, `hash`, `encrypt`, `appEnv`, `env`.
@@ -261,8 +280,11 @@ async function ensureAccount(call, readCode, kind, { phone, password, name }) {
 export async function seedStaff(options = {}) {
   const { base: apiBase = base, sql = psql, appEnv = runningApiEnv, env = envValue } = options;
   assertLocalSmoke(apiBase, env, appEnv);
-  const { admin, agent, password, totpSecret } = SMOKE_STAFF;
-  const ids = [admin.id, agent.id];
+  const { password, totpSecret, ...people } = SMOKE_STAFF;
+  // The admin first: it enrols the others.
+  const staff = Object.values(people);
+  const { admin } = people;
+  const ids = staff.map((who) => who.id);
   const state = new Map(
     sql(
       "postgres",
@@ -274,11 +296,11 @@ export async function seedStaff(options = {}) {
       .map((line) => line.split(" ")),
   );
   const result = {};
-  if ([admin, agent].every((who) => state.get(who.id) === "true")) {
-    return { admin: { id: admin.id, email: admin.email, created: false }, agent: { id: agent.id, email: agent.email, created: false } };
+  if (staff.every((who) => state.get(who.id) === "true")) {
+    return Object.fromEntries(staff.map(({ id, role, email }) => [role, { id, email, created: false }]));
   }
   const code = options.hash && options.encrypt ? options : await apiCode();
-  for (const who of [admin, agent]) {
+  for (const who of staff) {
     const exists = state.has(who.id);
     result[who.role] = { id: who.id, email: who.email, created: !exists || state.get(who.id) !== "true" };
     if (!exists) {
@@ -290,8 +312,9 @@ export async function seedStaff(options = {}) {
       );
     }
   }
-  // Admin first, with no --by (the first setup); the agent by the admin. An account already enrolled is left alone.
-  for (const [who, by] of [[admin, null], [agent, admin.id]]) {
+  // Admin first, with no --by (the first setup); the others by the admin. An account already enrolled is left alone.
+  for (const who of staff) {
+    const by = who === admin ? null : admin.id;
     if (state.get(who.id) === "true") continue;
     const secretHex = code.encrypt(totpSecret, who.id).toString("hex");
     if (!/^[0-9a-f]+$/.test(secretHex)) throw new Error("unexpected encrypted secret shape");

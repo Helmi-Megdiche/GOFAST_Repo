@@ -263,6 +263,25 @@ test("R901: settings, claims and older actions show words and amounts, not codes
   await expect(rows(page).nth(3)).toContainText("Pluie");
 });
 
+test("FIN-01: a billing address changed by the merchant reads in words", async ({ page }) => {
+  await open(page, "admin", "/fr/journal", {
+    entries: [
+      entry(1, {
+        actor_name: "Rim A.",
+        actor_role: "merchant",
+        action: "customer.updated",
+        entity: "company",
+        details: { fields: ["billing_address", "tax_number"] },
+      }),
+    ],
+  });
+  await expect(rows(page).first()).toContainText("Commerçant");
+  await expect(rows(page).first()).toContainText("Client modifié");
+  await expect(rows(page).first()).toContainText("Société");
+  await rows(page).first().getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("Adresse de facturation, Matricule fiscal");
+});
+
 test("DR35: a chosen user outside the choices stays; a failed choices read keeps the list", async ({
   page,
 }) => {

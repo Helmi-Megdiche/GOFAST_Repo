@@ -699,8 +699,9 @@ export const ROWS: Row[] = [
       write("updatePickupPoint"),
       write("setDefaultPickupPoint"),
       write("deletePickupPoint"),
-      // PRO-01: the company page. Read only: DR13 keeps "modify a client" to staff.
+      // PRO-01: the company page. WA2: its admin changes the tax number and the billing address; the legal name stays with staff (DR13).
       read("getMyCompany"),
+      write("updateMyCompany"),
     ],
   },
   {
@@ -742,6 +743,8 @@ export const ROWS: Row[] = [
       // ZC8: the driver's own vehicle and papers.
       read("getDriverOwnVehicle"),
       write("setDriverUnavailableDays"),
+      // LIV-01: the driver's own PIN.
+      write("changeDriverPin"),
       // ESP-07: the chat with the customer of the driver's own delivery mission.
       read("getMissionChat"),
       write("readMissionChat"),

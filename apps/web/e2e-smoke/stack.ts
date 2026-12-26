@@ -5,12 +5,14 @@ import path from "node:path";
 /**
  * What the smoke tests need from the stack outside the browser (GH-183): the seed account, the SMS code waiting in
  * core.outbox, and the saved sessions. Fake data only. The worker must not run (the stack starts with
- * `--scale worker=0`), or it sends the SMS and empties the code.
+ * `--scale worker=0`), or it sends the SMS and empties the code. The delivery day alone starts it, once its codes are
+ * read, and stops it at its end (startWorker, stopWorker).
  */
 
 const SMS_CODE_SH = path.resolve(__dirname, "../../../infra/compose/smoke/sms-code.sh");
 const SEED_MJS = path.resolve(__dirname, "../../../infra/compose/smoke/seed.mjs");
 const TOTP_MJS = path.resolve(__dirname, "../../../infra/compose/smoke/totp.mjs");
+const RECIPIENT_LINK_SH = path.resolve(path.dirname(SMS_CODE_SH), "recipient-link.sh");
 const COMPOSE_DIR = path.dirname(path.dirname(SMS_CODE_SH));
 /** The env file of the stack, relative to infra/compose (sms-code.sh and docker compose read it from there). */
 const ENV_FILE = process.env.SMOKE_ENV_FILE ?? "smoke/smoke.env";
@@ -106,6 +108,9 @@ export type SmokeStaff = {
   totpSecret: Buffer;
   admin: StaffAccount;
   agent: StaffAccount;
+  logistics: StaffAccount;
+  cashier: StaffAccount;
+  accountant: StaffAccount;
 };
 
 /** The back office's own host: staff sign in there only (T60, the smoke stack runs with STAFF_ACCESS=backoffice). */
@@ -124,4 +129,28 @@ export async function staffCode(secret: Buffer, nowMs = Date.now()): Promise<str
     totpCode: (secret: Buffer, nowMs: number) => string;
   };
   return totp.totpCode(secret, nowMs);
+}
+
+function compose(...args: string[]) {
+  execFileSync("docker", ["compose", "--env-file", ENV_FILE, ...args], {
+    cwd: COMPOSE_DIR,
+    encoding: "utf8",
+    timeout: 120_000,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+/** The worker publishes the live events, offers a mission again and sends the SMS (which empties the codes). */
+export const startWorker = () =>
+  compose("up", "-d", "--no-build", "--no-deps", "--wait", "--wait-timeout", "90", "worker");
+export const stopWorker = () => compose("stop", "worker");
+
+/** The token of a recipient's personal link for this order (smoke/recipient-link.sh, as the worker makes it). */
+export function recipientToken(orderId: string): string {
+  return execFileSync("bash", [RECIPIENT_LINK_SH.replace(/\\/g, "/"), orderId, ENV_FILE], {
+    cwd: COMPOSE_DIR,
+    encoding: "utf8",
+    timeout: 90_000,
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
 }

@@ -28,7 +28,7 @@ patch:
   summary: Change a customer
   description: >-
     BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private
-    customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and
+    customer. `tax_number`, `billing_address` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and
     `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once
     the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google
     identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field

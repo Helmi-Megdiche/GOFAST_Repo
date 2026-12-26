@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import {
   FIRST,
+  MANAGER_PHONE,
   NEW_BUILD_META,
   SECOND,
   createFakeStack,
@@ -123,6 +124,45 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
     expect(arrivals(stack)).toHaveLength(1);
   });
 }
+
+test("LIV-01 AL20: the PIN changes on the server, and the app reopened without network still calls the manager and shows the help", async ({
+  page,
+  context,
+  stack,
+}) => {
+  const t = text("fr");
+  await installed(context);
+  await signInOn(page, stack.url, FIRST);
+  await controlled(page);
+  await expect.poll(() => keptCopy(page)).toContain(FIRST.trackingCode);
+  await page.getByRole("link", { name: t.tabs.profile }).click();
+  await page.getByRole("link", { name: t.profile.changePin }).click();
+  for (const [title, pin] of [
+    [t.changePin.current, FIRST.pin],
+    [t.changePin.next, "9753"],
+    [t.changePin.confirm, "9753"],
+  ] as const) {
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await typePin(page, pin);
+  }
+  await expect(page.getByRole("status").filter({ hasText: t.profile.pinChanged })).toBeVisible();
+  expect(stack.writes.filter((w) => w.path === "/v1/driver/pin")).toEqual([
+    { method: "PUT", path: "/v1/driver/pin", body: { current_pin: FIRST.pin, new_pin: "9753" } },
+  ]);
+  expect(await keptCopy(page)).not.toContain("9753");
+
+  await cut(stack, context);
+  const again = await reopen(page, context, stack.url);
+  await expect(again.getByText(FIRST.shop)).toBeVisible();
+  await again.getByRole("link", { name: t.tabs.profile }).click();
+  await expect(again.getByRole("link", { name: t.profile.callManager })).toHaveAttribute(
+    "href",
+    `tel:${MANAGER_PHONE}`,
+  );
+  await again.getByRole("link", { name: t.profile.help }).click();
+  await expect(again.getByRole("heading", { level: 1 })).toHaveText(t.help.title);
+  await expect(again.locator(`a[href="tel:${MANAGER_PHONE}"]`)).toBeVisible();
+});
 
 test("LIV-01 ZC2 R402: nothing under /v1 is in a cache, and every cached address is a file of the build", async ({
   page,

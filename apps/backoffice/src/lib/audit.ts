@@ -88,6 +88,7 @@ const ACTIONS = [
   "driver.name.changed",
   "driver.phone.registrationClosed",
   "driver.phone.registrationOpened",
+  "driver.pin.changed",
   "lossDeclared",
   "lossValidated",
   "order.edit",
@@ -304,6 +305,8 @@ export type Value =
   | { kind: "status"; status: string }
   | { kind: "bool"; value: boolean }
   | { kind: "time"; at: string }
+  /** AL20: the number drivers call, E.164. */
+  | { kind: "phone"; phone: string }
   /** A calendar date (YYYY-MM-DD). */
   | { kind: "date"; on: string }
   /** A code with a word in the catalog: `backoffice.audit.words.<key>`. */
@@ -406,6 +409,7 @@ export function valueOf(key: string | null, value: unknown): Value {
   if (typeof value === "number" && key?.endsWith("_millimes") && Number.isSafeInteger(value))
     return { kind: "money", millimes: value };
   if (typeof value === "number" && key) {
+    if (key === "driver_manager_phone") return { kind: "phone", phone: `+${value}` };
     if (/^cutoff_[a-z]+_time$/.test(key)) return { kind: "clock", hhmm: formatTime(value) };
     if (/^parcel_[a-z]+_max_weight_g$/.test(key)) return { kind: "weight", grams: value };
     if (/^parcel_[a-z]+_max_side_cm$/.test(key)) return { kind: "length", cm: value };

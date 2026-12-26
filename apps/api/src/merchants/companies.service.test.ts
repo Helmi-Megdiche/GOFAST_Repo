@@ -21,6 +21,9 @@ function setup(page: "ok" | "badCursor" = "ok") {
     async get() {
       return null;
     },
+    async setIdentity() {
+      throw new Error("not used");
+    },
   };
   return { svc: new CompaniesService({ port, admins: { isMoneyAdmin: async () => true } }), seen };
 }

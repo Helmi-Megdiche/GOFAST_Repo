@@ -338,6 +338,16 @@ it("CMD-10 the days of a promo code are calendar dates", () => {
 describe("LIV-11 the weekly hours in the log", () => {
   const shift = { weekday: 1, start_time: "08:00", end_time: "17:00", zone_ids: ["z1", "z2"] };
 
+  it("AL20: the number drivers call reads as a number; the PIN change has a name", () => {
+    expect(changeOf({ setting: "driver_manager_phone", before: null, after: 21671234567 })).toEqual(
+      {
+        before: [{ key: null, value: { kind: "none" } }],
+        after: [{ key: null, value: { kind: "phone", phone: "+21671234567" } }],
+      },
+    );
+    expect(ACTION_KEYS["driver.pin.changed"]).toBe("driver_pin_changed");
+  });
+
   it("LIV-11: the action has a name", () => {
     expect(ACTION_KEYS["driver.hours.updated"]).toBe("driver_hours_updated");
   });
@@ -432,5 +442,30 @@ describe("GES-10: the audit names of the merchant quotes", () => {
     expect(ENTITY_KEYS.merchantQuote).toBe("merchantQuote");
     for (const step of ["Prepared", "Approved", "Closed", "Contracted"])
       expect(ACTION_KEYS[`merchantQuote${step}`]).toBe(`merchantQuote${step}`);
+  });
+});
+
+describe("FIN-01 the billing address of a company in the log", () => {
+  const catalog = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
+        "utf8",
+      ),
+    ).backoffice.audit;
+
+  it("names every field customer.updated may carry, and the merchant who wrote it", () => {
+    for (const locale of ["fr", "en", "ar"]) {
+      for (const field of [
+        "name",
+        "contact_name",
+        "phone",
+        "email",
+        "tax_number",
+        "billing_address",
+      ])
+        expect(catalog(locale).fields[field], `${locale} ${field}`).toBeTruthy();
+      expect(catalog(locale).roles.merchant, locale).toBeTruthy();
+    }
   });
 });

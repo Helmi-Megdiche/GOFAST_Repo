@@ -3,7 +3,7 @@ import { NEWS_ORDERS, newsOf } from "./news";
 import { startMockApplication, submitMockApplication, uploadMockDocument } from "./driver";
 import { getInvoice, companyDue, listInvoices, pageInvoices } from "./invoices";
 import type { DriverApplicationPort } from "./ports";
-import { mockCompany, mockContract } from "./company";
+import { mockCompany, mockContract, saveMockCompany } from "./company";
 import { AuthRequiredError } from "../api/errors";
 import { requireMoneyReader } from "./company-money";
 import {
@@ -19,7 +19,12 @@ import {
 } from "./team";
 import { createApiKey, listApiKeys, listTestOrders, revokeApiKey } from "./api-keys";
 import { createWebhook, deleteWebhook, listWebhooks } from "./webhooks";
-import { normalizePhone, packagingPriced } from "@fastgo/domain";
+import {
+  normalizePhone,
+  packagingPriced,
+  BILLING_ADDRESS_MAX_LENGTH,
+  isTaxNumber,
+} from "@fastgo/domain";
 import { getQuote } from "./pricing";
 import { checkPoint, checkZone } from "./zones";
 import {
@@ -217,6 +222,12 @@ export function createMockAuth(): AuthPort {
       });
       if (created.status === "phoneTaken") return { status: "phoneTaken" };
       if (created.status !== "created") return { status: "notVerified" };
+      if (input.kind === "merchant") {
+        saveMockCompany(created.account.id, {
+          ...(input.taxNumber ? { taxNumber: input.taxNumber } : {}),
+          ...(input.billingAddress ? { billingAddress: input.billingAddress } : {}),
+        });
+      }
       consumeVerification(target, "signUp");
       const session = sessionFor(created.account);
       setSession(session);
@@ -414,6 +425,19 @@ export function createMockMerchant(): MerchantPort {
     async getCompany(session) {
       requireAdmin(session);
       return mockCompany(session);
+    },
+    async updateCompany(session, changes) {
+      requireAdmin(session);
+      const { taxNumber, billingAddress } = changes;
+      const fields = [
+        ...(taxNumber && !isTaxNumber(taxNumber) ? ["tax_number"] : []),
+        ...(billingAddress && billingAddress.length > BILLING_ADDRESS_MAX_LENGTH
+          ? ["billing_address"]
+          : []),
+      ];
+      if (fields.length > 0) return { status: "invalid", fields };
+      saveMockCompany(session.accountId, changes);
+      return { status: "ok", value: mockCompany(session) };
     },
     async getContract(session) {
       requireAdmin(session);

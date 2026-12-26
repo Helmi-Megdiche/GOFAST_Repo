@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parcelSchema, parcelWeightsG, parseCount, parseWeightG } from "./schemas";
+import { parcelSchema, parcelWeightsG, parseCount, parseWeightG, signUpSchema } from "./schemas";
 
 describe("parcel count and weights (PR 1b)", () => {
   it("accepts 1 to 10 parcels, in Latin or Arabic-Indic digits, and nothing else", () => {
@@ -45,5 +45,34 @@ describe("parcel count and weights (PR 1b)", () => {
     expect(result.error.issues.map((issue) => [issue.path.join("."), issue.message])).toEqual([
       ["weights.1", "weightInvalid"],
     ]);
+  });
+});
+
+describe("sign-up: the merchant's invoice fields (PRO-01, FIN-01)", () => {
+  const values = {
+    kind: "merchant",
+    name: "Boutique Test",
+    phone: "20 123 456",
+    email: "",
+    password: "motdepasse-ok",
+    terms: true,
+    taxNumber: "",
+    billingAddress: "",
+  };
+  const paths = (over: Record<string, unknown>) =>
+    signUpSchema.safeParse({ ...values, ...over }).error?.issues.map((i) => i.path.join(".")) ?? [];
+
+  it("PRO-01: both are optional, and a valid tax number passes", () => {
+    expect(paths({})).toEqual([]);
+    expect(paths({ taxNumber: " 1234567A/M/000 ", billingAddress: "5 rue Exemple" })).toEqual([]);
+  });
+
+  it("PRO-01: an invalid tax number is refused on its field, with the other errors", () => {
+    expect(paths({ taxNumber: "ABC" })).toEqual(["taxNumber"]);
+    expect(paths({ taxNumber: "ABC", name: "" }).sort()).toEqual(["name", "taxNumber"]);
+  });
+
+  it("PRO-01: a customer is never blocked by a hidden merchant value", () => {
+    expect(paths({ kind: "customer", taxNumber: "ABC" })).toEqual([]);
   });
 });

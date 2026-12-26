@@ -711,3 +711,34 @@ describe("api auth adapter: Google sign-in (ESP-09, T07, R103)", () => {
     expect(getSession()).toBeNull();
   });
 });
+
+describe("api auth adapter: the merchant's invoice fields (PRO-01, FIN-01)", () => {
+  const merchant = { ...signUpInput, kind: "merchant" as const };
+  const body = async (input: Parameters<ReturnType<typeof setup>["auth"]["signUp"]>[0]) => {
+    const { auth, sent } = setup(() => json(201, me({ kind: "merchant", role: "admin" })));
+    await auth.signUp(input, CHECK_ID);
+    return (await sent()[0]!.request.clone().json()) as Record<string, unknown>;
+  };
+
+  it("PRO-01: sends the fields given, and none when empty", async () => {
+    expect(
+      await body({ ...merchant, taxNumber: "1234567A", billingAddress: "5 rue Exemple" }),
+    ).toMatchObject({ tax_number: "1234567A", billing_address: "5 rue Exemple" });
+    const bare = await body(merchant);
+    expect(bare).not.toHaveProperty("tax_number");
+    expect(bare).not.toHaveProperty("billing_address");
+  });
+
+  it("PRO-01: a 400 on one of them is said as such, not as an unverified phone", async () => {
+    for (const name of ["tax_number", "billing_address"]) {
+      const { auth } = setup(() =>
+        json(400, err("VALIDATION_FAILED", [{ name, reason: "invalid" }])),
+      );
+      expect(await auth.signUp(merchant, CHECK_ID)).toEqual({ status: "companyRefused" });
+    }
+    const { auth } = setup(() =>
+      json(400, err("VALIDATION_FAILED", [{ name: "name", reason: "maxLength" }])),
+    );
+    expect(await auth.signUp(merchant, CHECK_ID)).toEqual({ status: "notVerified" });
+  });
+});

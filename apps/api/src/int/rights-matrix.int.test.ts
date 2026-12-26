@@ -3368,6 +3368,26 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/me/company" }),
   },
+  // WA2 (PRO-01, FIN-01): the merchant's own company too.
+  updateMyCompany: {
+    success: 200,
+    prepare: async () => {
+      seq += 1;
+      return {
+        method: "PATCH",
+        url: "/v1/me/company",
+        body: { tax_number: `${seq}A`, billing_address: `Rue Matrice ${seq}` },
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q("select tax_number, billing_address_id from core.companies where id = $1", [
+                actors.merchant!.company!,
+              ])
+            ).rows[0],
+          ),
+      };
+    },
+  },
   // MER7 (EX11): the merchant's own company, named by the session.
   getMerchantDashboard: {
     success: 200,
@@ -4408,6 +4428,25 @@ const DEFS: Record<string, Def> = {
                 target.id,
               ])
             ).rows,
+          ),
+      };
+    },
+  },
+  // LIV-01: a driver changes the PIN of his own phone; a refused role writes nothing.
+  changeDriverPin: {
+    success: 204,
+    prepare: async (actor) => {
+      const own = actor.role === "driver" ? await driverActor() : undefined;
+      const target = own ?? (await driverActor());
+      return {
+        method: "PUT",
+        url: "/v1/driver/pin",
+        body: { current_pin: PIN, new_pin: "7305" },
+        cookie: own?.cookie,
+        snapshot: async () =>
+          JSON.stringify(
+            (await q("select pin_hash from core.driver_devices where id = $1", [target.device]))
+              .rows,
           ),
       };
     },

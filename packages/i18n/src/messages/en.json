@@ -967,7 +967,9 @@
       "documentRequired": "Add this document.",
       "attachmentBadType": "Only images and PDF files are accepted.",
       "nameTooLong": "The name cannot be longer than 100 characters.",
-      "messageTooLong": "The message cannot be longer than 2,000 characters."
+      "messageTooLong": "The message cannot be longer than 2,000 characters.",
+      "taxNumberInvalid": "Invalid tax number: digits, Latin letters, spaces and / . - only, with at least one digit.",
+      "billingAddressInvalid": "Invalid billing address."
     },
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",
@@ -1477,7 +1479,13 @@
       "created": "Account created.",
       "emailLater": "Account created. Your e-mail is not added yet: you can confirm it later, with a code sent to that address.",
       "emailLaterContinue": "Continue",
-      "emailLaterConfirm": "Confirm my e-mail"
+      "emailLaterConfirm": "Confirm my e-mail",
+      "legalName": "Legal name",
+      "taxNumber": "Tax number (optional)",
+      "billingAddress": "Billing address (optional)",
+      "invoiceHint": "The tax number and the address are printed on your invoices. You can fill them in later on your company page.",
+      "companyRefused": "The tax number or the billing address was refused, so the account was not created. Start the sign-up again. Both fields are optional: you can fill them in later on your company page.",
+      "backToForm": "Back to sign-up"
     },
     "code": {
       "title": "Enter the code you received",
@@ -4978,6 +4986,13 @@
           "late": "The order could not be placed in time.",
           "unknown": "The order could not be placed."
         }
+      },
+      "billing": {
+        "title": "Billing",
+        "hint": "Printed on the next invoices.",
+        "taxNumber": "Tax number",
+        "address": "Billing address",
+        "notGiven": "Not given"
       }
     },
     "payouts": {
@@ -5548,6 +5563,7 @@
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
         "driver_phone_registrationOpened": "Driver phone registration opened",
+        "driver_pin_changed": "Driver PIN changed",
         "driver_name_changed": "Driver name corrected",
         "driver_phone_registrationClosed": "Driver phone registration closed",
         "lossDeclared": "Loss declared",
@@ -5730,6 +5746,7 @@
         "phone": "Phone",
         "email": "E-mail",
         "tax_number": "Tax number",
+        "billing_address": "Billing address",
         "contact_name": "Contact name",
         "code": "Code",
         "kind": "Discount type",
@@ -5843,7 +5860,8 @@
         "claim_report_delay_hours": "Time to report a damage or a loss",
         "claim_flat_cap_millimes": "Highest compensation with no declared value",
         "claim_reopen_days": "Time to reopen a claim (days)",
-        "claim_answer_hours": "Time to answer a claim"
+        "claim_answer_hours": "Time to answer a claim",
+        "driver_manager_phone": "Number drivers call"
       },
       "words": {
         "state_open": "Open",
@@ -6256,6 +6274,9 @@
         "phone": "Phone",
         "email": "E-mail (optional)",
         "taxNumber": "Tax number (optional)",
+        "taxNumberInvalid": "Use Latin letters, digits, spaces and the signs / . - with at least one digit.",
+        "billingAddress": "Billing address (optional)",
+        "billingHint": "Printed on the next invoices. Invoices already issued do not change.",
         "locale": "Message language",
         "hint": "Nothing is sent to the customer. They activate the account with this number: sign-up, or \"Forgot password\" for a merchant. A phone order needs a verified phone.",
         "nameMissing": "Enter the name.",
@@ -6694,6 +6715,7 @@
           "hours": "New value (hours)",
           "days": "New value (days)",
           "number": "New value",
+          "phone": "New number",
           "months": "New period (months)",
           "time": "New cut-off time (HH:MM)",
           "grams": "New maximum weight (kg)",
@@ -6719,6 +6741,9 @@
         "noTime": "No cut-off time",
         "noTexts": "No list",
         "invalidTime": "Enter a valid time, for example 17:30.",
+        "phoneHint": "The logistics manager. While it is empty, the app does not show the call.",
+        "invalidPhone": "Invalid number. Example: +216 20 000 000.",
+        "noPhone": "No number: the app does not show the call",
         "texts": {
           "fr": "List in French",
           "ar": "List in Arabic",
@@ -9358,7 +9383,56 @@
       "dutyOffline": "No network. Try again when it is back."
     },
     "profile": {
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "callManager": "Call my manager",
+      "changePin": "Change my PIN",
+      "help": "Help",
+      "pinChanged": "PIN changed."
+    },
+    "changePin": {
+      "current": "Enter your current PIN",
+      "next": "Choose your new PIN",
+      "confirm": "Enter it again",
+      "step": "Step {step} of 3",
+      "saving": "Changing the PIN…",
+      "wrong": "Current PIN is wrong.",
+      "same": "The new PIN must be different from the current one.",
+      "mismatch": "The two PINs do not match. Start again.",
+      "locked": "Too many attempts. You can try again at <at></at>.",
+      "unknown": "No answer. Your PIN may already have changed: if the old one is refused, use the new one.",
+      "offline": "No network. Your PIN has not changed. Try again when the network is back."
+    },
+    "help": {
+      "title": "Help",
+      "back": "Back",
+      "noMission": {
+        "question": "I get no missions",
+        "answer": "Go on duty on the Missions screen. Check your permissions in your profile: location, notifications, camera. If your vehicle's insurance or technical inspection is no longer valid, no mission can be given to you: call your manager."
+      },
+      "offline": {
+        "question": "I have no network",
+        "answer": "Carry on with your mission. Your pickups, deliveries, cash entries and photos stay on the phone and are sent when the network is back. On iPhone, open GOFAST again when the network returns."
+      },
+      "noCode": {
+        "question": "The recipient has no code",
+        "answer": "The app shows the other proofs allowed for this parcel: a photo, or a signature and a photo. For a parcel paid on delivery or of high value, an agent must first validate by phone."
+      },
+      "failed": {
+        "question": "I cannot collect or deliver",
+        "answer": "Choose the reason in the mission and take a photo. The manager is told."
+      },
+      "cash": {
+        "question": "Cash",
+        "answer": "Enter each amount you receive in the mission. The Cash tab shows your total and your limit. At handover, you and the cashier confirm, and each of you gets a receipt."
+      },
+      "pin": {
+        "question": "My PIN",
+        "answer": "To change it, open Change my PIN in your profile. After several wrong codes, sign-in is blocked for a few minutes. Forgot your code: call your manager."
+      },
+      "lost": {
+        "question": "Lost or stolen phone",
+        "answer": "Tell your manager at once: they can remove this phone remotely."
+      }
     },
     "dev": {
       "title": "Development tool",
@@ -10870,10 +10944,20 @@
       "title": "Legal information",
       "name": "Legal name",
       "taxNumber": "Tax number",
-      "noTaxNumber": "Not provided",
       "since": "Customer since",
-      "correct": "To correct this information, <link>contact GOFAST</link>.",
-      "error": "The legal information could not be loaded."
+      "correct": "To correct the legal name, <link>contact GOFAST</link>.",
+      "error": "The legal information could not be loaded.",
+      "billingAddress": "Billing address",
+      "notGiven": "Not provided",
+      "noneOnInvoices": "Your invoices will carry no tax number and no billing address.",
+      "edit": "Edit",
+      "formTitle": "Edit the billing details",
+      "appliesNext": "Changes apply to your next invoices. Invoices already issued stay as they are.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Details saved.",
+      "failed": "The details could not be saved. Try again, or cancel to see what is recorded.",
+      "closed": "Your company account is closed: these details can no longer be changed."
     },
     "contract": {
       "title": "Contract",
