@@ -73,6 +73,9 @@ export type FleetError =
   | "litresInvalid"
   | "mileageBelowEarlier"
   | "mileageAboveLater"
+  | "reasonRequired"
+  | "replacementSameDay"
+  | "laterReadings"
   | "vehicleNotFound"
   | "driverNotFound"
   | "outOfService"
@@ -108,6 +111,8 @@ const REASONS: readonly FleetError[] = [
   "monthClosed",
   "mileageBelowEarlier",
   "mileageAboveLater",
+  "replacementSameDay",
+  "laterReadings",
   "vehicleNotFound",
   "driverNotFound",
   "outOfService",
@@ -125,6 +130,7 @@ const INVALID: Record<string, FleetError> = {
   due_km: "kmInvalid",
   done_km: "kmInvalid",
   mileage_km: "kmInvalid",
+  "replacement.previous_km": "kmInvalid",
   read_on: "dateInvalid",
   due_on: "dateInvalid",
   done_on: "dateInvalid",

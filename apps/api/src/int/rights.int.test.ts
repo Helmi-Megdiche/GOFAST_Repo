@@ -1104,6 +1104,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "done_on",
         "due_km",
         "due_on",
+        "due_replacements",
         "note",
         "removed_at",
         "removed_by",

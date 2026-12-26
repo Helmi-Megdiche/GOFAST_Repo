@@ -612,9 +612,11 @@ describe("BO-15 R302 R303 R304: the choice and its reasons", () => {
     expect(await auto()).toEqual({ ...ZERO, offered: 1 });
     const [c] = await choices(o);
     expect(c!.driver_id).toBe(b.id);
-    expect((c!.candidates as Json[]).find((x) => x.driver_id === onFoot.id)!.reasons).toEqual(
-      expect.arrayContaining(["insuranceExpired", "inspectionExpired"]),
-    );
+    expect((c!.candidates as Json[]).find((x) => x.driver_id === onFoot.id)!.reasons).toEqual([
+      "onDuty",
+      "free",
+      "noVehicle",
+    ]);
   });
 
   it("BO-15 R304: a driver whose cash is at the ceiling is passed over with cashCeiling", async () => {

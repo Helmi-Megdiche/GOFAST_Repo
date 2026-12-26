@@ -25,7 +25,17 @@ export async function fetchMileage(
   }
 }
 
-export type MileageForm = { read_on: string; km: string };
+export type MileageForm = {
+  read_on: string;
+  km: string;
+  /** The odometer was replaced: the two fields below are sent with `km`, what the new one shows. */
+  replaced?: boolean;
+  previous_km?: string;
+  reason?: string;
+};
+
+/** The largest reason of a replacement (the contract's OdometerReplacement). */
+export const REASON_MAX = 200;
 
 export function mileageBody(
   form: MileageForm,
@@ -37,7 +47,15 @@ export function mileageBody(
   if (km === null) errors.km = "kmInvalid";
   if (!form.read_on) errors.read_on = "dayRequired";
   else if (form.read_on > today) errors.read_on = "futureDate";
-  return Object.keys(errors).length ? { errors } : { body: { read_on: form.read_on, km: km! } };
+  const previous = form.replaced ? parseKm(form.previous_km ?? "", locale) : null;
+  const reason = (form.reason ?? "").trim();
+  if (form.replaced) {
+    if (previous === null) errors["replacement.previous_km"] = "kmInvalid";
+    if (!reason) errors["replacement.reason"] = "reasonRequired";
+  }
+  if (Object.keys(errors).length) return { errors };
+  const replacement = form.replaced ? { replacement: { previous_km: previous!, reason } } : {};
+  return { body: { read_on: form.read_on, km: km!, ...replacement } };
 }
 
 export const addMileage = (client: ApiClient, id: string, body: MileageCreate, key: string) =>
@@ -47,7 +65,7 @@ export const addMileage = (client: ApiClient, id: string, body: MileageCreate, k
         params: { path: { id }, header: { "Idempotency-Key": key } },
         body,
       }),
-    ["read_on", "km"],
+    ["read_on", "km", "replacement.previous_km", "replacement.reason"],
   );
 
 export const removeMileage = (client: ApiClient, id: string, readingId: string) =>

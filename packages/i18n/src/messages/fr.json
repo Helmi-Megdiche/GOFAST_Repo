@@ -3144,7 +3144,7 @@
       "counts": "En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n>",
       "filters": {
         "label": "Filtrer la file",
-        "zone": "Zone de collecte",
+        "zone": "Zone à couvrir",
         "zoneAll": "Toutes les zones",
         "zoneOther": "Zone du filtre",
         "service": "Offre",
@@ -3256,7 +3256,8 @@
         "cashCeiling": "Au-dessus du plafond d'espèces",
         "cashNotRemitted": "Caisse non remise",
         "alreadyAsked": "Déjà sollicité pour cette commande",
-        "offerPending": "A déjà une offre sans réponse"
+        "offerPending": "A déjà une offre sans réponse",
+        "noVehicle": "Sans véhicule"
       },
       "confirm": {
         "titleOffer": "Confirmer l'offre",
@@ -3311,7 +3312,8 @@
         "notAssignableDelivery": "Cette commande n'a plus de livraison à affecter.",
         "alreadyAssignedDelivery": "Un livreur a déjà cette livraison.",
         "zoneNotCoveredDelivery": "Ce livreur ne couvre pas la zone de livraison.",
-        "cashApprovalOutdated": "Le montant a changé depuis votre lecture : vérifiez les chiffres et approuvez à nouveau."
+        "cashApprovalOutdated": "Le montant a changé depuis votre lecture : vérifiez les chiffres et approuvez à nouveau.",
+        "noVehicle": "Ce livreur n'a pas de véhicule en service."
       },
       "map": {
         "title": "Carte",
@@ -5797,7 +5799,8 @@
         "reference": "Numéro de facture",
         "note": "Note",
         "found_on": "Date de la constatation",
-        "found_time": "Heure de la constatation"
+        "found_time": "Heure de la constatation",
+        "replaced_km": "Dernier kilométrage de l'ancien compteur"
       },
       "roles": {
         "driver": "Livreur",
@@ -7911,7 +7914,8 @@
         "alreadyMade": "La tournée de ce jour a déjà été préparée.",
         "recurringDay": "Une tournée récurrente reste sur son jour. Changez seulement l'heure.",
         "recurringRoundChanged": "Quelqu'un d'autre a modifié la tournée récurrente. La liste a été rechargée et vos changements n'ont pas été enregistrés.",
-        "notAMerchant": "Un des commerçants n'est plus actif."
+        "notAMerchant": "Un des commerçants n'est plus actif.",
+        "noVehicle": "Ce livreur n'a pas de véhicule en service."
       },
       "recurring": {
         "button": "Tournées récurrentes",
@@ -8194,7 +8198,10 @@
         "supplierRequired": "Indiquez le fournisseur.",
         "expenseNotFound": "Une dépense cochée n'existe plus. La liste est actualisée : vérifiez la sélection.",
         "expenseTaken": "Une dépense cochée est déjà couverte par un autre achat. La liste est actualisée : vérifiez la sélection.",
-        "tooManyExpenses": "Cochez au plus 100 dépenses."
+        "tooManyExpenses": "Cochez au plus 100 dépenses.",
+        "reasonRequired": "Indiquez la raison du remplacement.",
+        "replacementSameDay": "Le compteur a déjà été remplacé ce jour-là.",
+        "laterReadings": "Des relevés du nouveau compteur ne s'accordent pas avec l'ancien. Retirez-les ou corrigez-les d'abord."
       },
       "maintenance": {
         "add": "Ajouter un entretien",
@@ -8391,7 +8398,14 @@
         "added": "Relevé ajouté.",
         "removed": "Relevé retiré.",
         "loading": "Chargement des relevés…",
-        "error": "Impossible de charger les relevés."
+        "error": "Impossible de charger les relevés.",
+        "replaced": "Le compteur a été remplacé",
+        "newKm": "Kilométrage du nouveau compteur (km)",
+        "previousKm": "Dernier kilométrage de l'ancien compteur (km)",
+        "reason": "Raison du remplacement",
+        "replacedLine": "Compteur remplacé. Ancien compteur : <km></km>. Raison : <reason></reason>",
+        "belowEarlierHint": "Ce kilométrage est inférieur à un relevé d'un jour antérieur. Si le compteur a été remplacé, cochez « Le compteur a été remplacé ».",
+        "belowOld": "Ce kilométrage est inférieur à un relevé de l'ancien compteur."
       },
       "cards": {
         "maintenance": "Entretiens à faire",

@@ -611,6 +611,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
     for (const reason of [
       "notAvailable",
       "zoneNotCovered",
+      "noVehicle",
       "insuranceExpired",
       "inspectionExpired",
     ])

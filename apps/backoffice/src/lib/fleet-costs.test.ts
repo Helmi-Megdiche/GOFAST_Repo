@@ -21,6 +21,7 @@ import {
   refusalOf,
 } from "./fleet-write";
 import { EMPTY_MAINTENANCE, maintenanceBody } from "./maintenance";
+import { mileageBody } from "./mileage";
 import { canOpen } from "./nav";
 
 // GES-07 (A27, DR19, DR31): the tabs, the address, what is typed, the bodies and the refusals. Today is fixed.
@@ -124,6 +125,30 @@ describe("what is typed", () => {
   it("GES-07: km are grouped as amounts are", () => {
     expect(formatKm(18_240, "fr")).toBe("18\u00a0240");
     expect(formatKm(18_240, "ar")).toBe("18,240");
+  });
+});
+
+describe("mileage body", () => {
+  const form = { read_on: TODAY, km: "0", previous_km: "18 240", reason: " Panne " };
+
+  it("GES-07: a ticked box sends the old km and the reason, an unticked one neither", () => {
+    expect(mileageBody({ ...form, replaced: true }, "fr", TODAY)).toEqual({
+      body: { read_on: TODAY, km: 0, replacement: { previous_km: 18_240, reason: "Panne" } },
+    });
+    expect(mileageBody({ ...form, replaced: false }, "fr", TODAY)).toEqual({
+      body: { read_on: TODAY, km: 0 },
+    });
+  });
+
+  it("GES-07: a replacement needs the old km and a reason", () => {
+    expect(
+      mileageBody({ ...form, replaced: true, previous_km: "x", reason: "  " }, "fr", TODAY),
+    ).toEqual({
+      errors: {
+        "replacement.previous_km": "kmInvalid",
+        "replacement.reason": "reasonRequired",
+      },
+    });
   });
 });
 
@@ -253,6 +278,8 @@ describe("refusals", () => {
     [422, "km", "mileageBelowEarlier"],
     [422, "done_km", "mileageAboveLater"],
     [422, "mileage_km", "mileageBelowEarlier"],
+    [422, "replacement.previous_km", "mileageBelowEarlier"],
+    [422, "read_on", "replacementSameDay"],
     [422, "read_on", "futureDate"],
     [422, "spent_on", "monthClosed"],
     [422, "reference", "referenceTaken"],

@@ -585,6 +585,59 @@ test("GES-07 A27 a vehicle's page: the mileage, a refused and a removed reading,
   expect(api.unexpected).toEqual([]);
 });
 
+test("GES-07 A27 a replaced odometer: the hint, the box, the line in the list and a refused removal", async ({
+  page,
+}) => {
+  const { api, costs } = await open(page, "logistics", `/fr/flotte/${V_SAMI}`);
+  const mileage = page.getByRole("region", { name: "Kilométrage" });
+  await mileage.getByRole("button", { name: "Ajouter un relevé" }).click();
+  await field(page, /^Kilométrage \(km\)/).fill("10");
+  costs.answers.mileage.push(
+    errorReply(422, "RULE_REFUSED", [{ name: "km", reason: "mileageBelowEarlier" }]),
+  );
+  await inDialog(page, "Ajouter").click();
+  await expect(field(page, /^Kilométrage \(km\)/)).toHaveAccessibleDescription(
+    /cochez « Le compteur a été remplacé »/,
+  );
+  // unticked again, nothing of the replacement is sent
+  const box = field(page, "Le compteur a été remplacé");
+  await box.check();
+  await box.uncheck();
+  await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(costs.writes.at(-1)!.body).toEqual({ read_on: TODAY, km: 10 });
+
+  await mileage.getByRole("button", { name: "Ajouter un relevé" }).click();
+  await box.check();
+  const old = field(page, /^Dernier kilométrage de l'ancien compteur/);
+  await expect(old).toHaveValue("18240");
+  await field(page, /^Kilométrage du nouveau compteur/).fill("0");
+  await inDialog(page, "Ajouter").click();
+  await expect(field(page, /^Raison du remplacement/)).toHaveAccessibleDescription(
+    "Indiquez la raison du remplacement.",
+  );
+  await field(page, /^Raison du remplacement/).fill("Compteur en panne");
+  await inDialog(page, "Ajouter").click();
+  await expect(page.getByRole("status").filter({ hasText: "Relevé ajouté." })).toBeFocused();
+  expect(costs.writes.at(-1)!.body).toEqual({
+    read_on: TODAY,
+    km: 0,
+    replacement: { previous_km: 18_240, reason: "Compteur en panne" },
+  });
+  const line = mileage.locator("li").first();
+  await expect(line).toContainText(
+    /Compteur remplacé. Ancien compteur : 18.240 km. Raison : Compteur en panne/,
+  );
+
+  costs.answers.mileage.push(
+    errorReply(409, "STATE_CONFLICT", [{ name: "id", reason: "laterReadings" }]),
+  );
+  await line.getByRole("button", { name: /^Retirer le relevé de 0 km/ }).click();
+  await inDialog(page, "Retirer").click();
+  await expect(dialog(page)).toContainText("Retirez-les ou corrigez-les d'abord.");
+  expect(api.unexpected).toEqual([]);
+});
+
 test("GES-07 A27 a vehicle's page for a reader: the records, no action", async ({ page }) => {
   await open(page, "management", `/fr/flotte/${V_SAMI}`);
   await expect(page.getByRole("region", { name: "Kilométrage" }).locator("li")).toHaveCount(2);
@@ -657,6 +710,7 @@ test("GES-07 A27 a vehicle's page: older readings are loaded page by page and ca
     km: 18_000 - i * 100,
     read_on: `2026-11-${String(30 - i).padStart(2, "0")}`,
     can_remove: true,
+    replacement: null,
   }));
   await page.reload();
   await expect(mileage.locator("li")).toHaveCount(5);
@@ -912,6 +966,7 @@ test.describe("screens", () => {
             km: 17_000 - i * 100,
             read_on: `2026-10-${20 - i}`,
             can_remove: true,
+            replacement: null,
           })),
         );
         await page.goto(`/${locale.code}/flotte/${V_SAMI}`);
@@ -920,6 +975,25 @@ test.describe("screens", () => {
         await expect(page.locator("main form[novalidate] option")).not.toHaveCount(0);
         await checkPage(page, locale);
         await shot(page, `vehicule-${size}`);
+        expect(api.unexpected).toEqual([]);
+      });
+
+      test(`GES-07 A27 a replaced odometer in ${size}: no horizontal scroll, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        const { api, costs } = await open(page, "logistics", `/${locale.code}/flotte`);
+        await expect(rows(page)).toHaveCount(4);
+        costs.readings[0]!.replacement = { previous_km: 64_500, reason: "Compteur en panne" };
+        await page.goto(`/${locale.code}/flotte/${V_SAMI}`);
+        const lines = page.locator("main li[data-reading]");
+        await expect(lines).toHaveCount(2);
+        await checkPage(page, locale);
+        await shot(page, `odometer-card-${size}`);
+        await page.locator('section[aria-labelledby="mileage-title"] button').first().click();
+        await dialog(page).locator('input[type="checkbox"]').check();
+        await checkPage(page, locale);
+        await shot(page, `odometer-dialog-${size}`, false);
         expect(api.unexpected).toEqual([]);
       });
 

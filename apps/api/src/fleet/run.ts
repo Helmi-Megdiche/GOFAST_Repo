@@ -5,9 +5,9 @@ import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 
 /** The names of the fields that differ from one route to another. */
-export type Fields = { km?: string; date?: string; expenses?: string };
+export type Fields = { km?: string; below?: string; date?: string; expenses?: string };
 
-/** The refusals of the definers of 0149 and 0180 as the contract's errors. */
+/** The refusals of the definers of 0149, 0180 and 0201 as the contract's errors. */
 export function fleetErrorOf(error: unknown, fields: Fields = {}): ApiError | undefined {
   const code = pgCode(error);
   const hint = pgHint(error);
@@ -19,9 +19,11 @@ export function fleetErrorOf(error: unknown, fields: Fields = {}): ApiError | un
   if (code === "22023") {
     switch (hint) {
       case "mileageBelowEarlier":
+        return rule(fields.below ?? fields.km!, hint);
       case "mileageAboveLater":
         return rule(fields.km!, hint);
       case "futureDate":
+      case "replacementSameDay":
         return rule(fields.date!, hint);
       case "monthClosed":
         return rule(fields.date ?? "spent_on", hint);
@@ -50,7 +52,7 @@ export function fleetErrorOf(error: unknown, fields: Fields = {}): ApiError | un
     if (hint === "notUsableDriver") return conflict("driver_id", "notUsable");
     if (hint === "notUsableVehicle") return conflict("vehicle_id", "notUsable");
     if (hint === "outOfService") return conflict("vehicle_id", hint);
-    if (hint === "monthClosed") return conflict("id", hint);
+    if (hint === "monthClosed" || hint === "laterReadings") return conflict("id", hint);
   }
   return definerErrorOf(error);
 }

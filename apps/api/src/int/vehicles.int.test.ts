@@ -402,7 +402,11 @@ describe("T14 R302 GES-03: the papers of the vehicle decide who is assigned", ()
     expect(res.statusCode, res.body).toBe(200);
     return (res.json().items as Json[]).find((d) => d.driver_id === driver)!.reasons as string[];
   };
-  const PAPERS = ["insuranceExpired", "inspectionExpired"];
+  /** The reasons about the vehicle and its papers only. */
+  const blocked = async (driver: string) =>
+    (await reasons(driver)).filter((r) =>
+      ["noVehicle", "insuranceExpired", "inspectionExpired"].includes(r),
+    );
 
   it("T14 R302 GES-03: ended yesterday is refused, the last valid day passes, and a renewed date lets the same driver be assigned", async () => {
     for (const [paper, reason] of [
@@ -417,26 +421,26 @@ describe("T14 R302 GES-03: the papers of the vehicle decide who is assigned", ()
     }
   });
 
-  it("T14 R302 GES-03: no vehicle or a vehicle out of service blocks both papers, and the permission moves with the vehicle", async () => {
+  it("T14 R302 GES-03: no vehicle or a vehicle out of service blocks with noVehicle alone, and the permission moves with the vehicle", async () => {
     const [first, second] = [await onFoot(), await onFoot()];
-    expect(await reasons(first)).toEqual(expect.arrayContaining(PAPERS));
-    await refused(first, "insuranceExpired");
+    expect(await blocked(first)).toEqual(["noVehicle"]);
+    await refused(first, "noVehicle");
     const v = await vehicle({ driver_id: first });
     await passes(first);
-    for (const reason of PAPERS) expect(await reasons(first)).not.toContain(reason);
+    expect(await blocked(first)).toEqual([]);
 
     await changed(v.id, { driver_id: null });
-    expect(await reasons(first)).toEqual(expect.arrayContaining(PAPERS));
-    await refused(first, "insuranceExpired");
+    expect(await blocked(first)).toEqual(["noVehicle"]);
+    await refused(first, "noVehicle");
 
     await changed(v.id, { driver_id: first });
     await changed(v.id, { in_service: false });
-    expect(await reasons(first)).toEqual(expect.arrayContaining(PAPERS));
-    await refused(first, "insuranceExpired");
+    expect(await blocked(first)).toEqual(["noVehicle"]);
+    await refused(first, "noVehicle");
 
     await changed(v.id, { in_service: true, driver_id: second });
     await passes(second);
-    await refused(first, "insuranceExpired");
+    await refused(first, "noVehicle");
   });
 });
 

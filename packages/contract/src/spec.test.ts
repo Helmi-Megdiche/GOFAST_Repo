@@ -2510,6 +2510,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     "positionLost",
     "callOnly",
     "zoneNotCovered",
+    "noVehicle",
     "insuranceExpired",
     "inspectionExpired",
     "cashCeiling",
@@ -6655,6 +6656,22 @@ describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR1
     expect(schemas.EquipmentReference).toMatchObject({ minLength: 1, maxLength: 60 });
     expect(schemas.ExpenseSupplier).toMatchObject({ minLength: 1, maxLength: 80 });
     expect(schemas.OdometerKm).toMatchObject({ type: "integer", minimum: 0, maximum: 2_000_000 });
+  });
+
+  it("GES-07: a replaced odometer is optional on the way in, required and nullable on the way out, and closed", () => {
+    const shape = schemas.OdometerReplacement!;
+    expect([shape.required, shape.additionalProperties]).toEqual([
+      ["previous_km", "reason"],
+      false,
+    ]);
+    expect((shape.properties as Json).reason).toMatchObject({ minLength: 1, maxLength: 200 });
+    expect(schemas.MileageReading?.required).toContain("replacement");
+    expect(schemas.MileageReadingCreate?.required).not.toContain("replacement");
+    for (const name of ["MileageReading", "MileageReadingCreate"])
+      expect(props(name).replacement?.oneOf, name).toEqual([
+        { $ref: "#/components/schemas/OdometerReplacement" },
+        { type: "null" },
+      ]);
   });
 
   it("GES-07: the enums, and amounts in millimes, fuel in millilitres, days as dates", () => {

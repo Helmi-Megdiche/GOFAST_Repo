@@ -152,12 +152,12 @@ const CASES: Case[] = [
       }),
     pick: async (page) => {
       await field(page, "Offre").selectOption("express");
-      await field(page, "Zone de collecte").selectOption(Z_BARDO);
+      await field(page, "Zone à couvrir").selectOption(Z_BARDO);
     },
     search: `?zone=${Z_BARDO}&service=express`,
     shows: async (page) => {
       await expect(field(page, "Offre")).toHaveValue("express");
-      await expect(field(page, "Zone de collecte")).toHaveValue(Z_BARDO);
+      await expect(field(page, "Zone à couvrir")).toHaveValue(Z_BARDO);
     },
   },
   {
