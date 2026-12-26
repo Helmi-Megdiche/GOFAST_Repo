@@ -107,6 +107,23 @@ test("#438 a page with a dot in its address has the headers too", async ({ page 
     await checkDocument(await page.goto(path));
 });
 
+// #650: names the proxy leaves out answer a 404 page of their own.
+for (const path of ["/robots.txt", "/favicon.ico", "/a/b.c"]) {
+  test(`#650 the 404 of ${path} has the headers and a policy that runs no script`, async ({
+    request,
+  }) => {
+    const response = await request.get(path);
+    expect(response.status()).toBe(404);
+    expect(response.headers()).toMatchObject(STATIC_HEADERS);
+    expect(response.headers()["content-security-policy"]).toContain("default-src 'none'");
+  });
+}
+
+test("#650 a brand picture still loads", async ({ request }) => {
+  const response = await request.get("/brand/logo-dark.png");
+  expect(response.headers()["content-security-policy"]).toContain("default-src 'none'");
+});
+
 // An unknown section, and a path no route matches.
 for (const path of ["/fr/nimporte", "/ar/a/b/c", "/fr/x.y"]) {
   test(`#438 the 404 of ${path} has the headers and no violation`, async ({ page }) => {

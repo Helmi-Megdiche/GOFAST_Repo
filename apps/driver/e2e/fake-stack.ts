@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import type { AddressInfo, Socket } from "node:net";
 import path from "node:path";
 import { loadContractChecker } from "@fastgo/contract/check";
+import { driverCsp } from "../scripts/csp";
 
 /**
  * ZC2: the driver image and the API in one small server, for the specs that need a service worker: they cannot fake `/v1` with
@@ -270,6 +271,7 @@ export async function createFakeStack() {
       response.writeHead(answer.status, {
         "content-type": answer.type,
         "cache-control": answer.cache,
+        "content-security-policy": driverCsp(),
       });
       response.end(answer.body);
       return;

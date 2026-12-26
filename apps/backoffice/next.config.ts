@@ -32,6 +32,18 @@ const nextConfig: NextConfig = {
       { source: "/((?!v1/|_next/|.*\\..*).*)", headers },
       // A page under a language, even with a dot in its address.
       { source: "/:locale(fr|ar|en)/:path*", headers },
+      // #650: the addresses src/proxy.ts leaves out (`/robots.txt`): a file, or Next's bare 404 page, which needs nothing but its own style.
+      {
+        source: "/((?!v1/|_next/|fr/|ar/|en/).*\\..*)",
+        headers: [
+          ...headers,
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
     ];
   },
   turbopack: { root: path.resolve(process.cwd(), "../..") },
