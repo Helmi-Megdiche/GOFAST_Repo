@@ -42,6 +42,7 @@ const KINDS: Record<StaffAlertKind, true> = {
   ttnRejected: true,
   ttnCreditNoteRejected: true,
   ttnDuplicate: true,
+  ttnLookupRefused: true,
   confirmationWaiting: true,
   attemptsExhausted: true,
   agentValidationRequested: true,
@@ -77,6 +78,7 @@ const DOCUMENT_KINDS: readonly StaffAlertKind[] = [
   "ttnRejected",
   "ttnCreditNoteRejected",
   "ttnDuplicate",
+  "ttnLookupRefused",
 ];
 
 /** The alerts about one document or about TTN itself (R604): without an order they lead to the invoices. */
