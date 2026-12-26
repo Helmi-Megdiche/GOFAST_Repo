@@ -29,7 +29,13 @@ export const CATALOG: components["schemas"]["ServiceCatalog"] = {
   parcel_types: [],
   forbidden_objects: null,
   extras: [],
-  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
+  terms: {
+    quote_validity_minutes: 15,
+    claim_report_delay_hours: 48,
+    claim_answer_hours: 48,
+    promise_express_hours: 12,
+    promise_standard_days: 1,
+  },
   zones: [
     catalogZone(ZONE_LAC, "Lac 2", "البحيرة 2"),
     catalogZone(ZONE_BARDO, "Bardo", "باردو"),

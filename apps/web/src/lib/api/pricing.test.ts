@@ -38,7 +38,13 @@ const catalog = (over: Partial<Catalog> = {}): Catalog => ({
     { code: "return", fee_millimes: 5_000 },
     { code: "failedPickup", fee_millimes: 5_200 },
   ],
-  terms: { quote_validity_minutes: 20, claim_report_delay_hours: 72, claim_answer_hours: 24 },
+  terms: {
+    quote_validity_minutes: 20,
+    claim_report_delay_hours: 72,
+    claim_answer_hours: 24,
+    promise_express_hours: 6,
+    promise_standard_days: 3,
+  },
   zones: [
     {
       id: DEPARTURE,
@@ -157,7 +163,13 @@ describe("api pricing: the catalog (GH-158)", () => {
       retryFeeMillimes: 0,
       returnFeeMillimes: 5_000,
       failedPickupFeeMillimes: 5_200,
-      terms: { quoteValidityMinutes: 20, claimReportDelayHours: 72, claimAnswerHours: 24 },
+      terms: {
+        quoteValidityMinutes: 20,
+        claimReportDelayHours: 72,
+        claimAnswerHours: 24,
+        promiseExpressHours: 6,
+        promiseStandardDays: 3,
+      },
       zones: [
         {
           id: DEPARTURE,
@@ -168,6 +180,17 @@ describe("api pricing: the catalog (GH-158)", () => {
         },
       ],
     });
+  });
+
+  it("FE-02: an API that does not send the delivery times yet gives null, never a wrong number", async () => {
+    const answer = catalog() as { terms: Record<string, unknown> };
+    delete answer.terms.promise_express_hours;
+    delete answer.terms.promise_standard_days;
+    const { port } = setup(() => json(200, answer));
+    const read = await port.loadCatalog();
+    expect(read?.terms.promiseExpressHours).toBeNull();
+    expect(read?.terms.promiseStandardDays).toBeNull();
+    expect(read?.terms.quoteValidityMinutes).toBe(20);
   });
 
   it.each([

@@ -32,6 +32,7 @@ const SHOP: Point = {
   text: "5 Rue des Essais",
   landmark: "Portail bleu",
   pin: null,
+  is_default: false,
 };
 const DEPOT: Point = {
   id: uuid(602),
@@ -39,6 +40,7 @@ const DEPOT: Point = {
   text: "12 Rue des Exemples",
   landmark: "",
   pin: null,
+  is_default: false,
 };
 const ELSEWHERE: Point = {
   id: uuid(603),
@@ -46,6 +48,7 @@ const ELSEWHERE: Point = {
   text: "8 Rue Inventée",
   landmark: "",
   pin: null,
+  is_default: false,
 };
 
 const session = (
@@ -498,6 +501,25 @@ test("PRO-03: a failed list says so, retries, and the form still works by hand",
   await expect(card(page, "Autre adresse")).toBeChecked();
 });
 
+test("PRO-03 P06: the default point among several fills the empty address", async ({ page }) => {
+  await fakeApi(page, { points: [SHOP, { ...DEPOT, is_default: true }] });
+  await start(page);
+  await expect(card(page, DEPOT.label)).toBeChecked();
+  await expect(address(page)).toHaveValue(DEPOT.text);
+});
+
+test("PRO-03 P06: the default point never replaces a typed address", async ({ page }) => {
+  const api = await fakeApi(page, { points: [SHOP, { ...DEPOT, is_default: true }] });
+  let release = () => {};
+  api.state.hold = new Promise<void>((done) => (release = done));
+  await start(page);
+  await address(page).fill("1 Rue Tapée");
+  release();
+  await expect(card(page, DEPOT.label)).toBeVisible();
+  await expect(card(page, "Autre adresse")).toBeChecked();
+  await expect(address(page)).toHaveValue("1 Rue Tapée");
+});
+
 const LONG: Point[] = [
   {
     id: uuid(611),
@@ -505,6 +527,7 @@ const LONG: Point[] = [
     text: "A".repeat(300),
     landmark: "B".repeat(300),
     pin: null,
+    is_default: false,
   },
   {
     id: uuid(612),
@@ -512,6 +535,7 @@ const LONG: Point[] = [
     text: "شارع التجربة",
     landmark: "",
     pin: null,
+    is_default: false,
   },
 ];
 const many = (n: number): Point[] =>
@@ -521,6 +545,7 @@ const many = (n: number): Point[] =>
     text: `${i + 1} Rue des Essais`,
     landmark: i === 0 ? "B".repeat(300) : "",
     pin: null,
+    is_default: false,
   }));
 
 for (const locale of ALL_LOCALES) {

@@ -461,6 +461,24 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
   expect(api.state.unexpected).toEqual([]);
 });
 
+test("FE-02 W14 W15: the delays announced are those of the catalog's settings", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await toService(page);
+  const card = (name: RegExp) => main(page).getByRole("radio", { name });
+  await expect(card(/^Express/)).toHaveAccessibleName(/Livré en moins de 6\sh après l'enlèvement/);
+  await expect(card(/^Standard/)).toHaveAccessibleName(
+    /Livré au plus tard 2\sjours après le jour de l'enlèvement/,
+  );
+  await chooseStandard(page);
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  await expect(main(page)).toContainText(
+    "Standard, au plus tard 2 jours après le jour de l'enlèvement",
+  );
+});
+
 const OTHER_FEES = {
   retry_fee_millimes: 1_500,
   return_fee_millimes: 6_400,

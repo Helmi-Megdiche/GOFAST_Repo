@@ -51,6 +51,7 @@ const POINT = {
   text: "5 Rue des Entrepreneurs",
   landmark: "Portail bleu",
   pin: null,
+  is_default: false,
 };
 
 async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row[] } = {}) {
@@ -178,9 +179,21 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
     }
     if (path === "/v1/me/pickup-points") {
       if (method === "GET") return { status: 200, body: state.points };
-      const row = { id: uuid(600), landmark: "", pin: null, ...(body as Row) };
+      const row = {
+        id: uuid(600),
+        landmark: "",
+        pin: null,
+        is_default: false,
+        ...(body as Row),
+      };
       state.points.push(row);
       return { status: 201, body: row };
+    }
+    const chosen = /^\/v1\/me\/pickup-points\/([^/]+)\/default$/.exec(path)?.[1];
+    if (chosen) {
+      if (!state.points.some((r) => r.id === chosen)) return { status: 404, body: err(404) };
+      state.points = state.points.map((r) => ({ ...r, is_default: r.id === chosen }));
+      return { status: 204 };
     }
     const item = /^\/v1\/me\/(team|pickup-points)\/(.+)$/.exec(path);
     if (item) {
@@ -620,3 +633,57 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+const SHOP = {
+  id: uuid(502),
+  label: "Boutique Test",
+  text: "8 Rue Inventée",
+  landmark: "",
+  pin: null,
+  is_default: false,
+};
+const pointCard = (page: Page, name: string) =>
+  main(page).getByRole("listitem").filter({ hasText: name });
+const badge = (page: Page, name: string) =>
+  pointCard(page, name).getByText("Par défaut", { exact: true });
+const setDefault = (page: Page, name: string) =>
+  main(page).getByRole("button", { name: `Définir par défaut ${name}`, exact: true });
+
+test("PRO-03 P06: an admin chooses the default point, and the badge moves", async ({ page }) => {
+  const api = await fakeApi(page, { points: [{ ...POINT, is_default: true }, { ...SHOP }] });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openPoints(page);
+  await expect(badge(page, POINT.label)).toBeVisible();
+  await expect(setDefault(page, POINT.label)).toHaveCount(0);
+  await setDefault(page, SHOP.label).click();
+  await expect(main(page).getByRole("status")).toContainText("Point par défaut enregistré.");
+  await expect(badge(page, SHOP.label)).toBeVisible();
+  await expect(badge(page, POINT.label)).toHaveCount(0);
+  await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused();
+  expect(api.calls("POST", `/v1/me/pickup-points/${SHOP.id}/default`)).toHaveLength(1);
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axe(page)).toEqual([]);
+});
+
+test("PRO-03 P06: a user sees which point is the default, and no button", async ({ page }) => {
+  await fakeApi(page, { role: "user", points: [{ ...POINT, is_default: true }, { ...SHOP }] });
+  await openPoints(page);
+  await expect(badge(page, POINT.label)).toBeVisible();
+  await expect(content(page).getByRole("button")).toHaveCount(0);
+});
+
+test("PRO-03 P06: a failed choice of the default says so and reads the list again", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { points: [{ ...POINT, is_default: true }, { ...SHOP }] });
+  await openPoints(page);
+  const reads = api.calls("GET", "/v1/me/pickup-points").length;
+  api.plan(`POST /v1/me/pickup-points/${SHOP.id}/default`, { status: 500, body: err(500) });
+  await setDefault(page, SHOP.label).click();
+  await expect(main(page).getByRole("alert")).toContainText(
+    "Le point par défaut n'a pas pu être changé.",
+  );
+  await expect.poll(() => api.calls("GET", "/v1/me/pickup-points").length).toBeGreaterThan(reads);
+  await expect(badge(page, POINT.label)).toBeVisible();
+  await expect(badge(page, SHOP.label)).toHaveCount(0);
+});

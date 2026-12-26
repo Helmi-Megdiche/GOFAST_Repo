@@ -514,22 +514,21 @@
   "offers": {
     "express": {
       "name": "Express",
-      "delay": "Under 1 hour",
-      "delayCell": "Under 1 hour",
+      "delay": "Under {hours, plural, one {# hour} other {# hours}} after pickup",
       "tagline": "For what can't wait."
     },
     "standard": {
       "name": "Standard",
-      "delay": "Same day",
-      "delayCell": "Same day",
-      "tagline": "Picked up and delivered before the cut-off time."
+      "delay": "{days, plural, offset:1 =1 {Same day} =2 {By the next day} other {At most # days after the pickup day}}",
+      "tagline": "Picked up and delivered within the announced time."
     },
     "scheduled": {
       "name": "Scheduled",
       "delay": "At a chosen time",
       "delayCell": "Chosen time slot",
       "tagline": "The recipient knows the time in advance."
-    }
+    },
+    "delayUnknown": "Time shown when you order"
   },
   "services": {
     "eyebrow": "Services and prices",
@@ -1205,8 +1204,8 @@
       "title": "When must it arrive?",
       "legend": "Service",
       "delays": {
-        "express": "Delivered in under 1 hour",
-        "standard": "Delivered today before {time}",
+        "express": "Delivered in under {hours, plural, one {# hour} other {# hours}} after pickup",
+        "standard": "{days, plural, offset:1 =1 {Delivered on the day of pickup} =2 {Delivered by the day after pickup} other {Delivered at most # days after the pickup day}}",
         "scheduled": "Choose your time slot"
       },
       "slot": "Delivery time slot",
@@ -1331,8 +1330,8 @@
         "accountSuspended": "Your account is suspended: you cannot place a new order. Contact GOFAST."
       },
       "serviceLines": {
-        "express": "{service}, in under 1 hour",
-        "standard": "{service}, before {time}",
+        "express": "{service}, in under {hours, plural, one {# hour} other {# hours}} after pickup",
+        "standard": "{service}, {days, plural, offset:1 =1 {on the day of pickup} =2 {by the day after pickup} other {at most # days after the pickup day}}",
         "scheduled": "{service}, {slot}"
       },
       "attempts": {
@@ -10282,7 +10281,11 @@
       "keep": "No, keep it"
     },
     "pinned": "Pin placed on the map",
-    "notPinned": "No pin on the map"
+    "notPinned": "No pin on the map",
+    "default": "Default",
+    "setDefault": "Set as default",
+    "defaultSaved": "Default point saved.",
+    "defaultFailed": "The default point could not be changed. Try again."
   },
   "team": {
     "title": "Team",

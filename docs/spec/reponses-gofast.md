@@ -10,6 +10,7 @@ Ces valeurs remplissent les paramètres que le cahier laisse à GOFAST. Elles ne
 - **Plafond d'espèces :** deux plafonds, comme GOFAST le demande. Le livreur suit séparément les espèces des commandes de commerçants (B2B, COD compris) et celles des particuliers (B2C). Plafond B2B 1 000 DT, plafond B2C 500 DT. Un plafond atteint déclenche la remise de caisse.
 - **Société :** l'équipe travaille comme si GOFAST était déjà immatriculée (TTN, Google Play). Helmi prévient GOFAST lui-même. Les données légales restent des marques visibles (`[MATRICULE]`, `[ADRESSE LÉGALE]`, `[TÉLÉPHONE]`) jusqu'aux documents.
 - **Frais d'annulation (R212) :** GOFAST écrit « après arrivée / déplacement du livreur ». Le cahier dit « après l'arrivée » : les frais s'appliquent à partir de `arrived_at`.
+- **Délai Express annoncé (FE-02) :** « moins de 12 h après l'enlèvement », la réponse de GOFAST, et non « moins de 1 h » du cahier (décision du 26 décembre 2026). La valeur est un paramètre (A33) ; le site affiche le paramètre.
 
 ## Zones et dépôt
 

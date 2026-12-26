@@ -30,8 +30,11 @@ import { useLoader } from "./use-loader";
 export function ClaimDetailView({ reference, space }: { reference: string; space: OrderSpace }) {
   const { claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.detail");
-  const { state, reload } = useLoader((session) => claimsPort().get(session, reference), reference);
-  // Kept here, not in Found: the page shows "loading" while it reloads, which would drop the notice.
+  const { state, reload, refresh } = useLoader(
+    (session) => claimsPort().get(session, reference),
+    reference,
+  );
+  // Kept here, not in Found: a reload that fails swaps Found for the error, which would drop it.
   const [notice, setNotice] = useState<"notClosed" | "closedNow" | null>(null);
 
   if (state.status === "loading") {
@@ -69,6 +72,7 @@ export function ClaimDetailView({ reference, space }: { reference: string; space
       claim={state.data.claim}
       space={space}
       onChanged={reload}
+      onRefresh={refresh}
       notice={notice}
       setNotice={setNotice}
     />
@@ -81,12 +85,14 @@ function Found({
   claim,
   space,
   onChanged,
+  onRefresh,
   notice,
   setNotice,
 }: {
   claim: ClaimDetail;
   space: OrderSpace;
   onChanged: () => void;
+  onRefresh: () => Promise<boolean>;
   notice: Notice;
   setNotice: (notice: Notice) => void;
 }) {
@@ -141,6 +147,7 @@ function Found({
             <ReplyForm
               reference={claim.ref}
               onChanged={onChanged}
+              onRefresh={onRefresh}
               onStale={(kind) => {
                 setNotice(kind);
                 onChanged();
@@ -256,13 +263,16 @@ function MessageItem({
 function ReplyForm({
   reference,
   onChanged,
+  onRefresh,
   onStale,
 }: {
   reference: string;
   onChanged: () => void;
+  onRefresh: () => Promise<boolean>;
   onStale: (kind: "closedNow") => void;
 }) {
   const t = useTranslations("claims.detail.reply");
+  const d = useTranslations("claims.detail");
   const n = useTranslations("claims.new");
   const e = useTranslations("claims.new.errors");
   const session = useSession();
@@ -283,6 +293,18 @@ function ReplyForm({
   /** A reply whose answer was lost may be there already. */
   const [maybeSent, setMaybeSent] = useState(false);
   const lostSend = useLostSend();
+  const refreshing = useRef(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+
+  // Behind what is shown: a failed read must not swap the page, and the typed reply, for an error.
+  const onReadAgain = async () => {
+    if (refreshing.current) return;
+    refreshing.current = true;
+    setRefreshFailed(false);
+    const done = await onRefresh();
+    refreshing.current = false;
+    setRefreshFailed(!done);
+  };
 
   // After a send stopped by a file, the focus goes to that file.
   useEffect(() => {
@@ -300,6 +322,7 @@ function ReplyForm({
     if (inFlight.current || !session) return;
     setProblem(null);
     setMaybeSent(false);
+    setRefreshFailed(false);
     if (!message.trim()) {
       setError(e("messageRequired"));
       return;
@@ -390,10 +413,11 @@ function ReplyForm({
                 size="sm"
                 variant="secondary"
                 className="h-11"
-                onClick={onChanged}
+                onClick={onReadAgain}
               >
                 {t("refresh")}
               </Button>
+              {refreshFailed ? <span>{d("error.title")}</span> : null}
             </span>
           </Alert>
         ) : null}

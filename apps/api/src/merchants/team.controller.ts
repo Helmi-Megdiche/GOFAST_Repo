@@ -86,6 +86,13 @@ export class TeamController {
     return this.team.updatePoint(req.actor!, id, body);
   }
 
+  @Post("pickup-points/:id/default")
+  @HttpCode(204)
+  @Operation("setDefaultPickupPoint")
+  setDefaultPickupPoint(@Param("id") id: string, @Req() req: FastifyRequest): Promise<void> {
+    return this.team.setDefaultPoint(req.actor!, id);
+  }
+
   @Delete("pickup-points/:id")
   @HttpCode(204)
   @Operation("deletePickupPoint")

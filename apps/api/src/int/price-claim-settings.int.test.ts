@@ -362,9 +362,20 @@ describe("R205: the validity of a quote", () => {
       quote_validity_minutes: 30,
       claim_report_delay_hours: 72,
       claim_answer_hours: 12,
+      promise_express_hours: 12,
+      promise_standard_days: 1,
     });
     expect(await life((await newQuote()).id as string)).toBe(30 * 60);
     expect(await life(before.id as string)).toBe(15 * 60);
+    // FE-02: the delays of the offers are the settings', not the code's.
+    const delays =
+      "update core.pricing_settings set promise_express_hours = $1, promise_standard_days = $2";
+    await q(delays, [6, 3]);
+    expect((await ok(200, call("GET", "/v1/services", cust))).terms).toMatchObject({
+      promise_express_hours: 6,
+      promise_standard_days: 3,
+    });
+    await q(delays, [12, 1]);
     await restore();
   });
 });

@@ -42,7 +42,7 @@ PickupPoint:
   description: >-
     MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). The text and its map pin (CMD-02)
     are kept, never a zone: the address is checked again when an order uses it (R201).
-  required: [id, label, text, landmark, pin]
+  required: [id, label, text, landmark, pin, is_default]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -54,6 +54,9 @@ PickupPoint:
       oneOf:
         - $ref: "common.yaml#/Pin"
         - type: "null"
+    is_default:
+      type: boolean
+      description: The point the order form and the import fill in first (P06). At most one per company; none until an admin chooses.
 PickupPointInput:
   type: object
   required: [label, text]

@@ -310,9 +310,10 @@ export function ApiServiceForm({
       return t(answer.fields.includes("packaging") ? "unavailablePackaging" : "notAvailable");
     if (answer.status !== "ok") return null;
     if (!quoteOf(service)) return t("pricing");
-    return service === "standard"
-      ? t("delays.standard", { time: p("time") })
-      : t(`delays.${service}`);
+    const { promiseExpressHours: hours, promiseStandardDays: days } = catalog.terms;
+    if (service === "scheduled") return t("delays.scheduled");
+    if (service === "express") return hours === null ? null : t("delays.express", { hours });
+    return days === null ? null : t("delays.standard", { days });
   }
 
   const all = Object.values(answers);

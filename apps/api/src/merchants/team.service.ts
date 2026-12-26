@@ -40,6 +40,7 @@ export interface TeamPort {
   listPoints(actor: Actor): Promise<PickupPoint[]>;
   createPoint(actor: Actor, v: PointValue, at: Date): Promise<PickupPoint>;
   updatePoint(actor: Actor, id: string, v: PointValue): Promise<PickupPoint | null>;
+  setDefaultPoint(actor: Actor, id: string): Promise<boolean>;
   archivePoint(actor: Actor, id: string, at: Date): Promise<boolean>;
 }
 
@@ -127,6 +128,10 @@ export class TeamService {
     const row = await this.d.port.updatePoint(actor, id, this.pointOf(body));
     if (!row) throw new ApiError("NOT_FOUND");
     return row;
+  }
+
+  async setDefaultPoint(actor: Actor, id: string): Promise<void> {
+    if (!(await this.d.port.setDefaultPoint(actor, id))) throw new ApiError("NOT_FOUND");
   }
 
   async deletePoint(actor: Actor, id: string): Promise<void> {

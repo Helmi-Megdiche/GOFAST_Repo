@@ -36,9 +36,12 @@ export type TeamMember = {
 
 export type TeamInvite = { name: string; phone: string; email: string | null; role: TeamRole };
 
-/** A pickup point is a saved address: its text and its optional map pin, never a zone (R201). */
-export type PickupPoint = SavedAddress;
-export type PickupPointInput = Omit<PickupPoint, "id" | "pin"> & { pin?: Pin | null };
+/**
+ * A pickup point is a saved address: its text and its optional map pin, never a zone (R201). One of a
+ * company's points at most is its default (PRO-03, P06).
+ */
+export type PickupPoint = SavedAddress & { isDefault: boolean };
+export type PickupPointInput = Omit<SavedAddress, "id" | "pin"> & { pin?: Pin | null };
 
 export type MerchantResult<T> =
   | { status: "ok"; value: T }
@@ -175,13 +178,14 @@ function pointRows(accountId: string): PointRow[] {
   );
 }
 
-// Rows written before pins were kept have none.
-const toPoint = ({ id, label, text, landmark, pin }: PointRow): PickupPoint => ({
+// Rows written before pins (or the default) were kept have none.
+const toPoint = ({ id, label, text, landmark, pin, isDefault }: PointRow): PickupPoint => ({
   id,
   label,
   text,
   landmark,
   pin: pin ?? null,
+  isDefault: isDefault ?? false,
 });
 
 export function listPickupPoints(session: Session): PickupPoint[] {
@@ -208,6 +212,7 @@ export function savePickupPoint(
     text: input.text.trim(),
     landmark: input.landmark.trim(),
     pin: nextPin(input.pin, stored?.pin ?? null, stored?.text === input.text.trim()),
+    isDefault: stored?.isDefault ?? false,
   };
   writeRow(PICKUP_POINTS, row.id, row);
   return { status: "ok", value: toPoint(row) };
@@ -217,6 +222,18 @@ export function archivePickupPoint(session: Session, id: string): MerchantResult
   if (!isAdmin(session)) return forbidden;
   const row = pointRows(session.accountId).find((other) => other.id === id);
   if (!row) return notFound;
-  writeRow<PointRow>(PICKUP_POINTS, id, { ...row, archived: true });
+  writeRow<PointRow>(PICKUP_POINTS, id, { ...row, archived: true, isDefault: false });
+  return { status: "ok", value: null };
+}
+
+/** The company has one default at most: setting it takes it from the others. */
+export function setDefaultPickupPoint(session: Session, id: string): MerchantResult<null> {
+  if (!isAdmin(session)) return forbidden;
+  const rows = pointRows(session.accountId).filter((row) => !row.archived);
+  if (!rows.some((row) => row.id === id)) return notFound;
+  for (const row of rows) {
+    if (!!row.isDefault === (row.id === id)) continue;
+    writeRow<PointRow>(PICKUP_POINTS, row.id, { ...row, isDefault: row.id === id });
+  }
   return { status: "ok", value: null };
 }

@@ -46,7 +46,13 @@ const catalog: components["schemas"]["ServiceCatalog"] = {
     { code: "failedPickup", fee_millimes: 5_400 },
   ],
   // ZA4: not today's values, so a page that shows them has read them.
-  terms: { quote_validity_minutes: 20, claim_report_delay_hours: 72, claim_answer_hours: 24 },
+  terms: {
+    quote_validity_minutes: 20,
+    claim_report_delay_hours: 72,
+    claim_answer_hours: 24,
+    promise_express_hours: 6,
+    promise_standard_days: 3,
+  },
   zones: [],
 };
 
