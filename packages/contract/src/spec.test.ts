@@ -1785,6 +1785,8 @@ describe("conventions", () => {
       "components.schemas.PriceSimulationOrder.difference_millimes",
       // FIN-11 (YB2): a bank line is signed, money out below 0.
       "components.schemas.BankLine.amount_millimes",
+      // BO-01: the revenue of the indicators, on the dashboard.
+      "components.schemas.DashboardMoney.revenue_millimes",
     ];
     const signedSeen: string[] = [];
     const isMoney = (schema: Json): boolean =>
@@ -4051,12 +4053,15 @@ describe("BO-01 dashboard (26d)", () => {
     expect(String(schemas.DashboardDrivers?.description)).toContain("driver_devices.last_seen_at");
     expect(JSON.stringify(schemas.DashboardDrivers)).not.toMatch(/G-40|300/);
     const money = props("DashboardMoney");
-    expect(nullable(money.invoiced_millimes)).toBe(true);
-    expect(String(money.invoiced_millimes?.description)).toContain("reponses-gofast.md:30");
-    for (const key of ["cash_with_drivers_millimes", "cod_to_pay_out_millimes"]) {
-      expect(nullable(money[key]), key).toBe(true);
-      expect(String(money[key]?.description), key).toMatch(/phase 2/);
-    }
+    const figures = ["revenue_millimes", "cod_with_drivers_millimes", "cod_to_pay_out_millimes"];
+    expect(required("DashboardMoney")).toEqual(["month", ...figures]);
+    expect(Object.keys(money)).toEqual(["month", ...figures]);
+    for (const key of ["month", ...figures]) expect(nullable(money[key]), key).toBe(false);
+    expect(String(schemas.DashboardMoney?.description)).toMatch(/getIndicators/);
+    expect(String(schemas.DashboardMoney?.description)).toMatch(/PROVISIONAL/);
+    expect(money.revenue_millimes).toMatchObject({
+      $ref: "#/components/schemas/IndicatorSignedMoney",
+    });
     expect(String(money.cod_to_pay_out_millimes?.description)).toMatch(/R707/);
     expect(nullable(props("Dashboard").by_hour)).toBe(true);
     expect(nullable(props("HourCount").current)).toBe(true);
@@ -4081,8 +4086,9 @@ describe("BO-01 dashboard (26d)", () => {
     expect(props("Dashboard").money?.["x-roles"]).toEqual(expected);
     expect(expected).toEqual(["management", "operations", "admin"]);
     for (const [key, value] of Object.entries(props("DashboardMoney"))) {
+      if (key === "month") continue;
       expect(key).toMatch(/_millimes$/);
-      expect(JSON.stringify(value), key).toContain("#/components/schemas/Money");
+      expect(JSON.stringify(value), key).toMatch(/#\/components\/schemas\/(IndicatorSigned)?Money/);
     }
   });
 

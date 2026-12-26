@@ -127,21 +127,28 @@ DashboardToHandle:
 DashboardMoney:
   type: object
   description: >-
-    DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role.
-  required: [invoiced_millimes, cash_with_drivers_millimes, cod_to_pay_out_millimes]
+    DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. The three amounts
+    are the figures of getIndicators (screen A30) for `month`, read with the same clock as the rest of the dashboard (`generated_at`), from
+    the same calculation. They do not follow `period`: the revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly
+    billing has no day) and the two COD amounts are the state at `generated_at`.
+  required: [month, revenue_millimes, cod_with_drivers_millimes, cod_to_pay_out_millimes]
   additionalProperties: false
   properties:
-    invoiced_millimes:
+    month:
+      description: The Africa/Tunis month of `generated_at`.
+      $ref: "indicators.yaml#/IndicatorMonth"
+    revenue_millimes:
       description: >-
-        Invoiced in the period, in millimes. Null: no invoices yet, and TTC/HT is not decided (reponses-gofast.md:30).
-      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
-    cash_with_drivers_millimes:
-      description: R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2).
-      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+        `revenue.total_millimes` of getIndicators for `month`: before VAT and stamp, never the COD (R708). Can be below 0.
+      $ref: "indicators.yaml#/IndicatorSignedMoney"
+    cod_with_drivers_millimes:
+      description: >-
+        `cod.with_drivers_millimes` of getIndicators: the merchants' COD that drivers hold and the cashier has not counted. It is not all
+        the cash the drivers hold.
+      $ref: "common.yaml#/Money"
     cod_to_pay_out_millimes:
-      description: >-
-        COD owed to merchants (R707, R708), from `cod_payouts`. Null until cash sessions and COD payouts exist (phase 2).
-      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+      description: "`cod.to_pay_out_millimes` of getIndicators (R707, R708)."
+      $ref: "common.yaml#/Money"
 AtRiskOrder:
   type: object
   description: An order that is late or has no driver. It carries no phone number or address.

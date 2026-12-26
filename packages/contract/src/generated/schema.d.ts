@@ -1162,7 +1162,7 @@ export interface paths {
         };
         /**
          * The back-office dashboard (screen A01)
-         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is absent for the others, never zero. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is absent for the others, never zero; its amounts are those of getIndicators for the Tunis month of `generated_at` and do not follow `period`. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
          */
         get: operations["getDashboard"];
         put?: never;
@@ -7519,14 +7519,16 @@ export interface components {
             /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
             on_run: components["schemas"]["DashboardCount"];
         };
-        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. */
+        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. The three amounts are the figures of getIndicators (screen A30) for `month`, read with the same clock as the rest of the dashboard (`generated_at`), from the same calculation. They do not follow `period`: the revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly billing has no day) and the two COD amounts are the state at `generated_at`. */
         DashboardMoney: {
-            /** @description R701, R703. Cash held by drivers. Null until cash sessions exist (phase 2). */
-            cash_with_drivers_millimes: components["schemas"]["Money"] | null;
-            /** @description COD owed to merchants (R707, R708), from `cod_payouts`. Null until cash sessions and COD payouts exist (phase 2). */
-            cod_to_pay_out_millimes: components["schemas"]["Money"] | null;
-            /** @description Invoiced in the period, in millimes. Null: no invoices yet, and TTC/HT is not decided (reponses-gofast.md:30). */
-            invoiced_millimes: components["schemas"]["Money"] | null;
+            /** @description `cod.to_pay_out_millimes` of getIndicators (R707, R708). */
+            cod_to_pay_out_millimes: components["schemas"]["Money"];
+            /** @description `cod.with_drivers_millimes` of getIndicators: the merchants' COD that drivers hold and the cashier has not counted. It is not all the cash the drivers hold. */
+            cod_with_drivers_millimes: components["schemas"]["Money"];
+            /** @description The Africa/Tunis month of `generated_at`. */
+            month: components["schemas"]["IndicatorMonth"];
+            /** @description `revenue.total_millimes` of getIndicators for `month`: before VAT and stamp, never the COD (R708). Can be below 0. */
+            revenue_millimes: components["schemas"]["IndicatorSignedMoney"];
         };
         /** @description A part over a whole, `part` <= `whole`. The screen computes the percentage; there is no target (none is in the spec). */
         DashboardRatio: {

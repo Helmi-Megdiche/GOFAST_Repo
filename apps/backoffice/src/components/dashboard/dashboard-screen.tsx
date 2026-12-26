@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   Button,
   Card,
@@ -18,6 +18,7 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { isBackofficeRole } from "@fastgo/domain";
+import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import {
   PERIODS,
@@ -36,6 +37,7 @@ import { OrderStatusBadge } from "../orders/order-status";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
+import { monthName } from "../indicators/month-name";
 import { HoursChart } from "./hours-chart";
 
 /** Numbers, amounts and codes stay left to right inside Arabic text. */
@@ -282,17 +284,46 @@ function Drivers({ data }: { data: Dashboard }) {
   );
 }
 
+/** The figures of the indicators (A30) for the month of the read, and the COD as it stands: they do not follow the period tabs. */
 function MoneyBlock({ money }: { money: NonNullable<Dashboard["money"]> }) {
   const t = useTranslations("backoffice.dashboard.money");
-  const amount = (v: number | null) => (v === null ? <Na /> : <Money millimes={v} />);
+  const locale = useLocale() as Locale;
+  const { state } = useSession();
+  const role = state.phase === "ready" && state.me ? state.me.role : null;
   return (
-    <Section id="money-title" title={t("title")}>
+    <Section
+      id="money-title"
+      title={t("title")}
+      aside={
+        isBackofficeRole(role) && canOpen(role, "direction") ? (
+          <Link
+            href={`${pathOf("direction")}?month=${money.month}`}
+            className="text-sm font-medium text-orange-dark underline"
+          >
+            {t("link")}
+          </Link>
+        ) : null
+      }
+    >
       {/* auto-fit with a floor: a tile is never narrower than "123 456,789 TND" in the tile font, beside the sidebar too */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
-        <KpiTile label={t("invoiced")} value={amount(money.invoiced_millimes)} />
-        <KpiTile label={t("cash")} value={amount(money.cash_with_drivers_millimes)} />
-        <KpiTile label={t("cod")} value={amount(money.cod_to_pay_out_millimes)} />
+        <KpiTile
+          label={t("revenue", { month: monthName(money.month, locale) })}
+          value={<Money millimes={money.revenue_millimes} />}
+          detail={t("revenueDetail")}
+        />
+        <KpiTile
+          label={t("drivers")}
+          value={<Money millimes={money.cod_with_drivers_millimes} />}
+          detail={t("driversDetail")}
+        />
+        <KpiTile
+          label={t("cod")}
+          value={<Money millimes={money.cod_to_pay_out_millimes} />}
+          detail={t("codDetail")}
+        />
       </div>
+      <p className="text-xs text-muted">{t("note")}</p>
     </Section>
   );
 }
