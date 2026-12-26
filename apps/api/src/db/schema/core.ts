@@ -1136,8 +1136,8 @@ export const vehicleMaintenance = core.table("vehicle_maintenance", {
   work: text("work").notNull(),
   dueOn: date("due_on"),
   dueKm: integer("due_km"),
-  // 0201: the replacement that began the odometer `due_km` was typed for; NULL: the first one
-  dueOdometer: uuid("due_odometer").references(() => vehicleMileage.id),
+  // 0201: the replacements in force when `due_km` was typed; no foreign key, readings are never deleted
+  dueReplacements: uuid("due_replacements").array().notNull().default([]),
   doneOn: date("done_on"),
   doneKm: integer("done_km"),
   note: text("note"),

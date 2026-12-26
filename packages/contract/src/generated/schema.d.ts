@@ -9511,7 +9511,7 @@ export interface components {
              * @description Null while it is planned.
              */
             done_on: string | null;
-            /** @description On the vehicle's odometer of today (of `done_on` when done): the km typed, plus `km - previous_km` of each replacement recorded after the odometer it was typed for, and without that of one removed since. Read within 0 to 2000000. Sending the number read changes nothing. PROVISIONAL. */
+            /** @description On the vehicle's odometer of today (of `done_on` when done): the km typed, moved by `km - previous_km` of the replacements recorded or removed since it was typed, among those after the latest one then in force that still is. Read within 0 to 2000000. Sending the number read changes nothing. PROVISIONAL. */
             due_km: number | null;
             /** Format: date */
             due_on: string | null;

@@ -773,7 +773,7 @@ describe("GES-07 a replaced odometer", () => {
       500, 800,
     ]);
     expect((await audits(noted.id))[1]!.details.after).toEqual({});
-    expect(JSON.stringify([lines, await audits(noted.id)])).not.toContain("due_odometer");
+    expect(JSON.stringify([lines, await audits(noted.id)])).not.toContain("due_replacements");
     expect((await removeReading(v, made.id)).statusCode).toBe(204);
     expect((await shown(v, due.id))[0]).toBe(20_300);
     expect((await shown(v, noted.id))[0]).toBe(20_000);
@@ -811,6 +811,48 @@ describe("GES-07 a replaced odometer", () => {
       [typedAfter.id, 700],
       [far.id, 1000],
     ]);
+  });
+
+  it.each([
+    ["the later first", [1, 0]],
+    ["the earlier first", [0, 1]],
+  ])(
+    "GES-07: a due km typed after two replacements, both removed (%s), is on the first odometer again",
+    async (_name, order) => {
+      const v = await vehicle();
+      await reading(v, day(-20), 1000);
+      const made = [
+        await replaced(v, day(-15), 1400, 1100),
+        await replaced(v, day(-6), 7000, 1600),
+      ];
+      const due = await work({ vehicle_id: v, due_km: 8000 });
+      for (const i of order) expect((await removeReading(v, made[i]!.id)).statusCode).toBe(204);
+      expect((await shown(v, due.id))[0]).toBe(2300);
+    },
+  );
+
+  it.each([-6, -5, -3])(
+    "GES-07: a replacement recorded again on day %i keeps the km left of a due km typed on the new odometer",
+    async (again) => {
+      const v = await vehicle();
+      await reading(v, day(-10), 19_000);
+      const made = await replaced(v, day(-5), 0, 19_500);
+      const due = await work({ vehicle_id: v, due_km: 800 });
+      expect((await removeReading(v, made.id)).statusCode).toBe(204);
+      expect((await shown(v, due.id))[0]).toBe(20_300);
+      await replaced(v, day(again), 0, 19_500);
+      expect(await shown(v, due.id)).toEqual([800, "planned"]);
+    },
+  );
+
+  it("GES-07: a done maintenance whose replacement is recorded again after its day reads on the old odometer", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_000);
+    const made = await replaced(v, day(-5), 0, 19_500);
+    const done = await work({ vehicle_id: v, due_km: 800, done_on: day(-4) });
+    await removeReading(v, made.id);
+    await replaced(v, day(-3), 0, 19_500);
+    expect((await shown(v, done.id, "done"))[0]).toBe(20_300);
   });
 
   it("GES-07: the log of a plain reading removed says nothing of a replacement", async () => {
