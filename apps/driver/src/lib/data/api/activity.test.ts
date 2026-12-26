@@ -150,3 +150,81 @@ describe("LIV-11 activity API adapter", () => {
     expect(await changed.activity.planning()).toEqual({ ok: false, reason: "sessionEnded" });
   });
 });
+
+const paper = (name: string, over: object = {}) => ({
+  paper: name,
+  state: "ok",
+  until: "2027-03-14",
+  days_left: 80,
+  to_renew: false,
+  blocks_missions: false,
+  ...over,
+});
+const VEHICLE = {
+  vehicle: { kind: "moto", plate: "123 TU 4567" },
+  papers: [
+    paper("licence"),
+    paper("insurance", { state: "missing", until: null, days_left: null, blocks_missions: true }),
+    paper("inspection", { to_renew: true, days_left: 28 }),
+  ],
+};
+
+describe("ZC8 GES-03 own vehicle API adapter", () => {
+  it("ZC8 GES-03 reads the vehicle and its three papers and maps the names", async () => {
+    const { activity, fetchImpl } = setup(async () => json(200, VEHICLE));
+    const result = await activity.vehicle();
+    expect(urlOf(fetchImpl).pathname).toBe("/v1/driver/vehicle");
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        vehicle: { kind: "moto", plate: "123 TU 4567" },
+        papers: [
+          { paper: "licence", daysLeft: 80, toRenew: false, blocksMissions: false },
+          { paper: "insurance", state: "missing", until: null, blocksMissions: true },
+          { paper: "inspection", toRenew: true },
+        ],
+      },
+    });
+  });
+
+  it("ZC8 GES-03 takes no vehicle, and a null kind or plate", async () => {
+    for (const vehicle of [null, { kind: null, plate: null }]) {
+      const { activity } = setup(async () => json(200, { ...VEHICLE, vehicle }));
+      expect(await activity.vehicle()).toMatchObject({ ok: true, value: { vehicle } });
+    }
+  });
+
+  const [licence, insurance, inspection] = VEHICLE.papers;
+  it.each([
+    ["two papers", { ...VEHICLE, papers: [licence, insurance] }],
+    ["another order", { ...VEHICLE, papers: [insurance, licence, inspection] }],
+    ["a fourth paper", { ...VEHICLE, papers: [...VEHICLE.papers, inspection] }],
+    [
+      "an unknown state",
+      { ...VEHICLE, papers: [paper("licence", { state: "soon" }), insurance, inspection] },
+    ],
+    [
+      "a day that does not exist",
+      { ...VEHICLE, papers: [paper("licence", { until: "2027-02-30" }), insurance, inspection] },
+    ],
+    [
+      "a valid paper with no date",
+      { ...VEHICLE, papers: [paper("licence", { until: null }), insurance, inspection] },
+    ],
+    ["an unknown kind", { ...VEHICLE, vehicle: { kind: "bus", plate: null } }],
+    ["no vehicle field", { papers: VEHICLE.papers }],
+  ])("ZC8 GES-03 refuses %s", async (_name, body) => {
+    const { activity } = setup(async () => json(200, body));
+    expect(await activity.vehicle()).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("ZC8 GES-03 a lost answer is offline and writes nothing to the phone", async () => {
+    localStorage.clear();
+    const lost = setup(async () => {
+      throw new TypeError("failed to fetch");
+    });
+    expect(await lost.activity.vehicle()).toEqual({ ok: false, reason: "offline" });
+    await setup(async () => json(200, VEHICLE)).activity.vehicle();
+    expect(localStorage.length).toBe(0);
+  });
+});

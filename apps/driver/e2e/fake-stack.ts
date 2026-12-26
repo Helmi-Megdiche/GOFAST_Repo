@@ -154,6 +154,7 @@ export async function createFakeStack() {
       "GET /v1/cash-sessions",
       "GET /v1/driver/history",
       "GET /v1/driver/planning",
+      "GET /v1/driver/vehicle",
       "POST /v1/positions",
       "POST /v1/missions/{id}/events",
     ];
@@ -203,6 +204,21 @@ export async function createFakeStack() {
         };
       case "GET /v1/driver/planning":
         return { status: 200, data: { days: [] } };
+      case "GET /v1/driver/vehicle":
+        return {
+          status: 200,
+          data: {
+            vehicle: { kind: "moto", plate: "123 TU 4567" },
+            papers: ["licence", "insurance", "inspection"].map((paper) => ({
+              paper,
+              state: "ok",
+              until: "2099-01-01",
+              days_left: 26_000,
+              to_renew: false,
+              blocks_missions: false,
+            })),
+          },
+        };
       case "POST /v1/positions":
         return {
           status: 200,

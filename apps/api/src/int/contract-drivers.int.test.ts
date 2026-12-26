@@ -60,6 +60,7 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
       "getDriverHistory",
       "getDriverHistoryDay",
       "getDriverPlanning",
+      "getDriverOwnVehicle",
       "setDriverUnavailableDays",
     ]);
   });

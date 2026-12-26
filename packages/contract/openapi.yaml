@@ -390,6 +390,8 @@ paths:
     $ref: paths/driver-history-day.yaml
   /v1/driver/planning:
     $ref: paths/driver-own-planning.yaml
+  /v1/driver/vehicle:
+    $ref: paths/driver-own-vehicle.yaml
   /v1/driver/unavailable-days:
     $ref: paths/driver-unavailable-days.yaml
   /v1/devices:

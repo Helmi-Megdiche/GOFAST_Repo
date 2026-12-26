@@ -98,3 +98,68 @@ describe("LIV-05 camera scanner wrapper", () => {
     expect(t.stop).toHaveBeenCalled();
   });
 });
+
+describe("ZC8 camera lamp", () => {
+  const lampTrack = (torch: () => boolean | undefined, apply = vi.fn(async () => {})) => ({
+    stop: vi.fn(),
+    getCapabilities: () => ({ torch: torch() }),
+    applyConstraints: apply,
+  });
+  const open = async (t: object, wait = vi.fn(async () => {})) => {
+    const scanner = createScanner({
+      getUserMedia: async () =>
+        ({ getTracks: () => [t], getVideoTracks: () => [t] }) as unknown as MediaStream,
+      loadDetector: async () => ({ detect: async () => [] }),
+      wait,
+    });
+    await scanner.start(video(), vi.fn());
+    return { scanner, wait };
+  };
+
+  it("ZC8 a torch at start is exposed and switched with applyConstraints", async () => {
+    const t = lampTrack(() => true);
+    const { scanner, wait } = await open(t);
+    expect(await scanner.hasTorch()).toBe(true);
+    expect(wait).not.toHaveBeenCalled();
+    expect(await scanner.setTorch(true)).toBe(true);
+    expect(t.applyConstraints).toHaveBeenCalledWith({ advanced: [{ torch: true }] });
+  });
+
+  it("ZC8 capabilities filled a moment later are looked at once more", async () => {
+    let filled = false;
+    const wait = vi.fn(async () => {
+      filled = true;
+    });
+    const { scanner } = await open(
+      lampTrack(() => filled || undefined),
+      wait,
+    );
+    expect(await scanner.hasTorch()).toBe(true);
+    expect(wait).toHaveBeenCalledTimes(1);
+  });
+
+  it("ZC8 no torch, or no getCapabilities, is false after one more look", async () => {
+    for (const t of [lampTrack(() => undefined), { stop: vi.fn() }]) {
+      const { scanner, wait } = await open(t);
+      expect(await scanner.hasTorch()).toBe(false);
+      expect(wait).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("ZC8 setTorch answers false, never throws: refusal, no track, after stop", async () => {
+    const refusing = lampTrack(
+      () => true,
+      vi.fn(async () => {
+        throw new Error("no");
+      }),
+    );
+    expect(await (await open(refusing)).scanner.setTorch(true)).toBe(false);
+    expect(await createScanner().setTorch(true)).toBe(false);
+    const t = lampTrack(() => true);
+    const { scanner } = await open(t);
+    scanner.stop();
+    expect(await scanner.setTorch(true)).toBe(false);
+    expect(await scanner.hasTorch()).toBe(false);
+    expect(t.applyConstraints).not.toHaveBeenCalled();
+  });
+});

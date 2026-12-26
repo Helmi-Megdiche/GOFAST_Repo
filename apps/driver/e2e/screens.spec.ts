@@ -10,6 +10,7 @@ import {
   DRIVER_PIN_LENGTH,
   SAMI,
   noChat,
+  wholePage,
 } from "./helpers";
 
 // LIV-01, LIV-02 (GH-49 D0): every screen in fr and ar, at the width of the project (360 and 412 px): lang, dir,
@@ -112,6 +113,8 @@ for (const locale of LOCALES) {
 
       await tabs.getByRole("link", { name: t.tabs.profile }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(SAMI.firstName);
+      // ZC8 made the profile longer than the phone.
+      await wholePage(page);
       await checkScreen(page, locale, "al20");
     });
   });

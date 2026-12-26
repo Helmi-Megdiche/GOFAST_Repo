@@ -1352,6 +1352,7 @@ describe("GH-49 driver routes", () => {
         "getDriverDuty",
         "getDriverHistory",
         "getDriverHistoryDay",
+        "getDriverOwnVehicle",
         "getDriverPlanning",
         "getDriverSession",
         "getMissionChat", // ESP-07 (XC4), as the two below

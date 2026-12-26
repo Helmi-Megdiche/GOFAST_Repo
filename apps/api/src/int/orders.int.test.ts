@@ -526,6 +526,7 @@ describe("definer functions", () => {
       "orders_to_simulate", // XB5 (0140): the past orders of a price simulation, owned by fastgo_order_writer; it checks the role, read only
       "own_driver", // LIV-11 (0154): internal
       "own_planning", // LIV-11 (0154)
+      "own_vehicle_papers", // ZC8 (0190): the caller's own, owned by fastgo_order_writer
       "parcel_attempts_alert", // R501 (0097): the trigger function
       // BOR6 (0099): the parcels screen, owned by fastgo_order_writer
       "parcel_detail",
@@ -1362,6 +1363,7 @@ describe("definer functions", () => {
         "driver_planning",
         "set_unavailable_days",
         "set_driver_shifts",
+        "own_vehicle_papers", // ZC8 (0190)
         "mission_results", // XB3 (0139): internal, not a definer
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",

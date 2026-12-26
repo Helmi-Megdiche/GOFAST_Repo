@@ -9310,7 +9310,8 @@
       "partialTitle": "Not every parcel is scanned",
       "partialBody": "{count, plural, one {The unscanned parcel will be cancelled: it will not be delivered.} other {The <ltr>{count}</ltr> unscanned parcels will be cancelled: they will not be delivered.}}",
       "partialConfirm": "Confirm",
-      "partialBack": "Back"
+      "partialBack": "Back",
+      "lamp": "Torch"
     },
     "pickupFail": {
       "title": "Pickup not possible",
@@ -9765,6 +9766,42 @@
         "chatFull": "Message not sent: the maximum number of messages for this delivery is reached.",
         "chatClosed": "Message not sent: the delivery is no longer under way."
       }
+    },
+    "vehicle": {
+      "kinds": {
+        "scooter": "Scooter",
+        "moto": "Motorbike",
+        "voiture": "Car",
+        "utilitaire_leger": "Light van"
+      },
+      "identity": "{kind}, <plate></plate>",
+      "unnamed": "Vehicle without details",
+      "none": "No vehicle",
+      "listLabel": "My documents",
+      "papers": {
+        "licence": "Licence",
+        "insurance": "Insurance",
+        "inspection": "Technical inspection"
+      },
+      "valid": "Valid until {date}",
+      "renew": "{count, plural, =0 {Expires today} =1 {Expires tomorrow} other {Expires in <n></n> days}} (valid until {date})",
+      "expired": "Was valid until {date}",
+      "missing": "Date not recorded",
+      "badge": {
+        "valid": "Valid",
+        "renew": "To renew",
+        "expired": "Expired"
+      },
+      "blocked": "No mission can be given to you until GOFAST updates this information. Please contact your manager.",
+      "offline": "The network is needed to show the vehicle and documents.",
+      "loadError": "The vehicle and documents could not be loaded.",
+      "line": {
+        "renew": "{name}: {count, plural, =0 {expires today} =1 {expires tomorrow} other {expires in <n></n> days}}.",
+        "expired": "{name}: no longer valid (last valid day: {date}).",
+        "missing": "{name}: date not recorded.",
+        "noVehicle": "No vehicle recorded."
+      },
+      "seeDocuments": "See my documents"
     }
   },
   "pwa": {

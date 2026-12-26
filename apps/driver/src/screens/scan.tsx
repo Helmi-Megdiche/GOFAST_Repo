@@ -13,7 +13,7 @@ import {
   useRouteMission,
 } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal } from "@/lib/data";
-import { createScanner, type ScannerStart } from "@/lib/scanner";
+import { createScanner, type ScannerPort, type ScannerStart } from "@/lib/scanner";
 
 type Note = "unknown" | "duplicate" | "added" | null;
 
@@ -23,6 +23,10 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onCodeRef = useRef(onCode);
   const [state, setState] = useState<ScannerStart | "starting">("starting");
+  const scannerRef = useRef<ScannerPort | null>(null);
+  // ZC8: null, no lamp to show; else whether it is lit. It goes away when switching fails.
+  const [lamp, setLamp] = useState<boolean | null>(null);
+  const switching = useRef(false);
 
   useEffect(() => {
     onCodeRef.current = onCode;
@@ -32,29 +36,54 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
     const video = videoRef.current;
     if (video === null) return;
     const scanner = createScanner();
+    scannerRef.current = scanner;
     let alive = true;
     void scanner
       .start(video, (code) => onCodeRef.current(code))
-      .then((result) => {
-        if (alive) setState(result);
+      .then(async (result) => {
+        if (!alive) return;
+        setState(result);
+        if (result.ok && (await scanner.hasTorch()) && alive) setLamp(false);
       });
     return () => {
       alive = false;
       scanner.stop();
+      setLamp(null);
     };
   }, []);
+
+  async function toggleLamp() {
+    const scanner = scannerRef.current;
+    if (scanner === null || lamp === null || switching.current) return;
+    switching.current = true;
+    const done = await scanner.setTorch(!lamp);
+    switching.current = false;
+    if (scannerRef.current === scanner) setLamp(done ? !lamp : null);
+  }
 
   const failure = state !== "starting" && !state.ok ? state.reason : null;
   return (
     <div className="flex flex-col gap-2">
-      <video
-        ref={videoRef}
-        muted
-        playsInline
-        aria-label={t("camera")}
-        hidden={failure !== null}
-        className="aspect-[4/3] w-full rounded-xl bg-navy object-cover"
-      />
+      <div className="relative" hidden={failure !== null}>
+        <video
+          ref={videoRef}
+          muted
+          playsInline
+          aria-label={t("camera")}
+          className="block aspect-[4/3] w-full rounded-xl bg-navy object-cover"
+        />
+        {lamp === null ? null : (
+          <button
+            type="button"
+            aria-label={t("lamp")}
+            aria-pressed={lamp}
+            onClick={() => void toggleLamp()}
+            className="absolute end-2 top-2 inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink aria-pressed:border-orange aria-pressed:bg-orange aria-pressed:text-navy"
+          >
+            <Icon name="flash" />
+          </button>
+        )}
+      </div>
       {state === "starting" ? (
         <p role="status" className="text-sm text-muted">
           {t("cameraStarting")}

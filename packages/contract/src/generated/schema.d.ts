@@ -1801,6 +1801,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/vehicle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in driver's vehicle and papers
+         * @description Addition to the cahier (GES-03, screens AL20 and AL03). Only the signed-in driver's own: the vehicle they have and the last valid day of their licence, of its insurance and of its inspection. Dates only: the files of the documents library are never here, nor their existence.
+         */
+        get: operations["getDriverOwnVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/drivers": {
         parameters: {
             query?: never;
@@ -8148,6 +8168,31 @@ export interface components {
             first_name: string;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+        };
+        DriverOwnPaper: {
+            /** @description R302: true for an insurance or an inspection that is `expired` or `missing`. Always false for the licence. */
+            blocks_missions: boolean;
+            /** @description Days from today to `until`. 0 on the last valid day, negative once ended, null when `state` is `missing`. */
+            days_left: number | null;
+            paper: components["schemas"]["DriverPaperKind"];
+            state: components["schemas"]["PaperState"];
+            /** @description Ended, or ending within 30 days, as `renewals` of the drivers list (PROVISIONAL there). False when `state` is `missing`. */
+            to_renew: boolean;
+            /** @description The last valid day. Null when `state` is `missing`. */
+            until: string | null;
+        };
+        /** @description What the driver sees of their vehicle and papers (AL20). */
+        DriverOwnVehicle: {
+            /** @description One per kind, always in this order, licence, insurance, inspection. */
+            papers: components["schemas"]["DriverOwnPaper"][];
+            /** @description The vehicle the driver has. Null when they have none, which refuses every assignment (R302). */
+            vehicle: components["schemas"]["DriverOwnVehicleRef"] | null;
+        };
+        DriverOwnVehicleRef: {
+            /** @description Null until set. */
+            kind: components["schemas"]["VehicleKind"] | null;
+            /** @description The registration number, as in `Vehicle`. Null until typed. */
+            plate: string | null;
         };
         /**
          * @description BO-11, screen A13. The papers of a driver that have an end date: the driving licence, and the insurance and the technical inspection of their vehicle. The other papers of GOFAST's list (reponses-gofast.md) have none.
@@ -16894,6 +16939,29 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverOwnVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vehicle and the three papers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverOwnVehicle"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

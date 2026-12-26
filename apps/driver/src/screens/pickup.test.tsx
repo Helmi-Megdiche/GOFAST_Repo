@@ -47,6 +47,8 @@ vi.mock("@/lib/scanner", () => ({
       return Promise.resolve({ ok: true });
     },
     stop: () => {},
+    hasTorch: () => Promise.resolve(false),
+    setTorch: () => Promise.resolve(false),
   }),
 }));
 const preparePhoto = vi.hoisted(() => vi.fn());
