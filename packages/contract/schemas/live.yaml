@@ -93,6 +93,7 @@ LiveEventName:
       driver.position,
       order.message,
       driver.message,
+      claim.changed,
     ]
 LiveOrderStatus:
   type: object
@@ -302,3 +303,17 @@ LiveDriverMessage:
   properties:
     mission_id: { type: string, format: uuid }
     from: { $ref: "chat.yaml#/ChatSide" }
+
+# ---- BO-12 (DR21): the claim screens --------------------------------------------------------------------------------------------------------
+# Written by the database in the transaction of the change (triggers on core.tickets, core.ticket_messages and the credit notes of a claim).
+# To staff roles only, never to an account: no customer and no company receives it. The roles that read claims (DR21): management, operations,
+# agent, logistics, customer_service, accountant, admin; of a contact request, those that handle claims: operations, agent, customer_service, admin.
+LiveClaimChanged:
+  type: object
+  description: >-
+    `claim.changed`: a claim was opened, answered, noted or changed, or a credit note proposed from it moved. The claim screens read it again
+    (`GET /v1/tickets/{id}/staff-view`, `GET /v1/tickets/queue`).
+  required: [ticket_ref]
+  additionalProperties: false
+  properties:
+    ticket_ref: { type: string, pattern: "^T-[0-9]{4,}$" }

@@ -1482,6 +1482,13 @@
    "prs": [654]
   },
   {
+   "id": "ZB8",
+   "group": "borest",
+   "title": "Small back-office faults: forms locked during a save, one grid, claim or order per click, claims refreshed live, dispatch table inside its card",
+   "state": "done",
+   "prs": [658]
+  },
+  {
    "id": "RA11",
    "group": "borest",
    "title": "One mission over the cash ceiling, approved by the logistics manager with a reason",

@@ -701,6 +701,9 @@ components:
       $ref: schemas/live.yaml#/LiveOrderMessage
     LiveDriverMessage:
       $ref: schemas/live.yaml#/LiveDriverMessage
+    # BO-12 (DR21): the `data` of `claim.changed`, sent to the back office.
+    LiveClaimChanged:
+      $ref: schemas/live.yaml#/LiveClaimChanged
   securitySchemes:
     sessionCookie:
       type: apiKey

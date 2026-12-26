@@ -44,7 +44,11 @@ export function NewTicket() {
   useEffect(() => {
     if (askReason) reasonRef.current?.focus();
   }, [askReason]);
-  const { busy, error, setError, run } = useClaimStep<{ ref: string }>();
+  const step = useClaimStep<{ ref: string }>();
+  const { error, setError, run } = step;
+  // Stays true until the page of the new ticket replaces this one: a second click would open a second ticket.
+  const [made, setMade] = useState(false);
+  const busy = step.busy || made;
   const problem = claimMessageProblem(form.message);
   const messageError =
     problem === "minLength"
@@ -101,7 +105,9 @@ export function NewTicket() {
         if (refusal === "reportedLate") setAskReason(true);
       },
     );
-    if (created) router.push(`/reclamations/${created.ref}`);
+    if (!created) return;
+    setMade(true);
+    router.push(`/reclamations/${created.ref}`);
   }
   return (
     <>

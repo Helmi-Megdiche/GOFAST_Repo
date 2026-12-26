@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, PageHeader, Select } from "@fastgo/ui";
@@ -17,6 +17,7 @@ import {
   parseClaimFilters,
   queueQuery,
   type ClaimFilters,
+  type QueueAnswer,
   type QueueCounts,
 } from "@/lib/claims";
 import { ViewChips, useRole } from "../merchants/shared";
@@ -43,9 +44,22 @@ function Queue() {
     claimFiltersToSearch,
   );
   const query = queueQuery(filters);
+  const key = `claims ${claimFiltersToSearch(filters)}`;
+  // How many pages of this view are on screen: a quiet read (a live event) reads as many again, so "load more" is not undone.
+  const pages = useRef({ key, shown: 1 });
   const { answer, reload } = useRead(
-    (client) => fetchQueue(client, query),
-    `claims ${claimFiltersToSearch(filters)}`,
+    async (client): Promise<QueueAnswer> => {
+      if (pages.current.key !== key) pages.current = { key, shown: 1 };
+      let all = await fetchQueue(client, query);
+      for (let n = 1; n < pages.current.shown && all.status === "ok" && all.nextCursor; n++) {
+        const next: QueueAnswer = await fetchQueue(client, query, all.nextCursor);
+        if (next.status !== "ok") return next;
+        all = { ...next, items: [...all.items, ...next.items] };
+      }
+      return all;
+    },
+    key,
+    ["claim.changed"],
   );
   // The tabs keep their counts while another view is read.
   const [counts, setCounts] = useState<QueueCounts | null>(null);
@@ -123,7 +137,13 @@ function Queue() {
             <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
           </div>
         ) : (
-          <QueueTable answer={answer} query={query} />
+          <QueueTable
+            answer={answer}
+            query={query}
+            onPage={() => {
+              pages.current.shown += 1;
+            }}
+          />
         )}
       </Card>
     </>
