@@ -471,3 +471,51 @@ test("GES-03 R302 the alert of an ending paper names it and opens the vehicle", 
   await expect(page.locator("main h1")).toHaveText("Moto Sym");
   expect(api.unexpected).toEqual([]);
 });
+
+test("GES-03 DR19 the edit form follows a vehicle read again, and sends the old name typed back over a colleague's rename", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T09:00:00Z"));
+  const { fake } = await open(page, "logistics", `/fr/flotte/${V_SAMI}`);
+  const name = editText(page, /^Nom/);
+  await expect(name).toBeVisible();
+  const old = await name.inputValue();
+  // A colleague renames the vehicle; a mileage reading then reads it again under the form.
+  fake.state.vehicles.find((v) => v.id === V_SAMI)!.name = "Moto du dépôt";
+  const mileage = page.getByRole("region", { name: "Kilométrage" });
+  await mileage.getByRole("button", { name: "Ajouter un relevé" }).click();
+  await field(page, /^Kilométrage/).fill("18 500");
+  await dialog(page).getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.locator("main h1")).toHaveText("Moto du dépôt");
+  await expect(name).toHaveValue("Moto du dépôt");
+
+  await name.fill(old);
+  await save(page).click();
+  await expect(page.getByText("Véhicule enregistré.")).toBeVisible();
+  expect(fake.state.patches).toEqual([{ name: old }]);
+});
+
+test("GES-03 DR19 nothing is edited on the vehicle's form while a save is going", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", `/fr/flotte/${V_SAMI}`);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let sent = 0;
+  await page.route("**/v1/vehicles/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    sent++;
+    await held;
+    await route.abort();
+  });
+  const name = editText(page, /^Nom/);
+  await name.fill("Moto du dépôt");
+  await save(page).click();
+  await expect.poll(() => sent).toBe(1);
+  await expect(name).toBeDisabled();
+  await expect(edit(page, "Type")).toBeDisabled();
+  release();
+  await expect(name).toBeEnabled();
+  await expect(name).toHaveValue("Moto du dépôt");
+  expect(fake.state.patches).toEqual([]);
+});
