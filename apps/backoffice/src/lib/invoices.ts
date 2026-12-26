@@ -204,10 +204,10 @@ export async function proposeCreditNote(
   }
 }
 
-/** POST /v1/credit-notes/{id}/approve (R803, second step) and /issue (third step). */
+/** POST /v1/credit-notes/{id}/approve (R803, second step), /issue (third step) and /resend (FIN-03, R604: refused by TTN). */
 export async function stepCreditNote(
   client: ApiClient,
-  kind: "approve" | "issue",
+  kind: NoteStep,
   id: string,
   key: string,
 ): Promise<StepAnswer<CreditNote>> {
@@ -216,7 +216,9 @@ export async function stepCreditNote(
     const { data, error, response } =
       kind === "approve"
         ? await client.POST("/v1/credit-notes/{id}/approve", { params })
-        : await client.POST("/v1/credit-notes/{id}/issue", { params });
+        : kind === "issue"
+          ? await client.POST("/v1/credit-notes/{id}/issue", { params })
+          : await client.POST("/v1/credit-notes/{id}/resend", { params });
     return step(response, data, error);
   } catch {
     return { status: "unavailable" };
@@ -336,6 +338,13 @@ export const canSeePayments = (role: BackofficeRole): boolean => rightOf(role, "
 export const canPropose = (role: BackofficeRole): boolean => rightOf(role, "DR22") === "A";
 
 export type CreditStep = "approve" | "issue";
+/** Everything posted on one credit note: a step of R803, or sending it to TTN again. */
+export type NoteStep = CreditStep | "resend";
+
+/** FIN-03 R604: any accountant sends a credit note TTN refused again (no second person is needed). */
+export function canResend(role: BackofficeRole, note: Pick<CreditNote, "el_fatoora">): boolean {
+  return role === "accountant" && note.el_fatoora?.status === "rejected";
+}
 
 /**
  * The step a person is offered on a credit note (R803, CC1): operations approves a `proposed` one (DR23) unless they proposed it; the

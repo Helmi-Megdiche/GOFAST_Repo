@@ -89,7 +89,7 @@ describe("RA7 the kept list", () => {
     expect(alertTarget(down, "accountant")).toEqual({ kind: "invoices", path: "/factures" });
     expect(alertTarget(down, "logistics")).toBeNull();
   });
-  it.each(["ttnRejected", "ttnCreditNoteRejected", "ttnDuplicate"] as const)(
+  it.each(["ttnRejected", "ttnCreditNoteRejected", "ttnDuplicate", "ttnLookupRefused"] as const)(
     "R604 a %s of a monthly invoice (no order) leads to the invoices",
     (kind) => {
       const none = alert({ kind, rule: "R604", order_id: null, tracking_number: null });
@@ -115,7 +115,7 @@ describe("R604 the document of a TTN alert", () => {
       expect(parseAlert({ ...data })).toEqual(data);
     expect(parseAlert({ ...rejected, document_number: 4 })).toBeNull();
   });
-  it.each(["ttnRejected", "ttnCreditNoteRejected", "ttnDuplicate"] as const)(
+  it.each(["ttnRejected", "ttnCreditNoteRejected", "ttnDuplicate", "ttnLookupRefused"] as const)(
     "%s names its document, else the order, else a dash",
     (kind) => {
       const of = (document_number: string | null, tracking_number: string | null) =>

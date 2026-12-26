@@ -154,7 +154,8 @@ StaffAlertKind:
     and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the
     invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the
     details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an
-    invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated`
+    invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and
+    `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated`
     (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert
     names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable`
     (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting
@@ -178,6 +179,7 @@ StaffAlertKind:
     - ttnRejected
     - ttnCreditNoteRejected
     - ttnDuplicate
+    - ttnLookupRefused
     - confirmationWaiting
     - attemptsExhausted
     - agentValidationRequested
@@ -223,7 +225,7 @@ LiveAlertCreated:
       type: [string, "null"]
       pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
       description: >-
-        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
+        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected`, `ttnDuplicate` or `ttnLookupRefused` alert; null for the other kinds.
     ticket_ref:
       type: [string, "null"]
       pattern: "^T-[0-9]{4,}$"

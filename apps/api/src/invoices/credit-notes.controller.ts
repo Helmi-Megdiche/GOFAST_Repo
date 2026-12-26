@@ -65,4 +65,11 @@ export class CreditNotesController {
   issueCreditNote(@Param("id") id: string, @Req() req: FastifyRequest): Promise<CreditNoteOut> {
     return this.notes.issue(req.actor!, id);
   }
+
+  @Post("credit-notes/:id/resend")
+  @HttpCode(200)
+  @Operation("resendCreditNote")
+  resendCreditNote(@Param("id") id: string, @Req() req: FastifyRequest): Promise<CreditNoteOut> {
+    return this.notes.resend(req.actor!, id);
+  }
 }

@@ -73,7 +73,12 @@ const at = (plusMs = 0) => {
 const run = (
   ttn: TtnClient,
   now: () => Date,
-  extra: { sendFrom?: Date; callTimeoutMs?: number; log?: (l: string) => void } = {},
+  extra: {
+    sendFrom?: Date;
+    callTimeoutMs?: number;
+    log?: (l: string) => void;
+    timer?: (ms: number, cut: () => void) => () => void;
+  } = {},
   signer: TeifSigner = new UnsignedSigner(),
 ) =>
   runTtnOutbox(worker, ttn, signer, {
@@ -89,6 +94,7 @@ const tally = (p: Partial<TtnRun>): TtnRun => ({
   unavailable: 0,
   local: 0,
   duplicate: 0,
+  lookupRefused: 0,
   stale: 0,
   ...p,
 });
@@ -561,21 +567,111 @@ describe("T23 R604: one worker owns a claim", () => {
     expect(lines).toEqual([`ttn: invoice ${inv.id} local error RangeError`]);
   });
 
-  it("T23 R604 a call that never answers is cut by the timeout: TTN unavailable, back to the queue, one ttnDown alert", async () => {
+  /** The injected clock of the call timeout: the test cuts the call itself, no real delay. */
+  const cutter = () => {
+    const c = {
+      cut: () => {},
+      armed: [] as number[],
+      cleared: 0,
+      timer: (ms: number, cut: () => void) => {
+        c.armed.push(ms);
+        c.cut = cut;
+        return () => void (c.cleared += 1);
+      },
+    };
+    return c;
+  };
+
+  it("T23 R604 a call that never answers is cut by the timeout: aborted, TTN unavailable, back to the queue, one ttnDown alert", async () => {
     await db.superClient.query("delete from gestion.staff_alerts where kind = 'ttnDown'");
     const inv = await invoice();
+    const c = cutter();
+    const signals: AbortSignal[] = [];
     const hung: TtnClient = {
       find: () => new Promise(() => {}),
-      submit: () => new Promise(() => {}),
+      submit: (_x, _m, signal) => {
+        signals.push(signal);
+        queueMicrotask(() => c.cut());
+        return new Promise(() => {});
+      },
     };
-    expect(await run(hung, at(), { callTimeoutMs: 50 })).toEqual(
+    expect(await run(hung, at(), { timer: c.timer })).toEqual(
       tally({ claimed: 1, unavailable: 1 }),
     );
+    expect(c.armed).toEqual([30_000]);
+    expect(signals.map((x) => x.aborted)).toEqual([true]);
+    expect(c.cleared).toBe(1);
     expect(await submission(inv.id)).toMatchObject({
       status: "queued",
       last_error: "TtnTimeoutError",
     });
     expect(await rows("select 1 from gestion.staff_alerts where kind = 'ttnDown'")).toHaveLength(1);
+  });
+
+  for (const [what, hang] of [
+    ["ignores the signal", () => new Promise<never>(() => {})],
+    [
+      "rejects with AbortError",
+      (signal: AbortSignal) =>
+        new Promise<never>((_, reject) =>
+          signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+        ),
+    ],
+  ] as const) {
+    it(`T23 R604 a submit TTN received, then cut (the client ${what}): TtnTimeoutError, found at the next pass, one send`, async () => {
+      const inv = await invoice();
+      const ttn = new FakeTtn();
+      const c = cutter();
+      const client: TtnClient = {
+        find: (n) => ttn.find(n),
+        submit: async (x, m, signal) => {
+          await ttn.submit(x, m);
+          const hung = hang(signal);
+          c.cut();
+          return hung;
+        },
+      };
+      expect(await run(client, at(), { timer: c.timer })).toEqual(
+        tally({ claimed: 1, unavailable: 1 }),
+      );
+      expect(await submission(inv.id)).toMatchObject({
+        status: "queued",
+        last_error: "TtnTimeoutError",
+      });
+      expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+      expect(once(ttn.received, inv.number)).toBe(1);
+    });
+  }
+
+  it("T23 R604 a client that rejects because of the abort is a timeout, never a local error", async () => {
+    await invoice();
+    const c = cutter();
+    const client: TtnClient = {
+      find: async () => null,
+      // the abort itself makes the call fail, before anything else settles
+      submit: (_x, _m, signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("socket closed")));
+          queueMicrotask(() => c.cut());
+        }),
+    };
+    expect(await run(client, at(), { timer: c.timer })).toEqual(
+      tally({ claimed: 1, unavailable: 1 }),
+    );
+  });
+
+  it("T23 R604 a call that answers: its signal is not aborted and its timer is cleared", async () => {
+    await invoice();
+    const ttn = new FakeTtn();
+    const c = cutter();
+    const signals: AbortSignal[] = [];
+    const client: TtnClient = {
+      find: (n) => ttn.find(n),
+      submit: (x, m, signal) => (signals.push(signal), ttn.submit(x, m)),
+    };
+    expect(await run(client, at(), { timer: c.timer })).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(signals.map((x) => x.aborted)).toEqual([false]);
+    expect([c.armed.length, c.cleared]).toEqual([1, 1]);
   });
 
   it("R602 the guard allows only queued->sending, sending->queued|accepted|rejected, queued->notSent, notSent->queued", async () => {
@@ -652,6 +748,14 @@ const updatesOf = async (alertId: string) =>
       [alertId],
     )
   ).map((r) => r.payload);
+
+/** A TTN that refuses every look-up. */
+const refusing = (ttn: FakeTtn, onSubmit: () => void = () => {}): TtnClient => ({
+  find: async () => {
+    throw new TtnRejectedError("unknown-number");
+  },
+  submit: (x, m) => (onSubmit(), ttn.submit(x, m)),
+});
 
 describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
   beforeEach(drain);
@@ -925,16 +1029,85 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
     const ttn = new FakeTtn();
     ttn.loseNextAnswer = true;
     expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
-    const refuses: TtnClient = {
-      find: async () => {
-        throw new TtnRejectedError("unknown-number");
-      },
-      submit: (x, m) => ttn.submit(x, m),
-    };
-    expect(await run(refuses, at(4_000_000))).toEqual(tally({ claimed: 1, local: 1 }));
+    expect(await run(refusing(ttn), at(4_000_000))).toEqual(
+      tally({ claimed: 1, lookupRefused: 1 }),
+    );
     expect((await submission(inv.id)).status).toBe("queued");
     expect(await run(ttn, at(8_000_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
     expect(once(ttn.received, inv.number)).toBe(1);
+  });
+
+  for (const kind of ["invoice", "creditNote"] as const) {
+    it(`T23 R604 a refused look-up (${kind}): one ttnLookupRefused alert at the second, never submitted, closed once TTN accepts`, async () => {
+      const ttn = new FakeTtn();
+      const inv = kind === "invoice" ? await invoice() : await acceptedInvoice(ttn);
+      const note = kind === "invoice" ? null : await creditNote(inv.id);
+      const number = note?.number ?? inv.number;
+      const row = async () => (note ? (await noteRow(note.id))! : await submission(inv.id));
+      ttn.loseNextAnswer = true;
+      expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
+      let submits = 0;
+      const lines: string[] = [];
+      const client = refusing(ttn, () => (submits += 1));
+      const pass = (ms: number) => run(client, at(ms), { log: (l) => lines.push(l) });
+      expect(await pass(4_000_000)).toEqual(tally({ claimed: 1, lookupRefused: 1 }));
+      expect(await alertsFor("ttnLookupRefused", inv.order)).toEqual([]);
+      expect(lines).toEqual([`ttn: ${kind} ${note?.id ?? inv.id} look-up refused`]);
+      expect(await pass(8_000_000)).toEqual(tally({ claimed: 1, lookupRefused: 1 }));
+      expect(await pass(12_000_000)).toEqual(tally({ claimed: 1, lookupRefused: 1 }));
+      expect(submits).toBe(0);
+      expect(await row()).toMatchObject({
+        status: "queued",
+        lookup_refusals: 3,
+        duplicates: 0,
+        last_error: "unknown-number",
+      });
+      const alerts = await alertsFor("ttnLookupRefused", inv.order);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({
+        rule: "R604",
+        recipient_role: "accountant",
+        entity: "order",
+        dedupe_key: `ttnLookupRefused:${note?.id ?? inv.id}`,
+        handled_at: null,
+      });
+      expect(alerts[0]!.details).toEqual({
+        invoice_id: inv.id,
+        number,
+        code: "unknown-number",
+        ...(note ? { credit_note_id: note.id } : {}),
+      });
+      const live = await rows(
+        "select payload from core.outbox where topic = 'live' and payload -> 'data' ->> 'alert_id' = $1",
+        [alerts[0]!.id],
+      );
+      expect(live[0]!.payload.data.document_number).toBe(number);
+      const accepted = at(16_000_000)();
+      expect(await run(ttn, () => accepted)).toEqual(tally({ claimed: 1, accepted: 1 }));
+      expect((await alertsFor("ttnLookupRefused", inv.order))[0]).toMatchObject({
+        handled_at: accepted,
+        handled_by: null,
+      });
+      expect(await updatesOf(alerts[0]!.id)).toHaveLength(1);
+    });
+  }
+
+  it("T23 R604 a refused look-up, then TTN does not know it and refuses the submit: the alert is closed by the server", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    ttn.down = true;
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
+    ttn.down = false;
+    const client = refusing(ttn);
+    await run(client, at(4_000_000));
+    await run(client, at(8_000_000));
+    ttn.rejectNext("bad-schema");
+    const refused = at(12_000_000)();
+    expect(await run(ttn, () => refused)).toEqual(tally({ claimed: 1, rejected: 1 }));
+    const [alert] = await alertsFor("ttnLookupRefused", inv.order);
+    expect(alert).toMatchObject({ handled_at: refused, handled_by: null });
+    expect(await updatesOf(alert!.id)).toHaveLength(1);
+    expect(await alertsFor("ttnRejected", inv.order)).toHaveLength(1);
   });
 
   it("T23 R604 TTN goes down right after a duplicate answer: the duplicate is counted, and the document is never submitted again", async () => {
@@ -1051,5 +1224,161 @@ describe("R602 R604 RV-21: the outbox row of a credit note", () => {
       );
     expect(await codeOf(insert("status", "'queued'"))).toBe("23502");
     expect(await codeOf(insert("credit_note_id", `'${note.id}'`))).toBe("23505");
+  });
+});
+
+// ---- the accountant sends a refused credit note again (0187) -------------------------------------------------------------------------
+
+const RESEND = "select gestion.resend_credit_note($1::uuid, $2::timestamptz) as id";
+const resend = (id: string, when = at()()) =>
+  asStaff(staff.acc, "accountant", RESEND, [id, when.toISOString()]);
+const resends = (id: string) =>
+  rows("select * from gestion.ttn_resends where credit_note_id = $1 order by number", [id]);
+/** A credit note TTN has refused. */
+async function refusedNote(ttn: FakeTtn) {
+  const inv = await acceptedInvoice(ttn);
+  const note = await creditNote(inv.id);
+  ttn.rejectNext("bad-credit");
+  expect(await run(ttn, at())).toEqual(tally({ claimed: 1, rejected: 1 }));
+  return { inv, note };
+}
+
+describe("T23 FIN-04 R602 R604: a refused credit note is sent again", () => {
+  beforeEach(drain);
+
+  it("R602 R604 the refusal is kept, the alert closed by the server, and it is sent once under the same number", async () => {
+    const ttn = new FakeTtn();
+    const { inv, note } = await refusedNote(ttn);
+    const refused = (await noteRow(note.id))!;
+    const [alert] = await alertsFor("ttnCreditNoteRejected", inv.order);
+    const when = at(1000)();
+    await resend(note.id, when);
+    expect(await resends(note.id)).toEqual([
+      expect.objectContaining({
+        number: 1,
+        reject_code: "bad-credit",
+        teif: refused.teif,
+        requested_by: staff.acc,
+        requested_at: when,
+      }),
+    ]);
+    expect(await noteRow(note.id)).toMatchObject({
+      status: "queued",
+      attempts: 1,
+      resends: 1,
+      lookup_refusals: 0,
+      next_attempt_at: when,
+      teif: null,
+      reject_code: null,
+      last_error: null,
+    });
+    expect((await alertsFor("ttnCreditNoteRejected", inv.order))[0]).toMatchObject({
+      handled_at: when,
+      handled_by: null,
+    });
+    expect(await updatesOf(alert!.id)).toHaveLength(1);
+    expect(await run(ttn, at(2000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, note.number)).toBe(1);
+    expect((await noteRow(note.id))!.teif).toContain(
+      `<DocumentIdentifier>${note.number}</DocumentIdentifier>`,
+    );
+  });
+
+  it("T23 R604 TTN has the number in fact: the resend records its answer and submits nothing", async () => {
+    const ttn = new FakeTtn();
+    const { note } = await refusedNote(ttn);
+    await ttn.submit("<x/>", { number: note.number, sellerTaxId: SELLER });
+    await resend(note.id);
+    let submits = 0;
+    const client: TtnClient = {
+      find: (n) => ttn.find(n),
+      submit: (x, m) => ((submits += 1), ttn.submit(x, m)),
+    };
+    expect(await run(client, at(2000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(submits).toBe(0);
+    expect((await noteRow(note.id))!.status).toBe("accepted");
+  });
+
+  it("R604 refused a second time: a new open alert, and it can be sent again", async () => {
+    const ttn = new FakeTtn();
+    const { inv, note } = await refusedNote(ttn);
+    await resend(note.id);
+    ttn.rejectNext("bad-again");
+    expect(await run(ttn, at(2000))).toEqual(tally({ claimed: 1, rejected: 1 }));
+    const alerts = await rows(
+      "select * from gestion.staff_alerts where kind = 'ttnCreditNoteRejected' and entity_id = $1 order by dedupe_key",
+      [inv.order],
+    );
+    expect(alerts.map((a) => [a.dedupe_key, a.handled_at === null])).toEqual([
+      [`ttnCreditNoteRejected:${note.id}`, false],
+      [`ttnCreditNoteRejected:${note.id}:1`, true],
+    ]);
+    await resend(note.id, at(3000)());
+    expect((await resends(note.id)).map((r) => [r.number, r.reject_code])).toEqual([
+      [1, "bad-credit"],
+      [2, "bad-again"],
+    ]);
+    expect(await run(ttn, at(4000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, note.number)).toBe(1);
+  });
+
+  it("R604 a refused look-up after a resend has its own alert key", async () => {
+    const ttn = new FakeTtn();
+    const { inv, note } = await refusedNote(ttn);
+    await resend(note.id);
+    const client = refusing(ttn);
+    await run(client, at(4_000_000));
+    await run(client, at(8_000_000));
+    expect((await alertsFor("ttnLookupRefused", inv.order)).map((a) => a.dedupe_key)).toEqual([
+      `ttnLookupRefused:${note.id}:1`,
+    ]);
+    await run(ttn, at(12_000_000));
+    expect((await alertsFor("ttnLookupRefused", inv.order))[0]!.handled_at).not.toBeNull();
+  });
+
+  it("R602 the guard: rejected goes back to queued only as a resend of a credit note; resends and refusals do not move otherwise", async () => {
+    const ttn = new FakeTtn();
+    const { note } = await refusedNote(ttn);
+    const set = (text: string, where = "credit_note_id", id = note.id) =>
+      db.superClient.query(`update gestion.ttn_submissions set ${text} where ${where} = $1`, [id]);
+    const back =
+      "status = 'queued', resends = 1, teif = null, reject_code = null, last_error = null, lookup_refusals = 0";
+    for (const bad of [
+      "status = 'queued', reject_code = null",
+      back.replace("resends = 1", "resends = 2"),
+      back.replace("teif = null", "teif = 'x'"),
+      back.replace("lookup_refusals = 0", "lookup_refusals = 1"),
+      `${back}, attempts = 0`,
+      `${back}, duplicates = 1`,
+      "resends = 1",
+      "teif = null",
+    ])
+      expect(await codeOf(set(bad)), bad).toBe("23001");
+    const inv = await invoice();
+    ttn.rejectNext("bad-schema");
+    await run(ttn, at(1000));
+    expect(await codeOf(set(back, "invoice_id", inv.id))).toBe("23001");
+    const open = await invoice();
+    expect(await codeOf(set("resends = 1", "invoice_id", open.id))).toBe("23001");
+    await set("lookup_refusals = 2", "invoice_id", open.id);
+    expect(await codeOf(set("lookup_refusals = 1", "invoice_id", open.id))).toBe("23001");
+    await set(back);
+  });
+
+  it("R602 gestion.ttn_resends is append only, and the app has no right on it", async () => {
+    const ttn = new FakeTtn();
+    const { note } = await refusedNote(ttn);
+    await resend(note.id);
+    for (const text of [
+      "update gestion.ttn_resends set reject_code = 'x'",
+      "delete from gestion.ttn_resends",
+      "truncate gestion.ttn_resends",
+    ])
+      expect(await codeOf(db.superClient.query(text)), text).toBe("23001");
+    expect(
+      await codeOf(
+        asApp(db, { user: staff.acc, role: "accountant" }, "select 1 from gestion.ttn_resends", []),
+      ),
+    ).toBe("42501");
   });
 });

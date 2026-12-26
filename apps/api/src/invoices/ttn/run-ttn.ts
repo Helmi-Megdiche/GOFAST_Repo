@@ -69,12 +69,37 @@ export const ttnLeaseSeconds = (limit: number, callTimeoutMs: number): number =>
 
 const logger = new Logger("ttn");
 
-function withTimeout<T>(call: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+/** Starts a timer of `ms` and returns how to clear it. Tests inject their own and cut the call themselves. */
+export type TtnTimer = (ms: number, cut: () => void) => () => void;
+const realTimer: TtnTimer = (ms, cut) => {
+  const t = setTimeout(cut, ms);
+  return () => clearTimeout(t);
+};
+
+/**
+ * One call to TTN, aborted at the deadline. It rejects with `TtnTimeoutError` even when the client ignores the signal, and when the client
+ * itself fails because of the abort.
+ */
+async function withTimeout<T>(
+  call: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+  timer: TtnTimer,
+): Promise<T> {
+  const controller = new AbortController();
+  let clear = () => {};
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new TtnTimeoutError()), ms);
+    clear = timer(ms, () => {
+      reject(new TtnTimeoutError());
+      controller.abort();
+    });
   });
-  return Promise.race([call, timeout]).finally(() => clearTimeout(timer));
+  try {
+    return await Promise.race([call(controller.signal), timeout]);
+  } catch (error) {
+    throw controller.signal.aborted ? new TtnTimeoutError() : error;
+  } finally {
+    clear();
+  }
 }
 
 export type TtnRun = {
@@ -86,6 +111,8 @@ export type TtnRun = {
   local: number;
   /** TTN says it has the document and `find` does not know it: retried with `find` only. */
   duplicate: number;
+  /** TTN refused to say whether it has the document: retried, never submitted meanwhile. */
+  lookupRefused: number;
   /** The row was claimed again (or the lease ended) while this worker was busy: its answer was dropped. */
   stale: number;
 };
@@ -99,7 +126,9 @@ export type TtnRun = {
  * is looked up with `find` BEFORE any new send. A TTN `duplicate` is never a rejection: TTN already has the document, so it is looked up and
  * recorded as accepted; when `find` does not know it, the row is counted (`duplicate`) and from then on only `find` is called for it, never
  * `submit` (the database alerts the accountant at the second time). After a `duplicate`, an error of `find` other than an outage is the
- * same as "not found": never a rejection. Only TTN being down or too slow raises ttnDown; any other error is
+ * same as "not found": never a rejection. Before any `duplicate`, a `find` that TTN refuses (`TtnRejectedError`) says nothing about the
+ * document: it waits, is never submitted meanwhile, and the database alerts the accountant at the second refusal (`lookupRefused`). A call
+ * that takes too long is aborted. Only TTN being down or too slow raises ttnDown; any other error is
  * `local`: retried with the backoff, one log line (document kind, id and error name only), no alert.
  */
 export async function runTtnOutbox(
@@ -112,12 +141,15 @@ export async function runTtnOutbox(
     now?: () => Date;
     limit?: number;
     callTimeoutMs?: number;
+    timer?: TtnTimer;
     log?: (line: string) => void;
   },
 ): Promise<TtnRun> {
   const now = opts.now ?? (() => new Date());
   const limit = opts.limit ?? TTN_BATCH;
   const callTimeoutMs = opts.callTimeoutMs ?? TTN_CALL_TIMEOUT_MS;
+  const timer = opts.timer ?? realTimer;
+  const call = <T>(f: (signal: AbortSignal) => Promise<T>) => withTimeout(f, callTimeoutMs, timer);
   const log = opts.log ?? ((line: string) => logger.warn(line));
   const claimed = await db.withWorker(async (tx) => {
     const r = await tx.execute(
@@ -134,6 +166,7 @@ export async function runTtnOutbox(
     unavailable: 0,
     local: 0,
     duplicate: 0,
+    lookupRefused: 0,
     stale: 0,
   };
   const acted = async (q: ReturnType<typeof sql>): Promise<boolean> =>
@@ -148,7 +181,7 @@ export async function runTtnOutbox(
     );
   const fail = (
     row: Claimed,
-    kind: "unavailable" | "local" | "rejected" | "duplicate",
+    kind: "unavailable" | "local" | "rejected" | "duplicate" | "lookupRefused",
     code: string,
   ) =>
     acted(
@@ -163,7 +196,7 @@ export async function runTtnOutbox(
   };
   const settle = (
     ok: boolean,
-    counter: "accepted" | "rejected" | "unavailable" | "local" | "duplicate",
+    counter: "accepted" | "rejected" | "unavailable" | "local" | "duplicate" | "lookupRefused",
     row: Claimed,
   ) => {
     if (ok) run[counter] += 1;
@@ -199,7 +232,7 @@ export async function runTtnOutbox(
       const meta = { number, sellerTaxId: opts.sellerTaxId };
       if (row.attempts > 1 || row.duplicates > 0) {
         // TTN said it has this one: whatever `find` answers now is never a rejection. Only an outage is still told apart.
-        const found = await withTimeout(client.find(number), callTimeoutMs).catch((e: unknown) => {
+        const found = await call((s) => client.find(number, s)).catch((e: unknown) => {
           if (row.duplicates > 0 && !(e instanceof TtnUnavailableError)) return null;
           throw e;
         });
@@ -216,12 +249,13 @@ export async function runTtnOutbox(
       stage = "submit";
       let answer: TtnAnswer;
       try {
-        answer = await withTimeout(client.submit(teif, meta), callTimeoutMs);
+        const file = teif;
+        answer = await call((s) => client.submit(file, meta, s));
       } catch (error) {
         if (!(error instanceof TtnRejectedError && error.code === "duplicate")) throw error;
         // TTN already has this number: never a real rejection. Take its answer, or look for it later. No error of this look-up may lose
         // what TTN just said: the row is counted as a duplicate, so it is never submitted again.
-        const found = await withTimeout(client.find(number), callTimeoutMs).catch(() => null);
+        const found = await call((s) => client.find(number, s)).catch(() => null);
         if (!found) {
           await unexplained(row);
           continue;
@@ -234,6 +268,10 @@ export async function runTtnOutbox(
       // Only a refused SUBMIT refuses the document: an error of the look-up says nothing about it, so it is retried.
       if (stage === "submit" && error instanceof TtnRejectedError) {
         settle(await fail(row, "rejected", error.code), "rejected", row);
+      } else if (stage === "find" && error instanceof TtnRejectedError) {
+        // Only reached with no duplicate before (a duplicate's look-up errors are "not found" above).
+        settle(await fail(row, "lookupRefused", error.code), "lookupRefused", row);
+        log(`ttn: ${doc(row)} look-up refused`);
       } else if (stage !== "local" && error instanceof TtnUnavailableError) {
         settle(await fail(row, "unavailable", name), "unavailable", row);
       } else {
