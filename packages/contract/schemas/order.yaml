@@ -445,6 +445,21 @@ OrderStaff:
       items:
         type: string
         enum: [latePayment, repeatedRefusals]
+    recurring_order:
+      description: >-
+        CMD-11, BO-10. The recurring order this order was placed by (by itself, or after the customer's yes to a day), with the customer
+        record it belongs to. Null for any other order. The API always sends it; it stays out of `required` so that older answers remain
+        valid.
+      x-cahier: addition
+      oneOf: [{ $ref: "#/OrderStaffRecurring" }, { type: "null" }]
+OrderStaffRecurring:
+  type: object
+  x-cahier: addition
+  required: [id, customer_record_id]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    customer_record_id: { $ref: "common.yaml#/ResourceId" }
 OrderEventActor:
   type: object
   description: Who made a change, for staff (A03 history, "13 h 40, Mehdi").

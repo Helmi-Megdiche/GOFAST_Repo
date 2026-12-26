@@ -4249,10 +4249,33 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
       "channel",
       "driver",
       "hold_reasons",
+      "recurring_order",
     ]);
+    const recurring = schemas.OrderStaffRecurring as Json;
+    expect(recurring.additionalProperties).toBe(false);
+    expect(Object.keys(recurring.properties as Json).sort()).toEqual(["customer_record_id", "id"]);
     const actor = schemas.OrderEventActor as Json;
     expect(actor.additionalProperties).toBe(false);
     expect(Object.keys(actor.properties as Json).sort()).toEqual(["kind", "name"]);
+  });
+
+  it("CMD-11 DR03: staff only list the recurring orders of one customer; every other route stays the customer's", () => {
+    const list = op("listRecurringOrders");
+    expect([...(list["x-roles"] as string[])].sort()).toEqual(
+      [...(op("listOrders")["x-roles"] as string[])].sort(),
+    );
+    const filter = (list.parameters as { name?: string; description?: string }[]).find(
+      (p) => p.name === "customer_record_id",
+    );
+    expect(filter?.description).toContain("staffOnly");
+    for (const id of [
+      "createRecurringOrder",
+      "getRecurringOrder",
+      "stopRecurringOrder",
+      "orderRecurringDay",
+      "skipRecurringDay",
+    ])
+      expect(op(id)["x-roles"], id).toEqual(["individual", "merchant"]);
   });
 
   it("BO-03: the actor name is null for system and once the account is closed (R105), customer covers merchants", () => {
