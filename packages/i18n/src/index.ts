@@ -20,6 +20,7 @@ export {
   formatDateParts,
   joinDateParts,
   formatDayRange,
+  formatMonth,
   type DatePart,
   type DateStyle,
 } from "./format/date";

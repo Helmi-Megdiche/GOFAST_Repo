@@ -2,7 +2,7 @@
 
 import { Fragment } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import type { Locale } from "@fastgo/i18n";
+import { formatMonth, type Locale } from "@fastgo/i18n";
 import {
   Alert,
   Badge,
@@ -31,7 +31,6 @@ import {
 } from "@/lib/data/invoices";
 import { invoiceLineLabelKey } from "@/lib/data/invoice-model";
 import { InvoiceStatusBadge } from "./invoices-list";
-import { monthLabel } from "./orders-list";
 import { useLoader } from "./use-loader";
 
 /** A monthly invoice can carry hundreds of orders: over this many, their number is shown, not their list. */
@@ -165,7 +164,7 @@ function InvoiceView({ invoice, example, back, space }: { invoice: InvoiceDetail
             items={[
               { term: t("issuedOn"), value: <DateTime value={invoice.issuedAt} style="date" /> },
               ...(invoice.period
-                ? [{ term: t("period"), value: <span>{monthLabel(invoice.period, locale)}</span> }]
+                ? [{ term: t("period"), value: <span>{formatMonth(invoice.period, locale)}</span> }]
                 : []),
               ...(invoice.dueOn
                 ? [

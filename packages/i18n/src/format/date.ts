@@ -63,6 +63,12 @@ export function formatDate(
   return locale === "fr" ? text.replace(/(\d{2}):(\d{2})/, `$1${NBSP}h${NBSP}$2`) : text;
 }
 
+/** A month as the API gives it (`YYYY-MM`), written out: "décembre 2026". The middle of the month, so no time zone moves it to another one. */
+export function formatMonth(month: string, locale: Locale): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return formatDate(Date.UTC(year, number - 1, 15, 12), locale, "month");
+}
+
 /** Two days on one short line: "14–20 déc. 2026", "30 nov.–6 déc. 2026". For a narrow place such as a list on a phone. */
 export function formatDayRange(from: Date | string, to: Date | string, locale: Locale): string {
   return (

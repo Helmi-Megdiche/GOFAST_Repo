@@ -2,10 +2,10 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "use-intl";
-import type { Locale } from "@fastgo/i18n";
+import { formatMonth, type Locale } from "@fastgo/i18n";
 import { Alert, Button, Chip, ChipNav, cn, Icon, Input, type BadgeTone } from "@fastgo/ui";
 import { ORDER_STATUS_LOOK, OrderStatusBadge } from "@/components/account/order-status";
-import { monthLabel, OrdersPagination, useOrdersList } from "@/components/account/orders-list";
+import { OrdersPagination, useOrdersList } from "@/components/account/orders-list";
 import { DateTime, Money } from "@/components/money";
 import { arrivalOf } from "@/lib/order/arrival";
 import { Link } from "@/i18n/navigation";
@@ -198,7 +198,7 @@ function Rows({ rows }: { rows: OrderRow[] }) {
       {[...months].map(([month, group]) => (
         <section key={month}>
           <h2 className="px-4 pt-4 pb-2 text-sm font-medium text-muted first-letter:uppercase">
-            {monthLabel(month, locale)}
+            {formatMonth(month, locale)}
           </h2>
           <Group rows={group} />
         </section>
