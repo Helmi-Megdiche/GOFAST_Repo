@@ -326,6 +326,25 @@ describe("WA2 updateMyCompany: the company's identity on its invoices", () => {
       expect((await patch(body, cookie)).statusCode, JSON.stringify(body)).toBe(400);
   });
 
+  it("the pickup address of an order stays when it stops being the billing address", async () => {
+    const shop = await codMerchant(testDb, { name: "Boutique Collecte" });
+    await q(
+      `insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer,
+                                total_millimes, pickup_address_id, recipient_id)
+       values ('FG-WA2A-0001', $1, $2, 'standard', 'account', 'sender', 7000, $3, $4)`,
+      [shop.company, shop.member, shop.address, shop.recipient],
+    );
+    await q("update core.companies set billing_address_id = $2 where id = $1", [
+      shop.company,
+      shop.address,
+    ]);
+    const cookie = await signIn(shop.member, "merchant");
+    const r = await patch({ billing_address: "Nouvelle adresse" }, cookie);
+    expect([r.statusCode, r.json().billing_address]).toEqual([200, "Nouvelle adresse"]);
+    const row = await q("select line from core.addresses where id = $1", [shop.address]);
+    expect(row.rows).toEqual([{ line: "Rue Test" }]);
+  });
+
   it("an address another row uses stays when it stops being the billing address", async () => {
     const shop = await codMerchant(testDb, { name: "Boutique Commande" });
     await q("update core.companies set billing_address_id = $2 where id = $1", [

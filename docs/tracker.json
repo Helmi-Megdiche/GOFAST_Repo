@@ -1776,6 +1776,13 @@
    "prs": [628]
   },
   {
+   "id": "WA2",
+   "group": "merchants",
+   "title": "A company's tax number and billing address: asked at sign-up, changed by its admin or by staff, printed on the next invoices and sent to El Fatoora (PRO-01, FIN-01, FIN-03)",
+   "state": "done",
+   "prs": [681]
+  },
+  {
    "id": "ZC10",
    "group": "clientextras",
    "title": "The delivery times announced on the website follow the approved settings, a merchant chooses a default pickup point, and a typed claim reply is kept when a refresh fails",
