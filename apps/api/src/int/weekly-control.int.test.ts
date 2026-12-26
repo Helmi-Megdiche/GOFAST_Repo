@@ -279,6 +279,14 @@ beforeAll(async () => {
       where i.source_order_id = $1 and p.source = 'cashSession'`,
     [order.id],
   );
+  // The database dated the entry with its own clock: left there, it falls after MID from 13 January 2027 on. R608 freezes a payment, so its
+  // day is set with the triggers off.
+  await q("begin");
+  await q("set local session_replication_role = replica");
+  await q("update gestion.payments set entered_at = '2027-01-12T09:00:00Z' where id = $1", [
+    platform.id,
+  ]);
+  await q("commit");
   await q(
     "update gestion.payments set canceled_at = $2, canceled_by = null, cancel_reason = 'cashCorrected' where id = $1",
     [platform.id, MID],
