@@ -9758,7 +9758,7 @@ export interface components {
             client_sent_at?: components["schemas"]["UtcTimestamp"];
             /** @description Made by the phone. Scoped per driver, so the same id sent by two drivers is two events. */
             event_id: components["schemas"]["ResourceId"];
-            /** @description When the driver did it, by the phone's clock. The server records its own reception time besides. */
+            /** @description When the driver did it, in the server's time as the phone keeps it from the `Date` headers (#582), not by the phone's own clock. The server records its own reception time besides. */
             occurred_at: components["schemas"]["UtcTimestamp"];
             position?: components["schemas"]["MissionPosition"];
             /**
@@ -9810,7 +9810,7 @@ export interface components {
              */
             type: "pickupFailed";
         };
-        /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. One variant per `type`; all of them also take `client_sent_at` (when the phone sent this request, by its clock; the server compares it with its reception time, and a gap over the skew makes the phone's clock untrusted for the time checks of R402) and the optional `position`. */
+        /** @description The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of the action and reuses `event_id` on a retry. One variant per `type`; all of them also take `client_sent_at` (when the phone sent this request, in the server's time as the phone keeps it from the `Date` headers; the server compares it with its reception time, and a gap over the skew makes the phone's clock untrusted for the time checks of R402) and the optional `position`. */
         MissionEventRequest: components["schemas"]["MissionEventArrived"] | components["schemas"]["MissionEventPickedUp"] | components["schemas"]["MissionEventPickupFailed"] | components["schemas"]["MissionEventDeliveryFailed"];
         /**
          * @description The step a mission covers (`missions.kind`, regles.md). `pickup` goes to the sender, `delivery` to the recipient. A `delivery` mission is made after `pickedUp`: the pickup driver gets it by default, and it goes out as a new dispatch offer instead when R304 applies on a cash leg or the parcel goes through the depot (Helmi, 14 Dec).

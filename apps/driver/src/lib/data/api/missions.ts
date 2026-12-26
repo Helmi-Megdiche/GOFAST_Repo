@@ -1,5 +1,4 @@
 import type { components, paths } from "@fastgo/contract";
-import { now } from "../../clock";
 import { serverClock } from "../../server-clock";
 import type {
   AgentAskResult,
@@ -352,7 +351,7 @@ export function createApiMissions(
         {
           event_id: event.eventId,
           occurred_at: event.occurredAt,
-          client_sent_at: new Date(now()).toISOString(),
+          client_sent_at: serverNow(),
           type: "pickedUp",
           parcels: event.barcodes,
         },
@@ -366,7 +365,7 @@ export function createApiMissions(
         {
           event_id: failure.eventId,
           occurred_at: failure.occurredAt,
-          client_sent_at: new Date(now()).toISOString(),
+          client_sent_at: serverNow(),
           type: "pickupFailed",
           reason_code: failure.reasonCode,
           ...(failure.reasonNote === undefined ? {} : { reason_note: failure.reasonNote }),
@@ -382,7 +381,7 @@ export function createApiMissions(
         {
           event_id: failure.eventId,
           occurred_at: failure.occurredAt,
-          client_sent_at: new Date(now()).toISOString(),
+          client_sent_at: serverNow(),
           type: "deliveryFailed",
           ...(failure.position === undefined ? {} : { position: toPosition(failure.position) }),
           parcels: failure.parcels.map((p) => ({

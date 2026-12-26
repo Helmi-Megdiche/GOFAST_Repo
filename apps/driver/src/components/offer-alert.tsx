@@ -93,7 +93,7 @@ function OfferDialog({
   const t = useTranslations("driverApp");
   const offers = useTranslations("offers");
   const locale = useLocale();
-  const { duty, refresh, serverNowMs, noteServerTime } = useMissions();
+  const { duty, refresh, learned, serverNowMs, noteServerTime } = useMissions();
   const sound = alertSound();
   const { status: soundStatus } = useSyncExternalStore(sound.subscribe, sound.getSnapshot);
   const ref = useRef<HTMLDialogElement>(null);
@@ -185,6 +185,15 @@ function OfferDialog({
             : await missionPort().refuse(offer.id, cleaned ?? "");
         noteServerTime(result.serverNow);
         if (result.ok) {
+          if ("mission" in result) {
+            const taken = result.mission;
+            // The answer carries the whole mission: it must not wait for a read the network may lose.
+            learned((known) =>
+              known.some((m) => m.id === taken.id)
+                ? known.map((m) => (m.id === taken.id ? taken : m))
+                : [...known, taken],
+            );
+          }
           void refresh();
           onClose(true);
           return;
@@ -204,7 +213,7 @@ function OfferDialog({
         setBusy(false);
       }
     },
-    [offer.id, onClose, reason, refresh, noteServerTime],
+    [offer.id, onClose, reason, refresh, learned, noteServerTime],
   );
 
   const title =

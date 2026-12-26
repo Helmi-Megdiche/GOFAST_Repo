@@ -10,6 +10,7 @@ import type { Mission, MissionRefusal, ProofPosition, ProofRefusal } from "@/lib
 import { checkOfflineProof } from "@/lib/delivery-proof";
 import { missionEndOf } from "@/lib/parcel-state";
 import { currentPosition } from "@/lib/position";
+import { serverClock } from "@/lib/server-clock";
 
 /** The recipient's code has 4 digits (`checkOfflineCode`, contract `OfflineCheck`). */
 const CODE_LENGTH = 4;
@@ -80,7 +81,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       attempt.current = {
         code,
         eventId: crypto.randomUUID(),
-        occurredAt: new Date().toISOString(),
+        occurredAt: serverClock.press(),
         reported: delivery.wrongCount(mission.id, parcelId),
         // R403: the position is optional for a code: one short try, never a reason to refuse.
         position: currentPosition(BEST_EFFORT_POSITION_MS),

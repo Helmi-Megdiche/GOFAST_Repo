@@ -14,6 +14,7 @@ import {
 } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal } from "@/lib/data";
 import { createScanner, type ScannerPort, type ScannerStart } from "@/lib/scanner";
+import { serverClock } from "@/lib/server-clock";
 
 type Note = "unknown" | "duplicate" | "added" | null;
 
@@ -179,7 +180,7 @@ export function ScanStep({
         trackingCode: mission.trackingCode,
         event: {
           eventId: crypto.randomUUID(),
-          occurredAt: new Date().toISOString(),
+          occurredAt: serverClock.press(),
           barcodes: scannedRef.current,
         },
         cashMillimes: mission.cashMillimes,
