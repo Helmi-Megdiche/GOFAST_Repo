@@ -10302,7 +10302,6 @@
     "parcels": "{count, plural, one {# colis} other {# colis}}",
     "cap": "{max} commandes au maximum par impression.",
     "format": "Format",
-    "formatValue": "A6 (PDF)",
     "print": "{count, plural, =0 {Imprimer les étiquettes} one {Imprimer # étiquette} other {Imprimer # étiquettes}}",
     "preparing": "Préparation du PDF…",
     "ready": "Votre PDF est prêt. Ouvrez-le, puis imprimez-le.",
@@ -10323,7 +10322,10 @@
       "recipient": "Destinataire",
       "barcode": "Code-barres {code}",
       "none": "Sélectionnez une commande pour voir son étiquette."
-    }
+    },
+    "formatA6": "A6 (PDF)",
+    "formatThermal": "Thermique 100 × 150 mm",
+    "thermalHint": "Dans la fenêtre d'impression, choisissez le papier 100 × 150 mm et l'échelle 100 %."
   },
   "merchantHome": {
     "importAction": "Importer",

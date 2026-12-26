@@ -9,7 +9,7 @@ import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
-import { scanPdf } from "../pdf/scan.test-util.ts";
+import { pdfPages, scanPdf } from "../pdf/scan.test-util.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -179,6 +179,24 @@ describe("PRO-06: GET /v1/parcel-labels", () => {
     const arabic = await labels([one], mine.cookie, "&lang=ar");
     expectPdf(arabic, 1);
     expect(arabic.rawPayload.toString("latin1")).toContain("NotoSansArabic");
+  });
+
+  it("PRO-06: format=thermal gives 100 × 150 mm pages, to the merchant and to staff", async () => {
+    const staff = await person("operations");
+    const id = await order(mine, ["to_collect", "to_collect"]);
+    const boxes = (r: Awaited<ReturnType<typeof get>>) =>
+      pdfPages(r.rawPayload).map((p) => [p.width, p.height]);
+    for (const cookie of [mine.cookie, staff.cookie]) {
+      const thermal = await labels([id], cookie, "&format=thermal");
+      expectPdf(thermal, 2);
+      expect(boxes(thermal)).toEqual(Array(2).fill([283.46, 425.2]));
+      for (const more of ["", "&format=a6"])
+        expect(boxes(await labels([id], cookie, more))).toEqual(Array(2).fill([297.64, 419.53]));
+    }
+    for (const bad of ["&format=a4", "&format=", "&format=a6&format=thermal"]) {
+      const r = await labels([id], mine.cookie, bad);
+      expect([r.statusCode, r.json().error.code], bad).toEqual([400, "VALIDATION_FAILED"]);
+    }
   });
 
   it("PRO-06: a colleague of the same company prints them too", async () => {

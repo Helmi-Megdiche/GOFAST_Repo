@@ -29,11 +29,11 @@ export function createApiLabels(client: ReturnType<typeof createApiClient>): Lab
       });
     },
 
-    async print(_session, orderIds, locale) {
+    async print(_session, orderIds, locale, format) {
       let answer;
       try {
         answer = await client.GET("/v1/parcel-labels", {
-          params: { query: { order_id: orderIds, lang: locale } },
+          params: { query: { order_id: orderIds, lang: locale, format } },
           parseAs: "blob",
         });
       } catch (error) {
