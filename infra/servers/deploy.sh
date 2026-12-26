@@ -9,6 +9,9 @@
 # Images are pulled and run by DIGEST only (image@sha256:...): a tag can be moved, a digest cannot, so what CI
 # built and tested is exactly what runs. The commit, and the five digests, are kept in state/current and
 # state/previous, one line each, so a rollback also runs by digest.
+# FE-09: with the four MATOMO_ database settings in staging.env, Matomo (compose.analytics.yaml) is started after the health check, by a
+# second call. Matomo failing to start never blocks or rolls back a deploy. A part of the settings, or a bad MATOMO_PORT, is refused before
+# anything runs. Without them nothing changes.
 # RV-25: CI runs finish in any order, so an older commit is refused when a newer one is already running.
 # After the pulls, all five images (api, web, caddy with the WAF, backoffice, driver) must carry the revision label of that commit, else refused before `compose up`.
 #
@@ -51,13 +54,21 @@ done < "$ROOT/deploy.env"
 
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""
+# FE-09: one flag per Matomo setting, set when it has a value. The values are never kept: nothing here can print them.
+given() { case "$1" in "" | '""' | "''") ;; *) echo 1 ;; esac; } # compose reads "" and '' as empty # MUT-matomoquotes
+M_ROOT=""; M_USER=""; M_PASS=""; M_DB=""; M_PORT=18081; MATOMO=""
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 # compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
-odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP)[[:space:]]*[=:]')
+odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT)[[:space:]]*[=:]') # MUT-oddnames
 [ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
+# compose replaces $NAME in a value that is not in single quotes: a password would be cut, and the part after the $ printed in the public deploy log.
+dollar=$(grep -Em 1 "^[A-Za-z0-9_]+=([^'].*)?[$]" "$SEC/staging.env" | cut -d= -f1)
+[ -z "$dollar" ] || die "staging.env: write single quotes around the value of $dollar, it holds a dollar sign" # MUT-dollar
 while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
-    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;; *) ;; esac
+    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;;
+    MATOMO_DB_ROOT_PASSWORD) M_ROOT=$(given "$v") ;; MATOMO_DATABASE_USERNAME) M_USER=$(given "$v") ;; MATOMO_DATABASE_PASSWORD) M_PASS=$(given "$v") ;;
+    MATOMO_DATABASE_DBNAME) M_DB=$(given "$v") ;; MATOMO_PORT) M_PORT=$v ;; *) ;; esac
 done < "$SEC/staging.env"
 [[ "$DOMAIN" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "STAGING_DOMAIN in staging.env is missing or invalid"
 [[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain
@@ -86,6 +97,18 @@ else
   case "$((10#$BO_PORT))" in 80 | 443 | 8443 | 8444 | "$((10#$PORT))") die "BACKOFFICE_PORT in staging.env is taken (80, 443, 8443, 8444 or HTTPS_PORT)" ;; esac # MUT-vpnport
   # Without it Docker cannot publish on VPN_ADDRESS while WireGuard is down, and the whole site would stay down.
   [ "$(cat "${GOFAST_PROC:-/proc}/sys/net/ipv4/ip_nonlocal_bind" 2> /dev/null)" = 1 ] || die "net.ipv4.ip_nonlocal_bind is not 1: run vpn.sh setup first" # MUT-nonlocal
+fi
+# FE-09: all four or none. Matomo's admin port is published on 127.0.0.1 only, where it must not meet the ports above.
+if [ -n "$M_ROOT$M_USER$M_PASS$M_DB" ]; then
+  missing=""
+  [ -n "$M_ROOT" ] || missing+=" MATOMO_DB_ROOT_PASSWORD"
+  [ -n "$M_USER" ] || missing+=" MATOMO_DATABASE_USERNAME"
+  [ -n "$M_PASS" ] || missing+=" MATOMO_DATABASE_PASSWORD"
+  [ -n "$M_DB" ] || missing+=" MATOMO_DATABASE_DBNAME"
+  [ -z "$missing" ] || die "the Matomo settings of staging.env go together, all four or none. Missing:$missing" # MUT-matomopartial
+  [[ "$M_PORT" =~ ^[0-9]{2,5}$ ]] || die "MATOMO_PORT in staging.env is invalid" # MUT-matomoport
+  case "$((10#$M_PORT))" in 80 | 443 | "$((10#$PORT))" | "$((10#$BO_PORT))") die "MATOMO_PORT in staging.env is taken (80, 443, HTTPS_PORT or BACKOFFICE_PORT)" ;; esac # MUT-matomotaken
+  MATOMO=1
 fi
 [ -r "$SEC/ghcr-token" ] || die "missing the GHCR pull token file"
 [ -r "$SEC/staging-basic-password" ] || die "missing the staging basic-auth password file"
@@ -181,25 +204,46 @@ healthy() {
   return 1
 }
 
+# One `up` of the stack, with what switch() left in ENVS (the images and the override) and FILES.
+ENVS=(); FILES=(); LIMIT=()
+compose_up() { # the last arguments of `up`
+  env "${ENVS[@]}" "${LIMIT[@]}" docker compose --project-directory "$REPO/infra/compose" \
+    "${FILES[@]}" \
+    --env-file "$SEC/staging.env" up -d --wait "$@" > /dev/null
+}
+
+# FE-09: audience measurement, once the stack is healthy and the release is recorded, and never a gate: a warning, and the deploy stands.
+# Only `matomo` is named (compose starts its database with it). A release from before the file (a rollback) has none.
+matomo_up() {
+  [ -n "$MATOMO" ] || return 0 # MUT-matomooff
+  if [ -f "$REPO/infra/compose/compose.analytics.yaml" ]; then # MUT-matomofile
+    FILES+=(-f "$REPO/infra/compose/compose.analytics.yaml")
+    LIMIT=(timeout -k 10 600) # --wait-timeout does not cover the first download of its images # MUT-matomolimit
+    compose_up --wait-timeout 300 --no-build matomo || say "warning: Matomo did not start: the deploy goes on without it (look at its logs on the server)" # MUT-matomowarn
+  else
+    say "warning: this release has no compose.analytics.yaml: Matomo is not started"
+  fi
+}
+
 # Start the stack on that sha (the migrate service runs first and the others wait for it), then check it.
 switch() { # api-digest web-digest caddy-digest backoffice-digest driver-digest
-  local over=() files=(-f "$REPO/infra/compose/compose.yaml" -f "$REPO/infra/compose/compose.staging.yaml")
+  local over=()
+  FILES=(-f "$REPO/infra/compose/compose.yaml" -f "$REPO/infra/compose/compose.staging.yaml")
   # A release from before ZC3 (a rollback) has no VPN file: it starts without the VPN's port. Its API knows one back-office origin
   # only, so it must be the tunnel's, or nobody could sign in.
   if [ -n "$VPN_ADDR" ]; then
-    if [ -f "$REPO/infra/compose/compose.vpn.yaml" ]; then files+=(-f "$REPO/infra/compose/compose.vpn.yaml") # MUT-vpnfile
+    if [ -f "$REPO/infra/compose/compose.vpn.yaml" ]; then FILES+=(-f "$REPO/infra/compose/compose.vpn.yaml") # MUT-vpnfile
     else
       say "warning: this release has no compose.vpn.yaml: the back office is on the SSH tunnel only"
       over=("BACKOFFICE_DOMAIN=localhost:$BO_PORT") # MUT-oldorigin
     fi
   fi
-  API_IMAGE="$(img api "$1")" WEB_IMAGE="$(img web "$2")" CADDY_IMAGE="$(img caddy "$3")" \
-    BACKOFFICE_IMAGE="$(img backoffice "$4")" DRIVER_IMAGE="$(img driver "$5")" \
-    env "${over[@]}" docker compose --project-directory "$REPO/infra/compose" \
-      "${files[@]}" \
-      --env-file "$SEC/staging.env" up -d --wait --no-build > /dev/null || return 1
+  ENVS=(API_IMAGE="$(img api "$1")" WEB_IMAGE="$(img web "$2")" CADDY_IMAGE="$(img caddy "$3")"
+    BACKOFFICE_IMAGE="$(img backoffice "$4")" DRIVER_IMAGE="$(img driver "$5")" "${over[@]}")
+  compose_up --no-build || return 1
   healthy || return 1
   [ -z "$VPN_ADDR" ] || [ "$(probe_vpn)" = 200 ] || say "warning: the back office does not answer on the VPN address" # MUT-vpnwarn
+  return 0
 }
 
 say "deploying ${sha:0:12}"
@@ -211,6 +255,7 @@ if ! switch "$api" "$web" "$caddy" "$backoffice" "$driver"; then
     if prepare "$cur" "$cur_api" "$cur_web" "$cur_caddy" "$cur_backoffice" "$cur_driver" &&
       switch "$cur_api" "$cur_web" "$cur_caddy" "$cur_backoffice" "$cur_driver"; then
       say "rolled back to ${cur:0:12} (code only; migrations are not undone)"
+      matomo_up
       exit 1
     fi
     say "rollback to ${cur:0:12} failed too: the server needs a look"
@@ -222,6 +267,7 @@ fi
 
 # Healthy: the old release becomes `previous` (unless it is the same sha again).
 if [ -n "$cur" ] && [ "$cur" != "$sha" ]; then printf '%s\n' "$cur_rec" > "$ST/previous"; fi
-printf '%s %s %s %s %s %s\n' "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current" # MUT-nostate
+printf '%s %s %s %s %s %s\n' "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current" # MUT-nostate # MUT-matomoafter
 say "deployed ${sha:0:12}"
+matomo_up
 exit 0
