@@ -60,7 +60,7 @@ delete:
   description: >-
     Addition to the cahier (GES-10). Comptable only. Kept as removed: it leaves the lists and the totals, and the fleet expenses it covered
     are free again, otherwise unchanged. 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404:
-    unknown. Sent again, 204 and nothing is written. Written in the audit log.
+    unknown. Sent again, 204 and nothing is written. Its files leave the documents library with it; they are kept, not erased. Written in the audit log.
   tags: [driver]
   x-roles: [accountant]
   x-replay: state

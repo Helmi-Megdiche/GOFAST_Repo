@@ -3,14 +3,26 @@ DocumentSource:
   type: string
   description: >-
     Where the document is held. `proof` is an image of a delivery proof; `driver_application` a paper of an accepted driver application;
-    `upload` a file added with `createDocument`.
-  enum: [invoice, credit_note, proof, driver_application, upload]
+    `claim_file` a file sent with a message of a claim; `payment_proof` the proof of a payment of an invoice; `cod_statement` the statement of
+    a COD payout; `upload` a file added with `createDocument`.
+  enum:
+    [
+      invoice,
+      credit_note,
+      proof,
+      driver_application,
+      claim_file,
+      payment_proof,
+      cod_statement,
+      upload,
+    ]
 DocumentKind:
   type: string
   description: >-
-    `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank
+    `invoice`, `credit_note` (issued only), `delivery_proof`, `claim_file`, `payment_proof` and `cod_statement` come from their own source. `driver_document` (identity card, licence, bank
     details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others
-    are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet and `staff_document` (GES-06, DR36) a paper of an HR file. Who reads, adds and removes each kind: `listDocuments`.
+    are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet and `staff_document` (GES-06, DR36) a paper of an HR file;
+    `purchase_document` (GES-10) is a file of a supplier purchase, its invoice for example. Who reads, adds and removes each kind: `listDocuments`.
   enum:
     - invoice
     - credit_note
@@ -22,6 +34,10 @@ DocumentKind:
     - vehicle_document
     - expense_receipt
     - staff_document
+    - purchase_document
+    - claim_file
+    - payment_proof
+    - cod_statement
 DocumentUploadKind:
   type: string
   description: The kinds `createDocument` takes.
@@ -34,11 +50,12 @@ DocumentUploadKind:
       vehicle_document,
       expense_receipt,
       staff_document,
+      purchase_document,
     ]
 DocumentLinkType:
   type: string
-  description: "`customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07), `staff` an HR file (GES-06)."
-  enum: [order, customer, driver, vehicle, expense, staff]
+  description: "`customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07), `staff` an HR file (GES-06), `purchase` a supplier purchase (GES-10), `claim` a claim."
+  enum: [order, customer, driver, vehicle, expense, staff, purchase, claim]
 DocumentLink:
   type: object
   required: [type, id, label]
@@ -49,9 +66,10 @@ DocumentLink:
     label:
       type: string
       description: >-
-        The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the
+        The tracking number of the order, the name of the customer (of an invoice or a payment proof, the buyer as written on the invoice), the name of the driver, or the plate, the name and the
         driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its
-        supplier, those it has, joined as for a vehicle. Of an HR file: its full name. Empty when that name was erased.
+        supplier, those it has, joined as for a vehicle. Of an HR file: its full name. Of a supplier purchase
+        (PROVISIONAL): its day, its supplier and its number, those it has, joined the same way. Of a claim: its reference, which `getStaffTicket` takes. Empty when that name was erased.
 Document:
   type: object
   required:
@@ -62,14 +80,16 @@ Document:
     id:
       $ref: "common.yaml#/ResourceId"
       description: >-
-        The id at its source: of the invoice, the credit note, the proof image, the file of the application or the upload. With `source` it
+        The id at its source: of the invoice, the credit note, the proof image, the file of the application, the file of the claim, the
+        payment, the COD payout or the upload. With `source` it
         names the document.
     kind: { $ref: "#/DocumentKind" }
     name:
       type: string
       description: >-
         The file name to show. An invoice or a credit note: `<number>.pdf`. A proof: `<tracking number>-<photo or signature>.<ext>`. A paper of
-        an application: `<reference>-<paper>.<ext>`. An upload: the sender's name, cleaned, at most 100 characters.
+        an application: `<reference>-<paper>.<ext>`. A payment proof: `<invoice number>-payment.<ext>`. A COD statement: `cod-<payout day>.pdf`. A file of
+        a claim or an upload: the sender's name, cleaned, at most 100 characters.
     content_type:
       type: string
       enum: [image/jpeg, image/png, image/webp, application/pdf]
@@ -79,8 +99,8 @@ Document:
       type: [integer, "null"]
       minimum: 1
       description: >-
-        How long the document is kept, in months: 120 for an invoice, a credit note and an `expense_receipt` (never erased), 12 for a delivery proof, the setting of its kind for
-        an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows
+        How long the document is kept, in months: 120 for an invoice, a credit note, an `expense_receipt`, a `purchase_document`, a `payment_proof` and a `cod_statement` (never erased), 12 for a delivery proof, the setting of its kind for
+        an upload (`document_*_months`). Always null for a paper of a driver application and for a `claim_file` (kept as long as the claim). Null: no period is decided and no period erases it. A screen shows
         `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the
         duration of the contract, as screen A28 writes it).
     expires_on:
@@ -113,7 +133,7 @@ DocumentInput:
     kind: { $ref: "#/DocumentUploadKind" }
     link_id:
       $ref: "common.yaml#/ResourceId"
-      description: The order, customer record, driver, vehicle, expense of the fleet or HR file the kind is linked to.
+      description: The order, customer record, driver, vehicle, expense of the fleet, HR file or supplier purchase the kind is linked to.
     expires_on:
       type: string
       format: date
@@ -128,7 +148,7 @@ DocumentLinkOption:
     id: { $ref: "common.yaml#/ResourceId" }
     label:
       type: string
-      description: A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense, or the full name of an HR file. Never a phone number.
+      description: A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense, or the full name of an HR file, or the day, supplier and number of a purchase. Never a phone number.
 DocumentLinkOptionList:
   type: object
   required: [items]

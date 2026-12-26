@@ -42,6 +42,12 @@ const CELLS: Record<DocumentKind, readonly Cell[]> = {
   // GES-07: the receipt of a fleet expense (DR31 "Cpt A").
   expense_receipt:   ["R", "R", "-", "A", "-", "A", "-", "M", "-"],
   staff_document:    ["R", "-", "-", "-", "-", "-", "-", "-", "M"],
+  // GES-10: the file of a supplier purchase (DR02 reads it, DR31 "Cpt A").
+  purchase_document: ["R", "R", "-", "-", "-", "A", "-", "M", "-"],
+  // Each as its own route: `getTicketAttachment` (DR21), `getPaymentProof` (DR26), `getCodPayoutPdf` (DR30).
+  claim_file:        ["R", "R", "R", "R", "R", "R", "-", "R", "-"],
+  payment_proof:     ["-", "-", "-", "-", "-", "R", "-", "-", "-"],
+  cod_statement:     ["R", "R", "-", "-", "-", "R", "-", "R", "-"],
 };
 
 const cells = DOCUMENT_KINDS.flatMap((kind) =>
@@ -60,6 +66,7 @@ describe("GES-02 DR31: the table of the documents library", () => {
       "vehicle_document",
       "expense_receipt",
       "staff_document",
+      "purchase_document",
     ]);
   });
 
@@ -88,6 +95,10 @@ describe("GES-02 DR31: the table of the documents library", () => {
       vehicle_document: ["vehicle", true],
       expense_receipt: ["expense", false],
       staff_document: ["staff", true],
+      purchase_document: ["purchase", false],
+      claim_file: ["claim", false],
+      payment_proof: ["customer", false],
+      cod_statement: ["customer", false],
     });
   });
 

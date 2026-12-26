@@ -34,6 +34,19 @@ SupplierPurchaseExpense:
     spent_on: { type: string, format: date }
     vehicle: { oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }] }
     supplier: { type: [string, "null"] }
+SupplierPurchaseDocument:
+  type: object
+  description: A file of the purchase, a document of the library (kind `purchase_document`, source `upload`).
+  required: [id, name, content_type]
+  additionalProperties: false
+  properties:
+    id:
+      $ref: "common.yaml#/ResourceId"
+      description: The id of the document; `getDocumentFile` opens it with `source` `upload`.
+    name: { type: string }
+    content_type:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf]
 SupplierPurchase:
   type: object
   required:
@@ -46,6 +59,7 @@ SupplierPurchase:
       note,
       expenses,
       expenses_total_millimes,
+      documents,
       editable,
       entered_by,
       entered_at,
@@ -71,9 +85,13 @@ SupplierPurchase:
       description: >-
         The sum of `expenses`. It can be above `amount_millimes` (an expense corrected since, or a mistyped amount): the screen says so and
         nothing is refused (PROVISIONAL).
+    documents:
+      type: array
+      items: { $ref: "#/SupplierPurchaseDocument" }
+      description: Those not removed, oldest first. Added with `createDocument`, a closed month included. Empty when none was added yet.
     editable:
       type: boolean
-      description: False when the month of `bought_on` is closed (XA10), whoever reads. It says nothing of the role.
+      description: False when the month of `bought_on` is closed (XA10), whoever reads. A file can still be added then. It says nothing of the role.
     entered_by: { $ref: "payment.yaml#/PaymentActor" }
     entered_at: { $ref: "common.yaml#/UtcTimestamp" }
 SupplierPurchaseList:
