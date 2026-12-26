@@ -9366,7 +9366,8 @@
       "partialTitle": "Tous les colis ne sont pas scannés",
       "partialBody": "{count, plural, one {Le colis non scanné sera annulé : il ne sera pas livré.} other {Les <ltr>{count}</ltr> colis non scannés seront annulés : ils ne seront pas livrés.}}",
       "partialConfirm": "Confirmer",
-      "partialBack": "Retour"
+      "partialBack": "Retour",
+      "lamp": "Lampe torche"
     },
     "pickupFail": {
       "title": "Collecte impossible",
@@ -9821,6 +9822,42 @@
         "chatFull": "Message non envoyé : le nombre maximal de messages est atteint pour cette livraison.",
         "chatClosed": "Message non envoyé : la livraison n'est plus en cours."
       }
+    },
+    "vehicle": {
+      "kinds": {
+        "scooter": "Scooter",
+        "moto": "Moto",
+        "voiture": "Voiture",
+        "utilitaire_leger": "Utilitaire léger"
+      },
+      "identity": "{kind}, <plate></plate>",
+      "unnamed": "Véhicule sans détails",
+      "none": "Aucun véhicule",
+      "listLabel": "Mes documents",
+      "papers": {
+        "licence": "Permis",
+        "insurance": "Assurance",
+        "inspection": "Visite technique"
+      },
+      "valid": "Valable jusqu'au {date}",
+      "renew": "{count, plural, =0 {Expire aujourd'hui} =1 {Expire demain} other {Expire dans <n></n> jours}} (valable jusqu'au {date})",
+      "expired": "Était valable jusqu'au {date}",
+      "missing": "Date non renseignée",
+      "badge": {
+        "valid": "Valide",
+        "renew": "À renouveler",
+        "expired": "{paper, select, licence {Expiré} other {Expirée}}"
+      },
+      "blocked": "Aucune mission ne peut vous être donnée tant que GOFAST n'a pas mis ces informations à jour. Contactez votre responsable.",
+      "offline": "Le réseau est nécessaire pour afficher le véhicule et les documents.",
+      "loadError": "Le véhicule et les documents n'ont pas pu être chargés.",
+      "line": {
+        "renew": "{name} : {count, plural, =0 {expire aujourd'hui} =1 {expire demain} other {expire dans <n></n> jours}}.",
+        "expired": "{name} : n'est plus valable (dernier jour valable : {date}).",
+        "missing": "{name} : date non renseignée.",
+        "noVehicle": "Aucun véhicule enregistré."
+      },
+      "seeDocuments": "Voir mes documents"
     }
   },
   "pwa": {

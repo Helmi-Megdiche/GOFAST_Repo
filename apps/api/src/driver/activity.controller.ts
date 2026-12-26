@@ -7,7 +7,7 @@ import { DriverActivityService } from "./activity.service.ts";
 type Schemas = components["schemas"];
 type Signed = NonNullable<FastifyRequest["actor"]>;
 
-/** LIV-11 (AL18, AL19, A13): the history and the planning of a driver. The guard has checked the role, the parameters and the body. */
+/** LIV-11 (AL18, AL19, A13): the history and the planning of a driver; ZC8 (AL20): their vehicle. The guard has checked the role, the parameters and the body. */
 @Controller("v1")
 export class DriverActivityController {
   constructor(@Inject(DriverActivityService) private readonly activity: DriverActivityService) {}
@@ -37,6 +37,13 @@ export class DriverActivityController {
   @Operation("getDriverPlanning")
   getDriverPlanning(@Req() req: FastifyRequest): Promise<Schemas["DriverPlanning"]> {
     return this.activity.planning(req.actor as Signed);
+  }
+
+  @Get("driver/vehicle")
+  @HttpCode(200)
+  @Operation("getDriverOwnVehicle")
+  getDriverOwnVehicle(@Req() req: FastifyRequest): Promise<Schemas["DriverOwnVehicle"]> {
+    return this.activity.vehicle(req.actor as Signed);
   }
 
   @Put("driver/unavailable-days")

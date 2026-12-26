@@ -9,6 +9,7 @@ import { OfflineBand } from "@/components/offline-band";
 import { useMissions } from "@/components/missions-provider";
 import { usePosition } from "@/components/position-tracker";
 import { useSession } from "@/components/require-session";
+import { VehicleWarning } from "@/components/vehicle-papers";
 import { needsPermissionsScreen } from "@/lib/permissions-seen";
 import { useOnline } from "@/lib/use-online";
 
@@ -149,6 +150,7 @@ export function HomeScreen() {
             </span>
             <h2 className="font-display text-xl font-semibold">{t("home.offTitle")}</h2>
             <p className="text-muted">{t("home.offBody")}</p>
+            {offline ? null : <VehicleWarning />}
             {problem !== null ? (
               <Alert tone="error" className="w-full text-start">
                 {problem}

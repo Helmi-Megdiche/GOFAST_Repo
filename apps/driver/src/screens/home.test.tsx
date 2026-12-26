@@ -28,6 +28,7 @@ vi.mock("@/lib/data", () => ({
   dutyPort: () => duty,
   offlineMissions: () => null,
   missionPort: () => missions,
+  activityPort: () => ({ vehicle: () => Promise.resolve({ ok: false, reason: "unavailable" }) }),
 }));
 vi.mock("@/components/require-session", () => ({
   useSession: () => ({ driverId: "d1", firstName: "Sami" }),

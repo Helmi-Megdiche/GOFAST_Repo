@@ -733,6 +733,8 @@ export const ROWS: Row[] = [
       read("getDriverHistory"),
       read("getDriverHistoryDay"),
       read("getDriverPlanning"),
+      // ZC8: the driver's own vehicle and papers.
+      read("getDriverOwnVehicle"),
       write("setDriverUnavailableDays"),
       // ESP-07: the chat with the customer of the driver's own delivery mission.
       read("getMissionChat"),

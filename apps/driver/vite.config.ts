@@ -1,5 +1,6 @@
 import path from "node:path";
 import { defineConfig, loadEnv } from "vite";
+import { driverCsp } from "./scripts/csp";
 import { serviceWorkerPlugin } from "./scripts/service-worker-plugin";
 
 // Plain Vite SPA. JSX uses the automatic runtime from tsconfig ("react-jsx"); Tailwind runs through postcss.config.mjs.
@@ -25,7 +26,8 @@ export default defineConfig(({ mode }) => {
     // ZC2: writes dist/sw.js from the finished build.
     plugins: [serviceWorkerPlugin(path.resolve(import.meta.dirname, "src/service-worker.js"))],
     server: { proxy },
-    preview: { proxy },
+    // The e2e runs on `vite preview`: under the policy of the driver image (#650).
+    preview: { proxy, headers: { "Content-Security-Policy": driverCsp() } },
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
     build: {
       outDir: "dist",

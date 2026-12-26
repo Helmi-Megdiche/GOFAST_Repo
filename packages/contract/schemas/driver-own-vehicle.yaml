@@ -1,0 +1,46 @@
+# ZC8 (GES-03, screens AL20 and AL03). Days are Africa/Tunis days. The rules are the back office's (BO-11, R302): the server applies them, the app shows them.
+DriverOwnVehicle:
+  type: object
+  description: What the driver sees of their vehicle and papers (AL20).
+  required: [vehicle, papers]
+  additionalProperties: false
+  properties:
+    vehicle:
+      description: The vehicle the driver has. Null when they have none, which refuses every assignment (R302).
+      oneOf: [{ $ref: "#/DriverOwnVehicleRef" }, { type: "null" }]
+    papers:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items: { $ref: "#/DriverOwnPaper" }
+      description: One per kind, always in this order, licence, insurance, inspection.
+DriverOwnVehicleRef:
+  type: object
+  required: [kind, plate]
+  additionalProperties: false
+  properties:
+    kind:
+      description: Null until set.
+      oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
+    plate:
+      type: [string, "null"]
+      description: The registration number, as in `Vehicle`. Null until typed.
+DriverOwnPaper:
+  type: object
+  required: [paper, state, until, days_left, to_renew, blocks_missions]
+  additionalProperties: false
+  properties:
+    paper: { $ref: "driver.yaml#/DriverPaperKind" }
+    state: { $ref: "driver.yaml#/PaperState" }
+    until:
+      description: The last valid day. Null when `state` is `missing`.
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+    days_left:
+      type: [integer, "null"]
+      description: Days from today to `until`. 0 on the last valid day, negative once ended, null when `state` is `missing`.
+    to_renew:
+      type: boolean
+      description: Ended, or ending within 30 days, as `renewals` of the drivers list (PROVISIONAL there). False when `state` is `missing`.
+    blocks_missions:
+      type: boolean
+      description: "R302: true for an insurance or an inspection that is `expired` or `missing`. Always false for the licence."

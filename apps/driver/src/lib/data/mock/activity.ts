@@ -1,7 +1,12 @@
 import { addDays, isDay, isMonth, monthsBetween, tunisDay, weekday } from "../../calendar";
 import { now } from "../../clock";
 import { readItem } from "../../storage";
-import { ACTIVITY_FIXTURES, type DriverActivityFixture } from "../fixtures/activity";
+import {
+  ACTIVITY_FIXTURES,
+  NO_VEHICLE,
+  VEHICLE_FIXTURES,
+  type DriverActivityFixture,
+} from "../fixtures/activity";
 import type {
   ActivityPort,
   ActivityRefusal,
@@ -129,6 +134,12 @@ export function createMockActivityPort(auth: Pick<DriverAuthPort, "currentSessio
       const who = mine();
       if (!who.ok) return who;
       return { ok: true, value: planningOf(who.value.id, who.value.fixture) };
+    },
+
+    async vehicle() {
+      const who = mine();
+      if (!who.ok) return who;
+      return { ok: true, value: (VEHICLE_FIXTURES[who.value.id] ?? NO_VEHICLE)(today()) };
     },
 
     async setUnavailableDays(days) {
