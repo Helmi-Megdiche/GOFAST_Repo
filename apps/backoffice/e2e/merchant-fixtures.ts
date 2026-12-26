@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { customerRecord } from "./customers-fixtures";
 import type { Call } from "./helpers";
+import { TODAY } from "./today";
 
 // MER9: a small stateful /v1 for the companies, contracts and COD payouts (A11, A23, A25), typed on the contract, plugged in
 // `fakeApi({ handlers })`. The state is shared by every page of a test, so several roles work on the same data. Fake names only.
@@ -19,13 +20,7 @@ export const OLD_CONTRACT = "bb1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b01";
 export const OLD_PAYOUT = "cc1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01";
 export const OVERDUE_INVOICE = "dd1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01";
 
-export const todayTunis = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Tunis",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+export const todayTunis = () => TODAY;
 const shift = (date: string, days: number) => {
   const at = new Date(`${date}T00:00:00Z`);
   at.setUTCDate(at.getUTCDate() + days);

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, checkPage, fakeApi, me } from "./helpers";
 import { merchantApi } from "./merchant-fixtures";
 import { pricingApi } from "./pricing-fixtures";
+import { onToday } from "./today";
 
 // ADM8 CMD-04 R207 DR15 DR34 (A25 "Frais et majorations"), against a stateful fake /v1.
 
@@ -9,6 +10,7 @@ type Role = Parameters<typeof me>[0] & string;
 
 async function signIn(page: Page, api: ReturnType<typeof pricingApi>, role: Role) {
   api.state.actor = `acc-${role}`;
+  await onToday(page);
   return fakeApi(page, { me: me(role), handlers: [api.handler, merchantApi().handler] });
 }
 const card = (page: Page, code: string) => page.locator(`main [data-surcharge="${code}"]`);

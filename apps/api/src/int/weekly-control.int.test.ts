@@ -20,8 +20,8 @@ import { account, asApp, individual, seedMission, seedOrder } from "./cash-seed.
 import { expectDbError, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // R706, T46 (slice RB1): the weekly control of management over HTTP, against a real database and Redis (needs Docker). The counts, payments,
-// cancellations and credit notes are made by the real definers at fixed times; only the platform's cancellation (`cashCorrected`, dated by
-// the database clock in 0067) is replayed as the owner. Week W is Monday 11 to Sunday 17 January 2027 in Africa/Tunis (UTC+1).
+// cancellations and credit notes are made by the real definers at fixed times; only the platform's payment (`cashSession`) and its
+// cancellation (`cashCorrected`), dated by the database clock in 0067, are replayed as the owner. Week W is Monday 11 to Sunday 17 January 2027 in Africa/Tunis (UTC+1).
 
 const ORIGIN = "https://gofast.example";
 const NOW = "2027-01-20T11:00:00.000Z";
@@ -279,6 +279,14 @@ beforeAll(async () => {
       where i.source_order_id = $1 and p.source = 'cashSession'`,
     [order.id],
   );
+  // The database dated the entry with its own clock: left there, it falls after MID from 13 January 2027 on. R608 freezes a payment, so its
+  // day is set with the triggers off.
+  await q("begin");
+  await q("set local session_replication_role = replica");
+  await q("update gestion.payments set entered_at = '2027-01-12T09:00:00Z' where id = $1", [
+    platform.id,
+  ]);
+  await q("commit");
   await q(
     "update gestion.payments set canceled_at = $2, canceled_by = null, cancel_reason = 'cashCorrected' where id = $1",
     [platform.id, MID],

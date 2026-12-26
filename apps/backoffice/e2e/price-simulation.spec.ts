@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { merchantApi } from "./merchant-fixtures";
 import { draft, grid, pricingApi } from "./pricing-fixtures";
+import { onToday } from "./today";
 
 // BO-14 (XB5): the effect of a price change before it applies, on the new grid page and on a draft, against a fake /v1.
 
@@ -12,6 +13,7 @@ async function signIn(page: Page, role: Role, grids = [grid(), draft()]) {
   const api = pricingApi({ grids, contracts: () => merchants.state.contracts });
   api.state.actor = `acc-${role}`;
   merchants.state.actor = `acc-${role}`;
+  await onToday(page);
   const fake = await fakeApi(page, { me: me(role), handlers: [api.handler, merchants.handler] });
   return { api, fake };
 }
