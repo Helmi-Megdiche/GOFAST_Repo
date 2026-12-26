@@ -152,6 +152,42 @@ if [ "$MODE" = staging ]; then
   done
   c=$(code "${D[@]}" "${AUTH[@]}" "$DRIVER_BASE/assets/none.js"); [ "$c" = 404 ] && ok "staging driver host: a missing asset is 404" || bad "staging driver host /assets/none.js: $c, expected 404"
   has_hdr x-robots-tag "${D[@]}" "$DRIVER_BASE/" && ok "staging driver host: the 401 carries X-Robots-Tag" || bad "staging driver host: no X-Robots-Tag on the 401"
+  # WA1 (LIV-01): the Android driver app sends no password. STAGING_DRIVER_APP closed (the default): the wall answers its calls; open: the
+  # api does. The wall's 401 asks for the password (WWW-Authenticate), the api's does not and carries a JSON code.
+  DOOR=${STAGING_DRIVER_APP:-closed}
+  APP=(-H 'Authorization: Bearer fake-driver-token')
+  DEVICE=/v1/driver/devices/00000000-0000-4000-8000-000000000000 # a phone nobody enrolled
+  ans() { curl -sk -D - "${D[@]}" "$@" | tr -d '\r'; }
+  from_wall() { local r; r=$(ans "$@"); [[ $(head -n 1 <<< "$r") == *' 401'* ]] && grep -qi '^www-authenticate: *basic' <<< "$r"; }
+  from_api() { local want=$1 r; shift; r=$(ans "$@"); [[ $(head -n 1 <<< "$r") == *" $want"* ]] && ! grep -qi '^www-authenticate:' <<< "$r" && grep -q '"code"' <<< "$r"; }
+  if [ "$DOOR" = open ]; then
+    from_api 401 "${APP[@]}" "$DRIVER_BASE/v1/missions" && ok "staging driver app open: a bearer reaches the api without the password" || bad "staging driver app open: GET /v1/missions with a bearer is not the api's 401"
+    from_api 404 "$DRIVER_BASE$DEVICE" && ok "staging driver app open: the device check reaches the api without the password" || bad "staging driver app open: the device check is not the api's 404"
+  else
+    from_wall "${APP[@]}" "$DRIVER_BASE/v1/missions" && ok "staging driver app closed: a bearer without the password is the wall's 401" || bad "staging driver app closed: GET /v1/missions with a bearer is not the wall's 401"
+    from_wall "$DRIVER_BASE$DEVICE" && ok "staging driver app closed: the device check without the password is the wall's 401" || bad "staging driver app closed: the device check is not the wall's 401"
+  fi
+  r=$(ans "${AUTH[@]}" "$DRIVER_BASE/v1/missions")
+  from_api 401 "${AUTH[@]}" "$DRIVER_BASE/v1/missions" && grep -q AUTH_REQUIRED <<< "$r" && ok "staging driver host: the password and no session is the api's own 401 (AUTH_REQUIRED)" || bad "staging driver host: GET /v1/missions with the password and no session"
+  from_api 404 "${AUTH[@]}" "$DRIVER_BASE$DEVICE" && ok "staging driver host: the device check with the password is the api's 404" || bad "staging driver host: the device check with the password"
+
+  # A driver signs in and reads the missions through Caddy with the password: the browser sends Basic with the session cookie, and the
+  # api must count the cookie. The phone is enrolled by the staging command (driver:enrol, GH-205); the database setting it needs is
+  # switched on for it, then off again, unless it was on already. Fake driver, a new number each run.
+  sql() { "${DC[@]}" exec -T postgres psql -U postgres -d fastgo -qc "$1" > /dev/null; }
+  jar=$(mktemp); pin=1357
+  was=$("${DC[@]}" exec -T postgres psql -U postgres -d fastgo -Atqc "select split_part(c, '=', 2) from pg_db_role_setting, unnest(setconfig) c where setrole = 0 and setdatabase = (select oid from pg_database where datname = 'fastgo') and c like 'fastgo.staging_enrol=%'" | tr -d '\r')
+  enrol_back() { [ "$was" = on ] || sql 'alter database fastgo reset fastgo.staging_enrol'; }
+  trap 'enrol_back; rm -f "$jar"' EXIT # also when the run is cut here
+  sql 'alter database fastgo set fastgo.staging_enrol = on'
+  r=$("${DC[@]}" exec -T -e DRIVER_PIN="$pin" -e DATABASE_MIGRATOR_URL="postgres://fastgo_migrator:$FASTGO_MIGRATOR_PASSWORD@postgres:5432/fastgo" \
+    api node dist/driver-enrol.js --name "Chauffeur Check" --phone "+216217$(printf '%05d' $(($(date +%s) % 100000)))" | tr -d '\r' | tail -n 1)
+  enrol_back
+  c=$(code "${D[@]}" "${AUTH[@]}" -c "$jar" -H 'content-type: application/json' -H "Origin: https://$DRIVER_DOMAIN" \
+    -d "{\"device_id\":\"$r\",\"pin\":\"$pin\"}" "$DRIVER_BASE/v1/driver/sessions")
+  [ "$c" = 201 ] && ok "staging driver host: a driver signs in with the password on the wall" || bad "staging driver sign-in: $c, expected 201"
+  c=$(code "${D[@]}" "${AUTH[@]}" -b "$jar" "$DRIVER_BASE/v1/missions")
+  [ "$c" = 200 ] && ok "staging driver host: the driver reads the missions with the cookie and the password (200)" || bad "staging driver missions with the cookie and the password: $c, expected 200"
   # the back office: no password (the SSH tunnel and the staff sign-in), and never on the public port
   c=$(code "$BO_BASE/fr"); [ "$c" = 200 ] && ok "staging back office /fr on 127.0.0.1: 200" || bad "staging back office /fr: $c, expected 200"
   c=$(code "$BO_BASE/v1/health"); [ "$c" = 200 ] && ok "staging back office /v1/health: 200" || bad "staging back office /v1/health: $c, expected 200"

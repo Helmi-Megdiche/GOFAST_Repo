@@ -7,6 +7,8 @@
 #   VPN_SUBNET    the WireGuard subnet, the only addresses the VPN site answers. Unset or empty: it answers nobody.
 #   BACKOFFICE_TLS  internal (default: Caddy's own certificate, the browser warns once) or acme.
 #   CADDY_MODE    open (laptop) or staging (compose.staging.yaml): basic_auth, noindex, robots.txt, HSTS.
+#   STAGING_DRIVER_APP  closed (default) or open: with CADDY_MODE=staging, whether the Android driver app's own calls pass without the
+#                 staging password, on the driver host only (snippet `wall_open`). The image entrypoint refuses any other value.
 #   WAF_ENGINE    Off, DetectionOnly or On (Coraza + OWASP CRS, snippet `waf`). The image entrypoint refuses any other value.
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
@@ -115,17 +117,71 @@
 }
 
 # Staging: closed to the public. `header` runs before `basic_auth`, so the 401 carries X-Robots-Tag too.
-# robots.txt is behind basic_auth like every other staging route.
+# robots.txt is behind basic_auth like every other staging route. Argument: the wall, closed or open.
 (staging) {
 	import secure
 	header X-Robots-Tag "noindex, nofollow"
-	basic_auth {
-		{$STAGING_USER:gofast} {$STAGING_PASSWORD_HASH:disabled}
-	}
+	import wall_{args[0]}
 	handle /robots.txt {
 		respond "User-agent: *
 Disallow: /
 " 200
+	}
+}
+
+# Every request needs the staging password.
+(wall_closed) {
+	basic_auth {
+		{$STAGING_USER:gofast} {$STAGING_PASSWORD_HASH:disabled}
+	}
+}
+
+# WA1 (LIV-01): every request needs it, except the calls of the Android driver app. The app cannot send the password: its session token
+# uses the same Authorization header. What passes, and nothing else:
+#   1. one well-formed bearer, on the routes that take a driver's bearer (none of them is public: the api checks the token);
+#   2. the four calls made before there is a token: first launch and PIN (the api limits their tries);
+#   3. the live channel, with the token in the subprotocol, from the app's own origin (ws checks the token and reads no cookie).
+# Not a browser. 1 and 2: a current browser sends Sec-Fetch-Site over HTTPS (Safari since 16.4), the app's native requests do not. 3 comes from the app's WebView,
+# so there it is the Origin, which a page of another site cannot choose. This keeps people and robots off staging; it is not what protects the api, a script can copy these requests.
+# expression on {header.Authorization} and not header_regexp: it reads every value joined, so a second header (a Basic, which the api would
+# read first, and then count a cookie) never matches. Never two vars_regexp in one block: Caddy takes them as "either".
+# vars_regexp {path} and not path_regexp: the second one tidies `/a/../b` before it looks, and the api gets the untidied path.
+# The two lists follow the contract: packages/contract/src/staging-wall.test.ts reads them here.
+(wall_open) {
+	@wall {
+		not {
+			header !Sec-Fetch-Site
+			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$")`
+			vars_regexp {path} "^/v1/(?:driver/(?:session|pin|duty|planning|unavailable-days|vehicle|history(?:/[0-9-]+)?)|missions(?:/[A-Za-z0-9_-]+/(?:accept|refuse|events|photos|cash|chat|chat/messages|chat/read))?|cash-sessions(?:/[A-Za-z0-9_-]+(?:/(?:handover|confirm))?)?|devices(?:/[A-Za-z0-9_-]+)?|parcels/[A-Za-z0-9_-]+/(?:proofs|validation-requests)|positions)$"
+		}
+		not {
+			header !Sec-Fetch-Site
+			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$")`
+			method DELETE
+			vars_regexp {path} "^/v1/sessions$"
+		}
+		not {
+			header !Sec-Fetch-Site
+			header !Authorization
+			method GET
+			vars_regexp {path} "^/v1/driver/devices/[A-Za-z0-9_-]+$"
+		}
+		not {
+			header !Sec-Fetch-Site
+			header !Authorization
+			method POST
+			vars_regexp {path} "^/v1/driver/(?:sessions|registrations|registrations/code)$"
+		}
+		not {
+			method GET
+			vars_regexp {path} "^/v1/live$"
+			header Upgrade websocket
+			header Origin https://localhost
+			expression `{header.Sec-WebSocket-Protocol}.matches("^fastgo[.]live[.]v1, ?fastgo[.]bearer[.][A-Za-z0-9_-]{1,100}$")`
+		}
+	}
+	basic_auth @wall {
+		{$STAGING_USER:gofast} {$STAGING_PASSWORD_HASH:disabled}
 	}
 }
 
@@ -173,7 +229,7 @@ Disallow: /
 
 {$SITE_ADDRESS:localhost} {
 	import {$CADDY_TLS:acme}
-	import {$CADDY_MODE:open}
+	import {$CADDY_MODE:open} closed
 	route {
 		import hide_secret
 		@order_import path /v1/order-imports
@@ -239,10 +295,11 @@ Disallow: /
 	}
 }
 
-# The driver web app (iPhone PWA and browsers), its own origin. On staging behind the same password as the site.
+# The driver web app (iPhone PWA and browsers), its own origin. On staging behind the same password as the site;
+# STAGING_DRIVER_APP=open lets the Android app's own calls through, here and nowhere else.
 {$DRIVER_ADDRESS:driver.localhost} {
 	import {$CADDY_TLS:acme}
-	import {$CADDY_MODE:open}
+	import {$CADDY_MODE:open} {$STAGING_DRIVER_APP:closed}
 	route {
 		import hide_secret
 		import waf * 5767168

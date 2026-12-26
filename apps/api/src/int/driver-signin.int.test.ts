@@ -268,15 +268,27 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     expect((await call("GET", "/v1/driver/session", { cookie: token })).statusCode).toBe(401);
     const c = cookieOf(await signIn(d.deviceId));
     expect((await call("GET", "/v1/driver/session", { bearer: c })).statusCode).toBe(401);
-    // a malformed Authorization header is no session, the cookie is not tried instead
-    expect(
-      (
-        await call("GET", "/v1/driver/session", {
-          cookie: c,
-          headers: { authorization: "Basic abc" },
-        })
-      ).statusCode,
-    ).toBe(401);
+    // a malformed Bearer is no session, the cookie is not tried instead
+    for (const authorization of ["Bearer ", "Bearer a b", "bearer abc", "Token abc", "Basic", ""])
+      expect(
+        (await call("GET", "/v1/driver/session", { cookie: c, headers: { authorization } }))
+          .statusCode,
+        authorization,
+      ).toBe(401);
+  });
+
+  it("LIV-01 T21 behind the staging password: a Basic header is the wall's, the driver's cookie counts; alone it is no session", async () => {
+    const d = await driverWithPhone();
+    const cookie = cookieOf(await signIn(d.deviceId));
+    const headers = { authorization: "Basic dXNlcjpwYXNz" };
+    for (const path of ["/v1/driver/session", "/v1/missions"]) {
+      expect((await call("GET", path, { cookie, headers })).statusCode, path).toBe(200);
+      expect((await call("GET", path, { headers })).statusCode, path).toBe(401);
+    }
+    // the sign-out ends the cookie's session
+    const out = await call("DELETE", "/v1/sessions", { cookie, headers });
+    expect(out.statusCode).toBe(204);
+    expect((await call("GET", "/v1/driver/session", { cookie, headers })).statusCode).toBe(401);
   });
 
   it("sign-out with the bearer ends that session only (DELETE /v1/sessions lists driverBearer)", async () => {

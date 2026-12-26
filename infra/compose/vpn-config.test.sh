@@ -55,6 +55,10 @@ suite() { # dir
     [ "$r" = "https://staging.gofast.test,https://backoffice.example.invalid:18444,https://localhost:18444,https://driver.staging.gofast.test" ] &&
       ok "$s: origins hold the site, the VPN name, the tunnel and the driver app" || bad "$s ALLOWED_ORIGINS: $r"
   done
+  r=$(q 'c.caddy.environment.STAGING_DRIVER_APP' <<< "$base")
+  [ "$r" = closed ] && ok "caddy: STAGING_DRIVER_APP is closed by default on staging" || bad "caddy STAGING_DRIVER_APP: $r"
+  r=$(config "$d" novpn STAGING_DRIVER_APP=open | q 'c.caddy.environment.STAGING_DRIVER_APP')
+  [ "$r" = open ] && ok "caddy: the env file can say open" || bad "caddy STAGING_DRIVER_APP=open gave $r"
   r=$(q 'c.worker.environment.PUBLIC_BACKOFFICE_URL' <<< "$vpn")
   [ "$r" = "https://backoffice.example.invalid:18444" ] && ok "worker: the invitation link uses the VPN name" || bad "worker: $r"
 }
@@ -78,6 +82,7 @@ twin every-address compose.vpn.yaml 's/"${VPN_ADDRESS:?[^}]*}:/"/'
 twin no-address-needed compose.vpn.yaml 's/${VPN_ADDRESS:?[^}]*}/${VPN_ADDRESS:-10.20.30.1}/'
 twin no-subnet-needed compose.vpn.yaml 's/VPN_SUBNET: ${VPN_SUBNET:?.*}$/VPN_SUBNET: ${VPN_SUBNET:-10.20.30.0\/24}/'
 twin staff-open compose.staging.yaml 's/STAFF_ACCESS:-backoffice/STAFF_ACCESS:-any/'
+twin driver-app-open compose.staging.yaml 's/STAGING_DRIVER_APP:-closed/STAGING_DRIVER_APP:-open/'
 twin no-tunnel-origin compose.staging.yaml 's/,https:\/\/localhost:${BACKOFFICE_PORT:-18444}//'
 
 [ "$real" = 0 ] && [ "$twins" = 0 ]

@@ -341,7 +341,7 @@ vpn_suite() { # script
   new_env; vpn_env; run_deploy "$s" "deploy $A $DA"
   check "VPN: the name of staging.env is not overridden" test -z "$(cat "$T/lastup.bo")"
   # A line compose reads and deploy.sh would not.
-  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
+  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export STAGING_DRIVER_APP=open" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
     new_env; vpn_env "$v"; refused_env "$s" "staging.env line '$v'" "as KEY=value"
   done
 
@@ -375,6 +375,15 @@ vpn_suite() { # script
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAFF_ACCESS=$v"; refused_env "$s" "STAFF_ACCESS '$v'" "STAFF_ACCESS"
   done
   new_env; printf 'STAFF_ACCESS=nobody' >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAFF_ACCESS on a last line without a newline" "STAFF_ACCESS"
+
+  for v in closed open; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAGING_DRIVER_APP=$v"; run_deploy "$s" "deploy $A $DA"
+    check "STAGING_DRIVER_APP=$v: deploys" test "$RC" = 0
+  done
+  for v in "" Open yes "open "; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAGING_DRIVER_APP=$v"; refused_env "$s" "STAGING_DRIVER_APP '$v'" "STAGING_DRIVER_APP"
+  done
+  new_env; printf 'STAGING_DRIVER_APP=yes' >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAGING_DRIVER_APP on a last line without a newline" "STAGING_DRIVER_APP"
 }
 
 # ---- twins: broken copies of deploy.sh. Each marker is a comment at the end of the line it breaks.
@@ -422,6 +431,7 @@ declare -a TWINS=(
   'nolock|:'
   'owner|:'
   'staffaccess|:'
+  'driverapp|:'
   'vpnpair|  :'
   'vpnaddr|  :'
   'vpnsubnet|  :'

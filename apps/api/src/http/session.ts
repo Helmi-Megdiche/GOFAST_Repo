@@ -23,7 +23,7 @@ export type Credentials = {
 
 /**
  * GH-205: `Authorization: Bearer <session id>`. Anything else (another scheme, a malformed value) is no session, so the request
- * is 401 like one without credentials; the cookie is not tried instead.
+ * is 401 like one without credentials; the cookie is not tried instead. One exception, in the guard: `Basic` is the staging wall's.
  */
 export function bearerOf(header: string | undefined): string | null {
   if (header === undefined) return null;
