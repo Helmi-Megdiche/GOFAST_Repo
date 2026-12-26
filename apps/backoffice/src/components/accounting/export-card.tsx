@@ -46,6 +46,7 @@ export function ExportCard() {
     setProblem(null);
     running.current = null;
     setBusy(null);
+    setFailed(false);
   };
   const run = async (kind: ExportKind) => {
     if (running.current) return;

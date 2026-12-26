@@ -185,6 +185,9 @@ test("FIN-09: an export that stalls has a minute, then the screen says it failed
   await page.clock.runFor(2_000);
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
   await expect(invoices).toHaveAttribute("aria-busy", "false");
+  // The error is of the period asked: another period starts without it.
+  await exportFrom(page).fill("2026-12-02");
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
 });
 
 /** The page has other periods: this is the first day of the export card. */
