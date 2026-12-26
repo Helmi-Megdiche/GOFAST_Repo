@@ -6,6 +6,7 @@
 # Exit codes: 0 done   1 a step failed, or `off` found something   2 refused   64 usage
 set +x
 set -euo pipefail
+unset PW ca commands value SESSION # a name the caller exported would carry our value into docker's environment: MUT-exported
 umask 077
 
 case "$#:${1:-}:${2:-}" in 2:on:staging | 2:on:local | 2:off:staging | 2:off:local) ;; *) echo "usage: accounts.sh on|off staging|local" >&2; exit 64 ;; esac
@@ -81,6 +82,7 @@ begin;
 select 'open ' || count(*) from core.accounts a join (values $wanted) w(id, role) on a.id = w.id and a.role = w.role
  where a.status = 'active' and a.full_name like 'K6 %';
 select 'orders ' || count(*) from core.orders where owner_account_id in ($ids) and status in ('received', 'confirmed', 'assigned', 'pickup_failed');
+select 'dispatch ' || case when count(*) = 1 and bool_and(auto_dispatch_lead_minutes is null) then 'off' else 'on' end from core.pricing_settings;
 select 'outbox ' || count(*) from core.outbox where processed_at is null and created_at >=
   (select min(a.sessions_valid_from) from core.accounts a join (values $wanted) w(id, role) on a.id = w.id
     where a.status = 'active' and a.full_name like 'K6 %');
@@ -104,6 +106,7 @@ SQL
   if [ "${FACT[orders]}" != 0 ]; then
     echo "k6: ${FACT[orders]} orders of the run are still open: run accounts.sh on, load.sh --sweep, accounts.sh off" >&2; rc=1 # MUT-left
   fi
+  if [ "${FACT[dispatch]:-}" != off ]; then echo "k6: automatic dispatch was turned on: a test order may have been offered to a driver" >&2; rc=1; fi # MUT-offdispatch
   why=$(senders_fake) || { echo "k6: the senders are no longer proved fake: $why" >&2; rc=1; } # MUT-offsenders
   exit "$rc"
 fi

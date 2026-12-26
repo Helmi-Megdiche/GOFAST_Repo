@@ -56,10 +56,11 @@ case " $* " in
     sql=$(cat); printf '%s\n' "$sql" >> "$STATE/sql"
     [ "${FAKE_PSQL:-}" != down ] || exit 2
     case "$sql" in
+      *"'outbox '"*) fact open 21; fact orders 0; fact dispatch off; fact outbox 7 ;;
       *"'dispatch '"*) fact dispatch off; fact zap 0; fact active 0; fact foreign 0; fact orders 42 ;;
       *"insert into core.accounts"*)
         for n in $(seq 401 420) 451; do echo "5a0c0000-0000-4000-8000-000000000$n 0.000000"; done ;;
-      *) fact open 21; fact orders 0; fact outbox 7 ;;
+      *) fact open 21; fact orders 0; fact dispatch off; fact outbox 7 ;;
     esac ;;
   *" exec -T redis redis-cli "*)
     while IFS= read -r line; do
@@ -106,7 +107,7 @@ suite_on() {
   check "on: the agent" grep -qF "('$(acc 451)', 'staff', 'agent', 'K6 agent', null, null, 'k6.agent@fastgo.example', now())" "$STATE/sql"
   run a FAKE_NODE_ENV=production -- on local
   check "on: a production-mode api gets the __Host- cookie name" grep -qP "^agent\tcookie\t__Host-session=" "$STATE/stdout"
-  run s "$STAGING_UP" -- on staging
+  run s "$STAGING_UP" PW=x SESSION=x -- on staging
   check "staging on: exit 0, the site's basic line" bash -c '[ "$1" = 0 ] && grep -qxF "$(printf "site\tbasic\tproof:%s" "$3")" "$2"' _ "$RC" "$STATE/stdout" "$PW_FAKE"
   check "staging on: api and worker are both asked" bash -c 'grep -q "exec -T api sh -c env" "$1" && grep -q "exec -T worker sh -c env" "$1"' _ "$STATE/calls"
   check "staging on: the password is in no argument, env, SQL, redis command or stderr" bash -c '! grep -aqF -e fake-pw "$1/calls" "$1/env" "$1/sql" "$1/redis" "$1/stderr"' _ "$STATE"
@@ -160,6 +161,8 @@ suite_off() {
   check "off: counts before closing, only its own rows are closed" bash -c '[ "$(grep -n "from core.outbox" "$1" | cut -d: -f1)" -lt "$(grep -n "update core.accounts" "$1" | cut -d: -f1)" ] && grep -q "a.role = w.role and a.full_name like .K6 %.;" "$1" && grep -q "status in (.received., .confirmed., .assigned., .pickup_failed.)" "$1"' _ "$STATE/sql"
   run o "FAKE_SET=open 0" -- off local
   check "off: no run was open: exit 1, said" bash -c '[ "$1" = 1 ] && grep -q "no run was open" "$2/stderr"' _ "$RC" "$STATE"
+  run o "FAKE_SET=dispatch on" -- off local
+  check "off: automatic dispatch turned on: exit 1, said" bash -c '[ "$1" = 1 ] && grep -q "automatic dispatch was turned on" "$2/stderr"' _ "$RC" "$STATE"
   run o "FAKE_SET=orders 3" -- off local
   check "off: open orders: exit 1, counted, the way out said" bash -c '[ "$1" = 1 ] && grep -q "3 orders of the run are still open.*--sweep" "$2/stderr"' _ "$RC" "$STATE"
   run o "FAKE_ENV_API=NODE_ENV=development\nEMAIL_PROVIDER=brevo" -- off local
@@ -206,6 +209,8 @@ else
   twin off sessions 's/} | redis > \/dev\/null # MUT-sessions/} > \/dev\/null/'
   twin off notopen '/MUT-notopen/s/rc=1; fi/:; fi/'
   twin off left 's/>\&2; rc=1 # MUT-left/>\&2/'
+  twin on exported '/MUT-exported/d'
+  twin off offdispatch '/MUT-offdispatch/d'
   twin off offsenders '/MUT-offsenders/d'
   wait
   for f in "$TMP"/twin-*; do

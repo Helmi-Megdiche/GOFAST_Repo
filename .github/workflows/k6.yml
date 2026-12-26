@@ -10,6 +10,8 @@ on:
       - infra/proof/test/k6*
       - infra/proof/zap/targets.sh # the guard, shared with the scan
       - infra/proof/lib/**
+      - apps/api/src/orders/orders.service.ts # the two limits the plan stays under (k6-tools.test.mjs)
+      - apps/api/src/pricing/pricing.service.ts
       - apps/api/src/auth/sessions.ts # accounts.sh writes sessions in this format
       - .github/workflows/k6.yml
   workflow_dispatch:

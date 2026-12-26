@@ -7,6 +7,7 @@
 case $- in *x*) echo "k6: refused: do not run under bash -x, it would print the secrets" >&2; exit 2 ;; esac # MUT-xtrace
 set +x
 set -euo pipefail
+unset CONFIG SECRETS CRED BASIC basic_json cookies # a name the caller exported would carry our value into docker's environment: MUT-exported
 umask 077
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -162,6 +163,9 @@ while kill -0 "$pid" 2> /dev/null; do
   sleep 0.5 || true
 done
 rc=0; wait "$pid" || rc=$?
+# The docker client can die before its container: k6 must not go on loading after this script. A no-op when --rm did its work.
+dk stop --signal=INT -t 120 "$NAME" > /dev/null 2>&1 || true # MUT-outlive
+dk rm -f "$NAME" > /dev/null 2>&1 || true
 STARTED=0
 if [ "$STOP" = 1 ] && [ "$rc" = 0 ]; then rc=130; fi # MUT-stopped
 

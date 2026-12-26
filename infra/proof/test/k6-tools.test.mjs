@@ -2,7 +2,8 @@
 // Run: node --test infra/proof/test/k6-tools.test.mjs
 // RV-12: each guard line has a twin, a copy with that guard broken, which MUST fail the checks. Fake values only.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -226,6 +227,22 @@ test("summary.md: the result first, the figures, no address", () => {
   assert.doesNotMatch(staging, /local run/);
 });
 
+test("a report that cannot be written is incomplete, not node's own exit 1", () => {
+  const dir = mkdtempSync(join(TMP, "full-"));
+  mkdirSync(join(dir, "raw"));
+  mkdirSync(join(dir, "summary.md")); // writing it fails, as on a full disk
+  writeFileSync(join(dir, "raw", "summary.json"), JSON.stringify(good()));
+  const args = ["run", dir, "0", JSON.stringify(PLAN), "local", "7", "abc"];
+  const exit = (file) => spawnSync(process.execPath, [file, ...args], { encoding: "utf8" }).status;
+  assert.equal(exit(join(K6, "report.mjs")), 3);
+  // twin: without the catch it would read as "too slow"
+  const broken = source("report.mjs").replace("process.exitCode = 3;", "throw e;");
+  mkdirSync(join(dir, "twin"));
+  writeFileSync(join(dir, "twin", "plan.mjs"), source("plan.mjs"));
+  writeFileSync(join(dir, "twin", "report.mjs"), broken);
+  assert.equal(exit(join(dir, "twin", "report.mjs")), 1);
+});
+
 // ---- the k6 script, against stubs ----
 const SCRIPT = source("script.js");
 /** Loads the script with stubbed k6 modules. `answer(method, path, request)` plays the server. */
@@ -247,7 +264,7 @@ function load(text, { config = {}, answer }) {
     return {
       status: r.status,
       headers: r.headers || {},
-      timings: { blocked: 1, connecting: 2, tls_handshaking: 3, duration: 5 },
+      timings: { blocked: 6, connecting: 2, tls_handshaking: 3, duration: 5 },
       json: () => r.body,
     };
   };
@@ -362,7 +379,7 @@ function scriptChecks(text) {
   assert.equal(s.calls.find((c) => c.path === "/v1/services").params.headers.Cookie, undefined);
   assert.equal(s.total("began_order"), 1);
   assert.equal(s.total("ran_order"), 1);
-  assert.equal(s.total("t_home"), 11); // the connection counts
+  assert.equal(s.total("t_home"), 11); // the connection counts, once
   assert.equal(s.total("ok_orderCancel"), 1);
   // refused and error are told apart; a 2xx without the expected body is an error
   for (const [status, body, refused, error] of [

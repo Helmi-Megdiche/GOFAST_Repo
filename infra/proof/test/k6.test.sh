@@ -194,6 +194,9 @@ suite_run() {
   run l FAKE_REPORT=real -- local "${FIG[@]}" --out "$TMP/run/l/out"
   check "no summary: exit 3, the sweep named" bash -c '[ "$1" = 3 ] && grep -q "\-\-sweep" "$2/stderr"' _ "$RC" "$STATE"
   run l FAKE_REPORT=real FAKE_K6_RC=107 "FAKE_SUMMARY=$TMP/summary.json" -- local "${FIG[@]}" --out "$TMP/run/l/out"; check "k6 failed: exit 3" test "$RC" = 3
+  run l CONFIG=x SECRETS=x CRED=x BASIC=x basic_json=x cookies=x -- local "${FIG[@]}" --out "$TMP/run/l/out"
+  check "names the caller exported: no secret in docker's environment" bash -c '[ "$1" = 0 ] && ! grep -qaF -f "$3" "$2/env"' _ "$RC" "$STATE" "$SECRETS"
+  check "k6 is stopped before the verdict, even when its client died" bash -c 'grep -n "^docker stop --signal=INT -t 120 k6-\|report.mjs run" "$1" | head -1 | grep -q "docker stop"' _ "$STATE/calls"
   run l FAKE_REPORT_RC=1 -- local "${FIG[@]}" --out "$TMP/run/l/out"; check "too slow: exit 1" test "$RC" = 1
   run l FAKE_REPORT_RC=9 -- local "${FIG[@]}" --out "$TMP/run/l/out"; check "a crashed report is incomplete" test "$RC" = 3
   run w FAKE_REPORT=real "FAKE_SUMMARY=$TMP/summary.json" -- local --sweep
@@ -258,6 +261,8 @@ else
   twin stop stopped '/MUT-stopped/d'
   twin stop stopverdict '/MUT-stopverdict/d'
   twin run crash '/MUT-crash/d'
+  twin run exported '/MUT-exported/d'
+  twin run outlive '/MUT-outlive/d'
   twin run tmpfs-open 's/mode=0700/mode=0777/'
   twin run secret-in-argv 's/--entrypoint sh "\$K6_IMAGE"/--entrypoint sh -e "C=$CONFIG" "$K6_IMAGE"/'
   wait

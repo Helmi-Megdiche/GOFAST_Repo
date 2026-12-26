@@ -115,7 +115,7 @@ const load = (file) => {
   }
 };
 
-if (process.argv[1]?.endsWith("report.mjs")) {
+function main() {
   const [mode, dir, rc, planText, target, before, commit] = process.argv.slice(2);
   const k6rc = /^[0-9]+$/.test(rc ?? "") ? Number(rc) : -1;
   const summary = load(join(dir, "raw", "summary.json"));
@@ -135,5 +135,15 @@ if (process.argv[1]?.endsWith("report.mjs")) {
     );
     console.log([`k6: ${v.result}`, ...v.reasons.map((r) => `  ${r}`)].join("\n"));
     process.exitCode = v.exit;
+  }
+}
+
+if (process.argv[1]?.endsWith("report.mjs")) {
+  try {
+    main();
+  } catch (e) {
+    // node's own exit for a crash is 1, which here says "too slow": a report that could not be written is incomplete
+    console.error(`k6: the report could not be written (${e.code ?? e.name})`);
+    process.exitCode = 3;
   }
 }

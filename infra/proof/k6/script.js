@@ -84,8 +84,8 @@ function timed(op, want, good, ...args) {
   const [surface, method, path, opts] = args;
   const r = request(surface, method, path, op, opts);
   // what a person waits: the connection too, which is what grows first on a full server
-  const { blocked, connecting, tls_handshaking, duration } = r.timings;
-  t[op].add(blocked + connecting + tls_handshaking + duration);
+  // (k6 counts connecting and the TLS handshake in `blocked`)
+  t[op].add(r.timings.blocked + r.timings.duration);
   const body = good === true ? true : json(r);
   if (r.status === 401 || r.status === 403 || r.status === 429)
     refused[op].add(1); // MUT-refusal
