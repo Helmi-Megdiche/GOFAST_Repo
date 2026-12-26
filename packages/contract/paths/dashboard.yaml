@@ -9,7 +9,8 @@ get:
     `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending
     at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its
     field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is
-    absent for the others, never zero. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+    absent for the others, never zero; its amounts are those of getIndicators for the Tunis month of `generated_at` and do not follow
+    `period`. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
   tags: [dashboard]
   x-roles: [management, operations, agent, logistics, customer_service, admin]
   x-replay: none

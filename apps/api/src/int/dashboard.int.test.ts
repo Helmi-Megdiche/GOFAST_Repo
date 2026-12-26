@@ -540,14 +540,15 @@ describe("BO-01 DR01: who may call it", () => {
 
 describe("BO-01 DR02: the money block", () => {
   it.each(["management", "operations", "admin"])(
-    "DR02: %s gets `money`, every value null for now",
+    "DR02: %s gets `money`, zeros on a platform with no amount, for the month of the clock",
     async (role) => {
       const who = await person(role);
       const b = (await get("/v1/dashboard", who.cookie)).json();
       expect(b.money).toEqual({
-        invoiced_millimes: null,
-        cash_with_drivers_millimes: null,
-        cod_to_pay_out_millimes: null,
+        month: "2026-12",
+        revenue_millimes: 0,
+        cod_with_drivers_millimes: 0,
+        cod_to_pay_out_millimes: 0,
       });
       expect(matchesContract(b)).toBe(true);
     },

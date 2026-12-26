@@ -1,8 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { formatMillimes } from "@fastgo/i18n";
 import type { Dashboard } from "./dashboard-fixtures";
 import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
-import { BIG, FULL, MONEY_NULL, RISK_ID_A, SPARSE, WEEK } from "./dashboard-fixtures";
+import {
+  BIG,
+  FULL,
+  MONEY_ZERO,
+  REVENUE_NEGATIVE,
+  RISK_ID_A,
+  SPARSE,
+  WEEK,
+} from "./dashboard-fixtures";
 
 // 26d BO-01, DR01, DR02 (A01): the dashboard, read only, against a faked /v1. The fake answers are typed on the contract.
 
@@ -129,12 +137,78 @@ test("DR02 the money block shows with money, in millimes formatted, and is absen
   expect(api.calls.filter((c) => c.path === "/v1/dashboard")).toHaveLength(2);
 });
 
-test("DR02 a money block with null values says not available yet, never 0", async ({ page }) => {
-  await fakeApi(page, { me: me("admin"), dashboard: { status: 200, body: MONEY_NULL } });
+const moneyOf = (page: Page) => page.locator("section", { has: page.locator("#money-title") });
+const tilesOf = (page: Page) => moneyOf(page).locator("[class*=grid-cols] > div");
+
+test("DR02 zero amounts read 0,000 TND, never 'not available yet'", async ({ page }) => {
+  await fakeApi(page, { me: me("admin"), dashboard: { status: 200, body: MONEY_ZERO } });
   await page.goto("/fr/tableau-de-bord");
-  const money = page.locator("section", { has: page.locator("#money-title") });
-  await expect(money.getByText("Pas encore disponible")).toHaveCount(3);
-  await expect(money).not.toContainText("0,000");
+  await expect(tilesOf(page)).toHaveCount(3);
+  for (const tile of await tilesOf(page).all())
+    await expect(tile).toContainText(formatMillimes(0, "fr"));
+  await expect(moneyOf(page)).not.toContainText("Pas encore disponible");
+});
+
+test("GES-04 a revenue below 0 is shown with its sign", async ({ page }) => {
+  await fakeApi(page, { me: me("admin"), dashboard: { status: 200, body: REVENUE_NEGATIVE } });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(tilesOf(page).first().locator("span:nth-child(2)")).toHaveText(
+    formatMillimes(-45500, "fr"),
+  );
+});
+
+test("R708 the tiles say what each amount is, and that they do not follow the period", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  const wording = {
+    fr: [
+      ["Chiffre d'affaires, décembre 2026", "Avant TVA et timbre, sans le COD"],
+      ["COD chez les livreurs", "Pas encore compté, pas dans le COD à reverser"],
+      ["COD à reverser", "État actuel"],
+      "ne suivent pas la période choisie",
+    ],
+    en: [
+      ["Revenue, December 2026", "Before VAT and stamp duty, without the COD"],
+      ["COD with drivers", "Not counted yet, not in the COD to pay out"],
+      ["COD to pay out", "Current state"],
+      "do not follow the period chosen",
+    ],
+    ar: [
+      ["رقم المعاملات، ديسمبر 2026", "قبل الأداء على القيمة المضافة والطابع"],
+      ["مبالغ الدفع عند الاستلام لدى السائقين", "لم تُعدّ بعد"],
+      ["مبالغ الدفع عند الاستلام للتحويل", "الوضع الحالي"],
+      "لا تتبع الفترة المختارة",
+    ],
+  } as const;
+  for (const [code, [...expected]] of Object.entries(wording)) {
+    await page.goto(`/${code}/tableau-de-bord`);
+    await expect(tilesOf(page)).toHaveCount(3);
+    for (const [i, lines] of expected.slice(0, 3).entries())
+      for (const line of lines as readonly string[])
+        await expect(tilesOf(page).nth(i)).toContainText(line);
+    await expect(moneyOf(page)).toContainText(expected[3] as string);
+  }
+});
+
+test("GES-04 the money block links to the Direction screen of its month", async ({ page }) => {
+  await fakeApi(page, { me: me("operations"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(moneyOf(page).getByRole("link")).toHaveAttribute(
+    "href",
+    "/fr/direction?month=2026-12",
+  );
+});
+
+test("GES-04 the period does not change the money amounts", async ({ page }) => {
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(tilesOf(page)).toHaveCount(3);
+  const today = await tilesOf(page).allTextContents();
+  await page.getByRole("link", { name: "7 jours" }).click();
+  await expect(page.getByRole("heading", { name: "Commandes par heure" })).toHaveCount(0);
+  // Retries while the 7 day answer loads: no tile is on the page then.
+  await expect(tilesOf(page)).toHaveText(today);
 });
 
 test("BO-01 nulls are labelled 'not available yet', never 0", async ({ page }) => {
@@ -245,8 +319,9 @@ test("BO-01 the comparison with a non-zero previous period, and grouped counts",
 const SIX_DIGITS: Dashboard = {
   ...BIG,
   money: {
-    invoiced_millimes: 123456789,
-    cash_with_drivers_millimes: 234567891,
+    month: "2026-12",
+    revenue_millimes: 123456789,
+    cod_with_drivers_millimes: 234567891,
     cod_to_pay_out_millimes: 345678912,
   },
 };
@@ -273,8 +348,8 @@ for (const locale of LOCALES) {
       );
       const m = SIX_DIGITS.money!;
       const expected = [
-        m.invoiced_millimes,
-        m.cash_with_drivers_millimes,
+        m.revenue_millimes,
+        m.cod_with_drivers_millimes,
         m.cod_to_pay_out_millimes,
       ].map((v) => formatMillimes(v!, locale.code));
       expect(measured.map((x) => x.text)).toEqual(expected);

@@ -2082,9 +2082,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.hours.title` | الطلبات حسب الساعة | Commandes par heure | [ ] |
 | `backoffice.dashboard.hours.today` | اليوم | Aujourd'hui | [ ] |
 | `backoffice.dashboard.loading` | جارٍ تحميل لوحة المتابعة… | Chargement du tableau de bord… | [ ] |
-| `backoffice.dashboard.money.cash` | النقد لدى السائقين | Espèces chez les livreurs | [ ] |
-| `backoffice.dashboard.money.cod` | مبالغ الدفع عند التسليم المستحقة | COD à reverser | [ ] |
-| `backoffice.dashboard.money.invoiced` | المفوتر في الفترة | Facturé sur la période | [ ] |
+| `backoffice.dashboard.money.cod` | مبالغ الدفع عند الاستلام للتحويل | COD à reverser | [ ] |
+| `backoffice.dashboard.money.codDetail` | الوضع الحالي | État actuel | [ ] |
+| `backoffice.dashboard.money.drivers` | مبالغ الدفع عند الاستلام لدى السائقين | COD chez les livreurs | [ ] |
+| `backoffice.dashboard.money.driversDetail` | لم تُعدّ بعد، وليست ضمن المبالغ للتحويل | Pas encore compté, pas dans le COD à reverser | [ ] |
+| `backoffice.dashboard.money.link` | عرض شاشة نظرة الإدارة العليا | Voir l'écran Direction | [ ] |
+| `backoffice.dashboard.money.note` | هذه المبالغ لا تتبع الفترة المختارة أعلاه، وهي نفسها المعروضة في شاشة نظرة الإدارة العليا. | Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction. | [ ] |
+| `backoffice.dashboard.money.revenue` | رقم المعاملات، {month} | Chiffre d'affaires, {month} | [ ] |
+| `backoffice.dashboard.money.revenueDetail` | قبل الأداء على القيمة المضافة والطابع، ودون مبالغ الدفع عند الاستلام | Avant TVA et timbre, sans le COD | [ ] |
 | `backoffice.dashboard.money.title` | الأموال | Argent | [ ] |
 | `backoffice.dashboard.na` | غير متاح بعد | Pas encore disponible | [ ] |
 | `backoffice.dashboard.periods.30d` | <n>30</n> يومًا | <n>30</n> jours | [ ] |

@@ -14,7 +14,8 @@ export interface IndicatorsPort {
   breakdown(actor: Actor, q: { month: string; at: string }): Promise<BreakdownFigures>;
 }
 
-const tunisMonth = (at: Date): string =>
+/** The `YYYY-MM` of `at` in Tunis. */
+export const tunisMonth = (at: Date): string =>
   at.toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }).slice(0, 7);
 
 /** GES-04 (DR02): the guard has checked the role and the shape of `month`; this refuses a month that has not started. */
