@@ -1017,6 +1017,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.audit.fields.read_on` | يوم القراءة | Jour du relevé | [ ] |
 | `backoffice.audit.fields.reference` | رقم الفاتورة | Numéro de facture | [ ] |
+| `backoffice.audit.fields.replaced_km` | آخر قراءة للعداد القديم | Dernier kilométrage de l'ancien compteur | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
 | `backoffice.audit.fields.shift_id` | تسجيل الحضور | Pointage | [ ] |
 | `backoffice.audit.fields.spent_on` | تاريخ المصروف | Date de la dépense | [ ] |

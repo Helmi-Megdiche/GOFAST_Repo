@@ -1103,6 +1103,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "done_km",
         "done_on",
         "due_km",
+        "due_odometer",
         "due_on",
         "note",
         "removed_at",

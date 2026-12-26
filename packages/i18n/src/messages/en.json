@@ -5799,7 +5799,8 @@
         "reference": "Invoice number",
         "note": "Note",
         "found_on": "Date the problem was found",
-        "found_time": "Time the problem was found"
+        "found_time": "Time the problem was found",
+        "replaced_km": "Last reading of the old odometer"
       },
       "roles": {
         "driver": "Driver",

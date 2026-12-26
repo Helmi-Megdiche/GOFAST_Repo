@@ -110,7 +110,12 @@ Maintenance:
     vehicle: { $ref: "vehicle.yaml#/VehicleRef" }
     work: { type: string }
     due_on: { type: [string, "null"], format: date }
-    due_km: { type: [integer, "null"] }
+    due_km:
+      type: [integer, "null"]
+      description: >-
+        On the vehicle's odometer of today (of `done_on` when done): the km typed, plus `km - previous_km` of each replacement recorded
+        after the odometer it was typed for, and without that of one removed since. Read within 0 to 2000000. Sending the number read
+        changes nothing. PROVISIONAL.
     done_on: { type: [string, "null"], format: date, description: Null while it is planned. }
     done_km: { type: [integer, "null"] }
     note: { type: [string, "null"] }

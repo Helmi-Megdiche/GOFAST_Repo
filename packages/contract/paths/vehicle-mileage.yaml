@@ -38,8 +38,8 @@ post:
     With `replacement`, the reading records a replaced odometer. A replacement is the last thing of its day (other readings of that day are
     of the old odometer), and "never goes back" holds inside one odometer only. Refusals after `futureDate`: `replacementSameDay` on
     `read_on` (one a day and vehicle); `mileageBelowEarlier` on `replacement.previous_km` (below a reading of the old odometer, the same
-    day included); `mileageAboveLater` on `km` (above a later reading that would be of the new one). The planned maintenance not done keeps
-    the km left: its `due_km` moves by `km - previous_km`, kept within 0 to 2000000. PROVISIONAL: all of these rules.
+    day included); `mileageAboveLater` on `km` (above a later reading that would be of the new one). A planned maintenance keeps the km
+    left: every read of its `due_km` is moved (see `Maintenance.due_km`); nothing stored is rewritten. PROVISIONAL: all of these rules.
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: key

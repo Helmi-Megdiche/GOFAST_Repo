@@ -584,8 +584,13 @@ const removeReading = (v: string, id: string, who = people.logistics) =>
 const listed = async (v: string): Promise<Json[]> =>
   (await ok("GET", "/v1/vehicles/{id}/mileage", `/v1/vehicles/${v}/mileage`)).items;
 const current = async (v: string) => (await getVehicle(v)).mileage_km;
-const dueKm = async (id: string) =>
+const storedDue = async (id: string) =>
   (await one("select due_km from core.vehicle_maintenance where id = $1", [id])).due_km;
+/** The due km and the state as the list gives them. */
+const shown = async (v: string, id: string, state = "todo") => {
+  const m = (await works(`vehicle_id=${v}&state=${state}`)).items.find((i: Json) => i.id === id);
+  return [m.due_km, m.state] as const;
+};
 
 describe("GES-07 a replaced odometer", () => {
   it("GES-07: a new odometer that starts lower is recorded as a replacement, and the three writers go on from it", async () => {
@@ -701,37 +706,119 @@ describe("GES-07 a replaced odometer", () => {
     expect([spent.total_millimes, spent.items.map((e: Json) => e.id)]).toEqual([61_250, [fuel.id]]);
   });
 
-  it("GES-07: the planned maintenance keeps the km left, both ways, with one audit line each", async () => {
+  it("GES-07: the planned maintenance keeps the km left, on every read, and nothing stored is rewritten", async () => {
     const v = await vehicle();
     await reading(v, day(-10), 19_000);
     const soon = await work({ vehicle_id: v, due_km: 20_000 });
-    const low = await work({ vehicle_id: v, due_km: 500 });
-    const byDate = await work({ vehicle_id: v, due_on: day(30) });
-    const done = await work({ vehicle_id: v, due_km: 30_000, done_on: day(-10) });
-    const gone = await work({ vehicle_id: v, due_km: 40_000 });
-    await call("DELETE", `/v1/vehicle-maintenance/${gone.id}`, people.logistics);
-    const other = await work({ vehicle_id: await vehicle(), due_km: 20_000 });
+    const byDate = await work({ vehicle_id: v, due_on: day(90) });
+    const other = await vehicle();
+    const elsewhere = await work({ vehicle_id: other, due_km: 20_000 });
     const made = await replaced(v, day(-5), 100, 19_500);
-    expect(await dueKm(soon.id)).toBe(600);
-    expect(await dueKm(low.id)).toBe(0);
-    expect(await dueKm(byDate.id)).toBeNull();
-    expect(await dueKm(done.id)).toBe(30_000);
-    expect(await dueKm(gone.id)).toBe(40_000);
-    expect(await dueKm(other.id)).toBe(20_000);
-    const lines = (await audits(soon.id)).filter((a) => a.action === "vehicleMaintenance.changed");
-    expect(lines.map((a) => [a.details.before.due_km, a.details.after.due_km])).toEqual([
-      [20_000, 600],
+    expect(await shown(v, soon.id)).toEqual([600, "soon"]);
+    expect((await shown(v, byDate.id))[0]).toBeNull();
+    expect((await shown(other, elsewhere.id))[0]).toBe(20_000);
+    expect((await getVehicle(v)).next_maintenance).toMatchObject({ due_km: 600, state: "soon" });
+    expect(await storedDue(soon.id)).toBe(20_000);
+    expect((await removeReading(v, made.id)).statusCode).toBe(204);
+    expect((await shown(v, soon.id))[0]).toBe(20_000);
+    // the replacement's own line says it: none on the maintenance
+    expect((await audits(soon.id)).map((a) => a.action)).toEqual(["vehicleMaintenance.created"]);
+  });
+
+  it("GES-07: an overdue maintenance stays overdue through a replacement and its removal", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_500);
+    const late = await work({ vehicle_id: v, due_km: 19_200 });
+    expect(await shown(v, late.id)).toEqual([19_200, "overdue"]);
+    const made = await replaced(v, day(-5), 0, 19_900);
+    expect(await shown(v, late.id)).toEqual([0, "overdue"]);
+    expect((await removeReading(v, made.id)).statusCode).toBe(204);
+    expect(await shown(v, late.id)).toEqual([19_200, "overdue"]);
+  });
+
+  it("GES-07: a due km typed after two replacements survives the first being removed and recorded again", async () => {
+    const v = await vehicle();
+    await reading(v, day(-20), 1000);
+    const first = await replaced(v, day(-15), 1400, 1100);
+    await replaced(v, day(-6), 7000, 1600);
+    const due = await work({ vehicle_id: v, due_km: 8000 });
+    expect((await removeReading(v, first.id)).statusCode).toBe(204);
+    expect((await shown(v, due.id))[0]).toBe(8000);
+    await replaced(v, day(-15), 1500, 1100);
+    expect((await shown(v, due.id))[0]).toBe(8000);
+  });
+
+  it("GES-07: a done maintenance keeps its due km, and one reopened after a replacement is moved", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_000);
+    const done = await work({ vehicle_id: v, due_km: 20_000, done_on: day(-8) });
+    await replaced(v, day(-3), 0, 19_500);
+    expect((await shown(v, done.id, "done"))[0]).toBe(20_000);
+    expect((await patchWork(done.id, { done_on: null })).statusCode).toBe(200);
+    expect((await shown(v, done.id))[0]).toBe(500);
+  });
+
+  it("GES-07: a due km edited between a replacement and its removal keeps the km left of the edit", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_000);
+    const due = await work({ vehicle_id: v, due_km: 20_000 });
+    const noted = await work({ vehicle_id: v, due_km: 20_000 });
+    const made = await replaced(v, day(-5), 0, 19_500);
+    expect((await patchWork(due.id, { due_km: 800 })).statusCode).toBe(200);
+    // the same number as shown, or another field: the typed one is kept
+    expect((await patchWork(noted.id, { note: "Filtre", due_km: 500 })).statusCode).toBe(200);
+    expect(await storedDue(noted.id)).toBe(20_000);
+    const lines = await audits(due.id);
+    expect(lines.map((a) => [a.details.before.due_km, a.details.after.due_km])[1]).toEqual([
+      500, 800,
     ]);
+    expect((await audits(noted.id))[1]!.details.after).toEqual({});
+    expect(JSON.stringify([lines, await audits(noted.id)])).not.toContain("due_odometer");
     expect((await removeReading(v, made.id)).statusCode).toBe(204);
-    expect(await dueKm(soon.id)).toBe(20_000);
-    // held at 0 by the move, so it comes back by the same amount and not to where it was
-    expect(await dueKm(low.id)).toBe(19_400);
-    // sent again: nothing moves twice
-    expect((await removeReading(v, made.id)).statusCode).toBe(204);
-    expect(await dueKm(soon.id)).toBe(20_000);
-    expect(
-      (await audits(soon.id)).filter((a) => a.action === "vehicleMaintenance.changed").length,
-    ).toBe(2);
+    expect((await shown(v, due.id))[0]).toBe(20_300);
+    expect((await shown(v, noted.id))[0]).toBe(20_000);
+    // recorded again the same day with another km: 800 left still
+    await replaced(v, day(-5), 100, 19_500);
+    expect((await shown(v, due.id))[0]).toBe(900);
+  });
+
+  it("GES-07: a maintenance moved to another vehicle takes the shown km to that one's odometer", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_000);
+    const due = await work({ vehicle_id: v, due_km: 20_000 });
+    const made = await replaced(v, day(-5), 0, 19_500);
+    const w = await vehicle();
+    await replaced(w, day(-9), 50, 3000);
+    expect((await patchWork(due.id, { vehicle_id: w })).statusCode).toBe(200);
+    expect((await shown(w, due.id))[0]).toBe(500);
+    await removeReading(v, made.id);
+    expect((await shown(w, due.id))[0]).toBe(500);
+    await replaced(w, day(-4), 0, 100);
+    expect((await shown(w, due.id))[0]).toBe(400);
+  });
+
+  it("GES-07: the maintenance list is ordered and paged by the moved due km", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_000);
+    const far = await work({ vehicle_id: v, due_km: 20_500 });
+    const near = await work({ vehicle_id: v, due_km: 20_000 });
+    await replaced(v, day(-5), 0, 19_500);
+    const typedAfter = await work({ vehicle_id: v, due_km: 700 });
+    const url = `/v1/vehicle-maintenance?vehicle_id=${v}`;
+    const paged = await pages(url, 1);
+    expect(paged.map((m) => [m.id, m.due_km])).toEqual([
+      [near.id, 500],
+      [typedAfter.id, 700],
+      [far.id, 1000],
+    ]);
+  });
+
+  it("GES-07: the log of a plain reading removed says nothing of a replacement", async () => {
+    const v = await vehicle();
+    const made = await reading(v, day(-1), 10);
+    await removeReading(v, made.id);
+    const lines = await audits(made.id);
+    expect(Object.keys(lines[1]!.details.before).sort()).toEqual(["km", "read_on", "vehicle_id"]);
   });
 
   it("GES-07: a replacement is removed only while no later reading needs it", async () => {

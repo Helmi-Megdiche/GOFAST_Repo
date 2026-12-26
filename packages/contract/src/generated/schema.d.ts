@@ -6038,7 +6038,7 @@ export interface paths {
         put?: never;
         /**
          * Type a mileage reading
-         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404. A `read_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. With `replacement`, the reading records a replaced odometer. A replacement is the last thing of its day (other readings of that day are of the old odometer), and "never goes back" holds inside one odometer only. Refusals after `futureDate`: `replacementSameDay` on `read_on` (one a day and vehicle); `mileageBelowEarlier` on `replacement.previous_km` (below a reading of the old odometer, the same day included); `mileageAboveLater` on `km` (above a later reading that would be of the new one). The planned maintenance not done keeps the km left: its `due_km` moves by `km - previous_km`, kept within 0 to 2000000. PROVISIONAL: all of these rules.
+         * @description Addition to the cahier (GES-07). DR19: Logistique and Admin only. A vehicle out of service takes readings too. Unknown vehicle: 404. A `read_on` before 2000-01-01 is 400 VALIDATION_FAILED on it with `invalid`. Refusals, with nothing written, the first that applies: 422 RULE_REFUSED on `read_on` with `futureDate` (after today in Africa/Tunis). The odometer never goes back: 422 RULE_REFUSED on `km` with `mileageBelowEarlier` (below a reading of an EARLIER day) or `mileageAboveLater` (above a reading of a LATER day), over the readings of all three sources; two readings of one day are not compared. The vehicle is locked while it is checked, so two calls at once cannot both pass. Written in the audit log. With `replacement`, the reading records a replaced odometer. A replacement is the last thing of its day (other readings of that day are of the old odometer), and "never goes back" holds inside one odometer only. Refusals after `futureDate`: `replacementSameDay` on `read_on` (one a day and vehicle); `mileageBelowEarlier` on `replacement.previous_km` (below a reading of the old odometer, the same day included); `mileageAboveLater` on `km` (above a later reading that would be of the new one). A planned maintenance keeps the km left: every read of its `due_km` is moved (see `Maintenance.due_km`); nothing stored is rewritten. PROVISIONAL: all of these rules.
          */
         post: operations["addVehicleMileage"];
         delete?: never;
@@ -6059,7 +6059,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a typed mileage reading
-         * @description Addition to the cahier (GES-07), for a wrong entry. DR19: Logistique and Admin only. The reading is kept as removed and no longer counts. 404: unknown, a reading of another vehicle, or an id of an expense or a maintenance (those are corrected at their source). A replacement is refused 409 STATE_CONFLICT on `id` with `laterReadings` when a reading of the new odometer is below one of the old (PROVISIONAL); once removed, the planned maintenance's `due_km` moves back by the same amount. Sent again, 204 and nothing is written. Written in the audit log.
+         * @description Addition to the cahier (GES-07), for a wrong entry. DR19: Logistique and Admin only. The reading is kept as removed and no longer counts. 404: unknown, a reading of another vehicle, or an id of an expense or a maintenance (those are corrected at their source). A replacement is refused 409 STATE_CONFLICT on `id` with `laterReadings` when a reading of the new odometer is below one of the old (PROVISIONAL); once removed, the maintenance's `due_km` is read without it. Sent again, 204 and nothing is written. Written in the audit log.
          */
         delete: operations["removeVehicleMileage"];
         options?: never;
@@ -9511,6 +9511,7 @@ export interface components {
              * @description Null while it is planned.
              */
             done_on: string | null;
+            /** @description On the vehicle's odometer of today (of `done_on` when done): the km typed, plus `km - previous_km` of each replacement recorded after the odometer it was typed for, and without that of one removed since. Read within 0 to 2000000. Sending the number read changes nothing. PROVISIONAL. */
             due_km: number | null;
             /** Format: date */
             due_on: string | null;
