@@ -520,6 +520,8 @@ const MISSIONS = new Set([
   "getDriverHistory",
   "getDriverHistoryDay",
   "getDriverPlanning",
+  // ZC8 (0190): the caller's own vehicle and papers.
+  "getDriverOwnVehicle",
   "setDriverUnavailableDays",
   "acceptMission",
   "refuseMission",

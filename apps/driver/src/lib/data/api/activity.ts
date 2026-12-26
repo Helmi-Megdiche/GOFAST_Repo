@@ -1,5 +1,7 @@
 import type { components } from "@fastgo/contract";
+import { isDay } from "../../calendar";
 import {
+  PAPER_KINDS,
   PLANNING_STATES,
   type ActivityPort,
   type ActivityRefusal,
@@ -7,6 +9,7 @@ import {
   type DriverAuthPort,
   type DriverHistory,
   type HistoryDay,
+  type OwnVehicle,
   type Planning,
   type PlanningZone,
 } from "../ports";
@@ -80,6 +83,45 @@ const isPlanning = (v: unknown): v is Wire["DriverPlanning"] =>
       ),
   });
 
+const VEHICLE_KINDS: readonly unknown[] = ["scooter", "moto", "voiture", "utilitaire_leger"];
+
+/** Exactly the three papers, in order. A missing paper has no date, the others have one. */
+const isOwnVehicle = (v: unknown): v is Wire["DriverOwnVehicle"] =>
+  has(v, {
+    vehicle: (own) =>
+      own === null ||
+      has(own, {
+        kind: (k) => k === null || VEHICLE_KINDS.includes(k),
+        plate: (p) => p === null || isText(p),
+      }),
+    papers: (papers) =>
+      Array.isArray(papers) &&
+      papers.length === PAPER_KINDS.length &&
+      papers.every((p: unknown, index) => {
+        if (!isObj(p) || p.paper !== PAPER_KINDS[index]) return false;
+        if (typeof p.to_renew !== "boolean" || typeof p.blocks_missions !== "boolean") return false;
+        if (p.state === "missing") return p.until === null && p.days_left === null;
+        return (
+          (p.state === "ok" || p.state === "expired") &&
+          isText(p.until) &&
+          isDay(p.until) &&
+          Number.isInteger(p.days_left)
+        );
+      }),
+  });
+
+const toOwnVehicle = (v: Wire["DriverOwnVehicle"]): OwnVehicle => ({
+  vehicle: v.vehicle === null ? null : { kind: v.vehicle.kind, plate: v.vehicle.plate },
+  papers: v.papers.map((p) => ({
+    paper: p.paper,
+    state: p.state,
+    until: p.until,
+    daysLeft: p.days_left,
+    toRenew: p.to_renew,
+    blocksMissions: p.blocks_missions,
+  })),
+});
+
 const toZone = (z: Wire["PlanningZone"]): PlanningZone => ({
   id: z.id,
   name: z.name,
@@ -146,7 +188,7 @@ function refusal(status: number, error: unknown): ActivityRefusal {
   return "unavailable";
 }
 
-/** The API adapter of the driver's history and planning (LIV-11), in the `missions` domain. A lost answer is `offline`. */
+/** The API adapter of the driver's history, planning (LIV-11) and vehicle (ZC8), in the `missions` domain. A lost answer is `offline`. */
 export function createApiActivity(
   auth: Pick<DriverAuthPort, "currentSession">,
   options: ApiClientOptions = {},
@@ -193,6 +235,8 @@ export function createApiActivity(
       ),
 
     planning: () => call(() => client.GET("/v1/driver/planning"), isPlanning, toPlanning),
+
+    vehicle: () => call(() => client.GET("/v1/driver/vehicle"), isOwnVehicle, toOwnVehicle),
 
     setUnavailableDays: (days) =>
       call(

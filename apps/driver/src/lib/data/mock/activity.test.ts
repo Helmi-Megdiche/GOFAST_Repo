@@ -101,3 +101,49 @@ describe("LIV-11 activity mock", () => {
     expect(await port.setUnavailableDays([])).toEqual({ ok: false, reason: "offline" });
   });
 });
+
+describe("ZC8 GES-03 own vehicle mock", () => {
+  beforeEach(() => {
+    driver = SAMI_ID;
+    localStorage.clear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-23T10:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ZC8 GES-03 the first driver has a moto and an inspection ending in 28 days", async () => {
+    const own = await value(port.vehicle());
+    expect(own.vehicle).toEqual({ kind: "moto", plate: "123 TU 4567" });
+    expect(own.papers.map((p) => [p.paper, p.state, p.toRenew, p.blocksMissions])).toEqual([
+      ["licence", "ok", false, false],
+      ["insurance", "ok", false, false],
+      ["inspection", "ok", true, false],
+    ]);
+    expect(own.papers[2]).toMatchObject({ until: "2027-01-20", daysLeft: 28 });
+  });
+
+  it("ZC8 GES-03 the second driver has their own, with an expired and a missing paper", async () => {
+    driver = AMINE_ID;
+    const own = await value(port.vehicle());
+    expect(own.vehicle?.plate).not.toBe("123 TU 4567");
+    expect(own.papers[1]).toMatchObject({
+      state: "expired",
+      until: "2026-12-20",
+      daysLeft: -3,
+      toRenew: true,
+      blocksMissions: true,
+    });
+    expect(own.papers[2]).toMatchObject({ state: "missing", until: null, blocksMissions: true });
+  });
+
+  it("ZC8 GES-03 another driver has no vehicle; offline and signed out are refusals", async () => {
+    driver = "drv-walid";
+    expect((await value(port.vehicle())).vehicle).toBeNull();
+    localStorage.setItem(OFFLINE_KEY, "1");
+    expect(await port.vehicle()).toEqual({ ok: false, reason: "offline" });
+    driver = null;
+    expect(await port.vehicle()).toEqual({ ok: false, reason: "sessionEnded" });
+  });
+});

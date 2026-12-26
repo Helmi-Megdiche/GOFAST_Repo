@@ -12,6 +12,8 @@
 		X-Frame-Options DENY
 		# The scanner and the proof photos need the camera, the missions the position. Nothing else is opened.
 		Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()"
+		# #650: apps/driver/csp.caddy, copied beside this file by the image.
+		import csp.caddy
 	}
 }
 

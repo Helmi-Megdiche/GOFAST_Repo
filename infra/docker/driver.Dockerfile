@@ -18,6 +18,7 @@ RUN setcap -r /usr/bin/caddy && adduser -D -H -u 10001 static
 ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data
 COPY --from=build /app/apps/driver/dist-api /srv
 COPY infra/docker/driver.Caddyfile /etc/caddy/Caddyfile
+COPY apps/driver/csp.caddy /etc/caddy/csp.caddy
 USER 10001:10001
 EXPOSE 8080
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

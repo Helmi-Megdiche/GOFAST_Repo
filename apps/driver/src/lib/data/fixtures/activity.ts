@@ -1,6 +1,13 @@
 import { addDays } from "../../calendar";
-import type { HistoryMission, PlanningDay, PlanningZone } from "../ports";
-import { SAMI_ID } from "./driver-ids";
+import type {
+  HistoryMission,
+  OwnPaper,
+  OwnVehicle,
+  PaperKind,
+  PlanningDay,
+  PlanningZone,
+} from "../ports";
+import { AMINE_ID, SAMI_ID } from "./driver-ids";
 
 /**
  * Fake history and planning of the mock (LIV-11), all relative to today. Only Sami has any: Amine has nothing (empty states, planning
@@ -91,3 +98,36 @@ const sami: DriverActivityFixture = {
 export const ACTIVITY_FIXTURES: Partial<Record<string, DriverActivityFixture>> = {
   [SAMI_ID]: sami,
 };
+
+/** ZC8: a paper whose last valid day is `daysLeft` days from today; null is a paper with no date (R302 blocks all but the licence). */
+function paper(today: string, name: PaperKind, daysLeft: number | null): OwnPaper {
+  const expired = daysLeft !== null && daysLeft < 0;
+  return {
+    paper: name,
+    state: daysLeft === null ? "missing" : expired ? "expired" : "ok",
+    until: daysLeft === null ? null : addDays(today, daysLeft),
+    daysLeft,
+    toRenew: daysLeft !== null && daysLeft <= 30,
+    blocksMissions: name !== "licence" && (daysLeft === null || expired),
+  };
+}
+
+const vehicleWith =
+  (vehicle: OwnVehicle["vehicle"], ...days: [number | null, number | null, number | null]) =>
+  (today: string): OwnVehicle => ({
+    vehicle,
+    papers: [
+      paper(today, "licence", days[0]),
+      paper(today, "insurance", days[1]),
+      paper(today, "inspection", days[2]),
+    ],
+  });
+
+/** Sami is the mockup (AL20); Amine has an ended insurance and no inspection date. */
+export const VEHICLE_FIXTURES: Partial<Record<string, (today: string) => OwnVehicle>> = {
+  [SAMI_ID]: vehicleWith({ kind: "moto", plate: "123 TU 4567" }, 800, 150, 28),
+  [AMINE_ID]: vehicleWith({ kind: "voiture", plate: "456 TU 7890" }, 400, -3, null),
+};
+
+/** Any other driver: nothing recorded. */
+export const NO_VEHICLE = vehicleWith(null, null, null, null);

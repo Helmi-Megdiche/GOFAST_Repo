@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     const origin = process.env.API_ORIGIN?.replace(/\/+$/, "");
     return origin ? [{ source: "/v1/:path*", destination: origin + "/v1/:path*" }] : [];
   },
-  // Security headers on pages (#438): not on /v1 (the API sets its own with Helmet), /_next nor files with an extension. The
+  // Security headers (#438, #650): not on /v1 (the API sets its own with Helmet) nor /_next. The
   // Content-Security-Policy carries a nonce, so src/proxy.ts sets it. HSTS stays in Caddy.
   async headers() {
     const headers = [
@@ -28,11 +28,7 @@ const nextConfig: NextConfig = {
         value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
       },
     ];
-    return [
-      { source: "/((?!v1/|_next/|.*\\..*).*)", headers },
-      // A page under a language, even with a dot in its address.
-      { source: "/:locale(fr|ar|en)/:path*", headers },
-    ];
+    return [{ source: "/((?!v1/|_next/).*)", headers }];
   },
   turbopack: { root: path.resolve(process.cwd(), "../..") },
   // Only the Docker build (infra/docker/backoffice.Dockerfile) sets this: a self-contained server in

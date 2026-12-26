@@ -350,6 +350,7 @@ async function outsideReads(x: Side, merchant: boolean, token: string, apiKey?: 
     `/v1/missions/${x.mission}/chat`,
     "/v1/driver/history",
     "/v1/driver/planning",
+    "/v1/driver/vehicle",
     "/v1/driver/duty",
   ])
     await get(`driver ${url}`, url, { bearer: x.d.bearer }, 200);

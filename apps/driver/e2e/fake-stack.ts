@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import type { AddressInfo, Socket } from "node:net";
 import path from "node:path";
 import { loadContractChecker } from "@fastgo/contract/check";
+import { driverCsp } from "../scripts/csp";
 
 /**
  * ZC2: the driver image and the API in one small server, for the specs that need a service worker: they cannot fake `/v1` with
@@ -154,6 +155,7 @@ export async function createFakeStack() {
       "GET /v1/cash-sessions",
       "GET /v1/driver/history",
       "GET /v1/driver/planning",
+      "GET /v1/driver/vehicle",
       "POST /v1/positions",
       "POST /v1/missions/{id}/events",
     ];
@@ -203,6 +205,21 @@ export async function createFakeStack() {
         };
       case "GET /v1/driver/planning":
         return { status: 200, data: { days: [] } };
+      case "GET /v1/driver/vehicle":
+        return {
+          status: 200,
+          data: {
+            vehicle: { kind: "moto", plate: "123 TU 4567" },
+            papers: ["licence", "insurance", "inspection"].map((paper) => ({
+              paper,
+              state: "ok",
+              until: "2099-01-01",
+              days_left: 26_000,
+              to_renew: false,
+              blocks_missions: false,
+            })),
+          },
+        };
       case "POST /v1/positions":
         return {
           status: 200,
@@ -254,6 +271,7 @@ export async function createFakeStack() {
       response.writeHead(answer.status, {
         "content-type": answer.type,
         "cache-control": answer.cache,
+        "content-security-policy": driverCsp(),
       });
       response.end(answer.body);
       return;

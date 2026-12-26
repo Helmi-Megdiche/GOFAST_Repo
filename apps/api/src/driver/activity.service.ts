@@ -46,6 +46,16 @@ export class DriverActivityService {
     return this.run(actor, (tx) => this.own(tx, this.at()));
   }
 
+  /** ZC8 (GES-03, AL20): the signed-in driver's vehicle and papers. */
+  vehicle(actor: Actor): Promise<Schemas["DriverOwnVehicle"]> {
+    return this.run(actor, (tx) =>
+      first(
+        tx,
+        sql`select core.own_vehicle_papers(${this.at()}::timestamptz, ${PROVISIONAL.paperRenewalDays}::integer) as r`,
+      ),
+    );
+  }
+
   setUnavailableDays(actor: Actor, days: string[]): Promise<Schemas["DriverPlanning"]> {
     // RV-22: a day the calendar does not have is a 400 before any lock.
     const bad = days.findIndex((d) => !isStorableTimestamp(`${d}T00:00:00Z`));

@@ -15,7 +15,11 @@ import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-co
 import { enrol } from "../driver/enrol-cli.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
-import type { MemoryFileStore } from "../files/file-store.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
+import { documentsOptions } from "../documents/wiring.ts";
+import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
+import { invoicesOptions } from "../invoices/wiring.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -47,6 +51,8 @@ export async function startDelivery(
     fcm?: boolean;
     reports?: boolean;
     records?: boolean;
+    /** GES-02: the documents library (in-memory object store, fake scanner). */
+    documents?: boolean;
     /** The merchant space: keys, partner reads, webhooks and labels. */
     merchants?: boolean;
     /** The idempotency store of the real API (core.idempotency_keys) instead of the in-memory one. */
@@ -98,6 +104,19 @@ export async function startDelivery(
         ]
       : []),
     // BO-10: the customer records of A11, on the same clock (their 30 days end at the read).
+    ...(extra.documents
+      ? [
+          // The library opens invoices and application papers through their own services.
+          invoicesOptions({ db }),
+          driverApplicationsOptions({
+            ...deps,
+            altchaHmacKey: "h".repeat(40),
+            files: new MemoryFileStore(),
+            scanner: new FakeScanner(),
+          }),
+          documentsOptions({ db, files: new MemoryFileStore(), scanner: new FakeScanner() }),
+        ]
+      : []),
     ...(extra.records
       ? [
           {

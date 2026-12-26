@@ -7173,6 +7173,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.scan.done` | تم المسح | Scanné | [ ] |
 | `driverApp.scan.duplicate` | تم مسح هذا الطرد من قبل. | Ce colis est déjà scanné. | [ ] |
 | `driverApp.scan.heading` | مسح الطرود | Scanner les colis | [ ] |
+| `driverApp.scan.lamp` | مصباح الهاتف | Lampe torche | [ ] |
 | `driverApp.scan.listLabel` | طرود المهمة | Colis de la mission | [ ] |
 | `driverApp.scan.manualLabel` | الرمز الشريطي للطرد | Code-barres du colis | [ ] |
 | `driverApp.scan.manualTitle` | إدخال الرمز يدوياً | Saisir le code à la main | [ ] |
@@ -7217,6 +7218,32 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
 | `driverApp.unknownDevice.start` | أول تسجيل دخول | Première connexion | [ ] |
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
+| `driverApp.vehicle.badge.expired` | {paper, select, licence {منتهية} other {منتهٍ}} | {paper, select, licence {Expiré} other {Expirée}} | [ ] |
+| `driverApp.vehicle.badge.renew` | للتجديد | À renouveler | [ ] |
+| `driverApp.vehicle.badge.valid` | {paper, select, licence {صالحة} other {صالح}} | Valide | [ ] |
+| `driverApp.vehicle.blocked` | لا يمكن إسناد أي مهمة إليك ما لم تحدّث GOFAST هذه المعلومات. اتصل بمسؤولك. | Aucune mission ne peut vous être donnée tant que GOFAST n'a pas mis ces informations à jour. Contactez votre responsable. | [ ] |
+| `driverApp.vehicle.expired` | انتهت الصلاحية، آخر يوم صالح: {date} | Était valable jusqu'au {date} | [ ] |
+| `driverApp.vehicle.identity` | {kind}، <plate></plate> | {kind}, <plate></plate> | [ ] |
+| `driverApp.vehicle.kinds.moto` | دراجة نارية | Moto | [ ] |
+| `driverApp.vehicle.kinds.scooter` | سكوتر | Scooter | [ ] |
+| `driverApp.vehicle.kinds.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
+| `driverApp.vehicle.kinds.voiture` | سيارة | Voiture | [ ] |
+| `driverApp.vehicle.line.expired` | {name}: انتهت الصلاحية (آخر يوم صالح: {date}). | {name} : n'est plus valable (dernier jour valable : {date}). | [ ] |
+| `driverApp.vehicle.line.missing` | {name}: التاريخ غير مسجَّل. | {name} : date non renseignée. | [ ] |
+| `driverApp.vehicle.line.noVehicle` | لا توجد مركبة مسجَّلة. | Aucun véhicule enregistré. | [ ] |
+| `driverApp.vehicle.line.renew` | {name}: {count, plural, =0 {تنتهي الصلاحية اليوم} =1 {تنتهي الصلاحية غدًا} one {تنتهي الصلاحية بعد يوم واحد} two {تنتهي الصلاحية بعد يومين} few {تنتهي الصلاحية بعد <n></n> أيام} many {تنتهي الصلاحية بعد <n></n> يومًا} other {تنتهي الصلاحية بعد <n></n> يوم}}. | {name} : {count, plural, =0 {expire aujourd'hui} =1 {expire demain} other {expire dans <n></n> jours}}. | [ ] |
+| `driverApp.vehicle.listLabel` | الوثائق | Mes documents | [ ] |
+| `driverApp.vehicle.loadError` | تعذّر تحميل المركبة والوثائق. | Le véhicule et les documents n'ont pas pu être chargés. | [ ] |
+| `driverApp.vehicle.missing` | التاريخ غير مسجَّل | Date non renseignée | [ ] |
+| `driverApp.vehicle.none` | لا توجد مركبة | Aucun véhicule | [ ] |
+| `driverApp.vehicle.offline` | تلزم الشبكة لعرض المركبة والوثائق. | Le réseau est nécessaire pour afficher le véhicule et les documents. | [ ] |
+| `driverApp.vehicle.papers.inspection` | الفحص الفني | Visite technique | [ ] |
+| `driverApp.vehicle.papers.insurance` | التأمين | Assurance | [ ] |
+| `driverApp.vehicle.papers.licence` | رخصة السياقة | Permis | [ ] |
+| `driverApp.vehicle.renew` | {count, plural, =0 {تنتهي الصلاحية اليوم} =1 {تنتهي الصلاحية غدًا} one {تنتهي الصلاحية بعد يوم واحد} two {تنتهي الصلاحية بعد يومين} few {تنتهي الصلاحية بعد <n></n> أيام} many {تنتهي الصلاحية بعد <n></n> يومًا} other {تنتهي الصلاحية بعد <n></n> يوم}} (آخر يوم صالح: {date}) | {count, plural, =0 {Expire aujourd'hui} =1 {Expire demain} other {Expire dans <n></n> jours}} (valable jusqu'au {date}) | [ ] |
+| `driverApp.vehicle.seeDocuments` | الاطلاع على الوثائق | Voir mes documents | [ ] |
+| `driverApp.vehicle.unnamed` | مركبة بدون تفاصيل | Véhicule sans détails | [ ] |
+| `driverApp.vehicle.valid` | {paper, select, licence {صالحة} other {صالح}} حتى {date} | Valable jusqu'au {date} | [ ] |
 | `driverChat.closed` | لا توجد عملية تسليم جارية: لم يعد بإمكانك الكتابة. تُمحى كل رسالة بعد 30 يومًا من إرسالها. | Aucune livraison en cours : vous ne pouvez plus écrire. Un message est effacé 30 jours après son envoi. | [ ] |
 | `driverChat.current` | عملية التسليم هذه | Cette livraison | [ ] |
 | `driverChat.driver` | عامل التوصيل | Livreur | [ ] |

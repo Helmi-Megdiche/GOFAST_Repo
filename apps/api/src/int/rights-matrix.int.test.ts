@@ -1985,6 +1985,10 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/driver/planning" }),
   },
+  getDriverOwnVehicle: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/driver/vehicle" }),
+  },
   setDriverUnavailableDays: {
     success: 200,
     prepare: async () => {
