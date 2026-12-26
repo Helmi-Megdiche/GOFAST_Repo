@@ -46,6 +46,8 @@ export type QueuedProof = {
   queuedAt: string;
   /** Written at the press, while its images are stored and its position read (`lib/delivery-sender.ts`). */
   saving?: boolean;
+  /** #582: its event left once, so the server may hold it with this time: it is not dated again (`dateAhead`). */
+  sent?: boolean;
 };
 
 export type QueuedFailure = {
@@ -57,6 +59,7 @@ export type QueuedFailure = {
   photos: QueuedPhoto[];
   queuedAt: string;
   saving?: boolean;
+  sent?: boolean;
 };
 
 export type QueuedCash = {
@@ -82,6 +85,7 @@ export type QueuedArrival = {
   event: { eventId: string; occurredAt: string };
   queuedAt: string;
   saving?: boolean;
+  sent?: boolean;
 };
 
 /** "Colis récupéré" (R502). */
@@ -94,6 +98,7 @@ export type QueuedPickup = {
   cashMillimes: number | null;
   queuedAt: string;
   saving?: boolean;
+  sent?: boolean;
 };
 
 /** "Collecte impossible" (R502). `failure.photoId` holds the key of the entry in `photos` until the upload. */
@@ -105,6 +110,7 @@ export type QueuedPickupFailure = {
   photos: QueuedPhoto[];
   queuedAt: string;
   saving?: boolean;
+  sent?: boolean;
 };
 
 /** Everything but the cash. */

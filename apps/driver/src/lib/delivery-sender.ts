@@ -37,7 +37,7 @@ import {
   type StoredState,
 } from "./offline-queue";
 import { photoStore } from "./photo-store";
-import { serverClock, type DriverClock } from "./server-clock";
+import { AHEAD_MAX_MS, serverClock, type DriverClock } from "./server-clock";
 import { readItem } from "./storage";
 
 /**
@@ -61,8 +61,6 @@ export const RETRY_MS = 30_000;
 export const STUCK_TRIES = 5;
 /** An item another tab (or a killed app) still marks `saving` is waited for this long, then sent as it is. Provisional. */
 export const SAVING_MS = 60_000;
-/** #582: an item dated further than this ahead of the server is dated again (the server refuses over 5 minutes ahead). */
-const AHEAD_MS = 4 * 60_000;
 
 export type ParcelState = "inTransit" | "handedOver" | "pendingCheck" | "pendingFailure" | "failed";
 
@@ -424,7 +422,7 @@ export class DeliverySender {
       const items = s.items.map((i) =>
         i.kind !== "cash" &&
         i.missionId === action.missionId &&
-        !this.inFlight.has(itemId(i)) &&
+        !i.sent &&
         Date.parse(pressedAt(i)) > ahead
           ? datedAt(i, at)
           : i,
@@ -662,16 +660,18 @@ export class DeliverySender {
   }
 
   private async sendAction(id: string): Promise<Sent> {
-    // #582: the phone's clock moved, or the app was reopened: the server is asked first, its answer sets the clock. Without it
-    // nothing leaves, as a request that found no network: a proof refused as `clockUntrusted` is refused for good.
+    const uploaded = await this.upload(id);
+    if (uploaded !== null) return uploaded;
+    // #582: the phone's clock moved, the phone slept (during the upload too), or the app was reopened: the server is asked first, its
+    // answer sets the clock. Without it nothing leaves, as a request that found no network: `clockUntrusted` is for good.
     if (this.clock.certain() === "no" && this.deps !== null) {
-      await this.deps.refresh();
+      // The first answer is enough, the rest of the read is not waited for.
+      await Promise.race([this.clock.heard(), this.deps.refresh()]);
       if (!this.alive) return "stop";
       if (this.clock.certain() === "no") return "offline";
     }
     this.dateAhead(id);
-    const uploaded = await this.upload(id);
-    if (uploaded !== null) return uploaded;
+    this.leaves(id);
     const item = this.find(id);
     if (item === undefined || item.kind === "cash") return "next";
     if (!this.alive) return "stop";
@@ -966,12 +966,14 @@ export class DeliverySender {
 
   /**
    * #582: the phone's clock was set forward without network, so the press is dated ahead of the server, which would refuse it and write
-   * nothing: the event id is free for another time. Every other item keeps its time, an event being replayed by id and time.
+   * nothing: the event id is free for another time. An item that was sent once keeps its time: the server may have taken it and the
+   * answer been lost, and an event is replayed by id and time.
    */
   private dateAhead(id: string): void {
     const item = this.find(id);
-    if (item === undefined || item.kind === "cash" || this.clock.certain() !== "yes") return;
-    if (Date.parse(pressedAt(item)) <= this.clock.nowMs() + AHEAD_MS) return;
+    if (item === undefined || item.kind === "cash" || item.sent) return;
+    if (this.clock.certain() !== "yes") return;
+    if (Date.parse(pressedAt(item)) <= this.clock.nowMs() + AHEAD_MAX_MS) return;
     let time = this.clock.press();
     // An arrival goes first whatever its time: it must not be dated after what is behind it.
     if (item.kind === "arrival")
@@ -979,6 +981,17 @@ export class DeliverySender {
         if (other.kind !== "cash" && Date.parse(pressedAt(other)) < Date.parse(time))
           time = pressedAt(other);
     this.date(id, time);
+  }
+
+  /** In the row before the request, so that a killed app and the other tab know it too. */
+  private leaves(id: string): void {
+    const item = this.find(id);
+    if (item === undefined || item.kind === "cash" || item.sent) return;
+    this.clock.leaves(pressedAt(item));
+    this.update((s) => ({
+      ...s,
+      items: s.items.map((i) => (itemId(i) === id ? { ...i, sent: true } : i)),
+    }));
   }
 
   /** Gives a waiting action another time, in the row. */

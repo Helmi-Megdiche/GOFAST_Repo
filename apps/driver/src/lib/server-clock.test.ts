@@ -121,7 +121,37 @@ describe("R402 #582 the clock that dates the driver's actions", () => {
     p.real += MIN;
     clock.observe(p.header());
     // The floor that clock set is brought to what the server takes.
-    expect(pressed(clock)).toBeLessThanOrEqual(p.real + 4 * MIN + 1);
+    expect(pressed(clock)).toBeLessThan(p.real + 5 * MIN);
+  });
+
+  it("set forward and put right again without network: the time is right at once, and a code checked offline is not late", () => {
+    const p = phone(10 * MIN);
+    const clock = p.open();
+    clock.observe(p.header());
+    p.skew += 24 * 60 * MIN;
+    clock.nowMs();
+    p.real += MIN;
+    p.skew -= 24 * 60 * MIN;
+    expect(clock.nowMs()).toBe(SERVER + p.real + 1_000);
+    expect(clock.certain()).toBe("no");
+  });
+
+  it.each([
+    ["the phone slept", 10 * MIN, 10 * MIN],
+    ["the page stood still", 10 * MIN, 0],
+  ])("an answer read long after it was asked for says nothing: %s", (_name, passed, slept) => {
+    const p = phone();
+    const clock = p.open();
+    clock.observe(p.header());
+    const heard = clock.asking();
+    const old = p.header();
+    p.real += passed;
+    p.slept += slept;
+    heard(old);
+    expect(clock.nowMs()).toBe(SERVER + p.real + 1_000);
+    expect(clock.certain()).toBe(slept === 0 ? "yes" : "no");
+    clock.asking()(p.header());
+    expect(clock.certain()).toBe("yes");
   });
 
   it("a sleep keeps the time and asks for the server again", () => {
@@ -149,7 +179,7 @@ describe("R402 #582 the clock that dates the driver's actions", () => {
     sure.observe(p.header());
     // A tab that reads the same phone, with what an older clock left it.
     localStorage.setItem(CLOCK_KEY, JSON.stringify({ offset: 0, floor: SERVER + 60 * MIN }));
-    expect(pressed(sure)).toBeLessThanOrEqual(4 * MIN + 1_001);
+    expect(pressed(sure)).toBeLessThan(5 * MIN);
   });
 
   it("two tabs hearing the server do not keep waking each other with writes", () => {

@@ -105,7 +105,7 @@ function fakeServer() {
       await new Promise<void>((go) => server.waiting.push({ mission, go }));
     if (server.offline) return "offline" as const;
     if (server.down.has(mission)) return "unavailable" as const;
-    server.heard?.();
+    if (!server.lost.has(mission)) server.heard?.();
     return null;
   };
   const serverNow = () => at(server.readNow ?? server.now);
@@ -223,6 +223,7 @@ function fakeServer() {
         };
       }
       events.set(request.eventId, answer);
+      if (server.lost.delete(mission)) return { ok: false, reason: "offline", serverNow: NOW };
       return answer;
     },
   );
@@ -243,6 +244,7 @@ function fakeServer() {
       server.handled.set(mission, (server.handled.get(mission) ?? 0) + failure.parcels.length);
       const answer = { ok: true, mission: { status: status(mission) }, serverNow: NOW };
       events.set(failure.eventId, answer);
+      if (server.lost.delete(mission)) return { ok: false, reason: "offline", serverNow: NOW };
       return answer;
     },
   );
@@ -1084,10 +1086,10 @@ describe("R402 #582 every action is dated in the server's time, whatever the pho
   const DAY = 86_400;
   /** A phone whose clock is `skew` seconds out, with one page open that has heard the server. */
   function phone(skew: number) {
-    const p = { real: 0, skew };
+    const p = { real: 0, skew, slept: 0 };
     const clock = createDriverClock({
       phoneNow: () => Date.parse(at(p.real + p.skew)),
-      elapsed: () => p.real * 1000,
+      elapsed: () => (p.real - p.slept) * 1000,
     });
     const hear = () => clock.observe(at(server.now));
     server.heard = hear;
@@ -1184,7 +1186,7 @@ describe("R402 #582 every action is dated in the server's time, whatever the pho
     pass(3600);
     await back();
     expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
-    expect(secondsOf(proofs().at(-1)!.occurredAt)).toBeLessThanOrEqual(p.real + 4 * 60 + 1);
+    expect(secondsOf(proofs().at(-1)!.occurredAt)).toBeLessThanOrEqual(p.real + 5 * 60);
     expect(problems()).toEqual({});
   });
 
@@ -1219,15 +1221,59 @@ describe("R402 #582 every action is dated in the server's time, whatever the pho
     expect(problems()).toEqual({});
   });
 
-  it("the server not heard since the clock moved, and not to be read: nothing is sent", async () => {
-    const { p, pass, go } = phone(0);
+  it.each([200, 245, 270, 285, 295, 600])(
+    "a clock set %i s forward without network, then a lost answer: the time sent first is sent again, and the cash passes",
+    async (jump) => {
+      const { p, sender, pass, go, back } = phone(0);
+      await go(arrival("m1", 0));
+      server.offline = true;
+      p.skew = jump;
+      pass(10);
+      await go(photo("m1", "p1", 0));
+      sender.queueCash(money("m1"));
+      server.lost.add("m1");
+      await back();
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+      pass(5);
+      await sender.retry();
+      await flush();
+      expect(new Set(proofs().map((r) => r.occurredAt)).size).toBe(1);
+      expect(server.effects).toEqual(["m1 arrived", "m1 photo p1", "m1 cash"]);
+      expect(problems()).toEqual({});
+      expect(loadQueue("d1").refused).toEqual({});
+    },
+  );
+
+  it("the phone sleeps while the photo is uploaded, its answer read ten minutes later: the server is asked before the proof leaves", async () => {
+    const { p, clock, pass, go } = phone(0);
+    await go(arrival("m1", 0));
+    const take = port.uploadPhoto.getMockImplementation()!;
+    port.uploadPhoto.mockImplementationOnce(async (...args: unknown[]) => {
+      const heard = clock.asking();
+      server.heard = () => {};
+      const answer = await take(...args);
+      const header = at(server.now);
+      p.slept = 600;
+      pass(600);
+      heard(header);
+      return answer;
+    });
+    await go(photo("m1", "p1", 0));
+    expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
+    expect(problems()).toEqual({});
+  });
+
+  it("the server not heard since the clock moved, and not to be read: no event is sent", async () => {
+    const { p, sender, pass, go } = phone(0);
     await go(arrival("m1", 0));
     server.offline = true;
     pass(60);
     p.skew = -3600;
     server.requests.length = 0;
     await go(photo("m1", "p1", 0));
-    expect(server.requests).toEqual([]);
+    await sender.retry();
+    // The photo may leave: it carries no time.
+    expect(server.requests.filter((r) => !r.includes("upload"))).toEqual([]);
     expect(items()).toHaveLength(1);
   });
 
@@ -2504,7 +2550,7 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
   };
 
   /** What the clock that is wrong can be out by, in seconds. */
-  const SKEWS = [0, 600, -600, 90_000, -90_000];
+  const SKEWS = [0, 200, 245, 270, 285, 295, 600, -270, -600, 90_000, -90_000];
 
   /**
    * One run; returns what went wrong. `storage`: a tab's writes fail now and then. `clock` (#582): they never do, and the phone's clock
@@ -2638,6 +2684,8 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
         if (next() < 0.15) phone.slept += ms;
         if (next() < 0.15) phone.skew = SKEWS[Math.floor(next() * SKEWS.length)]! * 1000;
         pass(ms);
+        // The server takes the next event of this mission, and its answer is lost.
+        if (next() < 0.2) server.lost.add(MISSIONS[Math.floor(next() * MISSIONS.length)]!);
       }
       const nth = next() < 0.5 ? 0 : 1;
       let tab = tabs[nth]!;
