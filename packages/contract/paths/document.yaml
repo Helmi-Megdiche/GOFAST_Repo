@@ -8,7 +8,8 @@ delete:
     that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who
     may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. GES-07: an `expense_receipt` is removed by admin (any) or by the logistics or accountant who added
     it; while the accounting month of its expense is closed, 409 STATE_CONFLICT on `id` with `monthClosed`, nothing written (a receipt
-    already removed still answers 204). Its file is never erased by a period. 404 for a document that is unknown or that
+    already removed still answers 204). GES-10: a `purchase_document` the same way, by admin (any) or the accountant who added it, with the month of
+    its purchase. Its file is never erased by a period. 404 for a document that is unknown or that
     the role may not read; 403 for one the role reads but may not remove.
   tags: [documents]
   x-roles: [agent, logistics, customer_service, accountant, admin, hr]

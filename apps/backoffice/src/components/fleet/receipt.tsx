@@ -10,19 +10,20 @@ import {
   keepsDocumentKey,
   type DocumentRefusal,
 } from "@/lib/documents";
+import type { DocumentUploadKind } from "@fastgo/domain";
 import { useSession } from "../session";
 import { FilePicker } from "../documents/add-dialog";
 
 const MAX_MB = String(CLAIM_ATTACHMENT_MAX_BYTES / (1024 * 1024));
 
-// Kept for the life of the page: a receipt whose answer was lost, given up and attached again to the same expense, keeps its key.
+// Kept for the life of the page: a file whose answer was lost, given up and attached again to the same record, keeps its key.
 const keys = createDocumentKeys();
 
 /**
- * The receipt of an expense, sent through the documents library (GES-07). The same file for the same expense keeps its Idempotency-Key
- * while its answer is not known (R202). A file the rule refuses is never sent.
+ * One file of a record (the receipt of an expense, GES-07; a file of a purchase, GES-10), sent through the documents library. The same file
+ * for the same record keeps its Idempotency-Key while its answer is not known (R202). A file the rule refuses is never sent.
  */
-export function useReceipt() {
+export function useReceipt(kind: DocumentUploadKind) {
   const t = useTranslations("backoffice.documents.form");
   const files = useTranslations("backoffice.claims.files.problem");
   const { reload } = useSession();
@@ -31,6 +32,7 @@ export function useReceipt() {
   const [problem, setProblem] = useState<DocumentRefusal | "unavailable" | null>(null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [unsure, setUnsure] = useState(false);
 
   const refused = file
     ? fileError({ name: file.name, sizeBytes: file.size, type: file.type })
@@ -50,11 +52,11 @@ export function useReceipt() {
         : null;
 
   /** True once stored. */
-  async function send(expenseId: string): Promise<boolean> {
+  async function send(linkId: string): Promise<boolean> {
     setMissing(!file);
     if (!file || refused) return false;
     const fingerprint = JSON.stringify([
-      expenseId,
+      linkId,
       file.name,
       file.size,
       file.type,
@@ -64,7 +66,7 @@ export function useReceipt() {
     setProblem(null);
     const answer = await createDocument(
       client,
-      { kind: "expense_receipt", linkId: expenseId, expiresOn: "", file },
+      { kind, linkId, expiresOn: "", file },
       keys.forAttempt(fingerprint),
     );
     setBusy(false);
@@ -78,6 +80,7 @@ export function useReceipt() {
     }
     const said = answer.status === "refused" ? answer.refusal : "unavailable";
     if (!keepsDocumentKey(said)) keys.done(fingerprint);
+    if (said === "unavailable" || said === "busy") setUnsure(true);
     setProblem(said);
     return false;
   }
@@ -86,6 +89,8 @@ export function useReceipt() {
     file,
     busy,
     error,
+    /** An answer was lost: that file may be stored, also after another one is chosen or refused. */
+    unsure,
     /** A file is chosen and the rule refuses it. */
     refused: refused !== null,
     send,
@@ -99,17 +104,18 @@ export function useReceipt() {
 
 export function ReceiptPicker({
   receipt,
+  label,
   required,
 }: {
   receipt: ReturnType<typeof useReceipt>;
+  label: string;
   required: boolean;
 }) {
-  const t = useTranslations("backoffice.fleet.expenses");
   const input = useRef<HTMLInputElement>(null);
   return (
     <FilePicker
       inputRef={input}
-      label={t("receipt")}
+      label={label}
       required={required}
       file={receipt.file}
       error={receipt.error}

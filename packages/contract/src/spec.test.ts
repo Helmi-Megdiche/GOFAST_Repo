@@ -5,7 +5,13 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
 import { pbkdf2Sync } from "node:crypto";
-import { BANK_LIMITS, CLAIM_CATEGORIES, FAILURE_REASONS } from "@fastgo/domain";
+import {
+  BANK_LIMITS,
+  CLAIM_CATEGORIES,
+  DOCUMENTS,
+  FAILURE_REASONS,
+  type DocumentKind,
+} from "@fastgo/domain";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
 /**
@@ -6641,6 +6647,32 @@ describe("GES-10: the supplier purchases", () => {
     expect(JSON.stringify(props("FleetExpense").purchase)).toContain("SupplierPurchaseRef");
     expect(JSON.stringify(op("listFleetExpenses").op.parameters)).toContain('"name":"purchase"');
   });
+
+  it("GES-10 GES-02: its files are documents of the library, linked to the purchase", () => {
+    expect(schemas.DocumentKind?.enum).toContain("purchase_document");
+    expect(schemas.DocumentUploadKind?.enum).toContain("purchase_document");
+    expect(schemas.DocumentLinkType?.enum).toContain("purchase");
+    expect(schemas.SupplierPurchase?.required).toContain("documents");
+    for (const id of ["listDocuments", "createDocument", "getDocumentFile", "listDocumentLinks"])
+      expect(String(op(id).op.description), id).toContain("purchase_document");
+  });
+
+  it.each([
+    ["claim_file", "getTicketAttachment"],
+    ["payment_proof", "getPaymentProof"],
+    ["cod_statement", "getCodPayoutPdf"],
+  ])(
+    "GES-02 DR31: %s is read in the library by the staff of %s, and never uploaded there",
+    (kind, route) => {
+      expect(schemas.DocumentKind?.enum).toContain(kind);
+      expect(schemas.DocumentSource?.enum).toContain(kind);
+      expect(schemas.DocumentUploadKind?.enum).not.toContain(kind);
+      const staff = rolesOf(route).filter((r) => r !== "individual" && r !== "merchant");
+      expect([...DOCUMENTS[kind as DocumentKind].readers].sort()).toEqual(staff);
+      for (const id of ["listDocuments", "getDocumentFile"])
+        expect(String(op(id).op.description), id).toContain(`\`${kind}\``);
+    },
+  );
 
   it("GES-10: the refusals are named", () => {
     const text = (id: string) => String(op(id).op.description);

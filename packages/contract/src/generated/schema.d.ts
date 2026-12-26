@@ -1426,7 +1426,7 @@ export interface paths {
         };
         /**
          * Find what a new document can be linked to
-         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles, expenses or HR files for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. For `expense_receipt` (GES-07, PROVISIONAL), an expense not removed: its supplier, or the plate (with or without spaces) or name of its vehicle, contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. An HR file (`staff_document`): its full name contains `q`, people with or without an account, and those who have left. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR36). Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
+         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles, expenses, HR files or supplier purchases for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. For `expense_receipt` (GES-07, PROVISIONAL), an expense not removed: its supplier, or the plate (with or without spaces) or name of its vehicle, contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. An HR file (`staff_document`): its full name contains `q`, people with or without an account, and those who have left. A supplier purchase (`purchase_document`, GES-10, PROVISIONAL), not removed: its supplier or number contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR36); `purchase_document` accountant, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
          */
         get: operations["listDocumentLinks"];
         put?: never;
@@ -1446,25 +1446,29 @@ export interface paths {
         };
         /**
          * List the documents the platform holds
-         * @description Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of five sources; nothing is stored twice. A role reads, and finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
+         * @description Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of eight sources; nothing is stored twice. A role reads, and finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
          *     - `invoice`, `credit_note` (issued only): management, operations, customer_service, accountant, admin (DR25). - `delivery_proof` (a photo or a signature of a proof the server accepted; an image of a refused proof is never here): operations, agent,
          *       customer_service, admin, as for `getTicketProofs`.
          *     - The papers of an accepted driver application (`source` `driver_application`, kinds `driver_document` and `vehicle_document`):
          *       management, operations, logistics, admin, never hr (DR19).
-         *     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
+         *     - `claim_file`, the files of the messages of a claim, internal notes included: management, operations, agent, logistics, customer_service,
+         *       accountant, admin, as for `getTicketAttachment` (DR21). A file not sent yet and the file of a contact request, which is linked to no
+         *       order, are never here.
+         *     - `payment_proof`: accountant only, as for `getPaymentProof` (DR26); that of a canceled payment too. - `cod_statement`: management, operations, accountant, admin, as for `getCodPayoutPdf` (DR30). - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
          *       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
          *       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
          *       admin (DR19); `expense_receipt` management, operations, logistics, accountant, admin (GES-07, those who read the expenses); `staff_document` management,
-         *       hr (DR36: not admin and not operations).
+         *       hr (DR36: not admin and not operations); `purchase_document` management, operations, accountant, admin (GES-10, those who read the
+         *       purchases).
          *
-         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR31, DR36). Management and operations add and remove nothing. Who removes an upload: admin any but a `staff_document`; hr any `driver_document` and any `staff_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an invoice and never erased by a period (PROVISIONAL, no setting). The receipts of a removed expense are not listed and answer 404. Newest first (`added_at`, then `id`), cursor pagination.
+         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR31, DR36); `purchase_document` accountant, admin. Management and operations add and remove nothing. Who removes an upload: admin any but a `staff_document`; hr any `driver_document` and any `staff_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an invoice and never erased by a period (PROVISIONAL, no setting), and so is a `purchase_document`. The receipts of a removed expense and the files of a removed purchase are not listed and answer 404. Newest first (`added_at`, then `id`), cursor pagination.
          *     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its period.
          */
         get: operations["listDocuments"];
         put?: never;
         /**
-         * Add a document to an order, a customer, a driver, a vehicle, an expense or an HR file
-         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per expense, in a closed accounting month too; `staff_document` to an HR file, of somebody who has left or not (hr only, GES-06, DR36). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active, a removed expense); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document`, `vehicle_document` and `staff_document` take an expiry date.
+         * Add a document to an order, a customer, a driver, a vehicle, an expense, an HR file or a supplier purchase
+         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per expense, in a closed accounting month too; `staff_document` to an HR file, of somebody who has left or not (hr only, GES-06, DR36); `purchase_document` to a supplier purchase (accountant, admin; GES-10), several per purchase, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active, a removed expense or purchase); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document`, `vehicle_document` and `staff_document` take an expiry date.
          */
         post: operations["createDocument"];
         delete?: never;
@@ -1485,7 +1489,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an uploaded document
-         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any but a `staff_document`, which it does not read (404, DR36); hr any `driver_document` and any `staff_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. GES-07: an `expense_receipt` is removed by admin (any) or by the logistics or accountant who added it; while the accounting month of its expense is closed, 409 STATE_CONFLICT on `id` with `monthClosed`, nothing written (a receipt already removed still answers 204). Its file is never erased by a period. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
+         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any but a `staff_document`, which it does not read (404, DR36); hr any `driver_document` and any `staff_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. GES-07: an `expense_receipt` is removed by admin (any) or by the logistics or accountant who added it; while the accounting month of its expense is closed, 409 STATE_CONFLICT on `id` with `monthClosed`, nothing written (a receipt already removed still answers 204). GES-10: a `purchase_document` the same way, by admin (any) or the accountant who added it, with the month of its purchase. Its file is never erased by a period. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
          */
         delete: operations["removeDocument"];
         options?: never;
@@ -1502,7 +1506,7 @@ export interface paths {
         };
         /**
          * Open a document
-         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed); `staff_document` management, hr (DR36). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
+         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed); `staff_document` management, hr (DR36); `purchase_document` management, operations, accountant, admin (404 once its purchase is removed). A `claim_file` management, operations, agent, logistics, customer_service, accountant, admin (DR21); a `payment_proof` accountant (DR26); a `cod_statement` management, operations, accountant, admin (DR30). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
          */
         get: operations["getDocumentFile"];
         put?: never;
@@ -5404,7 +5408,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a supplier purchase
-         * @description Addition to the cahier (GES-10). Comptable only. Kept as removed: it leaves the lists and the totals, and the fleet expenses it covered are free again, otherwise unchanged. 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404: unknown. Sent again, 204 and nothing is written. Written in the audit log.
+         * @description Addition to the cahier (GES-10). Comptable only. Kept as removed: it leaves the lists and the totals, and the fleet expenses it covered are free again, otherwise unchanged. 409 STATE_CONFLICT on `id` with `monthClosed` when its accounting month is closed (XA10). 404: unknown. Sent again, 204 and nothing is written. Its files leave the documents library with it; they are kept, not erased. Written in the audit log.
          */
         delete: operations["removeSupplierPurchase"];
         options?: never;
@@ -7943,13 +7947,13 @@ export interface components {
              * @description The last day the paper is valid, when one was given at the upload. Null otherwise.
              */
             expires_on: string | null;
-            /** @description The id at its source: of the invoice, the credit note, the proof image, the file of the application or the upload. With `source` it names the document. */
+            /** @description The id at its source: of the invoice, the credit note, the proof image, the file of the application, the file of the claim, the payment, the COD payout or the upload. With `source` it names the document. */
             id: components["schemas"]["ResourceId"];
-            /** @description How long the document is kept, in months: 120 for an invoice, a credit note and an `expense_receipt` (never erased), 12 for a delivery proof, the setting of its kind for an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the duration of the contract, as screen A28 writes it). */
+            /** @description How long the document is kept, in months: 120 for an invoice, a credit note, an `expense_receipt`, a `purchase_document`, a `payment_proof` and a `cod_statement` (never erased), 12 for a delivery proof, the setting of its kind for an upload (`document_*_months`). Always null for a paper of a driver application and for a `claim_file` (kept as long as the claim). Null: no period is decided and no period erases it. A screen shows `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the duration of the contract, as screen A28 writes it). */
             keep_months: number | null;
             kind: components["schemas"]["DocumentKind"];
             link: components["schemas"]["DocumentLink"];
-            /** @description The file name to show. An invoice or a credit note: `<number>.pdf`. A proof: `<tracking number>-<photo or signature>.<ext>`. A paper of an application: `<reference>-<paper>.<ext>`. An upload: the sender's name, cleaned, at most 100 characters. */
+            /** @description The file name to show. An invoice or a credit note: `<number>.pdf`. A proof: `<tracking number>-<photo or signature>.<ext>`. A paper of an application: `<reference>-<paper>.<ext>`. A payment proof: `<invoice number>-payment.<ext>`. A COD statement: `cod-<payout day>.pdf`. A file of a claim or an upload: the sender's name, cleaned, at most 100 characters. */
             name: string;
             source: components["schemas"]["DocumentSource"];
         };
@@ -7963,48 +7967,48 @@ export interface components {
             /** Format: binary */
             file: string;
             kind: components["schemas"]["DocumentUploadKind"];
-            /** @description The order, customer record, driver, vehicle, expense of the fleet or HR file the kind is linked to. */
+            /** @description The order, customer record, driver, vehicle, expense of the fleet, HR file or supplier purchase the kind is linked to. */
             link_id: components["schemas"]["ResourceId"];
         };
         /**
-         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet and `staff_document` (GES-06, DR36) a paper of an HR file. Who reads, adds and removes each kind: `listDocuments`.
+         * @description `invoice`, `credit_note` (issued only), `delivery_proof`, `claim_file`, `payment_proof` and `cod_statement` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet and `staff_document` (GES-06, DR36) a paper of an HR file; `purchase_document` (GES-10) is a file of a supplier purchase, its invoice for example. Who reads, adds and removes each kind: `listDocuments`.
          * @enum {string}
          */
-        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt" | "staff_document";
+        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt" | "staff_document" | "purchase_document" | "claim_file" | "payment_proof" | "cod_statement";
         DocumentLink: {
             id: components["schemas"]["ResourceId"];
-            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its supplier, those it has, joined as for a vehicle. Of an HR file: its full name. Empty when that name was erased. */
+            /** @description The tracking number of the order, the name of the customer (of an invoice or a payment proof, the buyer as written on the invoice), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its supplier, those it has, joined as for a vehicle. Of an HR file: its full name. Of a supplier purchase (PROVISIONAL): its day, its supplier and its number, those it has, joined the same way. Of a claim: its reference, which `getStaffTicket` takes. Empty when that name was erased. */
             label: string;
             type: components["schemas"]["DocumentLinkType"];
         };
         DocumentLinkOption: {
             id: components["schemas"]["ResourceId"];
-            /** @description A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense, or the full name of an HR file. Never a phone number. */
+            /** @description A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense, or the full name of an HR file, or the day, supplier and number of a purchase. Never a phone number. */
             label: string;
         };
         DocumentLinkOptionList: {
             items: components["schemas"]["DocumentLinkOption"][];
         };
         /**
-         * @description `customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07), `staff` an HR file (GES-06).
+         * @description `customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07), `staff` an HR file (GES-06), `purchase` a supplier purchase (GES-10), `claim` a claim.
          * @enum {string}
          */
-        DocumentLinkType: "order" | "customer" | "driver" | "vehicle" | "expense" | "staff";
+        DocumentLinkType: "order" | "customer" | "driver" | "vehicle" | "expense" | "staff" | "purchase" | "claim";
         DocumentPage: {
             items: components["schemas"]["Document"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
         /**
-         * @description Where the document is held. `proof` is an image of a delivery proof; `driver_application` a paper of an accepted driver application; `upload` a file added with `createDocument`.
+         * @description Where the document is held. `proof` is an image of a delivery proof; `driver_application` a paper of an accepted driver application; `claim_file` a file sent with a message of a claim; `payment_proof` the proof of a payment of an invoice; `cod_statement` the statement of a COD payout; `upload` a file added with `createDocument`.
          * @enum {string}
          */
-        DocumentSource: "invoice" | "credit_note" | "proof" | "driver_application" | "upload";
+        DocumentSource: "invoice" | "credit_note" | "proof" | "driver_application" | "claim_file" | "payment_proof" | "cod_statement" | "upload";
         /**
          * @description The kinds `createDocument` takes.
          * @enum {string}
          */
-        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt" | "staff_document";
+        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt" | "staff_document" | "purchase_document";
         DriverApplication: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
             decided_by: {
@@ -12975,7 +12979,9 @@ export interface components {
              * @description In Africa/Tunis.
              */
             bought_on: string;
-            /** @description False when the month of `bought_on` is closed (XA10), whoever reads. It says nothing of the role. */
+            /** @description Those not removed, oldest first. Added with `createDocument`, a closed month included. Empty when none was added yet. */
+            documents: components["schemas"]["SupplierPurchaseDocument"][];
+            /** @description False when the month of `bought_on` is closed (XA10), whoever reads. A file can still be added then. It says nothing of the role. */
             editable: boolean;
             entered_at: components["schemas"]["UtcTimestamp"];
             entered_by: components["schemas"]["PaymentActor"];
@@ -13015,6 +13021,14 @@ export interface components {
             note?: components["schemas"]["FleetNote"] | null;
             reference?: components["schemas"]["PurchaseReference"] | null;
             supplier: components["schemas"]["PurchaseSupplier"];
+        };
+        /** @description A file of the purchase, a document of the library (kind `purchase_document`, source `upload`). */
+        SupplierPurchaseDocument: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            /** @description The id of the document; `getDocumentFile` opens it with `source` `upload`. */
+            id: components["schemas"]["ResourceId"];
+            name: string;
         };
         /** @description A fleet expense the purchase covers. Its money is part of the purchase, never added to it. */
         SupplierPurchaseExpense: {
@@ -16454,13 +16468,13 @@ export interface operations {
                 kind?: components["schemas"]["DocumentKind"][];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description The id of that order, customer record, driver, vehicle, expense or HR file. Goes with `link_type`. */
+                /** @description The id of that order, customer record, driver, vehicle, expense, HR file, supplier purchase or claim. Goes with `link_type`. */
                 link_id?: components["schemas"]["ResourceId"];
-                /** @description With `link_id`, keeps the documents of one order, customer, driver, vehicle, expense or HR file. One without the other is 400. */
+                /** @description With `link_id`, keeps the documents of one order, customer, driver, vehicle, expense, HR file, supplier purchase or claim. One without the other is 400. */
                 link_type?: components["schemas"]["DocumentLinkType"];
                 /** @description Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as one that matches `q`. Ignored without `q`. */
                 match_kind?: components["schemas"]["DocumentKind"][];
-                /** @description Keeps the documents whose name, number or link label contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                /** @description Keeps the documents whose name, number or link label contains this text, letter case ignored. A `claim_file` is also found by the tracking number of its order. Trimmed; only spaces is no filter. */
                 q?: string;
             };
             header?: never;
@@ -16560,7 +16574,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file. `lang` is used for `invoice` and `credit_note` only, whose PDF is made on each call. */
+            /** @description The file. `lang` is used for `invoice`, `credit_note` and `cod_statement` only, whose PDF is made on each call. */
             200: {
                 headers: {
                     "Cache-Control"?: "private, no-store";

@@ -325,10 +325,10 @@ function DocumentRow({
   const label = doc.link.label;
   const linked = !label ? (
     <span className="text-muted">{t("noName")}</span>
-  ) : doc.link.type === "order" ? (
+  ) : doc.link.type === "order" || doc.link.type === "claim" ? (
     <Ltr>{label}</Ltr>
-  ) : doc.link.type === "expense" ? (
-    <ExpenseLabel label={label} />
+  ) : doc.link.type === "expense" || doc.link.type === "purchase" ? (
+    <DatedLabel label={label} />
   ) : (
     <Name>{label}</Name>
   );
@@ -384,13 +384,19 @@ function DocumentRow({
   );
 }
 
-/** "2026-12-20 · 123 TU 4567 · Station Agil": the day is shown in the reader's language. */
-function ExpenseLabel({ label }: { label: string }) {
+/** "2026-12-20 · 123 TU 4567 · Station Agil", an expense or a purchase: the day is shown in the reader's language. */
+function DatedLabel({ label }: { label: string }) {
   const [, day, rest] = /^(\d{4}-\d{2}-\d{2})(.*)$/.exec(label) ?? [];
   return day ? (
     <span>
       <DateOnly value={day} style="mediumDate" />
-      <bdi>{rest}</bdi>
+      {/* The separator stays outside: inside a Latin name it would end up on the far side of it in Arabic. */}
+      {rest ? (
+        <>
+          {" · "}
+          <bdi>{rest.replace(/^ · /, "")}</bdi>
+        </>
+      ) : null}
     </span>
   ) : (
     <Name>{label}</Name>

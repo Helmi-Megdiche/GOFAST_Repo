@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import type { Page } from "@playwright/test";
 import { errorReply } from "./drivers-fixtures";
 import type { Call } from "./helpers";
 
@@ -23,6 +24,7 @@ export const E_OIL = id("e1aa", 2);
 export const E_FUEL = id("e1aa", 3);
 export const P_GARAGE = id("5bbb", 1);
 export const P_CLOSED = id("5bbb", 2);
+export const D_INVOICE = id("d0cc", 1);
 
 const expense = (
   over: Partial<Expense> & Pick<Expense, "id" | "amount_millimes" | "spent_on">,
@@ -75,6 +77,7 @@ const purchase = (
   note: null,
   expenses: [],
   expenses_total_millimes: 0,
+  documents: [],
   editable: true,
   entered_by: { id: "u1", name: "Nadia B." },
   entered_at: NOW,
@@ -89,6 +92,7 @@ const PURCHASES = (): Purchase[] => [
     bought_on: "2026-12-15",
     amount_millimes: 214_750,
     note: "Rouleaux d'étiquettes et cartons",
+    documents: [{ id: D_INVOICE, name: "facture-el-amen.pdf", content_type: "application/pdf" }],
   }),
   purchase({
     id: P_CLOSED,
@@ -227,4 +231,60 @@ export function purchasesFake() {
     return answer ?? { status: 200, body: state.purchases[at] };
   };
   return { handler, state };
+}
+
+export type Upload = { key: string; body: string };
+
+/**
+ * POST /v1/documents and the file of a purchase. A multipart body is not JSON: it is routed apart. `answers`: given in turn, in place of
+ * the store.
+ */
+export async function purchaseFiles(page: Page, fake: ReturnType<typeof purchasesFake>) {
+  const state = {
+    uploads: [] as Upload[],
+    answers: [] as Reply[],
+    opened: [] as string[],
+    /** An upload is answered once this is settled. */
+    held: Promise.resolve(),
+  };
+  await page.route(/\/v1\/documents(\/|\?|$)/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const json = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (request.method() === "GET") {
+      state.opened.push(url.pathname + url.search);
+      return route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        body: "%PDF-1.4\n%%EOF",
+      });
+    }
+    const body = request.postDataBuffer()?.toString("latin1") ?? "";
+    state.uploads.push({ key: request.headers()["idempotency-key"]!, body });
+    await state.held;
+    const answer = state.answers.shift();
+    if (answer === "abort") return route.abort("connectionfailed");
+    if (answer) return json(answer.status, answer.body);
+    const linkId = /name="link_id"\r\n\r\n([^\r]+)/.exec(body)![1]!;
+    const name = /filename="([^"]+)"/.exec(body)![1]!;
+    const item = fake.state.purchases.find((p) => p.id === linkId)!;
+    const file = {
+      id: id("d0cc", state.uploads.length + 1),
+      name,
+      content_type: "image/png" as const,
+    };
+    item.documents.push(file);
+    return json(201, {
+      ...file,
+      source: "upload",
+      kind: "purchase_document",
+      link: { type: "purchase", id: linkId, label: item.supplier },
+      added_at: NOW,
+      keep_months: 120,
+      expires_on: null,
+      can_remove: false,
+    } satisfies Schemas["Document"]);
+  });
+  return state;
 }

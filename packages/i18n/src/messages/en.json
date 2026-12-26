@@ -7468,7 +7468,9 @@
         "vehicules": "Vehicles",
         "autres": "Others",
         "justificatifs": "Receipts",
-        "rh": "HR"
+        "rh": "HR",
+        "reclamations": "Claims",
+        "reversements": "Payouts"
       },
       "caption": "Documents",
       "listHeading": "Document list",
@@ -7490,7 +7492,11 @@
         "driver_document": "Driver document",
         "vehicle_document": "Vehicle document",
         "expense_receipt": "Expense receipt",
-        "staff_document": "HR document"
+        "staff_document": "HR document",
+        "purchase_document": "Purchase file",
+        "claim_file": "Claim attachment",
+        "payment_proof": "Proof of payment",
+        "cod_statement": "COD statement"
       },
       "noName": "Name erased",
       "empty": "No documents.",
@@ -7508,7 +7514,8 @@
         "years": "{count, plural, one {<n>#</n> year} other {<n>#</n> years}}",
         "months": "{count, plural, one {<n>#</n> month} other {<n>#</n> months}}",
         "contract": "Life of the contract",
-        "unset": "To be set"
+        "unset": "To be set",
+        "claim": "Life of the claim"
       },
       "failure": {
         "gone": "This document is no longer available: it was removed or erased.",
@@ -7525,7 +7532,8 @@
         "forbidden": "You are not allowed to remove this document.",
         "gone": "This document no longer exists. Close this window to refresh the list.",
         "unavailable": "The document was not removed. Try again.",
-        "lost": "No answer received: the document may have been removed. Close this window to read the list again."
+        "lost": "No answer received: the document may have been removed. Close this window to read the list again.",
+        "monthClosed": "The accounting month is closed: this document can no longer be removed."
       },
       "form": {
         "title": "Add a document",
@@ -7537,7 +7545,8 @@
           "driver": "Driver (name)",
           "vehicle": "Vehicle (plate, name or driver)",
           "expense": "Expense (supplier, vehicle or day YYYY-MM-DD)",
-          "staff": "Person (name)"
+          "staff": "Person (name)",
+          "purchase": "Purchase (supplier, number or day YYYY-MM-DD)"
         },
         "linkHint": "Type at least 2 characters, then pick from the list.",
         "searching": "Searching…",
@@ -8208,7 +8217,9 @@
         "correctKm": "Correct the mileage",
         "correctKmOf": "Correct the mileage: {category}, {day}",
         "kmOnly": "The month is closed: only the mileage can still be corrected. Clear the field to remove it.",
-        "purchase": "Purchase: <what></what>"
+        "purchase": "Purchase: <what></what>",
+        "addedCheckReceipt": "Expense added. Check in the list whether the receipt arrived.",
+        "savedUnsure": "The expense is saved, but we do not know whether the receipt arrived. You can send the same file again here: it will not be added twice."
       },
       "mileage": {
         "title": "Mileage",
@@ -9087,7 +9098,8 @@
         "note": "Note",
         "fleet": "Of which fleet",
         "amount": "Amount",
-        "actions": "Actions"
+        "actions": "Actions",
+        "files": "Files"
       },
       "covered": "{count, plural, one {<n>#</n> expense} other {<n>#</n> expenses}}",
       "overBadge": "Above the purchase",
@@ -9118,7 +9130,17 @@
       "removeText": "It leaves the list and the total. The fleet expenses it covered stay, without a purchase.",
       "added": "Purchase added.",
       "saved": "Purchase saved.",
-      "removed": "Purchase removed."
+      "removed": "Purchase removed.",
+      "attachLabel": "Attach a file: {supplier}, {day}",
+      "attachTitle": "Attach a file",
+      "send": "Send the file",
+      "retrySend": "Send the file again",
+      "savedNotSent": "The purchase is saved, but the file was not sent. Send it again here: the purchase will not be created twice.",
+      "skip": "Finish without a file",
+      "addedWithoutFile": "Purchase added without a file.",
+      "fileAdded": "File added.",
+      "addedCheckFile": "Purchase added. Check in the list whether the file arrived.",
+      "savedUnsure": "The purchase is saved, but we do not know whether the file arrived. You can send the same file again here: it will not be added twice."
     }
   },
   "driverApp": {

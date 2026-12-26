@@ -2407,6 +2407,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.link.driver` | السائق (الاسم) | Livreur (nom) | [ ] |
 | `backoffice.documents.form.link.expense` | المصروف (المزوّد أو المركبة أو اليوم YYYY-MM-DD) | Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ) | [ ] |
 | `backoffice.documents.form.link.order` | الطلبية (رقم التتبع) | Commande (numéro de suivi) | [ ] |
+| `backoffice.documents.form.link.purchase` | عملية الشراء (المزوّد أو الرقم أو اليوم YYYY-MM-DD) | Achat (fournisseur, numéro ou jour AAAA-MM-JJ) | [ ] |
 | `backoffice.documents.form.link.staff` | الشخص (الاسم) | Personne (nom) | [ ] |
 | `backoffice.documents.form.link.vehicle` | المركبة (رقم التسجيل أو الاسم أو السائق) | Véhicule (immatriculation, nom ou livreur) | [ ] |
 | `backoffice.documents.form.linkHint` | أدخل حرفين على الأقل ثم اختر من القائمة. | Saisissez au moins 2 caractères, puis choisissez dans la liste. | [ ] |
@@ -2419,6 +2420,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.sending` | جارٍ الإرسال والفحص ضد الفيروسات… | Envoi et analyse antivirus… | [ ] |
 | `backoffice.documents.form.submit` | إضافة | Ajouter | [ ] |
 | `backoffice.documents.form.title` | إضافة وثيقة | Ajouter un document | [ ] |
+| `backoffice.documents.kinds.claim_file` | مرفق شكوى | Pièce jointe de réclamation | [ ] |
+| `backoffice.documents.kinds.cod_statement` | كشف الدفع عند الاستلام | Relevé COD | [ ] |
 | `backoffice.documents.kinds.contract` | عقد حريف | Contrat client | [ ] |
 | `backoffice.documents.kinds.credit_note` | إشعار دائن | Avoir | [ ] |
 | `backoffice.documents.kinds.customer_document` | وثيقة حريف | Document client | [ ] |
@@ -2427,6 +2430,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.kinds.expense_receipt` | وثيقة إثبات مصروف | Justificatif de dépense | [ ] |
 | `backoffice.documents.kinds.invoice` | فاتورة | Facture | [ ] |
 | `backoffice.documents.kinds.order_document` | وثيقة طلبية | Document de commande | [ ] |
+| `backoffice.documents.kinds.payment_proof` | وثيقة إثبات الدفعة | Preuve de paiement | [ ] |
+| `backoffice.documents.kinds.purchase_document` | وثيقة شراء | Pièce d'achat | [ ] |
 | `backoffice.documents.kinds.staff_document` | وثيقة موارد بشرية | Document RH | [ ] |
 | `backoffice.documents.kinds.vehicle_document` | وثيقة مركبة | Document véhicule | [ ] |
 | `backoffice.documents.listHeading` | قائمة الوثائق | Liste des documents | [ ] |
@@ -2440,12 +2445,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.removal.forbidden` | ليست لديك صلاحية سحب هذه الوثيقة. | Vous n'avez pas le droit de retirer ce document. | [ ] |
 | `backoffice.documents.removal.gone` | هذه الوثيقة لم تعد موجودة. أغلق هذه النافذة لتحديث القائمة. | Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste. | [ ] |
 | `backoffice.documents.removal.lost` | لم يصل أي رد: ربما تم سحب الوثيقة. أغلق هذه النافذة لإعادة قراءة القائمة. | Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste. | [ ] |
+| `backoffice.documents.removal.monthClosed` | الشهر المحاسبي مقفل: لم يعد بالإمكان سحب هذه الوثيقة. | Le mois est clôturé en comptabilité : ce document ne peut plus être retiré. | [ ] |
 | `backoffice.documents.removal.sending` | جارٍ السحب… | Retrait… | [ ] |
 | `backoffice.documents.removal.text` | تُزال الوثيقة من القائمة ولا يمكن فتحها بعد ذلك. لا يُمحى الملف الآن: يُحفظ إلى نهاية مدة حفظه، وما دامت هذه المدة غير محددة. | Le document quitte la liste et ne peut plus être ouvert. Le fichier n'est pas effacé maintenant : il est gardé jusqu'à la fin de sa durée de conservation, et tant que cette durée n'est pas fixée. | [ ] |
 | `backoffice.documents.removal.title` | سحب هذه الوثيقة؟ | Retirer ce document ? | [ ] |
 | `backoffice.documents.removal.unavailable` | لم تُسحب الوثيقة. أعد المحاولة. | Le retrait n'a pas abouti. Réessayez. | [ ] |
 | `backoffice.documents.remove` | سحب | Retirer | [ ] |
 | `backoffice.documents.removeOf` | سحب {name} | Retirer {name} | [ ] |
+| `backoffice.documents.retention.claim` | مدة الشكوى | Durée de la réclamation | [ ] |
 | `backoffice.documents.retention.contract` | مدة العقد | Durée du contrat | [ ] |
 | `backoffice.documents.retention.expired` | منتهية الصلاحية منذ <date></date> | Expiré depuis le <date></date> | [ ] |
 | `backoffice.documents.retention.expiresIn` | {count, plural, zero {تنتهي صلاحيتها اليوم} one {تنتهي صلاحيتها بعد يوم واحد} two {تنتهي صلاحيتها بعد يومين} few {تنتهي صلاحيتها بعد <n>#</n> أيام} many {تنتهي صلاحيتها بعد <n>#</n> يومًا} other {تنتهي صلاحيتها بعد <n>#</n> يوم}} | {count, plural, one {Expire dans <n>#</n> j} other {Expire dans <n>#</n> j}} | [ ] |
@@ -2468,6 +2475,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.views.factures` | الفواتير | Factures | [ ] |
 | `backoffice.documents.views.justificatifs` | وثائق الإثبات | Justificatifs | [ ] |
 | `backoffice.documents.views.preuves` | الإثباتات | Preuves | [ ] |
+| `backoffice.documents.views.reclamations` | الشكاوى | Réclamations | [ ] |
+| `backoffice.documents.views.reversements` | التحويلات | Reversements | [ ] |
 | `backoffice.documents.views.rh` | الموارد البشرية | RH | [ ] |
 | `backoffice.documents.views.vehicules` | المركبات | Véhicules | [ ] |
 | `backoffice.documents.viewsLabel` | التصفية حسب النوع | Filtrer par type | [ ] |
@@ -2988,6 +2997,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.errors.workRequired` | حدّد العمل المطلوب. | Indiquez le travail à faire. | [ ] |
 | `backoffice.fleet.expenses.add` | إضافة مصروف | Ajouter une dépense | [ ] |
 | `backoffice.fleet.expenses.added` | تمت إضافة المصروف. | Dépense ajoutée. | [ ] |
+| `backoffice.fleet.expenses.addedCheckReceipt` | تمت إضافة المصروف. تحقّق في القائمة من وصول وثيقة الإثبات. | Dépense ajoutée. Vérifiez dans la liste si le justificatif est arrivé. | [ ] |
 | `backoffice.fleet.expenses.addedWithoutReceipt` | تمت إضافة المصروف دون وثيقة إثبات. | Dépense ajoutée sans justificatif. | [ ] |
 | `backoffice.fleet.expenses.allCategories` | كلّ الأصناف | Toutes les catégories | [ ] |
 | `backoffice.fleet.expenses.allVehicles` | كلّ المركبات | Tous les véhicules | [ ] |
@@ -3046,6 +3056,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.expenses.retrySend` | إعادة إرسال وثيقة الإثبات | Renvoyer le justificatif | [ ] |
 | `backoffice.fleet.expenses.saved` | تم حفظ المصروف. | Dépense enregistrée. | [ ] |
 | `backoffice.fleet.expenses.savedNotSent` | حُفظ المصروف، لكن وثيقة الإثبات لم تُرسل. أعد إرسالها هنا: لن يُنشأ المصروف مرّة ثانية. | La dépense est enregistrée, mais le justificatif n'a pas été envoyé. Renvoyez-le ici : la dépense ne sera pas créée une deuxième fois. | [ ] |
+| `backoffice.fleet.expenses.savedUnsure` | حُفظ المصروف، لكننا لا نعرف هل وصلت وثيقة الإثبات. يمكنك إعادة إرسال الملف نفسه هنا: لن يُضاف مرّتين. | La dépense est enregistrée, mais nous ne savons pas si le justificatif est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois. | [ ] |
 | `backoffice.fleet.expenses.send` | إرسال وثيقة الإثبات | Envoyer le justificatif | [ ] |
 | `backoffice.fleet.expenses.sendingFile` | جارٍ الإرسال والفحص ضدّ الفيروسات… | Envoi et analyse antivirus… | [ ] |
 | `backoffice.fleet.expenses.skip` | إنهاء دون وثيقة إثبات | Terminer sans justificatif | [ ] |
@@ -4958,7 +4969,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
 | `backoffice.purchases.add` | إضافة عملية شراء | Ajouter un achat | [ ] |
 | `backoffice.purchases.added` | تمت إضافة عملية الشراء. | Achat ajouté. | [ ] |
+| `backoffice.purchases.addedCheckFile` | تمت إضافة عملية الشراء. تحقّق في القائمة من وصول الملف. | Achat ajouté. Vérifiez dans la liste si le fichier est arrivé. | [ ] |
+| `backoffice.purchases.addedWithoutFile` | تمت إضافة عملية الشراء دون ملف. | Achat ajouté sans fichier. | [ ] |
 | `backoffice.purchases.amount` | المبلغ باحتساب الأداءات (TND) | Montant TTC (TND) | [ ] |
+| `backoffice.purchases.attachLabel` | إرفاق ملف: {supplier}، {day} | Joindre un fichier : {supplier}, {day} | [ ] |
+| `backoffice.purchases.attachTitle` | إرفاق ملف | Joindre un fichier | [ ] |
 | `backoffice.purchases.badPeriod` | تاريخ النهاية يسبق تاريخ البداية. | La date de fin est avant la date de début. | [ ] |
 | `backoffice.purchases.caption` | قائمة المشتريات | Liste des achats | [ ] |
 | `backoffice.purchases.clear` | مسح التصفية | Effacer les filtres | [ ] |
@@ -4968,6 +4983,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.purchases.columns.actions` | الإجراءات | Actions | [ ] |
 | `backoffice.purchases.columns.amount` | المبلغ | Montant | [ ] |
 | `backoffice.purchases.columns.day` | التاريخ | Date | [ ] |
+| `backoffice.purchases.columns.files` | الملفات | Fichiers | [ ] |
 | `backoffice.purchases.columns.fleet` | منها للأسطول | Dont flotte | [ ] |
 | `backoffice.purchases.columns.note` | ملاحظة | Note | [ ] |
 | `backoffice.purchases.columns.supplier` | المزوّد | Fournisseur | [ ] |
@@ -4982,6 +4998,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.purchases.error` | تعذّر تحميل المشتريات. | Impossible de charger les achats. | [ ] |
 | `backoffice.purchases.expenses` | مصاريف الأسطول المشمولة | Dépenses de flotte couvertes | [ ] |
 | `backoffice.purchases.expensesError` | تعذّر تحميل المصاريف. | Impossible de charger les dépenses. | [ ] |
+| `backoffice.purchases.fileAdded` | تمت إضافة الملف. | Fichier ajouté. | [ ] |
 | `backoffice.purchases.filtersLabel` | تصفية المشتريات | Filtrer les achats | [ ] |
 | `backoffice.purchases.from` | من | Du | [ ] |
 | `backoffice.purchases.loading` | جارٍ تحميل المشتريات… | Chargement des achats… | [ ] |
@@ -5000,8 +5017,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.purchases.removeTitle` | حذف عملية الشراء هذه؟ | Retirer cet achat ? | [ ] |
 | `backoffice.purchases.removed` | تم حذف عملية الشراء. | Achat retiré. | [ ] |
 | `backoffice.purchases.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.purchases.retrySend` | إعادة إرسال الملف | Renvoyer le fichier | [ ] |
 | `backoffice.purchases.saved` | تم حفظ عملية الشراء. | Achat enregistré. | [ ] |
+| `backoffice.purchases.savedNotSent` | حُفظت عملية الشراء، لكن الملف لم يُرسل. أعد إرساله هنا: لن تُنشأ عملية الشراء مرّة ثانية. | L'achat est enregistré, mais le fichier n'a pas été envoyé. Renvoyez-le ici : l'achat ne sera pas créé une deuxième fois. | [ ] |
+| `backoffice.purchases.savedUnsure` | حُفظت عملية الشراء، لكننا لا نعرف هل وصل الملف. يمكنك إعادة إرسال الملف نفسه هنا: لن يُضاف مرّتين. | L'achat est enregistré, mais nous ne savons pas si le fichier est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois. | [ ] |
 | `backoffice.purchases.search` | المزوّد أو الرقم | Fournisseur ou numéro | [ ] |
+| `backoffice.purchases.send` | إرسال الملف | Envoyer le fichier | [ ] |
+| `backoffice.purchases.skip` | إنهاء دون ملف | Terminer sans fichier | [ ] |
 | `backoffice.purchases.subtitle` | المشتريات من المزوّدين | Achats auprès des fournisseurs | [ ] |
 | `backoffice.purchases.supplier` | المزوّد | Fournisseur | [ ] |
 | `backoffice.purchases.ticked` | {count, plural, =0 {لم يُحدّد أيّ مصروف} one {مصروف محدّد واحد} two {مصروفان محدّدان} few {<n>#</n> مصاريف محدّدة} many {<n>#</n> مصروفًا محدّدًا} other {<n>#</n> مصروف محدّد}} | {count, plural, =0 {Aucune dépense cochée} one {<n>#</n> dépense cochée} other {<n>#</n> dépenses cochées}} | [ ] |

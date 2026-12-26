@@ -1109,7 +1109,17 @@ const DRIVER_WRITER: Record<string, Rights> = {
   },
   "gestion.supplier_purchase_expenses": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.documents": {
-    c: { SELECT: ["created_at", "expense_id", "file_id", "id", "kind", "removed_at"] },
+    c: {
+      SELECT: [
+        "created_at",
+        "expense_id",
+        "file_id",
+        "id",
+        "kind",
+        "purchase_id", // GES-10 (0191)
+        "removed_at",
+      ],
+    },
   },
   "core.files": {
     t: ["DELETE"],
@@ -1488,6 +1498,13 @@ const ORDER_WRITER: Record<string, Rights> = {
   // GES-02 (0133): the documents library: its uploads, the proof images and the papers of the accepted applications.
   // GES-06 (0153): the library names the person of an HR file.
   "gestion.staff_files": { c: { SELECT: ["full_name", "id"] } },
+  // GES-10 (0191): a file is added to a purchase not removed; the update right serves its lock alone, the policy refuses every update.
+  "gestion.supplier_purchases": {
+    c: {
+      SELECT: ["bought_on", "id", "reference", "removed_at", "supplier"],
+      UPDATE: ["removed_at"],
+    },
+  },
   "core.documents": {
     c: {
       SELECT: [
@@ -1502,6 +1519,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "id",
         "kind",
         "order_id",
+        "purchase_id", // GES-10 (0191)
         "removed_at",
         "staff_file_id", // GES-06 (0153)
         "vehicle_id", // GES-03 (0142)
@@ -1518,6 +1536,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "id",
         "kind",
         "order_id",
+        "purchase_id", // GES-10 (0191)
         "staff_file_id",
         "vehicle_id",
       ],

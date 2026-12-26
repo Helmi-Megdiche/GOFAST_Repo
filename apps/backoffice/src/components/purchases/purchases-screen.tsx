@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { BackofficeRole } from "@fastgo/domain";
+import { formatDate, type Locale } from "@fastgo/i18n";
 import {
   Badge,
   Button,
@@ -19,9 +20,11 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
+import { dateOnlyToInstant } from "@/lib/dates";
 import { createDocumentKeys } from "@/lib/documents";
 import {
   NO_PURCHASE_FILTERS,
+  attachesPurchaseFiles,
   PURCHASE_SEARCH_MAX,
   fetchPurchases,
   parsePurchaseFilters,
@@ -37,7 +40,9 @@ import {
 } from "@/lib/purchases";
 import { DateInput } from "../audit/filters";
 import { ConfirmDialog } from "../confirm-dialog";
-import { useFleetWrite } from "../fleet/form-dialog";
+import { FormDialog, useFleetWrite } from "../fleet/form-dialog";
+import { ReceiptPicker, useReceipt } from "../fleet/receipt";
+import { PurchaseFiles } from "./purchase-files";
 import { Notice } from "../fleet/parts";
 import { DateOnly, Money, Name, ltrNumber } from "../format";
 import { MoreFooter, usePagedList } from "../list";
@@ -48,7 +53,7 @@ import { useAddressFilters } from "../use-address-filters";
 import { useSearchField } from "../use-search-field";
 import { PurchaseDialog, PurchaseView } from "./purchase-dialog";
 
-type Done = "added" | "saved" | "removed";
+type Done = "added" | "addedWithoutFile" | "addedCheckFile" | "saved" | "removed" | "fileAdded";
 
 /**
  * A35 (GES-10, DR02): the supplier purchases. The accountant enters them; Direction, Opérations and Admin read. The filters are in the
@@ -63,6 +68,7 @@ function Purchases({ role }: { role: BackofficeRole }) {
   const t = useTranslations("backoffice.purchases");
   const params = useSearchParams();
   const writes = writesPurchases(role);
+  const attaches = attachesPurchaseFiles(role);
   const [filters, move] = useAddressFilters(
     parsePurchaseFilters(new URLSearchParams(params.toString())),
     purchaseSearch,
@@ -86,6 +92,7 @@ function Purchases({ role }: { role: BackofficeRole }) {
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<Purchase | null>(null);
   const [removing, setRemoving] = useState<Purchase | null>(null);
+  const [attaching, setAttaching] = useState<Purchase | null>(null);
   // The suppliers of the lists read so far, proposed in the form.
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const remember = useCallback((items: Purchase[]) => {
@@ -183,6 +190,8 @@ function Purchases({ role }: { role: BackofficeRole }) {
             query={query}
             filtered={filtered}
             writes={writes}
+            attaches={attaches}
+            onAttach={(item) => start(() => setAttaching(item))}
             onItems={remember}
             onOpen={(item) => start(() => setOpen(item))}
             onRemove={(item) => start(() => setRemoving(item))}
@@ -198,6 +207,7 @@ function Purchases({ role }: { role: BackofficeRole }) {
             closeForm();
             if (stale) refresh();
           }}
+          onCreated={refresh}
           onSaved={(what) => {
             closeForm();
             said(what);
@@ -205,6 +215,19 @@ function Purchases({ role }: { role: BackofficeRole }) {
         />
       ) : open ? (
         <PurchaseView item={open} onClose={() => setOpen(null)} />
+      ) : null}
+      {attaching ? (
+        <AttachDialog
+          item={attaching}
+          onClose={() => {
+            setAttaching(null);
+            refresh();
+          }}
+          onSent={() => {
+            setAttaching(null);
+            said("fileAdded");
+          }}
+        />
       ) : null}
       {removing ? (
         <RemovePurchase
@@ -228,6 +251,8 @@ function PurchaseTable({
   query,
   filtered,
   writes,
+  attaches,
+  onAttach,
   onItems,
   onOpen,
   onRemove,
@@ -236,12 +261,16 @@ function PurchaseTable({
   query: PurchaseQuery;
   filtered: boolean;
   writes: boolean;
+  attaches: boolean;
+  onAttach: (item: Purchase) => void;
   onItems: (items: Purchase[]) => void;
   onOpen: (item: Purchase) => void;
   onRemove: (item: Purchase) => void;
 }) {
   const t = useTranslations("backoffice.purchases");
   const actions = useTranslations("backoffice.fleet.actions");
+  const expenses = useTranslations("backoffice.fleet.expenses");
+  const locale = useLocale() as Locale;
   const paged = usePagedList<Purchase>(answer, (client, cursor) =>
     fetchPurchases(client, query, cursor),
   );
@@ -259,6 +288,7 @@ function PurchaseTable({
               <Th>{t("columns.note")}</Th>
               <Th>{t("columns.fleet")}</Th>
               <Th alignEnd>{t("columns.amount")}</Th>
+              <Th>{t("columns.files")}</Th>
               <Th>
                 <span className="sr-only">{t("columns.actions")}</span>
               </Th>
@@ -267,6 +297,7 @@ function PurchaseTable({
           <TBody>
             {paged.items.map((item) => {
               const words = { supplier: item.supplier };
+              const day = formatDate(dateOnlyToInstant(item.bought_on), locale, "mediumDate");
               const edits = writes && item.editable;
               return (
                 <Tr key={item.id} data-purchase={item.id}>
@@ -323,6 +354,25 @@ function PurchaseTable({
                   <Td label={t("columns.amount")} alignEnd className="whitespace-nowrap">
                     <span className="font-semibold tabular-nums">
                       <Money millimes={item.amount_millimes} />
+                    </span>
+                  </Td>
+                  <Td label={t("columns.files")}>
+                    <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                      {item.documents.length ? (
+                        <PurchaseFiles files={item.documents} />
+                      ) : (
+                        <span aria-hidden="true">–</span>
+                      )}
+                      {attaches ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t("attachLabel", { ...words, day })}
+                          onClick={() => onAttach(item)}
+                        >
+                          {expenses("attach")}
+                        </Button>
+                      ) : null}
                     </span>
                   </Td>
                   <Td alignEnd>
@@ -399,5 +449,45 @@ function RemovePurchase({
       </p>
       <p>{t("removeText")}</p>
     </ConfirmDialog>
+  );
+}
+
+/** A file added later, by those who may, also in a closed month. */
+function AttachDialog({
+  item,
+  onClose,
+  onSent,
+}: {
+  item: Purchase;
+  onClose: () => void;
+  onSent: () => void;
+}) {
+  const t = useTranslations("backoffice.purchases");
+  const actions = useTranslations("backoffice.fleet.actions");
+  const sending = useTranslations("backoffice.fleet.expenses");
+  const kinds = useTranslations("backoffice.documents.kinds");
+  const receipt = useReceipt("purchase_document");
+  async function submit() {
+    if (await receipt.send(item.id)) onSent();
+  }
+  return (
+    <FormDialog
+      title={t("attachTitle")}
+      submit={t("send")}
+      sending={sending("sendingFile")}
+      cancel={actions("cancel")}
+      busy={receipt.busy}
+      errors={{}}
+      problem={null}
+      onSubmit={() => void submit()}
+      onClose={onClose}
+      wide={false}
+    >
+      <p className="text-ink">
+        <Name>{item.supplier}</Name> · <DateOnly value={item.bought_on} style="mediumDate" /> ·{" "}
+        <Money millimes={item.amount_millimes} />
+      </p>
+      <ReceiptPicker receipt={receipt} label={kinds("purchase_document")} required />
+    </FormDialog>
   );
 }

@@ -13,6 +13,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
 import type { InvoiceDocumentsService, Lang } from "../invoices/documents.service.ts";
+import type { CodPayoutsService } from "../merchants/cod-payouts.service.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import type { DocumentRow, DocumentsRepo, NewDocument } from "./documents.repo.ts";
 
@@ -68,7 +69,7 @@ const document = (r: DocumentRow): Document => ({
 });
 
 /**
- * GES-02 (DR31, screen A28): one list of the documents of five sources; nothing is stored twice. Who reads what is the database's, by the
+ * GES-02 (DR31, screen A28): one list of the documents of eight sources; nothing is stored twice. Who reads what is the database's, by the
  * stored role (RV-19). An opening goes through the source's own reader and is written in the audit log. A document the caller may not
  * read answers like an unknown one.
  */
@@ -82,6 +83,7 @@ export class DocumentsService {
       scanner: VirusScanner;
       invoices: InvoiceDocumentsService;
       applications: DriverApplicationsService;
+      payouts: CodPayoutsService;
       now?: () => Date;
     },
   ) {
@@ -147,9 +149,33 @@ export class DocumentsService {
         paper.kind as Schemas["DriverApplicationKind"],
       );
     }
+    if (source === "claim_file" || source === "payment_proof" || source === "cod_statement")
+      return this.readElsewhere(actor, source, id, lang);
     const found = await guarded(this.d.repo.object(actor, source as "proof" | "upload", id));
     if (!found) throw notFound();
     return { bytes: await this.bytes(found.key), type: found.type, name: found.name };
+  }
+
+  /** The three sources of other modules: the row gives the name, the source's own reader the file. */
+  private async readElsewhere(
+    actor: Actor,
+    source: "claim_file" | "payment_proof" | "cod_statement",
+    id: string,
+    lang: Lang,
+  ): Promise<DocumentFile> {
+    const found = await guarded(this.d.repo.find(actor, source, id));
+    if (!found) throw notFound();
+    if (source === "cod_statement") {
+      const file = await this.d.payouts.pdf(actor, id, lang);
+      return { bytes: file.pdf, type: "application/pdf", name: file.fileName };
+    }
+    const key = await guarded(
+      source === "claim_file"
+        ? this.d.repo.claimFileKey(actor, found.label, id)
+        : this.d.repo.paymentProofKey(actor, id),
+    );
+    if (!key) throw notFound();
+    return { bytes: await this.bytes(key), type: found.content_type, name: found.name };
   }
 
   async open(actor: Actor, source: string, id: string, lang: Lang): Promise<DocumentFile> {

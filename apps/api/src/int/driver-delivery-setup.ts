@@ -98,7 +98,8 @@ export async function startDelivery(
       : []),
     // BO-17: the reports of screen A29, on the same clock.
     ...(extra.reports ? [reportsOptions({ db, now: () => new Date(clock.now) })] : []),
-    ...(extra.merchants
+    // The library (`documents`) opens a COD statement through the merchants module.
+    ...(extra.merchants || extra.documents
       ? [
           merchantsOptions({
             db,
