@@ -208,6 +208,8 @@ test("ESP-03 C01: with no open order a cold load sends me twice (guard, screen),
   });
   await page.goto("/fr/compte");
   await expect(page.getByText("Aucune commande en cours.")).toBeVisible();
+  // The recurring orders may still be on their way when the empty list shows.
+  await expect.poll(() => api.calls).toContain("GET /v1/recurring-orders");
   expect([...api.calls].sort()).toEqual([
     "GET /v1/me",
     "GET /v1/me",

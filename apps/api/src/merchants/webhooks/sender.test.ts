@@ -3,7 +3,7 @@ import dgram from "node:dgram";
 import http from "node:http";
 import type https from "node:https";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpsWebhookSender, resolveName, type WebhookSenderDeps } from "./sender.ts";
 import { newWebhookSecret, secretText, webhookHeaders } from "./signature.ts";
 
@@ -176,13 +176,17 @@ describe("PRO-07 EX13 the webhook sender", () => {
     // answers A 127.0.0.1 for `ok.example`, no AAAA; the same for `v4.example` but silent on AAAA; and nothing at all for any other name
     const dns = dgram.createSocket("udp4");
     let asked = 0;
+    let askedV6 = 0;
     dns.on("message", (query, from) => {
       asked++;
       const silent = query.includes("\x02v4\x07example");
       if (!silent && !query.includes("\x02ok\x07example")) return;
       const question = query.subarray(12, query.indexOf(0, 12) + 5);
       const isA = question.readUInt16BE(question.length - 4) === 1;
-      if (silent && !isA) return;
+      if (silent && !isA) {
+        askedV6++;
+        return;
+      }
       const head = Buffer.from(query.subarray(0, 12));
       head.writeUInt16BE(0x8180, 2);
       head.writeUInt16BE(isA ? 1 : 0, 6);
@@ -194,27 +198,37 @@ describe("PRO-07 EX13 the webhook sender", () => {
     const servers = [`127.0.0.1:${dns.address().port}`];
     try {
       const through = sender({ resolve: (h, signal) => resolveName(h, signal, servers) });
+      // held until the test lets them go: the good name does not race with a short timeout of theirs
+      const giveUp = new AbortController();
+      let ended = 0;
       const dead = Promise.all(
         Array.from({ length: 50 }, (_, i) =>
           send(
-            sender({ resolve: (h, signal) => resolveName(h, signal, servers), timeoutMs: 1_500 }),
+            sender({ resolve: (h) => resolveName(h, giveUp.signal, servers) }),
             `https://dead${i}.example/x`,
-          ),
+          ).finally(() => ended++),
         ),
       );
-      await new Promise((r) => setTimeout(r, 50));
-      expect(asked).toBeGreaterThan(0);
-      const started = Date.now();
+      await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
       expect(await send(through, "https://ok.example/x")).toEqual({ ok: true, status: 204 });
-      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(ended).toBe(0);
+      giveUp.abort();
       expect(new Set((await dead).map((r) => r.status))).toEqual(new Set([null]));
+      const timed = sender({
+        resolve: (h, signal) => resolveName(h, signal, servers),
+        timeoutMs: 200,
+      });
+      expect(await send(timed, "https://dead.example/x")).toEqual({ ok: false, status: null });
 
-      // a name server that never answers for IPv6 costs half a second, not the whole send
-      const half = Date.now();
+      // a name server that never answers for IPv6 costs half a second, not the whole send: read from the delay asked, not from a
+      // stopwatch, and the question is given up before the resolver asks it a second time
+      const timers = vi.spyOn(globalThis, "setTimeout");
       expect(await resolveName("v4.example", new AbortController().signal, servers)).toEqual([
         { address: "127.0.0.1", family: 4 },
       ]);
-      expect(Date.now() - half).toBeLessThan(1_500);
+      expect(timers.mock.calls.map(([, ms]) => ms)).toEqual([500]);
+      timers.mockRestore();
+      expect(askedV6).toBe(1);
 
       const over = new AbortController();
       const cut = resolveName("dead.example", over.signal, servers);

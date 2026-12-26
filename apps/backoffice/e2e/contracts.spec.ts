@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { NOUR, OLD_CONTRACT, RIM, YASMINE, merchantApi } from "./merchant-fixtures";
 import { pricingApi } from "./pricing-fixtures";
+import { onToday } from "./today";
 
 // MER9 R104 R211, T36, DR12 DR14 DR15 DR16 (A25 Contrats, A11 Fiche client), against a stateful fake /v1 (merchant-fixtures.ts).
 
@@ -9,6 +10,7 @@ type Role = Parameters<typeof me>[0] & string;
 
 async function signIn(page: Page, api: ReturnType<typeof merchantApi>, role: Role) {
   api.state.actor = `acc-${role}`;
+  await onToday(page);
   return fakeApi(page, { me: me(role), handlers: [api.handler, pricingApi().handler] });
 }
 const rows = (page: Page) => page.locator("main tr[data-contract]");
@@ -167,6 +169,7 @@ test("R104 A25: unavailable offers a retry, a 403 is no access, a refusal is tra
 }) => {
   const api = merchantApi();
   let answer: 500 | 403 | null = 500;
+  await onToday(page);
   await fakeApi(page, {
     me: me("operations"),
     handlers: [

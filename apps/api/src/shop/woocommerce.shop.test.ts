@@ -4,7 +4,7 @@ import https from "node:https";
 import type { AddressInfo } from "node:net";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -378,11 +378,17 @@ async function weighedOrder(extra: number) {
   await weigh(gofastId, extra);
   await tell();
   await shop.runQueue();
+  const waiting = await shop.php(`echo wc_get_order(${id})->get_meta('_gofast_new_price');`);
+  expect(waiting, "the shop holds the new price").toContain(`"total":${before + extra}`);
   return { id, gofastId, before };
 }
 
 // ---- the tests, in the order a merchant lives them -----------------------------------------------------------------------------------------
 describe("PRO-08 a WooCommerce shop", () => {
+  // #639: GOFAST takes 60 calls a minute from one company, and this file makes about 80. On a fast machine the 61st came within the minute,
+  // was refused, and the shop asked again 10 minutes later. Each test has its own minute (partner-api.int.test.ts proves the limit).
+  beforeEach(() => redis.del(`rl:partner:${company}:live`, `rl:partner:${company}:test`));
+
   it("PRO-08: refuses what is not a key and a key GOFAST does not know", async () => {
     expect(words((await connect("bonjour")).body)).toContain("This is not a GOFAST key");
     expect(words((await connect(`fg_live_${"0".repeat(64)}`)).body)).toContain(

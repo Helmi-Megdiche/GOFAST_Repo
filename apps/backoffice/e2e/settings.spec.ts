@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { YASMINE, merchantApi } from "./merchant-fixtures";
 import { pricingApi } from "./pricing-fixtures";
+import { onToday } from "./today";
 
 // ADM8 DR34 CC3 T54 (A33 Paramètres, and the credit ceiling asked from A25), against a stateful fake /v1.
 
@@ -15,6 +16,7 @@ function fakes() {
 async function signIn(page: Page, f: ReturnType<typeof fakes>, role: Role) {
   f.api.state.actor = `acc-${role}`;
   f.merchants.state.actor = `acc-${role}`;
+  await onToday(page);
   return fakeApi(page, { me: me(role), handlers: [f.api.handler, f.merchants.handler] });
 }
 const row = (page: Page, name: string) => page.locator(`main li[data-setting="${name}"]`);
@@ -290,6 +292,7 @@ test("CC3: closing the approval dialog gives the focus back to its button", asyn
 }) => {
   const api = pricingApi();
   api.state.actor = "acc-admin";
+  await onToday(page);
   await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
   await page.goto("/fr/parametres");
   await page.locator('[data-setting="mission_offer_seconds"]').getByRole("button").click();
@@ -302,6 +305,7 @@ test("CC3: closing the approval dialog gives the focus back to its button", asyn
 
   api.state.actor = "acc-management";
   const other = await context.newPage();
+  await onToday(other);
   await fakeApi(other, { me: me("management"), handlers: [api.handler] });
   await other.goto("/fr/parametres?onglet=demandes");
   const button = other.getByRole("button", { name: "Valider : Délai de réponse à une mission" });
@@ -315,6 +319,7 @@ test("DR34: asking to switch off a rule that is off already puts the focus on th
 }) => {
   const api = pricingApi();
   api.state.actor = "acc-admin";
+  await onToday(page);
   await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
   await page.goto("/fr/parametres");
   await page.locator('[data-setting="auto_confirm_max_millimes"]').getByRole("button").click();

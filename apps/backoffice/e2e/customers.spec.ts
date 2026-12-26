@@ -11,6 +11,7 @@ import {
 import { merchantApi } from "./merchant-fixtures";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
 import { ITEMS } from "./orders-fixtures";
+import { onToday } from "./today";
 
 // BOR7 BO-10, DR12 DR13 (A10 Clients, A11 Fiche client), against a stateful fake /v1 (customers-fixtures.ts).
 
@@ -27,6 +28,7 @@ async function signIn(
 ) {
   api.state.money = !["agent", "customer_service"].includes(role);
   api.state.admin = role === "admin";
+  await onToday(page);
   const fake = await fakeApi(page, { me: me(role), handlers: [api.handler, ...more], orders });
   return { api, fake };
 }
@@ -938,8 +940,8 @@ test("BO-10 DR25 DR26 A11: which tabs each role has, and which lists it reads", 
   for (const c of cases) {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.clock.setFixedTime(NOW);
     const { fake } = await signIn(page, c.role, customersApi(), [merchantApi().handler]);
+    await page.clock.setFixedTime(NOW);
     await page.goto(`/fr/clients/${YASMINE_ID}`);
     await expect(tabsOf(page).filter({ hasText: "Réclamations (1)" })).toHaveCount(1);
     await expect(tabsOf(page), c.role).toHaveText(c.tabs);
@@ -1005,8 +1007,8 @@ test("BO-10 DR25 DR26 A11: the customer's invoices and payments, with their link
 test("BO-10 DR21 A11: the claims views, their counts, the address, Back and reload", async ({
   page,
 }) => {
-  await page.clock.setFixedTime(NOW);
   const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+  await page.clock.setFixedTime(NOW);
   await page.goto(`/fr/clients/${YASMINE_ID}`);
   await tabsOf(page).filter({ hasText: "Réclamations" }).click();
   await expect(page).toHaveURL(/\?onglet=reclamations$/);
@@ -1100,10 +1102,10 @@ for (const locale of LOCALES) {
         page,
       }) => {
         await page.setViewportSize(viewport);
-        await page.clock.setFixedTime(NOW);
         // The accountant sees both cards of the invoices tab.
         const role = tab === "factures" ? "accountant" : "operations";
         const { fake } = await signIn(page, role, customersApi(), [merchantApi().handler]);
+        await page.clock.setFixedTime(NOW);
         await page.goto(`/${locale.code}/clients/${YASMINE_ID}?onglet=${tab}`);
         await expect(page.locator("main tbody tr").first()).toBeVisible();
         await settled(page);

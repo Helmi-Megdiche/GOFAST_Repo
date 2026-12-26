@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { Call } from "./helpers";
+import { TODAY } from "./today";
 
 // Fake invoices, credit notes and payments for the back-office e2e (A19, A20, A21). Typed on the contract (a field that is missing or extra
 // fails the typecheck). Fake names only. `invoiceApi()` is a small stateful /v1 for them, plugged in `fakeApi({ handlers })`: the state is
@@ -318,13 +319,7 @@ export const error = (status: number, code: string, ...reasons: string[]): Reply
   },
 });
 
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Tunis",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+const today = () => TODAY;
 
 /** A stateful /v1 for invoices, credit notes, payments and refunds. `actor` is who is signed in (the test sets it before each sign-in). */
 export function invoiceApi(

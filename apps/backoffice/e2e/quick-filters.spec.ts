@@ -15,6 +15,7 @@ import { merchantApi } from "./merchant-fixtures";
 import { ITEMS as ORDERS, ZONE_BARDO, catalogHandler } from "./orders-fixtures";
 import { pricingApi } from "./pricing-fixtures";
 import { DAY, summary, LAC, MARSA } from "./rounds-fixtures";
+import { onToday } from "./today";
 
 // #554: a filter picked before the page change of the one before it has ended. Both must be kept, on every screen that holds more than
 // one filter in its address, and a click made right after typing in a search must win over the search.
@@ -336,6 +337,7 @@ const sorted = (params: URLSearchParams) => [...params].map(([k, v]) => `${k}=${
 
 for (const c of CASES)
   test(`#554 ${c.screen}: filters picked quickly are all kept`, async ({ page }) => {
+    await onToday(page); // a setup may fix its own day after it
     await c.setup(page, c.role);
     await slowPageChanges(page);
     await page.goto(c.path);
@@ -355,6 +357,7 @@ for (const c of CASES)
 test("#554 payments (DR26): a mode picked while a payment is being saved is kept", async ({
   page,
 }) => {
+  await onToday(page);
   const fake = await fakeApi(page, {
     me: me("accountant"),
     handlers: [invoiceApi().handler],
@@ -378,6 +381,7 @@ test("#554 payments (DR26): a mode picked while a payment is being saved is kept
 });
 
 test("#554 the same filters asked twice are one page to go back through", async ({ page }) => {
+  await onToday(page);
   await fakeApi(page, {
     me: me("agent"),
     orders: { status: 200, body: { items: ORDERS, next_cursor: null } },
@@ -394,6 +398,7 @@ test("#554 the same filters asked twice are one page to go back through", async 
 test("#554 an answer that comes after the person has left writes nothing in the address of the next page", async ({
   page,
 }) => {
+  await onToday(page);
   await fakeApi(page, { me: me("accountant"), handlers: [invoiceApi().handler] });
   let answer = () => {};
   const held = new Promise<void>((done) => (answer = done));
@@ -421,6 +426,7 @@ test("#554 an answer that comes after the person has left writes nothing in the 
 test("#554 a long search writes the address a few times, not at each key (Safari refuses a hundred writes in a row)", async ({
   page,
 }) => {
+  await onToday(page);
   await fakeApi(page, { me: me("operations"), handlers: [customersApi().handler] });
   await page.goto("/fr/clients");
   const search = page.getByRole("searchbox", { name: "Rechercher un client" });

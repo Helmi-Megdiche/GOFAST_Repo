@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { merchantApi } from "./merchant-fixtures";
 import { pricingApi, promoCode, promoCodes } from "./pricing-fixtures";
+import { onToday } from "./today";
 
 // CMD-10 R204 (XA2, A25 "Codes promo"), against a stateful fake /v1.
 
@@ -9,6 +10,7 @@ type Role = Parameters<typeof me>[0] & string;
 
 async function signIn(page: Page, api: ReturnType<typeof pricingApi>, role: Role) {
   api.state.actor = `acc-${role}`;
+  await onToday(page);
   return fakeApi(page, { me: me(role), handlers: [api.handler, merchantApi().handler] });
 }
 const row = (page: Page, code: string) => page.locator("main tr", { hasText: code });

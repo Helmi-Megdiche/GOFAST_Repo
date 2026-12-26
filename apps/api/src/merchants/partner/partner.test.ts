@@ -26,8 +26,10 @@ const PARTNER_OPERATIONS = [
 const KEY = `fg_live_${"a1".repeat(32)}`;
 
 describe("PRO-07 the contract's partnerKey scheme", () => {
+  // Read outside the test: on a loaded runner the whole contract can take more than the 5 s of a test.
+  const operations = loadOperations();
   it("PRO-07: marks the partner routes and no other", () => {
-    const marked = [...loadOperations().values()].filter((o) => o.partnerKey);
+    const marked = [...operations.values()].filter((o) => o.partnerKey);
     expect(marked.map((o) => o.operationId).sort()).toEqual(PARTNER_OPERATIONS);
   });
 });

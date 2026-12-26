@@ -212,8 +212,11 @@ const boxOf = async (page: Page, id: string) => (await page.getByTestId(id).boun
 /** The next read, 30 s later, without waiting them. */
 async function nextRead(page: Page, state: { driverReads: number }) {
   const before = state.driverReads;
-  await page.clock.fastForward(30_000);
-  await expect.poll(() => state.driverReads).toBeGreaterThan(before);
+  // The page starts its 30 s when the answer before has been dealt with: moved too early, the clock passes no timer. Then it moves again.
+  await expect(async () => {
+    if (state.driverReads === before) await page.clock.fastForward(30_000);
+    await expect.poll(() => state.driverReads, { timeout: 1_000 }).toBeGreaterThan(before);
+  }).toPass({ timeout: 10_000 });
 }
 
 const NAMED = {

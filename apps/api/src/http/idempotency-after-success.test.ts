@@ -26,7 +26,10 @@ const run = (store: Partial<IdempotencyStore>, handle: () => Observable<unknown>
 const begin = async () => ({ kind: "new" as const, token: "t" });
 
 describe("R202: the key after the handler", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("R202 complete failing every time: 3 tries in under 1 s, no abort, the body is returned and the error log has no scope", async () => {
     const error = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
@@ -34,11 +37,12 @@ describe("R202: the key after the handler", () => {
       throw new Error(`params: account-1|POST /v1/payments|${SCOPE_PART}`);
     });
     const abort = vi.fn(async () => undefined);
-    const started = Date.now();
-    await expect(run({ begin, complete, abort }, () => of({ id: "p1" }))).resolves.toEqual({
-      id: "p1",
-    });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    // The clock of the test: only the waits between the tries count, not the speed of the machine.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    let answer: unknown;
+    void run({ begin, complete, abort }, () => of({ id: "p1" })).then((body) => (answer = body));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(answer).toEqual({ id: "p1" });
     expect(complete).toHaveBeenCalledTimes(3);
     expect(abort).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(1);

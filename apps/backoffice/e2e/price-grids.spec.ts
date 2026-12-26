@@ -3,6 +3,7 @@ import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { YASMINE, merchantApi } from "./merchant-fixtures";
 import { ID_B, ORDER_RECEIVED } from "./orders-fixtures";
 import { ZONE_LAC, draft, grid, line, pricingApi } from "./pricing-fixtures";
+import { onToday } from "./today";
 
 // ADM8 GES-01 BO-13 R206 T52 T54 CC4, DR14 DR15 DR17 (A25 Contrats et tarifs, grids), against a stateful fake /v1.
 
@@ -17,6 +18,7 @@ function fakes(init: Parameters<typeof pricingApi>[0] = {}) {
 async function signIn(page: Page, f: ReturnType<typeof fakes>, role: Role) {
   f.api.state.actor = `acc-${role}`;
   f.merchants.state.actor = `acc-${role}`;
+  await onToday(page);
   return fakeApi(page, { me: me(role), handlers: [f.api.handler, f.merchants.handler] });
 }
 const card = (page: Page) => page.locator("main [data-grid]");
@@ -101,6 +103,7 @@ test("T52 R206: an order made before the new grid is approved shows the same tot
 }) => {
   // Management approves; operations reads the order (management has no order screen).
   const f = fakes({ grids: [grid(), draft({ effective_on: "2026-12-01" })] });
+  await onToday(page);
   await fakeApi(page, {
     me: me("operations"),
     order: { status: 200, body: { ...ORDER_RECEIVED, id: ID_B } },
@@ -380,6 +383,7 @@ test("GES-01: a new grid can bring an offer that the grid in force does not have
     status: 200,
     body: { offers: [], parcel_types: [], forbidden_objects: null, extras: [], zones: [] },
   };
+  await onToday(page);
   await fakeApi(page, {
     me: me("operations"),
     handlers: [
@@ -402,6 +406,7 @@ test("CC4: an approver is told when the comparison with the grid in force is mis
   const f = fakes({ grids: [grid(), draft()] });
   f.api.state.actor = "acc-management";
   let reads = 0;
+  await onToday(page);
   await fakeApi(page, {
     me: me("management"),
     handlers: [
@@ -422,6 +427,7 @@ test("CC4 R202: after an approval whose answer is lost, the card shows what the 
 }) => {
   const f = fakes({ grids: [grid(), draft()] });
   f.api.state.actor = "acc-management";
+  await onToday(page);
   await fakeApi(page, {
     me: me("management"),
     handlers: [
