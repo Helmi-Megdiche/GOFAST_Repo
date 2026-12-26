@@ -176,7 +176,7 @@ describe("seed.mjs", () => {
 import { totpCode } from "./totp.mjs";
 const { seedStaff, SMOKE_STAFF } = await import("./seed.mjs");
 
-/** A stub of `psql`: a tiny in-memory database of the two staff tables, and a log of every statement with its login. */
+/** A stub of `psql`: a tiny in-memory database of the staff tables, and a log of every statement with its login. */
 function stubDb() {
   const accounts = new Map(); // id -> { enrolled }
   const log = [];
@@ -214,18 +214,24 @@ const staffOptions = (db, over = {}) => ({
 });
 
 describe("seedStaff (GH-224)", () => {
-  it("creates the admin first with no --by, then the agent by the admin, with the migrator", async () => {
+  const ROLES = ["admin", "agent", "logistics", "cashier", "accountant"];
+
+  it("creates the admin first with no --by, then the others by the admin, with the migrator", async () => {
     const db = stubDb();
     const out = await seedStaff(staffOptions(db));
     assert.equal(out.admin.created, true);
     assert.equal(out.agent.created, true);
     assert.equal(out.admin.email, "admin.smoke@fastgo.example");
+    assert.deepEqual(Object.keys(out), ROLES);
     const enrols = db.log.filter((c) => c.statement.includes("staff_totp_enrol"));
-    assert.deepEqual(enrols.map((c) => c.user), ["fastgo_migrator", "fastgo_migrator"]);
+    assert.deepEqual(enrols.map((c) => c.user), ROLES.map(() => "fastgo_migrator"));
     assert.match(enrols[0].statement, new RegExp(`'${SMOKE_STAFF.admin.id}'::uuid, decode\\('[0-9a-f]+', 'hex'\\), null::uuid`));
-    assert.match(enrols[1].statement, new RegExp(`'${SMOKE_STAFF.agent.id}'::uuid, decode\\('[0-9a-f]+', 'hex'\\), '${SMOKE_STAFF.admin.id}'::uuid`));
+    for (const [index, role] of ROLES.slice(1).entries()) {
+      assert.match(enrols[index + 1].statement, new RegExp(`'${SMOKE_STAFF[role].id}'::uuid, decode\\('[0-9a-f]+', 'hex'\\), '${SMOKE_STAFF.admin.id}'::uuid`));
+    }
     const inserts = db.log.filter((c) => c.statement.startsWith("insert into core.accounts"));
-    assert.deepEqual(inserts.map((c) => c.user), ["postgres", "postgres"]);
+    assert.deepEqual(inserts.map((c) => c.user), ROLES.map(() => "postgres"));
+    assert.deepEqual(inserts.map((c, i) => c.statement.includes(`'${ROLES[i]}'`)), ROLES.map(() => true));
     assert.ok(inserts.every((c) => c.statement.includes("'staff'") && c.statement.includes("@fastgo.example")));
   });
 
@@ -235,7 +241,7 @@ describe("seedStaff (GH-224)", () => {
     const before = db.log.length;
     const again = await seedStaff(staffOptions(db));
     assert.equal(again.admin.created, false);
-    assert.equal(again.agent.created, false);
+    assert.deepEqual(Object.values(again).map((who) => who.created), ROLES.map(() => false));
     assert.equal(db.log.length - before, 1, "one read, no write");
   });
 
@@ -243,11 +249,21 @@ describe("seedStaff (GH-224)", () => {
     const db = stubDb();
     db.accounts.set(SMOKE_STAFF.admin.id, { enrolled: true });
     db.accounts.set(SMOKE_STAFF.agent.id, { enrolled: false });
+    for (const role of ["logistics", "cashier", "accountant"]) db.accounts.set(SMOKE_STAFF[role].id, { enrolled: true });
     const out = await seedStaff(staffOptions(db));
     assert.equal(out.admin.created, false);
     assert.equal(out.agent.created, true);
     assert.equal(db.log.filter((c) => c.statement.startsWith("insert")).length, 0);
     assert.equal(db.log.filter((c) => c.statement.includes("staff_totp_enrol")).length, 1);
+  });
+
+  it("gives a stack seeded with the admin and the agent only the accounts it lacks", async () => {
+    const db = stubDb();
+    db.accounts.set(SMOKE_STAFF.admin.id, { enrolled: true });
+    db.accounts.set(SMOKE_STAFF.agent.id, { enrolled: true });
+    const out = await seedStaff(staffOptions(db));
+    assert.deepEqual(Object.values(out).map((who) => who.created), [false, false, true, true, true]);
+    assert.equal(db.log.filter((c) => c.statement.startsWith("insert")).length, 3);
   });
 
   it("never prints or sends the secret in clear, and keeps the password hash out of the result", async () => {

@@ -524,6 +524,13 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "WC1",
+   "group": "jan15",
+   "title": "Rehearsal of a whole delivery day on the real system: order, confirmation, dispatch, delivery with the code, cash with a gap, invoice",
+   "state": "done",
+   "prs": [680]
+  },
+  {
    "id": "ZC9b",
    "group": "jan15",
    "title": "Driver app: dispatch sees the position of a driver whose phone has a wrong clock",

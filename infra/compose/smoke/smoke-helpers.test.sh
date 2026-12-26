@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015  # ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
 # Tests sms-code.sh (GH-183) with a stub docker: the shapes it lets into SQL, the production refusals, the output.
-# Also: seed.mjs (seed.test.mjs, a stub api) and smoke.env agreeing with .env.example.
+# Also: recipient-link.sh (the same stub), seed.mjs (seed.test.mjs, a stub api) and smoke.env agreeing with .env.example.
 # Twin: the same script without its phone check must fail the injection test, or that test proves nothing.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
@@ -43,6 +43,22 @@ check sms-code.sh sms-code.sh
 sed '/phone must be +216/d' sms-code.sh > "$tmp/twin.sh"
 out=$(check twin "$tmp/twin.sh")
 printf '%s\n' "$out" | grep -q 'FAIL  twin: injected phone' && ok "twin: without the phone check the injection test fails" || bad "twin: the injection test passed without the check"
+# recipient-link.sh (the delivery day): the same guards as sms-code.sh, a token for a UUID, only its hash in the SQL.
+cp recipient-link.sh "$tmp/compose/smoke/"
+link() { (cd "$tmp/compose" && bash smoke/recipient-link.sh "$@" 2>/dev/null); }
+order=00000000-0000-4000-8000-000000000001
+: > "$STUB_LOG"
+token=$(link "$order" dev.env); rc=$?
+[ $rc = 0 ] && [[ $token =~ ^[A-Za-z0-9_-]{22}$ ]] && ok "recipient-link.sh: prints a token" || bad "recipient-link.sh: no token ($rc)"
+hash=$(printf '%s' "$token" | sha256sum | cut -d' ' -f1)
+grep -q "mint_recipient_link('$order'::uuid, '$hash'" "$STUB_LOG" && ! grep -qF -- "$token" "$STUB_LOG" \
+  && ok "recipient-link.sh: the database gets the hash, never the token" || bad "recipient-link.sh: wrong SQL"
+: > "$STUB_LOG"; link "$order' or ''='" dev.env >/dev/null; rc=$?
+[ $rc = 2 ] && [ ! -s "$STUB_LOG" ] && ok "recipient-link.sh: an id with SQL in it never reaches psql" || bad "recipient-link.sh: injected id"
+link "$order" prod.env >/dev/null; [ $? = 3 ] && ok "recipient-link.sh: refused with APP_ENV=production in the env file" || bad "recipient-link.sh: ran with a production env file"
+STUB_ENV=production link "$order" dev.env >/dev/null; [ $? = 3 ] && ok "recipient-link.sh: refused when the running api is production" || bad "recipient-link.sh: ran against a production api"
+days=$(sed -n 's/^ *recipientLinkDays: *\([0-9]*\).*/\1/p' ../../../apps/api/src/provisional.ts)
+grep -q "interval '$days days'" recipient-link.sh && ok "recipient-link.sh: the life of the link is the api's" || bad "recipient-link.sh: not recipientLinkDays ($days)"
 # smoke.env is .env.example plus the smoke values: every other key must have the same value in both, and the three
 # smoke values must be there. A key added to .env.example and forgotten here would start the stack without it.
 vals() { sed -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$1" | sort; }
