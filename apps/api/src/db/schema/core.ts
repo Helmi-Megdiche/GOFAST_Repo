@@ -755,7 +755,7 @@ export const documents = core.table("documents", {
   expenseId: uuid("expense_id").references((): AnyPgColumn => fleetExpenses.id),
   // GES-06 (0153): references gestion.staff_files, which only the definers read (not declared here)
   staffFileId: uuid("staff_file_id"),
-  // GES-10 (0192)
+  // GES-10 (0191)
   purchaseId: uuid("purchase_id").references((): AnyPgColumn => supplierPurchases.id),
   fileId: uuid("file_id")
     .notNull()

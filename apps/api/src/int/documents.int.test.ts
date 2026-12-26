@@ -1852,7 +1852,8 @@ describe("GES-10 GES-02 DR31: purchase files, claim files, payment proofs and CO
         expect(r.statusCode).toBe(200);
         seen.push(...r.json().items.map((i: Json) => i.id));
         cursor = r.json().next_cursor;
-      } while (cursor);
+        // the oldest of the six is read: the rest of the library is paged in "the list"
+      } while (cursor && !seen.includes(claim.id));
       expect(new Set(seen).size, String(limit)).toBe(seen.length);
       expect(
         seen.filter((id) => expected.includes(id)),
