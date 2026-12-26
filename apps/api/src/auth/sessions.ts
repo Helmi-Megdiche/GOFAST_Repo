@@ -21,6 +21,8 @@ type Stored = {
   lastRefresh: number;
   fixed: boolean;
   validFrom: string;
+  /** LIV-01: the `validFrom` this session is about to have (a PIN change announces it before its commit). */
+  validFromNext?: string;
   /** GH-205: the phone of a driver session (`driver_devices.id`). */
   deviceId?: string;
   /**
@@ -33,6 +35,7 @@ export type Session = {
   accountId: string;
   fixed: boolean;
   validFrom: string;
+  validFromNext?: string;
   deviceId?: string;
   bearer?: boolean;
 };
@@ -109,6 +112,7 @@ export class SessionStore {
       accountId: s.accountId,
       fixed: s.fixed,
       validFrom: s.validFrom,
+      ...(s.validFromNext ? { validFromNext: s.validFromNext } : {}),
       ...(s.deviceId ? { deviceId: s.deviceId } : {}),
       ...(s.deviceId || s.bearer ? { bearer: s.bearer === true } : {}),
     };
@@ -136,6 +140,38 @@ export class SessionStore {
     await this.redis.del(index);
     await this.announceEnded(keys);
     return keys.length;
+  }
+
+  /**
+   * LIV-01: the account's `sessions_valid_from` is about to move from `from` to `to`, and this session alone follows it. Call it before
+   * the commit: until then it matches `from`, from then on `to`, so it is never refused. Its life is unchanged. False when it is gone,
+   * or does not stand at `from` (another change ended it already: it is not brought back).
+   */
+  async expectNext(id: string, from: string, to: string): Promise<boolean> {
+    const key = sessionKeyOf(id);
+    const raw = await this.redis.get(key);
+    if (!raw) return false;
+    let s: Stored;
+    try {
+      s = JSON.parse(raw) as Stored;
+    } catch {
+      return false;
+    }
+    if (s.validFrom !== from && s.validFromNext !== from) return false;
+    const value: Stored = { ...s, validFrom: from, validFromNext: to };
+    // XX: a session destroyed meanwhile stays destroyed.
+    return (await this.redis.set(key, JSON.stringify(value), "KEEPTTL", "XX")) === "OK";
+  }
+
+  /** Every other session of the account (a PIN change): `id` stays. */
+  async destroyOthers(accountId: string, id: string): Promise<void> {
+    const index = indexKey(accountId);
+    const own = sessionKeyOf(id);
+    const keys = (await this.redis.smembers(index)).filter((k) => k !== own);
+    if (keys.length === 0) return;
+    await this.redis.del(...keys);
+    await this.redis.srem(index, ...keys);
+    await this.announceEnded(keys);
   }
 
   /** LIVE1: tells the `ws` process which sessions are gone, so it closes their sockets at once. Best effort: the heartbeat check is the net. */
@@ -227,10 +263,11 @@ export class RedisSessions extends SessionResolver {
       valid_from: string;
       device_active: boolean | null;
     };
-    const accepted = (row: Row | undefined): row is Row =>
+    const current = (s: Session, from: string) => s.validFrom === from || s.validFromNext === from;
+    /** Everything but `validFrom`, which `current` judges against the record. */
+    const allowed = (row: Row | undefined): row is Row =>
       !!row &&
       row.status === "active" &&
-      session.validFrom === row.valid_from &&
       // Staff sign in through their own route (T60); a customer session that became staff is refused.
       !(STAFF_ROLES.has(row.role) && !session.fixed) &&
       // GH-205: a driver signs in only with a phone and a PIN, and the session lives only while that phone is enrolled to them
@@ -250,15 +287,24 @@ export class RedisSessions extends SessionResolver {
                 from core.session_account(${session.accountId}::uuid)`,
         )
       ).rows[0] as Row | undefined;
-      if (device && accepted(r))
+      if (device && allowed(r) && current(session, r.valid_from))
         await tx.execute(
           sql`select core.touch_driver_device(${device}::uuid, ${session.accountId}::uuid, ${new Date(this.now()).toISOString()}::timestamptz)`,
         );
       return r;
     });
-    if (!accepted(row)) {
+    if (!allowed(row)) {
       await this.store.destroy(id);
       return null;
+    }
+    if (!current(session, row.valid_from)) {
+      // The record was read before the account: a PIN change may have landed between the two, after announcing itself in the record.
+      // One more read, when `validFrom` is all that differs.
+      const again = await this.store.get(id);
+      if (!again || !current(again, row.valid_from)) {
+        await this.store.destroy(id);
+        return null;
+      }
     }
     const actor = toActor(session.accountId, row.role, row.company_id);
     return actor && device ? { ...actor, deviceId: device } : actor;
