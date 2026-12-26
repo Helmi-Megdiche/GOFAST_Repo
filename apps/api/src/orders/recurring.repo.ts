@@ -222,7 +222,10 @@ const ownerOf = (actor: Actor) =>
     ? { account: null, company: actor.accountId }
     : { account: actor.userId, company: null };
 
-/** CMD-11: the reads and writes of the recurring orders, under the actor: the RLS shows an owner only their own. */
+/**
+ * CMD-11: the reads and writes of the recurring orders, under the actor: the RLS shows an owner only their own, and the DR03 staff roles
+ * all of them, to read (0193).
+ */
 export class RecurringRepo {
   constructor(private readonly db: Db) {}
 
@@ -241,8 +244,13 @@ export class RecurringRepo {
     return this.db.withActor(actor, (tx) => dayOf(tx, id, day));
   }
 
-  list(actor: Actor, at: Date): Promise<RecurringOut[]> {
-    return this.db.withActor(actor, (tx) => views(tx, at, sql`true`));
+  /** `record`: the customer a staff role asks about (a private account or a company). An owner names none. */
+  list(actor: Actor, at: Date, record?: string): Promise<RecurringOut[]> {
+    const where =
+      record === undefined
+        ? sql`true`
+        : sql`(r.owner_account_id = ${record}::uuid or r.owner_company_id = ${record}::uuid)`;
+    return this.db.withActor(actor, (tx) => views(tx, at, where));
   }
 
   async view(actor: Actor, id: string, at: Date): Promise<RecurringOut> {
