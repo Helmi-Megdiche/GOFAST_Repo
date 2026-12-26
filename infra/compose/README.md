@@ -102,9 +102,13 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 |---|---|---|
 | website | `https://localhost:18443` | `STAGING_DOMAIN`, ports 80 and 443, `basic_auth` |
 | driver web app | `https://driver.localhost:18443` | `DRIVER_DOMAIN` (required), ports 80 and 443, the same `basic_auth` |
-| back office | `https://localhost:18444` | the server's own address only, no `basic_auth` |
+| back office | `https://localhost:18444` | the server's own address and the VPN address, never public, no `basic_auth` |
 
-**Back office** (until the VPN): Caddy listens on 8443 in its container, always published as `127.0.0.1:${BACKOFFICE_PORT:-18444}`, whatever `CADDY_BIND` says. From your machine: `ssh -L 18444:127.0.0.1:18444 <login>@<server>`, then `https://localhost:18444`. The certificate is Caddy's own (`BACKOFFICE_TLS=internal`), so the browser warns once. No HSTS there.
+**Back office** (SSH tunnel): Caddy listens on 8443 in its container, always published as `127.0.0.1:${BACKOFFICE_PORT:-18444}`, whatever `CADDY_BIND` says. From your machine: `ssh -L 18444:127.0.0.1:18444 <login>@<server>`, then `https://localhost:18444`. The certificate is Caddy's own (`BACKOFFICE_TLS=internal`), so the browser warns once. No HSTS there.
+
+**Back office on the VPN** (ZC3): `compose.vpn.yaml`, added by `deploy.sh` when `staging.env` sets `VPN_ADDRESS` and `VPN_SUBNET`, publishes the same back office on the WireGuard address too, on the same port. That site answers `VPN_SUBNET` only (403 for any other source; the image refuses to start with a wider range). Set-up and devices: `infra/servers/README.md`.
+
+**`X-Gofast-Door`**: Caddy writes on every request which way it came in, `public`, `vpn` or `tunnel`, over whatever the client sent. With `STAFF_ACCESS=backoffice` (staging and the smoke job; `any` on the laptop) the api and ws refuse staff on `public`.
 
 The driver image holds the built app and a small static Caddy (`infra/docker/driver.Caddyfile`, port 8080). Its build (`check:dist:api`: auth, missions and cash on the API) fails if a fake PIN, the fake SMS code or a dev tool is in the bundle.
 
@@ -146,14 +150,14 @@ Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: 
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env file> up -d --build --wait
-./check.sh staging                  # 85 checks (laptop: 106)
+./check.sh staging                  # 89 checks (laptop: 106)
 ```
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route of the website and driver hosts with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.
 - Every answer of these two hosts, 401 included (not a 403 of the WAF), carries `X-Robots-Tag: noindex, nofollow`; `robots.txt` disallows everything.
 - **Fake data only on staging.** No `db-setup` profile: `COMPOSE_PROFILES` never includes `setup` (at most `search`), the roles are created once by hand (`infra/servers/README.md`). `APP_ENV` is not `production`.
 - Locally: `.env.staging.example` (fake domain `staging.gofast.test`, `CADDY_TLS=internal`, fake password `fake-staging-password`). Start `postgres`, run `db-setup` through the base file (`--profile setup run --rm db-setup`), then `up`. `check.sh staging` finds the domains through `curl --resolve`.
-- `DRIVER_DOMAIN` is required. `BACKOFFICE_DOMAIN` is `localhost:18444` until the VPN; `BACKOFFICE_PORT` defaults to 18444.
+- `DRIVER_DOMAIN` is required. `BACKOFFICE_DOMAIN` is `localhost:18444` without the VPN, `<name>:18444` with it; `BACKOFFICE_PORT` defaults to 18444.
 
 - On a server the images are not built there: CI pushes `ghcr.io/<owner>/gofast-api`, `gofast-web`, `gofast-caddy`, `gofast-backoffice` and `gofast-driver` (tag = commit SHA), and `infra/servers/deploy.sh` sets `API_IMAGE`, `WEB_IMAGE`, `CADDY_IMAGE`, `BACKOFFICE_IMAGE` and `DRIVER_IMAGE` to their digests (`...@sha256:<64 hex>`) and runs `up -d --wait --no-build`. Locally all five default to `gofast-*:local` (built by `--build`).
 

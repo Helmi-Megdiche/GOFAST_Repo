@@ -19,3 +19,6 @@ export type MultipartIpGate = (
   ip: string,
   operationId: string,
 ) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+
+/** T60: the STAFF_ACCESS setting (door.ts). Not provided: `any`. */
+export const STAFF_ACCESS = Symbol("fastgo:staff-access");

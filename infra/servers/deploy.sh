@@ -50,9 +50,14 @@ done < "$ROOT/deploy.env"
 [[ "$REPO_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "REPO_URL in deploy.env must be a plain https URL"
 
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
+VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
-while IFS='=' read -r k v; do
-  case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;; *) ;; esac
+# compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
+odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS)[[:space:]]*[=:]')
+[ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
+while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
+  case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
+    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; *) ;; esac
 done < "$SEC/staging.env"
 [[ "$DOMAIN" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "STAGING_DOMAIN in staging.env is missing or invalid"
 [[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain
@@ -60,8 +65,27 @@ done < "$SEC/staging.env"
 [[ "$BASIC_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || die "STAGING_USER in staging.env is missing or invalid"
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || die "HTTPS_PORT in staging.env is invalid"
 [[ "$BO_PORT" =~ ^[0-9]{2,5}$ ]] || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
-# Without it the API refuses every staff sign-in (origin) and no invitation leaves. Until the VPN (ZC3) the SSH tunnel is the only way in.
-[ "$BO_DOMAIN" = "localhost:$BO_PORT" ] || die "BACKOFFICE_DOMAIN in staging.env must be localhost:$BO_PORT until the VPN" # MUT-bodomain
+[ -z "$STAFF_SET" ] || [ "$STAFF" = any ] || [ "$STAFF" = backoffice ] || die "STAFF_ACCESS in staging.env must be any or backoffice" # MUT-staffaccess
+# Without BACKOFFICE_DOMAIN the API refuses every staff sign-in (origin) and no invitation leaves. Without the VPN the SSH tunnel is the
+# only way in, so it is localhost. With the VPN (ZC3, both settings) it is the name that resolves to VPN_ADDRESS.
+if [ -z "$VPN_ADDR" ] && [ -z "$VPN_SUBNET" ]; then
+  [ "$BO_DOMAIN" = "localhost:$BO_PORT" ] || die "BACKOFFICE_DOMAIN in staging.env must be localhost:$BO_PORT without the VPN" # MUT-bodomain
+else
+  [ -n "$VPN_ADDR" ] && [ -n "$VPN_SUBNET" ] || die "VPN_ADDRESS and VPN_SUBNET in staging.env go together: both or neither" # MUT-vpnpair
+  o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])' # 0-255, no leading zero
+  re_vpn="^10\.$o\.$o\.1\$"
+  [[ "$VPN_ADDR" =~ $re_vpn ]] || die "VPN_ADDRESS in staging.env must be 10.x.y.1" # MUT-vpnaddr
+  [ "$VPN_SUBNET" = "${VPN_ADDR%.1}.0/24" ] || die "VPN_SUBNET in staging.env must be the /24 of VPN_ADDRESS" # MUT-vpnsubnet
+  BO_HOST=${BO_DOMAIN%":$BO_PORT"}
+  [ "$BO_DOMAIN" = "$BO_HOST:$BO_PORT" ] || die "BACKOFFICE_DOMAIN in staging.env must be <name>:$BO_PORT" # MUT-vpnsuffix
+  re_host='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])?$' # dotted, lowercase, so never `localhost` or a bare address
+  [[ "$BO_HOST" =~ $re_host ]] || die "BACKOFFICE_DOMAIN in staging.env needs a dotted lowercase host name with the VPN" # MUT-vpnhost
+  [ "$BO_HOST" != "$DOMAIN" ] && [ "$BO_HOST" != "$DRIVER" ] || die "BACKOFFICE_DOMAIN in staging.env must be a name of its own" # MUT-vpnsame
+  # 80 and 443 are the public sites, 8443 and 8444 are Caddy's other back-office listeners.
+  case "$((10#$BO_PORT))" in 80 | 443 | 8443 | 8444 | "$((10#$PORT))") die "BACKOFFICE_PORT in staging.env is taken (80, 443, 8443, 8444 or HTTPS_PORT)" ;; esac # MUT-vpnport
+  # Without it Docker cannot publish on VPN_ADDRESS while WireGuard is down, and the whole site would stay down.
+  [ "$(cat "${GOFAST_PROC:-/proc}/sys/net/ipv4/ip_nonlocal_bind" 2> /dev/null)" = 1 ] || die "net.ipv4.ip_nonlocal_bind is not 1: run vpn.sh setup first" # MUT-nonlocal
+fi
 [ -r "$SEC/ghcr-token" ] || die "missing the GHCR pull token file"
 [ -r "$SEC/staging-basic-password" ] || die "missing the staging basic-auth password file"
 
@@ -142,6 +166,9 @@ probe() { # host path -> http code
 # The back office answers on this machine only, without the staging wall: no password is ever sent there. -k because its
 # certificate is Caddy's own, allowed only because the address is this machine's loopback.
 probe_bo() { curl -k -s -o /dev/null -w '%{http_code}' --max-time 10 "https://localhost:$BO_PORT/fr"; } # MUT-boprobe
+# ZC3: the back office on the VPN address, with the same certificate and no password. A warning only: a VPN that is down never blocks or
+# rolls back a deploy (the tunnel's probe is the gate).
+probe_vpn() { curl -k -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$BO_HOST:$BO_PORT:$VPN_ADDR" "https://$BO_HOST:$BO_PORT/fr"; }
 healthy() {
   local i
   for ((i = 1; i <= ${HEALTH_TRIES:-12}; i++)); do
@@ -155,12 +182,23 @@ healthy() {
 
 # Start the stack on that sha (the migrate service runs first and the others wait for it), then check it.
 switch() { # api-digest web-digest caddy-digest backoffice-digest driver-digest
+  local over=() files=(-f "$REPO/infra/compose/compose.yaml" -f "$REPO/infra/compose/compose.staging.yaml")
+  # A release from before ZC3 (a rollback) has no VPN file: it starts without the VPN's port. Its API knows one back-office origin
+  # only, so it must be the tunnel's, or nobody could sign in.
+  if [ -n "$VPN_ADDR" ]; then
+    if [ -f "$REPO/infra/compose/compose.vpn.yaml" ]; then files+=(-f "$REPO/infra/compose/compose.vpn.yaml") # MUT-vpnfile
+    else
+      say "warning: this release has no compose.vpn.yaml: the back office is on the SSH tunnel only"
+      over=("BACKOFFICE_DOMAIN=localhost:$BO_PORT") # MUT-oldorigin
+    fi
+  fi
   API_IMAGE="$(img api "$1")" WEB_IMAGE="$(img web "$2")" CADDY_IMAGE="$(img caddy "$3")" \
     BACKOFFICE_IMAGE="$(img backoffice "$4")" DRIVER_IMAGE="$(img driver "$5")" \
-    docker compose --project-directory "$REPO/infra/compose" \
-      -f "$REPO/infra/compose/compose.yaml" -f "$REPO/infra/compose/compose.staging.yaml" \
+    env "${over[@]}" docker compose --project-directory "$REPO/infra/compose" \
+      "${files[@]}" \
       --env-file "$SEC/staging.env" up -d --wait --no-build > /dev/null || return 1
-  healthy
+  healthy || return 1
+  [ -z "$VPN_ADDR" ] || [ "$(probe_vpn)" = 200 ] || say "warning: the back office does not answer on the VPN address" # MUT-vpnwarn
 }
 
 say "deploying ${sha:0:12}"

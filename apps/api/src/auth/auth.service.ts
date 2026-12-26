@@ -4,6 +4,7 @@ import type { components } from "@fastgo/contract";
 import { type Db, pgCode, type Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import type { Door } from "../http/door.ts";
 import type { Actor } from "../http/session.ts";
 import type { Role } from "../http/spec.ts";
 import { type Keys, sixDigitCode } from "./crypto.ts";
@@ -15,7 +16,7 @@ import type { Passwords } from "./password.ts";
 import { codeRefused } from "./code-refused.ts";
 import type { PhoneChecks, Purpose } from "./phone-check.ts";
 import type { RateLimiter } from "./rate-limit.ts";
-import { STAFF_ROLES, type SessionStore, toActor } from "./sessions.ts";
+import { BACKOFFICE_ROLES, STAFF_ROLES, type SessionStore, toActor } from "./sessions.ts";
 import { decryptSecret, verifyTotp, totpStep } from "./totp.ts";
 
 export type Me = components["schemas"]["Me"];
@@ -63,13 +64,18 @@ export type Deps = {
   now?: () => Date;
 };
 
-/** The roles of the back-office. A driver has a staff account but signs in to the driver app, never here (cahier p.54). */
-const BACKOFFICE_ROLES: ReadonlySet<Role> = new Set([...STAFF_ROLES].filter((r) => r !== "driver"));
 /** Used when there is no real secret to check, so the work (and the time) is the same for every refusal. */
 const DUMMY_SECRET = Buffer.alloc(20, 1);
 const NO_ACCOUNT = "00000000-0000-0000-0000-000000000000";
 
-export type Ctx = { ip: string; requestId: string; locale?: string; previousSession?: string };
+export type Ctx = {
+  ip: string;
+  requestId: string;
+  locale?: string;
+  previousSession?: string;
+  /** T60: how the request came in, for the audit of a staff sign-in. */
+  door?: Door;
+};
 
 const normalizeEmail = (raw: string): string => raw.trim().toLowerCase();
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
@@ -682,6 +688,8 @@ export class AuthService {
     const t = await this.throttle(body, ctx);
     const { byId, byIp } = t;
     const row = await this.loginRow(t);
+    // T60: each staff.signin* event says which door was used, when Caddy named one.
+    const via: Record<string, string> = ctx.door ? { door: ctx.door } : {};
     const staff =
       row !== undefined &&
       row.password_hash !== null &&
@@ -759,10 +767,12 @@ export class AuthService {
       if (nowLocked && row)
         await this.audit(ctx, "staff.signin.locked", row.id, {
           after: PROVISIONAL.staffCodeFailuresBeforeLock,
+          ...via,
         });
       await this.audit(ctx, "staff.signin.refused", staff && row ? row.id : null, {
         reason,
         step: totpStep(nowMs),
+        ...via,
       });
       throw new ApiError("AUTH_REQUIRED", [{ name: "identifier", reason: "invalidCredentials" }]);
     }
@@ -778,7 +788,7 @@ export class AuthService {
     }
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
     // M1: the audit first. If it fails, no session exists yet (a session without its audit row would live 12 h).
-    await this.audit(ctx, "staff.signin", row.id, { role: row.role });
+    await this.audit(ctx, "staff.signin", row.id, { role: row.role, ...via });
     // ADM5 (screen A31): the last back-office sign-in.
     await this.d.db.withNoActor((tx) =>
       tx.execute(

@@ -377,3 +377,17 @@ describe("CLX4: the e-mail settings", () => {
     expect(message).not.toContain("secret");
   });
 });
+
+describe("T60 STAFF_ACCESS (the back office behind the VPN)", () => {
+  it("T60 is `any` unless set, and takes `backoffice`", () => {
+    expect(loadConfig({}).staffAccess).toBe("any");
+    expect(loadConfig({ STAFF_ACCESS: "backoffice" }).staffAccess).toBe("backoffice");
+  });
+
+  it.each(["", "vpn", "Backoffice", "all"])(
+    "T60 %j stops the start: a typo must not leave the door open",
+    (value) => {
+      expect(() => loadConfig({ STAFF_ACCESS: value })).toThrow(/STAFF_ACCESS/);
+    },
+  );
+});

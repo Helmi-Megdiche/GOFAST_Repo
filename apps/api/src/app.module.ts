@@ -12,7 +12,8 @@ import {
 import { RouteAudit } from "./http/routes.ts";
 import { AnyOwner, NoSessions, OwnerCheck, SessionResolver } from "./http/session.ts";
 import { loadOperations } from "./http/spec.ts";
-import { OPERATIONS } from "./http/tokens.ts";
+import type { StaffAccess } from "./http/door.ts";
+import { OPERATIONS, STAFF_ACCESS } from "./http/tokens.ts";
 
 export type AppOptions = {
   /** Controllers beyond health: the feature modules of PR 4, or stubs in tests. */
@@ -25,6 +26,8 @@ export type AppOptions = {
   providers?: NonNullable<DynamicModule["providers"]>;
   /** Same-origin write check; runs before the API guard. */
   csrf?: CsrfOptions;
+  /** T60: `backoffice` lets staff in by the VPN and the SSH tunnel only. Absent: `any`. */
+  staffAccess?: StaffAccess;
   /** GH-27 review S1: the caps on reading a multipart body; the tests set small ones (the defaults are in `PROVISIONAL`). */
   multipart?: {
     maxInFlight?: number;
@@ -48,6 +51,7 @@ export class AppModule {
           provide: IdempotencyStore,
           useValue: options.idempotency ?? new MemoryIdempotencyStore(),
         },
+        { provide: STAFF_ACCESS, useValue: options.staffAccess ?? "any" },
         RouteAudit,
         ...(options.providers ?? []),
         // Order matters: the CSRF guard is registered first, so it runs before the API guard.

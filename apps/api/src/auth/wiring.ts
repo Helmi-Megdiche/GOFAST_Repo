@@ -28,7 +28,7 @@ export async function bootAuth(
 
 /** Everything PR 4a adds to the HTTP app: the controller, the Redis session, the CSRF check. */
 export function authOptions(
-  config: Pick<Config, "nodeEnv" | "allowedOrigins">,
+  config: Pick<Config, "nodeEnv" | "allowedOrigins"> & Partial<Pick<Config, "staffAccess">>,
   deps: {
     db: Db;
     redis: Redis;
@@ -39,7 +39,7 @@ export function authOptions(
     /** GH-212: the Google ID token check (none: the Google route answers 503). */
     google?: GoogleVerifier;
   },
-): Pick<AppOptions, "controllers" | "providers" | "sessions" | "owners" | "csrf"> {
+): Pick<AppOptions, "controllers" | "providers" | "sessions" | "owners" | "csrf" | "staffAccess"> {
   const cookieName = cookieNameFor(config.nodeEnv);
   const keys = new Keys(deps.authSecret);
   const store = new SessionStore(deps.redis, deps.now ? () => deps.now!().getTime() : undefined);
@@ -66,5 +66,6 @@ export function authOptions(
     ) satisfies SessionResolver,
     owners: new AuthOwners() satisfies OwnerCheck,
     csrf: { cookieName, allowedOrigins: config.allowedOrigins },
+    staffAccess: config.staffAccess,
   };
 }
