@@ -209,16 +209,19 @@ Disallow: /
 }
 
 # The api, in one copy or more (T59). `api` is one name with the address of every copy: Caddy asks for the list itself, or it would
-# keep to one copy. The copies take turns. A copy that is gone stays on the list for up to 5 s: a call that cannot connect to it goes to
-# the next one, so the caller sees nothing. Nothing was sent by then, so no write runs twice
-# (after a connection, Caddy repeats a GET only). Argument: the door.
+# keep to one copy. The copies take turns. A copy that is gone, or that a deploy moved to a new address, stays on the list for up to 5 s:
+# a call that cannot connect is tried again for longer than that, so the caller sees a wait, not a 502. Only a failed connection is tried
+# again (`lb_retry_match` matches nothing): once a call reached a copy, Caddy does not hand it to the next one. Argument: the door.
 (api) {
 	reverse_proxy {
 		dynamic a api 4000 {
 			refresh 5s
 		}
 		lb_policy round_robin # MUT-turns
-		lb_try_duration 3s # MUT-try
+		lb_try_duration 7s # MUT-try
+		lb_retry_match {
+			expression false # MUT-once
+		}
 		transport http {
 			dial_timeout 1s
 		}
