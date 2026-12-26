@@ -163,19 +163,19 @@ test("R708 the tiles say what each amount is, and that they do not follow the pe
   await fakeApi(page, { me: me("management"), dashboard: answer });
   const wording = {
     fr: [
-      ["Chiffre d'affaires, décembre 2026", "Hors TVA et timbre, sans le COD"],
+      ["Chiffre d'affaires, décembre 2026", "Avant TVA et timbre, sans le COD"],
       ["COD chez les livreurs", "Pas encore compté, pas dans le COD à reverser"],
       ["COD à reverser", "État actuel"],
       "ne suivent pas la période choisie",
     ],
     en: [
-      ["Revenue, December 2026", "Before VAT and stamp, without the COD"],
+      ["Revenue, December 2026", "Before VAT and stamp duty, without the COD"],
       ["COD with drivers", "Not counted yet, not in the COD to pay out"],
       ["COD to pay out", "Current state"],
       "do not follow the period chosen",
     ],
     ar: [
-      ["رقم المعاملات، ديسمبر 2026", "دون الأداء على القيمة المضافة والطابع"],
+      ["رقم المعاملات، ديسمبر 2026", "قبل الأداء على القيمة المضافة والطابع"],
       ["مبالغ الدفع عند الاستلام لدى السائقين", "لم تُعدّ بعد"],
       ["مبالغ الدفع عند الاستلام للتحويل", "الوضع الحالي"],
       "لا تتبع الفترة المختارة",
@@ -207,7 +207,8 @@ test("GES-04 the period does not change the money amounts", async ({ page }) => 
   const today = await tilesOf(page).allTextContents();
   await page.getByRole("link", { name: "7 jours" }).click();
   await expect(page.getByRole("heading", { name: "Commandes par heure" })).toHaveCount(0);
-  expect(await tilesOf(page).allTextContents()).toEqual(today);
+  // Retries while the 7 day answer loads: no tile is on the page then.
+  await expect(tilesOf(page)).toHaveText(today);
 });
 
 test("BO-01 nulls are labelled 'not available yet', never 0", async ({ page }) => {

@@ -2089,7 +2089,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.money.link` | عرض شاشة نظرة الإدارة العليا | Voir l'écran Direction | [ ] |
 | `backoffice.dashboard.money.note` | هذه المبالغ لا تتبع الفترة المختارة أعلاه، وهي نفسها المعروضة في شاشة نظرة الإدارة العليا. | Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction. | [ ] |
 | `backoffice.dashboard.money.revenue` | رقم المعاملات، {month} | Chiffre d'affaires, {month} | [ ] |
-| `backoffice.dashboard.money.revenueDetail` | دون الأداء على القيمة المضافة والطابع، ودون مبالغ الدفع عند الاستلام | Hors TVA et timbre, sans le COD | [ ] |
+| `backoffice.dashboard.money.revenueDetail` | قبل الأداء على القيمة المضافة والطابع، ودون مبالغ الدفع عند الاستلام | Avant TVA et timbre, sans le COD | [ ] |
 | `backoffice.dashboard.money.title` | الأموال | Argent | [ ] |
 | `backoffice.dashboard.na` | غير متاح بعد | Pas encore disponible | [ ] |
 | `backoffice.dashboard.periods.30d` | <n>30</n> يومًا | <n>30</n> jours | [ ] |

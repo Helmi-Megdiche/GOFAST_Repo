@@ -3890,7 +3890,7 @@
       "money": {
         "title": "Money",
         "revenue": "Revenue, {month}",
-        "revenueDetail": "Before VAT and stamp, without the COD",
+        "revenueDetail": "Before VAT and stamp duty, without the COD",
         "drivers": "COD with drivers",
         "driversDetail": "Not counted yet, not in the COD to pay out",
         "cod": "COD to pay out",

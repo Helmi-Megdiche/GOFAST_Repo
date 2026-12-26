@@ -3890,7 +3890,7 @@
       "money": {
         "title": "Argent",
         "revenue": "Chiffre d'affaires, {month}",
-        "revenueDetail": "Hors TVA et timbre, sans le COD",
+        "revenueDetail": "Avant TVA et timbre, sans le COD",
         "drivers": "COD chez les livreurs",
         "driversDetail": "Pas encore compté, pas dans le COD à reverser",
         "cod": "COD à reverser",

@@ -7519,7 +7519,7 @@ export interface components {
             /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
             on_run: components["schemas"]["DashboardCount"];
         };
-        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. The three amounts are the figures of getIndicators (screen A30) for `month`, read at the same instant as the rest of the dashboard (`generated_at`), from the same calculation. They do not follow `period`: the revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly billing has no day) and the two COD amounts are the state at `generated_at`. */
+        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. The three amounts are the figures of getIndicators (screen A30) for `month`, read with the same clock as the rest of the dashboard (`generated_at`), from the same calculation. They do not follow `period`: the revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly billing has no day) and the two COD amounts are the state at `generated_at`. */
         DashboardMoney: {
             /** @description `cod.to_pay_out_millimes` of getIndicators (R707, R708). */
             cod_to_pay_out_millimes: components["schemas"]["Money"];
