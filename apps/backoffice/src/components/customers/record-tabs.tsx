@@ -14,6 +14,7 @@ import { LateMarker } from "../orders/orders-screen";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { FormerMembers, type FormerMemberSteps } from "./former-members";
+import { OfferConsent } from "./offer-consent";
 
 /** The orders of one customer (DR03), newest first. */
 export function CustomerOrders({ id }: { id: string }) {
@@ -165,6 +166,7 @@ export function CustomerPlaces({
                         <Ltr>{person.email}</Ltr>
                       </span>
                     ) : null}
+                    <OfferConsent offers={person.offers} />
                   </li>
                 ))}
               </ul>

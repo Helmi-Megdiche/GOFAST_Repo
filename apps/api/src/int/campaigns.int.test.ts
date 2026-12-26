@@ -12,9 +12,10 @@ import { campaignsOptions } from "../campaigns/wiring.ts";
 import { Db, pgCode } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { CappedEmailSender } from "../mail/capped.ts";
-import { MailHeldError, NotSentError } from "../mail/not-sent.ts";
+import { MailHeldError, NotSentError, ProviderRefusal } from "../mail/not-sent.ts";
 import type { Email } from "../mail/sender.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { codeOf } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -205,6 +206,7 @@ beforeEach(async () => {
   await q("set session_replication_role = origin");
   await q("update core.accounts set notify_offers = false where notify_offers");
   await q("delete from core.email_sends");
+  await q("delete from core.campaign_sms_pause");
   await q("delete from gestion.staff_alerts");
 });
 
@@ -731,8 +733,10 @@ describe("BO-18: an SMS provider that is down", () => {
       failed: 0,
       skipped: 0,
     });
+    // the pause of 10 minutes
     const back = fakes();
-    expect(await pass(back, tunis("10:05"))).toBe(20);
+    expect(await pass(back, tunis("10:05"))).toBe(0);
+    expect(await pass(back, tunis("10:10"))).toBe(20);
     expect(new Set(phones(back)).size).toBe(20);
     expect((await read(campaign.id)).sms_counts.sent).toBe(20);
   });
@@ -742,7 +746,8 @@ describe("BO-18: an SMS provider that is down", () => {
     const campaign = await approved();
     // the first three people tried are refused for ever, as with a wrong number
     const refused = new Set<string>();
-    const passes = [tunis("10:00"), tunis("10:05"), tunis("10:10"), tunis("10:15")];
+    // the pauses of 10, 10, 20 and 40 minutes are waited out
+    const passes = ["10:00", "10:05", "10:10", "10:20", "10:40", "11:20"].map((t) => tunis(t));
     const left: string[] = [];
     for (const at of passes) {
       const sms = {
@@ -754,7 +759,8 @@ describe("BO-18: an SMS provider that is down", () => {
       };
       const f = fakes();
       await pass({ ...f, deps: { ...f.deps, sms } }, at);
-      if (at === passes[1]) expect(left).toHaveLength(5);
+      if (at === passes[1]) expect(left).toHaveLength(0);
+      if (at === passes[2]) expect(left).toHaveLength(5);
     }
     expect(new Set(left).size).toBe(5);
     expect(left).toHaveLength(5);
@@ -764,6 +770,10 @@ describe("BO-18: an SMS provider that is down", () => {
       failed: 3,
       skipped: 0,
     });
+    expect((await messages(campaign.id)).filter((m) => m.status === "failed")).toMatchObject(
+      Array(3).fill({ attempts: 3 }),
+    );
+    expect(await alerts()).toEqual([]);
   });
 
   it("BO-18: unknown failures count too", async () => {
@@ -780,6 +790,334 @@ describe("BO-18: an SMS provider that is down", () => {
     const f = fakes(() => (f.attempts.n % 3 === 0 ? undefined : new NotSentError("flaky")));
     expect(await pass(f)).toBe(3);
     expect(f.attempts.n).toBe(9);
+  });
+});
+
+const alerts = () =>
+  rows(
+    "select kind, rule, recipient_role, entity, details, dedupe_key from gestion.staff_alerts order by created_at, dedupe_key",
+  );
+const pauses = () => rows("select pauses, paused_until from core.campaign_sms_pause");
+const smsAlert = (reason: string, day = DAY) => ({
+  kind: "smsHeld",
+  rule: "R904",
+  recipient_role: "operations",
+  entity: "sms",
+  details: { reason },
+  dedupe_key: `sms:held:${reason}:${day}`,
+});
+
+describe("BO-18: the growing pause of the SMS (#603)", () => {
+  const smsOnly = () => person({ notifyEmail: false });
+  const smsTexts = () => texts({ email: null });
+  const counts = async (id: string) => (await read(id)).sms_counts;
+  /** A pass every 5 minutes of the sending hours of `day`, from `from`. */
+  const every5 = (day: string, from = "09:00") => {
+    const found: Date[] = [];
+    for (let t = tunis(from, day).getTime(); t < tunis("18:00", day).getTime(); t += 5 * 60_000)
+      found.push(new Date(t));
+    return found;
+  };
+
+  it("BO-18: a long outage costs nobody a try: a probe after 10, 20, 40, 60 and 60 minutes", async () => {
+    for (let n = 0; n < 20; n++) await smsOnly();
+    const campaign = await approved(smsTexts());
+    const back = tunis("12:00", "2030-03-12");
+    let at = tunis();
+    const calls: string[] = [];
+    const f = fakes(() => {
+      calls.push(at.toISOString());
+      return at < back ? new ProviderRefusal("busy") : undefined;
+    });
+    const days = [every5(DAY, "10:00"), every5("2030-03-11"), every5("2030-03-12")];
+    for (at of days.flat()) {
+      if (at.getTime() === back.getTime()) {
+        expect(await counts(campaign.id)).toMatchObject({ waiting: 20, failed: 0 });
+        expect((await messages(campaign.id)).every((m) => m.attempts === 0)).toBe(true);
+      }
+      await pass(f, at);
+    }
+    const on = (day: string, ...times: string[]) => times.map((t) => tunis(t, day).toISOString());
+    const outage = [
+      ...on(DAY, "10:00", "10:10", "10:30", "11:10", "12:10", "13:10", "14:10", "15:10"),
+      ...on(DAY, "16:10", "17:10"),
+      ...on("2030-03-11", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00"),
+      ...on("2030-03-11", "16:00", "17:00"),
+      ...on("2030-03-12", "09:00", "10:00", "11:00"),
+    ];
+    expect(calls).toEqual([...outage, ...Array(20).fill(back.toISOString())]);
+    expect(new Set(phones(f)).size).toBe(20);
+    expect(f.sent.sms.length).toBe(20);
+    expect(await counts(campaign.id)).toEqual({ waiting: 0, sent: 20, failed: 0, skipped: 0 });
+    expect(await alerts()).toEqual(
+      [DAY, "2030-03-11", "2030-03-12"].map((day) => smsAlert("down", day)),
+    );
+    expect(await pauses()).toEqual([]);
+  });
+
+  it("BO-18: a pause left by an old outage does not lengthen the first one of the next", async () => {
+    await smsOnly();
+    await approved(smsTexts());
+    const busy = () => fakes(() => new ProviderRefusal("busy"));
+    await pass(busy(), tunis("10:00"));
+    await pass(busy(), tunis("10:10"));
+    // the night does not end an outage, a day with nothing to probe with does
+    await pass(busy(), tunis("09:00", "2030-03-11"));
+    expect(await pauses()).toMatchObject([{ pauses: 3 }]);
+    await pass(busy(), tunis("10:00", "2030-03-13"));
+    expect(await pauses()).toMatchObject([{ pauses: 1 }]);
+  });
+
+  it("BO-18: the e-mails go on during the pause", async () => {
+    for (let n = 0; n < 5; n++) await person();
+    await approved();
+    const f = fakes((channel) => (channel === "sms" ? new ProviderRefusal("busy") : undefined));
+    expect(await pass(f)).toBe(5);
+    expect(f.attempts.n).toBe(1 + 5);
+    await person();
+    await approved();
+    const g = fakes((channel) => (channel === "sms" ? new ProviderRefusal("busy") : undefined));
+    expect(await pass(g, tunis("10:05"))).toBe(6);
+    expect(g.attempts.n).toBe(6);
+  });
+
+  it("BO-18: held e-mails open no SMS pause", async () => {
+    await person();
+    await approved();
+    const f = fakes((channel) => (channel === "email" ? new ProviderRefusal("quota") : undefined));
+    expect(await pass(f)).toBe(1);
+    expect(f.sent.sms.length).toBe(1);
+    expect(await pauses()).toEqual([]);
+    expect(await alerts()).toEqual([]);
+  });
+
+  it("BO-18: an outage past the last day: skipped, cut short, nothing sent afterwards", async () => {
+    for (let n = 0; n < 4; n++) await smsOnly();
+    const campaign = await approved({ ...smsTexts(), ends_on: DAY });
+    const down = fakes(() => new ProviderRefusal("busy"));
+    for (const at of every5(DAY, "10:00")) await pass(down, at);
+    const after = fakes();
+    for (const at of every5("2030-03-11")) await pass(after, at);
+    expect(after.attempts.n).toBe(0);
+    expect(await counts(campaign.id)).toEqual({ waiting: 0, sent: 0, failed: 0, skipped: 4 });
+    expect(await rows("select cut_short from core.campaigns")).toEqual([{ cut_short: true }]);
+  });
+
+  it("BO-18: an unknown failure of a probe gives up that message only", async () => {
+    for (let n = 0; n < 10; n++) await smsOnly();
+    const campaign = await approved(smsTexts());
+    await pass(fakes(() => new ProviderRefusal("busy")));
+    const f = fakes(() => new Error("timeout"));
+    for (const time of ["10:10", "10:30", "11:10"]) await pass(f, tunis(time));
+    expect(f.attempts.n).toBe(3);
+    expect(await counts(campaign.id)).toMatchObject({ waiting: 7, failed: 3 });
+    const waiting = (await messages(campaign.id)).filter((m) => m.status === "queued");
+    expect(waiting.every((m) => m.attempts === 0)).toBe(true);
+    // the fourth pause has the longest length
+    expect(await alerts()).toEqual([smsAlert("down")]);
+    expect(await pass(fakes(), tunis("12:10"))).toBe(7);
+  });
+
+  it.each(["quota", "refused"] as const)(
+    "BO-18: a provider that says %s is alerted at once",
+    async (reason) => {
+      await smsOnly();
+      await approved(smsTexts());
+      await pass(fakes(() => new ProviderRefusal(reason)));
+      expect(await alerts()).toEqual([smsAlert(reason)]);
+    },
+  );
+
+  it("BO-18: an alert that cannot be written breaks nothing", async () => {
+    await person();
+    const campaign = await approved();
+    const fn = "core.sms_held_alert(text, timestamptz)";
+    await q(`revoke execute on function ${fn} from fastgo_worker`);
+    try {
+      const f = fakes((channel) => (channel === "sms" ? new ProviderRefusal("quota") : undefined));
+      expect(await pass(f)).toBe(1);
+      expect(f.sent.mail.length).toBe(1);
+      expect(f.warnings.join()).toContain("campaign_alert_error");
+    } finally {
+      await q(`grant execute on function ${fn} to fastgo_worker`);
+    }
+    expect((await messages(campaign.id)).find((m) => m.channel === "sms")).toMatchObject({
+      status: "queued",
+      attempts: 0,
+    });
+    expect((await pauses()).map((p) => p.pauses)).toEqual([1]);
+  });
+
+  it("BO-18: two passes at the same time open one pause, then send each once", async () => {
+    for (let n = 0; n < 8; n++) await smsOnly();
+    const campaign = await approved(smsTexts());
+    const down = fakes(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      throw new ProviderRefusal("busy");
+    });
+    await Promise.all([pass(down), pass(down)]);
+    expect((await pauses()).map((p) => p.pauses)).toEqual([1]);
+    await Promise.all([pass(down, tunis("10:10")), pass(down, tunis("10:10"))]);
+    expect((await pauses()).map((p) => p.pauses)).toEqual([2]);
+    expect((await messages(campaign.id)).every((m) => m.attempts === 0)).toBe(true);
+    const f = fakes(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    const [a, b] = await Promise.all([pass(f, tunis("10:30")), pass(f, tunis("10:30"))]);
+    expect(a + b).toBe(8);
+    expect(new Set(phones(f)).size).toBe(8);
+    expect(await pauses()).toEqual([]);
+  });
+});
+
+describe("BO-18: the unsubscribe button of a mailbox (RFC 8058)", () => {
+  const BOUNDARY = "x-boundary";
+  const BODIES = {
+    form: ["application/x-www-form-urlencoded", "List-Unsubscribe=One-Click"],
+    multipart: [
+      `multipart/form-data; boundary=${BOUNDARY}`,
+      `--${BOUNDARY}\r\nContent-Disposition: form-data; name="List-Unsubscribe"\r\n\r\nOne-Click\r\n--${BOUNDARY}--\r\n`,
+    ],
+    none: [undefined, undefined],
+  } as const;
+  /** As a mail provider calls it: no cookie, no Origin, no key. */
+  const oneClick = async (token: string, body: keyof typeof BODIES = "form", ip = nextIp()) => {
+    const [type, payload] = BODIES[body];
+    const res = await app.inject({
+      method: "POST",
+      url: `/v1/offer-opt-outs/${token}`,
+      remoteAddress: ip,
+      ...(payload ? { payload, headers: { "content-type": type } } : {}),
+    });
+    return res.statusCode;
+  };
+  /** One e-mail of a campaign, and its token. */
+  const mailed = async (locale: "fr" | "ar" | "en" = "fr") => {
+    const p = await person({ locale });
+    const campaign = await approved();
+    const f = fakes((channel) => (channel === "sms" ? new ProviderRefusal("busy") : undefined));
+    await pass(f);
+    const mail = f.sent.mail.find((m) => m.to === p.email)!;
+    return { p, campaign, mail, token: tokenIn(mail.text) };
+  };
+
+  it("BO-18: a campaign e-mail carries the address of its own way out, with the token of its link", async () => {
+    const { mail, token, p } = await mailed();
+    expect(mail.unsubscribeUrl).toBe(`${WEB}/v1/offer-opt-outs/${token}`);
+    expect(await oneClick(token)).toBe(204);
+    expect((await optedIn(p.id)).notify_offers).toBe(false);
+  });
+
+  it.each(Object.keys(BODIES) as (keyof typeof BODIES)[])(
+    "BO-18: the body (%s) is not read: 204",
+    async (body) => {
+      const { p, token } = await mailed();
+      expect(await oneClick(token, body)).toBe(204);
+      expect((await optedIn(p.id)).notify_offers).toBe(false);
+    },
+  );
+
+  it("BO-18: only that person's choice changes; what waits on the other channel is skipped", async () => {
+    const other = await person();
+    const { p, campaign, token } = await mailed();
+    expect(await oneClick(token)).toBe(204);
+    expect(await optedIn(p.id)).toEqual({
+      notify_offers: false,
+      notify_sms: true,
+      notify_email: true,
+    });
+    expect((await optedIn(other.id)).notify_offers).toBe(true);
+    const later = fakes();
+    await pass(later, tunis("10:10"));
+    expect(phones(later)).toEqual([other.phone]);
+    expect(await counts(campaign.id)).toMatchObject({ skipped: 1, sent: 1 });
+  });
+  const counts = async (id: string) => (await read(id)).sms_counts;
+
+  it("BO-18: the notice of an order is still wanted afterwards", async () => {
+    const { p, token } = await mailed();
+    const address = (
+      await rows(
+        "insert into core.addresses (owner_account_id, line, archived_at) values ($1, 'Rue Test', now()) returning id",
+        [p.id],
+      )
+    )[0].id;
+    const recipient = (
+      await rows(
+        `insert into core.recipients (owner_account_id, name, phone_e164, address_id, archived_at)
+           values ($1, 'Destinataire', '+21620000066', $2, now()) returning id`,
+        [p.id, address],
+      )
+    )[0].id;
+    const order = (
+      await rows(
+        `insert into core.orders (tracking_number, owner_account_id, service, payment_mode, freight_payer, total_millimes,
+                                  pickup_address_id, recipient_id, status, sender_name, sender_phone, pickup_slot_start, pickup_slot_end)
+           values ('FG-ZA80-0001', $1, 'standard', 'cashPickup', 'sender', 1000, $2, $3, 'received', 'Expediteur',
+                   '+21620000067', now(), now() + interval '2 hours') returning id`,
+        [p.id, address, recipient],
+      )
+    )[0].id;
+    expect(await oneClick(token)).toBe(204);
+    const wanted = await worker.withWorker((tx) =>
+      tx.execute(sql`select core.email_order_payload(${order}::uuid, ${p.id}::uuid) as payload`),
+    );
+    expect((wanted.rows[0] as Json).payload).toMatchObject({ email: p.email });
+  });
+
+  it("BO-18: an unknown token is 204 too, a bad one 400, and the GET changes nothing", async () => {
+    const unknown = "A".repeat(22);
+    expect(await oneClick(unknown)).toBe(204);
+    expect(await oneClick("short")).toBe(400);
+    const { p, token } = await mailed();
+    for (const t of [token, unknown]) {
+      const res = await app.inject({ method: "GET", url: `/v1/offer-opt-outs/${t}` });
+      expect([res.statusCode, res.headers.location]).toEqual([303, `/stop/${t}`]);
+    }
+    expect((await optedIn(p.id)).notify_offers).toBe(true);
+  });
+
+  it("BO-18: the address limit is wide, and the withdrawal goes through when it cannot be counted", async () => {
+    const unknown = "B".repeat(22);
+    const ip = "10.99.0.2";
+    for (let n = 0; n < 31; n++) expect(await oneClick(unknown, "none", ip)).toBe(204);
+    const { p, token } = await mailed();
+    const broken = vi.spyOn(redis, "multi").mockImplementation(() => {
+      throw new Error("redis down");
+    });
+    try {
+      expect(await oneClick(token)).toBe(204);
+    } finally {
+      broken.mockRestore();
+    }
+    expect((await optedIn(p.id)).notify_offers).toBe(false);
+  });
+
+  it("BO-18: past its own limit an address is 429", async () => {
+    const ip = "10.99.0.3";
+    const { limit } = PROVISIONAL.offerOneClickPerIp;
+    for (let n = 0; n < limit; n++) await oneClick("C".repeat(22), "none", ip);
+    expect(await oneClick("C".repeat(22), "none", ip)).toBe(429);
+  });
+
+  it("BO-18: the source and the time of a withdrawal are kept, by the page and by the button", async () => {
+    const a = await mailed();
+    const b = await mailed();
+    clock = tunis("11:00");
+    ok(await optOut(a.token), 204);
+    clock = tunis("12:00");
+    expect(await oneClick(b.token)).toBe(204);
+    const last = (id: string) =>
+      rows(
+        "select agreed, source, at from core.offer_consents where account_id = $1 order by id desc limit 1",
+        [id],
+      );
+    expect(await last(a.p.id)).toEqual([
+      { agreed: false, source: "message_link", at: tunis("11:00") },
+    ]);
+    expect(await last(b.p.id)).toEqual([
+      { agreed: false, source: "one_click", at: tunis("12:00") },
+    ]);
   });
 });
 

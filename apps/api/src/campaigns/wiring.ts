@@ -19,6 +19,10 @@ export function campaignsOptions(deps: {
 }): Pick<AppOptions, "controllers" | "providers"> {
   const keys = new Keys(deps.authSecret);
   const limiter = new RateLimiter(deps.redis);
+  const perIp =
+    (name: string, { limit, windowMs }: { limit: number; windowMs: number }) =>
+    (ip: string) =>
+      limiter.hit(`rl:${name}:${keys.mac(name, ipKey(ip))}`, limit, windowMs);
   return {
     controllers: [CampaignsController],
     providers: [
@@ -27,14 +31,8 @@ export function campaignsOptions(deps: {
         useValue: new CampaignsService({
           port: new CampaignsRepo(deps.db),
           emailDailyLimit: deps.emailDailyLimit,
-          optOutLimit: (ip) => {
-            const { limit, windowMs } = PROVISIONAL.offerOptOutPerIp;
-            return limiter.hit(
-              `rl:offer-opt-out-ip:${keys.mac("offer-opt-out-ip", ipKey(ip))}`,
-              limit,
-              windowMs,
-            );
-          },
+          optOutLimit: perIp("offer-opt-out-ip", PROVISIONAL.offerOptOutPerIp),
+          oneClickLimit: perIp("offer-one-click-ip", PROVISIONAL.offerOneClickPerIp),
           now: deps.now,
         }),
       },

@@ -6,6 +6,7 @@ import { INV_PAID, INV_PARTIAL, INV_UNPAID, invoice, payment } from "./invoices-
 // BOR7: a small stateful /v1/customer-records (A10, A11), typed on the contract. Fake names and Tunisian-format fake phones only.
 
 export type CustomerRecord = components["schemas"]["CustomerRecord"];
+export type OfferConsent = components["schemas"]["OfferConsent"];
 type Summary = components["schemas"]["CustomerRecordSummary"];
 type Finance = components["schemas"]["CustomerFinance"];
 
@@ -29,6 +30,38 @@ const finance = (over: Partial<Finance> = {}): Finance => ({
   ...over,
 });
 
+// BO-18: one consent of each case. 23:30 UTC on the 20th is the 21st in Tunis.
+export const AGREED: OfferConsent = {
+  agreed: true,
+  changed_at: "2026-12-20T23:30:00Z",
+  source: "profile",
+};
+export const UNDATED: OfferConsent = { agreed: true, changed_at: null, source: null };
+export const NEVER: OfferConsent = { agreed: false, changed_at: null, source: null };
+export const BY_ONE_CLICK: OfferConsent = {
+  agreed: false,
+  changed_at: "2026-11-04T09:00:00Z",
+  source: "one_click",
+};
+export const BY_LINK: OfferConsent = {
+  agreed: false,
+  changed_at: "2026-10-12T09:00:00Z",
+  source: "message_link",
+};
+
+const person = (
+  account_id: string,
+  name: string,
+  offers: OfferConsent,
+): CustomerRecord["contacts"][number] => ({
+  account_id,
+  name,
+  phone: null,
+  email: null,
+  role: "user",
+  offers,
+});
+
 export const customerRecord = (
   over: Partial<CustomerRecord> & { id: string; name: string | null },
 ): CustomerRecord => {
@@ -44,6 +77,7 @@ export const customerRecord = (
     email: "contact@example.tn",
     contact_locked: false,
     email_locked: false,
+    offers: kind === "individual" ? AGREED : null,
     tax_number: kind === "merchant" ? "1234567/A" : null,
     orders_30d: 0,
     returned_30d: 0,
@@ -58,6 +92,7 @@ export const customerRecord = (
               phone,
               email: "contact@example.tn",
               role: "admin",
+              offers: AGREED,
             },
           ]
         : [],
@@ -79,6 +114,20 @@ export const records = (): CustomerRecord[] => [
       outstanding_millimes: 386_400,
       credit_limit_millimes: 1_000_000,
     }),
+    contacts: [
+      {
+        account_id: "acc-contact",
+        name: "Rim A.",
+        phone: "+21620123456",
+        email: "contact@example.tn",
+        role: "admin",
+        offers: AGREED,
+      },
+      person("acc-sami", "Sami K.", BY_ONE_CLICK),
+      person("acc-leila", "Leïla T.", BY_LINK),
+      person("acc-nadia", "Nadia B.", UNDATED),
+      person("acc-karim", "Karim M.", NEVER),
+    ],
     addresses: [
       {
         id: "ad1",

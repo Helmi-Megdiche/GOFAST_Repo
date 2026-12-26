@@ -902,6 +902,10 @@ export const NO_ROW: Record<string, string> = {
     'BO-18 (YB1): management, operations and admin stop a campaign; `campaigns.int.test.ts` "other roles are refused"',
   createOfferOptOut:
     'BO-18 (YB1): public, the token of a message is the proof; `campaigns.int.test.ts` "the way out"',
+  openOfferOptOut:
+    'BO-18 (ZA8): public, writes nothing; `campaigns.int.test.ts` "the unsubscribe button of a mailbox"',
+  oneClickOfferOptOut:
+    'BO-18 (ZA8, RFC 8058): public, the token of a message is the proof; `campaigns.int.test.ts` "the unsubscribe button of a mailbox"',
   stopPromoCode:
     'CMD-10 (XA2): management, operations and admin stop a code, a set no cahier row gives; `promo-codes.int.test.ts` "is stopped for good"',
   getMyBalance:

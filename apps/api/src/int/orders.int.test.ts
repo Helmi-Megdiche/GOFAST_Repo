@@ -512,6 +512,7 @@ describe("definer functions", () => {
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "name_customer_from_order", // APP-01 (0158): the first order names a nameless private account, fastgo_account_writer
+      "offer_consents_record", // BO-18 (0195): the trigger of core.accounts, owned by fastgo_account_writer
       "offer_due", // BO-15 (0132): internal
       "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
       "open_driver_registration",
@@ -671,6 +672,7 @@ describe("definer functions", () => {
       "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
       "set_unavailable_days", // LIV-11 (0154)
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
+      "sms_held_alert", // ZA8 (0195): the worker only
       "sms_recurring_payload", // CMD-11 (0181): read by the worker
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
@@ -909,6 +911,17 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_order_writer",
           app: !CLAIM_STAFF_HELPERS.includes(f.proname),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // BO-18 (0195): the trigger of core.accounts that dates an agreement: nobody calls it.
+      if (f.proname === "offer_consents_record") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: false,
           ro: false,
           worker: false,
         });
@@ -1283,6 +1296,7 @@ describe("definer functions", () => {
         "email_order_payload", // CLX1 (0082)
         "email_contact_receipt_payload", // FE-06 (0164)
         "email_held_alert", // CLX4 (0159)
+        "sms_held_alert", // ZA8 (0195)
         "delete_push_subscription", // CLX6 (0135)
         "drop_push_subscription",
         "push_enqueue",
@@ -1492,6 +1506,7 @@ describe("definer functions", () => {
           "email_order_payload", // CLX1: the worker only
           "email_contact_receipt_payload", // FE-06: the worker only
           "email_held_alert", // CLX4: the worker only
+          "sms_held_alert", // ZA8: the worker only
           "push_payload", // CLX6: the worker only
           "drop_push_subscription",
           "push_enqueue", // CLX6: the trigger functions, nobody calls them
@@ -1593,6 +1608,7 @@ describe("definer functions", () => {
           f.proname === "email_order_payload" ||
           f.proname === "email_contact_receipt_payload" || // FE-06 (0164)
           f.proname === "email_held_alert" || // CLX4 (0159)
+          f.proname === "sms_held_alert" || // ZA8 (0195)
           f.proname === "push_payload" || // CLX6 (0135)
           f.proname === "drop_push_subscription" ||
           f.proname === "sms_slot_payload" ||

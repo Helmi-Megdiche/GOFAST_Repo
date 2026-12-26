@@ -339,6 +339,7 @@ describe("BOR7 createCustomerRecord", () => {
         phone: body.phone,
         email: null,
         role: "admin",
+        offers: { agreed: false, changed_at: null, source: null },
       },
     ]);
     expect(

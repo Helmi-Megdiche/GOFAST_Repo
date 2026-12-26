@@ -115,6 +115,24 @@ async function formerMembers(
   }));
 }
 
+/** The choice of one account (`a`) and the latest dated row of it (`o`): the columns of `offerOf`. */
+const OFFER_COLUMNS = sql`a.notify_offers and a.status = 'active' as offers_agreed, o.agreed as offers_row,
+  o.source as offers_source, o.at as offers_at`;
+const OFFER_JOIN = sql`left join lateral (select c.agreed, c.source, c.at from core.offer_consents c
+  where c.account_id = a.id order by c.id desc limit 1) o on true`;
+
+type Offer = NonNullable<CustomerRecordOut["offers"]>;
+/** A row that disagrees with the present value dates nothing. */
+const offerOf = (r: Raw): Offer => {
+  const agreed = r.offers_agreed as boolean;
+  const dated = r.offers_row === agreed;
+  return {
+    agreed,
+    changed_at: dated ? new Date(r.offers_at as string).toISOString() : null,
+    source: dated ? (r.offers_source as Offer["source"]) : null,
+  };
+};
+
 /** One record with its person, its people and its addresses; the lists are read under the actor (RLS). */
 async function read(tx: Tx, actor: Actor, id: string, at: Date): Promise<CustomerRecordOut | null> {
   const found = (await records(tx, { id, limit: 1, at }))[0];
@@ -123,15 +141,37 @@ async function read(tx: Tx, actor: Actor, id: string, at: Date): Promise<Custome
   const person = (await tx.execute(sql`select * from core.customer_person(${id}::uuid)`))
     .rows[0] as Raw | undefined;
   const contacts = merchant
-    ? ((
-        await tx.execute(
-          sql`select a.id as account_id, a.full_name as name, a.phone_e164 as phone, a.email, m.role
-                from core.company_members m join core.accounts a on a.id = m.account_id
-               where m.company_id = ${id}::uuid and m.removed_at is null and a.status = 'active'
-               order by m.created_at, m.account_id`,
-        )
-      ).rows as CustomerRecordOut["contacts"])
+    ? (
+        (
+          await tx.execute(
+            sql`select a.id as account_id, a.full_name as name, a.phone_e164 as phone, a.email, m.role, ${OFFER_COLUMNS}
+                  from core.company_members m join core.accounts a on a.id = m.account_id ${OFFER_JOIN}
+                 where m.company_id = ${id}::uuid and m.removed_at is null and a.status = 'active'
+                 order by m.created_at, m.account_id`,
+          )
+        ).rows as Raw[]
+      ).map(
+        (r) =>
+          ({
+            account_id: r.account_id,
+            name: r.name,
+            phone: r.phone,
+            email: r.email,
+            role: r.role,
+            offers: offerOf(r),
+          }) as CustomerRecordOut["contacts"][number],
+      )
     : [];
+  // the record of a private customer is their account
+  const offers = merchant
+    ? null
+    : offerOf(
+        (
+          await tx.execute(
+            sql`select ${OFFER_COLUMNS} from core.accounts a ${OFFER_JOIN} where a.id = ${id}::uuid`,
+          )
+        ).rows[0] as Raw,
+      );
   const owner = merchant ? sql`a.owner_company_id` : sql`a.owner_account_id`;
   // The rule of GET /v1/me/addresses (me.repo.ts), but the pickup points, which the contract lists.
   const addresses = (
@@ -156,6 +196,7 @@ async function read(tx: Tx, actor: Actor, id: string, at: Date): Promise<Custome
     contact_locked: found.status !== "active" || !person || (person.contact_locked as boolean),
     email_locked: found.status !== "active" || !person || (person.email_locked as boolean),
     contacts,
+    offers,
     former_members: actor.role !== "admin" ? null : merchant ? await formerMembers(tx, id) : [],
     addresses,
   };

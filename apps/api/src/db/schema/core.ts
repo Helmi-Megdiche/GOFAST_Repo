@@ -152,6 +152,27 @@ export const campaignMessages = core.table("campaign_messages", {
   optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
 });
 
+/** ZA8 (0195): the growing pause of the campaign SMS; at most one row, the worker only. */
+export const campaignSmsPause = core.table("campaign_sms_pause", {
+  id: boolean("id").primaryKey().default(true),
+  pauses: integer("pauses").notNull(),
+  pausedUntil: timestamp("paused_until", { withTimezone: true }).notNull(),
+});
+
+/** BO-18 (0195): when a person agreed to offers or withdrew. Only added to, by the trigger on `core.accounts`. */
+export const offerConsents = core.table("offer_consents", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id),
+  agreed: boolean("agreed").notNull(),
+  source: text("source", {
+    enum: ["profile", "message_link", "one_click", "account_closed", "other"],
+  }).notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * The rows of a grid, per zone (R204, R206). `zoneId` null = every zone. `withPackaging = false` is the base
  * price; `true` is the packaging supplement per parcel. One row per grid, service, packaging and zone.

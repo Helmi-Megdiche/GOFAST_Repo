@@ -234,8 +234,15 @@ export const PROVISIONAL = {
   campaignHours: { from: 9, to: 18 },
   /** BO-18 (YB1), PROVISIONAL (team choice): after this many SMS failures in a row, a pass sends no more SMS; its e-mails go on. */
   campaignSmsFailuresInARow: 3,
+  /**
+   * BO-18 (#603), PROVISIONAL (team choice): the pause of the campaign SMS once the provider takes none, doubled after each probe that
+   * fails: 10, 20, 40 then 60 minutes.
+   */
+  campaignSmsPause: { firstMs: 10 * 60_000, maxMs: 60 * 60_000 },
   /** BO-18 (YB1), PROVISIONAL (team choice): calls of the public way out per IP. Wide: carriers share addresses between subscribers. */
   offerOptOutPerIp: { limit: 30, windowMs: 15 * 60_000 },
+  /** BO-18, PROVISIONAL (team choice): one-click calls per IP. Very wide: a mail provider sends those of all its users, and far fewer campaign e-mails leave in a day. */
+  offerOneClickPerIp: { limit: 600, windowMs: 15 * 60_000 },
   /**
    * FE-06, PROVISIONAL (team choice): anyone can type anyone's address on the contact form, so one address gets at most this many receipts;
    * the ticket always opens.

@@ -638,6 +638,8 @@ paths:
     $ref: paths/campaign-stop.yaml
   /v1/offer-opt-outs:
     $ref: paths/offer-opt-outs.yaml
+  /v1/offer-opt-outs/{token}:
+    $ref: paths/offer-opt-out-one-click.yaml
   /v1/promo-codes:
     $ref: paths/promo-codes.yaml
   /v1/promo-codes/{id}/approve:

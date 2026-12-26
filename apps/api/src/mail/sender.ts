@@ -9,6 +9,8 @@ export type Email = {
   kind: "code" | "invitation" | "notice" | "receipt" | "campaign";
   /** The id of the row that asks for it: what says that two sends are the same message. */
   ref: string;
+  /** RFC 8058: the address the unsubscribe button of a mailbox posts to. Campaigns only. */
+  unsubscribeUrl?: string;
 };
 
 export abstract class EmailSender {
