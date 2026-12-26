@@ -2870,7 +2870,9 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDrivers",
       "listRoundDrivers",
       "openDriverPhoneRegistration",
+      "pauseAutoDispatch", // ZA6 (BO-15), with resumeAutoDispatch
       "reopenDriverAccess",
+      "resumeAutoDispatch",
       "setDriverWeeklyHours",
       "updateDriver",
       "updateDriverProfile",
@@ -4447,6 +4449,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       "alert.updated",
       "driver.mission",
       "driver.position",
+      "dispatch.pause", // ZA6 (BO-15)
       "order.message",
       "driver.message",
       "claim.changed",
@@ -5830,6 +5833,31 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
     expect(Object.keys(op.responses as Json)).not.toContain("409");
   });
 
+  it("BO-15 DR08: the pause and the resume are additions of the DR08 roles; a pause answers itself, a resume nothing", () => {
+    const roles = find("listDispatchDrivers").op["x-roles"];
+    const paused = find("pauseAutoDispatch");
+    const resumed = find("resumeAutoDispatch");
+    expect(`${paused.method} ${paused.path}`).toBe("POST /v1/dispatch/pauses");
+    expect(`${resumed.method} ${resumed.path}`).toBe("DELETE /v1/dispatch/pauses/{id}");
+    for (const { op } of [paused, resumed]) {
+      expect(op["x-cahier"]).toBe("addition");
+      expect(op["x-replay"]).toBe("state");
+      expect(op["x-roles"]).toEqual(roles);
+    }
+    expect(Object.keys(paused.op.responses as Json)).toContain("409");
+    expect(Object.keys(resumed.op.responses as Json)).toEqual(
+      expect.arrayContaining(["204", "404"]),
+    );
+    expect(schemas.DispatchQueue?.required).toContain("auto_dispatch_pause");
+    const pause = {
+      id: "00000000-0000-4000-8000-000000000001",
+      paused_at: "2026-11-20T08:00:00.000Z",
+      paused_by_name: null,
+    };
+    expect(valid("AutoDispatchPause", pause)).toBe(true);
+    expect(valid("AutoDispatchPause", { ...pause, paused_by_name: undefined })).toBe(false);
+  });
+
   it("a choice keeps the reasons, and no phone or position", () => {
     expect(valid("AutoDispatchChoiceList", { items: [choice] })).toBe(true);
     expect(valid("AutoDispatchChoiceList", { items: Array(51).fill(choice) })).toBe(false);
@@ -5856,6 +5884,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
       "manual",
       "recurring",
       "slotOver",
+      "paused",
     ]);
   });
 });

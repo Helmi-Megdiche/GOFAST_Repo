@@ -425,7 +425,10 @@ describe("SUI-06 which point, name and destination", () => {
       "status",
       "to_city",
     ]);
+    for (const line of res.body.history) expect(Object.keys(line).sort()).toEqual(["at", "status"]);
+    // Without the times: "36.81" also matches one such as 08:51:36.81.
+    const text = res.text.replace(/"at":"[^"]*"/g, '"at":""');
     for (const secret of ["driver", "Karim", "36.81", "10.19", String(PIN_AT.lat), x.d.id])
-      expect(res.text).not.toContain(secret);
+      expect(text).not.toContain(secret);
   });
 });

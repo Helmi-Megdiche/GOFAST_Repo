@@ -64,6 +64,7 @@ describe("alert kinds", () => {
 describe("RA7 the kept list", () => {
   it("reads alert.updated, and only a well formed one", () => {
     expect(LIVE_EVENTS).toContain("alert.updated");
+    expect(LIVE_EVENTS).toContain("dispatch.pause");
     expect(LIVE_EVENTS).toContain("claim.changed");
     const data = { alert_id: ID, state: "handled", recipient_role: "agent" };
     expect(parseAlertUpdate(data)).toEqual({ alert_id: ID, state: "handled" });
