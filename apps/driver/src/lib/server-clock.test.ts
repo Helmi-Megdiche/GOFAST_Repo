@@ -79,7 +79,7 @@ describe("R402 #582 the clock that dates the driver's actions", () => {
     const p = phone();
     const clock = p.open();
     clock.observe(p.header());
-    p.real += 30_000;
+    p.real += 10_000;
     clock.observe(new Date(SERVER).toISOString());
     expect(clock.nowMs()).toBe(SERVER + p.real + 1_000);
     const first = pressed(clock);
