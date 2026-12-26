@@ -37,6 +37,10 @@
       "dependsOn": ["^bundle"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]
     },
+    "@fastgo/contract#test": {
+      "dependsOn": ["bundle", "^bundle"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/compose/Caddyfile"]
+    },
     "@fastgo/client#lint": {
       "dependsOn": ["^lint"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]

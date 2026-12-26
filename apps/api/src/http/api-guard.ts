@@ -58,11 +58,11 @@ export function toFields(errors: AjvError[], prefix = ""): FieldError[] {
 }
 
 /**
- * APP-01: on a route a private customer also uses, a `Basic` header is the staging wall's (the browser sends it with every call and
- * Caddy passes it on), not a session: the website's cookie counts. The driver-only routes keep their rule.
+ * A `Basic` header is the staging wall's (the browser sends it with every call and Caddy passes it on), never a session: the cookie of the
+ * website (APP-01) or of the driver web app (LIV-01) counts. Any other header that is not a well-formed bearer stays "no session".
  */
-function sessionHeader(op: Op, header: string | undefined): string | null {
-  return op.bearer.includes("customer") && /^basic /i.test(header ?? "") ? null : bearerOf(header);
+function sessionHeader(header: string | undefined): string | null {
+  return /^basic /i.test(header ?? "") ? null : bearerOf(header);
 }
 
 /**
@@ -113,7 +113,7 @@ export class ApiGuard implements CanActivate {
       if (!req.actor) throw new ApiError("AUTH_REQUIRED");
       await this.authorize(req, op, req.actor);
     } else if (!op.roles.includes("public")) {
-      const bearer = op.bearer.length > 0 ? sessionHeader(op, req.headers.authorization) : null;
+      const bearer = op.bearer.length > 0 ? sessionHeader(req.headers.authorization) : null;
       if (bearer) req.bearerSession = bearer;
       req.actor = await this.sessions.resolve({
         cookies: (req.cookies ?? {}) as Record<string, string | undefined>,

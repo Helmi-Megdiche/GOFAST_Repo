@@ -187,7 +187,7 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: packages/contract"                      "$T $T $T $T" "packages/contract/openapi.yaml$nl"
   expect "$s" "smoke: packages/domain"                        "$T $T $T $T" "packages/domain/src/x.ts$nl"
   expect "$s" "smoke: infra/compose/compose.yaml"             "$F $F $F $T" "infra/compose/compose.yaml$nl"
-  expect "$s" "smoke: infra/compose/Caddyfile"                "$F $F $F $T" "infra/compose/Caddyfile$nl"
+  expect "$s" "smoke: the Caddyfile is read by a unit test"   "$T $F $F $T" "infra/compose/Caddyfile$nl"
   expect "$s" "smoke: infra/docker/web.Dockerfile"            "$F $F $F $T" "infra/docker/web.Dockerfile$nl"
   expect "$s" "smoke: infra/compose/README.md"                "$F $F $F $T" "infra/compose/README.md$nl"
   expect "$s" "smoke: infra/compose/smoke/ is read by a test" "$T $F $F $T" "infra/compose/smoke/sms-code.sh$nl"
@@ -307,6 +307,7 @@ twin no-push          drop empty
 # GH-183: the smoke rules. A dropped rule falls to infra/* (skip) or to the web-only fallback.
 twin no-compose-smoke drop composesmoke
 twin no-compose       drop compose
+twin no-caddyfile     drop caddyfile
 twin no-docker        drop docker
 twin no-db-setup      drop dbsetup
 twin no-dockerignore  drop dockerignore
@@ -326,7 +327,7 @@ twin_sed docs-first-again   '/^  case "\$f" in$/a\    docs/*) ;;'
 twin_sed infra-first-again  '/^  case "\$f" in$/a\    infra/*) ;;'
 twin_sed md-first-again     '/^  case "\$f" in$/a\    *.md) ;;'
 # GH-183: every rule that starts the smoke job, with the smoke output taken away (a rule that forgets it must fail).
-for mark in quoted api backoffice driver packages composesmoke compose docker dbsetup vpn dockerignore webapp turbo pkgjson lock workspace nodever github; do
+for mark in quoted api backoffice driver packages composesmoke caddyfile compose docker dbsetup vpn dockerignore webapp turbo pkgjson lock workspace nodever github; do
   twin_sed "no-smoke-$mark" "/# MUT-$mark\$/s/ smoke=true//"
 done
 twin_sed no-smoke-on-empty '/# MUT-empty$/s/ smoke=true;//'
