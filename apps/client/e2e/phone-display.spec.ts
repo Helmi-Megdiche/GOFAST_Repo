@@ -25,6 +25,7 @@ const STEPS = [
   "order-review-errors",
 ];
 const RECURRING = ["recurring-list", "recurring-new"];
+const CLOSING = ["account-close", "account-close-refused"];
 const MUST_SCROLL = ["home", "home-orders", ...STEPS];
 
 test.skip(({ viewport }) => viewport?.width !== 360, "360 px only");
@@ -171,7 +172,7 @@ for (const screen of SCREENS) {
 
 for (const locale of LOCALES.filter(({ code }) => code !== "fr"))
   for (const screen of SCREENS.filter(({ name }) =>
-    [...TABS, ...STEPS, ...RECURRING].includes(name),
+    [...TABS, ...STEPS, ...RECURRING, ...CLOSING].includes(name),
   ))
     test(`APP-01 ${screen.name} with large text in ${locale.code}`, async ({ page }) => {
       await open(page, screen, locale);

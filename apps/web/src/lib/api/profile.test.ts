@@ -5,6 +5,7 @@ import { useMemoryStorage } from "../storage";
 import { getSession, setSession, signOut, type Session } from "../data/session";
 import { DRAFT_KEY, isDraftLocked, loadDraft, saveDraft } from "../order/draft";
 import { apiReadyDraft } from "../order/test-draft";
+import { codeOfKey, placedHere, rememberKey, rememberPlaced } from "../order/placed-here";
 import { readJson } from "../storage";
 import { AuthRequiredError, NetworkError, PersonLeftError, ServerError } from "./errors";
 import { createApiClient } from "./client";
@@ -336,6 +337,26 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     expect(isDraftLocked(undefined, T0)).toBe(true);
     await profile.closeAccount(OWNER);
     expect(readJson(DRAFT_KEY)).toBeNull();
+  });
+
+  it.each([
+    ["204", () => new Response(null, { status: 204 }), false],
+    ["401", () => json(401, err("AUTH_REQUIRED")), false],
+    ["403", () => json(403, err("ACCESS_DENIED")), true],
+  ])("R105 %s: the order numbers this device placed (kept: %s)", async (_n, respond, kept) => {
+    const tab = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => tab.get(key) ?? null,
+      setItem: (key: string, value: string) => void tab.set(key, value),
+      removeItem: (key: string) => void tab.delete(key),
+    });
+    const { profile } = closing(respond);
+    rememberKey("key-1", "FG-7K4M-2QXP");
+    rememberPlaced("FG-7K4M-2QXP");
+    await profile.closeAccount(OWNER);
+    expect(codeOfKey("key-1")).toBe(kept ? "FG-7K4M-2QXP" : null);
+    expect(placedHere("FG-7K4M-2QXP")).toBe(kept);
+    vi.unstubAllGlobals();
   });
 
   it("409 activeOrder: refused, the session and the draft stay", async () => {

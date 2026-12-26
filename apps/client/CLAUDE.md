@@ -41,6 +41,7 @@ AC01 to AC20 (base, home, order in five screens, confirmation, orders, tracking,
 - The captcha and the contact request are public routes (`lib/app-fetch.ts`). No "Appeler": GOFAST has given no number.
 - The invoice screens are the website's (`components/account/invoice-*.tsx`, `space` left at `customer`): a change there changes the app.
 - A photo taken for a claim is written by Capacitor in the app's `Pictures` folder: `FileViewerPlugin.clear` empties it too.
+- Closing the account (ESP-02, R105): last row of `screens/account.tsx`, the website's `CloseAccountDialog`. `lib/app-fetch.ts` wipes the token on the 204 of `DELETE /v1/me`; then the sign-in.
 
 ## Ordering (XC11, APP-02, APP-03)
 - `screens/order.tsx` mounts the website's steps inside `OrderChromeProvider` (`@/components/order/step-chrome`). `useAppChrome()` tells a step that it runs here: price row and button in a sticky bottom bar, title and "n sur 5" in the app's header, no link to a page the app lacks. With no provider the website is unchanged.

@@ -1665,6 +1665,13 @@
    "prs": [628]
   },
   {
+   "id": "ZC6",
+   "group": "clientextras",
+   "title": "Android client app: close the account, with the reason when it is refused (ESP-02, R105, APP-06)",
+   "state": "done",
+   "prs": [655]
+  },
+  {
    "id": "XC9",
    "group": "borest",
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",

@@ -22,10 +22,13 @@ export function CloseAccountDialog({
   session,
   open,
   onClose,
+  onClosed,
 }: {
   session: Session;
   open: boolean;
   onClose: () => void;
+  /** After a 204, instead of going to the public home page (the app, APP-06). May run after unmount. */
+  onClosed?: () => void;
 }) {
   const t = useTranslations("profile.close");
   const tErrors = useTranslations("apiErrors");
@@ -59,7 +62,8 @@ export function CloseAccountDialog({
       if (result.status === "closed") {
         closed = true;
         // The session ended with the account: go to the public home page.
-        router.push("/");
+        if (onClosed) onClosed();
+        else router.push("/");
         return;
       }
       if (result.status === "refused") setSeen({ open: true, blocker: result.reason });

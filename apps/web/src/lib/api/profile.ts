@@ -8,6 +8,7 @@ import type {
   ProfilePort,
   ProfileWrite,
 } from "../data/ports";
+import { forgetPlaced } from "../order/placed-here";
 import type { createApiClient } from "./client";
 import { codeRefusal, firstField, waitAfter } from "./code-answers";
 import {
@@ -59,6 +60,7 @@ async function write(client: Client, body: MeChange): Promise<ProfileWrite> {
  */
 function endedByServer(): CloseOutcome {
   clearSessionCopy();
+  forgetPlaced();
   return { status: "signedOut" };
 }
 
@@ -194,6 +196,7 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
         // signOut, not clearSessionCopy: no "storage" event in this tab, so the page guard does not
         // send the person to sign-in before the dialog takes them home (the same end as the mock).
         signOut();
+        forgetPlaced();
         return { status: "closed" };
       }
       if (status === 409) {

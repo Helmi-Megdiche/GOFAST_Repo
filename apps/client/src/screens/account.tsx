@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { Avatar, Button, cn, Icon, Ltr, useTheme, type IconName } from "@fastgo/ui";
-import { Link } from "@/i18n/navigation";
-import { addressBookPort } from "@/lib/data";
-import type { Session } from "@/lib/data/session";
+import { CloseAccountDialog } from "@/components/account/close-account-dialog";
+import { Link, useRouter } from "@/i18n/navigation";
+import { addressBookPort, profilePort } from "@/lib/data";
+import { isIndividual, type Session } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
 import { Heading } from "~/components/heading";
 import { UNDER_CLOCK } from "~/components/screen-header";
@@ -62,6 +63,31 @@ function AddressRow({ session }: { session: Session }) {
         detail={count === null ? undefined : t("clientApp.account.savedCount", { count })}
       />
     </Link>
+  );
+}
+
+/** ESP-02, R105, APP-06: the website's dialog; once closed, the sign-in, wherever the person is by then. */
+function CloseRow({ session }: { session: Session }) {
+  const t = useTranslations("profile.account");
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`${ROW} cursor-pointer`}>
+        <RowBody
+          icon="x"
+          title={<span className="text-danger">{t("close")}</span>}
+          detail={t("text")}
+        />
+      </button>
+      <CloseAccountDialog
+        session={session}
+        open={open}
+        onClose={() => setOpen(false)}
+        // No announceSession: a guarded page the person went to would add itself as ?next=, for whoever signs in next.
+        onClosed={() => router.replace("/connexion")}
+      />
+    </>
   );
 }
 
@@ -152,6 +178,11 @@ export function AccountScreen() {
             >
               <RowBody icon="logout" title={t("clientApp.account.signOut")} />
             </button>
+          </li>
+        ) : null}
+        {session && isIndividual(session) && profilePort().closeAvailable ? (
+          <li>
+            <CloseRow key={session.accountId} session={session} />
           </li>
         ) : null}
       </ul>

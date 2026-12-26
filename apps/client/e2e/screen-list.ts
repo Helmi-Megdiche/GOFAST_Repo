@@ -391,6 +391,23 @@ export const SCREENS: {
       await expect(main(page)).toContainText(text(code).clientApp.notifications.empty);
     },
   },
+  // APP-06, R105: closing the account, asked and then refused.
+  ...["account-close", "account-close-refused"].map((name) => ({
+    name,
+    async open(page: Page, { code }: LocaleCase) {
+      const api = await accountApi(page, code);
+      api.answers["DELETE /v1/me"] = () => refusal(409, "activeOrder", "orders", "STATE_CONFLICT");
+      await openSignedIn(page, "/compte", code);
+      const { account, close } = text(code).profile;
+      await page.getByRole("button", { name: new RegExp(`^${account.close}`) }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(close.title);
+      if (name === "account-close-refused") {
+        await dialog.getByRole("button", { name: close.confirm }).click();
+        await expect(dialog).toContainText(close.refused.activeOrder);
+      }
+    },
+  })),
   // XC13. The signed-in invoice screens need the invoices on the API (task A).
   ...(
     [
