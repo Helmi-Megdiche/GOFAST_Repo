@@ -3782,6 +3782,54 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  refuseSettingChange: {
+    success: 200,
+    prepare: async () => {
+      const author = (
+        await q(
+          "insert into core.accounts (kind, role, full_name) values ('staff', 'admin', 'Refus Matrice') returning id",
+        )
+      ).rows[0].id as string;
+      const id = (
+        await q(
+          `insert into gestion.setting_changes (setting, value_before, value_after, requested_by)
+           select 'driver_alerts_window_hours', driver_alerts_window_hours, driver_alerts_window_hours + 1, $1
+             from core.pricing_settings returning id`,
+          [author],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/setting-changes/${id}/refuse`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.setting_changes where id = $1", [id])).rows[0]
+            .status,
+      };
+    },
+  },
+  withdrawSettingChange: {
+    success: 200,
+    // Only the admin who asked withdraws: the request is the caller's own.
+    prepare: async (actor) => {
+      const id = (
+        await q(
+          `insert into gestion.setting_changes (setting, value_before, value_after, requested_by)
+           select 'driver_alerts_window_hours', driver_alerts_window_hours, driver_alerts_window_hours + 1, $1
+             from core.pricing_settings returning id`,
+          [actor.id],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/setting-changes/${id}/withdraw`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.setting_changes where id = $1", [id])).rows[0]
+            .status,
+      };
+    },
+  },
   listTickets: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/tickets" }) },
   createTicketAttachment: {
     success: 201,

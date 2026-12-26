@@ -8,7 +8,7 @@ TicketRef:
 ClaimState:
   type: string
   description: >-
-    H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain
+    H13 and R804. `archived` is derived: a resolved claim is archived from exactly `claim_reopen_days` (30 at first, as set when it was opened) after its closing (packages/domain
     claimStateOf), and is then read-only.
   enum: [open, to_complete, resolved, archived]
 TicketAttachment:
@@ -140,6 +140,8 @@ TicketDetail:
       found_time,
       messages,
       reopenable_until,
+      report_delay_hours,
+      answer_hours,
     ]
   additionalProperties: false
   properties:
@@ -161,9 +163,15 @@ TicketDetail:
       description: Oldest first. Internal notes are never included (T30).
       items: { $ref: "#/TicketMessage" }
     reopenable_until:
-      description: R804. While the claim is resolved, the end of the 30 days in which it can be reopened, counted from its FIRST closing (a later close does not restart it); otherwise null.
+      description: R804. While the claim is resolved, the end of the time in which it can be reopened (30 days at first; as set when the claim was opened), counted from its FIRST closing (a later close does not restart it); otherwise null.
       type: [string, "null"]
       format: date-time
+    report_delay_hours:
+      type: integer
+      description: R801. The hours its order had to report a damage or a loss (as set when the order was created).
+    answer_hours:
+      type: integer
+      description: R804. The hours within which GOFAST answers this claim (as set when it was opened).
 TicketMessageInput:
   type: object
   required: [message]

@@ -9,9 +9,11 @@ import {
   holdReasonsOf,
   type HoldReason,
   normalizePhone,
+  weightToleranceG,
 } from "@fastgo/domain";
 import { PROVISIONAL } from "../provisional.ts";
 import { sql, type SQL } from "drizzle-orm";
+import { toleranceRuleOf } from "../dispatch/weight-price.ts";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
@@ -116,7 +118,8 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
  */
 const ETA_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`;
 
-const ORDER_COLUMNS = sql`
+const ORDER_COLUMNS = sql`o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_to_g, o.weight_tolerance_percent,
+  
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
@@ -1397,6 +1400,7 @@ export function toOrder(
       type: p.size as OrderOut["parcels"][number]["type"],
       weight_declared_g: int(p.weight_declared_g),
       weight_measured_g: p.weight_measured_g == null ? null : int(p.weight_measured_g),
+      weight_tolerance_g: weightToleranceG(int(p.weight_declared_g), toleranceRuleOf(r)),
       proof_level: p.proof_level as OrderOut["parcels"][number]["proof_level"],
       proof_at: proofAt.get(p.id as string) ?? null,
       status: p.status as OrderOut["parcels"][number]["status"],

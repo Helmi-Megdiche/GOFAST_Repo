@@ -44,6 +44,7 @@ const NO_SERVICES: components["schemas"]["ServiceCatalog"] = {
   parcel_types: [],
   forbidden_objects: null,
   extras: [],
+  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
   zones: [],
 };
 

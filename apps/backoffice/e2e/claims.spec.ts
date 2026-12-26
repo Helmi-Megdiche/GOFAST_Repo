@@ -254,6 +254,13 @@ test("DR21: operations gives a claim to someone and sorts it", async ({ page }) 
   ]);
 });
 
+test("R801 ZA4: the order card reads the delay of its order, not today's", async ({ page }) => {
+  const { api } = await signIn(page, "customer_service");
+  api.find("T-2041")!.report_delay_hours = 72;
+  await page.goto("/fr/reclamations/T-2041");
+  await expect(order(page)).toContainText("Sous 72 h, recevable");
+});
+
 test("T48 R801: the order card says whether it was reported within 48 h", async ({ page }) => {
   await signIn(page, "customer_service");
   await page.goto("/fr/reclamations/T-2041");
@@ -298,7 +305,7 @@ for (const [{ code: locale, dir }, t] of [
     const submit = dialog.getByRole("button", { name: texts.new.submit, exact: true });
     const foundOn = dialog.getByLabel(fields.foundOn);
     const reason = dialog.getByLabel(texts.new.lateReason);
-    const late = dialog.getByText(texts.errors.reportedLate.replace("{hours}", "48"));
+    const late = dialog.getByText(texts.errors.reportedLate);
     await dialog.getByLabel(texts.new.order).fill("FG-Q2PV-6XKB");
     await dialog.getByLabel(texts.new.category).selectOption("delay");
     await expect(foundOn).toHaveCount(0);
@@ -339,7 +346,9 @@ for (const [{ code: locale, dir }, t] of [
     expect(bodies[2]).not.toHaveProperty("found_time");
 
     const card = page.getByRole("region", { name: texts.order.title });
-    await expect(card).toContainText(texts.order.after.replace("{hours}", "48"));
+    await expect(card).toContainText(
+      locale === "ar" ? "بعد انتهاء مهلة 48 ساعة" : texts.order.after.replace("{hours}", "48"),
+    );
     await expect(card).toContainText(texts.order.foundOn);
     await expect(card).toContainText(texts.order.lateReason);
     await expect(card).toContainText("Appel reçu en retard.");

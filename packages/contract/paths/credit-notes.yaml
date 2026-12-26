@@ -45,7 +45,7 @@ post:
     `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every
     other credit note of that invoice, proposed, approved or issued). With `ticket_ref` (BOR3, A16), three more 422: `ticketInvalid` on
     `ticket_ref` (unknown claim, or a contact request), `invoiceNotOfOrder` on `invoice_id` (the invoice has no line of the claim's order) and `exceedsClaimCap` on
-    `total_millimes` (R802: the credit notes proposed from the claims of one order never exceed its declared value, or 100 DT when none was
+    `total_millimes` (R802: the credit notes proposed from the claims of one order never exceed its declared value, or the flat amount of the order, 100 DT at first, when none was
     declared; `exceedsInvoice` still applies and is answered first); and 409 STATE_CONFLICT `archived` on `ticket_ref` (an archived claim is read-only, R804). A resolved claim that is not archived is accepted. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT `busy` on `request`: ask
     again with the same key (see Idempotency-Key).
   tags: [invoices]

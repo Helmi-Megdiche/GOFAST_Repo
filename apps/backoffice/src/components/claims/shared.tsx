@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { CLAIM_REPORT_DELAY_HOURS, isClaimCategory } from "@fastgo/domain";
+import { isClaimCategory } from "@fastgo/domain";
 import { Badge, Card, type BadgeTone } from "@fastgo/ui";
 import type { ClaimRefusal, Priority, Ticket } from "@/lib/claims";
 import { useStepWith } from "../use-step";
@@ -10,10 +10,7 @@ import { useStepWith } from "../use-step";
 /** `useStep` with the refusals of the claim screens. */
 export function useClaimStep<T>() {
   const t = useTranslations("backoffice.claims.errors");
-  // `hours` is read by the late refusal of R801 only.
-  return useStepWith<T, ClaimRefusal>((refusal) =>
-    t(refusal, { hours: String(CLAIM_REPORT_DELAY_HOURS) }),
-  );
+  return useStepWith<T, ClaimRefusal>((refusal) => t(refusal));
 }
 
 /** The label of a category; an unknown one (GOFAST's list is still open) is shown as the API gives it. */

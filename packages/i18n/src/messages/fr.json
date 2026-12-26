@@ -710,7 +710,8 @@
     "questions": {
       "price": {
         "q": "Comment le prix est-il calculé ?",
-        "a": "Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti 15 minutes."
+        "a": "Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation et le prix est garanti {minutes, plural, one {# minute} other {# minutes}}.",
+        "aPlain": "Selon l'offre, la zone, la distance et le poids. Le détail s'affiche avant la validation, avec la durée pendant laquelle le prix est garanti."
       },
       "cancel": {
         "q": "Puis-je annuler ma commande ?",
@@ -726,7 +727,8 @@
       },
       "damaged": {
         "q": "Quand dois-je signaler un colis endommagé ?",
-        "a": "Dans les {hours} h qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique."
+        "a": "Dans les {hours, plural, one {# h} other {# h}} qui suivent la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique.",
+        "aPlain": "Dans le délai prévu à la commande, après la livraison ou la constatation, que le colis soit endommagé ou perdu. Ouvrez une réclamation depuis votre commande. L'indemnité ne dépasse pas la valeur déclarée. Sans valeur déclarée, le forfait des CGV s'applique."
       },
       "invoice": {
         "q": "Comment obtenir ma facture ?",
@@ -1227,7 +1229,7 @@
       "from": "Dès <amount></amount>",
       "example": "Montants d'exemple.",
       "provisionalNote": "Montant d'exemple, à préciser selon le colis et l'offre.",
-      "guarantee": "TTC, garanti 15 minutes. Montants d'exemple.",
+      "guarantee": "TTC, garanti {minutes, plural, one {# minute} other {# minutes}}. Montants d'exemple.",
       "unitTimes": "<unit></unit> × {count}",
       "mixedWeights": "Poids différent selon le colis",
       "detail": "Détail du prix",
@@ -1253,13 +1255,13 @@
       "timeLeftShort": "{minutes, plural, one {Plus que # min de garantie.} other {Plus que # min de garantie.}}",
       "expired": {
         "title": "Le prix a été recalculé.",
-        "text": "La garantie de 15 minutes est passée. Nouveau prix : <next></next>. Avant : <previous></previous>.",
+        "text": "La garantie de {minutes, plural, one {# minute} other {# minutes}} est passée. Nouveau prix : <next></next>. Avant : <previous></previous>.",
         "accept": "Accepter le nouveau prix",
         "accepted": "Nouveau prix accepté."
       },
       "totalPlain": "Total",
       "totalHt": "Total HT",
-      "guaranteePlain": "Prix garanti 15 minutes.",
+      "guaranteePlain": "Prix garanti {minutes, plural, one {# minute} other {# minutes}}.",
       "provisionalNoteApi": "Le prix exact s'affiche à l'étape Service.",
       "changed": "Le prix a changé : <previous></previous> → <next></next>.",
       "discountWithCode": "Remise (<code></code>)",
@@ -2040,7 +2042,7 @@
         "foundOnInvalid": "Cette date ou cette heure n'est pas valide.",
         "foundInFuture": "La date ou l'heure indiquée est dans le futur.",
         "foundBeforePickup": "Cette date est antérieure à la prise en charge du colis par GOFAST.",
-        "reportedLate": "Le délai de {hours} h est dépassé.",
+        "reportedLate": "Le délai de signalement est dépassé.",
         "notOnInvoice": "Ce numéro ne figure pas sur cette facture."
       },
       "categoryPlaceholder": "Choisissez un sujet",
@@ -2057,16 +2059,17 @@
       "foundOnHint": "Le jour où vous avez vu le dommage ou constaté que le colis manquait.",
       "foundTime": "Heure (si vous la connaissez)",
       "contact": "Contacter GOFAST",
-      "reportedLate": "Le délai de {hours} h pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée."
+      "reportedLate": "Le délai pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée."
     },
     "rules": {
       "title": "À savoir",
-      "reportDelay": "Signalez un dommage ou une perte dans les {hours} h qui suivent la livraison ou la constatation.",
+      "reportDelay": "Signalez un dommage ou une perte dans les {hours, plural, one {# h} other {# h}} qui suivent la livraison ou la constatation.",
+      "reportDelayPlain": "Signalez un dommage ou une perte dans le délai prévu à la commande, après la livraison ou la constatation.",
       "declaredValue": "Valeur déclarée de la commande",
       "cap": "L'indemnité ne dépasse pas la valeur déclarée.",
       "noDeclared": "Sans valeur déclarée, le forfait des CGV s'applique",
       "replyTime": "Réponse attendue",
-      "replyWithin": "Sous {hours} h"
+      "replyWithin": "Sous {hours, plural, one {# h} other {# h}}"
     },
     "detail": {
       "title": "Réclamation",
@@ -5589,7 +5592,9 @@
         "merchantQuotePrepared": "Devis préparé",
         "supplierPurchase_created": "Achat ajouté",
         "supplierPurchase_changed": "Achat modifié",
-        "supplierPurchase_removed": "Achat retiré"
+        "supplierPurchase_removed": "Achat retiré",
+        "settingChangeRefused": "Changement de paramètre refusé",
+        "settingChangeWithdrawn": "Changement de paramètre retiré"
       },
       "entities": {
         "account": "Compte",
@@ -5762,7 +5767,15 @@
         "delivery_attempts_max": "Essais de livraison",
         "recipient_answer_hours": "Délai de réponse du destinataire",
         "depot_keeping_hours": "Garde d'un colis non livré au dépôt",
-        "code_value_threshold_millimes": "Valeur déclarée au-dessus de laquelle le code est obligatoire"
+        "code_value_threshold_millimes": "Valeur déclarée au-dessus de laquelle le code est obligatoire",
+        "quote_validity_minutes": "Durée de validité d'un devis",
+        "weight_tolerance_flat_g": "Écart de poids toléré, petits colis",
+        "weight_tolerance_flat_up_to_g": "Poids déclaré jusqu'auquel l'écart fixe s'applique",
+        "weight_tolerance_percent": "Écart de poids toléré au-delà (%)",
+        "claim_report_delay_hours": "Délai pour signaler un dommage ou une perte",
+        "claim_flat_cap_millimes": "Indemnisation maximale sans valeur déclarée",
+        "claim_reopen_days": "Délai pour rouvrir une réclamation (jours)",
+        "claim_answer_hours": "Délai de réponse à une réclamation"
       },
       "words": {
         "state_open": "Ouverte",
@@ -5978,8 +5991,8 @@
         "declared": "Valeur déclarée",
         "notDeclared": "Non déclarée",
         "reported": "Signalé",
-        "within": "Sous {hours} h, recevable",
-        "after": "Après le délai de {hours} h",
+        "within": "Sous {hours, plural, one {# h} other {# h}}, recevable",
+        "after": "Après le délai de {hours, plural, one {# h} other {# h}}",
         "noDate": "Aucune date pour compter le délai",
         "foundOn": "Constaté le",
         "deliveredOn": "Livrée le",
@@ -6067,7 +6080,7 @@
         "foundOnInvalid": "Cette date ou cette heure n'est pas valide.",
         "foundInFuture": "La date ou l'heure indiquée est dans le futur.",
         "foundBeforePickup": "Cette date est antérieure à la prise en charge du colis par GOFAST.",
-        "reportedLate": "Le délai de {hours} h est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif."
+        "reportedLate": "Le délai pour signaler est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif."
       },
       "files": {
         "attach": "Joindre",
@@ -6563,7 +6576,8 @@
         "cutoffs": "Heures limites des offres",
         "parcels": "Limites des colis et objets interdits",
         "claims": "Réclamations",
-        "delivery": "Livraison"
+        "delivery": "Livraison",
+        "price": "Prix"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -6607,7 +6621,9 @@
           "months": "Nouvelle durée (mois)",
           "time": "Nouvelle heure limite (HH:MM)",
           "grams": "Nouveau poids maximal (kg)",
-          "centimeters": "Nouveau plus grand côté (cm)"
+          "centimeters": "Nouveau plus grand côté (cm)",
+          "gramsGap": "Nouvel écart toléré (kg)",
+          "gramsUpTo": "Nouveau poids déclaré maximal (kg)"
         },
         "bounds": "Entre <min></min> et <max></max>.",
         "disable": "Désactiver cette règle",
@@ -6641,7 +6657,8 @@
         "views": {
           "pending": "En attente",
           "approved": "Validées",
-          "all": "Toutes"
+          "all": "Toutes",
+          "closed": "Refusées et retirées"
         },
         "caption": "Demandes de changement",
         "setting": "Paramètre",
@@ -6653,7 +6670,9 @@
         "states": {
           "pending": "En attente",
           "outdated": "Dépassée",
-          "approved": "Validée"
+          "approved": "Validée",
+          "refused": "Refusée",
+          "withdrawn": "Retirée"
         },
         "approve": "Valider",
         "approveOf": "Valider : {name}",
@@ -6671,10 +6690,26 @@
         "sending": "Validation…",
         "done": "Changement validé.",
         "unknown": "Nom non disponible",
-        "periodNote": "Une durée approuvée efface définitivement les fichiers plus anciens que cette durée."
+        "periodNote": "Une durée approuvée efface définitivement les fichiers plus anciens que cette durée.",
+        "decidedBy": "Décision de",
+        "refusedBy": "Refusé par",
+        "withdrawnBy": "Retiré par",
+        "refuse": "Refuser",
+        "refuseOf": "Refuser : {name}",
+        "withdraw": "Retirer",
+        "withdrawOf": "Retirer : {name}",
+        "keeps": "La valeur ne change pas.",
+        "refuseTitle": "Refuser la demande",
+        "refuseConfirm": "Refuser la demande",
+        "refusing": "Refus…",
+        "refused": "Demande refusée. La valeur ne change pas.",
+        "withdrawTitle": "Retirer la demande",
+        "withdrawConfirm": "Retirer la demande",
+        "withdrawing": "Retrait…",
+        "withdrawn": "Demande retirée. La valeur ne change pas."
       },
       "errors": {
-        "notPending": "Cette demande est déjà validée. Actualisez la page.",
+        "notPending": "Cette demande n'est plus en attente. La liste a été actualisée.",
         "outdated": "Cette demande est dépassée : la valeur a changé entre-temps.",
         "notApproved": "Ce contrat n'est pas en vigueur.",
         "unchanged": "C'est déjà la valeur en vigueur.",
@@ -6694,7 +6729,10 @@
       "parcelsNote": "Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite.",
       "noLimit": "Aucune limite",
       "deliveryNote": "Les commandes déjà passées gardent les anciennes valeurs.",
-      "answerKeepNote": "Le délai de réponse du destinataire ne peut pas dépasser la garde au dépôt."
+      "answerKeepNote": "Le délai de réponse du destinataire ne peut pas dépasser la garde au dépôt.",
+      "priceNote": "Les devis et les commandes déjà faits gardent leurs valeurs.",
+      "claimsNote": "Les commandes et les réclamations déjà enregistrées gardent leurs valeurs.",
+      "keptNote": "Un devis, une commande ou une réclamation qui existe garde sa valeur."
     },
     "reports": {
       "orders": {

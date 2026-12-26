@@ -44,6 +44,7 @@ import {
   resolveLostSubmit,
   submitOrder,
 } from "@/lib/order/submit";
+import { quoteMinutes } from "@/lib/order/quote-minutes";
 import { StepBusy } from "./busy";
 import { PriceLines, TotalAmount } from "./price-aside";
 import { PromoNotice } from "./promo-code";
@@ -612,6 +613,7 @@ function Review({
           {!shownQuote.api ? (
             <span>
               {price.rich("expired.text", {
+                minutes: quoteMinutes(shownQuote),
                 next: () => <Money millimes={shownQuote.totalMillimes} />,
                 previous: () =>
                   draft.previousTotalMillimes != null ? (

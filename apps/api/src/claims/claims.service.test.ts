@@ -1,4 +1,4 @@
-import { CLAIM_MESSAGE_MAX_CHARS, CLAIM_REOPEN_WINDOW_MS } from "@fastgo/domain";
+import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
@@ -7,6 +7,7 @@ import type { Report } from "./finding.ts";
 
 // The clock is given (RV-08): every instant comes from NOW.
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 0));
+const CLAIM_REOPEN_WINDOW_MS = 30 * 24 * 3_600_000;
 const actor: Actor = { userId: "u1", accountId: "u1", role: "individual" };
 // S3: the window starts at the first closing; a row that is closed once has the same first and latest closing time.
 const row = (over: Partial<ClaimRow> = {}): ClaimRow => {
@@ -21,6 +22,9 @@ const row = (over: Partial<ClaimRow> = {}): ClaimRow => {
     updatedAt: new Date(NOW.getTime() - 3_600_000),
     foundOn: null,
     foundTime: null,
+    reopenDays: 30,
+    answerHours: 48,
+    reportDelayHours: 48,
     ...over,
   };
   return {
@@ -298,6 +302,7 @@ describe("T48 R801: createTicket and the finding", () => {
     deliveredAt:
       deliveredHoursAgo === null ? null : new Date(NOW.getTime() - deliveredHoursAgo * HOUR),
     lossValidatedAt: null,
+    reportDelayHours: 48,
   });
 
   it.each([

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ParcelTypeCode, ServiceCode } from "../services";
-import { QUOTE_VALIDITY_MS } from "./constants";
 import {
   isQuoteValid,
   makeQuote as makeQuoteWith,
@@ -49,8 +48,9 @@ const TABLE: PriceTable = {
 const RAIN = { code: "rain" as const, amountMillimes: 1_000, ceilingMillimes: null };
 
 let counter = 0;
-const makeQuote = (input: PriceInput, at: number) =>
-  makeQuoteWith(input, at, { ...TABLE, surcharges: [RAIN] }, `quote-${++counter}`);
+const MINUTE = 60_000;
+const makeQuote = (input: PriceInput, at: number, validityMs = 15 * MINUTE) =>
+  makeQuoteWith(input, at, { ...TABLE, surcharges: [RAIN] }, `quote-${++counter}`, validityMs);
 const priceLines = (input: PriceInput) => priceLinesWith(input, TABLE);
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
@@ -139,7 +139,7 @@ describe("example pricing (R204)", () => {
   it("T38: the surcharge line is the sum of the surcharges named", () => {
     const night = { code: "night" as const, amountMillimes: 700, ceilingMillimes: 900 };
     const table = { ...TABLE, surcharges: [night, RAIN] };
-    const quote = makeQuoteWith(input({ parcels: same(3, 1) }), T0, table, "q");
+    const quote = makeQuoteWith(input({ parcels: same(3, 1) }), T0, table, "q", 15 * MINUTE);
     expect(quote.lines.surcharge).toEqual({ unitMillimes: 1_700, count: 1, totalMillimes: 1_700 });
     expect(quote.surcharges).toEqual([night, RAIN]);
   });
@@ -306,11 +306,11 @@ describe("parcel count (PR 1b)", () => {
 describe("price guarantee (R205, fake clock)", () => {
   const quote = makeQuote(input(), T0);
 
-  it("is valid for exactly 15 minutes", () => {
-    expect(Date.parse(quote.expiresAt) - Date.parse(quote.quotedAt)).toBe(QUOTE_VALIDITY_MS);
-    expect(QUOTE_VALIDITY_MS).toBe(15 * 60_000);
-    expect(isQuoteValid(quote, T0 + 14 * 60_000 + 59_999)).toBe(true);
-    expect(isQuoteValid(quote, T0 + 15 * 60_000)).toBe(false);
+  it.each([15, 20])("R205: is valid for exactly the %i minutes given", (minutes) => {
+    const own = makeQuote(input(), T0, minutes * MINUTE);
+    expect(Date.parse(own.expiresAt) - Date.parse(own.quotedAt)).toBe(minutes * MINUTE);
+    expect(isQuoteValid(own, T0 + minutes * MINUTE - 1)).toBe(true);
+    expect(isQuoteValid(own, T0 + minutes * MINUTE)).toBe(false);
   });
 
   it("counts the time left down to zero, never below", () => {

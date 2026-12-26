@@ -1,4 +1,4 @@
-import { CLAIM_REPLY_DELAY_HOURS, VEHICLE_PAPER_ALERT_DAYS } from "@fastgo/domain";
+import { VEHICLE_PAPER_ALERT_DAYS } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -32,9 +32,7 @@ export async function runStaffAlerts(
     const w = await tx.execute(
       sql`select core.run_weight_price_alerts(${at}::timestamptz, ${PROVISIONAL.weightPriceSilenceHours * 3600}::integer) as r`,
     );
-    const c = await tx.execute(
-      sql`select core.run_claim_answer_alerts(${at}::timestamptz, ${CLAIM_REPLY_DELAY_HOURS * 3600}::integer) as r`,
-    );
+    const c = await tx.execute(sql`select core.run_claim_answer_alerts(${at}::timestamptz) as r`);
     const v = await tx.execute(
       sql`select core.run_vehicle_paper_alerts(${at}::timestamptz, ${VEHICLE_PAPER_ALERT_DAYS.first}::integer,
                                                ${VEHICLE_PAPER_ALERT_DAYS.last}::integer) as r`,

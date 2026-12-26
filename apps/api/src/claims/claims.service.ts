@@ -33,6 +33,11 @@ export type ClaimRow = {
   /** R801: the stated finding, YYYY-MM-DD and HH:MM in Tunis. */
   foundOn: string | null;
   foundTime: string | null;
+  /** R804: the claim's own times, kept from its opening. */
+  reopenDays: number;
+  answerHours: number;
+  /** R801: its order's own report delay. */
+  reportDelayHours: number;
 };
 export type ClaimPage = { rows: ClaimRow[]; nextCursor: string | null };
 export type ClaimMessageRow = {
@@ -123,7 +128,11 @@ export class ClaimsService {
   private stateOf(r: ClaimRow, at: Date): ClaimState {
     // S3: the domain rule reads the window start as `closedAt`; the API gives it the first closing time (Helmi, 14 Dec 2026).
     return claimStateOf(
-      { status: TO_DOMAIN[r.status], closedAt: r.firstClosedAt?.toISOString() ?? null },
+      {
+        status: TO_DOMAIN[r.status],
+        closedAt: r.firstClosedAt?.toISOString() ?? null,
+        reopenDays: r.reopenDays,
+      },
       at.getTime(),
     );
   }
@@ -203,6 +212,7 @@ export class ClaimsService {
         ? reopenableUntilMs({
             status: "resolved",
             closedAt: found.row.firstClosedAt?.toISOString() ?? null,
+            reopenDays: found.row.reopenDays,
           })
         : null;
     return {
@@ -211,6 +221,8 @@ export class ClaimsService {
       found_time: found.row.foundTime,
       messages: found.messages.map((m) => this.messageOut(m)),
       reopenable_until: until === null ? null : new Date(until).toISOString(),
+      report_delay_hours: found.row.reportDelayHours,
+      answer_hours: found.row.answerHours,
     };
   }
 

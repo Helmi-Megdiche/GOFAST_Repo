@@ -58,8 +58,21 @@ const GROUPS = {
     "depot_keeping_hours",
     "code_value_threshold_millimes",
   ],
-  // R803 (GH-239): the claims a customer may open in a rolling hour.
-  claims: ["claims_per_hour"],
+  // ZA4 (R205, R208): how long a price holds, then the weight gap tolerated.
+  price: [
+    "quote_validity_minutes",
+    "weight_tolerance_flat_g",
+    "weight_tolerance_flat_up_to_g",
+    "weight_tolerance_percent",
+  ],
+  // ZA4 (R801, R802, R804), then R803 (GH-239): the claims a customer may open in a rolling hour.
+  claims: [
+    "claim_report_delay_hours",
+    "claim_flat_cap_millimes",
+    "claim_reopen_days",
+    "claim_answer_hours",
+    "claims_per_hour",
+  ],
   promise: ["promise_express_hours", "promise_standard_days"],
   // FE-02 (QA1): the last time to order each offer.
   cutoffs: ["cutoff_express_time", "cutoff_standard_time", "cutoff_scheduled_time"],
@@ -90,6 +103,10 @@ export type SettingGroup = keyof typeof GROUPS | "other";
 /** A value an order keeps: its dialogs say that the orders already placed keep theirs. */
 export const isDeliverySetting = (name: string): boolean =>
   (GROUPS.delivery as readonly string[]).includes(name);
+
+/** ZA4: a value a quote, an order or a claim keeps. */
+export const isKeptSetting = (name: string): boolean =>
+  name !== "claims_per_hour" && [...GROUPS.price, ...GROUPS.claims].some((kept) => kept === name);
 
 export function groupSettings(items: Setting[]): { group: SettingGroup; items: Setting[] }[] {
   const byName = new Map<string, Setting>(items.map((item) => [item.setting, item]));
@@ -232,17 +249,17 @@ export function parseSettingTexts(
 
 // ---- Requests -------------------------------------------------------------------------------------------------------------------
 
-export const CHANGE_VIEWS = ["pending", "approved", "all"] as const;
+export const CHANGE_VIEWS = ["pending", "approved", "closed", "all"] as const;
 export type ChangeView = (typeof CHANGE_VIEWS)[number];
 export const parseChangeView = (v: string | null): ChangeView =>
   CHANGE_VIEWS.find((view) => view === v) ?? "pending";
 export const changesQuery = (view: ChangeView): SettingChangeQuery =>
-  view === "all" ? {} : { status: [view] };
+  view === "all" ? {} : { status: view === "closed" ? ["refused", "withdrawn"] : [view] };
 
 export const changeState = (
   change: Pick<SettingChange, "status" | "outdated">,
-): "pending" | "outdated" | "approved" =>
-  change.status === "approved" ? "approved" : change.outdated ? "outdated" : "pending";
+): "pending" | "outdated" | "approved" | "refused" | "withdrawn" =>
+  change.status !== "pending" ? change.status : change.outdated ? "outdated" : "pending";
 
 /** Whether `me` approves this request, or why not (CC3: never the person who asked). */
 export function approveState(
@@ -253,6 +270,12 @@ export function approveState(
   if (state !== "pending") return state === "outdated" ? "outdated" : "none";
   return change.requested_by === me ? "own" : "approvable";
 }
+
+/** ZA4: whether `me` can take this request back: their own, outdated too. */
+export const withdrawState = (
+  change: Pick<SettingChange, "status" | "requested_by">,
+  me: string,
+): boolean => change.status === "pending" && change.requested_by === me;
 
 /** The request that still waits for a setting, or for the credit ceiling of one contract. */
 export const pendingFor = (
@@ -366,3 +389,17 @@ export const approveSettingChange = (
       }),
     settingRefusalOf,
   );
+
+const closeStep =
+  (path: "/v1/setting-changes/{id}/refuse" | "/v1/setting-changes/{id}/withdraw") =>
+  (
+    client: ApiClient,
+    id: string,
+    key: string,
+  ): Promise<StepAnswerOf<SettingChange, SettingRefusal>> =>
+    sendStep(
+      () => client.POST(path, { params: { path: { id }, header: { "Idempotency-Key": key } } }),
+      settingRefusalOf,
+    );
+export const refuseSettingChange = closeStep("/v1/setting-changes/{id}/refuse");
+export const withdrawSettingChange = closeStep("/v1/setting-changes/{id}/withdraw");

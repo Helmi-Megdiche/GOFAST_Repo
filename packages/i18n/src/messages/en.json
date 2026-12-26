@@ -710,7 +710,8 @@
     "questions": {
       "price": {
         "q": "How is the price calculated?",
-        "a": "It depends on the service, the area, the distance and the weight. The breakdown is shown before you confirm and the price is guaranteed for 15 minutes."
+        "a": "It depends on the service, the area, the distance and the weight. The breakdown is shown before you confirm and the price is guaranteed for {minutes, plural, one {# minute} other {# minutes}}.",
+        "aPlain": "It depends on the service, the area, the distance and the weight. The breakdown is shown before you confirm, with how long the price is guaranteed."
       },
       "cancel": {
         "q": "Can I cancel my order?",
@@ -726,7 +727,8 @@
       },
       "damaged": {
         "q": "When should I report a damaged parcel?",
-        "a": "Within {hours} hours of the delivery or of noticing the problem, whether the parcel is damaged or lost. Open a claim from your order. Compensation never exceeds the declared value. Without a declared value, the flat amount in the terms of sale applies."
+        "a": "Within {hours, plural, one {# hour} other {# hours}} of the delivery or of noticing the problem, whether the parcel is damaged or lost. Open a claim from your order. Compensation never exceeds the declared value. Without a declared value, the flat amount in the terms of sale applies.",
+        "aPlain": "Within the time set for the order, after the delivery or after you notice the problem, whether the parcel is damaged or lost. Open a claim from your order. Compensation never exceeds the declared value. Without a declared value, the flat amount in the terms of sale applies."
       },
       "invoice": {
         "q": "How do I get my invoice?",
@@ -1227,7 +1229,7 @@
       "from": "From <amount></amount>",
       "example": "Example amounts.",
       "provisionalNote": "Example amount, to be confirmed by the parcel and the service.",
-      "guarantee": "Incl. VAT, guaranteed for 15 minutes. Example amounts.",
+      "guarantee": "Incl. VAT, guaranteed for {minutes, plural, one {# minute} other {# minutes}}. Example amounts.",
       "unitTimes": "<unit></unit> × {count}",
       "mixedWeights": "Weight differs by parcel",
       "detail": "Price breakdown",
@@ -1253,13 +1255,13 @@
       "timeLeftShort": "{minutes, plural, one {# minute of guarantee left.} other {# minutes of guarantee left.}}",
       "expired": {
         "title": "The price has been recalculated.",
-        "text": "The 15-minute guarantee has passed. New price: <next></next>. Before: <previous></previous>.",
+        "text": "The {minutes, plural, one {#-minute} other {#-minute}} guarantee has passed. New price: <next></next>. Before: <previous></previous>.",
         "accept": "Accept the new price",
         "accepted": "New price accepted."
       },
       "totalPlain": "Total",
       "totalHt": "Total excl. VAT",
-      "guaranteePlain": "Price guaranteed for 15 minutes.",
+      "guaranteePlain": "Price guaranteed for {minutes, plural, one {# minute} other {# minutes}}.",
       "provisionalNoteApi": "The exact price shows at the Service step.",
       "changed": "The price changed from <previous></previous> to <next></next>.",
       "discountWithCode": "Discount (<code></code>)",
@@ -2040,7 +2042,7 @@
         "foundOnInvalid": "This date or time is not valid.",
         "foundInFuture": "The date or time entered is in the future.",
         "foundBeforePickup": "This date is before GOFAST collected the parcel.",
-        "reportedLate": "The {hours} h limit has passed.",
+        "reportedLate": "The time limit to report it has passed.",
         "notOnInvoice": "This number is not on this invoice."
       },
       "categoryPlaceholder": "Choose a subject",
@@ -2057,16 +2059,17 @@
       "foundOnHint": "The day you saw the damage or noticed that the parcel was missing.",
       "foundTime": "Time (if you know it)",
       "contact": "Contact GOFAST",
-      "reportedLate": "The {hours} h limit to report a loss or damage has passed. It runs from the delivery or from the day you noticed the problem. Your claim was not sent."
+      "reportedLate": "The time limit to report a loss or damage has passed. It runs from the delivery or from the day you noticed the problem. Your claim was not sent."
     },
     "rules": {
       "title": "Good to know",
-      "reportDelay": "Report damage or a loss within {hours} h of delivery or of the finding.",
+      "reportDelay": "Report damage or a loss within {hours, plural, one {# h} other {# h}} of delivery or of the finding.",
+      "reportDelayPlain": "Report damage or a loss within the time set for the order, after delivery or the finding.",
       "declaredValue": "Declared value of the order",
       "cap": "Compensation never exceeds the declared value.",
       "noDeclared": "Without a declared value, the flat amount of the terms applies",
       "replyTime": "Expected reply",
-      "replyWithin": "Within {hours} h"
+      "replyWithin": "Within {hours, plural, one {# h} other {# h}}"
     },
     "detail": {
       "title": "Claim",
@@ -5589,7 +5592,9 @@
         "merchantQuotePrepared": "Quote prepared",
         "supplierPurchase_created": "Purchase added",
         "supplierPurchase_changed": "Purchase changed",
-        "supplierPurchase_removed": "Purchase removed"
+        "supplierPurchase_removed": "Purchase removed",
+        "settingChangeRefused": "Setting change refused",
+        "settingChangeWithdrawn": "Setting change withdrawn"
       },
       "entities": {
         "account": "Account",
@@ -5762,7 +5767,15 @@
         "delivery_attempts_max": "Delivery attempts",
         "recipient_answer_hours": "Recipient's answer time",
         "depot_keeping_hours": "Depot keeping time of an undelivered parcel",
-        "code_value_threshold_millimes": "Declared value above which the code is required"
+        "code_value_threshold_millimes": "Declared value above which the code is required",
+        "quote_validity_minutes": "How long a quote is valid",
+        "weight_tolerance_flat_g": "Weight gap tolerated, light parcels",
+        "weight_tolerance_flat_up_to_g": "Declared weight up to which the fixed gap applies",
+        "weight_tolerance_percent": "Weight gap tolerated above it (%)",
+        "claim_report_delay_hours": "Time to report a damage or a loss",
+        "claim_flat_cap_millimes": "Highest compensation with no declared value",
+        "claim_reopen_days": "Time to reopen a claim (days)",
+        "claim_answer_hours": "Time to answer a claim"
       },
       "words": {
         "state_open": "Open",
@@ -5978,8 +5991,8 @@
         "declared": "Declared value",
         "notDeclared": "Not declared",
         "reported": "Reported",
-        "within": "Within {hours} h, admissible",
-        "after": "After the {hours} h limit",
+        "within": "Within {hours, plural, one {# h} other {# h}}, admissible",
+        "after": "After the {hours, plural, one {# h} other {# h}} limit",
         "noDate": "No date to count the limit from",
         "foundOn": "Noticed on",
         "deliveredOn": "Delivered on",
@@ -6067,7 +6080,7 @@
         "foundOnInvalid": "This date or time is not valid.",
         "foundInFuture": "The date or time entered is in the future.",
         "foundBeforePickup": "This date is before GOFAST collected the parcel.",
-        "reportedLate": "The {hours} h limit has passed. To open this ticket anyway, enter the reason."
+        "reportedLate": "The time to report has passed. To open this ticket anyway, enter the reason."
       },
       "files": {
         "attach": "Attach",
@@ -6563,7 +6576,8 @@
         "cutoffs": "Cut-off times of the offers",
         "parcels": "Parcel limits and prohibited items",
         "claims": "Claims",
-        "delivery": "Delivery"
+        "delivery": "Delivery",
+        "price": "Prices"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -6607,7 +6621,9 @@
           "months": "New period (months)",
           "time": "New cut-off time (HH:MM)",
           "grams": "New maximum weight (kg)",
-          "centimeters": "New longest side (cm)"
+          "centimeters": "New longest side (cm)",
+          "gramsGap": "New tolerated gap (kg)",
+          "gramsUpTo": "New maximum declared weight (kg)"
         },
         "bounds": "Between <min></min> and <max></max>.",
         "disable": "Switch this rule off",
@@ -6641,7 +6657,8 @@
         "views": {
           "pending": "Waiting",
           "approved": "Approved",
-          "all": "All"
+          "all": "All",
+          "closed": "Refused and withdrawn"
         },
         "caption": "Change requests",
         "setting": "Setting",
@@ -6653,7 +6670,9 @@
         "states": {
           "pending": "Waiting",
           "outdated": "Outdated",
-          "approved": "Approved"
+          "approved": "Approved",
+          "refused": "Refused",
+          "withdrawn": "Withdrawn"
         },
         "approve": "Approve",
         "approveOf": "Approve: {name}",
@@ -6671,10 +6690,26 @@
         "sending": "Approving…",
         "done": "Change approved.",
         "unknown": "Name not available",
-        "periodNote": "An approved period erases for good the files older than this period."
+        "periodNote": "An approved period erases for good the files older than this period.",
+        "decidedBy": "Decided by",
+        "refusedBy": "Refused by",
+        "withdrawnBy": "Withdrawn by",
+        "refuse": "Refuse",
+        "refuseOf": "Refuse: {name}",
+        "withdraw": "Withdraw",
+        "withdrawOf": "Withdraw: {name}",
+        "keeps": "The value does not change.",
+        "refuseTitle": "Refuse the request",
+        "refuseConfirm": "Refuse the request",
+        "refusing": "Refusing…",
+        "refused": "Request refused. The value does not change.",
+        "withdrawTitle": "Withdraw the request",
+        "withdrawConfirm": "Withdraw the request",
+        "withdrawing": "Withdrawing…",
+        "withdrawn": "Request withdrawn. The value does not change."
       },
       "errors": {
-        "notPending": "This request is already approved. Reload the page.",
+        "notPending": "This request is no longer waiting. The list has been reloaded.",
         "outdated": "This request is outdated: the value has changed since.",
         "notApproved": "This contract is not in force.",
         "unchanged": "This is already the value in force.",
@@ -6694,7 +6729,10 @@
       "parcelsNote": "A parcel heavier than the limit of its type is refused when ordering. The longest side is only shown. With no value there is no limit.",
       "noLimit": "No limit",
       "deliveryNote": "Orders already placed keep the old values.",
-      "answerKeepNote": "The recipient's answer time cannot be longer than the depot keeping time."
+      "answerKeepNote": "The recipient's answer time cannot be longer than the depot keeping time.",
+      "priceNote": "Quotes and orders already made keep their values.",
+      "claimsNote": "Orders and claims already recorded keep their values.",
+      "keptNote": "An existing quote, order or claim keeps its value."
     },
     "reports": {
       "orders": {

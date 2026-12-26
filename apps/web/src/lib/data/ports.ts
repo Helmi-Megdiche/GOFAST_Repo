@@ -315,6 +315,12 @@ export interface LabelsPort {
 }
 
 /** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */
+export type Terms = {
+  quoteValidityMinutes: number;
+  claimReportDelayHours: number;
+  claimAnswerHours: number;
+};
+
 export type Catalog = {
   offers: {
     code: ServiceCode;
@@ -331,6 +337,8 @@ export type Catalog = {
   returnFeeMillimes: number | null;
   /** R505: the travel fee of a pickup made impossible by the customer. */
   failedPickupFeeMillimes: number | null;
+  /** ZA4: the times the pages announce, as set today. */
+  terms: Terms;
   /** The délégations of the picker (api). */
   zones: { id: string; name: string; nameAr: string; nameEn: string; governorate: string }[];
 };

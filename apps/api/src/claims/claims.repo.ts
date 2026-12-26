@@ -53,7 +53,7 @@ export async function judged(tx: Tx, orderCode: string, report: Report | undefin
   if (!report) return { foundOn: null, foundTime: null, lateReason: null };
   const r = (
     await tx.execute(
-      sql`select o_ordered_at, o_picked_up_at, o_delivered_at, o_loss_validated_at from core.claim_report_facts(${orderCode})`,
+      sql`select o_ordered_at, o_picked_up_at, o_delivered_at, o_loss_validated_at, o_report_delay_hours from core.claim_report_facts(${orderCode})`,
     )
   ).rows[0] as Raw | undefined;
   const dateOrNull = (v: unknown) => (v ? new Date(v as string) : null);
@@ -63,6 +63,7 @@ export async function judged(tx: Tx, orderCode: string, report: Report | undefin
         pickedUpAt: dateOrNull(r.o_picked_up_at),
         deliveredAt: dateOrNull(r.o_delivered_at),
         lossValidatedAt: dateOrNull(r.o_loss_validated_at),
+        reportDelayHours: Number(r.o_report_delay_hours),
       }
     : null;
   return { ...report.finding, ...report.judge(dates) };
@@ -88,6 +89,7 @@ async function attachmentsOf(tx: Tx, ref: string): Promise<Map<string, TicketAtt
 }
 
 const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.first_closed_at, t.created_at, t.updated_at,
+  t.claim_reopen_days, t.claim_answer_hours, o.claim_report_delay_hours,
   t.found_on::text as found_on, to_char(t.found_time, 'HH24:MI') as found_time`;
 const claimOut = (r: Raw): ClaimRow => ({
   ref: r.ref as string,
@@ -100,6 +102,9 @@ const claimOut = (r: Raw): ClaimRow => ({
   updatedAt: new Date(r.updated_at as string),
   foundOn: r.found_on as string | null,
   foundTime: r.found_time as string | null,
+  reopenDays: r.claim_reopen_days as number,
+  answerHours: r.claim_answer_hours as number,
+  reportDelayHours: r.claim_report_delay_hours as number,
 });
 
 /** `updated_at|ref`, the time with microseconds in UTC so no precision is lost. No personal data. */

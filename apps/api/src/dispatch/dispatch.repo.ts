@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { ParcelStatus, OrderStatus } from "@fastgo/domain";
+import type { WeightToleranceRule, ParcelStatus, OrderStatus } from "@fastgo/domain";
 import type { Keys } from "../auth/crypto.ts";
 import type { Db, Tx } from "../db/index.ts";
 import { makeDeliveryCodeEntries } from "../driver/delivery-code-maker.ts";
@@ -9,7 +9,7 @@ import { definerErrorOf } from "../orders/orders.repo.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { agentValidationOf } from "./agent-validation.ts";
 import type { PricingService } from "../pricing/pricing.service.ts";
-import { deliveryRunning, repriceForWeight } from "./weight-price.ts";
+import { deliveryRunning, repriceForWeight, toleranceRuleOf } from "./weight-price.ts";
 import type {
   AssignDecision,
   AssignmentEndOut,
@@ -255,14 +255,18 @@ export class DispatchRepo implements DispatchPort {
   weighParcel(
     actor: Actor,
     parcelId: string,
-    decide: (f: LockedParcel) => WeighDecision,
+    decide: (f: LockedParcel & { tolerance: WeightToleranceRule }) => WeighDecision,
     now: () => Date,
   ): Promise<ParcelWeightOut> {
     return this.definer(actor, async (tx) => {
       const locked = lockedOf(
         await first(tx, sql`select core.lock_parcel(${parcelId}::uuid, 'incident') as r`),
       );
-      const decision = decide(locked);
+      // R208: the gap is judged by the rule of the order, never the settings of today
+      const rules = await tx.execute(
+        sql`select weight_tolerance_flat_g, weight_tolerance_flat_up_to_g, weight_tolerance_percent from core.orders where id = ${locked.orderId}::uuid`,
+      );
+      const decision = decide({ ...locked, tolerance: toleranceRuleOf(rules.rows[0] as Json) });
       if (decision.kind === "replay") return decision.parcel;
       if (await deliveryRunning(tx, locked.orderId))
         throw new ApiError("STATE_CONFLICT", [{ name: "from", reason: "deliveryRunning" }]);

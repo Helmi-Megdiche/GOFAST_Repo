@@ -95,6 +95,7 @@ function ticket(ref: string, over: Partial<Stored> = {}): Stored {
     found_on: dated ? "2026-12-21" : null,
     found_time: dated ? "14:20" : null,
     report_due_at: dated ? iso(26 * HOUR) : null,
+    report_delay_hours: over.category === "contact" ? null : 48,
     late_reason: null,
     can_act: true,
     customer: { name: "Amel B.", phone: "+21622123456", locale: "fr" },

@@ -915,7 +915,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a credit note on an invoice (first step)
-         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). With `ticket_ref` (BOR3, A16), three more 422: `ticketInvalid` on `ticket_ref` (unknown claim, or a contact request), `invoiceNotOfOrder` on `invoice_id` (the invoice has no line of the claim's order) and `exceedsClaimCap` on `total_millimes` (R802: the credit notes proposed from the claims of one order never exceed its declared value, or 100 DT when none was declared; `exceedsInvoice` still applies and is answered first); and 409 STATE_CONFLICT `archived` on `ticket_ref` (an archived claim is read-only, R804). A resolved claim that is not archived is accepted. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT `busy` on `request`: ask again with the same key (see Idempotency-Key).
+         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). With `ticket_ref` (BOR3, A16), three more 422: `ticketInvalid` on `ticket_ref` (unknown claim, or a contact request), `invoiceNotOfOrder` on `invoice_id` (the invoice has no line of the claim's order) and `exceedsClaimCap` on `total_millimes` (R802: the credit notes proposed from the claims of one order never exceed its declared value, or the flat amount of the order, 100 DT at first, when none was declared; `exceedsInvoice` still applies and is answered first); and 409 STATE_CONFLICT `archived` on `ticket_ref` (an archived claim is read-only, R804). A resolved claim that is not archived is accepted. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT `busy` on `request`: ask again with the same key (see Idempotency-Key).
          */
         post: operations["proposeCreditNote"];
         delete?: never;
@@ -5052,14 +5052,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the requested and approved changes of the settings
+         * List the requests to change a setting
          * @description ADM3 (DR34, CC3). Newest request first (`requested_at`), cursor pagination.
          */
         get: operations["listSettingChanges"];
         put?: never;
         /**
          * Ask for a change of a ceiling, a rate or a threshold
-         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting or null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with `forbidden_objects` (reason `invalid`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. A pending request can be refused (`refuseSettingChange`) or withdrawn (`withdrawSettingChange`). The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting or null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with `forbidden_objects` (reason `invalid`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["createSettingChange"];
         delete?: never;
@@ -5079,9 +5079,49 @@ export interface paths {
         put?: never;
         /**
          * Approve a requested change of a setting
-         * @description ADM3 (DR34, CC3, T54). Management approves a `pending` change. Never the person who asked: 403 SAME_ACTOR, reason `requestedBySelf`, before the state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved), `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against) or `notApproved` (the contract has ended). `outdated` also answers a delay before the confirmation alert (R210) that no longer keeps Express strictly sooner than the other services, because the other delay changed since the request (this one can be temporary: the field `outdated` of the change stays false); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM3 (DR34, CC3, T54). Management approves a `pending` change. Never the person who asked: 403 SAME_ACTOR, reason `requestedBySelf`, before the state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved, refused or withdrawn), `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against) or `notApproved` (the contract has ended). `outdated` also answers a delay before the confirmation alert (R210) that no longer keeps Express strictly sooner than the other services, because the other delay changed since the request (this one can be temporary: the field `outdated` of the change stays false); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approveSettingChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/setting-changes/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a requested change of a setting
+         * @description ZA4 (DR34, R805). Management refuses a `pending` change (provisional: no reason is asked). The value in force does not move, and an `outdated` request can be closed too. Final: nothing reopens it, a new request is made instead. The step is written in the audit log with both values. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved, refused or withdrawn); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["refuseSettingChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/setting-changes/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw one's own request
+         * @description ZA4 (DR34, R805). The admin who asked takes a `pending` request back; any other admin gets 403 ACCESS_DENIED (provisional). The value in force does not move, and an `outdated` request can be closed too. Final: nothing reopens it, a new request is made instead. The step is written in the audit log with both values. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved, refused or withdrawn); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["withdrawSettingChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5539,7 +5579,7 @@ export interface paths {
         put?: never;
         /**
          * Open a claim on an order
-         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801: a `damage` or a `loss` states when it was found (`found_on`, and `found_time` when known), and is taken until 48 hours after the latest of that finding, the last delivery and, for a loss, its validation by GOFAST. 400 on `found_on`: `required`, `notAllowed` (another category), `invalid`; on `found_time`: `invalid`, `notAllowed`. 422 RULE_REFUSED on `found_on`: `inFuture`, `beforePickup` (before GOFAST had the parcel, or before the order when no pickup is recorded), `reportedLate`. Staff may take a late one with `late_reason` (PROVISIONAL); without it they get the same `reportedLate`. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A customer may open `claims_per_hour` claims in a rolling hour (setting, 20 at first, PROVISIONAL, per account): the one over it answers 429 TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801: a `damage` or a `loss` states when it was found (`found_on`, and `found_time` when known), and is taken until the report delay of the order (48 hours at first) after the latest of that finding, the last delivery and, for a loss, its validation by GOFAST. 400 on `found_on`: `required`, `notAllowed` (another category), `invalid`; on `found_time`: `invalid`, `notAllowed`. 422 RULE_REFUSED on `found_on`: `inFuture`, `beforePickup` (before GOFAST had the parcel, or before the order when no pickup is recorded), `reportedLate`. Staff may take a late one with `late_reason` (PROVISIONAL); without it they get the same `reportedLate`. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A customer may open `claims_per_hour` claims in a rolling hour (setting, 20 at first, PROVISIONAL, per account): the one over it answers 429 TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
          */
         post: operations["createTicket"];
         delete?: never;
@@ -5567,7 +5607,7 @@ export interface paths {
         head?: never;
         /**
          * Sort, assign, resolve or reopen a claim (staff)
-         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly 30 days after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after those 30 days is archived at once. An archived claim is read-only, whatever valid change is sent: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
+         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly its reopening time (30 days at first) after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after that time is archived at once. An archived claim is read-only, whatever valid change is sent: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
          */
         patch: operations["updateTicket"];
         trace?: never;
@@ -5603,7 +5643,7 @@ export interface paths {
         put?: never;
         /**
          * Answer on a claim
-         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. Staff (BOR2: Agent, Opérations, Service client, Admin) answer here too, an agent only on a claim that is theirs or nobody's (else 403). `internal: true` writes a note the customer never sees (T30): it answers nothing, changes no state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers 400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is 30 days after the FIRST closing of the claim (R804). `attachment_ids` (GH-413), for customers and staff alike, internal notes included: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound`, with nothing written. A state refusal leaves the uploads unsent and usable.
+         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. Staff (BOR2: Agent, Opérations, Service client, Admin) answer here too, an agent only on a claim that is theirs or nobody's (else 403). `internal: true` writes a note the customer never sees (T30): it answers nothing, changes no state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers 400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is the reopening time of the claim (30 days at first) after the FIRST closing of the claim (R804). `attachment_ids` (GH-413), for customers and staff alike, internal notes included: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound`, with nothing written. A state refusal leaves the uploads unsent and usable.
          */
         post: operations["createTicketMessage"];
         delete?: never;
@@ -5663,7 +5703,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen a resolved claim
-         * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its FIRST closing (a later close does not restart the window); it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
+         * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly its reopening time (`claim_reopen_days` when it was opened, 30 days at first) after its FIRST closing (a later close does not restart the window); it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
          */
         post: operations["reopenTicket"];
         delete?: never;
@@ -7047,7 +7087,7 @@ export interface components {
          */
         ChatState: "open" | "closed";
         /**
-         * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain claimStateOf), and is then read-only.
+         * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly `claim_reopen_days` (30 at first, as set when it was opened) after its closing (packages/domain claimStateOf), and is then read-only.
          * @enum {string}
          */
         ClaimState: "open" | "to_complete" | "resolved" | "archived";
@@ -10330,6 +10370,8 @@ export interface components {
             weight_declared_g: number;
             /** @description The weight staff measured, in grams. Null until it is measured. */
             weight_measured_g: number | null;
+            /** @description R208. The gap tolerated for this declared weight, in grams, by the rule in force when the order was created (ZA4). The parcel is over when the measured weight is above the declared one plus this. */
+            weight_tolerance_g: number;
         };
         OrderParty: {
             /** @description Null once the account is closed (R105). */
@@ -11407,7 +11449,7 @@ export interface components {
         PushSubscriptionRef: {
             endpoint: components["schemas"]["PushEndpoint"];
         };
-        /** @description R204 and R205. Valid for the time in the settings (15 min), then recalculated and revalidated. */
+        /** @description R204 and R205. Valid until `expires_at` (`quote_validity_minutes`, 15 min at first), then recalculated and revalidated. */
         Quote: {
             /** @description Null while the tax basis or the VAT is unknown. */
             amount_ht_millimes: components["schemas"]["Money"] | null;
@@ -12316,6 +12358,15 @@ export interface components {
                 /** @description FE-03 (QA1). The heaviest parcel of this type, in grams. A quote or an order edit above it answers 422 `tooHeavy`. Null is no limit of the type. */
                 max_weight_g: number | null;
             }[];
+            /** @description ZA4. The times the pages announce, as set today (A33). An order or a claim that exists keeps its own. */
+            terms: {
+                /** @description R804. Within which GOFAST answers a claim. */
+                claim_answer_hours: number;
+                /** @description R801. To report a damage or a loss, after the delivery or the finding. */
+                claim_report_delay_hours: number;
+                /** @description R205. How long a price is guaranteed. */
+                quote_validity_minutes: number;
+            };
             /** @description The active délégations, for the picker. Never a polygon. */
             zones: {
                 governorate: string;
@@ -12361,16 +12412,28 @@ export interface components {
         SettingChange: {
             /**
              * Format: date-time
-             * @description The instant the value took effect. Null while `pending`.
+             * @description The instant the value took effect. Null unless `approved`.
              */
             approved_at: string | null;
             /**
              * Format: uuid
-             * @description The management account that approved, never the one that asked (CC3). Null while `pending`.
+             * @description The management account that approved, never the one that asked (CC3). Null unless `approved`.
              */
             approved_by: string | null;
-            /** @description The name of that account today. Null while `pending`, or once the identity is erased (R105). */
+            /** @description The name of that account today. Null unless `approved`, or once the identity is erased (R105). */
             approved_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When it was refused or withdrawn. Null with `closed_by`.
+             */
+            closed_at: string | null;
+            /**
+             * Format: uuid
+             * @description The account that refused or withdrew the request (ZA4); for `withdrawn`, always `requested_by`. Null for any other status.
+             */
+            closed_by: string | null;
+            /** @description The name of that account today. Null with `closed_by`, or once the identity is erased (R105). */
+            closed_by_name: string | null;
             /**
              * Format: uuid
              * @description The company of that contract, else null.
@@ -12384,7 +12447,7 @@ export interface components {
              */
             contract_id: string | null;
             id: components["schemas"]["ResourceId"];
-            /** @description True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request, the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back. Always false once approved. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express strictly sooner answers 409 `outdated` while this is false, and can succeed later if the other delay changes again. */
+            /** @description True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request, the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back. Always false once the change is no longer pending. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express strictly sooner answers 409 `outdated` while this is false, and can succeed later if the other delay changes again. */
             outdated: boolean;
             /** Format: date-time */
             requested_at: string;
@@ -12423,19 +12486,19 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description `pending` changes nothing. `approved` is in force. There is no refusal and no withdrawal (provisional, ADM3): a request that is not approved has no effect, and `outdated` says when it can no longer be approved.
+         * @description `pending` changes nothing. `approved` is in force. `refused` (by management) and `withdrawn` (by the person who asked) are final and never changed a value (ZA4).
          * @enum {string}
          */
-        SettingChangeStatus: "pending" | "approved";
+        SettingChangeStatus: "pending" | "approved" | "refused" | "withdrawn";
         SettingList: {
             /** @description Every setting, once, in the order of `SettingName`. No pagination. */
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased. Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional). Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no limit. Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling hour (createTicket); staff are not limited. Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left; `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure; `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased. Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional). Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no limit. Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling hour (createTicket); staff are not limited. Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left; `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure; `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL. Price (ZA4): `quote_validity_minutes` (R205, 5 to 1440, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`. Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss; `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets; `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened. None is ever null. The bounds are PROVISIONAL.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months" | "cutoff_express_time" | "cutoff_standard_time" | "cutoff_scheduled_time" | "parcel_document_max_weight_g" | "parcel_small_max_weight_g" | "parcel_medium_max_weight_g" | "parcel_large_max_weight_g" | "parcel_document_max_side_cm" | "parcel_small_max_side_cm" | "parcel_medium_max_side_cm" | "parcel_large_max_side_cm" | "forbidden_objects" | "claims_per_hour" | "delivery_attempts_max" | "recipient_answer_hours" | "depot_keeping_hours" | "code_value_threshold_millimes";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months" | "cutoff_express_time" | "cutoff_standard_time" | "cutoff_scheduled_time" | "parcel_document_max_weight_g" | "parcel_small_max_weight_g" | "parcel_medium_max_weight_g" | "parcel_large_max_weight_g" | "parcel_document_max_side_cm" | "parcel_small_max_side_cm" | "parcel_medium_max_side_cm" | "parcel_large_max_side_cm" | "forbidden_objects" | "claims_per_hour" | "delivery_attempts_max" | "recipient_answer_hours" | "depot_keeping_hours" | "code_value_threshold_millimes" | "quote_validity_minutes" | "weight_tolerance_flat_g" | "weight_tolerance_flat_up_to_g" | "weight_tolerance_percent" | "claim_report_delay_hours" | "claim_flat_cap_millimes" | "claim_reopen_days" | "claim_answer_hours";
         /** @description One text in the three languages of the platform (R901), each with at least one visible character. */
         SettingTexts: {
             ar: string;
@@ -12524,7 +12587,7 @@ export interface components {
             vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN) and `ttnLookupRefused` (R604, PROVISIONAL (ZA5): TTN refused twice to say whether it has a document; it waits and TTN is asked again). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited its answer time, 48 h at first, or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait). Logistics too: `driverUnavailable` (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver).
          * @enum {string}
          */
         StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "ttnLookupRefused" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding" | "driverUnavailable" | "emailsHeld";
@@ -12806,12 +12869,14 @@ export interface components {
             ref: components["schemas"]["TicketRef"];
             /**
              * Format: date-time
-             * @description While the claim is resolved, the end of the 30 days of R804; otherwise null.
+             * @description While the claim is resolved, the end of its reopening time (R804); otherwise null.
              */
             reopenable_until: string | null;
+            /** @description R801. The hours the order had to report a damage or a loss (as set when it was created). Null for a contact request. */
+            report_delay_hours: number | null;
             /**
              * Format: date-time
-             * @description R801, for `damage` and `loss`: until when it could be reported, 48 hours after the latest of the stated finding, the last delivery and, for a loss, its validation by GOFAST. The claim is late when `created_at` is after it. Null when there is no date to count from.
+             * @description R801, for `damage` and `loss`: until when it could be reported, `report_delay_hours` after the latest of the stated finding, the last delivery and, for a loss, its validation by GOFAST. The claim is late when `created_at` is after it. Null when there is no date to count from.
              */
             report_due_at: string | null;
             state: components["schemas"]["ClaimState"];
@@ -12846,7 +12911,7 @@ export interface components {
         };
         /** @description BOR3 (R802, R803, A16 "Geste commercial"): what customer service needs to propose a credit note from the claim (`proposeCreditNote` with `ticket_ref`). The most that can be proposed on an invoice is the lower of `left_millimes` and its `creditable_millimes`. A credit note corrects an invoice (R602), so it never exceeds it, whatever the declared value (Helmi, 22 Dec 2026). */
         StaffTicketCredit: {
-            /** @description R802: the declared value of the order, 0 included; 100 DT when none was declared (null; reponses-gofast.md). */
+            /** @description R802: the declared value of the order, 0 included; when none was declared (null), the flat amount in force when the order was created (100 DT at first). */
             cap_millimes: components["schemas"]["Money"];
             /** @description The credit notes proposed from this claim only, oldest first. Another claim of the same order has its own. */
             credit_notes: components["schemas"]["StaffTicketCreditNote"][];
@@ -12904,7 +12969,7 @@ export interface components {
             declared_value_millimes: components["schemas"]["Money"] | null;
             /**
              * Format: date-time
-             * @description When a parcel was last delivered, for the 48 hours of R801; null when none was.
+             * @description When a parcel was last delivered, for the delay of R801; null when none was.
              */
             delivered_at: string | null;
             /** @description The driver of the last mission a driver accepted and that staff did not take back from them (`driverRemoved`); null when none was. */
@@ -13146,6 +13211,8 @@ export interface components {
             ref: components["schemas"]["TicketRef"];
         };
         TicketDetail: {
+            /** @description R804. The hours within which GOFAST answers this claim (as set when it was opened). */
+            answer_hours: number;
             category: string;
             /** Format: date-time */
             created_at: string;
@@ -13162,9 +13229,11 @@ export interface components {
             ref: components["schemas"]["TicketRef"];
             /**
              * Format: date-time
-             * @description R804. While the claim is resolved, the end of the 30 days in which it can be reopened, counted from its FIRST closing (a later close does not restart it); otherwise null.
+             * @description R804. While the claim is resolved, the end of the time in which it can be reopened (30 days at first; as set when the claim was opened), counted from its FIRST closing (a later close does not restart it); otherwise null.
              */
             reopenable_until: string | null;
+            /** @description R801. The hours its order had to report a damage or a loss (as set when the order was created). */
+            report_delay_hours: number;
             state: components["schemas"]["ClaimState"];
             /** Format: date-time */
             updated_at: string;
@@ -13229,7 +13298,7 @@ export interface components {
         TicketQueueItem: {
             /**
              * Format: date-time
-             * @description R804: 48 hours after the customer started to wait (the opening, their first message since GOFAST's last answer, or the reopening). Null once GOFAST has answered, and while the claim is resolved. An internal note is not an answer.
+             * @description R804: the answer time of the claim (48 hours at first, as set when it was opened) after the customer started to wait (the opening, their first message since GOFAST's last answer, or the reopening). Null once GOFAST has answered, and while the claim is resolved. An internal note is not an answer.
              */
             answer_due_at: string | null;
             /** @description Null while nobody has it. */
@@ -13260,7 +13329,7 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: resolved, and 30 days or more after the first closing (R804); a claim reopened in time stays `open` whatever its age.
+         * @description `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: resolved, and its reopening time (R804, 30 days at first, as set when it was opened) has passed since the first closing; a claim reopened in time stays `open` whatever its age.
          * @enum {string}
          */
         TicketQueueView: "open" | "mine" | "due_soon" | "resolved" | "archived";
@@ -23042,6 +23111,68 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refuseSettingChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["SettingChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change is `refused`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    withdrawSettingChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["SettingChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change is `withdrawn`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];

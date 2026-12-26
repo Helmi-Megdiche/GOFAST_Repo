@@ -48,6 +48,14 @@ SettingName:
     - recipient_answer_hours
     - depot_keeping_hours
     - code_value_threshold_millimes
+    - quote_validity_minutes
+    - weight_tolerance_flat_g
+    - weight_tolerance_flat_up_to_g
+    - weight_tolerance_percent
+    - claim_report_delay_hours
+    - claim_flat_cap_millimes
+    - claim_reopen_days
+    - claim_answer_hours
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -90,6 +98,14 @@ SettingName:
     it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the
     recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value
     of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL.
+    Price (ZA4): `quote_validity_minutes` (R205, 5 to 1440, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`.
+    Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most
+    `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at
+    first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss;
+    `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets;
+    `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the
+    report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened.
+    None is ever null. The bounds are PROVISIONAL.
 SurchargeSettingName:
   type: string
   enum:
@@ -188,10 +204,10 @@ SettingList:
       description: Every setting, once, in the order of `SettingName`. No pagination.
 SettingChangeStatus:
   type: string
-  enum: [pending, approved]
+  enum: [pending, approved, refused, withdrawn]
   description: >-
-    `pending` changes nothing. `approved` is in force. There is no refusal and no withdrawal (provisional, ADM3): a request that is not approved
-    has no effect, and `outdated` says when it can no longer be approved.
+    `pending` changes nothing. `approved` is in force. `refused` (by management) and `withdrawn` (by the person who asked) are final and
+    never changed a value (ZA4).
 SettingChangeCreate:
   type: object
   required: [setting, value]
@@ -230,6 +246,9 @@ SettingChange:
       approved_by,
       approved_by_name,
       approved_at,
+      closed_by,
+      closed_by_name,
+      closed_at,
     ]
   additionalProperties: false
   properties:
@@ -265,7 +284,7 @@ SettingChange:
       description: >-
         True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request,
         the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back.
-        Always false once approved. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express
+        Always false once the change is no longer pending. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express
         strictly sooner answers 409 `outdated` while this is false, and can succeed later if the other delay changes again.
     requested_by:
       $ref: "common.yaml#/ResourceId"
@@ -279,14 +298,25 @@ SettingChange:
     approved_by:
       type: [string, "null"]
       format: uuid
-      description: The management account that approved, never the one that asked (CC3). Null while `pending`.
+      description: The management account that approved, never the one that asked (CC3). Null unless `approved`.
     approved_by_name:
       type: [string, "null"]
-      description: The name of that account today. Null while `pending`, or once the identity is erased (R105).
+      description: The name of that account today. Null unless `approved`, or once the identity is erased (R105).
     approved_at:
       type: [string, "null"]
       format: date-time
-      description: The instant the value took effect. Null while `pending`.
+      description: The instant the value took effect. Null unless `approved`.
+    closed_by:
+      type: [string, "null"]
+      format: uuid
+      description: The account that refused or withdrew the request (ZA4); for `withdrawn`, always `requested_by`. Null for any other status.
+    closed_by_name:
+      type: [string, "null"]
+      description: The name of that account today. Null with `closed_by`, or once the identity is erased (R105).
+    closed_at:
+      type: [string, "null"]
+      format: date-time
+      description: When it was refused or withdrawn. Null with `closed_by`.
 SettingChangePage:
   type: object
   required: [items, next_cursor]

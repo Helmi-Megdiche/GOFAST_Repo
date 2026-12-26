@@ -228,9 +228,12 @@ describe("business placeholders", () => {
         expect(value, `${locale}:${key}`).not.toMatch(/10\s*(دقائق|دقيقة)/);
       }
     }
-    expect(flat.fr["help.questions.price.a"]).toContain("15 minutes");
-    expect(flat.en["help.questions.price.a"]).toContain("15 minutes");
-    expect(flat.ar["help.questions.price.a"]).toContain("15 دقيقة");
+    // R205 (ZA4): the minutes come from the catalog; without them the sentence has no number.
+    for (const [locale, entries] of Object.entries(flat)) {
+      expect(entries["help.questions.price.a"], locale).toContain("{minutes, plural,");
+      expect(entries["help.questions.price.aPlain"], locale).not.toMatch(/\d/);
+      expect(entries["help.questions.damaged.aPlain"], locale).not.toMatch(/\d/);
+    }
   });
 });
 

@@ -15,6 +15,8 @@ export type ReportDates = {
   pickedUpAt: Date | null;
   deliveredAt: Date | null;
   lossValidatedAt: Date | null;
+  /** The hours the order keeps to report a damage or a loss. */
+  reportDelayHours: number;
 };
 
 /** What a damage or a loss claim states. `judge` runs in the transaction of the insert: it throws the refusal, or gives the reason to keep. */
@@ -71,12 +73,15 @@ export function reportOf(
         earliestMs: (dates.pickedUpAt ?? dates.orderedAt).getTime(),
       });
       if (problem) throw refused("found_on", problem);
-      const until = claimReportDeadlineMs({
-        category: body.category,
-        finding,
-        deliveredAtMs: dates.deliveredAt?.getTime() ?? null,
-        lossValidatedAtMs: dates.lossValidatedAt?.getTime() ?? null,
-      });
+      const until = claimReportDeadlineMs(
+        {
+          category: body.category,
+          finding,
+          deliveredAtMs: dates.deliveredAt?.getTime() ?? null,
+          lossValidatedAtMs: dates.lossValidatedAt?.getTime() ?? null,
+        },
+        dates.reportDelayHours,
+      );
       if (until === null || at.getTime() <= until) return { lateReason: null };
       if (lateReason === null) throw refused("found_on", "reportedLate");
       return { lateReason };

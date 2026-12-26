@@ -404,6 +404,8 @@ const SETTINGS = new Set([
   "listSettingChanges",
   "createSettingChange",
   "approveSettingChange",
+  "refuseSettingChange",
+  "withdrawSettingChange",
 ]);
 
 /**

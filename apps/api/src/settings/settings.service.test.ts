@@ -12,7 +12,7 @@ import { refusalsOf } from "./settings.service.ts";
 // and in the repo. No database here.
 
 const migration = readFileSync(
-  createRequire(import.meta.url).resolve("../../migrations/0192_delivery_settings.sql"),
+  createRequire(import.meta.url).resolve("../../migrations/0194_price_claim_settings.sql"),
   "utf8",
 ).replace(/\r\n/g, "\n");
 const quoted = (text: string) => [...text.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]!);

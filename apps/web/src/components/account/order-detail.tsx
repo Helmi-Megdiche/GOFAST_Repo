@@ -27,7 +27,7 @@ import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { watchOrder } from "@/lib/data/order-watch";
 import { ArrivalTime } from "@/components/arrival-time";
-import { formatKg, weightToleranceG } from "@fastgo/domain";
+import { formatKg } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
@@ -466,7 +466,7 @@ export function ParcelCard({
       {parcel.weightOverTolerance ? (
         <Alert tone="warning">
           {t(priceAsked ? "weightOverShort" : "weightOver", {
-            tolerance: formatKg(weightToleranceG(parcel.weightDeclaredG), locale),
+            tolerance: formatKg(parcel.weightToleranceG, locale),
           })}
         </Alert>
       ) : null}

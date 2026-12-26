@@ -1,0 +1,27 @@
+post:
+  operationId: withdrawSettingChange
+  summary: Withdraw one's own request
+  description: >-
+    ZA4 (DR34, R805). The admin who asked takes a `pending` request back; any other admin gets 403 ACCESS_DENIED (provisional).
+    The value in force does not move, and an `outdated` request can be closed too. Final: nothing reopens it, a new request is made instead.
+    The step is written in the audit log with both values. Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT,
+    reason `notPending` (already approved, refused or withdrawn); 409 KEY_REUSED when the key was used with other content.
+  tags: [admin]
+  x-roles: [admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/SettingChangeId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The change is `withdrawn`. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/setting.yaml#/SettingChange" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

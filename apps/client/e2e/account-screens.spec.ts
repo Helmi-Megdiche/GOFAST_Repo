@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fill, h1, refusal, text, type Answer } from "./helpers";
+import { catalog } from "../../web/e2e/funnel-api";
 import {
   accountApi,
   CREDIT_NOTE,
@@ -248,6 +249,13 @@ test("APP-06 R804: reply to a claim, and reopen a resolved one", async ({ page }
 
 test("APP-06 FE-05: signed out, help shows the questions and no claim", async ({ page }) => {
   const api = await accountApi(page);
+  // R205 R801: not today's values.
+  const terms = {
+    quote_validity_minutes: 20,
+    claim_report_delay_hours: 72,
+    claim_answer_hours: 24,
+  };
+  api.answers["GET /v1/services"] = () => ({ status: 200, body: catalog({ terms }) });
   await page.goto("/fr/aide");
   await expect(h1(page)).toHaveText(t.clientApp.help.title);
   await expect(main(page)).toContainText(t.help.questions.price.q);
@@ -257,7 +265,8 @@ test("APP-06 FE-05: signed out, help shows the questions and no claim", async ({
     t.help.questions.deliveryCode,
   ])
     await expect(main(page)).toContainText(a);
-  await expect(main(page)).toContainText(t.help.questions.damaged.a.replace("{hours}", "48"));
+  await expect(main(page)).toContainText("Dans les 72 h qui suivent");
+  await expect(main(page)).toContainText("garanti 20 minutes.");
   await expect(main(page)).toContainText(t.help.questions.invoice.aWithSpace);
   await expect(main(page)).not.toContainText(t.placeholders.answer);
   await expect(main(page)).not.toContainText(t.clientApp.help.requests);
@@ -265,6 +274,14 @@ test("APP-06 FE-05: signed out, help shows the questions and no claim", async ({
   expect(api.sent("GET /v1/tickets")).toEqual([]);
   await page.goto("/fr/compte/reclamations/nouvelle");
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
+});
+
+test("APP-06 FE-05: with the catalog down, help answers with no number", async ({ page }) => {
+  const api = await accountApi(page);
+  api.answers["GET /v1/services"] = () => ({ status: 500 });
+  await page.goto("/fr/aide");
+  await expect(main(page)).toContainText(t.help.questions.price.aPlain);
+  await expect(main(page)).toContainText(t.help.questions.damaged.aPlain);
 });
 
 test("APP-06 FE-06: the contact form, sent with no token", async ({ page }) => {

@@ -28,6 +28,7 @@ import {
   type TicketMessage,
 } from "./claim-model";
 import { mockDelay } from "./delay";
+import { MOCK_CLAIM_FLAT_CAP_MILLIMES, MOCK_CLAIM_REOPEN_DAYS, MOCK_TERMS } from "./mock-rules";
 import { seedBillingFixtures } from "./fixtures/billing";
 import { getInvoice } from "./invoices";
 import { consumeFailNext, readTable, writeRow } from "./mock-db";
@@ -44,13 +45,16 @@ import type { Session } from "./session";
 
 /**
  * What the client sees: the three mockup statuses (H13) plus "archived" (R804), which is derived. GH-24 S1: the rule is the one of the API
- * (packages/domain/src/claims/state.ts): archived from exactly `closedAt` + 30 days, or when `archivedAt` is set.
+ * (packages/domain/src/claims/state.ts): archived from exactly `closedAt` + its reopening days, or when `archivedAt` is set.
  */
 export { claimStateOf, type ClaimState } from "@fastgo/domain";
 
+/** The ticket with the reopening time of the mock (the API keeps it per claim). */
+const timesOf = (ticket: Ticket) => ({ ...ticket, reopenDays: MOCK_CLAIM_REOPEN_DAYS });
+
 /** Until when a closed claim can be reopened; null when it is not closed. */
 const reopenableUntil = (ticket: Ticket): string | null => {
-  const until = reopenableUntilMs(ticket);
+  const until = reopenableUntilMs(timesOf(ticket));
   return until === null ? null : new Date(until).toISOString();
 };
 
@@ -94,7 +98,7 @@ export async function listClaims(session: Session, cursor?: string): Promise<Cla
       ref: ticket.ref,
       category: ticket.category,
       orderCode: ticket.orderCode,
-      state: claimStateOf(ticket, at),
+      state: claimStateOf(timesOf(ticket), at),
       updatedAt: ticket.updatedAt,
     })),
     nextCursor: start + PAGE < all.length ? items[items.length - 1]!.ref : null,
@@ -109,6 +113,8 @@ export type ClaimOrderInfo = {
   declaredValueUnknown?: true;
   /** R802: the declared value of the order's parcels, when there is one. Shown, never used in a refund. */
   declaredValueMillimes: number | null;
+  /** R802: the amount of the order when nothing was declared; absent where it is not known. */
+  flatCapMillimes?: number;
   /** When the last parcel was handed over, if any. */
   deliveredAt: string | null;
 };
@@ -137,6 +143,7 @@ function orderInfo(orderCode: string, service: ServiceCode): ClaimOrderInfo {
     declaredValueMillimes: declared.length
       ? declared.reduce((sum, p) => sum + (p.declaredValueMillimes ?? 0), 0)
       : null,
+    flatCapMillimes: MOCK_CLAIM_FLAT_CAP_MILLIMES,
     deliveredAt: parcelDate(orderCode, "handed_over"),
   };
 }
@@ -160,6 +167,10 @@ export type ClaimDetail = {
   foundOn: string | null;
   foundTime: string | null;
   order: ClaimOrderInfo;
+  /** R801: the hours its order had to report a damage or a loss. */
+  reportDelayHours: number;
+  /** R804: the hours within which this claim is answered. */
+  answerHours: number;
   /** Only the messages the client may read (T30): the shape has no `isInternal` at all. */
   messages: ClaimMessageView[];
   /** R804: the closed claim can be reopened until this instant. */
@@ -178,7 +189,7 @@ export async function getClaim(session: Session, ref: string): Promise<ClaimResu
   if (!ticket) return { status: "notFound" };
   const order = getAccountOrder(session, ticket.orderCode);
   if ("notFound" in order) return { status: "notFound" };
-  const state = claimStateOf(ticket, now());
+  const state = claimStateOf(timesOf(ticket), now());
   return {
     status: "found",
     claim: {
@@ -191,6 +202,8 @@ export async function getClaim(session: Session, ref: string): Promise<ClaimResu
       foundOn: ticket.foundOn ?? null,
       foundTime: ticket.foundTime ?? null,
       order: orderInfo(order.code, order.service),
+      reportDelayHours: MOCK_TERMS.claimReportDelayHours,
+      answerHours: MOCK_TERMS.claimAnswerHours,
       messages: messagesOf(ticket.ref)
         .filter((m) => !m.isInternal)
         .map((m) => ({
@@ -219,6 +232,9 @@ export type ClaimContext =
       orders: { code: string; service: ServiceCode; createdAt?: string }[];
       /** The chosen order: from `commande`, or the only order of the invoice. */
       selected: ClaimOrderInfo | null;
+      /** R801 R804: of a new claim; null where not known here (the delay is the order's own, the time is the catalog's). */
+      reportDelayHours: number | null;
+      answerHours: number | null;
     }
   | { status: "notFound" };
 
@@ -262,6 +278,8 @@ export async function getClaimContext(
       createdAt: order.createdAt,
     })),
     selected,
+    reportDelayHours: MOCK_TERMS.claimReportDelayHours,
+    answerHours: MOCK_TERMS.claimAnswerHours,
   };
 }
 
@@ -356,12 +374,15 @@ function findingRefusal(
   if (problem) return FINDING_ERRORS[problem];
   const { deliveredAt } = orderInfo(order.code, order.service);
   const lostAt = parcelDate(order.code, "lost");
-  const deadline = claimReportDeadlineMs({
-    category,
-    finding,
-    deliveredAtMs: deliveredAt === null ? null : Date.parse(deliveredAt),
-    lossValidatedAtMs: lostAt === null ? null : Date.parse(lostAt),
-  });
+  const deadline = claimReportDeadlineMs(
+    {
+      category,
+      finding,
+      deliveredAtMs: deliveredAt === null ? null : Date.parse(deliveredAt),
+      lossValidatedAtMs: lostAt === null ? null : Date.parse(lostAt),
+    },
+    MOCK_TERMS.claimReportDelayHours,
+  );
   return deadline !== null && atMs > deadline ? "reportedLate" : null;
 }
 
@@ -471,7 +492,7 @@ export async function postClaimMessage(
   if (known?.status === "conflict") return { status: "refused", error: "idempotencyConflict" };
   if (known) return { status: "sent", replay: true };
 
-  const state = claimStateOf(ticket, now());
+  const state = claimStateOf(timesOf(ticket), now());
   if (state === "archived") return { status: "archived" };
   if (state === "resolved") return { status: "closed" };
   if (!input.message.trim()) return { status: "refused", error: "messageRequired" };
@@ -510,7 +531,7 @@ export async function reopenClaim(session: Session, ref: string): Promise<Reopen
   if (isClosedSession(session)) return { status: "notFound" };
   const ticket = ownTicket(session, ref);
   if (!ticket) return { status: "notFound" };
-  const state = claimStateOf(ticket, now());
+  const state = claimStateOf(timesOf(ticket), now());
   if (state === "archived") return { status: "archived" };
   if (state !== "resolved") return { status: "notClosed" };
   writeRow<Ticket>(TICKETS, ref, {

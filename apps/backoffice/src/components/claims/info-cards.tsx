@@ -1,13 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  CLAIM_REPORT_DELAY_HOURS,
-  formatPhone,
-  hasReportDelay,
-  tunisTimeToUtc,
-  type BackofficeRole,
-} from "@fastgo/domain";
+import { formatPhone, hasReportDelay, tunisTimeToUtc, type BackofficeRole } from "@fastgo/domain";
 import { Icon, KeyValue, Ltr } from "@fastgo/ui";
 import { DateOnly, DateTime, Money, Name } from "@/components/format";
 import { Link } from "@/i18n/navigation";
@@ -119,7 +113,8 @@ export function OrderCard({
 }) {
   const t = useTranslations("backoffice.claims.order");
   const report = reportLine(ticket);
-  const hours = String(CLAIM_REPORT_DELAY_HOURS);
+  // R801: the delay of the order (ZA4), not today's setting.
+  const hours = ticket.report_delay_hours;
   const code = <Ltr mono>{order.code}</Ltr>;
   return (
     <SideCard title={t("title")}>
@@ -168,7 +163,7 @@ export function OrderCard({
             ? [
                 {
                   term: t("reported"),
-                  value: report === "noDate" ? t("noDate") : t(report, { hours }),
+                  value: report === "noDate" || hours === null ? t("noDate") : t(report, { hours }),
                 },
               ]
             : []),

@@ -708,7 +708,7 @@ async function approved(invoiceId: string): Promise<string> {
   const id = await asStaff(
     staff.sc,
     "customer_service",
-    "select gestion.propose_credit_note($1::uuid, 1000, $2, $3::timestamptz, null, 100000, null, null) as id",
+    "select gestion.propose_credit_note($1::uuid, 1000, $2, $3::timestamptz, null, null, null) as id",
     [invoiceId, REASON, nowIso()],
   );
   return asStaff(

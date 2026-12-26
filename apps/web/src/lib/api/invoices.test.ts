@@ -339,6 +339,8 @@ describe("api claims adapter, contesting an invoice", () => {
       invoiceNumber: NUMBER,
       orders: [{ code: CODE, service: "express" }],
       selected: info(CODE),
+      reportDelayHours: null,
+      answerHours: null,
     });
     expect((await context(two, null)).result).toMatchObject({
       orders: [{ code: CODE }, { code: OTHER }],

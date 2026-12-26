@@ -1,6 +1,5 @@
 import type { ParcelTypeCode, ServiceCode } from "../services";
 import type { ZoneResult } from "../zones";
-import { QUOTE_VALIDITY_MS } from "./constants";
 import { promoDiscount, type PromoTerms } from "./promo";
 import { surchargeTotal, type AppliedSurcharge } from "./surcharges";
 
@@ -99,7 +98,7 @@ export type Quote = {
   /** R207: name, amount and ceiling of every surcharge in the price, shown before validation. They sum to the `surcharge` line. */
   surcharges: AppliedSurcharge[];
   quotedAt: string;
-  /** R205: quotedAt + 15 minutes. */
+  /** R205: quotedAt + the validity given to `makeQuote`. */
   expiresAt: string;
 };
 
@@ -183,7 +182,13 @@ export function priceKey(input: PriceInput): string {
 export type QuoteTable = Omit<PriceTable, "surcharge"> & { surcharges: AppliedSurcharge[] };
 
 /** The id comes from the caller (a UUID in the browser and in the API): no random source here. */
-export function makeQuote(input: PriceInput, at: number, table: QuoteTable, id: string): Quote {
+export function makeQuote(
+  input: PriceInput,
+  at: number,
+  table: QuoteTable,
+  id: string,
+  validityMs: number,
+): Quote {
   const lines = priceLines(input, { ...table, surcharge: surchargeTotal(table.surcharges) });
   return {
     id,
@@ -192,7 +197,7 @@ export function makeQuote(input: PriceInput, at: number, table: QuoteTable, id: 
     totalMillimes: sumLines(lines),
     surcharges: table.surcharges,
     quotedAt: new Date(at).toISOString(),
-    expiresAt: new Date(at + QUOTE_VALIDITY_MS).toISOString(),
+    expiresAt: new Date(at + validityMs).toISOString(),
   };
 }
 
@@ -222,10 +227,12 @@ export function decideQuote(
   at: number,
   table: QuoteTable,
   makeId: () => string,
+  validityMs: number,
 ): QuoteResult {
   if (departure?.status === "out-of-zone" || arrival?.status === "out-of-zone")
     return { status: "outOfZone" };
   if (departure?.status !== "in-zone" || arrival?.status !== "in-zone")
     return { status: "addressUnconfirmed" };
-  return { status: "ok", quote: makeQuote({ ...input, zone: arrival.zone }, at, table, makeId()) };
+  const quote = makeQuote({ ...input, zone: arrival.zone }, at, table, makeId(), validityMs);
+  return { status: "ok", quote };
 }

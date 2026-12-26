@@ -196,7 +196,11 @@ function Found({
               {t("viewOrder")}
             </Link>
           </Card>
-          <ClaimRules order={claim.order} />
+          <ClaimRules
+            order={claim.order}
+            reportDelayHours={claim.reportDelayHours}
+            answerHours={claim.answerHours}
+          />
         </div>
       </div>
     </div>
