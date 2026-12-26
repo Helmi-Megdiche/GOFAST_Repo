@@ -2424,7 +2424,7 @@
           "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
           "driverUnavailable": "Un livreur signale une indisponibilité",
           "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible",
-          "ttnLookupRefused": "<n></n> : TTN refuse de dire s'il a reçu ce document, il attend ; à vérifier auprès de TTN"
+          "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -4214,7 +4214,7 @@
         "claim": "Réclamation <ref></ref>",
         "resend": "Renvoyer à TTN",
         "resendOf": "Renvoyer à TTN l'avoir {number}",
-        "resendHint": "Le numéro reste le même. TTN est d'abord interrogée, elle ne reçoit donc jamais l'avoir deux fois."
+        "resendHint": "Le numéro reste le même. Nous demandons d'abord à TTN si l'avoir lui est parvenu : il ne part donc jamais deux fois."
       },
       "errors": {
         "sameActor": "Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé.",

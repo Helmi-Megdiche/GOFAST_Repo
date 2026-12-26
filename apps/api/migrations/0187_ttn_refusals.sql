@@ -1,7 +1,8 @@
 -- ZA5 (FIN-03, R602 R604, DR25; after 0114): a refused look-up raises an alert, and the accountant sends a refused credit note again.
 --
 -- * R604: a TTN that refuses to say whether it has a document leaves it waiting: never given up, never submitted while the look-up is
---   refused. The refusals are counted (`lookup_refusals`); the accountant gets ONE `ttnLookupRefused` alert at the second one. The server
+--   refused. The refusals are counted (`lookup_refusals`, in all and not
+--   in a row; a resend starts again at 0); the accountant gets ONE `ttnLookupRefused` alert at the second one. The server
 --   closes it when TTN accepts or rejects the document. PROVISIONAL (ZA5): the first may be TTN's own delay, as for ttnDuplicate.
 -- * A rejected credit note can be queued again by the accountant (`gestion.resend_credit_note`). Same number, same amount. `attempts` is
 --   kept, so the worker asks TTN for the number before any submit. The file is cleared and built again (a refused file would be refused

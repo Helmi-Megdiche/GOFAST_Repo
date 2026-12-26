@@ -3609,7 +3609,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.creditNotes.reasonLabel` | السبب | Motif | [ ] |
 | `backoffice.invoices.creditNotes.reasonMissing` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
 | `backoffice.invoices.creditNotes.resend` | إعادة الإرسال إلى TTN | Renvoyer à TTN | [ ] |
-| `backoffice.invoices.creditNotes.resendHint` | يبقى الرقم نفسه. تُسأل TTN أولًا، لذلك لا تستلم إشعار الدائن مرتين أبدًا. | Le numéro reste le même. TTN est d'abord interrogée, elle ne reçoit donc jamais l'avoir deux fois. | [ ] |
+| `backoffice.invoices.creditNotes.resendHint` | يبقى الرقم نفسه. تُسأل TTN أولًا، لذلك لا تستلم إشعار الدائن مرتين أبدًا. | Le numéro reste le même. Nous demandons d'abord à TTN si l'avoir lui est parvenu : il ne part donc jamais deux fois. | [ ] |
 | `backoffice.invoices.creditNotes.resendOf` | إعادة الإرسال إلى TTN لإشعار الدائن {number} | Renvoyer à TTN l'avoir {number} | [ ] |
 | `backoffice.invoices.creditNotes.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.invoices.creditNotes.submit` | إرسال للاعتماد | Envoyer pour validation | [ ] |
@@ -5696,7 +5696,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.ttnCreditNoteRejected` | إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه | Avoir <n></n> refusé par TTN, à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |
-| `backoffice.shell.alerts.kind.ttnLookupRefused` | <n></n>: ترفض منصة TTN الإفادة بما إذا كانت قد استلمت هذه الوثيقة، وهي في الانتظار، يجب التحقق لدى TTN | <n></n> : TTN refuse de dire s'il a reçu ce document, il attend ; à vérifier auprès de TTN | [ ] |
+| `backoffice.shell.alerts.kind.ttnLookupRefused` | <n></n>: ترفض منصة TTN الإفادة بما إذا كانت قد استلمت هذه الوثيقة، وهي في الانتظار، يجب التحقق لدى TTN | <n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN | [ ] |
 | `backoffice.shell.alerts.kind.ttnRejected` | الفاتورة <n></n> مرفوضة من منصة TTN، يجب تصحيحها بفاتورة تعديل | Facture <n></n> refusée par TTN, à corriger par un avoir | [ ] |
 | `backoffice.shell.alerts.kind.vehiclePaperEnding` | إحدى وثائق مركبة على وشك الانتهاء | Un document de véhicule arrive à échéance | [ ] |
 | `backoffice.shell.alerts.kind.weightPriceWaiting` | الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار | Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend | [ ] |
