@@ -33,6 +33,8 @@ async function open(page: Page, role: string, path = "/fr/flotte") {
   return { api, costs: costs.state, fleet: fleet.state, docs };
 }
 
+const UNSURE =
+  "Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois.";
 const rows = (page: Page) => page.locator("main tbody tr");
 const row = (page: Page, text: string) => rows(page).filter({ hasText: text });
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -717,6 +719,8 @@ test("GES-07 R202 a receipt whose answer was lost, given up then attached again:
   await inDialog(page, "Ajouter").click();
   await expect(dialog(page)).toContainText("nous ne savons pas si le justificatif est arrivé");
   await expect(dialog(page)).not.toContainText("n'a pas été envoyé");
+  await expect(dialog(page).getByRole("alert").filter({ hasText: UNSURE })).toBeVisible();
+  await expect(dialog(page)).not.toContainText("L'envoi n'a pas abouti");
   await dialog(page).locator('input[type="file"]').setInputFiles(file);
   await inDialog(page, "Terminer sans justificatif").click();
   await expect(

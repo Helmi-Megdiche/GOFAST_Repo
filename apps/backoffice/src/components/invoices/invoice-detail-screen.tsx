@@ -624,6 +624,17 @@ function PaymentsCard({ invoice }: { invoice: InvoiceDetail }) {
   );
 }
 
+/** The loaded payments hold no valid one but more follow: the API is asked for one. No link while that is unknown or failed. */
+function OlderReceiptLink({ invoiceId, number }: { invoiceId: string; number: string }) {
+  const { answer } = useRead(
+    (client) => fetchPayments(client, { invoice_id: invoiceId, status: "valid", limit: 1 }),
+    `receipt-${invoiceId}`,
+  );
+  return answer?.status === "ok" && answer.items.length > 0 ? (
+    <ReceiptLink invoiceId={invoiceId} number={number} className="self-start text-sm" />
+  ) : null;
+}
+
 function PaymentList({
   answer,
   invoiceId,
@@ -642,6 +653,8 @@ function PaymentList({
     <>
       {paged.items.some((p) => p.status === "valid") ? (
         <ReceiptLink invoiceId={invoiceId} number={invoiceNumber} className="self-start text-sm" />
+      ) : answer.nextCursor !== null ? (
+        <OlderReceiptLink invoiceId={invoiceId} number={invoiceNumber} />
       ) : null}
       <ul className="flex flex-col gap-3">
         {paged.items.map((p) => (

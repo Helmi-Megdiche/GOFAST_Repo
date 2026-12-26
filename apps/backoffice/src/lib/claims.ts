@@ -152,6 +152,7 @@ const FINDING = {
   invalid: "foundOnInvalid",
   inFuture: "foundInFuture",
   beforePickup: "foundBeforePickup",
+  alreadyStated: "foundAlreadyStated",
   reportedLate: "reportedLate",
 } as const;
 

@@ -294,6 +294,8 @@ for (const [status, message] of [
 // ---- Ajouter ----------------------------------------------------------------------------------------------------------------------
 
 const png = { name: "scan.png", mimeType: "image/png", buffer: BLANK_PNG };
+const UNSURE =
+  "Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois.";
 const linkBox = (page: Page) => dialog(page).getByRole("combobox", { name: /\(/ });
 const submit = (page: Page) => dialog(page).getByRole("button", { name: "Ajouter" });
 const pick = async (page: Page, file: Parameters<Page["setInputFiles"]>[1]) =>
@@ -434,6 +436,28 @@ for (const [name, answer, message] of [
   });
 }
 
+test("R202 add: the server says it lost the first answer (409 answerLost): not sure, same key", async ({
+  page,
+}, testInfo) => {
+  const onDisk = testInfo.outputPath("scan.png");
+  writeFileSync(onDisk, BLANK_PNG);
+  const api = await openAdd(page);
+  api.uploadAnswers = [{ status: 409, name: "request", reason: "answerLost" }];
+  await chooseDriver(page);
+  await pick(page, onDisk);
+  await submit(page).click();
+  // the app's notice of the lost answer is over the form
+  const notice = page.getByRole("dialog", { name: "Demande déjà reçue" });
+  await expect(notice).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(0);
+  await expect(dialog(page)).toContainText(UNSURE);
+  await submit(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(api.uploads).toHaveLength(2);
+  expect(api.uploads[1]!.key).toBe(api.uploads[0]!.key);
+});
+
 test("add: a lost answer keeps the key, also after the dialog is opened again; another content takes a new one", async ({
   page,
 }, testInfo) => {
@@ -444,7 +468,7 @@ test("add: a lost answer keeps the key, also after the dialog is opened again; a
   api.uploadAnswers = ["abort", "abort", "abort"];
   const attempt = async () => {
     await submit(page).click();
-    await expect(dialog(page)).toContainText("L'envoi n'a pas abouti. Réessayez.");
+    await expect(dialog(page)).toContainText(UNSURE);
   };
   await chooseDriver(page);
   await pick(page, onDisk);
@@ -531,7 +555,7 @@ test("add: closing after a lost answer reads the list again, also after a field 
   api.uploadAnswers = ["abort"];
   await ready(page);
   await submit(page).click();
-  await expect(dialog(page)).toContainText("L'envoi n'a pas abouti. Réessayez.");
+  await expect(dialog(page)).toContainText(UNSURE);
   await expiryBox(page).fill("2027-05-01");
   const before = api.lists.length;
   await dialog(page).getByRole("button", { name: "Annuler" }).click();
@@ -566,7 +590,7 @@ test("add: stored but the answer lost, then removed, then added again: it is sto
   await chooseDriver(page);
   await pick(page, onDisk);
   await submit(page).click();
-  await expect(dialog(page)).toContainText("L'envoi n'a pas abouti. Réessayez.");
+  await expect(dialog(page)).toContainText(UNSURE);
   await dialog(page).getByRole("button", { name: "Annuler" }).click();
   await expect(rows(page)).toHaveCount(5);
   await page.getByRole("button", { name: "Retirer scan.png" }).click();
