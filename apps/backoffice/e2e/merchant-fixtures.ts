@@ -36,6 +36,7 @@ const company = (id: string, legal_name: string, tax_number: string | null): Com
   id,
   legal_name,
   tax_number,
+  billing_address: null,
   status: "active",
   created_at: "2026-09-03T08:00:00Z",
 });
@@ -231,6 +232,7 @@ export function merchantApi(init: { contracts?: Contract[]; pageSize?: number } 
           id: found.id,
           name: found.legal_name,
           tax_number: found.tax_number,
+          billing_address: found.billing_address,
           status: found.status,
           created_at: found.created_at,
           revenue_30d_millimes: null,

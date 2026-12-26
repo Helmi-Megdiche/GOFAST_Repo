@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { BILLING_ADDRESS_MAX_LENGTH, TAX_NUMBER_MAX_LENGTH } from "@fastgo/domain";
 import { localeLabels, switcherOrder, type Locale } from "@fastgo/i18n";
-import { Alert, Button, Dialog, Field, Icon, Input, Select } from "@fastgo/ui";
+import { Alert, Button, Dialog, Field, Icon, Input, Select, Textarea } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
 import {
   createBodyOf,
@@ -24,6 +25,7 @@ const NO_PROBLEM: CustomerProblems = {
   contactName: false,
   phone: false,
   email: false,
+  taxNumber: false,
 };
 const EMPTY: NewCustomerForm = {
   kind: "individual",
@@ -32,6 +34,7 @@ const EMPTY: NewCustomerForm = {
   phone: "",
   email: "",
   taxNumber: "",
+  billingAddress: "",
   locale: "fr",
 };
 
@@ -110,6 +113,44 @@ function FormDialog({
     >
       {open ? children : null}
     </Dialog>
+  );
+}
+
+/** PRO-01 FIN-01: what an invoice prints about a company. */
+function BillingFields({
+  taxNumber,
+  billingAddress,
+  badTaxNumber,
+  onChange,
+}: {
+  taxNumber: string;
+  billingAddress: string;
+  badTaxNumber: boolean;
+  onChange: (change: { taxNumber?: string; billingAddress?: string }) => void;
+}) {
+  const t = useTranslations("backoffice.customers.form");
+  return (
+    <>
+      <Field label={t("taxNumber")} error={badTaxNumber ? t("taxNumberInvalid") : undefined}>
+        <Input
+          dir="ltr"
+          autoComplete="off"
+          maxLength={TAX_NUMBER_MAX_LENGTH}
+          value={taxNumber}
+          onChange={(e) => onChange({ taxNumber: e.target.value })}
+        />
+      </Field>
+      <Field label={t("billingAddress")} hint={t("billingHint")}>
+        <Textarea
+          dir="auto"
+          rows={3}
+          autoComplete="off"
+          maxLength={BILLING_ADDRESS_MAX_LENGTH}
+          value={billingAddress}
+          onChange={(e) => onChange({ billingAddress: e.target.value })}
+        />
+      </Field>
+    </>
   );
 }
 
@@ -241,15 +282,12 @@ export function NewCustomer() {
             />
           </Field>
           {merchant ? (
-            <Field label={t("form.taxNumber")}>
-              <Input
-                dir="ltr"
-                autoComplete="off"
-                maxLength={40}
-                value={form.taxNumber}
-                onChange={(e) => set({ taxNumber: e.target.value })}
-              />
-            </Field>
+            <BillingFields
+              taxNumber={form.taxNumber}
+              billingAddress={form.billingAddress}
+              badTaxNumber={step.problems.taxNumber}
+              onChange={set}
+            />
           ) : null}
           <Field label={t("form.locale")}>
             <Select value={form.locale} onChange={(e) => set({ locale: e.target.value as Locale })}>
@@ -418,15 +456,12 @@ export function EditCustomer({
             />
           </Field>
           {merchant ? (
-            <Field label={t("form.taxNumber")}>
-              <Input
-                dir="ltr"
-                autoComplete="off"
-                maxLength={40}
-                value={form.taxNumber}
-                onChange={(e) => set({ taxNumber: e.target.value })}
-              />
-            </Field>
+            <BillingFields
+              taxNumber={form.taxNumber}
+              billingAddress={form.billingAddress}
+              badTaxNumber={step.problems.taxNumber}
+              onChange={set}
+            />
           ) : null}
           {step.error && !step.taken ? <Alert tone="error">{step.error}</Alert> : null}
         </div>

@@ -4977,6 +4977,13 @@
           "late": "The order could not be placed in time.",
           "unknown": "The order could not be placed."
         }
+      },
+      "billing": {
+        "title": "Billing",
+        "hint": "Printed on the next invoices.",
+        "taxNumber": "Tax number",
+        "address": "Billing address",
+        "notGiven": "Not given"
       }
     },
     "payouts": {
@@ -5729,6 +5736,7 @@
         "phone": "Phone",
         "email": "E-mail",
         "tax_number": "Tax number",
+        "billing_address": "Billing address",
         "contact_name": "Contact name",
         "code": "Code",
         "kind": "Discount type",
@@ -6245,6 +6253,9 @@
         "phone": "Phone",
         "email": "E-mail (optional)",
         "taxNumber": "Tax number (optional)",
+        "taxNumberInvalid": "Use Latin letters, digits, spaces and the signs / . - with at least one digit.",
+        "billingAddress": "Billing address (optional)",
+        "billingHint": "Printed on the next invoices. Invoices already issued do not change.",
         "locale": "Message language",
         "hint": "Nothing is sent to the customer. They activate the account with this number: sign-up, or \"Forgot password\" for a merchant. A phone order needs a verified phone.",
         "nameMissing": "Enter the name.",
