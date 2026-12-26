@@ -341,12 +341,31 @@ describe("LIV-01: the refusals of a PIN change", () => {
     const own = await session(d);
     const other = await session(d);
     const spy = vi
-      .spyOn(SessionStore.prototype, "destroyOthers")
+      .spyOn(SessionStore.prototype, "end")
       .mockRejectedValueOnce(new Error("redis down"));
     expect((await change(own)).statusCode).toBe(204);
     spy.mockRestore();
     expect((await me(other)).statusCode).toBe(401);
     expect((await me(own)).statusCode).toBe(200);
+  });
+
+  it("a sign-in with the new PIN right after the commit keeps its session", async () => {
+    const d = await driverWithPhone();
+    const own = await session(d);
+    const other = await session(d);
+    const real = SessionStore.prototype.end;
+    let late: Auth | undefined;
+    const spy = vi.spyOn(SessionStore.prototype, "end").mockImplementationOnce(async function (
+      this: SessionStore,
+      ...args
+    ) {
+      late = { bearer: (await signIn(d, NEW_PIN)).json().session_token as string };
+      return real.apply(this, args);
+    });
+    expect((await change(own)).statusCode).toBe(204);
+    spy.mockRestore();
+    expect((await me(late!)).statusCode).toBe(200);
+    expect((await me(other)).statusCode).toBe(401);
   });
 
   it("no session 401, a removed phone 401, any other role 403", async () => {
@@ -368,7 +387,7 @@ describe("LIV-01: the refusals of a PIN change", () => {
     expect((await change(own)).statusCode).toBe(401);
   });
 
-  it("no log line holds a PIN", async () => {
+  it("no log line holds a PIN or its hash", async () => {
     const lines: string[] = [];
     const spies = (["log", "error", "warn", "debug", "verbose"] as const).map((level) =>
       vi.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
@@ -383,9 +402,13 @@ describe("LIV-01: the refusals of a PIN change", () => {
       await change(own);
       await change(own);
       expect(lines.length).toBeGreaterThan(0);
-      for (const line of lines)
+      for (const line of lines) {
+        // Ids may hold four digits in a row by chance.
+        const said = line.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "<id>");
         for (const pin of [PIN, NEW_PIN, "9999", "123456"])
-          expect(line).not.toMatch(new RegExp(`["=:]\\s*"?${pin}\\b`));
+          expect(said).not.toMatch(new RegExp(`\\b${pin}\\b`));
+        expect(said).not.toContain("$argon2");
+      }
     } finally {
       for (const s of spies) s.mockRestore();
     }

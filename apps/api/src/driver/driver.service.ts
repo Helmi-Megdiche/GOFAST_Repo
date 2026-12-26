@@ -461,6 +461,7 @@ export class DriverService {
     if (!correct) throw new ApiError("RULE_REFUSED", [{ name: "current_pin", reason: "wrong" }]);
 
     const next = await this.d.passwords.hash(pinSecretOf(this.d.keys, body.new_pin));
+    let others: string[] = [];
     try {
       // Never in DEADLOCK_RETRY: the transaction also writes Redis.
       await this.d.db.withActor(actor, async (tx) => {
@@ -476,6 +477,7 @@ export class DriverService {
           changed.o_valid_after,
         );
         if (!kept) throw new ApiError("AUTH_REQUIRED");
+        others = await this.d.sessions.others(actor.accountId, sessionId);
       });
     } catch (error) {
       const code = pgCode(error);
@@ -487,7 +489,7 @@ export class DriverService {
     // The change is made. What follows only tidies Redis: the database already refuses the other sessions.
     try {
       await this.d.limiter.reset(byDriver.key);
-      await this.d.sessions.destroyOthers(actor.accountId, sessionId);
+      await this.d.sessions.end(actor.accountId, others);
     } catch (error) {
       this.log.warn(`PIN changed, other sessions left in Redis: ${describe(error)}`);
     }

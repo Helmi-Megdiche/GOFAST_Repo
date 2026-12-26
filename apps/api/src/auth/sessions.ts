@@ -163,14 +163,20 @@ export class SessionStore {
     return (await this.redis.set(key, JSON.stringify(value), "KEEPTTL", "XX")) === "OK";
   }
 
-  /** Every other session of the account (a PIN change): `id` stays. */
-  async destroyOthers(accountId: string, id: string): Promise<void> {
-    const index = indexKey(accountId);
+  /**
+   * The other sessions of the account (a PIN change), for `end` once the change is committed. Listed before the commit, so a sign-in
+   * with the new PIN that comes right after it is not among them.
+   */
+  async others(accountId: string, id: string): Promise<string[]> {
     const own = sessionKeyOf(id);
-    const keys = (await this.redis.smembers(index)).filter((k) => k !== own);
+    return (await this.redis.smembers(indexKey(accountId))).filter((k) => k !== own);
+  }
+
+  /** Ends the sessions `others` listed. */
+  async end(accountId: string, keys: string[]): Promise<void> {
     if (keys.length === 0) return;
     await this.redis.del(...keys);
-    await this.redis.srem(index, ...keys);
+    await this.redis.srem(indexKey(accountId), ...keys);
     await this.announceEnded(keys);
   }
 
