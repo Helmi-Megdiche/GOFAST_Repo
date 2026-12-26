@@ -13,7 +13,7 @@ import type {
   CreditNotesPort,
 } from "./credit-notes.service.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
-import { elFatooraOf } from "./invoices.repo.ts";
+import { elFatooraOf, elFatooraSendingOf } from "./invoices.repo.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -60,7 +60,8 @@ const iso = (v: unknown): string | null => (v == null ? null : new Date(v as str
 const COLUMNS = sql`c.id, c.number, c.status, c.invoice_id, i.number as invoice_number, c.total_millimes, c.reason,
                  c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at,
                  (select t.ref from core.tickets t where t.id = c.ticket_id) as ticket_ref,
-                 f.status as ttn_status, f.ttn_reference, f.qr_payload, f.accepted_at`;
+                 f.status as ttn_status, f.ttn_reference, f.qr_payload, f.accepted_at,
+                 f.attempts, f.next_attempt_at, f.reject_code`;
 
 const FROM = sql`gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id
                  left join gestion.ttn_submissions f on f.credit_note_id = c.id`;
@@ -89,6 +90,8 @@ const view = (r: Raw): CreditNoteOut => {
     ticket_ref: (r.ticket_ref as string | null) ?? null,
     // FIN-03: a credit note goes to TTN from its issue only.
     el_fatoora: r.status === "issued" ? elFatooraOf({ ...r, status: r.ttn_status }) : null,
+    el_fatoora_sending:
+      r.status === "issued" ? elFatooraSendingOf({ ...r, status: r.ttn_status }) : null,
   };
 };
 
@@ -127,6 +130,14 @@ export class CreditNotesRepo implements CreditNotesPort {
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select gestion.issue_credit_note(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
+      ),
+    );
+  }
+
+  resend(actor: Actor, at: Date, id: string) {
+    return this.step(actor, (tx) =>
+      tx.execute(
+        sql`select gestion.resend_credit_note(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
       ),
     );
   }

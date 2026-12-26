@@ -608,7 +608,7 @@ describe("R602: an issued credit note never changes", () => {
     // (and with entry_keys, 0098, which references the refunds)
     expect(
       await fails(
-        "truncate gestion.credit_notes, gestion.refunds, gestion.entry_keys, gestion.ttn_submissions",
+        "truncate gestion.credit_notes, gestion.refunds, gestion.entry_keys, gestion.ttn_submissions, gestion.ttn_resends",
         [],
       ),
     ).toBe("23001");
@@ -1039,5 +1039,131 @@ describe("R202: a keyed proposal gives one draft", () => {
     const second = await person("customer_service");
     await expect(call(second, "2026-12-11T09:00:00Z")).rejects.toMatchObject({ hint: "keyReused" });
     expect(await notes(inv)).toBe(1);
+  });
+});
+
+// ---- ZA5 (FIN-03, R604, DR25): a refused credit note is sent again, and the tries are readable ----------------------------------------
+
+/** An issued credit note of a fresh invoice. */
+async function issuedNote(): Promise<{ inv: string; id: string }> {
+  const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+  const id = (await propose(inv, 100)).json().id as string;
+  await approve(id);
+  expect((await issue(id)).statusCode).toBe(200);
+  return { inv, id };
+}
+/** What the worker does: claimed, then answered. */
+async function answered(id: string, to: "rejected" | "accepted" | "queued") {
+  const set = (text: string) =>
+    q(`update gestion.ttn_submissions set ${text} where credit_note_id = $1`, [id]);
+  await set("status = 'sending', attempts = attempts + 1, teif = coalesce(teif, '<x/>')");
+  if (to === "rejected") await set("status = 'rejected', reject_code = 'bad-credit'");
+  else if (to === "accepted")
+    await set(
+      "status = 'accepted', ttn_reference = 'R', qr_payload = 'Q', accepted_at = '2026-12-02T08:00:00Z'",
+    );
+  else await set("status = 'queued', next_attempt_at = '2026-12-03T08:00:00Z'");
+}
+const resend = (id: string, who = cpt, key?: string) =>
+  post(`/v1/credit-notes/${id}/resend`, undefined, who.cookie, key);
+const resendsOf = async (id: string) =>
+  (await q("select * from gestion.ttn_resends where credit_note_id = $1", [id])).rows;
+
+describe("FIN-03 R604 DR25: the accountant sends a refused credit note again", () => {
+  it("R604 200 queued with no refusal left; a replay with the same key answers the same, one resend kept", async () => {
+    const { id } = await issuedNote();
+    await answered(id, "rejected");
+    const key = randomUUID();
+    const r = await resend(id, cpt, key);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({
+      id,
+      status: "issued",
+      el_fatoora: { status: "queued" },
+      el_fatoora_sending: { attempts: 1, reject_code: null },
+    });
+    expect(r.json().el_fatoora_sending.next_attempt_at).toEqual(expect.any(String));
+    const again = await resend(id, cpt, key);
+    expect([again.statusCode, again.json()]).toEqual([200, r.json()]);
+    expect(await resendsOf(id)).toEqual([
+      expect.objectContaining({ number: 1, reject_code: "bad-credit", requested_by: cpt.id }),
+    ]);
+  });
+
+  it("DR25 only the accountant", async () => {
+    const { id } = await issuedNote();
+    await answered(id, "rejected");
+    for (const who of [sc, ops, cust]) expect((await resend(id, who)).statusCode).toBe(403);
+    expect(await resendsOf(id)).toEqual([]);
+  });
+
+  it("R602 409 notRejected when not issued, waiting, accepted or already sent again; 404 unknown", async () => {
+    const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+    const proposed = await seedNote(inv, { status: "proposed", proposed: sc.id });
+    const waiting = (await issuedNote()).id;
+    const accepted = (await issuedNote()).id;
+    await answered(accepted, "accepted");
+    const sent = (await issuedNote()).id;
+    await answered(sent, "rejected");
+    expect((await resend(sent)).statusCode).toBe(200);
+    for (const id of [proposed, waiting, accepted, sent])
+      expect(codes(await resend(id))).toEqual([409, "STATE_CONFLICT", "notRejected"]);
+    expect(codes(await resend(randomUUID()))).toEqual([404, "NOT_FOUND", undefined]);
+    expect(await resendsOf(sent)).toHaveLength(1);
+  });
+
+  it("R602 two resends at once: one 200 and one 409, one resend kept", async () => {
+    const { id } = await issuedNote();
+    await answered(id, "rejected");
+    const [a, b] = await Promise.all([resend(id), resend(id)]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    expect(await resendsOf(id)).toHaveLength(1);
+  });
+});
+
+describe("FIN-03 R604: the tries are readable by staff", () => {
+  it("R604 a credit note: null until issued, then attempts, the next try while queued, TTN's code while rejected", async () => {
+    const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+    const p = await propose(inv, 100);
+    expect(p.json().el_fatoora_sending).toBeNull();
+    const id = p.json().id as string;
+    await approve(id);
+    const none = { attempts: 0, next_attempt_at: null, reject_code: null };
+    expect((await issue(id)).json().el_fatoora_sending).toEqual(none);
+    const read = async () =>
+      (await getReq(`/v1/credit-notes?invoice_id=${inv}`, cpt.cookie)).json().items[0]
+        .el_fatoora_sending;
+    await answered(id, "queued");
+    expect(await read()).toEqual({
+      ...none,
+      attempts: 1,
+      next_attempt_at: "2026-12-03T08:00:00.000Z",
+    });
+    await answered(id, "rejected");
+    expect(await read()).toEqual({ ...none, attempts: 2, reject_code: "bad-credit" });
+  });
+
+  it("R604 an invoice: staff read it (no row is no try), the customer's answer never has it", async () => {
+    const inv = await invoice(cust, "2026-12-01T09:00:00Z");
+    const detail = async (who: Who) => (await getReq(`/v1/invoices/${inv}`, who.cookie)).json();
+    const none = { attempts: 0, next_attempt_at: null, reject_code: null };
+    expect((await detail(cpt)).el_fatoora_sending).toEqual(none);
+    await q(
+      "update gestion.ttn_submissions set status = 'sending', attempts = 3, teif = '<x/>' where invoice_id = $1",
+      [inv],
+    );
+    expect((await detail(cpt)).el_fatoora_sending).toEqual({ ...none, attempts: 3 });
+    await q(
+      "update gestion.ttn_submissions set status = 'rejected', reject_code = 'X1' where invoice_id = $1",
+      [inv],
+    );
+    expect((await detail(cpt)).el_fatoora_sending).toEqual({
+      ...none,
+      attempts: 3,
+      reject_code: "X1",
+    });
+    const theirs = await detail(cust);
+    expect(theirs.id).toBe(inv);
+    expect(theirs).not.toHaveProperty("el_fatoora_sending");
   });
 });

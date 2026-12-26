@@ -90,6 +90,7 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   ttnRejected: "invoice",
   ttnCreditNoteRejected: "invoice",
   ttnDuplicate: "invoice",
+  ttnLookupRefused: "invoice",
   claimAnswerLate: "claim",
   vehiclePaperEnding: "vehicle",
   emailsHeld: "system",

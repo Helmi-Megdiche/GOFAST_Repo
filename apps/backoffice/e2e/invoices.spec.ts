@@ -18,6 +18,7 @@ import {
   PAY_VALID,
   RA17_INVOICES,
   RA17_NOW,
+  REJECTED_NOTE,
   REMINDERS,
   error,
   detailOf,
@@ -899,6 +900,87 @@ test("FIN-04 R604: an issued credit note shows where it is with TTN on A20, in f
   await expect(row).toContainText("Retard de livraison");
   await expect(row).not.toContainText("El Fatoora");
 });
+
+// ---- A20, a credit note TTN refused (FIN-03, R604) -------------------------------------------------------------------------------
+
+const resends = (calls: { method: string; path: string }[]) =>
+  calls.filter((c) => c.method === "POST" && c.path.endsWith("/resend"));
+const refusedApi = () => invoiceApi({ notes: [REJECTED_NOTE] });
+
+test("FIN-03 R604 A20: the accountant sends a refused credit note to TTN again, once", async ({
+  page,
+}) => {
+  const api = refusedApi();
+  const fake = await signIn(page, api, "accountant");
+  await page.goto(`/fr/factures/${INV_PAID}`);
+  const row = page.locator("[data-credit-note]");
+  await expect(row).toContainText("Refusé");
+  await expect(row).toContainText("Code de TTN TTN-E042");
+  await expect(row).toContainText("il n'est donc jamais enregistré deux fois");
+  const button = row.getByRole("button", { name: "Renvoyer à TTN l'avoir AV-2026-0000003" });
+  await expect(button).toHaveText("Renvoyer à TTN");
+  await button.click();
+  await expect(page.getByText("Avoir remis en file pour TTN.")).toBeVisible();
+  await expect(row).toContainText("En attente d'envoi");
+  await expect(row).not.toContainText("TTN-E042");
+  await expect(row.getByRole("button", { name: /^Renvoyer/ })).toHaveCount(0);
+  const posts = resends(fake.calls);
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.path).toBe(`/v1/credit-notes/${REJECTED_NOTE.id}/resend`);
+  expect(
+    fake.calls.find((c) => c.path.endsWith("/resend"))!.headers["idempotency-key"],
+  ).toBeTruthy();
+  expect(fake.unexpected).toEqual([]);
+});
+
+for (const role of ["management", "operations", "customer_service"]) {
+  test(`FIN-03 R604 DR25 A20: the ${role} reads TTN's code and has no resend button`, async ({
+    page,
+  }) => {
+    await signIn(page, refusedApi(), role);
+    await page.goto(`/fr/factures/${INV_PAID}`);
+    const row = page.locator("[data-credit-note]");
+    await expect(row).toContainText("Code de TTN TTN-E042");
+    await expect(row.getByRole("button", { name: /^Renvoyer/ })).toHaveCount(0);
+    await expect(row).not.toContainText("deux fois");
+  });
+}
+
+test("FIN-03 R604 A20: a refused resend (409) says the state moved, never the server's text", async ({
+  page,
+}) => {
+  const api = refusedApi();
+  const fake = await signIn(page, api, "accountant");
+  api.state.refuse = error(409, "STATE_CONFLICT", "notRejected");
+  await page.goto(`/fr/factures/${INV_PAID}`);
+  await page.getByRole("button", { name: /^Renvoyer à TTN/ }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "L'état a changé entre-temps." }),
+  ).toBeVisible();
+  await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+  await expect(page.getByText("Avoir remis en file pour TTN.")).toHaveCount(0);
+  expect(resends(fake.calls)).toHaveLength(1);
+});
+
+for (const [locale, label, notice] of [
+  [LOCALES[0], /^Renvoyer à TTN/, "Avoir remis en file pour TTN."],
+  [LOCALES[1], /^إعادة الإرسال إلى TTN/, "أُعيد وضع إشعار الدائن في قائمة الإرسال إلى TTN."],
+] as const) {
+  test(`FIN-03 R604 A20 in ${locale.code} at 360 px: a refused credit note, then sent again: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, refusedApi(), "accountant");
+    await page.goto(`/${locale.code}/factures/${INV_PAID}`);
+    const button = page.getByRole("button", { name: label });
+    await expect(button).toBeVisible();
+    await checkPage(page, locale);
+    await button.click();
+    await expect(page.getByText(notice)).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await checkPage(page, locale);
+  });
+}
 
 // ---- A19, RA17: columns, chips, totals and export ------------------------------------------------------------------------------------
 
