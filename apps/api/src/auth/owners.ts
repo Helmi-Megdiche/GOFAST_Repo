@@ -159,7 +159,7 @@ const DISPATCH = new Set([
   "listDispatchOffers",
   // BO-15 (XA6): why automatic dispatch chose; `core.dispatch_choices` checks the stored role and answers 404 for an unknown order.
   "listDispatchChoices",
-  // BO-15 (ZA6): pause and resume automatic dispatch; the definers of 0188 check the stored role, an unknown pause is 404.
+  // BO-15 (ZA6): pause and resume automatic dispatch; the definers of 0189 check the stored role, an unknown pause is 404.
   "pauseAutoDispatch",
   "resumeAutoDispatch",
   // BO-15 (A07): the rounds; the definers of 0138 check the stored role and answer 404 for an unknown or canceled round.

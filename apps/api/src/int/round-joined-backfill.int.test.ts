@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// BO-15 (0188): `core.round_stops.joined_after` on stops made before it: the latest mission of the order and leg at the migration, so the
+// BO-15 (0189): `core.round_stops.joined_after` on stops made before it: the latest mission of the order and leg at the migration, so the
 // order stays held by its round until a later app offer is refused or expires.
 
 let db: TestDb;
@@ -13,9 +13,9 @@ const q = (text: string, values: unknown[] = []) => db.superClient.query(text, v
 let latest: string;
 
 beforeAll(async () => {
-  const before = mkdtempSync(join(tmpdir(), "fastgo-mig-0188-"));
+  const before = mkdtempSync(join(tmpdir(), "fastgo-mig-0189-"));
   for (const f of readdirSync(MIGRATIONS_DIR))
-    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0188"))
+    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0189"))
       cpSync(join(MIGRATIONS_DIR, f), join(before, f));
   db = await startTestDb({ migrationsDir: before });
   const owner = (
@@ -66,7 +66,7 @@ afterAll(async () => {
   await db?.stop();
 });
 
-describe("BO-15 0188: the stops made before it", () => {
+describe("BO-15 0189: the stops made before it", () => {
   it("BO-15 R303: joined after the latest mission of their leg, none without one", async () => {
     await migrate(db.url("fastgo_migrator"), MIGRATIONS_DIR);
     const rows = (await q("select leg, joined_after from core.round_stops order by position")).rows;

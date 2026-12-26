@@ -1426,6 +1426,13 @@
    "prs": [523]
   },
   {
+   "id": "ZA6",
+   "group": "borest",
+   "title": "Automatic dispatch can be paused at once by one person, and an order refused while it waits in a round goes to the next driver",
+   "state": "done",
+   "prs": [659]
+  },
+  {
    "id": "XA7",
    "group": "borest",
    "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",

@@ -1011,11 +1011,11 @@ export const roundStops = core.table("round_stops", {
   leg: text("leg").notNull(),
   position: integer("position").notNull(),
   missionId: uuid("mission_id").references(() => missions.id),
-  /** ZA6 (0188): the latest mission of the order and leg when the stop joined; set by a trigger. */
+  /** ZA6 (0189): the latest mission of the order and leg when the stop joined; set by a trigger. */
   joinedAfter: uuid("joined_after").references(() => missions.id),
 });
 
-/** ZA6 (0188): the pauses of automatic dispatch, at most one in force. Definers only. */
+/** ZA6 (0189): the pauses of automatic dispatch, at most one in force. Definers only. */
 export const autoDispatchPauses = core.table("auto_dispatch_pauses", {
   id: uuid("id").primaryKey().defaultRandom(),
   pausedAt: timestamp("paused_at", { withTimezone: true }).notNull(),

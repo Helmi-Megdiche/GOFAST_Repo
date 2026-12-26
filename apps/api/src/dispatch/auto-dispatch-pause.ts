@@ -8,7 +8,7 @@ import type { Actor } from "../http/session.ts";
 type Pause = components["schemas"]["AutoDispatchPause"];
 
 /**
- * BO-15 (ZA6, DR08): the pause of automatic dispatch. The definers of 0188 check the stored role of the caller, lock, write and audit; they
+ * BO-15 (ZA6, DR08): the pause of automatic dispatch. The definers of 0189 check the stored role of the caller, lock, write and audit; they
  * are given the API's clock (RV-08).
  */
 export class AutoDispatchPauses {
