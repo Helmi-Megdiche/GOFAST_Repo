@@ -270,7 +270,7 @@ add() { # name public-key
 trace() { logger -t gofast-vpn "$1 by=${SUDO_USER:-root}" || say "warning: not written to the system log: $1"; }
 
 peer_line() { # name field: that device's value in wg0.conf
-  sed -n "/^# $1\$/,/^AllowedIPs = /s/^$2 = //p" "$CONF"
+  sed -n "/^# $1\$/,/^AllowedIPs = /s/^$2 = //p" "$CONF" 2> /dev/null || true # no wg0.conf: nothing to read, the removal goes on # MUT-noconf
 }
 
 cut_live() { # public key
@@ -291,14 +291,17 @@ remove() { # name
       [[ "$key" =~ $re_key ]] || key=$(peer_line "$name" PublicKey) # MUT-recover
       [[ "$address" =~ $re_ipv4 ]] || address=$(peer_line "$name" AllowedIPs) # MUT-recoveraddress
       address=${address%/32}
-      printf 'PUBLIC_KEY=%s\nADDRESS=%s\n' "$key" "$address" > "$DEVICES/$name" || kept=1
+      { printf 'PUBLIC_KEY=%s\nADDRESS=%s\n' "$key" "$address" > "$WG/device.new" && mv "$WG/device.new" "$DEVICES/$name"; } || kept=1
     fi
     # The connection first: nothing that fails below may keep it alive.
     if up; then
       cut_live "$key" || bad=1
     fi
-    mkdir -p "$REMOVED" || kept=1
-    mv "$DEVICES/$name" "$REMOVED/$name.${address##*.}" || kept=1 # MUT-keeprecord
+    # A record that could not be repaired stays where it is: moved, its address would be lost and given again.
+    if [ "$kept" = 0 ]; then # MUT-keptrecord
+      mkdir -p "$REMOVED" || kept=1
+      mv "$DEVICES/$name" "$REMOVED/$name.${address##*.}" || kept=1 # MUT-keeprecord
+    fi
     save_conf || kept=1 # MUT-rerender
     trace "remove name=$name address=$address key=$key"
   else
