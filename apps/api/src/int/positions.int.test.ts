@@ -425,6 +425,37 @@ describe("T13 EX16 LIV-10: POST /v1/positions, on duty and off duty", () => {
     clock.now -= 10 * MIN;
   });
 
+  it("T13 R305 R302: points dated 10 minutes ahead are all refused, points 10 minutes behind are old: both leave an iPhone driver positionLost; the server's time does not", async () => {
+    const reasons = async (d: Driver) =>
+      (
+        await one(`select core.driver_block_reasons($1, null::uuid, $2::timestamptz) as r`, [
+          d.id,
+          at(0),
+        ])
+      ).r as string[];
+    const ahead = await driver({ platform: "ios" });
+    const refused = await send(ahead, [sample(10), sample(10.5)]);
+    expect([refused.statusCode, refused.json().error.fields]).toEqual([
+      400,
+      [{ name: "items[0].occurred_at", reason: "inTheFuture" }],
+    ]);
+    expect(await stored(ahead)).toBe(0);
+    expect(await reasons(ahead)).toContain("positionLost");
+    // a refused batch wrote nothing: the same event ids, dated again, are recorded
+    const id = randomUUID();
+    expect((await send(ahead, [sample(10, { event_id: id })])).statusCode).toBe(400);
+    const again = await send(ahead, [sample(0, { event_id: id })]);
+    expect([again.statusCode, again.json()]).toEqual([200, { recorded: 1, ignored: 0 }]);
+    expect(await reasons(ahead)).not.toContain("positionLost");
+
+    const behind = await driver({ platform: "ios" });
+    expect((await send(behind, [sample(-10)])).json()).toEqual({ recorded: 1, ignored: 0 });
+    expect(await reasons(behind)).toContain("positionLost");
+    // and just after the start of the duty such a point falls before it: not stored at all
+    const started = await driver({ platform: "ios", since: at(-2) });
+    expect((await send(started, [sample(-10)])).json()).toEqual({ recorded: 0, ignored: 1 });
+  });
+
   it("EX16 rights: no session is 401; staff, a customer and a driver of another phone's session cannot send for someone else", async () => {
     expect(
       (await call("POST", "/v1/positions", { body: { items: [sample(-1)] } })).statusCode,
