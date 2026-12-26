@@ -444,13 +444,19 @@ test("report: a job that did not run, or was cut at its limit, is incomplete", (
   const quick = report({ level: "quick", log: active("00:02:00") });
   assert.equal(quick.status, 0, "the quick level is a sample");
   assert.match(quick.md(), /\| cut \|/);
-  assert.match(quick.md(), /Result: pass \(a quick sample, not evidence\)/);
-  assert.match(done.md(), /Result: pass\n/);
+  assert.match(
+    quick.md(),
+    /Result: pass, no finding in what was scanned \(a quick sample, not evidence\)/,
+  );
+  assert.match(done.md(), /Result: pass, no finding in what was scanned\n/);
   // a quick run says so whatever was cut: nothing, or the page search only
   const short = TOOK("activeScan", "00:01:20");
   const cutSearch = TOOK("spider", "00:02:00") + TOOK("passiveScan-wait", "00:00:05") + short;
   for (const log of [BEFORE + short, cutSearch])
-    assert.match(report({ level: "quick", log }).md(), /Result: pass \(a quick sample, not/);
+    assert.match(
+      report({ level: "quick", log }).md(),
+      /Result: pass, no finding in what was scanned \(a quick sample, not/,
+    );
   const wait = TOOK("passiveScan-wait", "00:00:05");
   assert.equal(report({ log: wait }).status, 3, "no spider");
   assert.equal(report({ log: TOOK("spider", "00:10:00") + wait }).status, 3);
@@ -468,6 +474,10 @@ test("report: a role that left no report, or whose run broke, is in the summary 
   assert.match(missing.md(), /Result: incomplete/);
   assert.match(missing.md(), /\| admin \|.*no: the run of this role did not go to its end/);
   assert.match(missing.md(), /Target: local\./);
+  assert.match(
+    missing.md(),
+    /Scanned: 1 of 2 roles to the end, 100 requests, 3 pages loaded of 3, API operations by role: 30 answered 2xx of 30\./,
+  );
   assert.equal(report({ asked: "individual,admin" }).status, 3, "even when nobody said it failed");
   const broke = report({ failed: "individual" });
   assert.equal(broke.status, 3);

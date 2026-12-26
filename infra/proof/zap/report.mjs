@@ -304,12 +304,15 @@ export function merge(reports, accepted, run = "") {
 
 export function markdown({ exit, run, sample, roles, findings: list }) {
   const cell = (s) => String(s).replaceAll("|", "\\|").replaceAll("\n", " ");
+  const total = (of) => roles.reduce((n, r) => n + of(r), 0);
   const row = (...cells) => `| ${cells.map(cell).join(" | ")} |`;
   const lines = [
     "# ZAP scan summary",
     "",
     ...(run ? [run, ""] : []),
-    `Result: ${{ 0: "pass", 1: "findings to act on", 3: "incomplete" }[exit]}${sample && exit !== 3 ? " (a quick sample, not evidence)" : ""}`,
+    `Result: ${{ 0: "pass, no finding in what was scanned", 1: "findings to act on", 3: "incomplete" }[exit]}${sample && exit !== 3 ? " (a quick sample, not evidence)" : ""}`,
+    "",
+    `Scanned: ${roles.filter((r) => r.complete).length} of ${roles.length} roles to the end, ${total((r) => r.requests)} requests, ${total((r) => r.pages.ok)} pages loaded of ${total((r) => r.pages.requests)}, API operations by role: ${total((r) => r.ops.answered)} answered 2xx of ${total((r) => r.ops.total)}.`,
     "",
     row(
       "Role",
