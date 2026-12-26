@@ -7,13 +7,25 @@ import {
   test,
   type Browser,
   type BrowserContext,
-  type Locator,
   type Page,
   type Response,
 } from "@playwright/test";
 import fr from "@fastgo/i18n/messages/fr.json";
 import { formatMillimes } from "@fastgo/i18n/format";
 import { openForm } from "../e2e/helpers";
+import {
+  FROM_ZONE,
+  TO_ZONE,
+  answered,
+  money,
+  reactAttached,
+  signInThroughPage,
+  fillZones,
+  fillOrder,
+  placeMerchantOrder,
+  type Order,
+  type Quote,
+} from "./helpers";
 import {
   BACKOFFICE_URL,
   SEED_STATE,
@@ -28,7 +40,6 @@ import {
   smsCode,
   staffCode,
   typed,
-  type SeedAccount,
 } from "./stack";
 
 /**
@@ -55,33 +66,16 @@ import {
  * SMK-17 is the last test of the file: it uses SMK-02's session (no sign-in, no code), places one order and cancels it,
  * so what SMK-03 to SMK-13 count in the customer's list is not changed.
  * apps.spec.ts runs after this file and adds 1 code (SMK-19, the driver's first launch) and 1 sign-in of the admin.
+ * day.spec.ts (its own project, last) adds 1 code and 1 sign-in on each of the seed customer's and merchant's phones.
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
-type Quote = { id: string; service: string; total_millimes: number };
-type Order = {
-  id: string;
-  tracking_number: string;
-  status: string;
-  total_millimes: number;
-  cancel: { fee: string; fee_millimes: number | null } | null;
-  cancel_option: { option: string; fee_millimes: number | null };
-};
 type Tracking = {
   status: keyof typeof fr.orders.status;
   from_city: string | null;
   to_city: string | null;
   history: { status: keyof typeof fr.orders.status }[];
 };
-
-/** The two délégations of the order (names in the API's catalog). */
-const FROM_ZONE = "Bab Bhar";
-const TO_ZONE = "La Marsa";
-
-const answered =
-  (method: string, pathname: string) =>
-  (response: Response): boolean =>
-    response.request().method() === method && new URL(response.url()).pathname === pathname;
 
 const quoteFor = (service: string) => (response: Response) => {
   if (!answered("POST", "/v1/quotes")(response)) return false;
@@ -92,7 +86,6 @@ const quoteFor = (service: string) => (response: Response) => {
   }
 };
 
-const money = (millimes: number) => formatMillimes(millimes, "fr");
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 const main = (page: Page) => page.locator("main");
 
@@ -130,80 +123,6 @@ async function savedSession(browser: Browser, baseURL: string | undefined, state
     storageState: state,
   });
   return { context, page: await context.newPage() };
-}
-
-/** The sign-in page, filled and sent; the API must open the session. */
-async function signInThroughPage(page: Page, account: SeedAccount) {
-  await openForm(page, "/fr/connexion");
-  await page.getByLabel(fr.auth.signIn.identifier).fill(typed(account.phone));
-  await page.getByLabel(fr.auth.signIn.password).fill(account.password);
-  const signedIn = page.waitForResponse(answered("POST", "/v1/sessions"));
-  await page.getByRole("button", { name: fr.auth.signIn.submit, exact: true }).click();
-  expect((await signedIn).status(), "the API opens the session").toBe(201);
-}
-
-/** React must be attached to a control before it is used (RV-10): the first thing React adds is a props key. */
-async function reactAttached(control: Locator) {
-  await expect
-    .poll(() =>
-      control.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))),
-    )
-    .toBe(true);
-}
-
-/** The home form: street and délégation per side, each zone checked by the API. */
-async function fillZones(page: Page) {
-  await page.goto("/fr");
-  const departure = page.getByRole("group", { name: fr.home.hero.departure });
-  const arrival = page.getByRole("group", { name: fr.home.hero.arrival });
-  // The délégations come from the API's catalog: the option is there once the page has read it.
-  await expect(departure.getByRole("option", { name: FROM_ZONE })).toBeAttached();
-
-  for (const [group, street, zone] of [
-    [departure, "12 rue des Orangers", FROM_ZONE],
-    [arrival, "5 avenue de la Liberté", TO_ZONE],
-  ] as const) {
-    await group.getByRole("textbox").fill(street);
-    const checked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
-    await group.getByRole("combobox").selectOption({ label: zone });
-    const check = await checked;
-    expect(check.status(), `zone check of ${zone}`).toBe(200);
-    expect(((await check.json()) as { status: string }).status).toBe("in_zone");
-    await expect(group.getByText(fr.order.address.inZone)).toBeVisible();
-  }
-  await page.getByRole("button", { name: fr.home.hero.cta }).click();
-}
-
-/** W11, W12 and W13 filled; the Continue of W13 is left to the test. */
-async function fillOrder(page: Page, senderPhone: string) {
-  // W11, W12, W13: the délégations came from the home form; the rest is typed.
-  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-  await expect(page.getByRole("status").filter({ hasText: fr.order.address.inZone })).toBeVisible();
-  await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
-  await page
-    .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
-    .fill(typed(senderPhone));
-  // The last window offered: tomorrow's, whatever the hour of the run.
-  const slot = page.getByLabel(fr.order.sender.slot);
-  await expect(slot.locator("option").nth(1)).toBeAttached();
-  const slots = await slot.locator("option").count();
-  await slot.selectOption({ index: slots - 1 });
-  await page.getByRole("button", { name: fr.cmd.continue }).click();
-
-  await expect(page).toHaveURL(/\/commander\/destinataire$/);
-  await expect(page.getByRole("status").filter({ hasText: fr.order.address.inZone })).toBeVisible();
-  await page.getByRole("textbox", { name: fr.order.recipient.name, exact: true }).fill("Amel B.");
-  await page
-    .getByRole("textbox", { name: fr.order.recipient.phone, exact: true })
-    .fill("+216 21 000 091");
-  await page.getByRole("button", { name: fr.cmd.continue }).click();
-
-  await expect(page).toHaveURL(/\/commander\/colis$/);
-  await page.getByRole("radio", { name: new RegExp(fr.order.parcel.types.small.name) }).check();
-  await page.getByRole("textbox", { name: fr.order.parcel.weight, exact: true }).fill("2");
-  await page
-    .getByRole("textbox", { name: fr.order.parcel.content, exact: true })
-    .fill("Documents de test");
 }
 
 // ── SMK-01 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -761,62 +680,6 @@ test("SMK-16 FE-11: a merchant's quote request opens a ticket on the API", async
 });
 
 // ── SMK-11 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-/**
- * One cash order of the signed-in merchant, placed on the API itself (the order screens are proven by SMK-03, 04).
- * Tomorrow 10:00 to 12:00 in Tunis: never over, and in the day. The total sent back is the quote's own.
- */
-async function placeMerchantOrder(
-  page: Page,
-  origin: string,
-  merchant: SeedAccount,
-): Promise<Order> {
-  const catalog = await page.request.get("/v1/services");
-  expect(catalog.status(), "GET /v1/services").toBe(200);
-  const { zones } = (await catalog.json()) as { zones: { id: string; name: string }[] };
-  const address = (text: string, name: string) => {
-    const zone = zones.find((z) => z.name === name);
-    expect(zone, `the délégation ${name}`).toBeDefined();
-    return { text, zone_id: zone!.id };
-  };
-  const departure = address("12 rue des Orangers", FROM_ZONE);
-  const arrival = address("5 avenue de la Liberté", TO_ZONE);
-  const day = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const slot = { start_at: `${day}T09:00:00Z`, end_at: `${day}T11:00:00Z` };
-  const parcels = [{ weight_g: 2000 }];
-
-  const quoted = await page.request.post("/v1/quotes", {
-    headers: { origin },
-    data: {
-      service: "standard",
-      parcel_type: "small",
-      parcels,
-      departure,
-      arrival,
-      pickup_start_at: slot.start_at,
-    },
-  });
-  expect(quoted.status(), "POST /v1/quotes as the merchant").toBe(201);
-  const quote = (await quoted.json()) as Quote;
-
-  const created = await page.request.post("/v1/orders", {
-    headers: { origin, "Idempotency-Key": randomUUID() },
-    data: {
-      quote_id: quote.id,
-      accepted_total_millimes: quote.total_millimes,
-      sender: { name: merchant.name, phone: merchant.phone, address: departure, slot },
-      recipient: { name: "Amel B.", phone: "+21621000091", address: arrival },
-      parcel: { type: "small", parcels, content: "Documents de test" },
-      service: { code: "standard" },
-      payment_mode: "cashPickup",
-      terms_accepted: true,
-    },
-  });
-  expect(created.status(), "POST /v1/orders as the merchant").toBe(201);
-  const order = (await created.json()) as Order;
-  expect(order.total_millimes).toBe(quote.total_millimes);
-  return order;
-}
-
 test.describe("the merchant's orders: list, search, detail, slip, cancel", () => {
   test.describe.configure({ mode: "serial" });
   let context: BrowserContext;

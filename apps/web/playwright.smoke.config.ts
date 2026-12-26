@@ -10,6 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
  * Its tests that depend on each other (the order, 3 to 6) are one serial group, so a failure skips the rest of it.
  * The `apps` project (apps.spec.ts: the back office and the driver app, each on its own host) comes after `smoke`. It
  * depends on `setup` only, so a red smoke.spec.ts does not hide it; the single worker keeps the two apart.
+ * The `day` project (day.spec.ts: one whole delivery day, website, back office and driver app together) comes last. It
+ * depends on `setup` only and signs everyone in by itself. It alone runs the worker, from its first step to its end.
  */
 export default defineConfig({
   testDir: "./e2e-smoke",
@@ -39,6 +41,12 @@ export default defineConfig({
     {
       name: "apps",
       testMatch: /apps\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["setup"],
+    },
+    {
+      name: "day",
+      testMatch: /day\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
     },
