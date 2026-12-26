@@ -164,7 +164,7 @@ describe("CMD-11: the copy of a past order", () => {
       [id, token],
     );
     await world.q(
-      "select core.recipient_link_apply($1, now(), null, 'Code de porte 1234', null, null, null, 3)",
+      "select core.recipient_link_apply($1, now(), null, 'Code de porte 1234', null, null, null)",
       [token],
     );
     const { recipient, sender } = await copied(owner, id);

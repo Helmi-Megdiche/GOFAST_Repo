@@ -20,7 +20,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { DELIVERY_ATTEMPTS_MAX, type ParcelStatus } from "@fastgo/domain";
+import type { ParcelStatus } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import {
   canMoveParcel,
@@ -329,7 +329,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
               <TBody>
                 {answer.items.map((parcel) => {
                   const failure = parcel.last_failure;
-                  const proposed = returnProposed(parcel.attempts);
+                  const proposed = returnProposed(parcel);
                   return (
                     <Tr key={parcel.parcel_id}>
                       <Td label={t("columns.parcel")}>
@@ -366,7 +366,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                       <Td label={t("columns.attempt")}>
                         {t.rich("attempt", {
                           count: parcel.attempts,
-                          max: DELIVERY_ATTEMPTS_MAX,
+                          max: parcel.attempts_max,
                           n: (chunks) => <Ltr>{chunks}</Ltr>,
                         })}
                       </Td>

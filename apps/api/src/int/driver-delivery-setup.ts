@@ -26,7 +26,7 @@ import { RecordsService } from "../customers/records.service.ts";
 import { reportsOptions } from "../reports/wiring.ts";
 import { vehiclesOptions } from "../vehicles/wiring.ts";
 import { staffFilesOptions } from "../staff-files/wiring.ts";
-import { mergeOptions } from "../pricing/wiring.ts";
+import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-230 slice 3 (LIV-05, LIV-06, LIV-07, R401, R402): what the delivery-leg and the proof tests share. Fake names, Tunisian-format fake phones.
@@ -51,6 +51,8 @@ export async function startDelivery(
     merchants?: boolean;
     /** The idempotency store of the real API (core.idempotency_keys) instead of the in-memory one. */
     sharedIdempotency?: boolean;
+    /** Quotes, orders and the recipient link, on the same clock. Not with `files`. */
+    checkout?: boolean;
   } = {},
 ) {
   const testDb: TestDb = await startTestDb();
@@ -81,6 +83,9 @@ export async function startDelivery(
     staffFilesOptions({ db, now: () => new Date(clock.now) }),
     // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
     ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
+    ...(extra.checkout
+      ? [pricingOptions(deps), ordersOptions({ ...deps, webUrl: ORIGIN, guest: auth.csrf })]
+      : []),
     // FE-13: the push routes and the account's own, for the file that asks for them.
     ...(extra.vapidPublicKey
       ? [meOptions(deps), pushOptions({ ...deps, publicKey: extra.vapidPublicKey, app: extra.fcm })]

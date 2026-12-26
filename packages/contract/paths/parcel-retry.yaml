@@ -4,7 +4,7 @@ post:
   description: >-
     DR10, R501. A parcel whose delivery failed goes back to `at_depot`; the next delivery leaves with a driver (#49, #50). Never to `in_transit` (R2). A delivery offer nobody accepted is withdrawn when this parcel adds cash that takes its driver past R304, also when the logistics manager had approved the smaller total; the order then waits in the dispatch queue. Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT,
     reason `staleFrom` (the parcel is not in `from`) or `notRetryable`.
-    Once the parcel failed two times (R501, `DELIVERY_ATTEMPTS_MAX`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
+    Once the parcel failed as many times as its order allows (R501, `attempts_max`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
   tags: [dispatch]
   x-roles: [operations, agent, logistics, admin]
   x-replay: state

@@ -217,6 +217,13 @@ const SETTINGS = [
       maximum: 1000,
     }),
   ),
+  setting("delivery_attempts_max", "count", 2, { minimum: 1, maximum: 10 }),
+  setting("recipient_answer_hours", "hours", 24, { minimum: 1, maximum: 720 }),
+  setting("depot_keeping_hours", "hours", 48, { minimum: 1, maximum: 720 }),
+  setting("code_value_threshold_millimes", "millimes", null, {
+    nullable: true,
+    maximum: Number.MAX_SAFE_INTEGER,
+  }),
   setting("forbidden_objects", "texts", null, { nullable: true, minimum: 1, maximum: 1000 }),
   setting("brand_new_setting", "furlongs", 7),
 ];
@@ -352,6 +359,11 @@ export function pricingApi(
         ? JSON.stringify(textsBefore) === JSON.stringify(texts)
         : before === body.value;
     if (same) return error(422, "RULE_REFUSED", "unchanged");
+    // ZA3: the answer time is never longer than the keeping time, with the other value in force.
+    const hours = (name: string) =>
+      body.setting === name ? body.value! : state.settings.find((s) => s.setting === name)!.value!;
+    if (hours("recipient_answer_hours") > hours("depot_keeping_hours"))
+      return error(422, "VALIDATION_FAILED", "invalid");
     return {
       id: `ch-${++state.seq}`,
       setting: body.setting,

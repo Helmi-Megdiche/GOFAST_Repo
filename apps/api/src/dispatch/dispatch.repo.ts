@@ -87,6 +87,7 @@ const lockedOf = (j: Json): LockedParcel => ({
   orderStatus: j.order_status as OrderStatus,
   parcelStatus: j.parcel_status as ParcelStatus,
   attempts: Number(j.attempts),
+  attemptsMax: Number(j.attempts_max),
   pickupOpen: j.pickup_open === true,
   weightDeclaredG: Number(j.weight_declared_g),
   weightMeasuredG: j.weight_measured_g == null ? null : Number(j.weight_measured_g),
@@ -99,6 +100,7 @@ const lockedAssignOf = (j: Json): LockedAssign => ({
   driverReasons: (j.driver_reasons as string[] | undefined) ?? [],
   activeMission: j.active_mission ? (j.active_mission as LockedAssign["activeMission"]) : null,
   parcels: j.parcels as LockedAssign["parcels"],
+  attemptsMax: Number(j.attempts_max),
 });
 const lockedMissionOf = (j: Json): LockedMission => {
   const m = j.mission as Json;

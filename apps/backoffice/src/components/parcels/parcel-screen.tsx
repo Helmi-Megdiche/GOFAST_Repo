@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Badge, Button, Card, KeyValue, Ltr } from "@fastgo/ui";
-import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { canReadClaims } from "@/lib/claims";
 import {
@@ -153,7 +152,7 @@ function InfoCard({
     },
     {
       term: t("attempts"),
-      value: <AttemptsValue attempts={parcel.attempts} />,
+      value: <AttemptsValue attempts={parcel.attempts} max={parcel.attempts_max} />,
     },
     {
       term: t("failure"),
@@ -228,7 +227,7 @@ function InfoCard({
   );
 }
 
-function AttemptsValue({ attempts }: { attempts: number }) {
+function AttemptsValue({ attempts, max }: { attempts: number; max: number }) {
   const t = useTranslations("backoffice.parcels");
-  return t.rich("attempts", { count: attempts, max: DELIVERY_ATTEMPTS_MAX, n: ltrNumber });
+  return t.rich("attempts", { count: attempts, max, n: ltrNumber });
 }

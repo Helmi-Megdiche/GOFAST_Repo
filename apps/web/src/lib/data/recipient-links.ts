@@ -1,6 +1,5 @@
 import type { Locale } from "@fastgo/i18n";
 import {
-  DELIVERY_ATTEMPTS_MAX,
   FINAL_ORDER_STATES,
   FINAL_PARCEL_STATES,
   RECIPIENT_LINK_AFTER_DELIVERY_MS,
@@ -26,6 +25,7 @@ import {
   type RecipientRatingView,
 } from "./rating";
 import { computeSlotOffer, type SlotOffer, type SlotWindow } from "./recipient-slots";
+import { MOCK_DELIVERY_ATTEMPTS_MAX } from "./mock-rules";
 import type { OrderStatus, ParcelStatus } from "./states";
 
 /** The recipient's view of the delivery (SUI-02, R406): their own data only. Codes, millimes and ISO dates; the page owns every word. */
@@ -209,7 +209,7 @@ async function viewOf(
   const failed = await failedParcels(row);
   // Latest failure; on a tie the parcel with the higher position.
   const latest = [...failed].sort((a, b) => a.at - b.at || a.parcel.index - b.parcel.index).at(-1);
-  const covered = failed.filter((f) => f.parcel.attempts < DELIVERY_ATTEMPTS_MAX);
+  const covered = failed.filter((f) => f.parcel.attempts < MOCK_DELIVERY_ATTEMPTS_MAX);
   return {
     trackingNumber: order.code,
     status: order.status,

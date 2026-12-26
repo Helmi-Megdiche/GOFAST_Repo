@@ -6,7 +6,6 @@ import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
-import { PROVISIONAL } from "../provisional.ts";
 import { declarationOf } from "./dispatch.repo.ts";
 import type { Actor } from "../http/session.ts";
 import { UUID_PATTERN } from "../http/cursor.ts";
@@ -35,6 +34,7 @@ function parcelItem(r: Row): Schemas["ParcelQueueItem"] {
     tracking_number: r.tracking_number as string,
     status: r.status as Schemas["ParcelQueueItem"]["status"],
     attempts: Number(r.attempts),
+    attempts_max: Number(r.attempts_max),
     last_failure:
       r.failure_at == null
         ? null
@@ -65,10 +65,6 @@ const CURSOR = new RegExp(
   `^(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(${UUID_PATTERN})$`,
 );
 
-const HOURS = {
-  answer: PROVISIONAL.recipientAnswerHours,
-  keep: PROVISIONAL.depotKeepingHours,
-};
 const rowsOf = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Row[]> =>
   (await tx.execute(query)).rows as Row[];
 /** One page of `limit + 1` rows: the extra row says there is a next page. */
@@ -390,7 +386,7 @@ export class DispatchReads {
     const rows = await this.read(actor, async (tx) =>
       rowsOf(
         tx,
-        sql`select * from core.parcel_queue(${`{${status.join(",")}}`}::text[], ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${limit + 1}, ${HOURS.answer}, ${HOURS.keep})`,
+        sql`select * from core.parcel_queue(${`{${status.join(",")}}`}::text[], ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${limit + 1})`,
       ),
     );
     return pageOf(rows, limit, parcelItem, (last) =>
@@ -416,7 +412,7 @@ export class DispatchReads {
     const { rows, tabs } = await this.read(actor, async (tx) => ({
       rows: await rowsOf(
         tx,
-        sql`select * from core.parcel_tab(${tab}, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${limit + 1}, ${HOURS.answer}, ${HOURS.keep})`,
+        sql`select * from core.parcel_tab(${tab}, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${limit + 1})`,
       ),
       tabs: await rowsOf(tx, sql`select * from core.parcel_tab_counts()`),
     }));
@@ -457,7 +453,7 @@ export class DispatchReads {
     const rows = await this.read(actor, (tx) =>
       rowsOf(
         tx,
-        sql`select * from core.parcel_search(${barcode}::text, ${barcode ? null : tracking}::text, ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::uuid, ${limit + 1}, ${HOURS.answer}, ${HOURS.keep})`,
+        sql`select * from core.parcel_search(${barcode}::text, ${barcode ? null : tracking}::text, ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::uuid, ${limit + 1})`,
       ),
     );
     return pageOf(rows, limit, parcelItem, (last) =>
@@ -468,7 +464,7 @@ export class DispatchReads {
   /** `GET /v1/parcels/{id}` (BO-08, DR09): one parcel with its moves (`core.parcel_detail`); 404 unknown. */
   async parcel(actor: Actor, id: string): Promise<Schemas["ParcelDetail"]> {
     const rows = await this.read(actor, (tx) =>
-      rowsOf(tx, sql`select core.parcel_detail(${id}::uuid, ${HOURS.answer}, ${HOURS.keep}) as p`),
+      rowsOf(tx, sql`select core.parcel_detail(${id}::uuid) as p`),
     );
     const p = rows[0]!.p as Row;
     const declared = Number(p.weight_declared_g);
@@ -484,6 +480,7 @@ export class DispatchReads {
       position: Number(p.position),
       parcel_count: Number(p.parcel_count),
       attempts: Number(p.attempts),
+      attempts_max: Number(p.attempts_max),
       last_failure:
         p.failure_at == null
           ? null

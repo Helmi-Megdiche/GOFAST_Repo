@@ -5,12 +5,10 @@
  */
 export const PROVISIONAL = {
   /**
-   * SUI-03 (GH-38), R503 and D2 (docs/spec/reponses-gofast.md, 6 Nov 2026, PROVISIONAL, admin-editable): after a failed delivery the recipient
-   * has `recipientAnswerHours` to pick a new window; the windows are those of the day in Tunis time; a parcel stays at the depot
-   * `depotKeepingHours`. The pure rule is `recipientSlotOffer` (packages/domain), it takes these as arguments.
+   * SUI-03 (GH-38), R503 (docs/spec/reponses-gofast.md, 6 Nov 2026, PROVISIONAL): the windows a recipient may pick after a failed delivery,
+   * those of the day in Tunis time. The answer and keeping times are the order's own (settings, 0191). The pure rule is
+   * `recipientSlotOffer` (packages/domain).
    */
-  recipientAnswerHours: 24,
-  depotKeepingHours: 48,
   recipientSlotWindows: [
     { start: "08:00", end: "10:00" },
     { start: "10:00", end: "12:00" },

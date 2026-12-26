@@ -101,6 +101,7 @@ describe("CMD-10: the pricing adapter", () => {
     total_millimes: 11_000,
     tax_basis: null,
     announced_fees: { retry_fee_millimes: 0, return_fee_millimes: 0, travel_fee_millimes: 0 },
+    code_value_threshold_millimes: null,
     quoted_at: "2026-11-04T08:30:00Z",
     expires_at: "2026-11-04T08:45:00Z",
     promo_code: "BIENVENUE",

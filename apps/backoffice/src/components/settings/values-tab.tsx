@@ -64,6 +64,7 @@ export function ValuesTab({
 
 const NOTES = {
   fees: "feesNote",
+  delivery: "deliveryNote",
   dispatch: "autoDispatchNote",
   cutoffs: "cutoffsNote",
   parcels: "parcelsNote",

@@ -5,6 +5,7 @@ import { recipientSlotOffer, type RecipientSlotSettings } from "./recipient-slot
 const S: RecipientSlotSettings = {
   answerDelayHours: 24,
   depotKeepingHours: 48,
+  attemptsMax: 2,
   windows: [
     { start: "08:00", end: "10:00" },
     { start: "10:00", end: "12:00" },
@@ -58,6 +59,15 @@ describe("SUI-03 R503 recipientSlotOffer", () => {
       S,
     )!;
     expect(o.answerBy).toBe("2026-11-11T14:00:00.000Z");
+  });
+  it.each([1, 3])("R501 attemptsMax %i decides which parcels have a try left", (attemptsMax) => {
+    const offer = (attempts: number) =>
+      recipientSlotOffer([{ attempts, lastFailureAt: FAIL }], at("2026-11-10T14:30:00Z"), {
+        ...S,
+        attemptsMax,
+      });
+    expect(offer(attemptsMax - 1)).not.toBeNull();
+    expect(offer(attemptsMax)).toBeNull();
   });
   it("several parcels: answer limit from the latest failure, windows end by the earliest + keeping time", () => {
     const o = recipientSlotOffer(

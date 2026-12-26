@@ -27,7 +27,7 @@ export function AgentPanel({
 }: {
   missionId: string;
   parcelId: string;
-  /** The parcel is locked after wrong codes (R401), else it is the cash-on-delivery level. */
+  /** The parcel is locked after wrong codes (R401), else the level asks for the code (COD, or a declared value above the threshold). */
   locked: boolean;
   validation: AgentValidation | null;
   /** The server refused the proof for lack of a validation: ask again. */

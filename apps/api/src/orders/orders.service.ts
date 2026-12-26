@@ -10,7 +10,6 @@ import {
   checkOrderSlots,
   codAmountsOf,
   codProblem,
-  DELIVERY_ATTEMPTS_MAX,
   isQuoteValid,
   MAX_PARCEL_WEIGHT_G,
   isStorableTimestamp,
@@ -71,6 +70,10 @@ export type RecipientLinkRaw = Omit<RecipientLinkOut, "parcels"> & {
 };
 export type RecipientLinkExtra = {
   ended: boolean;
+  /** R501, R503, D2: the order's own values. */
+  attempts_max: number;
+  answer_hours: number;
+  keep_hours: number;
   failed: {
     parcel_id: string;
     attempts: number;
@@ -161,6 +164,8 @@ export type EditStored = {
   parcels: { weight_g: number; codMillimes: number }[];
   content: string;
   declaredValueMillimes: number | null;
+  /** R401 D8: the order's own threshold, stamped at creation. */
+  codeValueThresholdMillimes: number | null;
   fragile: boolean;
   packaging: boolean;
   /** R207: the surcharges of the order by name (`core.orders.surcharges`). */
@@ -768,6 +773,7 @@ export class OrdersService {
             totalDeclaredValueMillimes: quote.declaredValueMillimes,
             strongerProofRequested: false,
           },
+          quote.codeValueThresholdMillimes,
         ),
       ),
       addressUnconfirmed: !(quote.departurePinned && quote.arrivalPinned),
@@ -1483,6 +1489,7 @@ export class OrdersService {
               codMillimes: s.parcels[i]!.codMillimes > 0 ? s.parcels[i]!.codMillimes : null,
             },
             { totalDeclaredValueMillimes: declared, strongerProofRequested: false },
+            s.codeValueThresholdMillimes,
           ),
         })),
         pickup: pickup.moved ? pickup.address : null,
@@ -1562,7 +1569,7 @@ export class OrdersService {
     const key = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
     const failed = extra?.failed ?? [];
     const latest = [...failed].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-    const offer = this.offerOf(failed);
+    const offer = extra ? this.offerOf(extra) : null;
     const choice = [...(extra?.choices ?? [])].sort(
       (a, b) => Date.parse(b.chosen_at) - Date.parse(a.chosen_at),
     )[0];
@@ -1595,14 +1602,15 @@ export class OrdersService {
     };
   }
 
-  /** R503: the pure rule, with the PROVISIONAL settings (apps/api/src/provisional.ts). */
-  private offerOf(failed: NonNullable<RecipientLinkRaw["extra"]>["failed"]) {
+  /** R503: the pure rule, with the order's own values and the windows of apps/api/src/provisional.ts. */
+  private offerOf({ failed, attempts_max, answer_hours, keep_hours }: RecipientLinkExtra) {
     return recipientSlotOffer(
       failed.map((f) => ({ attempts: f.attempts, lastFailureAt: f.at })),
       this.now().getTime(),
       {
-        answerDelayHours: PROVISIONAL.recipientAnswerHours,
-        depotKeepingHours: PROVISIONAL.depotKeepingHours,
+        answerDelayHours: answer_hours,
+        depotKeepingHours: keep_hours,
+        attemptsMax: attempts_max,
         windows: PROVISIONAL.recipientSlotWindows,
       },
     );
@@ -1643,7 +1651,7 @@ export class OrdersService {
       const start = Date.parse(body.slot.start_at);
       const end = Date.parse(body.slot.end_at);
       const failed = extra?.failed ?? [];
-      const covered = failed.filter((f) => f.attempts < DELIVERY_ATTEMPTS_MAX);
+      const covered = failed.filter((f) => f.attempts < (extra?.attempts_max ?? 0));
       const stored = new Map((extra?.choices ?? []).map((c) => [c.parcel_id, c]));
       const replay =
         covered.length > 0 &&
@@ -1654,7 +1662,7 @@ export class OrdersService {
           );
         });
       if (!replay) {
-        const offer = this.offerOf(failed);
+        const offer = extra ? this.offerOf(extra) : null;
         if (!offer)
           throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotNotOffered" }]);
         if (

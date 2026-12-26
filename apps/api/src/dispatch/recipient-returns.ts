@@ -1,14 +1,8 @@
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
-import {
-  DELIVERY_ATTEMPTS_MAX,
-  nextOrderOutcome,
-  type OrderStatus,
-  type ParcelStatus,
-} from "@fastgo/domain";
+import { nextOrderOutcome, type OrderStatus, type ParcelStatus } from "@fastgo/domain";
 import { BUSY_CODES, type Db, pgCode } from "../db/index.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
-import { PROVISIONAL } from "../provisional.ts";
 
 export const RECIPIENT_RETURN_EVERY_MS = 5 * 60_000;
 const logger = new Logger("worker");
@@ -18,7 +12,7 @@ type Candidate = { parcel_id: string; order_id: string; order_status: OrderStatu
 type Snapshot = { order_status: OrderStatus; parcels: { id: string; status: ParcelStatus }[] };
 
 /**
- * SUI-04, R503: a parcel that failed, has a try left, and whose recipient did not answer within `recipientAnswerHours` (no chosen window) goes
+ * SUI-04, R503: a parcel that failed, has a try left, and whose recipient did not answer within the order's answer time (no chosen window) goes
  * back (`returning`), through the SQL of the staff return (`core.move_parcel_apply`) with the system as actor. The due test is repeated under
  * the order lock in the definer, so a parcel staff moved meanwhile, or that got a window, is left alone and a second pass does nothing.
  * One transaction per parcel; a database limit stops the pass (the next retries). Returns how many parcels were moved.
@@ -29,13 +23,12 @@ export async function runRecipientReturns(
   warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
   const at = now();
-  const hours = PROVISIONAL.recipientAnswerHours;
   // the list is read and its transaction ended: each parcel then has its own
   const rows = await db.withWorker(
     async (tx) =>
       (
         await tx.execute(
-          sql`select * from core.recipient_return_candidates(${at}::timestamptz, ${hours}::integer, ${DELIVERY_ATTEMPTS_MAX}::integer, 50)`,
+          sql`select * from core.recipient_return_candidates(${at}::timestamptz, 50)`,
         )
       ).rows as Candidate[],
   );
@@ -52,7 +45,7 @@ export async function runRecipientReturns(
         const after = snap.parcels.map((p) => (p.id === c.parcel_id ? "returning" : p.status));
         const orderTo = nextOrderOutcome(snap.order_status, after).status;
         const r = await tx.execute(
-          sql`select core.recipient_return_parcel(${c.parcel_id}::uuid, ${snap.order_status}, ${orderTo}, ${at}::timestamptz, ${hours}::integer, ${DELIVERY_ATTEMPTS_MAX}::integer) as ok`,
+          sql`select core.recipient_return_parcel(${c.parcel_id}::uuid, ${snap.order_status}, ${orderTo}, ${at}::timestamptz) as ok`,
         );
         return (r.rows[0] as { ok: boolean }).ok;
       });

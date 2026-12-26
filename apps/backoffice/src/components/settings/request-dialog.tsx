@@ -10,6 +10,7 @@ import {
   createSettingChange,
   fetchAllPending,
   formatTime,
+  isDeliverySetting,
   parseSettingTexts,
   parseSettingValue,
   pendingFor,
@@ -236,6 +237,11 @@ export function RequestDialog({
             />
           ) : null}
           {target.setting === "auto_dispatch_lead_minutes" ? <p>{a("autoDispatchNote")}</p> : null}
+          {isDeliverySetting(target.setting) ? <p>{a("deliveryNote")}</p> : null}
+          {target.setting === "recipient_answer_hours" ||
+          target.setting === "depot_keeping_hours" ? (
+            <p>{a("answerKeepNote")}</p>
+          ) : null}
           {target.unit === "months" ? <Alert tone="warning">{t("periodNote")}</Alert> : null}
           <p>{t("note")}</p>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}

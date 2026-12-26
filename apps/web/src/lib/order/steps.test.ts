@@ -3,6 +3,7 @@ import { type ZoneResult } from "@fastgo/domain";
 import { exampleMakeQuote, exampleAvailableSlots } from "@/lib/order/example-data";
 import { buildOrderRequest } from "./request";
 import {
+  draftProof,
   lacksPackagingPrice,
   offeredServices,
   priceInputOf,
@@ -120,6 +121,28 @@ describe("R504 R505 a new quote with the same total and other fees", () => {
     expect(next.quote!.totalMillimes).toBe(draft.quote!.totalMillimes);
     expect(next.acceptedQuoteId).not.toBe(next.quote!.id);
     expect(next.freightPayerAccepted).toBe(false);
+  });
+});
+
+describe("D8 ZA3 the proof the review announces", () => {
+  const above = (threshold: number | null | undefined) => {
+    const draft = apiReadyDraft(T0);
+    const api = { ...draft.quote!.api!, codeValueThresholdMillimes: threshold };
+    return draftProof({
+      ...draft,
+      parcel: { ...draft.parcel, declaredValueMillimes: 48_500 },
+      quote: { ...draft.quote!, api },
+    }).rule;
+  };
+
+  it("asks for the code, else an agent, strictly above the quote's threshold", () => {
+    expect(above(48_499)).toBe("codeElseAgentPhone");
+    expect(above(48_500)).toBe("codeOrPhotoPosition");
+  });
+
+  it("has no threshold when the quote has none, or was saved before it", () => {
+    expect(above(null)).toBe("codeOrPhotoPosition");
+    expect(above(undefined)).toBe("codeOrPhotoPosition");
   });
 });
 

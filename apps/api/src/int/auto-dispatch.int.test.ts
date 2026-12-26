@@ -972,7 +972,7 @@ describe("BO-15 R302 R303 R502: who may be asked again, and which parcels", () =
     const small = await order({ cod: [0, 0], sizes: ["large", "small"] });
     await pickedUp(small, collector, "at_depot");
     await q(
-      "update core.parcels set attempts = core.delivery_attempts_max() where order_id = $1 and size = 'large'",
+      "update core.parcels set attempts = (select delivery_attempts_max from core.orders where id = $1) where order_id = $1 and size = 'large'",
       [small],
     );
     expect(await stateOf(big)).toBe("manual");

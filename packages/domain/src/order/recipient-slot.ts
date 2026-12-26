@@ -1,4 +1,3 @@
-import { DELIVERY_ATTEMPTS_MAX } from "./constants";
 import { tunisTimeToUtc } from "./slots";
 
 /** A failed parcel as the offer reads it: the parcel's failed attempts (R501) and the time of its latest failure. */
@@ -7,15 +6,15 @@ export type RecipientFailedParcel = { attempts: number; lastFailureAt: string };
 /** An R503 window of the day, in Tunis wall-clock time ("08:00" to "10:00"). The caller passes the table. */
 export type RecipientSlotWindow = { start: string; end: string };
 
-/** The settings the rule needs, passed in (PROVISIONAL values: apps/api/src/provisional.ts, reponses-gofast.md R503 and D2). */
+/** The values the rule needs, passed in: the order's own (admin settings, R503 and D2) and the windows (apps/api/src/provisional.ts). */
 export type RecipientSlotSettings = {
   /** R503: hours the recipient has to answer after a failure. */
   answerDelayHours: number;
   /** D2: hours the parcel stays at the depot after its failure. */
   depotKeepingHours: number;
   windows: readonly RecipientSlotWindow[];
-  /** R501: a parcel with this many failed attempts has no new try left. Defaults to DELIVERY_ATTEMPTS_MAX. */
-  attemptsMax?: number;
+  /** R501: a parcel with this many failed attempts has no new try left. */
+  attemptsMax: number;
 };
 
 export type RecipientSlotOfferValue = {
@@ -33,8 +32,9 @@ export function recipientSlotOffer(
   at: number,
   settings: RecipientSlotSettings,
 ): RecipientSlotOfferValue | null {
-  const max = settings.attemptsMax ?? DELIVERY_ATTEMPTS_MAX;
-  const times = failed.filter((p) => p.attempts < max).map((p) => Date.parse(p.lastFailureAt));
+  const times = failed
+    .filter((p) => p.attempts < settings.attemptsMax)
+    .map((p) => Date.parse(p.lastFailureAt));
   if (times.length === 0 || times.some((t) => !Number.isFinite(t))) return null;
   const answerBy = Math.max(...times) + settings.answerDelayHours * 3_600_000;
   if (answerBy <= at) return null;
