@@ -110,6 +110,8 @@ alter table core.vehicle_mileage
 -- core.add_mileage checks first; this is the backstop
 create unique index vehicle_mileage_replacement_day on core.vehicle_mileage (vehicle_id, read_on)
   where replaced_km is not null and removed_at is null;
+-- core.maintenance_due_km reads the removed ones too, once per maintenance listed
+create index vehicle_mileage_replacements on core.vehicle_mileage (vehicle_id) where replaced_km is not null;
 
 -- The ids of the replacements not removed when due_km was typed. No foreign key (an array): a reading is never deleted, only marked removed.
 alter table core.vehicle_maintenance add column due_replacements uuid[] not null default '{}';
@@ -373,7 +375,9 @@ begin
   v_row := v_new;
   if p_id is null or v_new.vehicle_id is distinct from v_old.vehicle_id or v_new.due_km is distinct from v_old.due_km then
     v_row.due_replacements := array(select m.id from core.vehicle_mileage m
-      where v_new.due_km is not null and m.vehicle_id = v_new.vehicle_id and m.removed_at is null and m.replaced_km is not null);
+      where v_new.due_km is not null and m.vehicle_id = v_new.vehicle_id and m.removed_at is null and m.replaced_km is not null
+        -- entered as done: only those before its day, as when it is read
+        and (v_new.done_on is null or m.read_on < v_new.done_on));
   else
     v_row.due_km := v_stored.due_km;
   end if;

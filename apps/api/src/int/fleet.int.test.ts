@@ -863,6 +863,19 @@ describe("GES-07 a replaced odometer", () => {
     expect(Object.keys(lines[1]!.details.before).sort()).toEqual(["km", "read_on", "vehicle_id"]);
   });
 
+  it("GES-07: a maintenance entered as done on a day before the replacement has its due km on the old odometer", async () => {
+    const v = await vehicle();
+    await reading(v, day(-10), 19_000);
+    const made = await replaced(v, day(-3), 0, 19_500);
+    const kept = await work({ vehicle_id: v, due_km: 19_200, done_on: day(-8) });
+    const reopened = await work({ vehicle_id: v, due_km: 20_000, done_on: day(-8) });
+    expect((await removeReading(v, made.id)).statusCode).toBe(204);
+    await replaced(v, day(-3), 0, 19_500);
+    expect((await shown(v, kept.id, "done"))[0]).toBe(19_200);
+    expect((await patchWork(reopened.id, { done_on: null })).statusCode).toBe(200);
+    expect((await shown(v, reopened.id))[0]).toBe(500);
+  });
+
   it("GES-07: a replacement is removed only while no later reading needs it", async () => {
     const v = await vehicle();
     await reading(v, day(-10), 1000);
