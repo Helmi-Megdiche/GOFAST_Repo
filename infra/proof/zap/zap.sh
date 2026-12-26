@@ -18,7 +18,7 @@ ALL_ROLES=visitor,individual,merchant,driver,partner,agent,operations,logistics,
 ZAP_IMAGE=zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
 # ZAP's upstream proxy is the gate, for localhost names too.
 ZAP_PROXY_OPTS=(-config network.connection.httpProxy.enabled=true -config network.connection.httpProxy.host=gate
-  -config network.connection.httpProxy.port=8090)
+  -config network.connection.httpProxy.port=8090 -config network.connection.timeoutInSecs=120) # the gate makes requests wait their turn
 TRIES=600 # half seconds
 
 usage() { echo "usage: <accounts lines on stdin> | zap.sh staging|local [--roles a,b] [--active none|quick|full] [--jobs 1..4] [--rps N] --out DIR" >&2; exit 64; }

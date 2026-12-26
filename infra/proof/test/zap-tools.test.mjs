@@ -174,6 +174,11 @@ test("plan: one scope, seeds per surface, rules only when active", () => {
     "passiveScan-wait",
     "report",
   ]);
+  // at any limit ZAP silently stops the rule
+  for (const level of ["none", "quick", "full"]) {
+    const { parameters } = plan("admin", ORIGIN, "backoffice", level).jobs[0];
+    assert.equal(parameters.maxAlertsPerRule, 0);
+  }
   const quick = plan("admin", ORIGIN, "backoffice", "quick");
   assert.deepEqual(
     quick.jobs.find((j) => j.type === "activeScan").policyDefinition.rules.map((r) => r.id),
@@ -341,6 +346,12 @@ test("report: exit codes, and what may be accepted", () => {
   const many = [alert("10038", 2, Array(4).fill(instance("GET", "/fr")))];
   assert.equal(report({ alerts: many, accepted: [entry("/fr")] }).status, 1, "places are a sample");
   assert.equal(report({ alerts: many, accepted: [entry("*")] }).status, 0);
+  const two = [1, 2].map((risk) => alert("90022", risk, [instance("GET", "/fr")]));
+  for (const alerts of [two, two.toReversed()]) {
+    const got = report({ alerts });
+    assert.equal(got.status, 1, "the higher risk of a rule counts, in any order");
+    assert.match(got.md(), /\| Medium \| 90022/);
+  }
   const high = report({
     alerts: [alert("40012", 3, [instance("GET", "/fr")])],
     accepted: [entry("*", "40012")],
@@ -426,6 +437,8 @@ test("report: a job that did not run, or was cut at its limit, is incomplete", (
   const quick = report({ level: "quick", log: active("00:02:00") });
   assert.equal(quick.status, 0, "the quick level is a sample");
   assert.match(quick.md(), /\| cut \|/);
+  assert.match(quick.md(), /Result: pass \(a quick sample, not evidence\)/);
+  assert.match(done.md(), /Result: pass\n/);
   const wait = TOOK("passiveScan-wait", "00:00:05");
   assert.equal(report({ log: wait }).status, 3, "no spider");
   assert.equal(report({ log: TOOK("spider", "00:10:00") + wait }).status, 3);

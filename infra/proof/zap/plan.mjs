@@ -17,7 +17,8 @@ export function plan(role, origin, surface, active) {
   const scope = `^${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/.*)?$`;
   const full = active === "full";
   const jobs = [
-    { type: "passiveScan-config", parameters: { scanOnlyInScope: true, maxAlertsPerRule: 10 } },
+    // 0 = no limit: at a limit ZAP switches the whole rule off and says nothing, so a Medium on a later page is lost
+    { type: "passiveScan-config", parameters: { scanOnlyInScope: true, maxAlertsPerRule: 0 } },
     { type: "openapi", parameters: { apiFile: "/zap/wrk/spec.json", targetUrl: origin, context } },
   ];
   // the partner is an API key: it has no pages

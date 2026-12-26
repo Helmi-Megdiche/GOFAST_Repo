@@ -59,7 +59,8 @@ export function findings(raw, origin, ops) {
         dropped++;
         continue; // MUT-refused
       }
-      let f = out.get(rule);
+      const key = `${rule} ${alert.riskcode}`; // one rule can report two risks
+      let f = out.get(key);
       if (!f) {
         f = {
           rule,
@@ -72,7 +73,7 @@ export function findings(raw, origin, ops) {
           sampled: false,
           count: 0,
         };
-        out.set(rule, f);
+        out.set(key, f);
       }
       f.sampled ||= alert.instances.length >= SAMPLE;
       f.count++;
@@ -267,22 +268,24 @@ export function merge(reports, accepted, run = "") {
   }
   const failed = list.some((f) => f.risk === "High" || (f.risk === "Medium" && !f.accepted));
   const exit = !reports.length || reports.some((r) => !r.complete) ? 3 : failed ? 1 : 0; // MUT-exit
+  const sample = reports.some((r) => r.active === "cut"); // only a quick run may be cut and complete
   return {
     exit,
     run,
+    sample,
     roles: reports.map(({ findings: _, statuses: __, ...r }) => r),
     findings: list,
   };
 }
 
-export function markdown({ exit, run, roles, findings: list }) {
+export function markdown({ exit, run, sample, roles, findings: list }) {
   const cell = (s) => String(s).replaceAll("|", "\\|").replaceAll("\n", " ");
   const row = (...cells) => `| ${cells.map(cell).join(" | ")} |`;
   const lines = [
     "# ZAP scan summary",
     "",
     ...(run ? [run, ""] : []),
-    `Result: ${{ 0: "pass", 1: "findings to act on", 3: "incomplete" }[exit]}`,
+    `Result: ${{ 0: "pass", 1: "findings to act on", 3: "incomplete" }[exit]}${sample && exit !== 3 ? " (a quick sample, not evidence)" : ""}`,
     "",
     row(
       "Role",
