@@ -8,7 +8,9 @@ import {
   createDocument,
   createDocumentKeys,
   keepsDocumentKey,
+  uploadTextKeyOf,
   type DocumentRefusal,
+  type FileTextProblem,
 } from "@/lib/documents";
 import type { DocumentUploadKind } from "@fastgo/domain";
 import { useSession } from "../session";
@@ -37,12 +39,10 @@ export function useReceipt(kind: DocumentUploadKind) {
   const refused = file
     ? fileError({ name: file.name, sizeBytes: file.size, type: file.type })
     : null;
-  const text = (p: DocumentRefusal | "unavailable"): string =>
-    p === "badDate"
-      ? t("expiryInvalid")
-      : p === "linkNotFound" || p === "forbidden" || p === "scanDown"
-        ? t(`errors.${p}`)
-        : files(p, { size: MAX_MB });
+  const text = (p: DocumentRefusal | "unavailable"): string => {
+    const own = uploadTextKeyOf(p);
+    return own ? t(own) : files(p as FileTextProblem, { size: MAX_MB });
+  };
   const error = refused
     ? files(refused, { size: MAX_MB })
     : problem

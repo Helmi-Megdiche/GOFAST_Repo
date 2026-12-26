@@ -20,18 +20,20 @@ import type {
   TicketUpdate,
 } from "./staff-claims.service.ts";
 
-/** The refusals of 0088 by their hint: the field and the status of the contract. */
-const REFUSALS: Record<string, [ApiError["code"], string]> = {
+/** The refusals of 0088 and 0199 by their hint: the code, the field and the reason of the contract. */
+const REFUSALS: Record<string, [ApiError["code"], string, string?]> = {
   archived: ["STATE_CONFLICT", "status"],
   assigneeInvalid: ["RULE_REFUSED", "assignee_id"],
   contactCategory: ["RULE_REFUSED", "category"],
   titleTaken: ["RULE_REFUSED", "title"],
+  foundAlreadyStated: ["RULE_REFUSED", "found_on", "alreadyStated"],
+  foundOnRequired: ["VALIDATION_FAILED", "found_on", "required"],
 };
 
 export const staffClaimErrorOf = (error: unknown): ApiError | undefined => {
   const hint = pgHint(error);
   const refusal = pgCode(error) === "55000" && hint ? REFUSALS[hint] : undefined;
-  if (refusal) return new ApiError(refusal[0], [{ name: refusal[1], reason: hint! }]);
+  if (refusal) return new ApiError(refusal[0], [{ name: refusal[1], reason: refusal[2] ?? hint! }]);
   return attachmentErrorOf(error) ?? (isDbFault(error) ? undefined : definerErrorOf(error));
 };
 
@@ -137,12 +139,49 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     }
   }
 
-  update(actor: Actor, ref: string, changes: TicketUpdate, at: Date) {
-    return this.out<StaffViewRow>(
-      actor,
-      sql`select core.update_claim_staff(${ref}, ${JSON.stringify(changes)}::jsonb, ${at.toISOString()}::timestamptz)
-                 || jsonb_build_object('credit', gestion.claim_credit(${ref})) as out`,
-    );
+  async update(
+    actor: Actor,
+    ref: string,
+    changes: TicketUpdate,
+    at: Date,
+    report?: (reportedAt: Date) => Report,
+  ) {
+    try {
+      return await this.db.withActor(actor, async (tx) => {
+        let sent = changes;
+        let refusal: ApiError | undefined;
+        if (report) {
+          const { out: claim } = (
+            await tx.execute(
+              sql`select core.claim_staff_view(${ref}, ${at.toISOString()}::timestamptz) as out`,
+            )
+          ).rows[0] as { out: StaffViewRow };
+          // The definer refuses a contact request, and any other finding than the stored one.
+          if (claim.category !== "contact" && claim.found_on === null) {
+            try {
+              const stated = await judged(
+                tx,
+                claim.order!.code,
+                report(new Date(claim.created_at)),
+              );
+              sent = { ...changes, late_reason: stated.lateReason ?? undefined };
+            } catch (error) {
+              // Who may not act hears that first, from the definer.
+              if (claim.can_act || !(error instanceof ApiError)) throw error;
+              refusal = error;
+            }
+          }
+        }
+        const { rows } = await tx.execute(
+          sql`select core.update_claim_staff(${ref}, ${JSON.stringify(sent)}::jsonb, ${at.toISOString()}::timestamptz)
+                     || jsonb_build_object('credit', gestion.claim_credit(${ref})) as out`,
+        );
+        if (refusal) throw refusal;
+        return (rows[0] as { out: StaffViewRow }).out;
+      });
+    } catch (error) {
+      throw staffClaimErrorOf(error) ?? error;
+    }
   }
 
   templates(actor: Actor) {

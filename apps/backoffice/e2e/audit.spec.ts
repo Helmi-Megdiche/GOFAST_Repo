@@ -240,8 +240,20 @@ test("R901: settings, claims and older actions show words and amounts, not codes
         entity_id: "rain",
         details: { code: "rain", before: false, after: true },
       }),
+      entry(5, {
+        action: "claim.updated",
+        entity: "ticket",
+        entity_id: "T-2042",
+        details: {
+          before: { category: "billing", found_on: null, found_time: null },
+          after: { category: "damage", found_on: "2026-12-21", found_time: "09:30" },
+        },
+      }),
     ],
   });
+  await expect(rows(page).nth(4)).toContainText("Date de la constatation : 21 décembre 2026");
+  await expect(rows(page).nth(4)).toContainText("Heure de la constatation : 09:30");
+  await expect(rows(page).nth(4)).not.toContainText("found_");
   await expect(rows(page).nth(0)).toContainText("Plafond de caisse particuliers");
   await expect(rows(page).nth(1)).toContainText("État : Résolue");
   await expect(rows(page).nth(1)).toContainText("20 décembre 2026 à 10 h 00");

@@ -1594,6 +1594,20 @@
    "prs": [661]
   },
   {
+   "id": "WB2",
+   "group": "borest",
+   "title": "Files in the new-ticket window, and the date of the finding when a claim becomes a damage or a loss (BO-12, R801)",
+   "state": "done",
+   "prs": [684]
+  },
+  {
+   "id": "WB3",
+   "group": "borest",
+   "title": "Small finance faults: COD payout filter on the payments, receipt link of an older payment, a lost upload is no longer said to have failed",
+   "state": "done",
+   "prs": [684]
+  },
+  {
    "id": "ZB8",
    "group": "borest",
    "title": "Small back-office faults: forms locked during a save, one grid, claim or order per click, claims refreshed live, dispatch table inside its card",

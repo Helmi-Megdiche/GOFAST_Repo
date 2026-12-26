@@ -8,6 +8,7 @@ import {
   claimMessageProblem,
   claimReportDeadlineMs,
   claimStateOf,
+  hasReportDelay,
   isClaimCategory,
   isStorableTimestamp,
   reopenableUntilMs,
@@ -85,7 +86,14 @@ export interface StaffClaimsPort {
     | { outcome: "replied"; id: string; createdAt: Date; attachments: TicketMessage["attachments"] }
     | { outcome: "resolved" | "archived" | "noClientChannel" }
   >;
-  update(actor: Actor, ref: string, changes: TicketUpdate, at: Date): Promise<StaffViewRow>;
+  /** With `report`, the finding is judged in the transaction of the update, against the instant the claim was opened. */
+  update(
+    actor: Actor,
+    ref: string,
+    changes: TicketUpdate,
+    at: Date,
+    report?: (reportedAt: Date) => Report,
+  ): Promise<StaffViewRow>;
   templates(actor: Actor): Promise<TicketTemplate[]>;
   createTemplate(actor: Actor, v: TicketTemplateCreate, at: Date): Promise<TicketTemplate>;
   updateTemplate(
@@ -157,6 +165,27 @@ const stored = <T extends TicketTemplateUpdate>(body: T): T => {
   check(bad);
   return out;
 };
+
+/** The fields that state a finding when a claim moves to damage or loss. */
+const FINDING_FIELDS = ["found_on", "found_time", "late_reason"] as const;
+
+/** The 400s on those fields, all answered before the database. */
+function findingUpdateFields(body: TicketUpdate): FieldError[] {
+  const sent = FINDING_FIELDS.filter((name) => body[name] !== undefined);
+  if (sent.length === 0) return [];
+  const { category } = body;
+  if (category === undefined || !hasReportDelay(category))
+    return sent.map((name) => ({ name, reason: "notAllowed" }));
+  if (body.found_on === undefined) return [{ name: "found_on", reason: "required" }];
+  const late =
+    body.late_reason === undefined
+      ? null
+      : claimMessageProblem(body.late_reason, CLAIM_LATE_REASON_MAX_CHARS);
+  return [
+    ...findingFields({ ...body, category }),
+    ...(late ? [{ name: "late_reason", reason: late }] : []),
+  ];
+}
 
 /** A row without what the database gives only to decide: the API derives the answer's own fields from it. */
 const answered = <T extends Stored>(row: T) =>
@@ -344,11 +373,23 @@ export class StaffClaimsService {
       !isClaimCategory(body.category)
     )
       throw invalid("category", "categoryInvalid");
+    check(findingUpdateFields(body));
     const changes = body.assignee_id
       ? { ...body, assignee_id: body.assignee_id.toLowerCase() }
       : body;
     const at = this.now();
-    return this.ticket(await this.d.port.update(actor, ref, changes, at), at);
+    const { category, found_on, found_time, late_reason } = body;
+    const report =
+      category === undefined || found_on === undefined
+        ? undefined
+        : (reportedAt: Date) =>
+            reportOf(
+              { category, found_on, found_time },
+              late_reason?.trim() ?? null,
+              at,
+              reportedAt,
+            )!;
+    return this.ticket(await this.d.port.update(actor, ref, changes, at, report), at);
   }
 
   templates(actor: Actor): Promise<TicketTemplate[]> {

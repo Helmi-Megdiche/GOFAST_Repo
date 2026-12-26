@@ -741,3 +741,218 @@ describe("T48 R801: the database", () => {
     }
   });
 });
+
+// BO-12: a claim moved to damage or loss states its finding (0199).
+describe("T48 R801 BO-12: a claim moved to damage or loss", () => {
+  const patch = (who: Who, ref: string, body: object) =>
+    call("PATCH", `/v1/tickets/${ref}`, who, body);
+  const row = (ref: string) => one("select * from core.tickets where ref = $1", [ref]);
+  const audits = async (ref: string) =>
+    (await q("select details from gestion.audit_events where entity_id = $1 order by at", [ref]))
+      .rows as Json[];
+  /** 200, or the given refusal with the claim and the audit log as they were. */
+  async function expectPatch(who: Who, ref: string, body: object, expected: "saved" | unknown[]) {
+    const before = [await row(ref), await audits(ref)];
+    const r = await patch(who, ref, body);
+    if (expected === "saved") expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
+    else {
+      expect(errorOf(r), JSON.stringify(body)).toEqual(expected);
+      expect([await row(ref), await audits(ref)]).toEqual(before);
+    }
+    return r;
+  }
+  /** A claim on another subject, opened at NOW. */
+  async function claim(category = "other") {
+    clock.now = NOW;
+    const { owner } = await parties("individual");
+    const staff = await account("customer_service");
+    const o = await order(owner);
+    const ref = await expectAnswer(() => open(owner, o.code, category), "taken");
+    return { owner, staff, o, ref };
+  }
+
+  it.each(CATEGORIES)(
+    "T48 R801 BO-12: %s with no date is refused, nothing written",
+    async (category) => {
+      const { staff, ref } = await claim();
+      await expectPatch(staff, ref, { category }, bad("found_on", "required"));
+      await expectPatch(staff, ref, { category, priority: "high" }, bad("found_on", "required"));
+    },
+  );
+
+  it("T48 R801 BO-12: with a date it is stored, read on both sides, and audited without the reason", async () => {
+    const { owner, staff, ref } = await claim();
+    clock.now = NOW + HOUR;
+    const finding = found(NOW - HOUR);
+    const r = await expectPatch(staff, ref, { category: "damage", ...finding }, "saved");
+    expect(r.json()).toMatchObject({ category: "damage", ...finding, late_reason: null });
+    expect(await staffView(staff, ref)).toMatchObject({ category: "damage", ...finding });
+    expect(await detail(owner, ref)).toMatchObject({
+      ...finding,
+      updated_at: new Date(NOW + HOUR).toISOString(),
+    });
+    expect((await audits(ref)).map((a) => a.details)).toEqual([
+      {
+        before: { category: "other", found_on: null, found_time: null },
+        after: { category: "damage", ...finding },
+      },
+    ]);
+  });
+
+  it("T48 R801 BO-12: late at the opening it needs a reason, which the customer never reads", async () => {
+    const { owner, staff, ref } = await claim();
+    const late = { category: "loss", ...found(NOW - 49 * HOUR) };
+    await expectPatch(staff, ref, late, reportedLate);
+    for (const [late_reason, reason] of [
+      ["  ", "minLength"],
+      ["x".repeat(501), "maxLength"],
+    ] as const)
+      await expectPatch(staff, ref, { ...late, late_reason }, bad("late_reason", reason));
+    await expectPatch(staff, ref, { ...late, late_reason: " MOTIF INTERNE " }, "saved");
+    expect((await staffView(staff, ref)).late_reason).toBe("MOTIF INTERNE");
+    expect(JSON.stringify(await audits(ref))).not.toContain("MOTIF");
+    expect(JSON.stringify(await audits(ref))).not.toContain("late_reason");
+    const mine = JSON.stringify(await detail(owner, ref));
+    expect(mine).not.toContain("MOTIF");
+    expect(mine).not.toContain("late_reason");
+  });
+
+  it("T48 R801 BO-12: opened in time and moved days later it is in time, and a reason is not kept", async () => {
+    const { staff, ref } = await claim();
+    clock.now = NOW + 10 * DAY;
+    await expectPatch(
+      staff,
+      ref,
+      { category: "damage", ...found(NOW - 48 * HOUR), late_reason: "Inutile" },
+      "saved",
+    );
+    expect((await row(ref)).late_reason).toBeNull();
+  });
+
+  it("T48 R801 BO-12: a finding in the future (judged against now) or before the pickup is refused", async () => {
+    const { staff, o, ref } = await claim();
+    await event(o, "order", "picked_up", NOW - 10 * HOUR);
+    clock.now = NOW + DAY;
+    const move = (finding: object) => ({ category: "damage", ...finding, late_reason: "Appel" });
+    await expectPatch(
+      staff,
+      ref,
+      move(found(NOW + DAY + MINUTE)),
+      refusedRule("found_on", "inFuture"),
+    );
+    await expectPatch(
+      staff,
+      ref,
+      move(found(NOW - 11 * HOUR)),
+      refusedRule("found_on", "beforePickup"),
+    );
+    // After the opening, before now.
+    await expectPatch(staff, ref, move(found(NOW + HOUR)), "saved");
+  });
+
+  it("T48 R801 BO-12: damage to loss keeps the date; a second date is refused", async () => {
+    const { staff, ref } = await claim();
+    const finding = found(NOW - HOUR);
+    await expectPatch(staff, ref, { category: "damage", ...finding }, "saved");
+    clock.now = NOW + 30 * DAY;
+    await expectPatch(staff, ref, { category: "loss" }, "saved");
+    expect(await staffView(staff, ref)).toMatchObject({ category: "loss", ...finding });
+    for (const category of CATEGORIES)
+      await expectPatch(
+        staff,
+        ref,
+        { category, ...found(NOW - 2 * HOUR) },
+        refusedRule("found_on", "alreadyStated"),
+      );
+  });
+
+  it("T48 R801 R202 BO-12: the same change sent again after a lost answer is saved and writes nothing", async () => {
+    for (const change of [
+      { category: "damage", ...found(NOW - HOUR) },
+      { category: "loss", found_on: found(NOW - HOUR).found_on },
+    ]) {
+      const { staff, ref } = await claim();
+      await expectPatch(staff, ref, change, "saved");
+      const before = await row(ref);
+      const audits = () =>
+        one("select count(*)::int as n from gestion.audit_events where entity_id = $1", [ref]);
+      const n = await audits();
+      clock.now += MINUTE;
+      await expectPatch(staff, ref, { ...change, late_reason: "Autre motif" }, "saved");
+      expect(await row(ref)).toEqual(before);
+      expect(await audits()).toEqual(n);
+      // The same day with another hour is another finding.
+      await expectPatch(
+        staff,
+        ref,
+        { ...change, found_time: "00:01" },
+        refusedRule("found_on", "alreadyStated"),
+      );
+    }
+  });
+
+  it("T48 R801 BO-12: an old damage claim with no date still changes, and takes its date with the same subject", async () => {
+    const { staff, ref } = await claim();
+    await q("update core.tickets set category = 'damage' where ref = $1", [ref]);
+    await expectPatch(staff, ref, { priority: "high", assignee_id: staff.id }, "saved");
+    await expectPatch(staff, ref, { category: "damage" }, "saved");
+    await expectPatch(staff, ref, { category: "loss" }, bad("found_on", "required"));
+    clock.now = NOW + HOUR;
+    await expectPatch(staff, ref, { category: "damage", ...found(NOW - HOUR) }, "saved");
+    expect((await row(ref)).updated_at).toEqual(new Date(NOW + HOUR));
+  });
+
+  it("T48 R801 BO-12: the fields go only with damage or loss, and are checked", async () => {
+    const { staff, ref } = await claim();
+    const day = dayOf(NOW);
+    for (const category of ["delay", undefined])
+      await expectPatch(
+        staff,
+        ref,
+        { category, found_on: day, found_time: "10:00", late_reason: "a" },
+        [
+          400,
+          "VALIDATION_FAILED",
+          ["found_on", "found_time", "late_reason"].map((name) => ({ name, reason: "notAllowed" })),
+        ],
+      );
+    for (const over of [{ found_time: "10:00" }, { late_reason: "a" }])
+      await expectPatch(staff, ref, { category: "damage", ...over }, bad("found_on", "required"));
+    for (const [over, name] of [
+      [{ found_on: "2027-02-30" }, "found_on"],
+      [{ found_on: day, found_time: "24:00" }, "found_time"],
+    ] as const) {
+      const r = await patch(staff, ref, { category: "damage", ...over });
+      expect([r.statusCode, r.json().error.fields.map((f: Json) => f.name)]).toEqual([400, [name]]);
+    }
+  });
+
+  it("T48 R801 BO-12: a contact request, a colleague's claim and an archived claim answer as before", async () => {
+    const { staff, ref } = await claim();
+    const finding = { category: "damage", ...found(NOW - 900 * HOUR) };
+    const contact = await one(
+      "insert into core.tickets (category, created_at, updated_at) values ('contact', $1, $1) returning id, ref",
+      [new Date(NOW).toISOString()],
+    );
+    await q(
+      `insert into core.ticket_contacts (ticket_id, request_type, name, phone_e164, email)
+       values ($1, 'question', 'Visiteur Test', '+21620000088', 'visiteur@example.tn')`,
+      [contact.id],
+    );
+    await expectPatch(staff, contact.ref, finding, refusedRule("category", "contactCategory"));
+
+    await expectPatch(staff, ref, { assignee_id: staff.id }, "saved");
+    const r = await patch(await account("agent"), ref, finding);
+    expect([r.statusCode, r.json().error.code]).toEqual([403, "ACCESS_DENIED"]);
+    expect((await row(ref)).found_on).toBeNull();
+
+    await expectPatch(staff, ref, { state: "resolved" }, "saved");
+    clock.now = NOW + 31 * DAY;
+    await expectPatch(staff, ref, finding, [
+      409,
+      "STATE_CONFLICT",
+      [{ name: "status", reason: "archived" }],
+    ]);
+    clock.now = NOW;
+  });
+});
