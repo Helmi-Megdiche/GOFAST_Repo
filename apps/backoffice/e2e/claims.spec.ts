@@ -1072,6 +1072,26 @@ test("BO-12 T30 live: a note box entered on a resolved claim stays one when a co
   await expect(addNote(page)).toBeEnabled();
 });
 
+test("BO-12 T30 live: a file picked for a note stays with the note when the claim is reopened behind the file window", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  api.find("T-2041")!.state = "resolved";
+  await open("/fr/reclamations/T-2041");
+  const chooser = page.waitForEvent("filechooser");
+  await joindre(page).click();
+  const files = await chooser;
+  api.find("T-2041")!.state = "open";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Ouverte");
+  await files.setFiles(pdf());
+  await expect(pickedRow(page, "constat.pdf")).toBeVisible();
+  await expect(noteBox(page)).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
+});
+
 test("BO-12 DR21 live: a new claim appears on A15, the loaded pages and the new-ticket dialog stay", async ({
   page,
 }) => {

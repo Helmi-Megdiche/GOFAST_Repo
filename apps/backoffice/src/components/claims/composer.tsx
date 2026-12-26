@@ -146,6 +146,7 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
             boxRef={attachBox}
             hintId={hintId}
             disabled={busy}
+            onOpen={() => setMode(shown)}
             onPick={(picked) => {
               setMode(shown);
               setStopped(false);
