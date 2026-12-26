@@ -28,7 +28,8 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const confirm = (page: Page, t: Messages) =>
   dialog(page).getByRole("button", { name: t.profile.close.confirm });
 const token = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), TOKEN_KEY);
-const signedOutUrl = (code: string) => new RegExp(`/${code}/connexion(\\?.*)?$`);
+/** No `?next=`: the next person to sign in does not land on a page of this one. */
+const signedOutUrl = (code: string) => new RegExp(`/${code}/connexion$`);
 
 /** A move inside the app: no reload, one more history entry. */
 const go = (page: Page, path: string) =>
@@ -193,6 +194,35 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
     await expect(page.locator("body")).not.toContainText("Amel");
     expect(await token(page)).toBeNull();
   });
+
+  const order = orderOf("Personne 1", 1, { status: "in_transit" });
+  for (const path of [
+    `/fr/compte/commandes/${order.tracking_number}`,
+    "/fr/compte/adresses",
+    "/fr/commander",
+  ])
+    test(`APP-06 ESP-02 R105 on ${path} while the closing waits: the plain sign-in, nothing kept`, async ({
+      page,
+    }) => {
+      const api = await ordersApi(page, "fr", [order]);
+      api.book.addresses.push(office({ pin: CENTRE }));
+      let answer!: (value: Answer) => void;
+      api.answers["DELETE /v1/me"] = () => new Promise<Answer>((resolve) => (answer = resolve));
+      await openSignedIn(page, "/compte");
+      await row(page, t).click();
+      await confirm(page, t).click();
+      await expect.poll(() => api.sent("DELETE /v1/me").length).toBe(1);
+      await go(page, path);
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(h1(page)).toBeVisible();
+      if (path.endsWith("commander")) await expect.poll(() => storage(page)).toContain(DRAFT);
+      answer({ status: 204 });
+      await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
+      await expect(page).toHaveURL(signedOutUrl("fr"));
+      const left = await storage(page);
+      for (const gone of ["Amel", "tok-secret", order.tracking_number, DRAFT])
+        expect(left).not.toContain(gone);
+    });
 
   test("APP-06 ESP-02 signed out: no row to close an account", async ({ page }) => {
     await accountApi(page);

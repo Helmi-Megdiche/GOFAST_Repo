@@ -9,7 +9,6 @@ import { useSession } from "@/lib/data/use-session";
 import { Heading } from "~/components/heading";
 import { UNDER_CLOCK } from "~/components/screen-header";
 import { appSession } from "~/lib/app-session";
-import { announceSession } from "~/lib/session";
 import { useName } from "~/lib/use-name";
 
 const ROW =
@@ -85,10 +84,8 @@ function CloseRow({ session }: { session: Session }) {
         session={session}
         open={open}
         onClose={() => setOpen(false)}
-        onClosed={() => {
-          announceSession();
-          router.replace("/connexion");
-        }}
+        // No announceSession: a guarded page the person went to would add itself as ?next=, for whoever signs in next.
+        onClosed={() => router.replace("/connexion")}
       />
     </>
   );
