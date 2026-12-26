@@ -6,7 +6,7 @@ import {
   Optional,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { FastifyRequest } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { type StaffAccess, staffMayEnter, staffRefused } from "./door.ts";
 import { ApiError, type FieldError } from "./errors.ts";
@@ -66,6 +66,12 @@ function sessionHeader(op: Op, header: string | undefined): string | null {
 }
 
 /**
+ * #651: the only answers a browser or a proxy may keep, public reads that are the same for everyone. Every other one is `no-store`: a
+ * signed-in route, and a public one that signs in or answers to a token, an id or a number.
+ */
+const CACHEABLE = new Set(["getHealth", "getStaging", "listServices", "listZoneOutlines"]);
+
+/**
  * The first three checks of every route, in the contract's order: authentication (401), roles
  * (403), validation (400). The handler runs after.
  */
@@ -97,6 +103,9 @@ export class ApiGuard implements CanActivate {
     if (!op) throw new ApiError("ACCESS_DENIED");
     const req = context.switchToHttp().getRequest<FastifyRequest>();
     req.operation = op;
+    // Before the checks, so a refusal carries it too. A handler that sets its own header wins.
+    if (!CACHEABLE.has(op.operationId))
+      void context.switchToHttp().getResponse<FastifyReply>().header("cache-control", "no-store");
 
     if (op.partnerKey) {
       // XA3 (PRO-07): the API key only. No cookie is read here, and no key is read anywhere else.
