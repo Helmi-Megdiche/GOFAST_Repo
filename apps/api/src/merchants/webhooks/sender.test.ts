@@ -198,30 +198,36 @@ describe("PRO-07 EX13 the webhook sender", () => {
     const servers = [`127.0.0.1:${dns.address().port}`];
     try {
       const through = sender({ resolve: (h, signal) => resolveName(h, signal, servers) });
-      // held until the test lets them go: no timeout of theirs races with the good name on a slow machine
+      // held until the test lets them go: the good name does not race with a short timeout of theirs
       const giveUp = new AbortController();
       let ended = 0;
-      const dead = Promise.allSettled(
+      const dead = Promise.all(
         Array.from({ length: 50 }, (_, i) =>
-          resolveName(`dead${i}.example`, giveUp.signal, servers).finally(() => ended++),
+          send(
+            sender({ resolve: (h) => resolveName(h, giveUp.signal, servers) }),
+            `https://dead${i}.example/x`,
+          ).finally(() => ended++),
         ),
       );
       await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
       expect(await send(through, "https://ok.example/x")).toEqual({ ok: true, status: 204 });
       expect(ended).toBe(0);
       giveUp.abort();
-      expect(new Set((await dead).map((r) => r.status))).toEqual(new Set(["rejected"]));
+      expect(new Set((await dead).map((r) => r.status))).toEqual(new Set([null]));
       const timed = sender({
         resolve: (h, signal) => resolveName(h, signal, servers),
         timeoutMs: 200,
       });
       expect(await send(timed, "https://dead.example/x")).toEqual({ ok: false, status: null });
 
-      // a name server that never answers for IPv6 costs half a second, not the whole send: the question is given up before the
-      // resolver asks it a second time (after 2 s)
+      // a name server that never answers for IPv6 costs half a second, not the whole send: read from the delay asked, not from a
+      // stopwatch, and the question is given up before the resolver asks it a second time
+      const timers = vi.spyOn(globalThis, "setTimeout");
       expect(await resolveName("v4.example", new AbortController().signal, servers)).toEqual([
         { address: "127.0.0.1", family: 4 },
       ]);
+      expect(timers.mock.calls.map(([, ms]) => ms)).toEqual([500]);
+      timers.mockRestore();
       expect(askedV6).toBe(1);
 
       const over = new AbortController();

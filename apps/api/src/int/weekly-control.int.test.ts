@@ -20,8 +20,8 @@ import { account, asApp, individual, seedMission, seedOrder } from "./cash-seed.
 import { expectDbError, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // R706, T46 (slice RB1): the weekly control of management over HTTP, against a real database and Redis (needs Docker). The counts, payments,
-// cancellations and credit notes are made by the real definers at fixed times; only the platform's cancellation (`cashCorrected`, dated by
-// the database clock in 0067) is replayed as the owner. Week W is Monday 11 to Sunday 17 January 2027 in Africa/Tunis (UTC+1).
+// cancellations and credit notes are made by the real definers at fixed times; only the platform's payment (`cashSession`) and its
+// cancellation (`cashCorrected`), dated by the database clock in 0067, are replayed as the owner. Week W is Monday 11 to Sunday 17 January 2027 in Africa/Tunis (UTC+1).
 
 const ORIGIN = "https://gofast.example";
 const NOW = "2027-01-20T11:00:00.000Z";
