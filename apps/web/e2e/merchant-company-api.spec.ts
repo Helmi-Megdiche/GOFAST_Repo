@@ -105,6 +105,8 @@ async function fakeApi(
         suspended: false,
       });
     if (path === "/v1/me/company") return ok(company);
+    // H5, as the API: the contracts are the admins'.
+    if (path === "/v1/contracts" && role === "user") return { status: 403, body: apiError(403) };
     if (path === "/v1/contracts") {
       const status = search.getAll("status");
       return ok({ items: contracts.filter((c) => status.includes(c.status)), next_cursor: null });
@@ -220,7 +222,8 @@ test("PRO-01 EX12 H5: a user of the company is told the page is the admins', not
     page.getByRole("navigation").getByRole("link", { name: "Mon entreprise" }),
   ).toHaveCount(0);
   const asked = api.state.calls.map((c) => c.path);
-  for (const path of ["/v1/me/company", "/v1/me/team"]) expect(asked).not.toContain(path);
+  for (const path of ["/v1/me/company", "/v1/me/team", "/v1/contracts"])
+    expect(asked).not.toContain(path);
 });
 
 for (const locale of [...LOCALES, { code: "en", dir: "ltr" }]) {

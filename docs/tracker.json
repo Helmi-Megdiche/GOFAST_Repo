@@ -141,7 +141,7 @@
   "PRO-01": {
    "state": "done",
    "name": "Company account with several users",
-   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2). Team list and company page for the company admins only (H5)"
+   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2). Team list, company page and contract terms for the company admins only (H5)"
   },
   "PRO-02": {
    "state": "done",

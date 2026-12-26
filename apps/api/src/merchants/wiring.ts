@@ -169,7 +169,11 @@ export function merchantsOptions(deps: {
       },
       {
         provide: ContractsService,
-        useValue: new ContractsService({ port: new ContractsRepo(deps.db), now: deps.now }),
+        useValue: new ContractsService({
+          port: new ContractsRepo(deps.db),
+          admins: new CompanyMoneyRepo(deps.db),
+          now: deps.now,
+        }),
       },
       {
         provide: PriceListsService,

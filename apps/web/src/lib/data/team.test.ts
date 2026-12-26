@@ -70,9 +70,17 @@ describe("mock team", () => {
     for (const session of [user, forged]) {
       await expect(port.listMembers(session)).rejects.toBeInstanceOf(ServerError);
       await expect(port.getCompany(session)).rejects.toBeInstanceOf(ServerError);
+      await expect(port.getContract(session)).rejects.toBeInstanceOf(ServerError);
       expect(await port.listPoints(session)).toHaveLength(2);
     }
     expect(await port.listMembers(sessionOf(ADMIN))).toHaveLength(3);
+  });
+
+  it("EX12 H5 R104: a user is told only whether payment on account is allowed", async () => {
+    const port = createMockMerchant();
+    const user = sessionOf(USER);
+    expect(await port.accountAllowed({ ...user, contract: "validated" })).toBe(true);
+    expect(await port.accountAllowed({ ...user, contract: "pending" })).toBe(false);
   });
 
   it("EX12 RV-19: the stored role decides, not the session's", () => {

@@ -5140,19 +5140,42 @@ describe("EX09 EX11 GH-600: a company's money is read by its admins only", () =>
     expect((await dashboard(colleague)).cod).toBeNull();
   });
 
-  it("EX12 H5: the company page and the team list are the admins'; a `user` keeps the pickup points; a lowered admin loses both at once", async () => {
+  it("EX12 H5: the company page, the team list and the contracts are the admins'; a `user` keeps the pickup points; a lowered admin loses them at once", async () => {
     const admin = await account("merchant");
     const colleague = await account("merchant", admin.company);
     const read = async (who: Actor) => {
       const out: number[] = [];
-      for (const url of ["/v1/me/company", "/v1/me/team", "/v1/me/pickup-points"])
+      for (const url of ["/v1/me/company", "/v1/me/team", "/v1/me/pickup-points", "/v1/contracts"])
         out.push((await call("GET", url, { cookie: who.cookie })).statusCode);
       return out;
     };
-    expect(await read(colleague)).toEqual([200, 200, 200]);
+    expect(await read(colleague)).toEqual([200, 200, 200, 200]);
     await q("update core.company_members set role = 'user' where account_id = $1", [colleague.id]);
-    expect(await read(colleague)).toEqual([403, 403, 200]);
-    expect(await read(admin)).toEqual([200, 200, 200]);
+    expect(await read(colleague)).toEqual([403, 403, 200, 403]);
+    expect(await read(admin)).toEqual([200, 200, 200, 200]);
+  });
+
+  it("EX12 H5: a `user` still reads the contract state from /v1/me, and gets 403 on the contracts whatever the filter", async () => {
+    const admin = await account("merchant");
+    const user = await account("merchant", admin.company, "user");
+    const contract = (
+      await q(
+        `insert into core.contracts (company_id, credit_limit_millimes, payment_terms_days, cod_cycle, created_by)
+         values ($1, 0, 30, 'weekly', $2) returning id`,
+        [admin.company, actors.operations!.id],
+      )
+    ).rows[0].id as string;
+    await q(
+      "update core.contracts set status = 'approved', approved_by = $2, approved_at = now() where id = $1",
+      [contract, actors.operations!.id],
+    );
+    const me = await call("GET", "/v1/me", { cookie: user.cookie });
+    expect(me.json().contract).toBe("validated");
+    // The role is checked first: a `user` learns nothing from the staff filter's own refusal.
+    const r = await call("GET", `/v1/contracts?company_id=${admin.company}`, {
+      cookie: user.cookie,
+    });
+    expect([r.statusCode, r.json().error.code]).toEqual([403, "ACCESS_DENIED"]);
   });
 
   it("EX09 EX12: a removed member is refused on the next call with the same cookie", async () => {

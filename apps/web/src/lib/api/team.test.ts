@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMemoryStorage } from "../storage";
-import type { Session } from "../data/session";
+import { getSession, setSession, type Session } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "./errors";
 import { createApiClient } from "./client";
 import { createApiMerchant } from "./team";
@@ -240,6 +240,46 @@ describe("company", () => {
     expect(asked).toEqual(["approved", "draft"]);
     const empty = setup(() => contracts([]));
     expect(await empty.port.getContract(SESSION)).toEqual({ state: "none" });
+  });
+
+  it("EX12 H5 R104: accountAllowed asks /v1/me only, never the HTTP cache, and never the contracts", async () => {
+    for (const [state, allowed] of [
+      ["validated", true],
+      ["pending", false],
+      [null, false],
+    ] as const) {
+      const { calls, port } = setup(() =>
+        json(200, { user_id: "usr-1", account_id: "acc-1", contract: state }),
+      );
+      expect(await port.accountAllowed(SESSION)).toBe(allowed);
+      expect(calls).toMatchObject([{ method: "GET", path: "/v1/me", cache: "no-store" }]);
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it("R104: accountAllowed writes the state it was told in the session copy", async () => {
+    vi.stubGlobal("window", { dispatchEvent: () => true });
+    setSession({
+      ...SESSION,
+      kind: "merchant",
+      role: "user",
+      contract: "pending",
+      phoneVerified: true,
+      maskedPhone: "",
+    });
+    const { port } = setup(() =>
+      json(200, { user_id: "usr-1", account_id: "acc-1", contract: "validated" }),
+    );
+    await port.accountAllowed(SESSION);
+    expect(getSession()?.contract).toBe("validated");
+    vi.unstubAllGlobals();
+  });
+
+  it("R104: accountAllowed throws AuthRequiredError on a 401 and ServerError on a 500", async () => {
+    const out = setup(() => json(401, err("AUTH_REQUIRED")));
+    await expect(out.port.accountAllowed(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
+    const broken = setup(() => json(500, err("INTERNAL")));
+    await expect(broken.port.accountAllowed(SESSION)).rejects.toBeInstanceOf(ServerError);
   });
 
   it("PRO-01: 401 asks to sign in; a 500 is a ServerError with the trace id", async () => {

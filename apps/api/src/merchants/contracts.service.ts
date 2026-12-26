@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { requireMoneyReader, type CompanyMoneyPort } from "./company-money.ts";
 
 // MER1 (PRO-01, CMD-05, R104): the contracts of the merchants. Operations or admin prepares one, operations approves it (admin cannot), the previous
 // approved contract of the company ends in the same transaction. The rules that need the rows (the company, the state, the end of the previous
@@ -27,11 +28,15 @@ export interface ContractsPort {
 
 export class ContractsService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: ContractsPort; now?: () => Date }) {
+  constructor(
+    private readonly d: { port: ContractsPort; admins: CompanyMoneyPort; now?: () => Date },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
   async list(actor: Actor, q: ContractListQuery): Promise<ContractListOut> {
+    // H5: the terms are for the company's admins. The RLS still shows them to every member, as `/v1/me` reads the contract state under it.
+    await requireMoneyReader(this.d.admins, actor);
     // `company_id` is a staff filter: a merchant who sends it (even its own company) is refused.
     if (q.companyId !== undefined && actor.role === "merchant")
       throw new ApiError("VALIDATION_FAILED", [{ name: "company_id", reason: "staffOnly" }]);

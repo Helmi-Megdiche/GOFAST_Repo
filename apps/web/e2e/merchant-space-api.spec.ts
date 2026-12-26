@@ -200,6 +200,9 @@ const CREATED: S["OrderImport"] = {
   ),
 };
 
+/** The routes a member who is not the company's admin is refused (H5). */
+const ADMINS_ONLY = /^\/v1\/(contracts|credit-balance|cod-payouts|invoices)/;
+
 /** The text fields of a multipart body, as Chromium sends it. */
 function parts(body: string): Record<string, string | null> {
   const out: Record<string, string | null> = {};
@@ -226,10 +229,39 @@ const CONTRACT: S["Contract"] = {
   ended_at: null,
 };
 
-/** `lowered`: still an `admin` to the screen, a `user` to the API (role changed while signed in). */
+/** `GET /v1/me` of the signed-in member. */
+const me = (role: "admin" | "user", contract: "validated" | "pending") => ({
+  account_id: COMPANY,
+  user_id: COMPANY,
+  kind: "merchant",
+  role,
+  contract,
+  phone_verified: true,
+  email_verified: false,
+  name: "Boutique Test",
+  phone: "+21620000011",
+  email: null,
+  google: false,
+  locale: "fr",
+  notifications: NOTIFICATIONS,
+  suspended: false,
+});
+
+/**
+ * `lowered`: still an `admin` to the screen, a `user` to the API (role changed while signed in).
+ * `contract` is what `/v1/me` answers.
+ */
 async function fakeApi(
   page: Page,
-  { role = "admin", lowered = false }: { role?: "admin" | "user"; lowered?: boolean } = {},
+  {
+    role = "admin",
+    lowered = false,
+    contract = "pending",
+  }: {
+    role?: "admin" | "user";
+    lowered?: boolean;
+    contract?: "validated" | "pending";
+  } = {},
 ) {
   const refused = role === "user" || lowered;
   const state = {
@@ -298,29 +330,13 @@ async function fakeApi(
   function answer(method: string, url: URL, body: string | null): Reply {
     const path = url.pathname;
     const ok = (value: unknown, status = 200) => ({ status, body: value });
+    // H5, as the API: the money and the contracts of a company are refused to who is not its admin.
+    if (refused && ADMINS_ONLY.test(path)) return { status: 403, body: err(403) };
     if (path === "/v1/contracts") {
       const items = url.searchParams.getAll("status").includes("approved") ? [CONTRACT] : [];
       return ok({ items, next_cursor: null });
     }
-    if (path === "/v1/me") {
-      return ok({
-        account_id: COMPANY,
-        user_id: COMPANY,
-        kind: "merchant",
-        role,
-        // An older copy than /v1/contracts, which the import page asks.
-        contract: "pending",
-        phone_verified: true,
-        email_verified: false,
-        name: "Boutique Test",
-        phone: "+21620000011",
-        email: null,
-        google: false,
-        locale: "fr",
-        notifications: NOTIFICATIONS,
-        suspended: false,
-      });
-    }
+    if (path === "/v1/me") return ok(me(role, contract));
     if (path === "/v1/me/company") {
       return ok({
         id: COMPANY,
@@ -331,9 +347,6 @@ async function fakeApi(
       });
     }
     if (path === "/v1/services") return ok(catalog());
-    // H5, as the API: the money of a company is refused to who is not its admin.
-    if (refused && /^\/v1\/(credit-balance|cod-payouts|invoices)/.test(path))
-      return { status: 403, body: err(403) };
     if (path === "/v1/me/merchant-dashboard")
       return ok(refused ? { ...DASHBOARD, cod: null } : DASHBOARD);
     if (path === "/v1/credit-balance") return ok(state.balance);
@@ -950,9 +963,9 @@ for (const locale of LOCALES) {
   }
 }
 
-/** The calls on a money route. */
+/** The calls on an admins' route. */
 const moneyCalls = (api: Awaited<ReturnType<typeof fakeApi>>) =>
-  api.state.calls.filter((c) => /^\/v1\/(credit-balance|cod-payouts|invoices)/.test(c.path));
+  api.state.calls.filter((c) => ADMINS_ONLY.test(c.path));
 const navLink = (page: Page, href: string) =>
   page.getByRole("navigation").locator(`a[href$="${href}"]`);
 
@@ -997,26 +1010,67 @@ test("PRO-01 H5: the home of a company user has the generic title and does not a
   expect(api.calls("GET", "/v1/me/company")).toHaveLength(0);
 });
 
+const payment = (page: Page) => main(page).locator('select:has(option[value="account"])');
+
+/**
+ * A `user` on the import. `/v1/me` is read twice on the way in: by the page's guard, then by the
+ * import for the contract state (H5). `guard` and `read` are those two answers.
+ */
+async function userImport(
+  page: Page,
+  guard: "validated" | "pending",
+  read: "validated" | "pending" | "fails",
+) {
+  const api = await fakeApi(page, { role: "user", contract: read === "fails" ? guard : read });
+  api.plan(
+    "GET /v1/me",
+    { status: 200, body: me("user", guard) },
+    ...(read === "fails" ? [{ status: 500, body: err(500) }] : []),
+  );
+  await fillImport(page);
+  return api;
+}
+
+/** Check, create, no alert at either step. */
+async function completeImport(page: Page) {
+  await verify(page);
+  await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeVisible();
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+  await button(page, CREATE).click();
+  await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeVisible();
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+}
+
 test("EX09 H5: a company user with an approved contract imports on account by default, and no balance is asked for", async ({
   page,
 }) => {
-  const api = await fakeApi(page, { role: "user" });
-  await fillImport(page);
-  await expect(main(page).locator('select:has(option[value="account"])')).toHaveValue("account");
-  await verify(page);
-  await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeVisible();
-  expect(api.imports()[0]).toMatchObject({ payment_mode: "account" });
+  // Approved after the page's guard read it: the import asks again.
+  const api = await userImport(page, "pending", "validated");
+  await expect(payment(page)).toHaveValue("account");
+  await completeImport(page);
+  expect(api.imports().map((sent) => [sent.dry_run, sent.payment_mode])).toEqual([
+    ["true", "account"],
+    ["false", "account"],
+  ]);
   expect(moneyCalls(api)).toEqual([]);
 });
 
 test("EX09 H5: a company user with no approved contract imports in cash by default", async ({
   page,
 }) => {
-  const api = await fakeApi(page, { role: "user" });
-  const none = { status: 200, body: { items: [], next_cursor: null } };
-  api.plan("GET /v1/contracts", none, none);
-  await fillImport(page);
-  await expect(main(page).locator('select:has(option[value="account"])')).toHaveValue("cashPickup");
+  const api = await userImport(page, "validated", "pending");
+  await expect(payment(page)).toHaveValue("cashPickup");
+  expect(moneyCalls(api)).toEqual([]);
+});
+
+test("EX09 H5: a company user whose contract state cannot be read imports in cash", async ({
+  page,
+}) => {
+  const api = await userImport(page, "validated", "fails");
+  await expect(payment(page)).toHaveValue("cashPickup");
+  await completeImport(page);
+  // The guard's read, then the one that failed.
+  expect(api.calls("GET", "/v1/me")).toHaveLength(2);
   expect(moneyCalls(api)).toEqual([]);
 });
 
