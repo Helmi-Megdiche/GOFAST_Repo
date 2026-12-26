@@ -3,6 +3,7 @@ import { serverClock } from "../../server-clock";
 import { phonePlatform, signInTransport } from "../../platform";
 import { getDeviceId, isDeviceIdStored } from "../device-id";
 import type {
+  ChangePinResult,
   DeviceStatus,
   DriverAuthPort,
   DriverSession,
@@ -15,7 +16,7 @@ import type {
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { cookieMark } from "./cookie-mark";
 import { NetworkError, asErrorBody } from "./errors";
-import type { OfflineCopy } from "./offline-copy";
+import { readManagerPhone, type OfflineCopy } from "./offline-copy";
 import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
 import { endTurn, whoAsked } from "./session-turn";
 import { createDriverVault } from "./vault";
@@ -33,6 +34,26 @@ export type ApiAuthOptions = Omit<ApiClientOptions, "onUnauthorized"> & {
   /** #612, ZC2: what opens the app without network (the Android app, or the installed web app). */
   copy?: OfflineCopy;
 };
+
+/** `pin_changed_at` of a `DriverMe`; undefined when the answer says nothing readable. */
+const pinStamp = (me: DriverMe): string | null | undefined => {
+  const value: unknown = me.pin_changed_at;
+  return value === null || typeof value === "string" ? value : undefined;
+};
+
+/** The answer of a refused PIN change (contract `PUT /v1/driver/pin`). Anything it does not list is `unavailable`. */
+function pinRefusal(status: number, error: unknown): ChangePinResult {
+  const field = asErrorBody(error)?.error.fields[0];
+  if (status === 422 && field?.name === "current_pin" && field.reason === "wrong") {
+    return { ok: false, reason: "wrong" };
+  }
+  if (status === 422 && field?.name === "new_pin" && field.reason === "unchanged") {
+    return { ok: false, reason: "unchanged" };
+  }
+  if (status === 400) return { ok: false, reason: "badFormat" };
+  if (status === 409) return { ok: false, reason: "busy" };
+  return { ok: false, reason: "unavailable" };
+}
 
 /** Retry-After in seconds, or null when missing or unreadable. */
 function retryAfterMs(response: Response): number | null {
@@ -83,9 +104,15 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const deviceId = options.deviceId ?? getDeviceId;
   let session: DriverSession | null = null;
   const listeners = new Set<() => void>();
+  /** AL20: `pin_changed_at` of the last `DriverMe`, in memory only. It tells whether a change whose answer was lost was made. */
+  let pinChangedAt: string | null | undefined;
+  /** How many `DriverMe` were read. */
+  let reads = 0;
   const setSession = (next: DriverSession | null) => {
-    const changed = next?.driverId !== session?.driverId || (next === null) !== (session === null);
-    if (changed && session !== null) endTurn();
+    const other = next?.driverId !== session?.driverId || (next === null) !== (session === null);
+    const changed = other || next?.managerPhone !== session?.managerPhone;
+    if (other && session !== null) endTurn();
+    if (other || next === null) pinChangedAt = undefined;
     session = next;
     if (changed) listeners.forEach((listener) => listener());
   };
@@ -123,7 +150,15 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     driverId: me.driver_id,
     firstName: me.first_name,
     deviceId: deviceId(),
+    managerPhone: readManagerPhone(me.manager_phone),
   });
+
+  /** Takes a `DriverMe` as the session. */
+  function accept(me: DriverMe) {
+    setSession(toSession(me));
+    pinChangedAt = pinStamp(me);
+    reads += 1;
+  }
 
   /** Asks the server who is signed in. True when it said (200, 401, or another answer under 500), false on a lost answer or a 5xx. */
   async function ask(used: string | null): Promise<boolean> {
@@ -133,7 +168,8 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
       if (usedToken() !== used) return true;
       if (response.status === 200 && isMe(data)) {
         void copy?.keepOnly(data.driver_id);
-        setSession(toSession(data));
+        void copy?.saveManagerPhone(data.driver_id, readManagerPhone(data.manager_phone));
+        accept(data);
         return true;
       }
       if (response.status === 401) {
@@ -287,7 +323,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
           endTurn();
           // Asked before the screens hear of the session, so their first save finds the copy.
           const started = tokens ? undefined : copy?.start(toSession(data), cookieMark.renew());
-          setSession(toSession(data));
+          accept(data);
           await started;
           return { ok: true, session: toSession(data) };
         }
@@ -321,6 +357,64 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         if (session === null) return unavailable;
         if (said) await copy?.start(session, cookieMark.renew());
         return { ok: true, session };
+      }
+    },
+
+    async changePin({ current, next }): Promise<ChangePinResult> {
+      await tokens?.load();
+      const used = usedToken();
+      const before = pinChangedAt;
+      const driver = session?.driverId;
+
+      /** No usable answer: the change is not replayed, `pin_changed_at` tells whether it was made. */
+      const lost = async (): Promise<ChangePinResult> => {
+        if (session === null) return { ok: false, reason: "signedOut" };
+        const mark = reads;
+        await ask(usedToken());
+        // `ask` changed it: the server may have ended the session.
+        const now = session as DriverSession | null;
+        if (now === null) return { ok: false, reason: "signedOut" };
+        const moved =
+          reads !== mark &&
+          now.driverId === driver &&
+          before !== undefined &&
+          typeof pinChangedAt === "string" &&
+          pinChangedAt !== before;
+        if (moved) return { ok: true };
+        // The server may still make this change: the value just read must not make a later lost answer look like a success.
+        pinChangedAt = undefined;
+        return { ok: false, reason: "unknown" };
+      };
+
+      try {
+        const { response, error } = await client.PUT("/v1/driver/pin", {
+          body: { current_pin: current, new_pin: next },
+        });
+        if (response.status === 204) {
+          // The value held is the one of before this change: forgotten even if the read below is lost.
+          pinChangedAt = undefined;
+          await ask(usedToken()).catch(() => false);
+          return { ok: true };
+        }
+        if (response.status === 401) {
+          // With the cookie, the client has already ended the session.
+          if (bearer) {
+            if (usedToken() !== used) return { ok: false, reason: "unavailable" };
+            await forget();
+          }
+          return { ok: false, reason: "signedOut" };
+        }
+        if (response.status === 429) {
+          const wait = retryAfterMs(response);
+          return wait === null
+            ? { ok: false, reason: "unavailable" }
+            : { ok: false, reason: "locked", lockedUntil: serverNow() + wait };
+        }
+        if (response.status >= 500) return await lost();
+        return pinRefusal(response.status, error);
+      } catch (error) {
+        if (!(error instanceof NetworkError)) throw error;
+        return lost();
       }
     },
 
