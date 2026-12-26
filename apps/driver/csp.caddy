@@ -1,0 +1,5 @@
+# The Content-Security-Policy of the driver web app (#650), enforced. infra/docker/driver.Caddyfile imports this line; the e2e reads it
+# (scripts/csp.ts). The Android app does not pass through Caddy and has none.
+# script-src: the hash is the theme script of index.html (src/csp.test.ts gives the new one), wasm-unsafe-eval the barcode scanner's wasm.
+# style-src: React and the libraries set style attributes. img-src blob: the proof photos. connect-src: /v1 and the live channel are on this host.
+Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-pCHp971j+92u8oNyk3S1p8baVLHBkhOi8UyW1duKE/8='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

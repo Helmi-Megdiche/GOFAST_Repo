@@ -217,19 +217,28 @@ test("LIV-01 ZC2: another driver on the same phone: reopened without network, on
   await expect(again.getByText(FIRST.shop)).toHaveCount(0);
 });
 
+/** The answer of a worker, or null: a question sent to a worker while it stops may never be answered. */
+const ask = <T>(answer: Promise<T>): Promise<T | null> => {
+  let timer: NodeJS.Timeout;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), 500);
+  });
+  return Promise.race([answer.catch(() => null), late]).finally(() => clearTimeout(timer));
+};
+
 /** True when no worker of the app waits or installs any more: the browser lets the new one in once every page is closed. */
 const tookOver = async (context: BrowserContext) => {
   const states = await Promise.all(
     context.serviceWorkers().map((worker) =>
-      worker
-        .evaluate(() => {
+      ask(
+        worker.evaluate(() => {
           const { registration } = self as unknown as { registration: ServiceWorkerRegistration };
           return !registration.waiting && !registration.installing;
-        })
-        // The old worker is gone.
-        .catch(() => null),
+        }),
+      ),
     ),
   );
+  // Without the old worker, which is gone.
   const alive = states.filter((state) => state !== null);
   return alive.length > 0 && alive.every(Boolean);
 };

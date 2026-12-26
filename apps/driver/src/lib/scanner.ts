@@ -16,6 +16,10 @@ export interface ScannerPort {
   start(video: HTMLVideoElement, onCode: (code: string) => void): Promise<ScannerStart>;
   /** Stops the camera tracks and the reading. Safe to call twice, or before `start` ended. */
   stop(): void;
+  /** ZC8: whether the open camera has a lamp. Looks once more shortly after when it does not say so yet. */
+  hasTorch(): Promise<boolean>;
+  /** False when it could not be switched (refusal, no camera, stopped). Never throws. */
+  setTorch(on: boolean): Promise<boolean>;
 }
 
 /** The part of the standard `BarcodeDetector` that is used. */
@@ -26,7 +30,15 @@ export type ScannerDeps = {
   loadDetector?: () => Promise<Detector>;
   /** Time between two readings of the video. */
   intervalMs?: number;
+  /** The pause before the second look at the lamp: some Android WebViews fill the capabilities after the stream starts. */
+  wait?: () => Promise<void>;
 };
+
+const TORCH_RECHECK_MS = 500;
+
+/** `torch` is not in the DOM types. */
+const torchOf = (track: MediaStreamTrack | undefined) =>
+  (track?.getCapabilities?.() as { torch?: boolean } | undefined)?.torch === true;
 
 /** The ponyfill and its local wasm, loaded on first use. */
 async function loadDefaultDetector(): Promise<Detector> {
@@ -64,7 +76,33 @@ export function createScanner(deps: ScannerDeps = {}): ScannerPort {
     video = null;
   };
 
+  const videoTrack = () => stream?.getVideoTracks()[0];
+
   return {
+    async hasTorch() {
+      const mine = generation;
+      try {
+        if (stream === null) return false;
+        if (torchOf(videoTrack())) return true;
+        await (deps.wait?.() ?? new Promise((resolve) => setTimeout(resolve, TORCH_RECHECK_MS)));
+        return mine === generation && torchOf(videoTrack());
+      } catch {
+        return false;
+      }
+    },
+    async setTorch(on) {
+      const mine = generation;
+      const track = stream === null ? undefined : videoTrack();
+      if (track === undefined) return false;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+        // An `advanced` constraint the camera cannot meet is ignored, not refused: believe what the track says, when it says it.
+        const now = (track.getSettings?.() as { torch?: boolean } | undefined)?.torch;
+        return mine === generation && (now === undefined || now === on);
+      } catch {
+        return false;
+      }
+    },
     async start(target, onCode) {
       release();
       const mine = ++generation;

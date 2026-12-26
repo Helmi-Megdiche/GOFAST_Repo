@@ -60,6 +60,13 @@ export function fill(message: string, params: Record<string, string>): string {
 export const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** As tall as the page, so that the tab bar hides no row from axe (a half-covered target reads as too small). */
+export const wholePage = async (page: Page) =>
+  page.setViewportSize({
+    width: page.viewportSize()?.width ?? 360,
+    height: await page.evaluate(() => document.documentElement.scrollHeight + 100),
+  });
+
 export async function shot(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });

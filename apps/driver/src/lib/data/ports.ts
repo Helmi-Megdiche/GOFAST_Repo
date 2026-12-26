@@ -659,7 +659,29 @@ export type ActivityRefusal =
 
 export type ActivityResult<T> = { ok: true; value: T } | { ok: false; reason: ActivityRefusal };
 
-/** The signed-in driver's own history and planning, never another's. Nothing throws for a network or server problem. */
+/** ZC8 (GES-03, AL20): the driver's vehicle and papers (contract `DriverOwnVehicle`). The server applies the rules (R302). */
+export type VehicleKind = "scooter" | "moto" | "voiture" | "utilitaire_leger";
+export const PAPER_KINDS = ["licence", "insurance", "inspection"] as const;
+export type PaperKind = (typeof PAPER_KINDS)[number];
+export type PaperState = "ok" | "expired" | "missing";
+export type OwnPaper = {
+  paper: PaperKind;
+  state: PaperState;
+  /** The last valid day (Africa/Tunis, `YYYY-MM-DD`). Null when missing. */
+  until: string | null;
+  /** Days from today to `until`: 0 on the last valid day, negative once ended. */
+  daysLeft: number | null;
+  toRenew: boolean;
+  blocksMissions: boolean;
+};
+export type OwnVehicle = {
+  /** Null: no vehicle, which refuses every assignment. */
+  vehicle: { kind: VehicleKind | null; plate: string | null } | null;
+  /** Licence, insurance, inspection, in this order. */
+  papers: OwnPaper[];
+};
+
+/** The signed-in driver's own history, planning and vehicle, never another's. Nothing throws for a network or server problem. */
 export interface ActivityPort {
   /** Without a month: the current one. */
   history(month?: string): Promise<ActivityResult<DriverHistory>>;
@@ -667,6 +689,8 @@ export interface ActivityPort {
   planning(): Promise<ActivityResult<Planning>>;
   /** The whole list of the days the driver cannot work: it replaces the previous one. Replay by state. */
   setUnavailableDays(days: string[]): Promise<ActivityResult<Planning>>;
+  /** ZC8. Never kept on the phone. */
+  vehicle(): Promise<ActivityResult<OwnVehicle>>;
 }
 
 /** ESP-07 (XC4): the chat with the person who ordered, during a delivery (contract `MissionChat`). No name, phone or account of theirs. */

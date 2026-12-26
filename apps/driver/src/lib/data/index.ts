@@ -149,6 +149,7 @@ export function positionPort(): PositionPort {
 export { DutyRefused } from "./ports";
 export { MISSION_CASH_REASONS } from "./ports";
 export { PLANNING_STATES } from "./ports";
+export { PAPER_KINDS } from "./ports";
 export type {
   ActivityPort,
   ActivityRefusal,
@@ -156,6 +157,11 @@ export type {
   DriverHistory,
   HistoryDay,
   HistoryMission,
+  OwnPaper,
+  OwnVehicle,
+  PaperKind,
+  PaperState,
+  VehicleKind,
   Planning,
   PlanningDay,
   PlanningState,
