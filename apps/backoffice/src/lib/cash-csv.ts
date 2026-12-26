@@ -1,9 +1,10 @@
+import { csvFile } from "@fastgo/domain";
 import { formatMillimes, type Locale } from "@fastgo/i18n";
 import { cashStatusKey, type CashSession, type CashStatusKey } from "./cash";
 import { todayTunis } from "./dates";
-import { BOM, csvCell, tunisStamp } from "./orders-csv";
+import { tunisStamp } from "./orders-csv";
 
-// ZB5 FIN-06 DR27 DR29: the CSV export of A22, one line per session. Same file rules as the orders export (BOM, CRLF, formula guard).
+// ZB5 FIN-06 DR27 DR29: the CSV export of A22, one line per session. The file rules are those of packages/domain `csvFile`.
 
 export const CASH_CSV_COLUMNS = [
   "driver",
@@ -94,9 +95,7 @@ export function cashToCsv(
       receipts(s, "cashier"),
     ]);
   }
-  const cell = (value: string | number) =>
-    typeof value === "number" ? String(value) : csvCell(value);
-  return BOM + rows.map((row) => row.map(cell).join(",")).join("\r\n");
+  return csvFile(rows);
 }
 
 /** `gofast-caisses-YYYY-MM-DD.csv`, the date being the Tunis one. */

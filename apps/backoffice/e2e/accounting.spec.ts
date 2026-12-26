@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   BALANCE,
@@ -21,6 +22,7 @@ import {
   stallBody,
   type Call,
 } from "./helpers";
+import { downloadsOf, hold } from "./held";
 import { TODAY, TODAY_AT, onToday } from "./today";
 
 // GES-05 INV9 FIN-09 DR02 DR26 (A24 Comptabilité), against a faked /v1: the journals, the ledger, the trial balance, the month closing and
@@ -183,6 +185,61 @@ test("FIN-09: an export that stalls has a minute, then the screen says it failed
   await page.clock.runFor(2_000);
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
   await expect(invoices).toHaveAttribute("aria-busy", "false");
+  // The error is of the period asked: another period starts without it.
+  await exportFrom(page).fill("2026-12-02");
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+});
+
+/** The page has other periods: this is the first day of the export card. */
+const exportFrom = (page: Page) =>
+  page.locator('section[aria-labelledby="export-title"]').getByLabel("Du", { exact: true });
+
+/** The export answers a file that names its period; the first one is held until `release()`. */
+async function openHeldExport(page: Page) {
+  await signIn(page, "accountant");
+  await page.route(`**${PATH}?*`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/csv",
+      body: `from ${new URL(route.request().url()).searchParams.get("from")}`,
+    }),
+  );
+  const release = await hold(page, (url) => url.pathname === PATH);
+  await page.goto("/fr/comptabilite");
+  const invoices = page.getByRole("button", { name: "Factures", exact: true });
+  await invoices.click();
+  await expect(invoices).toHaveAttribute("aria-busy", "true");
+  const finish = async () => {
+    const old = page.waitForResponse((r) => new URL(r.url()).pathname === PATH);
+    release();
+    await (await old).finished();
+  };
+  return { invoices, finish, downloads: downloadsOf(page) };
+}
+
+test("FIN-09: a period changed during the export: no file of the old period", async ({ page }) => {
+  const { invoices, finish, downloads } = await openHeldExport(page);
+  await exportFrom(page).fill("2026-12-02");
+  await expect(invoices).toHaveAttribute("aria-busy", "false");
+  await finish();
+  const next = page.waitForEvent("download");
+  await invoices.click();
+  expect(readFileSync(await (await next).path(), "utf8")).toBe("from 2026-12-02");
+  expect(downloads).toHaveLength(1);
+});
+
+test("FIN-09: leaving the page during the export: no file", async ({ page }) => {
+  const { invoices, finish, downloads } = await openHeldExport(page);
+  await page.getByRole("link", { name: "Factures", exact: true }).first().click();
+  await expect(page.locator("main h1")).toHaveText("Factures");
+  await finish();
+  await page.goBack();
+  // Another period, so that a late file of the left export is not taken for the new one.
+  await exportFrom(page).fill("2026-12-02");
+  const next = page.waitForEvent("download");
+  await invoices.click();
+  expect(readFileSync(await (await next).path(), "utf8")).toBe("from 2026-12-02");
+  expect(downloads).toHaveLength(1);
 });
 
 test("FIN-09 DR26: a 400 tooLong of the API is shown on the Au field", async ({ page }) => {

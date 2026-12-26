@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { parseCsv } from "./csv";
+import { downloadsOf, hold } from "./held";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me, type Call } from "./helpers";
 
 // ADM7 (A32), DR35 T49 R805, against a fake /v1. Fake names only.
@@ -301,8 +303,8 @@ test("DR35: the export writes a CSV of the period, in the language of the screen
   ]);
   expect(file.suggestedFilename()).toBe("gofast-journal-2026-11-01-2026-11-05.csv");
   const csv = readFileSync(await file.path(), "utf8");
-  expect(csv.startsWith("\uFEFFDate,Utilisateur,Rôle")).toBe(true);
-  expect(csv).toContain("Annulation de règlement,paymentCanceled");
+  expect(csv.startsWith("\uFEFFDate;Utilisateur;Rôle")).toBe(true);
+  expect(csv).toContain("Annulation de règlement;paymentCanceled");
 });
 
 test("DR35: a failed page gives an error and no file", async ({ page }) => {
@@ -313,6 +315,109 @@ test("DR35: a failed page gives an error and no file", async ({ page }) => {
   await page.getByRole("button", { name: "Exporter" }).click();
   await expect(page.getByText("L'export a échoué.")).toBeVisible();
   expect(downloads).toBe(0);
+});
+
+// An export must never save the file of filters the person has left.
+
+const exportButton = (page: Page) => page.getByRole("button", { name: "Exporter" });
+const exporting = (page: Page) => page.locator('main button[aria-busy="true"]');
+const isExport = (url: URL) =>
+  url.pathname === "/v1/audit-events" && url.searchParams.get("limit") === "100";
+const chooseType = (page: Page) =>
+  page.getByLabel("Type", { exact: true }).selectOption("paymentCanceled");
+
+/** The export of every type is two pages; the one of the chosen type holds one other entry, so a file says which filter made it. */
+async function openExport(page: Page) {
+  await open(page, "admin");
+  await page.route(isExport, (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const typed = query.has("action");
+    const last = typed || query.has("cursor");
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [entry(typed ? 9 : 1, { request_id: typed ? "tr-typed" : "tr-all" })],
+        next_cursor: last ? null : "next",
+      }),
+    });
+  });
+  await expect(rows(page)).toHaveCount(4);
+}
+
+/** The request ids of the file that the button gives now. */
+async function exported(page: Page) {
+  const download = page.waitForEvent("download");
+  await exportButton(page).click();
+  const text = readFileSync(await (await download).path(), "utf8");
+  return parseCsv(text)
+    .slice(1)
+    .map((row) => row[11])
+    .filter(Boolean);
+}
+
+/** Lets the held export go on and waits for its last page: a file made from it would come before the next one. */
+async function finish(page: Page, release: () => void, lastPage: string) {
+  const last = page.waitForResponse(
+    (r) => isExport(new URL(r.url())) && r.url().includes(lastPage),
+  );
+  release();
+  await (await last).finished();
+}
+
+test("DR35: a filter changed during the export: no file of the old filters", async ({ page }) => {
+  await openExport(page);
+  const downloads = downloadsOf(page);
+  const release = await hold(page, isExport);
+  await exportButton(page).click();
+  await expect(exporting(page)).toHaveCount(1);
+  await chooseType(page);
+  await expect(page).toHaveURL(/type=paymentCanceled/);
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
+  await finish(page, release, "cursor=next");
+  expect(await exported(page)).toEqual(["tr-typed"]);
+  expect(downloads).toHaveLength(1);
+});
+
+test("DR35: Back to the earlier filters during the export: no file", async ({ page }) => {
+  await openExport(page);
+  await chooseType(page);
+  await expect(page).toHaveURL(/type=paymentCanceled/);
+  const downloads = downloadsOf(page);
+  const release = await hold(page, isExport);
+  await exportButton(page).click();
+  await expect(exporting(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/type=/);
+  await finish(page, release, "action=");
+  expect(await exported(page)).toEqual(["tr-all", "tr-all"]);
+  expect(downloads).toHaveLength(1);
+});
+
+test("DR35: leaving the log by the menu during the export: no file", async ({ page }) => {
+  await openExport(page);
+  const downloads = downloadsOf(page);
+  const release = await hold(page, isExport);
+  await exportButton(page).click();
+  await expect(exporting(page)).toHaveCount(1);
+  await page.getByRole("link", { name: "Commandes", exact: true }).click();
+  await expect(page.locator("main h1")).toHaveText("Commandes");
+  await finish(page, release, "cursor=next");
+  await page.getByRole("link", { name: "Journal d'audit", exact: true }).click();
+  await expect(rows(page)).toHaveCount(4);
+  expect(await exported(page)).toEqual(["tr-all", "tr-all"]);
+  expect(downloads).toHaveLength(1);
+});
+
+test("DR35: an export while the new filter's entries are still read holds the new filter's", async ({
+  page,
+}) => {
+  await openExport(page);
+  await hold(page, (url) => url.searchParams.has("action") && !isExport(url));
+  await chooseType(page);
+  await expect(page).toHaveURL(/type=paymentCanceled/);
+  await expect(rows(page)).toHaveCount(0);
+  expect(await exported(page)).toEqual(["tr-typed"]);
 });
 
 for (const locale of LOCALES)

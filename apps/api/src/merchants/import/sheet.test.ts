@@ -1,3 +1,4 @@
+import { csvFile } from "@fastgo/domain";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { SheetError } from "./sheet.ts";
@@ -32,6 +33,14 @@ describe("T08 parseCsv (RFC 4180)", () => {
       { line: 3, cells: ["Ali", "1,5"] },
       { line: 5, cells: ["Sana", "2"] },
     ]);
+  });
+  it("reads back a file made by the platform's CSV writer, cell for cell", () => {
+    const rows = [
+      ["nom", "adresse", "note"],
+      ["Hélène B.", "12, rue de Marseille; Tunis", 'dit "bis"'],
+      ["محمد", "ligne 1\nligne 2", "a\tb"],
+    ];
+    expect(csv(csvFile(rows)).map((r) => r.cells)).toEqual(rows);
   });
   it("refuses bytes that are not UTF-8 and a quote that never closes as unreadable", () => {
     expect(reason(() => parseCsv(Buffer.from([0x6e, 0x6f, 0x6d, 0x0a, 0xe9]), 10))).toBe(

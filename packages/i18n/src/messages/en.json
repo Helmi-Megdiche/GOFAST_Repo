@@ -2584,6 +2584,7 @@
         "zonesError": "Could not load the zones.",
         "labels": {
           "button": "Print labels",
+          "format": "Label format",
           "busy": "Preparing…",
           "column": "Selection",
           "selectOrder": "Select order {number}",

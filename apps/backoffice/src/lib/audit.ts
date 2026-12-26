@@ -1,12 +1,12 @@
 import type { components, paths } from "@fastgo/contract";
-import { rightOf, type BackofficeRole } from "@fastgo/domain";
+import { rightOf, type BackofficeRole, csvFile } from "@fastgo/domain";
 import { failureOf, listAnswer, readOne, type Failure, type ListAnswer } from "./answers";
 import type { OneAnswer } from "./answers";
 import type { ApiClient } from "./api";
 import { dayNumber } from "./dates";
 import { TEXT_LANGS, formatTime, type TextLang } from "./settings";
 import type { WeeklyShift } from "./planning";
-import { BOM, csvCell, tunisStamp } from "./orders-csv";
+import { tunisStamp } from "./orders-csv";
 
 // ADM7 (A32, DR35, R805, T49): the audit log, its filters, what an entry changed, and the CSV.
 
@@ -553,7 +553,7 @@ export function auditCsv(events: readonly AuditEvent[], labels: AuditCsvLabels):
       labels.intact(e.intact),
       e.request_id ?? "",
     ]);
-  return BOM + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+  return csvFile(rows);
 }
 
 export const auditFileName = (from: string, to: string): string =>

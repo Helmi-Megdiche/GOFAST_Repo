@@ -13,7 +13,8 @@ describe("CSV downloads", () => {
   it.each(["=1+1", "+216", "-2", "@x", "\tx", "\n=1"])(
     "PRO-02: %j is not run as a formula",
     (value) => {
-      expect(toCsv([[value]])).toContain(`'${value}`);
+      // A leading line break gets a second apostrophe: a spreadsheet may cut the cell there.
+      expect(toCsv([[value]])).toContain(`'${value.replace("\n=", "\n'=")}`);
     },
   );
 

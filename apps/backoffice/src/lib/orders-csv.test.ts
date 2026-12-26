@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  CSV_COLUMNS,
-  csvCell,
-  csvFileName,
-  ordersToCsv,
-  type CsvLabels,
-  type CsvOrder,
-} from "./orders-csv";
+import { CSV_COLUMNS, csvFileName, ordersToCsv, type CsvLabels, type CsvOrder } from "./orders-csv";
 
 // BO-03: the CSV export of A02. Fake orders only.
 const labels: CsvLabels = {
@@ -45,39 +38,16 @@ const order = (over: Partial<CsvOrder> = {}): CsvOrder => ({
   ...over,
 });
 
-describe("csvCell (RFC 4180 and formula guard)", () => {
-  it("leaves a plain value alone", () => expect(csvCell("abc")).toBe("abc"));
-  it("quotes a comma, a quote, CR and LF, and doubles inner quotes", () => {
-    expect(csvCell("a,b")).toBe('"a,b"');
-    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
-    expect(csvCell("a\nb")).toBe('"a\nb"');
-    expect(csvCell("a\r\nb")).toBe('"a\r\nb"');
-  });
-  it.each(["=1+1", "+1", "-1", "@x", "\tx", "\rx"])("guards %j with a leading apostrophe", (v) => {
-    expect(csvCell(v).replace(/^"/, "")).toMatch(/^'/);
-  });
-  it("guards a formula after a `;` or a line break, where a spreadsheet may cut the cell", () => {
-    expect(csvCell("vu;=1+1")).toBe("vu;'=1+1");
-    expect(csvCell("vu; @x;-2")).toBe("vu; '@x;'-2");
-    expect(csvCell("vu\n+1")).toBe(`"vu\n'+1"`);
-    expect(csvCell("a-b; c=d")).toBe("a-b; c=d");
-    expect(csvCell('x;"=1+1;')).toBe(`"x;""'=1+1;"`);
-    expect(csvCell("x;\u00a0=1")).toBe("x;\u00a0'=1");
-  });
-  it("quotes a guarded value that also needs quotes", () => {
-    expect(csvCell("=A1,B1")).toBe(`"'=A1,B1"`);
-  });
-});
-
 describe("ordersToCsv", () => {
   it("starts with a UTF-8 BOM, then the header row, with CRLF line ends and no trailing blank line", () => {
     const csv = ordersToCsv([order(), order({ tracking_number: "FG-AAAA-BBBB" })], labels);
     expect(csv.startsWith("\uFEFF")).toBe(true);
-    const lines = csv.slice(1).split("\r\n");
+    const lines = csv.slice(1, -2).split("\r\n");
     expect(lines).toHaveLength(3);
-    expect(lines[0]).toBe(CSV_COLUMNS.map((c) => labels.headers[c]).join(","));
+    expect(lines[0]).toBe(CSV_COLUMNS.map((c) => labels.headers[c]).join(";"));
     expect(csv.includes("\n\n")).toBe(false);
-    expect(csv.endsWith("\r\n")).toBe(false);
+    expect(csv.endsWith("\r\n")).toBe(true);
+    expect(csv.endsWith("\r\n\r\n")).toBe(false);
     expect(csv.replace(/\r\n/g, "").includes("\n")).toBe(false);
   });
 
@@ -94,10 +64,10 @@ describe("ordersToCsv", () => {
         "O:express",
         "P:cashPickup",
         "16660",
-        '"16,660\u00a0TND"',
+        "16,660\u00a0TND",
         "48500",
-        '"48,500\u00a0TND"',
-      ].join(","),
+        "48,500\u00a0TND",
+      ].join(";"),
     );
   });
 
@@ -111,16 +81,16 @@ describe("ordersToCsv", () => {
       .slice(1)
       .split("\r\n")[1]!;
     expect(row).toContain("Compte fermé");
-    expect(row.endsWith(',0,"0,000\u00a0TND"')).toBe(true);
+    expect(row.endsWith(";0;0,000\u00a0TND")).toBe(true);
   });
 
   it("guards a sender name that looks like a formula", () => {
     const csv = ordersToCsv([order({ sender: { name: "=HYPERLINK(1)" } })], labels);
-    expect(csv).toContain(",'=HYPERLINK(1),");
+    expect(csv).toContain(";'=HYPERLINK(1);");
   });
 
   it("gives only the header for no order", () => {
-    expect(ordersToCsv([], labels).slice(1).split("\r\n")).toHaveLength(1);
+    expect(ordersToCsv([], labels).slice(1, -2).split("\r\n")).toHaveLength(1);
   });
 });
 

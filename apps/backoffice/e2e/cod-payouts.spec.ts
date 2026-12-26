@@ -69,9 +69,9 @@ test("T28 R707 FIN-08: the accountant prepares, the statement adds up with a ded
   expect(download.suggestedFilename()).toContain(`gofast-releve-cod-${tuesday()}`);
   const csv = await readFile(await download.path(), "utf8");
   expect(csv).toContain("FG-7K4M-2QXP");
-  expect(csv).toContain("FAC-2026-0000007,");
-  expect(csv).toContain('"1152,501"');
-  expect(csv).toContain("Commerçant,Boutique Yasmine");
+  expect(csv).toContain("FAC-2026-0000007;");
+  expect(csv).toContain(";1152,501\r\n");
+  expect(csv).toContain("Commerçant;Boutique Yasmine");
 
   const date = page.getByLabel("Date du virement");
   await expect(date).toHaveValue(todayTunis());
