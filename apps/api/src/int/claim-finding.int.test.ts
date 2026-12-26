@@ -650,6 +650,7 @@ describe("T48 R801: another person's order", () => {
       o_picked_up_at: new Date(NOW - 20 * DAY),
       o_delivered_at: new Date(NOW - 10 * DAY),
       o_loss_validated_at: new Date(NOW - 5 * DAY),
+      o_report_delay_hours: 48,
     };
     expect(await facts({ id: me.id, role: "individual" }, mine.code)).toEqual([row]);
     for (const role of ["operations", "agent", "customer_service", "admin"]) {

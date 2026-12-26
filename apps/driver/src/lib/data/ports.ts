@@ -593,7 +593,8 @@ export type PositionItem = {
 export type PositionSendResult =
   | { kind: "ok"; recorded: number; ignored: number }
   | { kind: "unavailable" }
-  | { kind: "invalid"; indexes: number[] }
+  /** `ahead`: refused only because its time is too far after the server's. */
+  | { kind: "invalid"; indexes: number[]; ahead?: boolean }
   | { kind: "conflict" }
   | { kind: "ended" };
 

@@ -15,6 +15,7 @@ const memory = {
   parcelState: (_mission: string, _parcel: string) => "inTransit",
 };
 const list = vi.fn();
+const open = vi.fn();
 vi.mock("@/lib/data", () => ({
   DutyRefused: class extends Error {},
   driverAuthPort: () => ({ restore: vi.fn() }),
@@ -23,7 +24,7 @@ vi.mock("@/lib/data", () => ({
   missionPort: () => ({
     expireDue: () => Promise.resolve([]),
     list,
-    offers: () => Promise.resolve({ missions: [], serverNow: "2026-12-09T10:00:00.000Z" }),
+    offers: open,
   }),
 }));
 vi.mock("@/lib/data/live-channel", () => ({ liveChannel: () => ({}) }));
@@ -38,6 +39,7 @@ vi.mock("@/components/delivery-memory", () => ({
 const { FIXTURE_MISSIONS } = await import("@/lib/data/fixtures/missions");
 const { MissionsProvider, useMissions } = await import("./missions-provider");
 const { NetworkError } = await import("@/lib/data/api/errors");
+const { serverClock } = await import("@/lib/server-clock");
 
 let root: Root;
 const render = () => act(async () => root.render(<MissionsProvider>{null}</MissionsProvider>));
@@ -51,6 +53,8 @@ beforeEach(() => {
   offline.read.mockResolvedValue(null);
   memory.moved = {};
   memory.parcelState = () => "inTransit";
+  open.mockReset();
+  open.mockResolvedValue({ missions: [], serverNow: "2026-12-09T10:00:00.000Z" });
   get.mockResolvedValue({ onDuty: false });
   channel.up = false;
   root = createRoot(document.createElement("div"));
@@ -257,5 +261,121 @@ describe("LIV-10 #612 the missions of the offline copy", () => {
       ["kept", null, check],
       ["left", null, check],
     ]);
+  });
+
+  const parcel = (parcelId: string) => ({
+    parcelId,
+    barcode: parcelId,
+    offlineCheck: null,
+    outcome: null,
+    agentValidation: null,
+  });
+  const savedIds = () =>
+    (offline.save.mock.lastCall![1] as { missions: { id: string }[] }).missions.map((m) => m.id);
+  const put = (id: string) => () =>
+    act(async () => state.learned((known) => [...known, mission(id)]));
+
+  it("LIV-10 what an answer said is shown and saved, though every read after it fails", async () => {
+    get.mockResolvedValueOnce(ON);
+    get.mockRejectedValue(new NetworkError());
+    serve();
+    await show();
+    await put("taken")();
+    await tick(POLL_MS);
+    expect(state.failed).toBe("offline");
+    expect(ids()).toEqual(["taken"]);
+    expect(savedIds()).toEqual(["taken"]);
+  });
+
+  it("LIV-10 a read asked before an answer does not take it back", async () => {
+    get.mockResolvedValue(ON);
+    serve();
+    await show();
+    let give!: (value: unknown) => void;
+    list.mockReturnValueOnce(new Promise((resolve) => (give = resolve)));
+    await tick(POLL_MS);
+    await put("taken")();
+    await act(async () => give({ missions: [], serverNow: "2026-12-09T10:00:00.000Z" }));
+    expect(ids()).toEqual(["taken"]);
+    expect(savedIds()).toEqual(["taken"]);
+  });
+
+  it("LIV-10 a later read replaces what an answer said", async () => {
+    get.mockResolvedValue(ON);
+    serve();
+    await show();
+    await put("taken")();
+    await tick(POLL_MS);
+    expect(ids()).toEqual([]);
+  });
+
+  it("LIV-10 a mission learned as taken is no longer offered", async () => {
+    get.mockResolvedValueOnce(ON);
+    get.mockRejectedValue(new NetworkError());
+    serve();
+    open.mockResolvedValue({
+      missions: [
+        { ...mission("taken"), status: "proposed" },
+        { ...mission("other"), status: "proposed" },
+      ],
+      serverNow: "2026-12-09T10:00:00.000Z",
+    });
+    await show();
+    await put("taken")();
+    expect(state.offers.map((o) => o.id)).toEqual(["other"]);
+  });
+
+  it.each([
+    ["settled on the phone", { a: "handedOver", b: "failed" }, null],
+    ["seen by the server", {}, "delivered" as const],
+  ])(
+    "LIV-10 a delivery with every parcel %s is not saved, and stays on screen",
+    async (_, states: Record<string, string>, outcome) => {
+      memory.parcelState = (_m, id) => states[id] ?? "inTransit";
+      get.mockResolvedValue(ON);
+      list.mockResolvedValue({
+        missions: [
+          {
+            ...mission("done"),
+            kind: "delivery",
+            status: "arrived",
+            items: [parcel("a"), parcel("b")].map((i) => ({ ...i, outcome })),
+          },
+          // Nothing says a pickup, or a delivery without its parcels yet, is over.
+          {
+            ...mission("pickup"),
+            kind: "pickup",
+            items: [{ ...parcel("c"), outcome: "delivered" }],
+          },
+          { ...mission("bare"), kind: "delivery", items: [] },
+        ],
+        serverNow: "2026-12-09T10:00:00.000Z",
+      });
+      await show();
+      expect(savedIds()).toEqual(["pickup", "bare"]);
+      expect(ids()).toEqual(["done", "pickup", "bare"]);
+    },
+  );
+
+  it("LIV-10 a delivery with one of two parcels handed over is saved, the first one done", async () => {
+    memory.parcelState = (_m, id) => (id === "a" ? "handedOver" : "inTransit");
+    get.mockResolvedValue(ON);
+    list.mockResolvedValue({
+      missions: [{ ...mission("half"), kind: "delivery", items: [parcel("a"), parcel("b")] }],
+      serverNow: "2026-12-09T10:00:00.000Z",
+    });
+    await show();
+    const saved = offline.save.mock.lastCall![1] as {
+      missions: { id: string; items: { outcome: string | null }[] }[];
+    };
+    expect(saved.missions.map((m) => m.items.map((i) => i.outcome))).toEqual([["delivered", null]]);
+  });
+
+  it("LIV-10 R402 the provider's time runs on the clock of the API answers", async () => {
+    const at = Date.UTC(2030, 0, 1);
+    vi.spyOn(serverClock, "nowMs").mockReturnValue(at);
+    await show();
+    expect(state.serverNowMs()).toBe(at);
+    vi.restoreAllMocks();
   });
 });

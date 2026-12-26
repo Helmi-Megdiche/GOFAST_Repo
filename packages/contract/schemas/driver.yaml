@@ -358,7 +358,7 @@ PositionSample:
       description: Made by the phone, scoped per driver. A retry reuses it.
       $ref: "common.yaml#/ResourceId"
     occurred_at:
-      description: When the phone read the position, by its clock.
+      description: When the phone read the position, in the server's time as the phone keeps it from the `Date` headers (#582), not by the phone's own clock.
       $ref: "common.yaml#/UtcTimestamp"
     lat: { type: number, minimum: -90, maximum: 90, description: WGS84 }
     lng: { type: number, minimum: -180, maximum: 180, description: WGS84 }

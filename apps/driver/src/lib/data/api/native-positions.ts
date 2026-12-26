@@ -30,13 +30,14 @@ export function createNativePositions(
     locale = readStoredLocale,
     headers,
     disableRedirects,
-    onServerTime = (value) => serverClock.observe(value),
+    onServerTime,
     onUnauthorized,
   } = options;
   return {
     async send(driverId, items) {
       if (auth.currentSession()?.driverId !== driverId) return { kind: "ended" };
       if (baseUrl === null) return positionResult(null, null, items);
+      const heard = onServerTime ?? serverClock.asking();
       try {
         const response = await http.request({
           url: `${baseUrl || location.origin}/v1/positions`,
@@ -54,7 +55,7 @@ export function createNativePositions(
         const date = Object.entries(response.headers).find(
           ([k]) => k.toLowerCase() === "date",
         )?.[1];
-        if (date !== undefined) onServerTime(String(date));
+        if (date !== undefined) heard(String(date));
         if (response.status === 401) onUnauthorized?.();
         return positionResult(response.status, response.data, items);
       } catch {

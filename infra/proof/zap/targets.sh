@@ -9,7 +9,7 @@ ZAP_COMPOSE_DIR=$(cd "$ZAP_HERE/../../compose" 2> /dev/null && pwd)
 # shellcheck source=/dev/null  # ../lib/staging-only.sh, sourced at run time
 . "$ZAP_HERE/../lib/staging-only.sh"
 
-zap_refuse() { echo "zap: refused: $1" >&2; exit 2; }
+zap_refuse() { echo "${PROOF_NAME:-zap}: refused: $1" >&2; exit 2; }
 
 zap_local_compose() {
   docker compose -p gofast --project-directory "$ZAP_COMPOSE_DIR" -f "$ZAP_COMPOSE_DIR/compose.yaml" \

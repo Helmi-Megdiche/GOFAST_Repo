@@ -93,7 +93,9 @@ export class PricingRepo implements PricingStore<Tx> {
       retryFeeMillimes: int(s.retry_fee_millimes),
       returnFeeMillimes: int(s.return_fee_millimes),
       travelFeeMillimes: int(s.travel_fee_millimes),
-      quoteValidityMs: int(s.quote_validity_ms),
+      quoteValidityMs: int(s.quote_validity_minutes) * 60_000,
+      claimReportDelayHours: int(s.claim_report_delay_hours),
+      claimAnswerHours: int(s.claim_answer_hours),
       maxParcels: int(s.max_parcels),
       maxParcelWeightG: intOrNull(s.max_parcel_weight_g),
       cutoffMinutes: {

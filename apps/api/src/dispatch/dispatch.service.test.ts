@@ -67,7 +67,10 @@ function port(facts: LockedParcel | LockedLoss) {
       throw new Error("not under test");
     },
     async weighParcel(_actor, id, decide) {
-      const d = decide(facts);
+      const d = decide({
+        ...(facts as LockedParcel),
+        tolerance: { flatG: 500, flatUpToG: 5000, percent: 10 },
+      });
       if (d.kind === "replay") return d.parcel;
       writes.push(d);
       return {

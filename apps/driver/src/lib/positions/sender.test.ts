@@ -5,6 +5,13 @@ import { createPositionSender } from "./sender";
 const T0 = Date.UTC(2026, 11, 16, 10, 0, 0);
 const sample = (n: number) => ({ lat: 36.8, lng: 10.18, accuracyM: 12, at: T0 + n * 1000 });
 
+/** A phone whose clock is right and known to be (the others: `wrong-clock.test.ts`). */
+const rightClock = (now: () => number) => ({
+  nowMs: now,
+  offsetMs: () => 0,
+  certain: () => "yes" as const,
+});
+
 function setup(answers: PositionSendResult[] = []) {
   const calls: PositionItem[][] = [];
   let n = 0;
@@ -15,12 +22,14 @@ function setup(answers: PositionSendResult[] = []) {
       return answers.shift() ?? { kind: "ok", recorded: items.length, ignored: 0 };
     },
     uuid: () => `id-${++n}`,
+    clock: rightClock(Date.now),
     onEnded,
   });
   return { sender, calls, onEnded };
 }
 
-beforeEach(() => vi.useFakeTimers());
+// The phone's clock is after every sample below: a fix is never read in the future.
+beforeEach(() => vi.useFakeTimers({ now: T0 + 3 * 3_600_000 }));
 afterEach(() => vi.useRealTimers());
 
 describe("T13 LIV-02 position sender", () => {
@@ -93,6 +102,32 @@ describe("T13 LIV-02 position sender", () => {
     expect(sender.size()).toBe(0);
   });
 
+  it("T13 LIV-02 a point is dated when the phone read it, not when it was handed over, and never after now", async () => {
+    const { sender, calls } = setup();
+    sender.start();
+    sender.add({ ...sample(0), at: Date.now() - 40_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls[0]![0]!.occurredAt).toBe(new Date(Date.now() - 40_000).toISOString());
+    sender.stop();
+    sender.start();
+    sender.add({ ...sample(0), at: Date.now() + 40_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls[1]![0]!.occurredAt).toBe(new Date().toISOString());
+  });
+
+  it("T13 R402 a point still refused as in the future once dated again is dropped alone: it does not hold the others", async () => {
+    const ahead: PositionSendResult = { kind: "invalid", indexes: [0], ahead: true };
+    const { sender, calls } = setup([{ kind: "unavailable" }, ahead, ahead]);
+    sender.start();
+    sender.add(sample(0));
+    sender.add(sample(30));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls[3]!.map((i) => i.eventId)).toEqual(["id-2"]);
+    expect(sender.size()).toBe(0);
+  });
+
   it("T13 409 eventReused drops the batch", async () => {
     const { sender } = setup([{ kind: "conflict" }]);
     sender.start();
@@ -161,7 +196,12 @@ describe("T13 LIV-02 sending when background timers do not fire", () => {
       return { kind: "ok" as const, recorded: items.length, ignored: 0 };
     });
     let n = 0;
-    const sender = createPositionSender({ send, uuid: () => `e${n++}`, now: () => at });
+    const sender = createPositionSender({
+      send,
+      uuid: () => `e${n++}`,
+      now: () => at,
+      clock: rightClock(() => at),
+    });
     return {
       sender,
       send,

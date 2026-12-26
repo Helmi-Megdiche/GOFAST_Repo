@@ -30,13 +30,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
     timeoutMs = 10_000,
     baseUrl = "",
     locale = readStoredLocale,
-    onServerTime = (value) => serverClock.observe(value),
+    onServerTime,
     onUnauthorized,
   } = options;
   const send = options.fetch ?? ((request: Request) => fetch(request));
 
   const guarded = async (input: Request): Promise<Response> => {
     const left = whoAsked();
+    const heard = onServerTime ?? serverClock.asking();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     // The timer must cover the body too: a connection that stalls after the headers is cut like any other. Racing the abort keeps this
@@ -50,7 +51,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request.headers.set("Accept-Language", locale());
       const response = await Promise.race([send(request), cut]);
       const date = response.headers.get("date");
-      if (date !== null) onServerTime(date);
+      if (date !== null) heard(date);
       if (left()) throw new NetworkError();
       const ends = response.status === 401 && !isSignInAttempt(input);
       if (ends) onUnauthorized?.();

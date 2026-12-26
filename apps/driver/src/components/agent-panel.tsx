@@ -36,7 +36,7 @@ export function AgentPanel({
 }) {
   const t = useTranslations("driverApp.deliveryProof.agent");
   const tc = useTranslations("driverApp.code");
-  const { noteServerTime, refresh } = useMissions();
+  const { noteServerTime, refresh, learned } = useMissions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AgentRefusal | null>(null);
   // A second tap before the screen shows "busy" must not ask twice.
@@ -53,6 +53,21 @@ export function AgentPanel({
       noteServerTime(out.serverNow);
       if (out.ok) {
         onAsked(out.validation);
+        // Kept for a reopen without network, though the read may fail.
+        learned((known) =>
+          known.map((m) =>
+            m.id === missionId
+              ? {
+                  ...m,
+                  items: m.items.map((item) =>
+                    item.parcelId === parcelId
+                      ? { ...item, agentValidation: out.validation }
+                      : item,
+                  ),
+                }
+              : m,
+          ),
+        );
         void refresh();
       } else setError(out.reason);
     } catch {

@@ -8,22 +8,27 @@ import {
 } from "./weight";
 
 describe("R208 weight tolerance", () => {
-  it("is 500 g up to 5 kg declared, 10 % above", () => {
-    expect(weightToleranceG(1000)).toBe(500);
-    expect(weightToleranceG(5000)).toBe(500);
-    expect(weightToleranceG(5001)).toBe(500); // 10 % of 5001 = 500.1, whole grams
-    expect(weightToleranceG(6000)).toBe(600);
-    expect(weightToleranceG(20_000)).toBe(2000);
-    expect(Number.isInteger(weightToleranceG(7777))).toBe(true);
+  const rule = { flatG: 500, flatUpToG: 5000, percent: 10 };
+  const other = { flatG: 1000, flatUpToG: 8000, percent: 20 };
+
+  it("is the flat amount up to the limit given, the percentage above", () => {
+    expect(weightToleranceG(1000, rule)).toBe(500);
+    expect(weightToleranceG(5000, rule)).toBe(500);
+    expect(weightToleranceG(5001, rule)).toBe(500); // 10 % of 5001 = 500.1, whole grams
+    expect(weightToleranceG(6000, rule)).toBe(600);
+    expect(weightToleranceG(20_000, rule)).toBe(2000);
+    expect(Number.isInteger(weightToleranceG(7777, rule))).toBe(true);
+    expect(weightToleranceG(8000, other)).toBe(1000);
+    expect(weightToleranceG(10_000, other)).toBe(2000);
   });
 
-  it("warns only strictly above declared + tolerance", () => {
-    expect(exceedsWeightTolerance(1500, 2000)).toBe(false); // exactly at the limit
-    expect(exceedsWeightTolerance(1500, 2001)).toBe(true);
-    expect(exceedsWeightTolerance(10_000, 11_000)).toBe(false);
-    expect(exceedsWeightTolerance(10_000, 11_001)).toBe(true);
-    expect(exceedsWeightTolerance(1500, 900)).toBe(false); // lighter is never a warning
-    expect(exceedsWeightTolerance(1500, null)).toBe(false);
+  it("warns only strictly above declared + the order's tolerance", () => {
+    expect(exceedsWeightTolerance(1500, 2000, 500)).toBe(false); // exactly at the limit
+    expect(exceedsWeightTolerance(1500, 2001, 500)).toBe(true);
+    expect(exceedsWeightTolerance(1500, 2500, 1000)).toBe(false);
+    expect(exceedsWeightTolerance(1500, 2501, 1000)).toBe(true);
+    expect(exceedsWeightTolerance(1500, 900, 500)).toBe(false); // lighter is never a warning
+    expect(exceedsWeightTolerance(1500, null, 500)).toBe(false);
   });
 });
 
@@ -47,9 +52,10 @@ describe("WEIGHABLE_PARCEL_STATES (BO-08, R208)", () => {
 
 describe("R208 RA9 reweighed price", () => {
   it("R208 RA9: takes the measured weight only above the tolerance", () => {
-    expect(effectiveWeightG(3000, null)).toBe(3000);
-    expect(effectiveWeightG(3000, 3500)).toBe(3000);
-    expect(effectiveWeightG(3000, 3501)).toBe(3501);
-    expect(effectiveWeightG(3000, 1000)).toBe(3000);
+    expect(effectiveWeightG(3000, null, 500)).toBe(3000);
+    expect(effectiveWeightG(3000, 3500, 500)).toBe(3000);
+    expect(effectiveWeightG(3000, 3501, 500)).toBe(3501);
+    expect(effectiveWeightG(3000, 3501, 1000)).toBe(3000);
+    expect(effectiveWeightG(3000, 1000, 500)).toBe(3000);
   });
 });

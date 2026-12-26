@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CLAIM_MESSAGE_MAX_CHARS, CLAIM_REOPEN_WINDOW_MS } from "@fastgo/domain";
+import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,6 +7,8 @@ import { ClaimsRepo } from "../claims/claims.repo.ts";
 import { Db } from "../db/index.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
+/** R804: the reopening time of a claim opened with the first setting. */
+const CLAIM_REOPEN_WINDOW_MS = 30 * 24 * 3_600_000;
 // GH-24 (0031): the claims in the database. B1 (RV-21): the app writes neither table, the three definers do. B2 (RV-20): each reads the
 // account FOR SHARE first. B3: an unresolved claim blocks the close. B4 / RV-23: the CHECKs as the last line. S4: who reads what. R804: the
 // window, compared with packages/domain. The HTTP side is in claims.int.test.ts.

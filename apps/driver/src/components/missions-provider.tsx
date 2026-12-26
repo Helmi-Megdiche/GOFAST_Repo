@@ -11,7 +11,7 @@ import {
 import { useDeliveryMemory, type DeliveryMemory } from "@/components/delivery-memory";
 import { useSession } from "@/components/require-session";
 import { missionView } from "@/lib/mission-view";
-import { createServerClock } from "@/lib/server-clock";
+import { createServerClock, serverClock } from "@/lib/server-clock";
 import {
   DutyRefused,
   driverAuthPort,
@@ -47,6 +47,8 @@ type MissionsState = {
   setOnDuty(onDuty: boolean): Promise<void>;
   /** Reads the duty state and the missions again now. */
   refresh(): Promise<void>;
+  /** LIV-10: what an answer said, ahead of the next read, so that it stays on screen and in the copy when that read fails. */
+  learned(change: (missions: Mission[]) => Mission[]): void;
   /** The server's time now (epoch ms): the phone clock plus the offset of the last answer. The countdown and the expiry read this. */
   serverNowMs(): number;
   /** Keeps the server time of an answer (`serverNow`) for `serverNowMs`. */
@@ -90,7 +92,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
   // nothing, or reads slower than the poll would all be dropped (#622).
   const asked = useRef(0);
   const applied = useRef(0);
-  const [clock] = useState(() => createServerClock());
+  // On the shared clock: a code checked offline after a restart needs the server's time, before any read here succeeds.
+  const [clock] = useState(() => createServerClock(() => serverClock.nowMs()));
   const serverNowMs = useCallback(() => clock.nowMs(), [clock]);
   const noteServerTime = useCallback((iso: string) => clock.observe(iso), [clock]);
 
@@ -205,6 +208,12 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [driverId, refresh],
   );
 
+  const learned = useCallback((change: (missions: Mission[]) => Mission[]) => {
+    // A read asked before the answer does not know it.
+    applied.current = asked.current;
+    setMissions(change);
+  }, []);
+
   const delivery = useDeliveryMemory({ driverId, noteServerTime, refresh });
 
   // #612: kept for a reopen without network. What the server answered since the last read is memory only: it is saved with it, or a
@@ -213,19 +222,27 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     if (duty === null) return;
     void offlineMissions()?.save(driverId, {
       duty,
-      missions: missionView(missions, [], delivery.moved).map((m) => ({
-        ...m,
-        items: m.items.map((item) => {
-          const known = delivery.parcelState(m.id, item.parcelId);
-          return known === "handedOver" || known === "failed"
-            ? {
-                ...item,
-                outcome: known === "failed" ? ("failed" as const) : ("delivered" as const),
-                offlineCheck: null,
-              }
-            : item;
-        }),
-      })),
+      missions: missionView(missions, [], delivery.moved)
+        .map((m) => ({
+          ...m,
+          items: m.items.map((item) => {
+            const known = delivery.parcelState(m.id, item.parcelId);
+            return known === "handedOver" || known === "failed"
+              ? {
+                  ...item,
+                  outcome: known === "failed" ? ("failed" as const) : ("delivered" as const),
+                  offlineCheck: null,
+                }
+              : item;
+          }),
+        }))
+        // A delivery with nothing left to hand over is over: kept, it would come back as work to do. The screens keep it until a read.
+        .filter(
+          (m) =>
+            m.kind !== "delivery" ||
+            m.items.length === 0 ||
+            m.items.some((item) => item.outcome === null),
+        ),
     });
   }, [driverId, duty, missions, delivery]);
 
@@ -234,17 +251,30 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [missions, delivery.items, delivery.moved],
   );
 
+  // A mission taken is no longer an offer, also while no read can say so.
+  const open = useMemo(
+    () =>
+      offers.filter(
+        (offer) =>
+          !missions.some(
+            (m) => m.id === offer.id && (m.status === "accepted" || m.status === "arrived"),
+          ),
+      ),
+    [offers, missions],
+  );
+
   const value = useMemo(
     () => ({
       duty,
       missions: shown,
-      offers,
+      offers: open,
       failed,
       dutyFailed,
       activeMission,
       busy,
       setOnDuty,
       refresh,
+      learned,
       serverNowMs,
       noteServerTime,
       delivery,
@@ -254,13 +284,14 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [
       duty,
       shown,
-      offers,
+      open,
       failed,
       dutyFailed,
       activeMission,
       busy,
       setOnDuty,
       refresh,
+      learned,
       serverNowMs,
       noteServerTime,
       delivery,

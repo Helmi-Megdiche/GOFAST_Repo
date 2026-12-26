@@ -69,6 +69,7 @@ const order = (over: Partial<Order> = {}): Order => ({
       type: "medium",
       weight_declared_g: 1500,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "to_collect",
@@ -274,6 +275,18 @@ for (const locale of ["fr", "ar"] as const) {
     expect(await axe(page), "axe violations").toEqual([]);
   });
 }
+
+test("R208: C03 shows the tolerance of the parcel's own order (1 kg)", async ({ page }) => {
+  const parcel = { ...order().parcels[0]!, weight_measured_g: 4_000, weight_tolerance_g: 1_000 };
+  await fakeApi(page, {
+    [`GET /v1/orders/${ID}`]: () => ({
+      status: 200,
+      body: { ...order({ parcels: [parcel] }), events: [] },
+    }),
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await expect(page.locator("main")).toContainText("de plus de 1 kg");
+});
 
 test("CMD-06: C03 in Arabic links the Arabic slip", async ({ page }) => {
   await fakeApi(page);

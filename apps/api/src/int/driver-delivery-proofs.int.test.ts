@@ -441,6 +441,8 @@ describe("LIV-06 the answer order of the contract", () => {
     const { d, parcels } = await ready(1);
     const cases: [string, Record<string, unknown>][] = [
       ["occurred_at", { occurred_at: env.iso(10 * 60_000) }],
+      // #582: the app dates in the server's time; a proof "from next week" stays refused, whoever sends it.
+      ["occurred_at", { occurred_at: env.iso(7 * 86_400_000) }],
       ["occurred_at", { occurred_at: env.iso(-3 * 3_600_000) }],
       ["client_sent_at", { client_sent_at: "not a time" }],
     ];

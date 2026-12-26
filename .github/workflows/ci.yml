@@ -789,13 +789,13 @@ jobs:
         working-directory: infra/compose
         run: docker compose --env-file smoke/smoke.env down -v
 
-  # Server scripts and workflows (#14 PR 4): shell only, no pnpm, about a minute. Linters and the base image are
-  # pinned by digest. The deploy tests use fake docker, curl and git; the setup test changes users, so it runs
-  # in a throwaway container.
-  shell:
-    name: Shell scripts and workflows
+  # Server scripts and workflows (#14 PR 4): shell only, no pnpm. Linters and the base image are pinned by digest.
+  # Four parts side by side since ZC5: in one job they took 11 to 15 min for a limit of 15. A new test goes in the part of its area.
+  # `shell`, below, is the one name to require. The tests of the ZAP and k6 scripts have their own workflows (zap.yml, k6.yml).
+  shell-lint:
+    name: Shell part, linters and CI scripts
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       # Docker Hub refused anonymous pulls (429) on 16 and 17 Dec and turned every Docker job red. The daemon pulls from
       # Google's Docker Hub mirror first and falls back to Docker Hub by itself; images stay pinned by digest (Helmi, 17 Dec).
@@ -806,6 +806,7 @@ jobs:
           sudo mv /tmp/daemon.json "$f"
           sudo systemctl restart docker
           docker info --format '{{.RegistryConfig.Mirrors}}'
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -825,10 +826,15 @@ jobs:
           infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh infra/proof/waf/t58.sh infra/proof/test/t58.test.sh
           infra/proof/t59/t59.sh infra/proof/test/t59.test.sh
 
+      - name: actionlint (all workflows)
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo
+          rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color=false
+
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
       # The Chromium install of the e2e jobs (.github/actions/chromium, CI4) is tested the same way.
-      - name: CI change filters, e2e verdict, Chromium install and deploy settings tests (with twins)
+      - name: CI change filters, e2e verdict, Chromium install, deploy settings and smoke helper tests (with twins)
         run: |
           bash .github/scripts/changes.test.sh
           bash .github/scripts/e2e-verdict.test.sh
@@ -836,13 +842,71 @@ jobs:
           bash .github/scripts/deploy-settings.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
-          bash infra/compose/vpn-config.test.sh
-          bash infra/servers/test/vpn.test.sh
+
+  # The deploy tests use fake docker, curl and git; the setup test changes users, so it runs in a throwaway container.
+  shell-deploy:
+    name: Shell part, deploy and setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The same mirror as in shell-lint.
+      - name: Pull Docker Hub images through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { sudo cat "$f" 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
+          docker info --format '{{.RegistryConfig.Mirrors}}'
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: deploy.sh tests (with twins)
+        run: >-
+          docker run --rm -v "$PWD/infra/servers:/s:ro"
+          ubuntu@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
+          bash /s/test/deploy.test.sh
+
+      - name: setup.sh deploy-user tests (with twins)
+        # apt inside has its own time limits and a fallback mirror; this is the last guard, below the job's 10 min.
+        timeout-minutes: 8
+        run: >-
+          docker run --rm -v "$PWD/infra/servers:/s:ro"
+          -e APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
+          ubuntu@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
+          bash /s/test/setup-deploy.test.sh
+
+  shell-proof:
+    name: Shell part, proof scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Staging guard, backup, restore, T58 and T59 tests (with twins)
+        run: |
           bash infra/proof/test/staging-only.test.sh
           bash infra/proof/test/backup.test.sh
           bash infra/proof/test/restore-test.test.sh
           bash infra/proof/test/t58.test.sh
           bash infra/proof/test/t59.test.sh
+
+  shell-net:
+    name: Shell part, firewall and VPN
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: VPN tests (with twins)
+        run: |
+          bash infra/compose/vpn-config.test.sh
+          bash infra/servers/test/vpn.test.sh
 
       # The WAF (GH-235): builds the Caddy of infra/docker/caddy.Dockerfile with xcaddy (versions read from that file) and
       # runs it against a stub upstream: attacks 403, normal use passes, 5 MB ok and 6 MB 413, /ws, no secrets in the logs.
@@ -862,25 +926,20 @@ jobs:
           GOTOOLCHAIN: go1.26.0
         run: bash infra/compose/waf.test.sh
 
-      - name: actionlint (all workflows)
-        run: >-
-          docker run --rm -v "$PWD:/repo:ro" -w /repo
-          rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color=false
-
-      - name: deploy.sh tests (with twins)
-        run: >-
-          docker run --rm -v "$PWD/infra/servers:/s:ro"
-          ubuntu@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
-          bash /s/test/deploy.test.sh
-
-      - name: setup.sh deploy-user tests (with twins)
-        # apt inside has its own time limits and a fallback mirror; this is the last guard, far below the job's 15 min.
-        timeout-minutes: 8
-        run: >-
-          docker run --rm -v "$PWD/infra/servers:/s:ro"
-          -e APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
-          ubuntu@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
-          bash /s/test/setup-deploy.test.sh
+  # The one name to require for the shell parts: green only when every part passed. None of them is ever skipped on purpose.
+  shell:
+    name: Shell scripts and workflows
+    needs: [shell-lint, shell-deploy, shell-proof, shell-net]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Summarise the shell parts
+        env:
+          RESULTS: ${{ needs.shell-lint.result }} ${{ needs.shell-deploy.result }} ${{ needs.shell-proof.result }} ${{ needs.shell-net.result }}
+        run: |
+          echo "lint deploy proof net: $RESULTS"
+          [ "$RESULTS" = "success success success success" ]
 
   gitleaks:
     name: Secret scan (Gitleaks)

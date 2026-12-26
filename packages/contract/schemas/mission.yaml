@@ -327,7 +327,7 @@ MissionEventRequest:
   description: >-
     The envelope of every driver event (cahier, "Driver event"; R402): the phone makes `event_id` and `occurred_at` at the time of
     the action and reuses `event_id` on a retry. One variant per `type`; all of them also take `client_sent_at` (when the phone
-    sent this request, by its clock; the server compares it with its reception time, and a gap over the skew makes the phone's
+    sent this request, in the server's time as the phone keeps it from the `Date` headers; the server compares it with its reception time, and a gap over the skew makes the phone's
     clock untrusted for the time checks of R402) and the optional `position`.
   oneOf:
     - $ref: "#/MissionEventArrived"
@@ -351,7 +351,7 @@ MissionEventArrived:
       description: Made by the phone. Scoped per driver, so the same id sent by two drivers is two events.
       $ref: "common.yaml#/ResourceId"
     occurred_at:
-      description: When the driver did it, by the phone's clock. The server records its own reception time besides.
+      description: When the driver did it, in the server's time as the phone keeps it from the `Date` headers (#582), not by the phone's own clock. The server records its own reception time besides.
       $ref: "common.yaml#/UtcTimestamp"
     client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
     position: { $ref: "#/MissionPosition" }

@@ -47,6 +47,7 @@ export const CATALOG: Catalog = {
     { code: "retry", fee_millimes: null },
     { code: "return", fee_millimes: null },
   ],
+  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
   zones: [
     {
       id: ZONE_LAC,

@@ -274,7 +274,7 @@
   "LIV-10": {
    "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). Left: trying #612 again on the phone, and a real iPhone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). A wrong phone clock has no proof refused (ZC9). Left: trying #612 again on the phone, and a real iPhone"
   },
   "FIN-01": {
    "state": "done",
@@ -523,6 +523,22 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "ZC9b",
+   "group": "jan15",
+   "title": "Driver app: dispatch sees the position of a driver whose phone has a wrong clock",
+   "state": "done",
+   "prs": [670],
+   "note": "To try on a real phone with the clock 10 minutes ahead and behind"
+  },
+  {
+   "id": "ZC9",
+   "group": "jan15",
+   "title": "Driver app: a phone with a wrong clock no longer has a delivery proof refused, and the latest answers are kept for a reopen without network",
+   "state": "done",
+   "prs": [665],
+   "note": "To try on a real phone with the clock 10 minutes ahead and behind"
+  },
+  {
    "id": "ZC8",
    "group": "jan15",
    "title": "The driver sees their vehicle and papers with the end dates, a warning before a paper ends, and a lamp button in the scan",
@@ -537,6 +553,14 @@
    "state": "done",
    "prs": [648],
    "note": "Scripts proven on the local stack. The run that counts waits on the staging server"
+  },
+  {
+   "id": "ZC5",
+   "group": "jan15",
+   "title": "Load test scripts (k6) for the website, quote, order, tracking and the back-office list",
+   "state": "done",
+   "prs": [666],
+   "note": "Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures"
   },
   {
    "id": "S13",
@@ -1448,6 +1472,13 @@
    "prs": [659]
   },
   {
+   "id": "ZA4",
+   "group": "borest",
+   "title": "Price validity, weight gap and claim delays and amount are settings approved by the management, and a setting request can be refused or withdrawn",
+   "state": "done",
+   "prs": [667]
+  },
+  {
    "id": "ZA3",
    "group": "borest",
    "title": "The number of delivery tries, the recipient's answer time, the depot keeping time and the declared value that needs a code are settings approved by the management",
@@ -1909,7 +1940,7 @@
   {
    "on": "Helmi",
    "what": "Give the k6 load figures",
-   "why": "Peak orders per day, peak factor and the p95 target, for the load test."
+   "why": "Three figures: orders on the busiest day within 12 months, how many times busier the peak hour is than the average hour, and the p95 target in milliseconds. The scripts are ready and refuse to run without them."
   },
   {
    "on": "Helmi",

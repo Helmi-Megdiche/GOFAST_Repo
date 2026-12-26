@@ -12,6 +12,7 @@ import type { Outcome } from "@/lib/delivery-sender";
 import { missionEndOf, parcelStateOf } from "@/lib/parcel-state";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
+import { serverClock } from "@/lib/server-clock";
 
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
@@ -99,7 +100,7 @@ export function FailStep({ mission }: { mission: Mission }) {
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
-    const occurredAt = new Date().toISOString();
+    const occurredAt = serverClock.press();
     setBusy(true);
     setProblem(null);
     const file = crypto.randomUUID();

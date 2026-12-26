@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { usesApi } from "@/lib/api/domains";
 import { pricingPort } from "@/lib/data";
-import type { Catalog } from "@/lib/data/ports";
+import { MOCK_TERMS } from "@/lib/data/mock-rules";
+import type { Catalog, Terms } from "@/lib/data/ports";
 
 /**
  * The service catalog on the API (GH-158): one read per page load, shared by every step. On the
@@ -32,4 +33,10 @@ export function useCatalog() {
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
   return { api, catalog: read.catalog, failed: read.done && !read.catalog, reload };
+}
+
+/** ZA4: the times the screens announce; on the API, null until the catalog is read (or if it fails). */
+export function useTerms(): Terms | null {
+  const { api, catalog } = useCatalog();
+  return api ? (catalog?.terms ?? null) : MOCK_TERMS;
 }

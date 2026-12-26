@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { Accordion, Button, Icon } from "@fastgo/ui";
 import { ClaimsList } from "@/components/account/claims-list";
 import { useFaqText } from "@/components/help/help-center";
+import { useTerms } from "@/components/order/use-catalog";
 import { Link } from "@/i18n/navigation";
 import { getFaq, type Faq } from "@/lib/data/faq";
 import { useSession } from "@/lib/data/use-session";
@@ -14,7 +15,8 @@ const HEADING = "px-4 pt-3 pb-2 text-xs font-semibold text-muted";
 export function HelpScreen() {
   const t = useTranslations();
   const session = useSession();
-  const { questionOf, answerOf } = useFaqText({ invoicesShown: true });
+  const terms = useTerms();
+  const { questionOf, answerOf } = useFaqText({ invoicesShown: true, terms });
   const [faq, setFaq] = useState<Faq | null>(null);
   useEffect(() => {
     let gone = false;

@@ -519,6 +519,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "receiveParcel",
       "refuseDriverApplication",
       "refuseMission",
+      "refuseSettingChange",
       "removeBankStatement",
       "removeDocument",
       "removeFleetExpense",
@@ -587,6 +588,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "validateLoss",
       "verifyCustomerPhoneCode",
       "weighParcel",
+      "withdrawSettingChange",
     ]);
   });
 });

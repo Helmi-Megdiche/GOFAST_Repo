@@ -1,6 +1,6 @@
 /**
- * Every order and sign-in value in one place. Only the 15-minute price guarantee comes from the
- * cahier (CMD-04, R205). Everything marked "unsourced" comes from the mockup or is a proposal: it is
+ * Every order and sign-in value in one place. The values an admin changes (A33: price validity,
+ * weight gap, claim times and amounts) are settings, never here. Everything marked "unsourced" comes from the mockup or is a proposal: it is
  * listed in the PR for GOFAST to confirm. Values marked "Provisional" come from GOFAST's answers of
  * 6 Nov 2026 (docs/spec/reponses-gofast.md). Do not copy these numbers anywhere else.
  */
@@ -10,9 +10,6 @@ import { MAX_ATTACHMENT_BYTES } from "../limits";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-
-/** R205: the price is valid for 15 minutes, then recalculated and validated again. Sourced. */
-export const QUOTE_VALIDITY_MS = 15 * MINUTE;
 
 /** Unsourced (proposal): a draft is kept 24 h after its last edit, then deleted on read. */
 export const DRAFT_RETENTION_MS = 24 * HOUR;
@@ -82,28 +79,8 @@ export const NEW_ATTEMPT_FEE_MILLIMES = 0;
 /** Fee of the return to the sender after a failure (R504, R607, D7), millimes. Provisional: GOFAST answers, 6 Nov 2026. */
 export const RETURN_FEE_MILLIMES = 5000;
 
-/**
- * Weight gap tolerated between the declared and the measured weight (R208), in grams. Provisional:
- * GOFAST answers, 6 Nov 2026: 500 g while the declared weight is up to 5 kg, 10 % of it above.
- */
-export const WEIGHT_TOLERANCE_FLAT_G = 500;
-export const WEIGHT_TOLERANCE_FLAT_UP_TO_G = 5000;
-export const WEIGHT_TOLERANCE_PERCENT = 10;
-
-/** R801: a damage or a loss is reported within 48 h of the delivery or of the finding. Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md). */
-export const CLAIM_REPORT_DELAY_HOURS = 48;
-
 /** R801: the longest reason staff write to open a damage or loss claim after the delay, in code points. A technical cap; the DB CHECK (0128) and the contract repeat it. */
 export const CLAIM_LATE_REASON_MAX_CHARS = 500;
-
-/**
- * R802: without a declared value, the compensation cap is 100 DT, in millimes. Provisional: GOFAST
- * answers, 6 Nov 2026. Shown on C07 only: no refund is ever computed in the client space.
- */
-export const CLAIM_FLAT_CAP_MILLIMES = 100_000;
-
-/** R804: a closed claim can be reopened for 30 days, then it is archived. Provisional: GOFAST answers, 6 Nov 2026. */
-export const CLAIM_REOPEN_WINDOW_MS = 30 * 24 * HOUR;
 
 /**
  * GH-24: the longest claim message, in Unicode code points (as JSON Schema's `maxLength` and PostgreSQL's `char_length` count;
@@ -123,9 +100,6 @@ export const CONTACT_NAME_MAX_CHARS = 100;
  * brackets, so an address is at most 254), not a business value. Contract `maxLength` and a DB CHECK (0032) use it.
  */
 export const CONTACT_EMAIL_MAX_CHARS = 254;
-
-/** R804: GOFAST answers a claim within 48 h (text of C07). Provisional: GOFAST answers, 6 Nov 2026. */
-export const CLAIM_REPLY_DELAY_HOURS = 48;
 
 /** BO-12: an answer due within this is "due soon" in the staff queue. PROVISIONAL: the cahier is silent. */
 export const CLAIM_DUE_SOON_HOURS = 4;

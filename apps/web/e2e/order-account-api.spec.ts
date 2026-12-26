@@ -74,6 +74,7 @@ const apiOrder: OrderDetail = {
       type: "medium",
       weight_declared_g: 2000,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       cod_millimes: 0,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,

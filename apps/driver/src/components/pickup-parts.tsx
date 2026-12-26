@@ -6,6 +6,7 @@ import { useMissions } from "@/components/missions-provider";
 import { useLeft } from "@/components/use-left";
 import type { Mission, MissionRefusal } from "@/lib/data";
 import type { StoredProblem } from "@/lib/offline-queue";
+import { serverClock } from "@/lib/server-clock";
 
 /** The mission of the route (`missions/:id`) among the driver's live missions. `undefined` while the first read is not done. */
 export function useRouteMission(): { id: string; mission: Mission | null | undefined } {
@@ -81,7 +82,7 @@ export function useArrive(mission: Mission) {
         kind: "arrival",
         missionId: mission.id,
         trackingCode: mission.trackingCode,
-        event: { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() },
+        event: { eventId: crypto.randomUUID(), occurredAt: serverClock.press() },
       },
       { left: signal },
     );

@@ -20,21 +20,21 @@ export function SettingsScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "warning" } | null>(null);
   const [asking, setAsking] = useState<RequestTarget | null>(null);
   // Bumped after a change, so both tabs read again.
   const [version, setVersion] = useState(0);
   if (!role || !canReadSettings(role)) return <ForbiddenPage />;
 
   const view = parseChangeView(params.get("demandes"));
-  const changed = (message: string | null) => {
-    setNotice(message);
+  const changed = (message: string | null, tone: "success" | "warning" = "success") => {
+    setNotice(message === null ? null : { text: message, tone });
     setVersion((n) => n + 1);
   };
   return (
     <>
       <PageHeader title={nav("parametres")} />
-      {notice ? <Alert tone="success">{notice}</Alert> : null}
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <Tabs
         label={t("tabsLabel")}
         defaultValue={params.get("onglet") === "demandes" ? "demandes" : "valeurs"}
@@ -65,6 +65,7 @@ export function SettingsScreen() {
                 view={view}
                 version={version}
                 canApprove={canApproveChange(role)}
+                canAsk={canAskChange(role)}
                 onView={(v) =>
                   router.push(`${pathname}?onglet=demandes&demandes=${v}`, { scroll: false })
                 }

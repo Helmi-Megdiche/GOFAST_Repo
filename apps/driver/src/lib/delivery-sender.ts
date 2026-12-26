@@ -37,6 +37,7 @@ import {
   type StoredState,
 } from "./offline-queue";
 import { photoStore } from "./photo-store";
+import { AHEAD_MAX_MS, serverClock, type DriverClock } from "./server-clock";
 import { readItem } from "./storage";
 
 /**
@@ -231,6 +232,21 @@ const pressedAt = (i: PendingAction | Action): string => {
       return i.event.occurredAt;
   }
 };
+/** The same action with another time of press. */
+function datedAt(item: Action, occurredAt: string): Action {
+  switch (item.kind) {
+    case "proof":
+      return { ...item, request: { ...item.request, occurredAt } };
+    case "arrival":
+      return { ...item, event: { ...item.event, occurredAt } };
+    case "pickup":
+      return { ...item, event: { ...item.event, occurredAt } };
+    case "failure":
+      return { ...item, failure: { ...item.failure, occurredAt } };
+    case "pickupFailure":
+      return { ...item, failure: { ...item.failure, occurredAt } };
+  }
+}
 const isCode = (item: QueueItem): boolean =>
   item.kind === "proof" && item.request.proof.kind === "code";
 
@@ -313,6 +329,11 @@ export class DeliverySender {
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
   private tries = new Map<string, number>();
+  /**
+   * #582: by event id, the time it was sent with. A code whose answer was no use leaves the row, and its screen sends the same event
+   * again: the server may hold it, so it leaves with that time.
+   */
+  private sentWith = new Map<string, string>();
   /** The events dated again with the server's time, until their next answer (`dateAgain`). */
   private redated = new Set<string>();
   /** By mission, when it was last tried (a counter: two tries can share a millisecond). */
@@ -322,7 +343,11 @@ export class DeliverySender {
   private flushing: Promise<void> | null = null;
   private runs = 0;
 
-  constructor(readonly driverId: string) {
+  constructor(
+    readonly driverId: string,
+    /** #582: every time the server reads is its own time, as the phone keeps it. */
+    private readonly clock: DriverClock = serverClock,
+  ) {
     const loaded = loadQueue(driverId);
     // Written back: what a load forgets (a finished delivery whose cash is sent) must not come back with the next read.
     if (readItem(queueKey(driverId)) !== null) saveQueue(driverId, loaded);
@@ -379,34 +404,56 @@ export class DeliverySender {
         parcelIds: waiting.filter((id) => !id.startsWith("#")),
       });
     }
-    const at = pressedAt(action);
     const cash = options.mission?.cashMillimes;
     // Only what has images or a position to wait for is `saving`.
     const slow = action.kind !== "arrival" && action.kind !== "pickup";
-    const item: Action = {
+    const made: Action = {
       ...action,
       ...(action.kind === "proof" && cash !== undefined ? { cashMillimes: cash } : {}),
-      queuedAt: at,
+      queuedAt: pressedAt(action),
       ...(slow ? { saving: true } : {}),
     };
-    const id = itemId(item);
+    const id = itemId(made);
+    const before = this.sentWith.get(id);
+    const item: Action =
+      before === undefined ? made : { ...datedAt(made, before), queuedAt: before, sent: true };
+    const at = pressedAt(item);
     const files = options.files ?? [];
     for (const file of files) this.blobs.set(file.id, file.blob);
     const outcome = this.watch(id, options);
+    // #582: the server set the clock back since an earlier press of this mission, still waiting: it was dated ahead, and this one
+    // would be refused behind it. It takes this time, so the two keep the order they were pressed in. Only a time still to come: a code
+    // sent again keeps its first press, and what was pressed since then is right.
+    const ahead =
+      this.clock.certain() === "unknown" ? Infinity : Math.max(Date.parse(at), this.clock.nowMs());
     this.update((s) => {
+      const items = s.items.map((i) =>
+        i.kind !== "cash" &&
+        i.missionId === action.missionId &&
+        !i.sent &&
+        Date.parse(pressedAt(i)) > ahead
+          ? datedAt(i, at)
+          : i,
+      );
       let problems = s.problems;
       for (const parcelId of parcelIds)
         problems = without(problems, tryKey(action.missionId, parcelId));
       // AL15 lists the oldest first; a cash entry stays where it is (`chainOf` sends it last anyway).
-      const later = s.items.findIndex(
+      const later = items.findIndex(
         (i) => i.kind !== "cash" && Date.parse(pressedAt(i)) > Date.parse(at),
       );
-      const place = later === -1 ? s.items.length : later;
-      return {
-        ...s,
-        problems,
-        items: [...s.items.slice(0, place), item, ...s.items.slice(place)],
-      };
+      // Never ahead of an earlier action of its mission, whatever another mission's item dated ahead says.
+      const behind = items.reduce(
+        (last, i, index) =>
+          i.kind !== "cash" &&
+          i.missionId === action.missionId &&
+          Date.parse(pressedAt(i)) <= Date.parse(at)
+            ? index + 1
+            : last,
+        0,
+      );
+      const place = later === -1 ? items.length : Math.max(later, behind);
+      return { ...s, problems, items: [...items.slice(0, place), item, ...items.slice(place)] };
     });
     if (slow) this.prepare(id, this.save(id, files, options.position));
     if (this.alive) void this.runChain(action.missionId);
@@ -441,7 +488,7 @@ export class DeliverySender {
       expectedMillimes: entry.expectedMillimes,
       ...(entry.reason === undefined ? {} : { reason: entry.reason }),
       ...(entry.reasonNote === undefined ? {} : { reasonNote: entry.reasonNote }),
-      queuedAt: new Date().toISOString(),
+      queuedAt: new Date(this.clock.nowMs()).toISOString(),
     };
     this.update((s) => {
       const done = s.finished[entry.missionId];
@@ -599,7 +646,7 @@ export class DeliverySender {
       if (
         item.kind !== "cash" &&
         item.saving &&
-        Math.abs(Date.now() - Date.parse(item.queuedAt)) < SAVING_MS
+        Math.abs(this.clock.nowMs() - Date.parse(item.queuedAt)) < SAVING_MS
       )
         return "stop";
       this.inFlight.add(id);
@@ -623,6 +670,16 @@ export class DeliverySender {
   private async sendAction(id: string): Promise<Sent> {
     const uploaded = await this.upload(id);
     if (uploaded !== null) return uploaded;
+    // #582: the phone's clock moved, the phone slept (during the upload too), or the app was reopened: the server is asked first, its
+    // answer sets the clock. Without it nothing leaves, as a request that found no network: `clockUntrusted` is for good.
+    if (this.clock.certain() === "no" && this.deps !== null) {
+      // The first answer is enough, the rest of the read is not waited for.
+      await Promise.race([this.clock.heard(), this.deps.refresh()]);
+      if (!this.alive) return "stop";
+      if (this.clock.certain() === "no") return "offline";
+    }
+    this.dateAhead(id);
+    this.leaves(id);
     const item = this.find(id);
     if (item === undefined || item.kind === "cash") return "next";
     if (!this.alive) return "stop";
@@ -690,7 +747,7 @@ export class DeliverySender {
       outcome = await missionPort().submitProof(item.missionId, item.parcelId, {
         ...item.request,
         proof: withPhotoIds(item.request.proof, item.photos),
-        clientSentAt: new Date().toISOString(),
+        clientSentAt: new Date(this.clock.nowMs()).toISOString(),
       });
     } catch {
       return this.noAnswer(item, "unavailable");
@@ -911,17 +968,49 @@ export class DeliverySender {
       if (next !== undefined) occurredAt = next;
     }
     if (occurredAt === serverNow) this.redated.add(id);
+    this.date(id, occurredAt);
+    return "next";
+  }
+
+  /**
+   * #582: the phone's clock was set forward without network, so the press is dated ahead of the server, which would refuse it and write
+   * nothing: the event id is free for another time. An item that was sent once keeps its time: the server may have taken it and the
+   * answer been lost, and an event is replayed by id and time.
+   */
+  private dateAhead(id: string): void {
+    const item = this.find(id);
+    if (item === undefined || item.kind === "cash" || item.sent) return;
+    if (this.clock.certain() !== "yes") return;
+    if (Date.parse(pressedAt(item)) <= this.clock.nowMs() + AHEAD_MAX_MS) return;
+    let time = this.clock.press();
+    // An arrival goes first whatever its time: it must not be dated after what is behind it.
+    if (item.kind === "arrival")
+      for (const other of chainOf([...this.state.items, ...this.foreign], item.missionId))
+        if (other.kind !== "cash" && Date.parse(pressedAt(other)) < Date.parse(time))
+          time = pressedAt(other);
+    this.date(id, time);
+  }
+
+  /** In the row before the request, so that a killed app and the other tab know it too. */
+  private leaves(id: string): void {
+    const item = this.find(id);
+    if (item === undefined || item.kind === "cash" || item.sent) return;
+    this.clock.leaves(pressedAt(item));
+    this.sentWith.set(id, pressedAt(item));
     this.update((s) => ({
       ...s,
-      items: s.items.map((i) => {
-        if (itemId(i) !== id) return i;
-        if (i.kind === "arrival") return { ...i, event: { ...i.event, occurredAt } };
-        if (i.kind === "pickup") return { ...i, event: { ...i.event, occurredAt } };
-        if (i.kind === "pickupFailure") return { ...i, failure: { ...i.failure, occurredAt } };
-        return i;
-      }),
+      items: s.items.map((i) => (itemId(i) === id ? { ...i, sent: true } : i)),
     }));
-    return "next";
+  }
+
+  /** Gives a waiting action another time, in the row. */
+  private date(id: string, occurredAt: string): void {
+    this.update((s) => ({
+      ...s,
+      items: s.items.map((i) =>
+        i.kind !== "cash" && itemId(i) === id ? datedAt(i, occurredAt) : i,
+      ),
+    }));
   }
 
   private async sendFailure(item: QueuedFailure): Promise<Sent> {
@@ -1003,7 +1092,7 @@ export class DeliverySender {
                 reason: STORED_REASONS.includes(refusal)
                   ? (refusal as StoredRefusedCash["reason"])
                   : "other",
-                at: new Date().toISOString(),
+                at: new Date(this.clock.nowMs()).toISOString(),
               },
             },
     }));
@@ -1048,7 +1137,7 @@ export class DeliverySender {
                   collectedMillimes: behind.collectedMillimes,
                   expectedMillimes: behind.expectedMillimes,
                   reason: "notFinished" as const,
-                  at: new Date().toISOString(),
+                  at: new Date(this.clock.nowMs()).toISOString(),
                 },
               }
             : next.refused,

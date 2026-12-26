@@ -6,7 +6,7 @@ post:
     state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new
     delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling
     replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and
-    after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved),
+    after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved, refused or withdrawn),
     `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against) or `notApproved` (the contract has ended). `outdated` also answers a delay before the confirmation alert
     (R210) that no longer keeps Express strictly sooner than the other services, because the other delay changed since the request (this one can
     be temporary: the field `outdated` of the change stays false); 409 KEY_REUSED when

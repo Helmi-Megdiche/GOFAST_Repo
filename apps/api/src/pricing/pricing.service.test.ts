@@ -38,6 +38,8 @@ const SETTINGS: Settings = {
   returnFeeMillimes: 5000,
   travelFeeMillimes: 5000,
   quoteValidityMs: 900_000,
+  claimReportDelayHours: 48,
+  claimAnswerHours: 48,
   maxParcels: 10,
   maxParcelWeightG: null,
   taxBasis: null,

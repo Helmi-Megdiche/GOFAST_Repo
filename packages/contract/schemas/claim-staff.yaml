@@ -9,7 +9,7 @@ TicketQueueView:
   description: >-
     `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer
     is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: resolved,
-    and 30 days or more after the first closing (R804); a claim reopened in time stays `open` whatever its age.
+    and its reopening time (R804, 30 days at first, as set when it was opened) has passed since the first closing; a claim reopened in time stays `open` whatever its age.
 TicketAssignee:
   type: object
   required: [id, name, role]
@@ -68,7 +68,7 @@ TicketQueueItem:
       type: [string, "null"]
       format: date-time
       description: >-
-        R804: 48 hours after the customer started to wait (the opening, their first message since GOFAST's last answer, or the reopening).
+        R804: the answer time of the claim (48 hours at first, as set when it was opened) after the customer started to wait (the opening, their first message since GOFAST's last answer, or the reopening).
         Null once GOFAST has answered, and while the claim is resolved. An internal note is not an answer.
     created_at: { type: string, format: date-time }
     updated_at:
@@ -141,7 +141,7 @@ StaffTicketOrder:
     delivered_at:
       type: [string, "null"]
       format: date-time
-      description: When a parcel was last delivered, for the 48 hours of R801; null when none was.
+      description: When a parcel was last delivered, for the delay of R801; null when none was.
     driver_name:
       {
         type: [string, "null"],
@@ -211,7 +211,7 @@ StaffTicketCredit:
   properties:
     cap_millimes:
       $ref: "common.yaml#/Money"
-      description: "R802: the declared value of the order, 0 included; 100 DT when none was declared (null; reponses-gofast.md)."
+      description: "R802: the declared value of the order, 0 included; when none was declared (null), the flat amount in force when the order was created (100 DT at first)."
     left_millimes:
       $ref: "common.yaml#/Money"
       description: The cap less every credit note proposed from ANY claim on this order, so it can be lower than the cap less `credit_notes` below. 0 when nothing is left.
@@ -239,6 +239,7 @@ StaffTicket:
       found_on,
       found_time,
       report_due_at,
+      report_delay_hours,
       late_reason,
       can_act,
       customer,
@@ -261,7 +262,7 @@ StaffTicket:
     reopenable_until:
       type: [string, "null"]
       format: date-time
-      description: While the claim is resolved, the end of the 30 days of R804; otherwise null.
+      description: While the claim is resolved, the end of its reopening time (R804); otherwise null.
     found_on:
       type: [string, "null"]
       format: date
@@ -275,8 +276,11 @@ StaffTicket:
       type: [string, "null"]
       format: date-time
       description: >-
-        R801, for `damage` and `loss`: until when it could be reported, 48 hours after the latest of the stated finding, the last delivery and,
+        R801, for `damage` and `loss`: until when it could be reported, `report_delay_hours` after the latest of the stated finding, the last delivery and,
         for a loss, its validation by GOFAST. The claim is late when `created_at` is after it. Null when there is no date to count from.
+    report_delay_hours:
+      type: [integer, "null"]
+      description: R801. The hours the order had to report a damage or a loss (as set when it was created). Null for a contact request.
     late_reason:
       type: [string, "null"]
       description: Why staff took it after the delay. The customer never sees it.

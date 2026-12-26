@@ -1,4 +1,4 @@
-import { exceedsWeightTolerance, normalizeTrackingCode } from "@fastgo/domain";
+import { exceedsWeightTolerance, normalizeTrackingCode, weightToleranceG } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { findById } from "./accounts";
 import { amountDueMillimes } from "./amount-due";
@@ -46,6 +46,7 @@ import {
 } from "./orders-page";
 import type { HomeDashboard, OrderCopyResult } from "./ports";
 import type { Session } from "./session";
+import { MOCK_WEIGHT_TOLERANCE } from "./mock-rules";
 import {
   activePickupMission,
   FINAL_ORDER_STATES,
@@ -238,6 +239,8 @@ export type ParcelView = {
   weightMeasuredG: number | null;
   /** Cash to collect at the door for this parcel; 0 when none. */
   codMillimes: number;
+  /** R208: the gap tolerated for this parcel, by its order's rule. */
+  weightToleranceG: number;
   /** R208: the measured weight is above the declared weight plus the tolerance. */
   weightOverTolerance: boolean;
   failureReason: FailureReason | null;
@@ -364,7 +367,12 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
         attempts: p.attempts,
         weightDeclaredG: p.weightDeclaredG,
         weightMeasuredG: p.weightMeasuredG,
-        weightOverTolerance: exceedsWeightTolerance(p.weightDeclaredG, p.weightMeasuredG),
+        weightToleranceG: weightToleranceG(p.weightDeclaredG, MOCK_WEIGHT_TOLERANCE),
+        weightOverTolerance: exceedsWeightTolerance(
+          p.weightDeclaredG,
+          p.weightMeasuredG,
+          weightToleranceG(p.weightDeclaredG, MOCK_WEIGHT_TOLERANCE),
+        ),
         failureReason: p.failure?.reason ?? null,
         // The mock keeps no picture: none is invented.
         proof: p.proof ? { capturedAt: p.proof.capturedAt, codeVerified: true, images: [] } : null,
