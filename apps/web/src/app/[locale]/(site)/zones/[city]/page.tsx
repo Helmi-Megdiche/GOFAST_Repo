@@ -14,6 +14,7 @@ import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import type { PublicCatalog } from "@/lib/data/public-catalog";
 import { buildCityJsonLd, serializeJsonLd } from "@/lib/json-ld";
+import { useOfferDelay } from "@/lib/offer-delay";
 import { resolveLocale } from "@/lib/page";
 import { SITE_URL, pageMetadata } from "@/lib/seo";
 import { CITY_PAGES, OFFER_PAGES } from "@/lib/seo-routes";
@@ -45,12 +46,14 @@ export async function generateMetadata({ params }: Props) {
   });
 }
 
-function CityOffers({ catalog }: { catalog: PublicCatalog["catalog"] }) {
+function CityOffers({ catalog, terms }: Pick<PublicCatalog, "catalog" | "terms">) {
   return (
     <ul className="grid gap-4 md:grid-cols-3">
       {OFFER_PAGES.map((page) => {
         const offer = catalog.offers.find((item) => item.code === page.code);
-        return offer ? <OfferCard key={page.slug} slug={page.slug} offer={offer} /> : null;
+        return offer ? (
+          <OfferCard key={page.slug} slug={page.slug} offer={offer} terms={terms} />
+        ) : null;
       })}
     </ul>
   );
@@ -59,11 +62,14 @@ function CityOffers({ catalog }: { catalog: PublicCatalog["catalog"] }) {
 function OfferCard({
   slug,
   offer,
+  terms,
 }: {
   slug: string;
   offer: PublicCatalog["catalog"]["offers"][number];
+  terms: PublicCatalog["terms"];
 }) {
   const o = useTranslations("offers");
+  const delay = useOfferDelay();
   const c = useTranslations("common");
   const s = useTranslations("order.service");
   return (
@@ -74,7 +80,7 @@ function OfferCard({
             {o(`${offer.code}.name`)}
           </Link>
         </h3>
-        <p className="text-sm font-semibold">{o(`${offer.code}.delay`)}</p>
+        <p className="text-sm font-semibold">{delay(offer.code, terms)}</p>
         <p className="text-muted">{o(`${offer.code}.tagline`)}</p>
         <p className="mt-auto pt-2 text-sm font-medium">
           {offer.listed ? (
@@ -132,7 +138,10 @@ export default async function CityPage({ params }: Props) {
       <Section compact>
         <Container className="flex flex-col gap-6">
           <h2 className="text-d3">{t("city.offersTitle")}</h2>
-          <CatalogView locale={locale} render={({ catalog }) => <CityOffers catalog={catalog} />} />
+          <CatalogView
+            locale={locale}
+            render={({ catalog, terms }) => <CityOffers catalog={catalog} terms={terms} />}
+          />
           <div>
             <Button as={Link} href="/commander">
               {n("order")}

@@ -98,15 +98,15 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
   }
 
   const points = state.status === "ready" ? state.data : [];
-  const only = points.length === 1 ? points[0] : undefined;
+  const first = points.length === 1 ? points[0] : points.find((p) => p.isDefault);
 
-  // The one point of a company fills an untouched address, once.
+  // The company's one point, or else its default one, fills an untouched address, once.
   useEffect(() => {
     if (state.status !== "ready" || prefilled.current) return;
     prefilled.current = true;
     const { address: at, landmark: mark } = latest.current;
     const untouched = !at.text && !mark && !at.zoneId && !at.pin && !at.confirmed;
-    if (only && untouched && !choseOther && mayPrefill()) pick(only);
+    if (first && untouched && !choseOther && mayPrefill()) pick(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status]);
 

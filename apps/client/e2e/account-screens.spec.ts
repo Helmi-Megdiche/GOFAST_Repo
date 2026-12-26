@@ -254,6 +254,8 @@ test("APP-06 FE-05: signed out, help shows the questions and no claim", async ({
     quote_validity_minutes: 20,
     claim_report_delay_hours: 72,
     claim_answer_hours: 24,
+    promise_express_hours: 12,
+    promise_standard_days: 1,
   };
   api.answers["GET /v1/services"] = () => ({ status: 200, body: catalog({ terms }) });
   await page.goto("/fr/aide");

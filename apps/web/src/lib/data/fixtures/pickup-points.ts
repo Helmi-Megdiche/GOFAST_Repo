@@ -7,6 +7,7 @@ export const FIXTURE_PICKUP_POINTS = [
     text: "Avenue Habib Bourguiba",
     landmark: "",
     pin: null,
+    isDefault: true,
   },
   {
     id: "pup-charguia",
@@ -15,5 +16,6 @@ export const FIXTURE_PICKUP_POINTS = [
     text: "Zone industrielle Charguia",
     landmark: "Portail bleu",
     pin: null,
+    isDefault: false,
   },
 ];

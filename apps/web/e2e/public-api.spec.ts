@@ -87,6 +87,46 @@ for (const path of ["/en", "/en/services"]) {
   });
 }
 
+test("FE-02 home and services announce the delays of the settings", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/fr");
+  const headings = main(page).getByRole("heading", { level: 3 });
+  await expect(headings.filter({ hasText: "Moins de 6 h après l'enlèvement" })).toBeVisible();
+  await expect(
+    headings.filter({ hasText: "2 jours après l'enlèvement au plus tard" }),
+  ).toBeVisible();
+
+  await page.goto("/fr/services");
+  const delays = main(page)
+    .getByRole("row")
+    .filter({ has: page.getByRole("rowheader", { name: fr.services.rows.delay, exact: true }) });
+  await expect(delays.getByRole("cell")).toHaveText([
+    /^Moins de 6\sh après l'enlèvement$/,
+    /^2\sjours après l'enlèvement au plus tard$/,
+    fr.offers.scheduled.delayCell,
+  ]);
+});
+
+test("FE-02 with the catalog down the delays have no number", async ({ page }) => {
+  await fakeApi(page);
+  const unknown = en.offers.delayUnknown;
+  await page.goto("/en");
+  await expect(main(page).getByText("Prices cannot be shown right now.")).toBeVisible();
+  const headings = main(page).getByRole("heading", { level: 3 });
+  await expect(headings.filter({ hasText: unknown })).toHaveCount(2);
+
+  await page.goto("/en/services");
+  await expect(main(page).getByText("Prices cannot be shown right now.")).toBeVisible();
+  const delays = main(page)
+    .getByRole("row")
+    .filter({ has: page.getByRole("rowheader", { name: en.services.rows.delay, exact: true }) });
+  await expect(delays.getByRole("cell")).toHaveText([
+    unknown,
+    unknown,
+    en.offers.scheduled.delayCell,
+  ]);
+});
+
 async function openZones(page: Page) {
   const api = await fakeApi(page);
   await page.goto("/fr/zones");

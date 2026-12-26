@@ -14,7 +14,9 @@ import { DateTime, Money } from "@/components/money";
 import { PriceValue } from "@/components/placeholder-values";
 import { Link } from "@/i18n/navigation";
 import { HOME_EXAMPLE } from "@/lib/data/fixtures/home-example";
+import type { Terms } from "@/lib/data/ports";
 import type { ServiceCatalog } from "@/lib/data/services";
+import { useOfferDelay } from "@/lib/offer-delay";
 
 /** Three promises and the link to the merchants page. */
 export function PromiseStrip() {
@@ -51,13 +53,17 @@ export function PromiseStrip() {
  */
 export function OffersSection({
   offers,
+  terms,
   state = "ready",
 }: {
   offers: (ServiceCatalog["offers"][number] & { listed?: boolean })[];
+  /** FE-02: null while loading or when the API did not answer: the delays have no number. */
+  terms: Terms | null;
   state?: "ready" | "loading" | "unavailable";
 }) {
   const t = useTranslations("home.offers");
   const o = useTranslations("offers");
+  const delay = useOfferDelay();
   const c = useTranslations("common");
   const s = useTranslations("order.service");
 
@@ -77,8 +83,9 @@ export function OffersSection({
               key={offer.code}
               className="flex flex-col gap-1.5 border-line pt-6 pb-2 not-first:border-t not-first:pt-6 sm:pe-8 sm:not-first:border-t-0 sm:not-first:border-s sm:not-first:ps-8"
             >
-              <h3 className="mb-2.5 font-display text-[clamp(26px,2.5vw,33px)] leading-[1.1] font-extrabold tracking-[-0.025em] italic rtl:font-bold rtl:tracking-normal rtl:not-italic">
-                {o(`${offer.code}.delay`)}
+              {/* Two lines kept for each delay, so the names below stay on one line across the row. */}
+              <h3 className="mb-2.5 font-display sm:min-h-[2.2em] text-[clamp(26px,2.5vw,33px)] leading-[1.1] font-extrabold tracking-[-0.025em] italic rtl:font-bold rtl:tracking-normal rtl:not-italic">
+                {delay(offer.code, terms)}
               </h3>
               <p className="text-base font-semibold">{o(`${offer.code}.name`)}</p>
               <p className="text-base text-muted">{o(`${offer.code}.tagline`)}</p>

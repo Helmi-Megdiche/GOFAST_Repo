@@ -34,7 +34,8 @@ export type FormValues = {
 
 export const emptyForm = (setup: ImportSetup): FormValues => ({
   file: null,
-  pointId: setup.points[0]?.id ?? OTHER,
+  // The default point first (PRO-03).
+  pointId: (setup.points.find((item) => item.isDefault) ?? setup.points[0])?.id ?? OTHER,
   address: "",
   landmark: "",
   zoneId: "",

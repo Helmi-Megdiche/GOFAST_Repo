@@ -951,6 +951,8 @@ test("R801 R804: a claim of 72 h says 72 h; a new one takes the catalog's answer
     quote_validity_minutes: 15,
     claim_report_delay_hours: 48,
     claim_answer_hours: 72,
+    promise_express_hours: 12,
+    promise_standard_days: 1,
   };
   await fakeApi(page, {
     "GET /v1/orders": () => orders(ORDER),

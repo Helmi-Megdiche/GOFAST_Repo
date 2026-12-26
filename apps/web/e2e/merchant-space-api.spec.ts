@@ -276,6 +276,7 @@ async function fakeApi(
         text: "5 Rue des Essais",
         landmark: "Portail",
         pin: null,
+        is_default: false,
       },
     ] as S["PickupPoint"][],
     /** Holds the zone checks back until it resolves. */
@@ -412,8 +413,22 @@ const EAST = { x: 10.1855, y: 36.8001 };
 const zoneSelect = (page: Page) => main(page).locator('[data-field="zoneId"]');
 const fromSelect = (page: Page) => main(page).getByLabel("Tous les colis partent de");
 const twoPoints = (): S["PickupPoint"][] => [
-  { id: uuid(501), label: "Dépôt Test", text: "5 Rue des Essais", landmark: "Portail", pin: EAST },
-  { id: uuid(502), label: "Boutique Test", text: "8 Rue Inventée", landmark: "", pin: null },
+  {
+    id: uuid(501),
+    label: "Dépôt Test",
+    text: "5 Rue des Essais",
+    landmark: "Portail",
+    pin: EAST,
+    is_default: false,
+  },
+  {
+    id: uuid(502),
+    label: "Boutique Test",
+    text: "8 Rue Inventée",
+    landmark: "",
+    pin: null,
+    is_default: false,
+  },
 ];
 
 test("PRO-02 PRO-03 CMD-02 R201: a pinned pickup point fills the import's délégation", async ({
@@ -432,6 +447,14 @@ test("PRO-02 PRO-03 CMD-02 R201: a pinned pickup point fills the import's délé
   await zoneSelect(page).selectOption(ZONES.tunis);
   await fromSelect(page).selectOption(uuid(502));
   await expect(zoneSelect(page)).toHaveValue(ZONES.tunis);
+});
+
+test("PRO-03 P06: the import starts from the default pickup point", async ({ page }) => {
+  const api = await fakeApi(page);
+  const [first, second] = twoPoints();
+  api.state.points = [first!, { ...second!, is_default: true }];
+  await page.goto("/fr/pro/import");
+  await expect(fromSelect(page)).toHaveValue(uuid(502));
 });
 
 test("PRO-02 PRO-03 R201: a délégation picked by hand wins over a late zone answer", async ({

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, Dialog, Icon } from "@fastgo/ui";
+import { Alert, Badge, Button, Card, Dialog, Icon } from "@fastgo/ui";
 import {
   AddressForm,
   type AddressValues,
@@ -60,6 +60,7 @@ function Points({
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const focusTitle = () => document.getElementById("pickup-points-title")?.focus();
+  const settingDefault = useRef(false);
 
   /** 403: the role changed elsewhere. Ask who we are again, so the write buttons go (RV-33). */
   function refused() {
@@ -107,6 +108,28 @@ function Points({
         reload();
         return { status: "failed" };
     }
+  }
+
+  async function makeDefault(id: string) {
+    if (settingDefault.current) return;
+    settingDefault.current = true;
+    setNotice(null);
+    setProblem(null);
+    const result = await attempt(locale, () => merchantPort().setDefaultPoint(session, id));
+    settingDefault.current = false;
+    if (result.status === "auth") return;
+    if (result.status === "forbidden") return refused();
+    if (result.status === "notFound") return gone();
+    // The answer may be lost after the change: the list shows what the server has.
+    if (result.status !== "ok") {
+      setProblem(t("defaultFailed"));
+      reload();
+      return;
+    }
+    setNotice(t("defaultSaved"));
+    reload();
+    // The pressed button goes with the reload.
+    focusTitle();
   }
 
   async function confirmRemove() {
@@ -168,9 +191,12 @@ function Points({
             <li key={point.id} className="min-w-0">
               <Card className="flex h-full flex-col gap-2 break-words">
                 <Icon name="pin" />
-                <h2 className="text-h4">
-                  <bdi>{point.label}</bdi>
-                </h2>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="min-w-0 text-h4">
+                    <bdi>{point.label}</bdi>
+                  </h2>
+                  {point.isDefault ? <Badge tone="orange">{t("default")}</Badge> : null}
+                </div>
                 <p className="text-sm text-muted">
                   <bdi>{point.text}</bdi>
                 </p>
@@ -210,6 +236,12 @@ function Points({
                     >
                       {t("remove")}
                     </Button>
+                    {/* Named by its text, then the point: WCAG 2.5.3 wants the visible words in one piece. */}
+                    {point.isDefault ? null : (
+                      <Button size="sm" variant="ghost" onClick={() => void makeDefault(point.id)}>
+                        {t("setDefault")} <bdi className="sr-only">{point.label}</bdi>
+                      </Button>
+                    )}
                   </div>
                 ) : null}
               </Card>

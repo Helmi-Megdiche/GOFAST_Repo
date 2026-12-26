@@ -89,9 +89,11 @@ export default async function OfferPage({ params }: Props) {
         <Container className="flex flex-col gap-6">
           <CatalogView
             locale={locale}
-            render={({ catalog, unavailable }) => {
+            render={({ catalog, terms, unavailable }) => {
               const offer = catalog.offers.find((item) => item.code === page.code);
-              return offer ? <OfferDetailCard offer={offer} unavailable={unavailable} /> : null;
+              return offer ? (
+                <OfferDetailCard offer={offer} terms={terms} unavailable={unavailable} />
+              ) : null;
             }}
           />
           <div>

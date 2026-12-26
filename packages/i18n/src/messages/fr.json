@@ -514,22 +514,21 @@
   "offers": {
     "express": {
       "name": "Express",
-      "delay": "Moins de 1 h",
-      "delayCell": "Moins de 1 h",
+      "delay": "Moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
       "tagline": "Pour ce qui ne peut pas attendre."
     },
     "standard": {
       "name": "Standard",
-      "delay": "Dans la journée",
-      "delayCell": "Dans la journée",
-      "tagline": "Récupéré et livré avant l'heure limite."
+      "delay": "{days, plural, offset:1 =1 {Dans la journée} =2 {Le lendemain au plus tard} other {# jours après l'enlèvement au plus tard}}",
+      "tagline": "Récupéré et livré dans le délai annoncé."
     },
     "scheduled": {
       "name": "Programmée",
       "delay": "Au créneau choisi",
       "delayCell": "Créneau choisi",
       "tagline": "Le destinataire connaît l'heure à l'avance."
-    }
+    },
+    "delayUnknown": "Délai indiqué à la commande"
   },
   "services": {
     "eyebrow": "Services et tarifs",
@@ -1205,8 +1204,8 @@
       "title": "Quand doit-il arriver ?",
       "legend": "Service",
       "delays": {
-        "express": "Livré en moins de 1 h",
-        "standard": "Livré aujourd'hui avant {time}",
+        "express": "Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
+        "standard": "{days, plural, offset:1 =1 {Livré le jour de l'enlèvement} =2 {Livré au plus tard le lendemain de l'enlèvement} other {Livré au plus tard # jours après le jour de l'enlèvement}}",
         "scheduled": "Choisissez votre créneau"
       },
       "slot": "Créneau de livraison",
@@ -1331,8 +1330,8 @@
         "accountSuspended": "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez GOFAST."
       },
       "serviceLines": {
-        "express": "{service}, en moins de 1 h",
-        "standard": "{service}, avant {time}",
+        "express": "{service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
+        "standard": "{service}, {days, plural, offset:1 =1 {le jour de l'enlèvement} =2 {au plus tard le lendemain de l'enlèvement} other {au plus tard # jours après le jour de l'enlèvement}}",
         "scheduled": "{service}, {slot}"
       },
       "attempts": {
@@ -10281,7 +10280,11 @@
       "keep": "Non, garder"
     },
     "pinned": "Repère placé sur la carte",
-    "notPinned": "Aucun repère sur la carte"
+    "notPinned": "Aucun repère sur la carte",
+    "default": "Par défaut",
+    "setDefault": "Définir par défaut",
+    "defaultSaved": "Point par défaut enregistré.",
+    "defaultFailed": "Le point par défaut n'a pas pu être changé. Réessayez."
   },
   "team": {
     "title": "Équipe",
