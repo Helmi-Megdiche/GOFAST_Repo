@@ -7,6 +7,8 @@ import {
   checkParcelMove,
   checkUnassign,
   exceedsWeightTolerance,
+  weightToleranceG,
+  type WeightToleranceRule,
   FINAL_ORDER_STATES,
   WEIGHABLE_PARCEL_STATES,
   checkStaffParcelMove,
@@ -217,7 +219,7 @@ export interface DispatchPort {
   weighParcel(
     actor: Actor,
     parcelId: string,
-    decide: (f: LockedParcel) => WeighDecision,
+    decide: (f: LockedParcel & { tolerance: WeightToleranceRule }) => WeighDecision,
     now: () => Date,
   ): Promise<ParcelWeightOut>;
   /** LIV-07: the definer locks, checks the role and the state, and answers the request (validated now or before). */
@@ -367,7 +369,11 @@ export class DispatchService {
       actor,
       id,
       (f) => {
-        const over = exceedsWeightTolerance(f.weightDeclaredG, body.weight_g);
+        const over = exceedsWeightTolerance(
+          f.weightDeclaredG,
+          body.weight_g,
+          weightToleranceG(f.weightDeclaredG, f.tolerance),
+        );
         if (f.weightMeasuredG === body.weight_g)
           return {
             kind: "replay",

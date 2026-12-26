@@ -1,5 +1,6 @@
 import { type Page, type Route } from "@playwright/test";
 import fr from "@fastgo/i18n/messages/fr.json";
+import en from "@fastgo/i18n/messages/en.json";
 import { expect, test } from "./contract";
 import { apiError } from "./contract-fixtures";
 import { axe, LOCALES, noOverflow, shot, VIEWPORTS } from "./helpers";
@@ -391,6 +392,33 @@ test("FE-02 FE-03 an offer page shows its cut-off time and the forbidden objects
   await expect(main(page)).toContainText("14 h 00");
   await expect(main(page)).toContainText("Armes et munitions.");
   await expect(main(page)).not.toContainText("[LISTE");
+});
+
+// The fake's catalog announces 20 minutes and 72 h; /en is its outage.
+test("FE-05 R205 R801 help: the times are the catalog's", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/fr/aide");
+  await expect(main(page)).toContainText("le prix est garanti 20 minutes.");
+  await page.getByRole("button", { name: fr.help.topics.claims, exact: true }).click();
+  await expect(main(page)).toContainText("Dans les 72 h qui suivent");
+});
+
+test("FE-05 help: with the catalog down the answers have no number and no error", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.goto("/en/aide");
+  await page.waitForLoadState("networkidle");
+  await expect(main(page)).toContainText(en.help.questions.price.aPlain);
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("FE-05 help: the server's page, read without JavaScript, has no number", async ({
+  request,
+}) => {
+  const html = await (await request.get("/fr/aide")).text();
+  expect(html).toContain("avec la durée pendant laquelle le prix est garanti");
+  expect(html).not.toContain("garanti 20 minutes");
 });
 
 test("FE-05 help: the invoice answer says where each account finds its invoices", async ({

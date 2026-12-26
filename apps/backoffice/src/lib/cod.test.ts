@@ -172,15 +172,15 @@ describe("R707 the statement", () => {
         totals: { collected: "Encaissé", fees: "Frais", deducted: "Déduit", net: "Net" },
       },
     );
-    const rows = csv.split("\r\n");
-    expect(rows.slice(0, 3)).toEqual(["\uFEFFCommerçant,'=Rim", `Mardi,${detail.payout_on}`, ""]);
-    expect(rows[3]).toBe("Colis,Code-barres,Livré le,COD demandé,Encaissé,Frais");
+    const rows = csv.slice(0, -2).split("\r\n");
+    expect(rows.slice(0, 3)).toEqual(["\uFEFFCommerçant;'=Rim", `Mardi;${detail.payout_on}`, ""]);
+    expect(rows[3]).toBe("Colis;Code-barres;Livré le;COD demandé;Encaissé;Frais");
     // Two parcels of one order share the tracking number: the barcode tells them apart (R707).
     expect(rows[4]).toBe(
-      `'=1+1,${detail.lines[0]!.barcode},2026-12-19 00:30,"100,000","100,001","0,000"`,
+      `'=1+1;${detail.lines[0]!.barcode};2026-12-19 00:30;100,000;100,001;0,000`,
     );
-    expect(rows).toContain(`FAC-2026-0000007,2026-12-01,"48,500"`);
-    expect(rows).toContain(`Encaissé,"1148,501"`);
-    expect(rows.at(-1)).toBe(`Net,"100,001"`);
+    expect(rows).toContain(`FAC-2026-0000007;2026-12-01;48,500`);
+    expect(rows).toContain(`Encaissé;1148,501`);
+    expect(rows.at(-1)).toBe(`Net;100,001`);
   });
 });

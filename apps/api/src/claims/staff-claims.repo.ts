@@ -1,4 +1,3 @@
-import { CLAIM_FLAT_CAP_MILLIMES } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
@@ -67,7 +66,7 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     return this.out<StaffViewRow>(
       actor,
       sql`select core.claim_staff_view(${ref}, ${at.toISOString()}::timestamptz)
-                 || jsonb_build_object('credit', gestion.claim_credit(${ref}, ${CLAIM_FLAT_CAP_MILLIMES}::bigint)) as out`,
+                 || jsonb_build_object('credit', gestion.claim_credit(${ref})) as out`,
     );
   }
 
@@ -142,7 +141,7 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     return this.out<StaffViewRow>(
       actor,
       sql`select core.update_claim_staff(${ref}, ${JSON.stringify(changes)}::jsonb, ${at.toISOString()}::timestamptz)
-                 || jsonb_build_object('credit', gestion.claim_credit(${ref}, ${CLAIM_FLAT_CAP_MILLIMES}::bigint)) as out`,
+                 || jsonb_build_object('credit', gestion.claim_credit(${ref})) as out`,
     );
   }
 

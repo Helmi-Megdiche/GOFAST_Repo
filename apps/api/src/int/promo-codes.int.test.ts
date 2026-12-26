@@ -840,9 +840,9 @@ describe("CMD-10: the life of an order with a code", () => {
     });
     expect(file.statusCode, file.body).toBe(200);
     const line = (number: string) => file.body.split("\r\n").find((l) => l.startsWith(number));
-    expect(line(invoice.number)).toMatch(/,0,0,paid,/);
+    expect(line(invoice.number)).toMatch(/;0;0;paid;/);
     const other = ok(await call("GET", `/v1/invoices/${owed}`, { who }));
-    expect(line(other.number)).toMatch(/,9500,9500,unpaid,/);
+    expect(line(other.number)).toMatch(/;9500;9500;unpaid;/);
   });
 
   it("the code of an order never changes, and a code is never deleted or edited (RV-21)", async () => {

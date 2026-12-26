@@ -62,6 +62,9 @@ const rowOf = (ticket: Summary): ClaimRow => ({
   updatedAt: ticket.updated_at,
 });
 
+/** A new claim: the order keeps its own report delay, and the answer time is read from the catalog. */
+const UNKNOWN_TIMES = { reportDelayHours: null, answerHours: null };
+
 /** What the api gives of an order: its code, and its service when the order was read. Nothing else is known. */
 const orderInfo = (code: string, service: ClaimOrderInfo["service"]): ClaimOrderInfo => ({
   code,
@@ -119,6 +122,8 @@ function detailOf(ticket: Detail): ClaimDetail {
     foundOn: ticket.found_on,
     foundTime: ticket.found_time,
     order: orderInfo(ticket.order_code, null),
+    reportDelayHours: ticket.report_delay_hours,
+    answerHours: ticket.answer_hours,
     messages: ticket.messages.map((m) => ({
       id: m.id,
       from: m.author === "client" ? "you" : "staff",
@@ -211,6 +216,7 @@ export function createApiClaims(
       invoiceNumber: found.invoice.number,
       orders,
       selected: chosen ? orderInfo(chosen.code, chosen.service) : null,
+      ...UNKNOWN_TIMES,
     };
   }
 
@@ -251,11 +257,13 @@ export function createApiClaims(
             { code: order.tracking_number, service: order.service, createdAt: order.created_at },
           ],
           selected: orderInfo(order.tracking_number, order.service),
+          ...UNKNOWN_TIMES,
         };
       }
       // A company may have thousands of orders: it types the number, so no list is read (ESP-06).
       if (session.kind === "merchant") {
-        return { status: "ready", invoiceNumber: null, orders: [], selected: null };
+        const none = { invoiceNumber: null, orders: [], selected: null };
+        return { status: "ready", ...none, ...UNKNOWN_TIMES };
       }
       const all = await listAll(client);
       return {
@@ -267,6 +275,7 @@ export function createApiClaims(
           createdAt: o.created_at,
         })),
         selected: null,
+        ...UNKNOWN_TIMES,
       };
     },
 

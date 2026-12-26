@@ -1,0 +1,43 @@
+parameters:
+  - name: token
+    in: path
+    required: true
+    description: The token of the message.
+    schema: { type: string, pattern: "^[A-Za-z0-9_-]{22}$" }
+get:
+  operationId: openOfferOptOut
+  summary: Open the page that stops the offers
+  description: >-
+    BO-18 (ZA8). The address of the `List-Unsubscribe` header, opened by a mailbox that has no one-click button. Changes nothing (mail
+    scanners open links): it goes to the page of the site, where one button does it. The same answer for any token.
+  tags: [account]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  responses:
+    "303":
+      description: To `/stop/{token}` on the same site.
+      headers:
+        Location: { schema: { type: string } }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: oneClickOfferOptOut
+  summary: Stop receiving offers, from the unsubscribe button of a mailbox
+  description: >-
+    BO-18 (ZA8), RFC 8058 (`List-Unsubscribe-Post`). Called by the mailbox provider, with no session and no cookie. The effect of
+    `createOfferOptOut`: no more offers by SMS nor by e-mail; the notices about orders are not touched. The body
+    (`List-Unsubscribe=One-Click`, as a form or as multipart) is not read. 204 for any well-formed token, so the answer says nothing about
+    a person. Limited per IP, very widely: a provider sends the requests of all its users from a few addresses.
+  tags: [account]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  responses:
+    "204":
+      description: Done, or nothing to do.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

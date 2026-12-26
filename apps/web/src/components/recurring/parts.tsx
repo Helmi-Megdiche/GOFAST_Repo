@@ -13,6 +13,7 @@ import { profilePort } from "@/lib/data";
 import { totalLabel } from "@/lib/order/funnel";
 import { agreedPriceOf } from "@/lib/order/recurring-orders";
 import { MOCK_FEES, type DayQuote } from "./use-day-quote";
+import { quoteMinutes } from "@/lib/order/quote-minutes";
 
 /** A long label goes on two lines where the phone's font is wide, instead of leaving the screen. */
 export const LONG_LABEL = "h-auto! max-w-full py-1.5 whitespace-normal!";
@@ -174,7 +175,9 @@ export function DayPrice({ quote, inApp }: { quote: DayQuote; inApp: boolean }) 
         <span className="font-semibold">{t(totalLabel(shown))}</span>
         <TotalAmount millimes={shown.totalMillimes} app={inApp} />
       </div>
-      <p className="text-2xs text-muted">{t(shown.api ? "guaranteePlain" : "guarantee")}</p>
+      <p className="text-2xs text-muted">
+        {t(shown.api ? "guaranteePlain" : "guarantee", { minutes: quoteMinutes(shown) })}
+      </p>
       <h3 className="pt-1 text-sm font-semibold">{attempts("title")}</h3>
       <FeeList fees={shown.api?.announcedFees ?? MOCK_FEES} freeReturn={usesApi("pricing")} />
     </div>

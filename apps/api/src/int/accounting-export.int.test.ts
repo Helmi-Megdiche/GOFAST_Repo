@@ -211,7 +211,7 @@ async function payment(
   );
 }
 
-/** The file as rows of cells (RFC 4180, the quoting the tests use: commas and doubled quotes inside quotes). */
+/** The file as rows of cells (`;` between cells, quotes doubled inside quotes). */
 const parse = (body: string): string[][] => {
   expect(body.startsWith(BOM)).toBe(true);
   expect(body.endsWith("\r\n")).toBe(true);
@@ -229,7 +229,7 @@ const parse = (body: string): string[][] => {
       } else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ",") {
+    else if (ch === ";") {
       row.push(cell);
       cell = "";
     } else if (ch === "\r" && text[i + 1] === "\n") {
@@ -413,8 +413,8 @@ describe("FIN-09 DR26: the accountant export", () => {
         reason: "Remise, geste",
       },
     ]);
-    // The comma is quoted in the raw file.
-    expect(res.body).toContain('"Remise, geste"');
+    // A comma is plain text in a `;` file: not quoted.
+    expect(res.body).toContain(";Remise, geste");
   });
 
   it("FIN-09 R608 payments by paid day; a canceled one also in the file of its cancel day, with its reason; formula guard", async () => {

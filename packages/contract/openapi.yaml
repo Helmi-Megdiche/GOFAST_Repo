@@ -638,6 +638,8 @@ paths:
     $ref: paths/campaign-stop.yaml
   /v1/offer-opt-outs:
     $ref: paths/offer-opt-outs.yaml
+  /v1/offer-opt-outs/{token}:
+    $ref: paths/offer-opt-out-one-click.yaml
   /v1/promo-codes:
     $ref: paths/promo-codes.yaml
   /v1/promo-codes/{id}/approve:
@@ -654,6 +656,10 @@ paths:
     $ref: paths/setting-changes.yaml
   /v1/setting-changes/{id}/approve:
     $ref: paths/setting-change-approve.yaml
+  /v1/setting-changes/{id}/refuse:
+    $ref: paths/setting-change-refuse.yaml
+  /v1/setting-changes/{id}/withdraw:
+    $ref: paths/setting-change-withdraw.yaml
   /v1/users:
     $ref: paths/users.yaml
   /v1/users/{id}:

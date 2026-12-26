@@ -62,6 +62,7 @@ describe("T48 R801: staff opening a claim late", () => {
     pickedUpAt: null,
     deliveredAt: null,
     lossValidatedAt: null,
+    reportDelayHours: 48,
   };
   const opening = (extra: object) => {
     let report: Report | undefined;

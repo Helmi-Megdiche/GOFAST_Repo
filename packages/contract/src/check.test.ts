@@ -15,6 +15,7 @@ const catalog = {
   parcel_types: [{ code: "small", max_weight_g: null, max_side_cm: null }],
   forbidden_objects: null,
   extras: [{ code: "fragile", fee_millimes: 1_100 }],
+  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
   zones: [],
 };
 const error = (code: string) => ({ error: { code, message: "x", fields: [], trace_id: "tr-1" } });

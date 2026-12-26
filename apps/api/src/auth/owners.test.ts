@@ -506,7 +506,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listZoneOutlines",
       "listZones",
       "matchBankLine",
+      "oneClickOfferOptOut",
       "openDriverPhoneRegistration",
+      "openOfferOptOut",
       "openStaffInvitation",
       "orderRecurringDay",
       "pauseAutoDispatch", // ZA6 (BO-15)
@@ -517,6 +519,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "receiveParcel",
       "refuseDriverApplication",
       "refuseMission",
+      "refuseSettingChange",
       "removeBankStatement",
       "removeDocument",
       "removeFleetExpense",
@@ -585,6 +588,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "validateLoss",
       "verifyCustomerPhoneCode",
       "weighParcel",
+      "withdrawSettingChange",
     ]);
   });
 });

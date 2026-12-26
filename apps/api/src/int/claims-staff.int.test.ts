@@ -6,7 +6,6 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { CLAIM_REPLY_DELAY_HOURS } from "@fastgo/domain";
 import { parse } from "yaml";
 import { alertsOptions } from "../alerts/wiring.ts";
 import { runStaffAlerts } from "../alerts/staff-alerts.ts";
@@ -1163,7 +1162,7 @@ describe("BO-12: reply templates", () => {
 });
 
 describe("BO-16 R804: a claim that waits 48 h for an answer", () => {
-  const DELAY = CLAIM_REPLY_DELAY_HOURS * HOUR;
+  const DELAY = 48 * HOUR; // the first setting
   const pass = (ms: number) => runStaffAlerts(workerDb, () => new Date(ms));
   const ticket = (ref: string) =>
     one("select id, waiting_since from core.tickets where ref = $1", [ref]);
@@ -1320,7 +1319,7 @@ describe("BO-16 R804: a claim that waits 48 h for an answer", () => {
 
   it("BO-16 R804: only the worker runs the pass, and the app writes no alert", async () => {
     for (const [login, statement] of [
-      ["fastgo_app", "select core.run_claim_answer_alerts(now(), 1)"],
+      ["fastgo_app", "select core.run_claim_answer_alerts(now())"],
       ["fastgo_app", "select gestion.claim_alert(gen_random_uuid(), 'T-1', 'k', now())"],
       ["fastgo_worker", "select gestion.claim_alert(gen_random_uuid(), 'T-1', 'k', now())"],
     ] as const) {
@@ -1329,7 +1328,7 @@ describe("BO-16 R804: a claim that waits 48 h for an answer", () => {
       await expect(c.query(statement), statement).rejects.toMatchObject({ code: "42501" });
       await c.end();
     }
-    await expect(q("select core.run_claim_answer_alerts(null, 1)")).rejects.toMatchObject({
+    await expect(q("select core.run_claim_answer_alerts(null)")).rejects.toMatchObject({
       code: "22004",
     });
   });

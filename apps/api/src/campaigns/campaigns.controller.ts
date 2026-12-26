@@ -1,5 +1,16 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import {
@@ -66,5 +77,23 @@ export class CampaignsController {
   @Operation("createOfferOptOut")
   createOfferOptOut(@Body() body: { token: string }, @Req() req: FastifyRequest): Promise<void> {
     return this.campaigns.optOut(body.token, req.ip);
+  }
+
+  /** The address of the `List-Unsubscribe` header, opened: the page of the site, which asks. Nothing is written. */
+  @Get("offer-opt-outs/:token")
+  @HttpCode(303)
+  @Operation("openOfferOptOut")
+  openOfferOptOut(
+    @Param("token") token: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): void {
+    void reply.header("location", `/stop/${token}`);
+  }
+
+  @Post("offer-opt-outs/:token")
+  @HttpCode(204)
+  @Operation("oneClickOfferOptOut")
+  oneClickOfferOptOut(@Param("token") token: string, @Req() req: FastifyRequest): Promise<void> {
+    return this.campaigns.oneClickOptOut(token, req.ip);
   }
 }

@@ -1029,7 +1029,7 @@ describe("R202: a keyed proposal gives one draft", () => {
     const call = (who: Who, expires: string | null) =>
       asRole(who, "customer_service", (c) =>
         c.query(
-          "select gestion.propose_credit_note($1, 100, 'motif', '2026-12-10T09:00:00Z', null, null, $2, $3::timestamptz)",
+          "select gestion.propose_credit_note($1, 100, 'motif', '2026-12-10T09:00:00Z', null, $2, $3::timestamptz)",
           [inv, `test|${inv}`, expires],
         ),
       );

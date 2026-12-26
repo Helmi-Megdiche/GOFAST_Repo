@@ -50,6 +50,8 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   reopenable_until: null,
   found_on: "2026-12-01",
   found_time: null,
+  report_delay_hours: 48,
+  answer_hours: 48,
   ...over,
 });
 
@@ -196,6 +198,13 @@ describe("api claims adapter, detail (C07, GET /v1/tickets/{ref})", () => {
     expect(calls[0]).toMatchObject({ method: "GET", path: "/v1/tickets/T-2041" });
   });
 
+  it("R801 R804: the delay and the answer time are the claim's own (72 h, 24 h)", async () => {
+    const { claims } = setup(() => json(200, detail({ report_delay_hours: 72, answer_hours: 24 })));
+    const result = await claims.get(SESSION, "T-2041");
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.claim).toMatchObject({ reportDelayHours: 72, answerHours: 24 });
+  });
+
   it("an open claim can be answered, not reopened; to_complete can be answered; archived is read-only", async () => {
     const rows = [
       ["open", true, false],
@@ -266,6 +275,7 @@ describe("api claims adapter, context (C07 opening)", () => {
         type: "medium",
         weight_declared_g: 1500,
         weight_measured_g: null,
+        weight_tolerance_g: 500,
         proof_level: "codeOrPhotoWithPosition",
         proof_at: null,
         status: "to_collect",
@@ -303,6 +313,8 @@ describe("api claims adapter, context (C07 opening)", () => {
         declaredValueUnknown: true,
         deliveredAt: null,
       },
+      reportDelayHours: null,
+      answerHours: null,
     });
     expect(calls[0]?.search).toContain(`tracking=${CODE}`);
     // A lost filter answering another order is not that order.
@@ -621,7 +633,13 @@ describe("PRO-01 ESP-06: a company claims on one of its orders", () => {
   it("without ?commande, never reads the order list (a company may have thousands of orders)", async () => {
     const { calls, claims } = setup(() => json(500, {}));
     const context = await claims.context(MERCHANT, { commande: null, facture: null });
-    expect(context).toEqual({ status: "ready", invoiceNumber: null, orders: [], selected: null });
+    const none = { invoiceNumber: null, orders: [], selected: null };
+    expect(context).toEqual({
+      status: "ready",
+      ...none,
+      reportDelayHours: null,
+      answerHours: null,
+    });
     expect(calls).toEqual([]);
   });
 });

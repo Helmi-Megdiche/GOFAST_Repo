@@ -79,6 +79,14 @@ export const SETTING_NAMES = [
   "recipient_answer_hours",
   "depot_keeping_hours",
   "code_value_threshold_millimes",
+  "quote_validity_minutes",
+  "weight_tolerance_flat_g",
+  "weight_tolerance_flat_up_to_g",
+  "weight_tolerance_percent",
+  "claim_report_delay_hours",
+  "claim_flat_cap_millimes",
+  "claim_reopen_days",
+  "claim_answer_hours",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {
@@ -118,10 +126,12 @@ const columns = sql`c.id, c.setting, r.unit, c.contract_id, k.company_id, co.leg
                   and o.status = 'approved' and o.approved_at > c.requested_at)
       or (c.contract_id is not null and k.status is distinct from 'approved')), false) as outdated,
   c.requested_by, rq.full_name as requested_by_name, c.requested_at, c.approved_by, ap.full_name as approved_by_name, c.approved_at,
+  c.closed_by, cl.full_name as closed_by_name, c.closed_at,
   to_char(c.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as requested_cursor`;
 const FROM = sql`gestion.setting_changes c cross join lateral gestion.setting_rule(c.setting) r cross join core.pricing_settings s
   left join core.contracts k on k.id = c.contract_id left join core.companies co on co.id = k.company_id
-  left join core.accounts rq on rq.id = c.requested_by left join core.accounts ap on ap.id = c.approved_by`;
+  left join core.accounts rq on rq.id = c.requested_by left join core.accounts ap on ap.id = c.approved_by
+  left join core.accounts cl on cl.id = c.closed_by`;
 
 // The names are those of the accounts today. Who reads a change (management, admin) reads every account (RLS of 0001).
 const change = (r: Raw): SettingChangeOut => ({
@@ -143,6 +153,9 @@ const change = (r: Raw): SettingChangeOut => ({
   approved_by: (r.approved_by as string | null) ?? null,
   approved_by_name: (r.approved_by_name as string | null) ?? null,
   approved_at: iso(r.approved_at),
+  closed_by: (r.closed_by as string | null) ?? null,
+  closed_by_name: (r.closed_by_name as string | null) ?? null,
+  closed_at: iso(r.closed_at),
 });
 
 /** ADM3: reads under the actor (RLS); every step runs its definer (0086) and the read of its result in one transaction. */
@@ -236,6 +249,22 @@ export class SettingsRepo implements SettingsPort {
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select gestion.approve_setting_change(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
+      ),
+    );
+  }
+
+  refuse(actor: Actor, at: Date, id: string) {
+    return this.step(actor, (tx) =>
+      tx.execute(
+        sql`select gestion.refuse_setting_change(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
+      ),
+    );
+  }
+
+  withdraw(actor: Actor, at: Date, id: string) {
+    return this.step(actor, (tx) =>
+      tx.execute(
+        sql`select gestion.withdraw_setting_change(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
       ),
     );
   }

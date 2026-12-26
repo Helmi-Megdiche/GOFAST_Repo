@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { parseCsv } from "./csv";
 import type { components } from "@fastgo/contract";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import {
@@ -1151,17 +1152,17 @@ test(`${RA17} the accountant downloads every page of the filter, with the values
   expect(file.suggestedFilename()).toBe("gofast-factures-2026-12-04.csv");
   const text = await readFile((await file.path())!, "utf8");
   expect(text.startsWith("\uFEFF")).toBe(true);
-  const lines = text.slice(1).split("\r\n");
+  const lines = text.slice(1, -2).split("\r\n");
   expect(lines[0]).toBe(
-    "Numéro,Client,Date,Échéance,Jours de retard,Montant TTC (millimes),Montant TTC,Reste dû (millimes),Reste dû,Règlement,El Fatoora",
+    "Numéro;Client;Date;Échéance;Jours de retard;Montant TTC (millimes);Montant TTC;Reste dû (millimes);Reste dû;Règlement;El Fatoora",
   );
-  expect(lines.slice(1).map((line) => line.split(",")[0])).toEqual(
+  expect(lines.slice(1).map((line) => line.split(";")[0])).toEqual(
     RA17_INVOICES.map((i) => i.number),
   );
   expect(plain(lines[3]!)).toBe(
-    'FAC-2026-0000912,Boutique Nour,2026-10-01,2026-10-31,34,1180000,"1 180,000 TND",1180000,"1 180,000 TND",En retard,Acceptée',
+    "FAC-2026-0000912;Boutique Nour;2026-10-01;2026-10-31;34;1180000;1 180,000 TND;1180000;1 180,000 TND;En retard;Acceptée",
   );
-  expect(plain(lines[4]!)).toContain(",Partielle / En retard,Refusée");
+  expect(plain(lines[4]!)).toContain(";Partielle / En retard;Refusée");
   const asked = fake.calls.filter(
     (c) => c.path === "/v1/invoices" && c.search.includes("limit=100"),
   );
@@ -1170,10 +1171,10 @@ test(`${RA17} the accountant downloads every page of the filter, with the values
   await page.getByRole("button", { name: "Afficher plus" }).click();
   await expect(invoiceRows(page)).toHaveCount(4);
   for (const line of lines.slice(1)) {
-    const [number, customer] = line.split(",");
+    const [number, customer] = line.split(";");
     const shown = plain(await rowOf(page, number!).innerText());
     expect(shown).toContain(customer!);
-    for (const amount of plain(line).matchAll(/"([^"]+ TND)"/g))
+    for (const amount of plain(line).matchAll(/(?<=;)([^;]+ TND)(?=;)/g))
       expect(shown).toContain(amount[1]!);
   }
 });
@@ -1207,7 +1208,7 @@ test(`${RA17} an export stopped at the cap downloads what it read and says it is
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter" }).click();
   const csv = await readFile(await (await download).path(), "utf8");
-  expect(csv.split("\r\n")).toHaveLength(1 + 50);
+  expect(parseCsv(csv)).toHaveLength(1 + 50);
   await expect(page.getByText("Export limité aux 5000 premières factures.")).toBeVisible();
 });
 

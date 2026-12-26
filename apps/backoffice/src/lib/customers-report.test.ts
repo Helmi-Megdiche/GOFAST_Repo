@@ -8,7 +8,7 @@ import {
   fetchCustomersReport,
 } from "./customers-report";
 import { formatPercent } from "./drivers";
-import { BOM } from "./orders-csv";
+import { CSV_BOM as BOM } from "@fastgo/domain";
 import { CUSTOMERS, customersLabels, withoutRevenue } from "./report-samples";
 
 const { rows: labels, csv, tables } = customersLabels;
@@ -22,10 +22,12 @@ describe("BO-17 T31 the lines of the customers report", () => {
     expect(customers.at(-1)).toMatchObject({ label: "Autres (2)", kind: null, orders: 2 });
   });
   it("DR32 the file has the total then every customer, the amount in millimes and in dinars", () => {
-    const lines = customersReportCsv(CUSTOMERS, "fr", labels, csv).slice(BOM.length).split("\r\n");
+    const lines = customersReportCsv(CUSTOMERS, "fr", labels, csv)
+      .slice(BOM.length, -2)
+      .split("\r\n");
     expect(lines).toHaveLength(5);
-    expect(lines[1]).toContain(",4,9,1,2,");
-    expect(lines[1]).toContain(",61999,");
+    expect(lines[1]).toContain(";4;9;1;2;");
+    expect(lines[1]).toContain(";61999;");
     expect(lines[2]).toContain("'=1+1");
   });
   it("DR02 with no revenue, the files have no revenue column at all", () => {

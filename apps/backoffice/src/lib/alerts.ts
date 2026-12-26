@@ -94,6 +94,7 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   claimAnswerLate: "claim",
   vehiclePaperEnding: "vehicle",
   emailsHeld: "system",
+  smsHeld: "system",
 };
 export const alertFamily = (kind: StaffAlertKind): AlertFamily => FAMILIES[kind];
 

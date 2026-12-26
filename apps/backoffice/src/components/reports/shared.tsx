@@ -7,8 +7,9 @@ import { formatDate, type Locale } from "@fastgo/i18n";
 import { Button, Card, KpiTile } from "@fastgo/ui";
 import { DateOnly, DateTime } from "../format";
 import { useRole } from "../merchants/shared";
-import { saveFile } from "../save-file";
+import { saveCsv, saveFile } from "../save-file";
 import { useSession } from "../session";
+import { useMounted } from "../use-mounted";
 import { createFileClient } from "@/lib/claim-files";
 import { dateOnlyToInstant } from "@/lib/dates";
 import { fetchReportPdf, reportPdfRequest, type ReportPdfRequest } from "@/lib/report-pdf";
@@ -46,6 +47,8 @@ export function ReportHeader({
   const [failed, setFailed] = useState(false);
   // A ref, not the state: two clicks in the same tick must not make two files.
   const running = useRef(false);
+  // Another period or report replaces this header: a file that is ready afterwards is of figures that were left.
+  const mounted = useMounted();
 
   const run = async (kind: "xlsx" | "pdf", make: () => Promise<void>) => {
     if (running.current) return;
@@ -55,10 +58,10 @@ export function ReportHeader({
     try {
       await make();
     } catch {
-      setFailed(true);
+      if (mounted.current) setFailed(true);
     } finally {
       running.current = false;
-      setBusy(null);
+      if (mounted.current) setBusy(null);
     }
   };
 
@@ -66,6 +69,7 @@ export function ReportHeader({
     run("xlsx", async () => {
       // Loaded only when asked for.
       const { xlsxFile } = await import("@/lib/xlsx");
+      if (!mounted.current) return;
       const day = (date: string) => formatDate(dateOnlyToInstant(date), locale);
       const heading = [
         t(`${name}.title`),
@@ -80,6 +84,7 @@ export function ReportHeader({
     run("pdf", async () => {
       const body = reportPdfRequest(name, locale, report, tables(), note);
       const answer = await fetchReportPdf(client, body);
+      if (!mounted.current) return;
       if (answer.status === "ok") saveFile(answer.blob, reportFile(fileName, "pdf"));
       else if (answer.status === "unauthorized") reloadSession();
       else setFailed(true);
@@ -125,9 +130,7 @@ export function ReportHeader({
               variant="secondary"
               className="flex-1 sm:flex-none"
               aria-label={t("export")}
-              onClick={() =>
-                saveFile(new Blob([csv()], { type: "text/csv;charset=utf-8" }), fileName)
-              }
+              onClick={() => saveCsv(csv(), fileName)}
             >
               {t("files.csv")}
             </Button>

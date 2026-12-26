@@ -30,6 +30,11 @@ function toCatalog(data: ApiCatalog): Catalog {
     retryFeeMillimes: fee("retry"),
     returnFeeMillimes: fee("return"),
     failedPickupFeeMillimes: fee("failedPickup"),
+    terms: {
+      quoteValidityMinutes: data.terms.quote_validity_minutes,
+      claimReportDelayHours: data.terms.claim_report_delay_hours,
+      claimAnswerHours: data.terms.claim_answer_hours,
+    },
     zones: data.zones.map((zone) => ({
       id: zone.id,
       name: zone.name,

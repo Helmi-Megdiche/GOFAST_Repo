@@ -1553,7 +1553,8 @@ describe("DR31 GES-02: the cost of the list", () => {
         [ROWS],
       );
       await q(
-        "insert into core.tickets (id, order_id, opened_by, category) select t, $1, $2, 'damage' from claimed",
+        // replica role: the trigger that stamps a claim's times (0194) does not run
+        "insert into core.tickets (id, order_id, opened_by, category, claim_reopen_days, claim_answer_hours) select t, $1, $2, 'damage', 30, 48 from claimed",
         [order.id, admin.id],
       );
       await q(

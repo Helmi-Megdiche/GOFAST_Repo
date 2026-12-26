@@ -45,7 +45,14 @@ function Audit() {
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
-        actions={<ExportButton filters={filters} disabled={problem !== null} />}
+        actions={
+          // Keyed on the filters: an export of filters that were left saves no file.
+          <ExportButton
+            key={JSON.stringify(filters)}
+            filters={filters}
+            disabled={problem !== null}
+          />
+        }
       />
       <IntegrityCard />
       <Filters filters={filters} today={today} problem={problem} onChange={go} />

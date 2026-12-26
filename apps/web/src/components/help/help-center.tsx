@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CLAIM_REPORT_DELAY_HOURS } from "@fastgo/domain";
 import {
   Accordion,
   Button,
@@ -19,6 +18,7 @@ import { PageHero } from "@/components/page-hero";
 import { Link } from "@/i18n/navigation";
 import { profilePort } from "@/lib/data";
 import type { Faq, FaqQuestionCode, FaqTopic } from "@/lib/data/faq";
+import type { Terms } from "@/lib/data/ports";
 
 function normalize(text: string): string {
   return text
@@ -30,8 +30,15 @@ function normalize(text: string): string {
 /**
  * A question's words; an answer not written yet shows [RÉPONSE]. Also read by the Android app's help screen.
  * `invoicesShown`: the reader has an invoices screen, so the answer may send them there.
+ * `terms`: the times of the catalog; null while not read, and the sentences then have no number.
  */
-export function useFaqText({ invoicesShown }: { invoicesShown: boolean }) {
+export function useFaqText({
+  invoicesShown,
+  terms,
+}: {
+  invoicesShown: boolean;
+  terms: Terms | null;
+}) {
   const t = useTranslations("help");
   const p = useTranslations("placeholders");
   return {
@@ -39,20 +46,49 @@ export function useFaqText({ invoicesShown }: { invoicesShown: boolean }) {
     answerOf: (code: FaqQuestionCode, answered: boolean) => {
       if (!answered) return p("answer");
       if (code === "invoice" && invoicesShown) return t("questions.invoice.aWithSpace");
-      return t(`questions.${code}.a`, { hours: CLAIM_REPORT_DELAY_HOURS });
+      if (code === "price")
+        return terms
+          ? t("questions.price.a", { minutes: terms.quoteValidityMinutes })
+          : t("questions.price.aPlain");
+      if (code === "damaged")
+        return terms
+          ? t("questions.damaged.a", { hours: terms.claimReportDelayHours })
+          : t("questions.damaged.aPlain");
+      return t(`questions.${code}.a`);
     },
   };
 }
 
 /** Help (FE-05, W06-Aide): search box, topics, questions. Answers not written yet show [RÉPONSE]. */
-export function HelpCenter({ faq }: { faq: Faq }) {
+export function HelpCenter({
+  faq,
+  terms: given,
+}: {
+  faq: Faq;
+  /** A promise on the API: the page does not wait for the catalog. */
+  terms: Terms | null | Promise<Terms | null>;
+}) {
   const t = useTranslations("help");
   const searchId = useId();
   const [topic, setTopic] = useState<FaqTopic>(faq.topics[0]!);
   const [query, setQuery] = useState("");
+  // Not Suspense: it would replace the search box while the reader types in it.
+  const [read, setRead] = useState<Terms | null>(null);
+  useEffect(() => {
+    if (!(given instanceof Promise)) return;
+    let active = true;
+    void given.then((terms) => {
+      if (active) setRead(terms);
+    });
+    return () => {
+      active = false;
+    };
+  }, [given]);
+  const terms = given instanceof Promise ? read : given;
 
   const { questionOf, answerOf } = useFaqText({
     invoicesShown: featureAvailable(profilePort(), "invoices"),
+    terms,
   });
 
   const search = normalize(query.trim());

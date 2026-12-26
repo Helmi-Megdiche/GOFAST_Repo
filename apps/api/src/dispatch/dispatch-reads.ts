@@ -1,7 +1,12 @@
 import type { components } from "@fastgo/contract";
 import { weightPriceOf } from "../orders/orders.repo.ts";
 import { agentValidationOf } from "./agent-validation.ts";
-import { exceedsWeightTolerance, isStorableTimestamp, normalizeTrackingCode } from "@fastgo/domain";
+import {
+  exceedsWeightTolerance,
+  isStorableTimestamp,
+  normalizeTrackingCode,
+  weightToleranceG,
+} from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
@@ -9,6 +14,7 @@ import { ApiError } from "../http/errors.ts";
 import { declarationOf } from "./dispatch.repo.ts";
 import type { Actor } from "../http/session.ts";
 import { UUID_PATTERN } from "../http/cursor.ts";
+import { toleranceRuleOf } from "./weight-price.ts";
 
 type Schemas = components["schemas"];
 type Row = Record<string, unknown>;
@@ -466,10 +472,15 @@ export class DispatchReads {
 
   /** `GET /v1/parcels/{id}` (BO-08, DR09): one parcel with its moves (`core.parcel_detail`); 404 unknown. */
   async parcel(actor: Actor, id: string): Promise<Schemas["ParcelDetail"]> {
-    const rows = await this.read(actor, (tx) =>
-      rowsOf(tx, sql`select core.parcel_detail(${id}::uuid) as p`),
-    );
-    const p = rows[0]!.p as Row;
+    const { p, rule } = await this.read(actor, async (tx) => {
+      const p = (await rowsOf(tx, sql`select core.parcel_detail(${id}::uuid) as p`))[0]!.p as Row;
+      // R208: the rule of the parcel's order
+      const rules = await rowsOf(
+        tx,
+        sql`select weight_tolerance_flat_g, weight_tolerance_flat_up_to_g, weight_tolerance_percent from core.orders where id = ${p.order_id as string}::uuid`,
+      );
+      return { p, rule: toleranceRuleOf(rules[0]!) };
+    });
     const declared = Number(p.weight_declared_g);
     const measured = p.weight_measured_g == null ? null : Number(p.weight_measured_g);
     const declaration = p.loss_declaration as Row | null;
@@ -508,7 +519,11 @@ export class DispatchReads {
       claim_ref: (p.claim_ref as string | null) ?? null,
       weight_declared_g: declared,
       weight_measured_g: measured,
-      weight_over_tolerance: exceedsWeightTolerance(declared, measured),
+      weight_over_tolerance: exceedsWeightTolerance(
+        declared,
+        measured,
+        weightToleranceG(declared, rule),
+      ),
       return_fee_millimes: Number(p.return_fee_millimes),
       weight_price: weightPriceOf(p.weight_price),
       loss_declaration: declaration ? declarationOf(declaration) : null,

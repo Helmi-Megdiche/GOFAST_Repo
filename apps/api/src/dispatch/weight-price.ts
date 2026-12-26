@@ -1,5 +1,10 @@
 import { sql } from "drizzle-orm";
-import { MAX_PARCEL_WEIGHT_G, effectiveWeightG } from "@fastgo/domain";
+import {
+  MAX_PARCEL_WEIGHT_G,
+  effectiveWeightG,
+  type WeightToleranceRule,
+  weightToleranceG,
+} from "@fastgo/domain";
 import type { Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { EditPricing, PriceSpec, Priced } from "../pricing/pricing.service.ts";
@@ -17,6 +22,13 @@ export async function deliveryRunning(tx: Tx, orderId: string): Promise<boolean>
   );
 }
 
+/** R208: the rule an order keeps, from its three columns of `core.orders`. */
+export const toleranceRuleOf = (order: Record<string, unknown>): WeightToleranceRule => ({
+  flatG: Number(order.weight_tolerance_flat_g),
+  flatUpToG: Number(order.weight_tolerance_flat_up_to_g),
+  percent: Number(order.weight_tolerance_percent),
+});
+
 /**
  * R208 (RA9): what the measured weight of a merchant's parcel adds to its price, in the transaction of `core.weigh_parcel` (the order is
  * locked). Priced on the order's own grid (R206) as the difference between the measured and the declared weight, so nothing else of the price
@@ -32,6 +44,7 @@ export async function repriceForWeight(
   const p = (
     await tx.execute(
       sql`select o.owner_company_id, o.lines, o.service, p.size, p.weight_declared_g, p.weight_measured_g,
+                 o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_to_g, o.weight_tolerance_percent,
                  coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id
             from core.parcels p
             join core.orders o on o.id = p.order_id
@@ -47,13 +60,20 @@ export async function repriceForWeight(
     size: PriceSpec["parcelType"];
     weight_declared_g: number | null;
     weight_measured_g: number | null;
+    weight_tolerance_flat_g: number;
+    weight_tolerance_flat_up_to_g: number;
+    weight_tolerance_percent: number;
     departure_zone_id: string | null;
     arrival_zone_id: string | null;
   };
   if (!p.owner_company_id || p.weight_declared_g == null || !p.arrival_zone_id) return;
   if (p.lines?.find((l) => l.kind === "weight")?.millimes == null) return;
   const { arrival_zone_id: arrivalZoneId, weight_declared_g: declared } = p;
-  const effective = effectiveWeightG(declared, p.weight_measured_g);
+  const effective = effectiveWeightG(
+    declared,
+    p.weight_measured_g,
+    weightToleranceG(declared, toleranceRuleOf(p)),
+  );
   let extra = 0;
   if (effective > declared) {
     // The weight line depends on the weight alone: the options and the surcharge are not read here.

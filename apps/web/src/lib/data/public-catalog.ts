@@ -3,7 +3,8 @@ import type { Locale } from "@fastgo/i18n";
 import { createApiClient, type ApiClientOptions } from "../api/client";
 import { usesApi } from "../api/domains";
 import { createApiPricing } from "../api/pricing";
-import type { Catalog } from "./ports";
+import { MOCK_TERMS } from "./mock-rules";
+import type { Catalog, Terms } from "./ports";
 import { getServiceOffers, type ServiceCatalog } from "./services";
 
 /**
@@ -15,6 +16,8 @@ import { getServiceOffers, type ServiceCatalog } from "./services";
 export type PublicOffer = ServiceCatalog["offers"][number] & { listed: boolean };
 export type PublicCatalog = {
   catalog: Omit<ServiceCatalog, "offers"> & { offers: PublicOffer[] };
+  /** ZA4: the times the pages announce; null when the API did not answer (the text then has no number). */
+  terms: Terms | null;
   /** The API did not answer: every value is a placeholder. */
   unavailable: boolean;
 };
@@ -91,9 +94,10 @@ export async function readPublicCatalog({
     const mock = await getServiceOffers();
     return {
       catalog: { ...mock, offers: mock.offers.map((offer) => ({ ...offer, listed: true })) },
+      terms: MOCK_TERMS,
       unavailable: false,
     };
   }
   const catalog = await load(locale, send);
-  return { catalog: shown(catalog), unavailable: !catalog };
+  return { catalog: shown(catalog), terms: catalog?.terms ?? null, unavailable: !catalog };
 }

@@ -287,6 +287,7 @@ const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
   email: "rim@example.tn",
   contact_locked: false,
   email_locked: false,
+  offers: null,
   tax_number: "7654321/B",
   orders_30d: 0,
   returned_30d: 0,
@@ -300,6 +301,7 @@ const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
       phone: "+21620999999",
       email: null,
       role: "user",
+      offers: { agreed: false, changed_at: null, source: null },
     },
     {
       account_id: "a1",
@@ -307,6 +309,7 @@ const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
       phone: "+21620123456",
       email: "rim@example.tn",
       role: "admin",
+      offers: { agreed: true, changed_at: "2026-09-03T08:00:00Z", source: "profile" },
     },
   ],
   addresses: [],

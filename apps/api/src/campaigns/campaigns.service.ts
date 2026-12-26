@@ -20,6 +20,9 @@ export type CampaignRow = Omit<CampaignOut, "state"> & {
   cut_short: boolean;
 };
 
+/** Where a withdrawal came from: the page a message links to, or the unsubscribe button of a mailbox. */
+export type OptOutSource = "message_link" | "one_click";
+
 export interface CampaignsPort {
   /** `"badCursor"` when the cursor is not one this port gave. */
   list(
@@ -34,7 +37,7 @@ export interface CampaignsPort {
     audience: CampaignAudience,
   ): Promise<Omit<CampaignReachOut, "emails_per_day">>;
   /** False for a token that was never sent. */
-  optOut(token: string, at: Date): Promise<boolean>;
+  optOut(token: string, at: Date, source: OptOutSource): Promise<boolean>;
 }
 
 /** The calendar day in Tunis, `YYYY-MM-DD`. */
@@ -87,6 +90,8 @@ export class CampaignsService {
       emailDailyLimit: number;
       /** The per-IP cap of the public way out; throws when it cannot be counted. */
       optOutLimit: (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+      /** The same for the button of a mailbox, with its own count. */
+      oneClickLimit: (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
       now?: () => Date;
     },
   ) {
@@ -141,12 +146,23 @@ export class CampaignsService {
     const limit = await this.d.optOutLimit(ip).catch(() => {
       throw new ApiError("PROVIDER_UNAVAILABLE");
     });
-    if (!limit.allowed)
-      throw new ApiError(
-        "TOO_MANY_ATTEMPTS",
-        [],
-        Math.max(1, Math.ceil(limit.retryAfterMs / 1000)),
-      );
-    if (!(await this.d.port.optOut(token, this.now()))) throw new ApiError("NOT_FOUND");
+    tooMany(limit);
+    if (!(await this.d.port.optOut(token, this.now(), "message_link")))
+      throw new ApiError("NOT_FOUND");
+  }
+
+  /**
+   * RFC 8058: the same withdrawal, from a mail provider. An unknown token answers like a known one, and a count that cannot be made
+   * does not hold the withdrawal back: nobody can retry it.
+   */
+  async oneClickOptOut(token: string, ip: string): Promise<void> {
+    const limit = await this.d.oneClickLimit(ip).catch(() => null);
+    if (limit) tooMany(limit);
+    await this.d.port.optOut(token, this.now(), "one_click");
   }
 }
+
+const tooMany = (limit: { allowed: boolean; retryAfterMs: number }): void => {
+  if (!limit.allowed)
+    throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(limit.retryAfterMs / 1000)));
+};

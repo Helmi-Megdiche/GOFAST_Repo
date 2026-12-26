@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { parseCsv } from "./csv";
+import { downloadsOf, hold } from "./held";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
 import { expectLinesHeld, threeFiles, type PdfBody } from "./report-files";
 import { emptyReport, report } from "./reports-fixtures";
@@ -238,6 +239,38 @@ test("BO-17: a bad period is refused on the field at fault, with no call", async
   expect(asked).toHaveLength(1);
   // The report on screen stays.
   await expect(heading(page)).toHaveText("Du 1er décembre 2026 au 15 décembre 2026");
+});
+
+test("BO-17: another period shown while the PDF is made: no file of the left one", async ({
+  page,
+}) => {
+  await signIn(page, "management");
+  await page.route("**/v1/reports/pdf", (route) => {
+    const body = route.request().postDataJSON() as PdfBody;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/pdf",
+      body: `%PDF ${body.from}`,
+    });
+  });
+  const release = await hold(page, (url) => url.pathname === "/v1/reports/pdf");
+  await page.goto(`/fr/rapports${PERIOD}`);
+  await loaded(page);
+  const downloads = downloadsOf(page);
+  const pdf = page.getByRole("button", { name: "Exporter en PDF" });
+  await pdf.click();
+  await expect(pdf).toHaveAttribute("aria-busy", "true");
+  await from(page).fill("2026-10-01");
+  await to(page).fill("2026-10-31");
+  await show(page).click();
+  await expect(heading(page)).toHaveText("Du 1er octobre 2026 au 31 octobre 2026");
+  const old = page.waitForResponse((r) => r.url().endsWith("/v1/reports/pdf"));
+  release();
+  await (await old).finished();
+  const next = page.waitForEvent("download");
+  await pdf.click();
+  expect(await readFile((await (await next).path())!, "utf8")).toBe("%PDF 2026-10-01");
+  expect(downloads).toHaveLength(1);
 });
 
 for (const [query, field, message] of [

@@ -378,6 +378,8 @@ const CAMPAIGNS = new Set([
   "approveCampaign",
   "stopCampaign",
   "createOfferOptOut",
+  "openOfferOptOut",
+  "oneClickOfferOptOut",
 ]);
 
 /**
@@ -404,6 +406,8 @@ const SETTINGS = new Set([
   "listSettingChanges",
   "createSettingChange",
   "approveSettingChange",
+  "refuseSettingChange",
+  "withdrawSettingChange",
 ]);
 
 /**

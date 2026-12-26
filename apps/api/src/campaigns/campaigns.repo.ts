@@ -11,6 +11,7 @@ import type {
   CampaignCreateIn,
   CampaignRow,
   CampaignsPort,
+  OptOutSource,
 } from "./campaigns.service.ts";
 import { offerTokenHash } from "./send.ts";
 
@@ -168,11 +169,11 @@ export class CampaignsRepo implements CampaignsPort {
     }
   }
 
-  async optOut(token: string, at: Date) {
+  async optOut(token: string, at: Date, source: OptOutSource) {
     // no actor: the token is the proof, checked by the definer
     return this.db.withNoActor(async (tx) => {
       const r = await tx.execute(
-        sql`select core.campaign_opt_out(${offerTokenHash(token)}::bytea, ${at.toISOString()}::timestamptz) as found`,
+        sql`select core.campaign_opt_out(${offerTokenHash(token)}::bytea, ${at.toISOString()}::timestamptz, ${source}) as found`,
       );
       return (r.rows[0] as { found: boolean }).found;
     });

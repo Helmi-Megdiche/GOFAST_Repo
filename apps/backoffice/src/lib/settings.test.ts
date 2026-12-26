@@ -9,6 +9,11 @@ import {
   changesQuery,
   displayValue,
   formatTime,
+  isKeptSetting,
+  refuseSettingChange,
+  withdrawState,
+  withdrawSettingChange,
+  CHANGE_VIEWS,
   parseKgToGrams,
   parseSettingTexts,
   fetchAllPending,
@@ -51,6 +56,9 @@ const change = (over: Partial<SettingChange> = {}): SettingChange => ({
   approved_by: null,
   approved_by_name: null,
   approved_at: null,
+  closed_by: null,
+  closed_by_name: null,
+  closed_at: null,
   ...over,
 });
 const error = (code: string, reason?: string) => ({
@@ -131,6 +139,27 @@ describe("DR34 the cards of A33", () => {
     expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
       ["cash", ["cash_handover_cutoff_hour", "cash_answer_hours"]],
     ]);
+  });
+  it("R205 R208 R801 R802 R804 ZA4: the price card, and the claim values on the claims card", () => {
+    const price = [
+      "quote_validity_minutes",
+      "weight_tolerance_flat_g",
+      "weight_tolerance_flat_up_to_g",
+      "weight_tolerance_percent",
+    ];
+    const claims = [
+      "claim_report_delay_hours",
+      "claim_flat_cap_millimes",
+      "claim_reopen_days",
+      "claim_answer_hours",
+      "claims_per_hour",
+    ];
+    const groups = groupSettings([...claims, ...price].reverse().map((name) => setting(name)));
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      ["price", price],
+      ["claims", claims],
+    ]);
+    expect([...price, ...claims].filter(isKeptSetting)).toEqual([...price, ...claims.slice(0, -1)]);
   });
   it("R212 R504 R505 BO-13: the four fees have their own card, after the thresholds", () => {
     const groups = groupSettings(
@@ -256,6 +285,37 @@ describe("DR34 CC3 the requests list", () => {
     expect(approveState(change(), "acc-admin")).toBe("own");
     expect(approveState(change({ outdated: true }), "acc-management")).toBe("outdated");
     expect(approveState(change({ status: "approved" }), "acc-management")).toBe("none");
+  });
+  it("ZA4: a refused or withdrawn request is final; only the asker withdraws, outdated too", () => {
+    for (const status of ["refused", "withdrawn"] as const) {
+      expect(changeState(change({ status, outdated: false }))).toBe(status);
+      expect(approveState(change({ status }), "acc-management")).toBe("none");
+      expect(withdrawState(change({ status }), "acc-admin")).toBe(false);
+    }
+    expect(withdrawState(change(), "acc-admin")).toBe(true);
+    expect(withdrawState(change({ outdated: true }), "acc-admin")).toBe(true);
+    expect(withdrawState(change(), "acc-other-admin")).toBe(false);
+    expect(withdrawState(change({ status: "approved" }), "acc-admin")).toBe(false);
+  });
+  it("R805 ZA4: refuse and withdraw post to their routes with the key", async () => {
+    const seen: string[] = [];
+    const client = createApiClient({
+      baseUrl: "http://x",
+      fetch: async (request) => {
+        seen.push(`${new URL(request.url).pathname} ${request.headers.get("Idempotency-Key")}`);
+        return Response.json(change());
+      },
+    });
+    await refuseSettingChange(client, "c1", "k1");
+    await withdrawSettingChange(client, "c1", "k2");
+    expect(seen).toEqual([
+      "/v1/setting-changes/c1/refuse k1",
+      "/v1/setting-changes/c1/withdraw k2",
+    ]);
+  });
+  it("ZA4: every state has a view", () => {
+    expect(CHANGE_VIEWS).toEqual(["pending", "approved", "closed", "all"]);
+    expect(changesQuery("closed")).toEqual({ status: ["refused", "withdrawn"] });
   });
   it("builds the query of each view", () => {
     expect(changesQuery("pending")).toEqual({ status: ["pending"] });

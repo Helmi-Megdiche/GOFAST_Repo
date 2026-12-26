@@ -1,10 +1,9 @@
 import type { components, paths } from "@fastgo/contract";
-import { millimesInputText, rightOf, type BackofficeRole } from "@fastgo/domain";
+import { csvFile, millimesInputText, rightOf, type BackofficeRole } from "@fastgo/domain";
 import { DISPLAY_TIME_ZONE, type Locale } from "@fastgo/i18n";
 import { listAnswer, readOne, sendStep, type ListAnswer, type OneAnswer } from "./answers";
 import type { ApiClient } from "./api";
 import { merchantRefusalOf, type MerchantRefusal, type MerchantStep } from "./merchants";
-import { csvCell } from "./orders-csv";
 
 // MER9 FIN-08 R707 D10 (A23): the weekly COD payouts, on Tuesdays in Africa/Tunis.
 
@@ -258,7 +257,7 @@ export function statementCsv(p: CodPayoutDetail, labels: StatementLabels): strin
     [labels.totals.deducted, money(p.deducted_millimes)],
     [labels.totals.net, money(p.net_millimes)],
   );
-  return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+  return csvFile(rows);
 }
 
 /** The date is the payout's; the id's start tells two files apart. No company name in the file name. */

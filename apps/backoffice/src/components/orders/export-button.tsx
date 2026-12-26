@@ -1,15 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Ltr } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
 import type { OrdersQuery } from "@/lib/order-filters";
 import { csvFileName, ordersToCsv, type CsvLabels } from "@/lib/orders-csv";
 import { EXPORT_MAX_ROWS, collectOrders } from "@/lib/orders-export";
-import { useSession } from "../session";
-
-type Outcome = "none" | "failed" | "truncated";
+import { useCsvExport } from "../use-csv-export";
 
 /**
  * BO-03: the "Exporter" button of A02. It walks every page of the orders matching the filters (not only the page shown), builds the CSV
@@ -23,55 +20,36 @@ export function ExportButton({ query, disabled }: { query: OrdersQuery; disabled
   const payments = useTranslations("order.review.payments");
   const closed = useTranslations("account");
   const locale = useLocale() as Locale;
-  const { client, reload: reloadSession } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome>("none");
-  // A ref, not the state: two clicks in the same tick must not start two exports.
-  const running = useRef(false);
+  const { busy, outcome, run } = useCsvExport();
 
-  const run = async () => {
-    if (running.current || disabled) return;
-    running.current = true;
-    setBusy(true);
-    setOutcome("none");
-    try {
-      const answer = await collectOrders(client, query);
-      if (answer.status === "unauthorized") {
-        reloadSession();
-        return;
-      }
-      if (answer.status !== "ok") {
-        setOutcome("failed");
-        return;
-      }
-      const labels: CsvLabels = {
-        locale,
-        headers: {
-          tracking: t("columns.tracking"),
-          created: t("columns.created"),
-          status: t("columns.status"),
-          sender: t("columns.sender"),
-          from: t("columns.from"),
-          to: t("columns.to"),
-          service: t("columns.service"),
-          payment: t("columns.payment"),
-          totalMillimes: t("columns.totalMillimes"),
-          total: t("columns.total"),
-          codMillimes: t("columns.codMillimes"),
-          cod: t("columns.cod"),
-        },
-        status: (s) => status(s),
-        service: (s) => offers(`${s}.name`),
-        payment: (p) => payments(`${p}.title`),
-        closedName: closed("closedName"),
-      };
-      download(ordersToCsv(answer.items, labels), csvFileName(new Date()));
-      setOutcome(answer.truncated ? "truncated" : "none");
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
+  const download = () =>
+    run(
+      (client) => collectOrders(client, query),
+      (orders) => {
+        const labels: CsvLabels = {
+          locale,
+          headers: {
+            tracking: t("columns.tracking"),
+            created: t("columns.created"),
+            status: t("columns.status"),
+            sender: t("columns.sender"),
+            from: t("columns.from"),
+            to: t("columns.to"),
+            service: t("columns.service"),
+            payment: t("columns.payment"),
+            totalMillimes: t("columns.totalMillimes"),
+            total: t("columns.total"),
+            codMillimes: t("columns.codMillimes"),
+            cod: t("columns.cod"),
+          },
+          status: (s) => status(s),
+          service: (s) => offers(`${s}.name`),
+          payment: (p) => payments(`${p}.title`),
+          closedName: closed("closedName"),
+        };
+        return { text: ordersToCsv(orders, labels), name: csvFileName(new Date()) };
+      },
+    );
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -80,7 +58,9 @@ export function ExportButton({ query, disabled }: { query: OrdersQuery; disabled
         variant="secondary"
         aria-busy={busy}
         aria-disabled={busy || disabled}
-        onClick={() => void run()}
+        onClick={() => {
+          if (!disabled) void download();
+        }}
       >
         {busy ? t("busy") : t("button")}
       </Button>
@@ -93,17 +73,4 @@ export function ExportButton({ query, disabled }: { query: OrdersQuery; disabled
       ) : null}
     </div>
   );
-}
-
-/** Blob + object URL + a temporary link with `download`. */
-function download(text: string, fileName: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Revoked a moment later: Firefox and older Safari can cancel a download whose URL is revoked at once.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

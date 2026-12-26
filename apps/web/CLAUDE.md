@@ -211,7 +211,7 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 - W14: one quote per offer and key (`lib/order/quotes.ts`), asked again only when a priced field changes or 30 s before expiry. An offer not in the catalog is shown disabled.
 - W15: every price line (R204), `[PRIX]` for a line with no amount, "TTC" only when `tax_basis` says so. A new price (expiry, 404, 410, `quoteChanged`) shows old and new totals and waits for a click, with a new idempotency key.
 - A quote match compares both pins, or the délégations without them, and the declared value (RV-38). A new key only with proof that no order exists (RV-39): a replay refused with 404, 410 or 422. `KEY_REUSED`, 400 and 403 on a replay keep the key and the "lost" message.
-- Gaps: pickup and delivery slots are still fixtures (the API may answer `slotInvalid`); "15 minutes" is written in the catalogs while the validity is an API setting.
+- Gaps: pickup and delivery slots are still fixtures (the API may answer `slotInvalid`).
 
 ### The public pages under `pricing` (GH-164)
 

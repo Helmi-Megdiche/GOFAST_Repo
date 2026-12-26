@@ -144,7 +144,8 @@ export async function runInvoiceReminders(
     } catch (error) {
       if (error instanceof MailHeldError) {
         outcome = "held";
-        emailsHeld = true;
+        // a held SMS says nothing about the e-mails
+        if (row.channel === "email") emailsHeld = true;
       } else {
         outcome = error instanceof NotSentError ? "refused" : "unknown";
         warn(
