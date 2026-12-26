@@ -62,14 +62,15 @@ with the rest of the contract). This file is the protocol around them. Values ma
 The names and their `data` are in `schemas/live.yaml` (`LiveEventName` and one schema per name). Each is written by a database trigger in
 the transaction of the change, so every writer emits it:
 
-| Name              | Written when                                | Received by (provisional, the rights of the REST read)  |
-| ----------------- | ------------------------------------------- | ------------------------------------------------------- |
-| `order.status`    | a row for the order in `core.status_events` | agent, operations, logistics, customer_service, admin   |
-| `parcel.status`   | a row for a parcel in `core.status_events`  | agent, operations, logistics, customer_service, admin   |
-| `mission.status`  | a row for a mission in `core.status_events` | agent, operations, logistics, admin                     |
-| `driver.position` | `core.driver_duty`: newer point, on or off  | agent, operations, logistics, admin                     |
-| `alert.created`   | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
-| `alert.updated`   | `state` of a row in `gestion.staff_alerts`  | its `recipient_role` only                               |
+| Name              | Written when                                 | Received by (provisional, the rights of the REST read)  |
+| ----------------- | -------------------------------------------- | ------------------------------------------------------- |
+| `order.status`    | a row for the order in `core.status_events`  | agent, operations, logistics, customer_service, admin   |
+| `parcel.status`   | a row for a parcel in `core.status_events`   | agent, operations, logistics, customer_service, admin   |
+| `mission.status`  | a row for a mission in `core.status_events`  | agent, operations, logistics, admin                     |
+| `dispatch.pause`  | `core.auto_dispatch_pauses`: paused, resumed | agent, operations, logistics, admin                     |
+| `driver.position` | `core.driver_duty`: newer point, on or off   | agent, operations, logistics, admin                     |
+| `alert.created`   | a row in `gestion.staff_alerts`              | its `recipient_role` only, as the RLS read of the table |
+| `alert.updated`   | `state` of a row in `gestion.staff_alerts`   | its `recipient_role` only                               |
 
 `parcel.status` is also written, with `from_status` equal to `status`, when a driver asks for a phone validation of a delivery or an agent
 gives it (LIV-07; by the two database functions, no row in the history).

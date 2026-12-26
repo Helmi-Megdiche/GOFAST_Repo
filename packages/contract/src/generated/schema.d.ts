@@ -1337,6 +1337,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/pauses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause automatic dispatch at once
+         * @description BO-15, DR08. Addition to the cahier (it names no pause). One person is enough, and it works at once: when this answers, the server makes no offer any more until somebody resumes. PROVISIONAL (the cahier is silent): the pause covers every offer the server makes, the first one of an order and the next one after a refusal or a timeout (R303), which the dispatcher then makes by hand; an offer already sent stays with its driver, who can still accept it until it expires; the orders stay in the queue and the alerts of R303 are still raised; the pause never ends by itself. The delivery that a pickup gives at once to its own driver is not such an offer and goes on. The setting `auto_dispatch_lead_minutes` does not change. Already paused: 200 with the pause in force, nothing is written. 409 STATE_CONFLICT, field `auto_dispatch`, reason `autoDispatchOff`: the setting is off, so the server makes no first offer and no pause can start (the next offer after a refusal, R303, goes on). Written in the audit log.
+         */
+        post: operations["pauseAutoDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/pauses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Resume automatic dispatch
+         * @description BO-15, DR08. Addition to the cahier. Ends this pause: the server offers the waiting orders again at its next pass. Anyone of these roles may end it, not only the person who paused. A pause that is already over answers 204 and nothing is written, also when another one has started since: that one stays. Unknown: 404. Written in the audit log.
+         */
+        delete: operations["resumeAutoDispatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/queue": {
         parameters: {
             query?: never;
@@ -6494,16 +6534,24 @@ export interface components {
         AutoDispatchChoiceList: {
             items: components["schemas"]["AutoDispatchChoice"][];
         };
+        /** @description BO-15. A pause of automatic dispatch that nobody has ended yet. */
+        AutoDispatchPause: {
+            id: components["schemas"]["ResourceId"];
+            /** Format: date-time */
+            paused_at: string;
+            /** @description The person who paused. Null when the account has no name any more. */
+            paused_by_name: string | null;
+        };
         /**
          * @description BO-15. Why automatic dispatch passed over a driver, beside the codes of `DispatchDriverReason`. `alreadyAsked`: this driver was already asked for this leg. `offerPending`: the driver has an offer with a time limit, not yet answered, on another order.
          * @enum {string}
          */
         AutoDispatchReason: "alreadyAsked" | "offerPending";
         /**
-         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `recurring`: GES-09, a recurring round is to collect it, so the server makes no first offer before the start of that round, or before the round has a driver. `slotOver`: the window ended, the server does not start a search.
+         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `recurring`: GES-09, a recurring round is to collect it, so the server makes no first offer before the start of that round, or before the round has a driver. `slotOver`: the window ended, the server does not start a search. `paused`: the server would offer it now (`searching` or `nobody`), but automatic dispatch is paused: the dispatcher offers it. An order that waits in a round (`round`) is `manual`, until an offer with an end, made since it joined the round, is refused or expires: it then goes to the next driver (R303).
          * @enum {string}
          */
-        AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "recurring" | "slotOver";
+        AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "recurring" | "slotOver" | "paused";
         /** @description The parcels picked up per round ("12 colis en moyenne"), to the nearest whole number: its rounds of the 30 days before today that picked up at least one parcel. Null without any. */
         AverageParcels: number | null;
         /** @description Where the amount is. `signed`: one column, negative is money out. `split`: a debit and a credit column; exactly one of the two is filled with something other than zero, and the sign written inside is ignored. `direction`: an amount column (`column`) and a column (`direction`) saying C, CR, CREDIT, CRÉDIT or + (money in), D, DR, DB, DEBIT, DÉBIT or - (money out), in any case. */
@@ -7804,6 +7852,8 @@ export interface components {
         DispatchQueue: {
             /** @description BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server. Null when automatic dispatch is off, which is the value the platform comes with. */
             auto_dispatch_lead_minutes: number | null;
+            /** @description BO-15. The pause in force, whatever the setting; null when automatic dispatch is not paused. */
+            auto_dispatch_pause: components["schemas"]["AutoDispatchPause"] | null;
             counts: components["schemas"]["DispatchQueueCounts"];
             items: components["schemas"]["DispatchQueueItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -9080,6 +9130,10 @@ export interface components {
         LiveClaimChanged: {
             ticket_ref: string;
         };
+        /** @description `dispatch.pause` (ZA6, BO-15): automatic dispatch was paused or resumed. The screen reads `GET /v1/dispatch/queue` again. */
+        LiveDispatchPause: {
+            paused: boolean;
+        };
         /** @description `driver.message`: a message was written in the chat of one of the driver's own missions, by either side. Sent to that driver only. The app reads `GET /v1/missions/{id}/chat` again. */
         LiveDriverMessage: {
             from: components["schemas"]["ChatSide"];
@@ -9135,7 +9189,7 @@ export interface components {
          * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
          * @enum {string}
          */
-        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position" | "order.message" | "driver.message" | "claim.changed";
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position" | "dispatch.pause" | "order.message" | "driver.message" | "claim.changed";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */
@@ -13844,6 +13898,8 @@ export interface components {
         AssignmentMissionId: string;
         /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
         AssignmentReason: components["schemas"]["StaffReason"];
+        /** @description The pause, as `DispatchQueue.auto_dispatch_pause` gives it. */
+        AutoDispatchPauseId: string;
         BankLineId: string;
         BankStatementId: string;
         CampaignId: string;
@@ -16214,6 +16270,56 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    pauseAutoDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pause in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoDispatchPause"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resumeAutoDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The pause, as `DispatchQueue.auto_dispatch_pause` gives it. */
+                id: components["parameters"]["AutoDispatchPauseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description This pause is over. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

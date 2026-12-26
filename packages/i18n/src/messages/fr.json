@@ -3371,7 +3371,22 @@
           "later": "Recherche avant le créneau",
           "manual": "À proposer à la main",
           "recurring": "Attend la tournée récurrente",
-          "slotOver": "Créneau dépassé"
+          "slotOver": "Créneau dépassé",
+          "paused": "En pause"
+        },
+        "pause": {
+          "button": "Mettre en pause",
+          "resume": "Reprendre",
+          "title": "Dispatch automatique en pause",
+          "sinceBy": "Mis en pause par <name></name>, depuis <time></time>.",
+          "since": "En pause depuis <time></time>.",
+          "effect": "Aucune commande n'est plus proposée automatiquement, même après un refus : chaque commande en attente est à proposer à la main. Les offres déjà envoyées restent valables.",
+          "paused": "Dispatch automatique mis en pause.",
+          "resumed": "Dispatch automatique repris.",
+          "off": "Le dispatch automatique est désactivé : il n'y a rien à mettre en pause.",
+          "gone": "Cette pause n'est plus en cours.",
+          "unavailable": "La réponse n'est pas arrivée : l'action a peut-être été faite. Vérifiez l'état affiché avant de recommencer.",
+          "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action."
         }
       },
       "choices": {
@@ -5512,6 +5527,8 @@
         "account_email_released": "E-mail non vérifié retiré du compte",
         "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé",
         "autoDispatchOffered": "Mission proposée automatiquement",
+        "autoDispatchPaused": "Dispatch automatique mis en pause",
+        "autoDispatchResumed": "Dispatch automatique repris",
         "promoCodePrepared": "Code promo préparé",
         "promoCodeApproved": "Code promo validé",
         "promoCodeStopped": "Code promo arrêté",
@@ -5576,6 +5593,7 @@
       },
       "entities": {
         "account": "Compte",
+        "autoDispatchPause": "Pause du dispatch automatique",
         "api_key": "Clé API",
         "bankLine": "Ligne bancaire",
         "bankStatement": "Relevé bancaire",

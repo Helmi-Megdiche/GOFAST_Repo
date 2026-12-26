@@ -313,6 +313,9 @@ describe("definer functions", () => {
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "attach_claim_files", // GH-413 (0110): internal, the writers of a message call it
       "auto_confirm_order",
+      "auto_dispatch_pause", // ZA6 (0189): the pause, called by the app
+      "auto_dispatch_pause_audit", // ZA6 (0189): internal
+      "auto_dispatch_plan", // ZA6 (0189): internal
       "auto_dispatch_state", // BO-15 (0132): internal, the one rule of automatic dispatch
       "campaign_claim", // BO-18 (0172)
       "campaign_counts", // BO-18 (0172)
@@ -477,6 +480,7 @@ describe("definer functions", () => {
       "live_alert_enqueue", // LIVE2 (0064): the trigger of gestion.staff_alerts, writes alert.created
       "live_alert_update_enqueue", // RA7 (0113): the same table, writes alert.updated
       "live_claim_enqueue", // BO-12 (0188): the trigger of the claims, writes claim.changed
+      "live_dispatch_pause_enqueue", // ZA6 (0189): the trigger of the pauses, writes dispatch.pause
       "live_parcel_unchanged", // RA2 (0111): internal, called by the two definers of RA2
       "live_status_enqueue", // LIVE2 (0064): the trigger of core.status_events, writes the live state events
       "lock_assign",
@@ -541,6 +545,7 @@ describe("definer functions", () => {
       "parcel_tab_members",
       "parcel_weight_price_moved", // RA9 (0126): a trigger
       "partner_key_actor", // XA3 (0152)
+      "pause_auto_dispatch", // ZA6 (0189)
       "phone_order_caller", // BO-04 (0171): owned by fastgo_account_writer
       "phone_order_customer",
       "phone_order_phone_state", // BO-04 (0171): the same
@@ -619,6 +624,7 @@ describe("definer functions", () => {
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "results_report_missions", // XB12 (0144): as delays_report
       "results_report_orders",
+      "resume_auto_dispatch", // ZA6 (0189)
       "revoke_api_key", // XA3 (0152)
       "revoke_member_api_keys", // XA3 (0152)
       "round_assign_lock", // BO-15 A07 (0138): the ordered rounds
@@ -633,6 +639,7 @@ describe("definer functions", () => {
       "round_leg_mission", // BO-15 A07 (0138): the ordered rounds
       "round_lock_orders", // BO-15 A07 (0138): the ordered rounds
       "round_read", // BO-15 A07 (0138): the ordered rounds
+      "round_stop_joined", // ZA6 (0189): the trigger of core.round_stops
       "round_stop_json", // GES-09 (0146)
       "round_stop_state", // BO-15 A07 (0138): the ordered rounds
       "round_take_over", // BO-15 A07 (0138): the ordered rounds
@@ -1257,6 +1264,9 @@ describe("definer functions", () => {
         "rate_order",
         "add_order_note", // ZB7 (0186)
         "order_note_list",
+        "auto_dispatch_pause", // ZA6 (0189)
+        "pause_auto_dispatch", // ZA6 (0189)
+        "resume_auto_dispatch", // ZA6 (0189)
         "order_chat", // ESP-07 (0157), as the five below
         "mission_chat",
         "send_order_message",
@@ -1376,6 +1386,8 @@ describe("definer functions", () => {
         "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
         "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger function
         "live_alert_enqueue", // LIVE2 (0064): the trigger functions
+        "live_dispatch_pause_enqueue", // ZA6 (0189)
+        "round_stop_joined", // ZA6 (0189)
         "live_claim_enqueue", // BO-12 (0188): the trigger of the claims, writes claim.changed
         "live_status_enqueue",
         "mission_live_driver", // LIVE3 (0061): the trigger function
@@ -1414,7 +1426,9 @@ describe("definer functions", () => {
         "round_lock_orders", // BO-15 A07 (0138)
         "round_stop_state", // BO-15 A07 (0138)
         "round_take_over", // BO-15 A07 (0138)
+        "auto_dispatch_plan", // ZA6 (0189): internal
         "auto_dispatch_state", // BO-15 (0132): internal
+        "auto_dispatch_pause_audit", // ZA6 (0189)
         "offer_next_driver", // BO-15: internal
         "judge_drivers", // BO-15: internal
         "keep_landmark_mark", // SUI-03 (0175): the trigger function
@@ -1514,7 +1528,9 @@ describe("definer functions", () => {
           "round_lock_orders", // BO-15 A07 (0138): internal
           "round_stop_state", // BO-15 A07 (0138): internal
           "round_take_over", // BO-15 A07 (0138): internal
+          "auto_dispatch_plan", // ZA6 (0189): internal
           "auto_dispatch_state", // BO-15 (0132): internal
+          "auto_dispatch_pause_audit", // ZA6 (0189)
           "offer_next_driver",
           "judge_drivers",
           "keep_landmark_mark", // SUI-03 (0175): the trigger function
@@ -1552,6 +1568,8 @@ describe("definer functions", () => {
           "recipient_return_snapshot", // GH-38 SUI-04: the worker's R503 locked read
           "recipient_sms_enqueue", // GH-38 SUI-04: the trigger function, nobody calls it
           "live_alert_enqueue", // LIVE2: the trigger functions, nobody calls them
+          "live_dispatch_pause_enqueue", // ZA6 (0189)
+          "round_stop_joined", // ZA6 (0189)
           "live_status_enqueue",
           "mission_live_driver", // LIVE3: the trigger function, nobody calls it
           "staff_totp_enrol",

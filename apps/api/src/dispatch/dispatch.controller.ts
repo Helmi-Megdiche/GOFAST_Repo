@@ -15,6 +15,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { AutoDispatchPauses } from "./auto-dispatch-pause.ts";
 import { DispatchReads, type FailedPickupQuery, type ParcelTab } from "./dispatch-reads.ts";
 import {
   DriverProfileService,
@@ -54,6 +55,7 @@ export class DispatchController {
     @Inject(DispatchService) private readonly dispatch: DispatchService,
     @Inject(DriverProfileService) private readonly profiles: DriverProfileService,
     @Inject(DispatchReads) private readonly reads: DispatchReads,
+    @Inject(AutoDispatchPauses) private readonly pauses: AutoDispatchPauses,
   ) {}
 
   @Get("dispatch/queue")
@@ -72,6 +74,20 @@ export class DispatchController {
       cursor: query.cursor,
       limit,
     });
+  }
+
+  @Post("dispatch/pauses")
+  @HttpCode(200)
+  @Operation("pauseAutoDispatch")
+  pauseAutoDispatch(@Req() req: FastifyRequest) {
+    return this.pauses.pause(req.actor!);
+  }
+
+  @Delete("dispatch/pauses/:id")
+  @HttpCode(204)
+  @Operation("resumeAutoDispatch")
+  resumeAutoDispatch(@Param("id") id: string, @Req() req: FastifyRequest) {
+    return this.pauses.resume(req.actor!, id);
   }
 
   @Get("parcels")
