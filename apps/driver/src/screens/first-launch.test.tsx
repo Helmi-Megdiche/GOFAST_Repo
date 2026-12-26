@@ -105,6 +105,9 @@ const nothingSecret = () => {
   }
 };
 
+// Whole screens typed key by key: 1.3 s each on a quiet machine, too near the default 5 s on a loaded runner.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   localStorage.clear();
   where = "";
