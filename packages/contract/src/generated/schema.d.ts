@@ -11743,7 +11743,7 @@ export interface components {
             amount_due_millimes: components["schemas"]["Money"];
             /** @description LIV-08 "reçu au client" (mockup D5, "Montant payé"). The cash this recipient gave the driver, oldest first: `paid_by` is always `recipient`. Empty until the driver has entered the amount (`enterMissionCash`). What the sender paid at the pickup is never here. Like the rest of the link, it stops 24 h after the order ended (R406). Optional in this version of the contract. */
             cash_receipts?: components["schemas"]["PaidCashReceipt"][];
-            /** @description SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch moves those parcels on (a new try or a return). Null when none. The same value as `ParcelQueueItem.recipient_slot`. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            /** @description SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch moves those parcels on (a new try or a return), or they are to recover from a driver who disappeared (WA5). Null when none. The same value as `ParcelQueueItem.recipient_slot`. Optional in this version of the contract; the API sends it from SUI-03 on. */
             chosen_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
@@ -11755,7 +11755,7 @@ export interface components {
             /** @description The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none. */
             instructions: string;
             landmark: string | null;
-            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`. Optional in this version of the contract; the API sends it from SUI-03 on. */
+            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`, or when the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on. */
             last_failure?: components["schemas"]["RecipientFailure"] | null;
             /** @description The language of the link (R901). */
             locale: components["schemas"]["Locale"];
