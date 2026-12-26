@@ -893,19 +893,19 @@
     "app": {
       "title": "Dans l'application Android GOFAST",
       "open": "Ouvrez l'onglet {account}.",
-      "tap": "En bas de la page, touchez «\u00a0{close}\u00a0».",
-      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0»."
+      "tap": "En bas de la page, touchez « {close} ».",
+      "confirm": "Confirmez avec « {confirm} »."
     },
     "site": {
       "title": "Sur le site GOFAST",
       "signIn": "Connectez-vous et ouvrez votre <link>{profile}</link>.",
-      "close": "Dans «\u00a0{section}\u00a0», cliquez sur «\u00a0{close}\u00a0».",
-      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0».",
-      "appOnly": "Vous n'avez utilisé que l'application\u00a0? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
+      "close": "Dans « {section} », cliquez sur « {close} ».",
+      "confirm": "Confirmez avec « {confirm} ».",
+      "appOnly": "Vous n'avez utilisé que l'application ? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
     },
     "refused": {
       "title": "Quand la fermeture est refusée",
-      "intro": "Vous pourrez fermer votre compte quand\u00a0:",
+      "intro": "Vous pourrez fermer votre compte quand :",
       "orders": "vos commandes en cours seront terminées",
       "payment": "il ne restera rien à régler",
       "claims": "les réclamations sur vos commandes seront résolues"
@@ -927,8 +927,8 @@
       "feedback": "les étoiles et les mots choisis de vos évaluations, et vos demandes envoyées par le formulaire de contact"
     },
     "help": {
-      "title": "Besoin d'aide\u00a0?",
-      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise\u00a0? Écrivez-nous avec le <link>formulaire de contact</link>."
+      "title": "Besoin d'aide ?",
+      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise ? Écrivez-nous avec le <link>formulaire de contact</link>."
     }
   },
   "comingSoon": {
@@ -1138,7 +1138,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis\u00a0?",
+      "title": "D'où part le colis ?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1171,7 +1171,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous\u00a0?",
+      "title": "Que livrons-nous ?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -2495,7 +2495,8 @@
           "driverUnavailable": "Un livreur signale une indisponibilité",
           "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible",
           "smsHeld": "Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé",
-          "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN"
+          "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN",
+          "parcelsToRecover": "Des colis sont restés chez un livreur injoignable"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -2522,7 +2523,9 @@
             "driver": "Visite technique du véhicule de <n></n> valable jusqu'au <date></date>",
             "none": "Visite technique d'un véhicule sans immatriculation valable jusqu'au <date></date>"
           }
-        }
+        },
+        "openRecover": "Voir les colis à récupérer",
+        "openRecoverFor": "Voir les colis à récupérer : {text}"
       },
       "bell": {
         "label": "{count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}}",
@@ -3073,7 +3076,8 @@
           "attemptsExhausted": "Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible.",
           "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
           "notFound": "Ce colis n'existe plus.",
-          "rejected": "La demande a été refusée par le serveur. Rechargez la page."
+          "rejected": "La demande a été refusée par le serveur. Rechargez la page.",
+          "toRecover": "Ce colis est à récupérer : enregistrez d'abord son arrivée au dépôt."
         },
         "photoError": "La photo ne peut pas être chargée.",
         "recipientSlot": "Créneau choisi par le destinataire : <date></date>, <start></start> à <end></end>"
@@ -3757,8 +3761,24 @@
             "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a changé.",
             "unsure": "La connexion a été coupée : la demande a peut-être abouti. Réessayez, c'est sans risque.",
-            "retry": "Réessayer"
-          }
+            "retry": "Réessayer",
+            "workChanged": "Du travail a été donné à cette personne entre-temps : rien n'a changé. Réessayez.",
+            "invalid": "Le motif a été refusé : rien n'a changé. Corrigez-le."
+          },
+          "unreachableTitle": "Livreur injoignable ?",
+          "unreachableText": "Si vous ne pouvez plus joindre cette personne, vous pouvez fermer l'accès quand même.",
+          "unreachableOpen": "Fermer sans nouvelles",
+          "giveUpTitle": "Fermer l'accès d'une personne injoignable ?",
+          "giveUpMissions": "Les missions encore ouvertes sont reprises.",
+          "giveUpParcels": "Les colis encore chez cette personne sont « à récupérer ». Ils ne sont pas déclarés perdus.",
+          "giveUpCash": "Les espèces ouvertes sont déclarées non remises. Le caissier les compte, et l'écart reste dû.",
+          "giveUpAccess": "L'accès est fermé.",
+          "giveUpReason": "Motif",
+          "giveUpReasonHint": "500 caractères au maximum, gardé dans le journal.",
+          "giveUpReasonMissing": "Indiquez le motif.",
+          "givenUp": "Accès fermé. S'il restait des colis, ils sont à récupérer. S'il restait des espèces, le caissier doit les compter.",
+          "givenUpParcels": "Colis à récupérer",
+          "givenUpCash": "Voir les caisses"
         }
       },
       "zone": {
@@ -4085,7 +4105,9 @@
         "answerTitle": "Réponse du livreur",
         "lateAnswerTitle": "Réponse tardive du livreur",
         "agreed": "D'accord avec le comptage",
-        "disagreed": "Pas d'accord avec le comptage"
+        "disagreed": "Pas d'accord avec le comptage",
+        "declaredFor": "Déclaré par <bdi>{name}</bdi>, livreur injoignable",
+        "unconfirmed": "Non confirmé par le livreur"
       },
       "resolve": {
         "legend": "Décision",
@@ -5686,7 +5708,10 @@
         "supplierPurchase_changed": "Achat modifié",
         "supplierPurchase_removed": "Achat retiré",
         "settingChangeRefused": "Changement de paramètre refusé",
-        "settingChangeWithdrawn": "Changement de paramètre retiré"
+        "settingChangeWithdrawn": "Changement de paramètre retiré",
+        "cashDeclaredForDriver": "Espèces déclarées à la place du livreur",
+        "cashClosedUnconfirmed": "Caisse fermée sans confirmation du livreur",
+        "parcel_recovered": "Colis récupéré"
       },
       "entities": {
         "account": "Compte",
@@ -5797,7 +5822,13 @@
         "reference": "Numéro de facture",
         "note": "Note",
         "found_on": "Date de la constatation",
-        "found_time": "Heure de la constatation"
+        "found_time": "Heure de la constatation",
+        "unreachable": "Livreur injoignable",
+        "reason": "Motif",
+        "missions": "Missions",
+        "parcels": "Colis",
+        "expected_millimes": "Montant attendu",
+        "order_id": "Commande"
       },
       "roles": {
         "driver": "Livreur",
@@ -7135,7 +7166,8 @@
         "lost_damaged": "Perdus ou endommagés",
         "agent_validation": "À valider",
         "count": "<n>({count})</n>",
-        "price_answer": "Prix à accepter"
+        "price_answer": "Prix à accepter",
+        "to_recover": "À récupérer"
       },
       "list": {
         "loading": "Chargement des colis…",
@@ -7170,7 +7202,8 @@
         "handBack": "Retour en cours",
         "validateByPhone": "Valider par téléphone",
         "none": "Aucune",
-        "awaitMerchant": "Attend le marchand"
+        "awaitMerchant": "Attend le marchand",
+        "recover": "À récupérer"
       },
       "deadline": {
         "past": "Dépassée",
@@ -7219,7 +7252,8 @@
           "awaitMerchant": "Le poids mesuré change le prix. La livraison attend la réponse du marchand.",
           "priceRefused": "Le marchand a refusé le nouveau prix : corrigez le poids ou retournez le colis à l'expéditeur.",
           "priceRefusedTaken": "Le marchand a refusé le nouveau prix. Recevez d'abord le colis au dépôt, puis corrigez le poids ou retournez le colis à l'expéditeur.",
-          "priceRefusedOther": "Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite."
+          "priceRefusedOther": "Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite.",
+          "recover": "Ce colis est resté chez une personne injoignable. Enregistrez son arrivée au dépôt, ou déclarez sa perte."
         },
         "proposed": "Retour proposé",
         "fee": "Frais de retour annoncés : <amount></amount>",
@@ -7235,7 +7269,9 @@
         "found": "Colis retrouvé",
         "removeOffer": "Retirer l'offre",
         "busy": "Envoi…",
-        "close": "Fermer"
+        "close": "Fermer",
+        "arrived": "Arrivé au dépôt",
+        "recoverFrom": "Chez <name></name>, injoignable"
       },
       "handBack": {
         "title": "Colis <code></code> rendu à l'expéditeur ?",
@@ -7330,7 +7366,9 @@
         "notFound": "Introuvable : les informations ont été rechargées.",
         "rejected": "La demande a été refusée par le serveur. Rechargez la page.",
         "keyReused": "La demande n'a pas pu être traitée. Rechargez la page.",
-        "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois."
+        "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
+        "recovered": "Colis arrivé au dépôt.",
+        "toRecover": "Ce colis est à récupérer : enregistrez d'abord son arrivée au dépôt."
       },
       "agentValidation": {
         "title": "Validation par téléphone",
@@ -7602,7 +7640,8 @@
         "driverUnavailable": "Indisponibilité d'un livreur",
         "emailsHeld": "E-mails en attente",
         "smsHeld": "SMS en attente",
-        "ttnLookupRefused": "Vérification refusée par TTN"
+        "ttnLookupRefused": "Vérification refusée par TTN",
+        "parcelsToRecover": "Colis à récupérer"
       }
     },
     "documents": {
@@ -9864,7 +9903,9 @@
       "settledOpen": "Répondre",
       "loadError": "La caisse n'a pas pu être chargée.",
       "loadRetry": "Réessayer",
-      "queuedBlock": "Un encaissement attend d'être envoyé. Envoyez-le avant de remettre votre caisse."
+      "queuedBlock": "Un encaissement attend d'être envoyé. Envoyez-le avant de remettre votre caisse.",
+      "unconfirmedTitle": "Comptage non confirmé",
+      "unconfirmedBody": "La caisse comptée le <when></when> a été fermée sans votre confirmation. Vous pouvez encore confirmer."
     },
     "handover": {
       "title": "Remise de caisse",
@@ -9918,7 +9959,9 @@
       "lateTitle": "Réponse enregistrée",
       "lateBody": "GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision.",
       "gapAgreedTitle": "Montant confirmé",
-      "gapAgreedBody": "Vous avez confirmé le montant compté. Le comptable va examiner l'écart."
+      "gapAgreedBody": "Vous avez confirmé le montant compté. Le comptable va examiner l'écart.",
+      "closedUnconfirmed": "Cette caisse a été fermée sans votre confirmation. Vous pouvez encore répondre au comptage, une seule fois.",
+      "lateClosedBody": "La caisse était déjà fermée sans votre confirmation. Votre réponse est enregistrée."
     },
     "position": {
       "iphoneSharing": "Position partagée, application ouverte",

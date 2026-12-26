@@ -279,6 +279,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
   const t = useTranslations("backoffice.incidents.deliveries");
   const list = useTranslations("backoffice.orders.list");
   const reasons = useTranslations("parcels.failure");
+  const parcels = useTranslations("backoffice.parcels");
   const nav = useTranslations("backoffice.nav.items");
   const role = useRole();
   const [cursors, setCursors] = useState<string[]>([]);
@@ -330,6 +331,8 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                 {answer.items.map((parcel) => {
                   const failure = parcel.last_failure;
                   const proposed = returnProposed(parcel);
+                  // WA5: a driver who disappeared still has it: no new try and no return before it is back (the parcel page).
+                  const away = parcel.next_action === "recover";
                   return (
                     <Tr key={parcel.parcel_id}>
                       <Td label={t("columns.parcel")}>
@@ -384,8 +387,9 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                           ) : (
                             <span className="text-xs text-muted">{t("noPhoto")}</span>
                           )}
-                          {proposed ? <Badge tone="warning">{t("proposed")}</Badge> : null}
-                          {mayMove && !proposed ? (
+                          {away ? <Badge tone="danger">{parcels("next.recover")}</Badge> : null}
+                          {proposed && !away ? <Badge tone="warning">{t("proposed")}</Badge> : null}
+                          {mayMove && !proposed && !away ? (
                             <Button
                               size="sm"
                               onClick={() => setRetry(parcel)}
@@ -394,7 +398,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                               {t("retry")}
                             </Button>
                           ) : null}
-                          {mayMove ? (
+                          {mayMove && !away ? (
                             <Button
                               size="sm"
                               variant={proposed ? "primary" : "secondary"}

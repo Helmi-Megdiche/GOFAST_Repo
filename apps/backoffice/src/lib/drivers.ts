@@ -587,6 +587,27 @@ export async function closeAccess(client: ApiClient, id: string): Promise<CloseA
   return plain(answer);
 }
 
+export type CloseUnreachableAnswer = DriverWriteAnswer | { status: "workChanged" | "invalid" };
+
+/** WA5, DR19: POST /v1/drivers/{id}/close-unreachable. Replays by state, as `close` does. */
+export async function closeUnreachableAccess(
+  client: ApiClient,
+  id: string,
+  reason: string,
+): Promise<CloseUnreachableAnswer> {
+  const answer = await writeDriver(() =>
+    client.POST("/v1/drivers/{id}/close-unreachable", {
+      params: { path: { id } },
+      body: { reason: reason.trim() },
+    }),
+  );
+  if (answer.status === "rejected") {
+    if (answer.code === 400) return { status: "invalid" };
+    if (hasField(answer.error, "driver", "workChanged")) return { status: "workChanged" };
+  }
+  return plain(answer);
+}
+
 /** POST /v1/drivers/{id}/reopen. */
 export const reopenAccess = async (client: ApiClient, id: string): Promise<DriverWriteAnswer> =>
   plain(

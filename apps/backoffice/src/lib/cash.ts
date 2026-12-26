@@ -146,6 +146,16 @@ export type CashSummary = {
  * R702, R704 (GH-466): the driver left a gap without an answer until the due time the server gave (`driver_answer_due_at`, only on a
  * `counted` session with a gap). The accountant or management may then settle it without the driver.
  */
+/** What says whether a count settled without the driver had anything to decide. */
+export type Unanswered = Pick<
+  CashSession,
+  "settled_without_driver" | "gap_millimes" | "resolution"
+>;
+
+/** WA8: a count with no gap the server closed because the driver never confirmed it. Nothing was decided. */
+export const isUnconfirmed = (s: Unanswered): boolean =>
+  s.settled_without_driver && s.gap_millimes === 0 && !s.resolution;
+
 export const answerOverdue = (
   session: Pick<CashSession, "status" | "driver_answer_due_at">,
   now: number,

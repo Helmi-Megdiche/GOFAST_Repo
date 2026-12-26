@@ -16,6 +16,7 @@ import {
   type ZonesAnswer,
 } from "@/lib/drivers";
 import { sameId } from "@/lib/live";
+import { canOpen, pathOf } from "@/lib/nav";
 import { DateTime } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
@@ -40,6 +41,8 @@ type Notice =
   | "renamed"
   | "closed"
   | "reopened"
+  /** WA5: closed without the driver. */
+  | "givenUp"
   /** A write was refused because the access had been closed by someone else. */
   | "accessClosed"
   | null;
@@ -53,6 +56,7 @@ const NOTICES = {
   renamed: "rename.saved",
   closed: "access.done",
   reopened: "access.reopened",
+  givenUp: "access.givenUp",
   accessClosed: "closed.stale",
 } as const;
 
@@ -182,7 +186,14 @@ function Found({
           <Alert
             tone={notice === "activePhone" || notice === "accessClosed" ? "warning" : "success"}
           >
-            {t(NOTICES[notice])}
+            {notice === "givenUp" ? (
+              <span className="flex flex-col items-start gap-1">
+                {t(NOTICES[notice])}
+                <NextPlaces />
+              </span>
+            ) : (
+              t(NOTICES[notice])
+            )}
           </Alert>
         </div>
       ) : null}
@@ -316,5 +327,28 @@ function Found({
         />
       ) : null}
     </>
+  );
+}
+
+/** WA5: where the work of a driver who disappeared is picked up, for the roles that can open each page. */
+function NextPlaces() {
+  const t = useTranslations("backoffice.drivers.detail.access");
+  const { state } = useSession();
+  const role = state.phase === "ready" && state.me ? state.me.role : null;
+  if (role === null || !isBackofficeRole(role)) return null;
+  const may = (slug: "colis" | "caisses") => canOpen(role as BackofficeRole, slug);
+  return (
+    <span className="flex flex-wrap gap-x-4 gap-y-1 font-semibold">
+      {may("colis") ? (
+        <Link href="/colis?file=to_recover" className="underline">
+          {t("givenUpParcels")}
+        </Link>
+      ) : null}
+      {may("caisses") ? (
+        <Link href={pathOf("caisses")} className="underline">
+          {t("givenUpCash")}
+        </Link>
+      ) : null}
+    </span>
   );
 }

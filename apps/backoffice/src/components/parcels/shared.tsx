@@ -27,6 +27,8 @@ export const STATUS_TONES: Readonly<Record<ParcelStatus, BadgeTone>> = {
 /** A key of `backoffice.parcels.outcome`. */
 export type ParcelOutcome =
   | "received"
+  | "recovered"
+  | "toRecover"
   | "retried"
   | "returned"
   | "handedBack"
@@ -61,6 +63,7 @@ export type ParcelOutcome =
 
 const DONE: readonly ParcelOutcome[] = [
   "received",
+  "recovered",
   "retried",
   "returned",
   "handedBack",

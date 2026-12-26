@@ -232,6 +232,39 @@ describe("parcelActions", () => {
   });
 });
 
+describe("WA5 a parcel to recover from a driver who disappeared", () => {
+  const recover_from = { driver_id: ID, name: "Sami Trabelsi" };
+  const flagged = (status: ParcelDetail["status"]) =>
+    ({ status, recover_from, next_action: "recover" }) as const;
+
+  it.each([
+    ["taken", ["declareLoss", "receive"]],
+    ["delivery_failed", ["declareLoss", "receive"]],
+    ["returning", ["declareLoss", "receive"]],
+  ] as const)("DR10 %s: only its arrival or its loss: %j", (status, expected) => {
+    expect(on(flagged(status))).toEqual(expected);
+  });
+  it("R501 even with no try left, the parcel comes back first", () => {
+    expect(on({ ...flagged("delivery_failed"), attempts: 2 })).toEqual(["declareLoss", "receive"]);
+  });
+  it("has its own tab and its own next step", () => {
+    expect(queueTab(new URLSearchParams("file=to_recover"))).toBe("to_recover");
+    const p = parcel(flagged("delivery_failed"));
+    expect([nextLabel(p), explainKey(p)]).toEqual(["recover", "recover"]);
+  });
+  it("sends the state the person saw", async () => {
+    const seen: Seen[] = [];
+    await receiveParcel(client(200, {}, seen), ID, "returning");
+    expect(seen.map((s) => s.body)).toEqual([{ from: "returning" }]);
+  });
+  it("409 toRecover is a refusal", async () => {
+    expect(await receiveParcel(client(409, conflict("toRecover")), ID)).toEqual({
+      status: "refused",
+      reason: "toRecover",
+    });
+  });
+});
+
 describe("the reads", () => {
   const counts = { undelivered: 1, returning: 0, at_depot: 0, lost_damaged: 0 };
   it("DR09 asks for one tab and its cursor", async () => {

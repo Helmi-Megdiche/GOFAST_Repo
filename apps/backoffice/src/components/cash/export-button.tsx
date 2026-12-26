@@ -66,6 +66,7 @@ export function CashExportButton({
           },
           status: (key) => t(`status.${key}`),
           settledWithoutDriver: t("panel.settledWithoutDriver"),
+          unconfirmed: t("panel.unconfirmed"),
           agreed: t("panel.agreed"),
           disagreed: t("panel.disagreed"),
           escalated: t("export.escalated"),

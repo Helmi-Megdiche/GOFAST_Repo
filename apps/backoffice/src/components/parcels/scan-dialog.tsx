@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Dialog, Field, Input, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Button, Dialog, Field, Input, Ltr } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { scanQuery, searchParcels, type ParcelRow } from "@/lib/parcels";
 import { useSession } from "../session";
@@ -20,6 +20,7 @@ type Result =
 export function ScanDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations("backoffice.parcels.scan");
   const status = useTranslations("parcels.status");
+  const next = useTranslations("backoffice.parcels.next");
   const { client, reload } = useSession();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -96,7 +97,12 @@ export function ScanDialog({ onClose }: { onClose: () => void }) {
                     className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-ink"
                   >
                     <Ltr mono>{parcel.barcode}</Ltr>
-                    <span className="text-muted">{status(parcel.status)}</span>
+                    <span className="flex flex-wrap items-center justify-end gap-2 text-muted">
+                      {status(parcel.status)}
+                      {parcel.next_action === "recover" ? (
+                        <Badge tone="danger">{next("recover")}</Badge>
+                      ) : null}
+                    </span>
                   </Link>
                 </li>
               ))}
