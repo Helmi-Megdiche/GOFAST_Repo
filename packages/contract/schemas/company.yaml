@@ -3,9 +3,36 @@ CompanyStatus:
   type: string
   enum: [active, closed]
   description: A `closed` company gets no new contract (`createContract` answers 404).
+TaxNumberInput:
+  type: string
+  minLength: 1
+  maxLength: 40
+  pattern: "^[0-9A-Za-z ./-]*[0-9][0-9A-Za-z ./-]*$"
+  description: >-
+    Matricule fiscal (PRO-01). PROVISIONAL (the cahier gives no format): Latin letters, digits, spaces, `/`, `.` and `-`, with at least one
+    digit. Trimmed.
+BillingAddressInput:
+  type: string
+  minLength: 1
+  maxLength: 300
+  description: The address printed on the invoices of a company (FIN-01). Trimmed; only spaces is 400 `invalid`.
+CompanyIdentityUpdate:
+  type: object
+  description: Only the fields sent change; null removes the value.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    tax_number:
+      oneOf:
+        - $ref: "#/TaxNumberInput"
+        - type: "null"
+    billing_address:
+      oneOf:
+        - $ref: "#/BillingAddressInput"
+        - type: "null"
 Company:
   type: object
-  required: [id, legal_name, tax_number, status, created_at]
+  required: [id, legal_name, tax_number, billing_address, status, created_at]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -15,6 +42,9 @@ Company:
     tax_number:
       type: [string, "null"]
       description: Matricule fiscal (PRO-01). Null when the merchant gave none.
+    billing_address:
+      type: [string, "null"]
+      description: Printed on the next invoices (FIN-01). Null when the merchant gave none.
     status: { $ref: "#/CompanyStatus" }
     created_at:
       $ref: "common.yaml#/UtcTimestamp"

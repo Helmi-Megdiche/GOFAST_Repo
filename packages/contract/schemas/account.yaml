@@ -172,6 +172,16 @@ SignUpRequest:
       format: password
       description: The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
     locale: { $ref: "common.yaml#/Locale" }
+    tax_number:
+      description: PRO-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`.
+      oneOf:
+        - $ref: "company.yaml#/TaxNumberInput"
+        - type: "null"
+    billing_address:
+      description: FIN-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`.
+      oneOf:
+        - $ref: "company.yaml#/BillingAddressInput"
+        - type: "null"
     terms_accepted:
       type: boolean
       const: true

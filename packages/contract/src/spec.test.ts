@@ -5236,14 +5236,34 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
     ).not.toEqual([]);
   });
 
-  it("PRO-01: a merchant reads its own company, read only, with the Company schema", () => {
+  it("PRO-01: a merchant reads its own company, with the Company schema", () => {
     const mine = op("getMyCompany");
     expect(mine["x-roles"]).toEqual(["merchant"]);
     expect(mine["x-replay"]).toBe("none");
     expect(mine["x-cahier"]).toBe("addition");
     expect(Object.keys(mine.responses as object).sort()).toEqual(["200", "401", "403", "500"]);
     expect(JSON.stringify(mine.responses)).toContain("#/components/schemas/Company");
-    expect(String(mine.description)).toContain("DR13");
+  });
+
+  it("WA2 PRO-01 FIN-01 R602: a merchant changes the tax number and the billing address, never the legal name", () => {
+    const change = op("updateMyCompany");
+    expect(change["x-roles"]).toEqual(["merchant"]);
+    expect(change["x-replay"]).toBe("none");
+    expect(String(change.description)).toContain("R602");
+    expect(String(change.description)).toContain("DR13");
+    expect(check("CompanyIdentityUpdate", { tax_number: "1234567A/M/000" })).toEqual([]);
+    expect(check("CompanyIdentityUpdate", { tax_number: null, billing_address: null })).toEqual([]);
+    for (const bad of [
+      {},
+      { legal_name: "Autre" },
+      { tax_number: "" },
+      { tax_number: "SANS CHIFFRE" },
+      { tax_number: "1234567<A>" },
+      { tax_number: "1".repeat(41) },
+      { billing_address: "" },
+      { billing_address: "x".repeat(301) },
+    ])
+      expect(check("CompanyIdentityUpdate", bad), JSON.stringify(bad)).not.toEqual([]);
   });
 
   it("MER7 R211: editOrder names the credit refusals of a raised price on account", () => {
