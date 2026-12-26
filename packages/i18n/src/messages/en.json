@@ -3889,9 +3889,14 @@
       },
       "money": {
         "title": "Money",
-        "invoiced": "Invoiced in the period",
-        "cash": "Cash held by drivers",
-        "cod": "COD to pay out"
+        "revenue": "Revenue, {month}",
+        "revenueDetail": "Before VAT and stamp, without the COD",
+        "drivers": "COD with drivers",
+        "driversDetail": "Not counted yet, not in the COD to pay out",
+        "cod": "COD to pay out",
+        "codDetail": "Current state",
+        "note": "These amounts do not follow the period chosen above. They are the same as on the Executive view screen.",
+        "link": "Open the Executive view"
       },
       "atRisk": {
         "title": "Orders at risk",

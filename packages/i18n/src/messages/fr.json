@@ -3889,9 +3889,14 @@
       },
       "money": {
         "title": "Argent",
-        "invoiced": "Facturé sur la période",
-        "cash": "Espèces chez les livreurs",
-        "cod": "COD à reverser"
+        "revenue": "Chiffre d'affaires, {month}",
+        "revenueDetail": "Hors TVA et timbre, sans le COD",
+        "drivers": "COD chez les livreurs",
+        "driversDetail": "Pas encore compté, pas dans le COD à reverser",
+        "cod": "COD à reverser",
+        "codDetail": "État actuel",
+        "note": "Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction.",
+        "link": "Voir l'écran Direction"
       },
       "atRisk": {
         "title": "Commandes à risque",

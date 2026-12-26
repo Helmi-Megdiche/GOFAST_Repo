@@ -39,8 +39,9 @@ export const FULL: Dashboard = {
     critical_claims: 1,
   },
   money: {
-    invoiced_millimes: 1250500,
-    cash_with_drivers_millimes: 480000,
+    month: "2026-12",
+    revenue_millimes: 1250500,
+    cod_with_drivers_millimes: 480000,
     cod_to_pay_out_millimes: 912500,
   },
   at_risk: [
@@ -92,14 +93,21 @@ export const SPARSE: Dashboard = (() => {
   };
 })();
 
-/** The money block with its phase 2 values still null. */
-export const MONEY_NULL: Dashboard = {
+/** A month and a state with no amount at all: zeros, not nulls. */
+export const MONEY_ZERO: Dashboard = {
   ...FULL,
   money: {
-    invoiced_millimes: null,
-    cash_with_drivers_millimes: null,
-    cod_to_pay_out_millimes: null,
+    month: "2026-12",
+    revenue_millimes: 0,
+    cod_with_drivers_millimes: 0,
+    cod_to_pay_out_millimes: 0,
   },
+};
+
+/** The credit notes of the month pass what it billed. */
+export const REVENUE_NEGATIVE: Dashboard = {
+  ...FULL,
+  money: { ...FULL.money!, revenue_millimes: -45500 },
 };
 
 /** A 7 day answer: no hours, and nothing to compare with. */
@@ -117,8 +125,9 @@ export const BIG: Dashboard = {
   by_hour: null,
   counts: { ...FULL.counts, orders_created: { current: 1234, previous: 1000 }, late: 1234 },
   money: {
-    invoiced_millimes: 12345678900,
-    cash_with_drivers_millimes: 4800000,
+    month: "2026-12",
+    revenue_millimes: 12345678900,
+    cod_with_drivers_millimes: 4800000,
     cod_to_pay_out_millimes: 91250000,
   },
   at_risk: [
