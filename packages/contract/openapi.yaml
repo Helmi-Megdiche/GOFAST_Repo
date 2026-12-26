@@ -33,6 +33,9 @@ info:
     - A keyed route may also answer 409 STATE_CONFLICT with field `request` and reason
       `answerLost` (#438): the first call with this key wrote something and its answer could not be
       kept; nothing is done again; read the list or the item before sending with a new key.
+    - Any route that needs a session, a code or a limit may answer 503 PROVIDER_UNAVAILABLE with a
+      `Retry-After` header while Redis, where those are kept, is down (the upgrade of `/v1/live`
+      too); nothing passes without them. Ask again after the wait, a keyed route with the same key.
     - A write that carries the session cookie, and every write marked `x-opens-session: true`
       (createSession, createAccount, createGoogleSession, createStaffSession, and createOrder, which
       opens the light account's session for a guest, #181) even without one,

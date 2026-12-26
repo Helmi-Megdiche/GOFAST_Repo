@@ -3,6 +3,7 @@ import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { jsonbRefuses } from "../http/text.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { isRedisLost } from "../auth/redis.ts";
 
 // BO-18 (YB1, provisional): the SMS and e-mail campaigns. Operations or admin prepares one; management approves it, never its author; it
 // can be stopped for good. This class refuses what the input alone decides (RV-22); the author, the state and the audit log are the
@@ -143,7 +144,9 @@ export class CampaignsService {
 
   /** The way out of a message, with no session: the token is the proof. Every call counts against its address. */
   async optOut(token: string, ip: string): Promise<void> {
-    const limit = await this.d.optOutLimit(ip).catch(() => {
+    const limit = await this.d.optOutLimit(ip).catch((error: unknown) => {
+      // T59: a lost Redis is the filter's 503, with its Retry-After.
+      if (isRedisLost(error)) throw error;
       throw new ApiError("PROVIDER_UNAVAILABLE");
     });
     tooMany(limit);

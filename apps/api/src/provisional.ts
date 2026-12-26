@@ -334,6 +334,11 @@ export const PROVISIONAL = {
    * error is at most this many metres. How old it may be is `driver_presence_seconds`.
    */
   driverViewMaxAccuracyM: 1000,
+  /**
+   * T59, PROVISIONAL (technical value, cahier silent): the seconds in the Retry-After of the 503 while Redis is down. Longer than the
+   * 1 s the client library waits at most before it tries to reconnect (auth/redis.ts).
+   */
+  redisRetryAfterSeconds: 5,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

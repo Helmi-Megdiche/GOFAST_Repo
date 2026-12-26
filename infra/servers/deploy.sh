@@ -11,7 +11,7 @@
 # state/previous, one line each, so a rollback also runs by digest.
 # FE-09: with the four MATOMO_ database settings in staging.env, Matomo (compose.analytics.yaml) is started after the health check, by a
 # second call. Matomo failing to start never blocks or rolls back a deploy. A part of the settings, or a bad MATOMO_PORT, is refused before
-# anything runs. Without them nothing changes.
+# anything runs. Without them Matomo is left alone.
 # RV-25: CI runs finish in any order, so an older commit is refused when a newer one is already running.
 # After the pulls, all five images (api, web, caddy with the WAF, backoffice, driver) must carry the revision label of that commit, else refused before `compose up`.
 #
@@ -62,7 +62,9 @@ M_ROOT=""; M_USER=""; M_PASS=""; M_DB=""; M_PORT=18081; MATOMO=""
 odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT)[[:space:]]*[=:]') # MUT-oddnames
 [ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
 # compose replaces $NAME in a value that is not in single quotes: a password would be cut, and the part after the $ printed in the public deploy log.
-dollar=$(grep -Em 1 "^[A-Za-z0-9_]+=([^'].*)?[$]" "$SEC/staging.env" | cut -d= -f1)
+# This reads every form compose takes (see above), for any name.
+name_re='^[[:space:]]*(export[[:space:]]+)?([A-Za-z0-9_.-]+)[[:space:]]*[=:]'
+dollar=$(grep -Em 1 "${name_re}[[:space:]]*([^'[:space:]].*)?[\$]" "$SEC/staging.env" | sed -E "s/$name_re.*/\2/")
 [ -z "$dollar" ] || die "staging.env: write single quotes around the value of $dollar, it holds a dollar sign" # MUT-dollar
 while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
