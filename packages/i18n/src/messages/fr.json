@@ -4985,6 +4985,13 @@
           "late": "La commande n'a pas pu être passée à temps.",
           "unknown": "La commande n'a pas pu être passée."
         }
+      },
+      "billing": {
+        "title": "Facturation",
+        "hint": "Imprimé sur les prochaines factures.",
+        "taxNumber": "Matricule fiscal",
+        "address": "Adresse de facturation",
+        "notGiven": "Non renseigné"
       }
     },
     "payouts": {
@@ -5737,6 +5744,7 @@
         "phone": "Téléphone",
         "email": "E-mail",
         "tax_number": "Matricule fiscal",
+        "billing_address": "Adresse de facturation",
         "contact_name": "Nom du contact",
         "code": "Code",
         "kind": "Type de remise",
@@ -6253,6 +6261,9 @@
         "phone": "Téléphone",
         "email": "E-mail (facultatif)",
         "taxNumber": "Matricule fiscal (facultatif)",
+        "taxNumberInvalid": "Utilisez des lettres latines, des chiffres, des espaces et les signes / . - avec au moins un chiffre.",
+        "billingAddress": "Adresse de facturation (facultatif)",
+        "billingHint": "Imprimée sur les prochaines factures. Les factures déjà émises ne changent pas.",
         "locale": "Langue des messages",
         "hint": "Rien n'est envoyé au client. Il active son compte avec ce numéro : inscription, ou « Mot de passe oublié » pour un commerçant. Une commande par téléphone exige un numéro vérifié.",
         "nameMissing": "Indiquez le nom.",

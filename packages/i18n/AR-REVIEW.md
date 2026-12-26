@@ -965,6 +965,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.active` | مفعّل | Actif | [ ] |
 | `backoffice.audit.fields.amount_millimes` | المبلغ | Montant | [ ] |
 | `backoffice.audit.fields.assignee_id` | المكلّف | Responsable | [ ] |
+| `backoffice.audit.fields.billing_address` | عنوان الفوترة | Adresse de facturation | [ ] |
 | `backoffice.audit.fields.body_ar` | النص العربي | Texte arabe | [ ] |
 | `backoffice.audit.fields.body_en` | النص الإنجليزي | Texte anglais | [ ] |
 | `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
@@ -1852,6 +1853,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.active` | نشط | Actif | [ ] |
 | `backoffice.client.addresses` | العناوين | Adresses | [ ] |
 | `backoffice.client.back` | العملاء | Clients | [ ] |
+| `backoffice.client.billing.address` | عنوان الفوترة | Adresse de facturation | [ ] |
+| `backoffice.client.billing.hint` | يُطبع على الفواتير القادمة. | Imprimé sur les prochaines factures. | [ ] |
+| `backoffice.client.billing.notGiven` | غير مذكور | Non renseigné | [ ] |
+| `backoffice.client.billing.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
+| `backoffice.client.billing.title` | الفوترة | Facturation | [ ] |
 | `backoffice.client.call` | اتصال | Appeler | [ ] |
 | `backoffice.client.claims.openedOn` | فُتحت في | Ouverte le | [ ] |
 | `backoffice.client.closed` | مغلق | Fermé | [ ] |
@@ -2082,6 +2088,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
 | `backoffice.customers.errors.stillMember` | عاد هذا الشخص عضوًا في شركة. احذفه منها قبل إغلاق حسابه. | Cette personne est de nouveau membre d'une entreprise. Retirez-la avant de fermer son compte. | [ ] |
 | `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.customers.form.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
+| `backoffice.customers.form.billingHint` | يُطبع على الفواتير القادمة. الفواتير الصادرة لا تتغيّر. | Imprimée sur les prochaines factures. Les factures déjà émises ne changent pas. | [ ] |
 | `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.customers.form.companyName` | الاسم الاجتماعي | Raison sociale | [ ] |
 | `backoffice.customers.form.contactLocked` | العميل يستعمل حسابه: هو وحده من يغيّر هذا الحقل. | Le client utilise son compte : il modifie lui-même ce champ. | [ ] |
@@ -2105,6 +2113,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.form.saved` | تم تحديث العميل. | Client mis à jour. | [ ] |
 | `backoffice.customers.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.customers.form.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
+| `backoffice.customers.form.taxNumberInvalid` | استعمل حروفا لاتينية وأرقاما ومسافات والرموز ⁦/ . -⁩ مع رقم واحد على الأقل. | Utilisez des lettres latines, des chiffres, des espaces et les signes / . - avec au moins un chiffre. | [ ] |
 | `backoffice.customers.loading` | جارٍ تحميل العملاء… | Chargement des clients… | [ ] |
 | `backoffice.customers.noName` | عميل بلا اسم | Client sans nom | [ ] |
 | `backoffice.customers.open` | فتح | Ouvrir | [ ] |

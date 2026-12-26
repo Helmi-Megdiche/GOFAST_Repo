@@ -79,6 +79,7 @@ export const customerRecord = (
     email_locked: false,
     offers: kind === "individual" ? AGREED : null,
     tax_number: kind === "merchant" ? "1234567/A" : null,
+    billing_address: null,
     orders_30d: 0,
     returned_30d: 0,
     revenue_30d_millimes: 0,
@@ -106,6 +107,7 @@ export const records = (): CustomerRecord[] => [
   customerRecord({
     id: YASMINE_ID,
     name: "Boutique Yasmine",
+    billing_address: "45 avenue Habib Bourguiba, 1001 Tunis",
     orders_30d: 182,
     returned_30d: 22,
     revenue_30d_millimes: 1_638_000,
@@ -478,6 +480,7 @@ export function customersApi(
         phone: body.phone,
         email: body.email ?? null,
         tax_number: body.tax_number ?? null,
+        billing_address: body.billing_address ?? null,
       });
       state.records.push(made);
       return { status: 201, body: masked(made) };
