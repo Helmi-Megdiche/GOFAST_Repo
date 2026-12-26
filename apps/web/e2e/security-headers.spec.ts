@@ -123,6 +123,7 @@ test("GH-162: public pages log no CSP violation", async ({ page }) => {
     "/fr/contact",
     "/fr/livreur",
     "/fr/installer",
+    "/fr/fermer-mon-compte",
     "/fr/legal/cgv",
     "/fr/connexion",
     "/fr/inscription",

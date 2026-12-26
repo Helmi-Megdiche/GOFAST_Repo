@@ -15,6 +15,7 @@ export const INDEXABLE_PATHS = [
   "/contact",
   "/livreur",
   "/installer",
+  "/fermer-mon-compte",
 ] as const;
 
 /** Legal documents under /legal/[slug]. `key` is the `meta.pages` and `legal.docs` catalog key. */

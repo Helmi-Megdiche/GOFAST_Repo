@@ -69,6 +69,7 @@ export function SiteFooter() {
             links={[
               { href: "/legal/cgv", label: t("terms") },
               { href: "/legal/confidentialite", label: t("privacy") },
+              { href: "/fermer-mon-compte", label: t("closeAccount") },
               { href: "/legal/mentions-legales", label: t("notice") },
             ]}
             extra={

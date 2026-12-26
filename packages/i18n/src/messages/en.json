@@ -246,6 +246,10 @@
       "recurringNew": {
         "title": "Repeat an order | GOFAST",
         "description": "Choose the days and the pickup time of an order to repeat."
+      },
+      "closeAccount": {
+        "title": "Close your account | GOFAST",
+        "description": "How to delete your GOFAST account in the app or on the website, what is erased and what is kept."
       }
     },
     "cityPage": {
@@ -504,6 +508,7 @@
     "legalTitle": "Legal",
     "terms": "Terms of sale",
     "privacy": "Privacy",
+    "closeAccount": "Close my account",
     "notice": "Legal notice"
   },
   "offers": {
@@ -878,6 +883,51 @@
       "cancellation": "Cancellation and fees",
       "liability": "Loss, damage and compensation",
       "data": "Personal data"
+    }
+  },
+  "closeAccount": {
+    "eyebrow": "Your account",
+    "title": "Close your GOFAST account",
+    "lead": "You can delete your personal GOFAST account yourself, in the app or on the website. Closing is immediate and permanent.",
+    "app": {
+      "title": "In the GOFAST Android app",
+      "open": "Open the {account} tab.",
+      "tap": "At the bottom of the page, tap “{close}”.",
+      "confirm": "Confirm with “{confirm}”."
+    },
+    "site": {
+      "title": "On the GOFAST website",
+      "signIn": "Sign in and open your <link>{profile}</link>.",
+      "close": "Under “{section}”, click “{close}”.",
+      "confirm": "Confirm with “{confirm}”.",
+      "appOnly": "Have you only used the app? First choose a password with your phone number, on the <link>{forgot}</link> page."
+    },
+    "refused": {
+      "title": "When closing is refused",
+      "intro": "You can close your account when:",
+      "orders": "your orders in progress are over",
+      "payment": "nothing is left to pay",
+      "claims": "the claims on your orders are resolved"
+    },
+    "erased": {
+      "title": "What is erased",
+      "identity": "the name, phone and e-mail of your account",
+      "access": "your password and your link with Google",
+      "unused": "saved addresses and recipients that were never used for an order",
+      "instructions": "the delivery instructions of your orders",
+      "messages": "your messages to the driver and the comments of your ratings"
+    },
+    "kept": {
+      "title": "What is kept",
+      "invoices": "your invoices and credit notes, with your name, {years, plural, one {# year} other {# years}}",
+      "proofs": "the photos and signatures of successful deliveries, {months, plural, one {# month} other {# months}}",
+      "orders": "your orders, with the sender's name and phone, the addresses and the recipients",
+      "claims": "your claims, their messages and their attachments, and the photos of failed deliveries",
+      "feedback": "the stars and the words you picked in your ratings, and the requests you sent with the contact form"
+    },
+    "help": {
+      "title": "Need help?",
+      "text": "You cannot close your account, or it is a company account? Write to us with the <link>contact form</link>."
     }
   },
   "comingSoon": {
