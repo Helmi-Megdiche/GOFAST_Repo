@@ -539,6 +539,13 @@ describe("FIN-11 previewWarnings", () => {
     expect(
       elsewhere([...sides, "03/12/2026;C;0;0;50"], "Date;Libellé;Débit;Crédit;Mouvement"),
     ).toBe(true);
+    // a label that holds a day is no amount
+    expect(
+      elsewhere(
+        ["01/12/2026;SOLDE AU 30/11/2026;;", "01/12/2026;A;1200;", "02/12/2026;B;;300"],
+        "Date;Mouvement;Débit;Crédit",
+      ),
+    ).toBe(false);
     // the opening balance left out by hand: the names are still those of the header
     const opening = [HEADER, "01/12/2026;SOLDE INITIAL;0;0;500", ...sides, "03/12/2026;C;0;0;50"];
     const below = { ...guessColumns(opening.join("\n")), first_row: 3 };

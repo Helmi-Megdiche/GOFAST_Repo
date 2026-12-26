@@ -439,10 +439,11 @@ export function previewWarnings(text: string, columns: BankColumns, today: strin
       marked.every((m) => m[2]!.length === 3));
   // The row that names the columns, also when the person left out rows below it.
   const named = findHeader(rows.slice(0, columns.first_row - 1)).header;
+  const used = [...money, columns.date, columns.label, columns.reference];
   const others = (rows[named] ?? header).flatMap((cell, column) => {
     const name = fold(cell);
     const isAmount = says("amount", name) || (WEAK.amount.test(name) && !notMoney(name));
-    return isAmount && !COUNTED.test(name) && !money.includes(column) ? [column] : [];
+    return isAmount && !COUNTED.test(name) && !used.includes(column) ? [column] : [];
   });
   // Not zero, in Latin or Arabic-Indic digits.
   const some = (row: number, column: number) => /[1-9١-٩۱-۹]/.test(rows[row - 1]?.[column] ?? "");
