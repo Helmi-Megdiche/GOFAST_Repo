@@ -1,49 +1,36 @@
 import { useTranslations } from "next-intl";
 import { Badge, type BadgeTone } from "@fastgo/ui";
-import { ceilingMark, type CashSession, type CashStatus } from "@/lib/cash";
+import { ceilingMark, type CashSession, type CashStatusKey } from "@/lib/cash";
 
-const TONE: Record<CashStatus, BadgeTone> = {
+const TONE: Record<CashStatusKey, BadgeTone> = {
   open: "neutral",
   declared: "warning",
   counted: "info",
   gapPending: "danger",
   escalated: "danger",
   closed: "success",
+  late: "danger",
+  unanswered: "warning",
 };
 
 /**
- * The state of a session (R701 to R705). A late session (`late` from the API: `open` or `declared` past its handover time, R304)
- * says so, and that the COD is blocked, in place of its state; the API never marks any other state late.
+ * The state of a session (R701 to R705), from `cashStatusKey`. A late session (`late` from the API: `open` or `declared` past its handover
+ * time, R304) says so, and that the COD is blocked, in place of its state; the API never marks any other state late.
  */
-export function CashStatusBadge({
-  session,
-  unanswered = false,
-}: {
-  session: Pick<CashSession, "status" | "late">;
-  /** A `counted` gap the driver left without an answer past the delay (`answerOverdue`). */
-  unanswered?: boolean;
-}) {
+export function CashStatusBadge({ status }: { status: CashStatusKey }) {
   const t = useTranslations("backoffice.cash.status");
-  if (session.late)
-    return (
-      <Badge tone="danger" icon="warn">
-        {t("late")}
-      </Badge>
-    );
-  if (unanswered)
-    return (
-      <Badge tone="warning" icon="warn">
-        {t("unanswered")}
-      </Badge>
-    );
   return (
     <Badge
-      tone={TONE[session.status]}
+      tone={TONE[status]}
       icon={
-        session.status === "closed" ? "check" : session.status === "gapPending" ? "warn" : undefined
+        status === "closed"
+          ? "check"
+          : status === "late" || status === "unanswered" || status === "gapPending"
+            ? "warn"
+            : undefined
       }
     >
-      {t(session.status)}
+      {t(status)}
     </Badge>
   );
 }

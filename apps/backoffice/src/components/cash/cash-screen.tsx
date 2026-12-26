@@ -33,7 +33,8 @@ import {
   type CashFilters,
 } from "@/lib/cash-filters";
 import {
-  answerOverdue,
+  canExportCash,
+  cashStatusKey,
   fetchCashSessions,
   hasGapToHandle,
   summarize,
@@ -47,13 +48,14 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useNow } from "../claims/shared";
 import { CashPanel } from "./cash-panel";
+import { CashExportButton } from "./export-button";
 import { CashStatusBadge, CeilingMark } from "./cash-status";
 import { useAddressFilters } from "../use-address-filters";
 
 /**
  * A22 (FIN-06, DR27): the cash sessions, newest first. The address is the source of truth: status chips, late, the session open in the
  * side panel and the cursors of the pages already seen. The four tiles add up the sessions of the page shown (the API has no totals).
- * What the API does not return is not drawn, and there is no export (FIN-09).
+ * What the API does not return is not drawn. The accountant and management export every page of the filters as a CSV.
  */
 export function CashScreen() {
   const t = useTranslations("backoffice.cash");
@@ -77,6 +79,9 @@ export function CashScreen() {
   // The panel is not part of the read: opening a session does not ask the API again.
   const listKey = filtersToSearch({ ...filters, selected: null });
   const query = filtersToApiQuery(filters);
+  // The export reads the filters from the first page: the panel and the cursors change nothing in it.
+  const exportFilters = { ...filters, selected: null, cursors: [] };
+  const exportKey = filtersToSearch(exportFilters);
   const { answer, reload, refresh } = useRead(
     (client) => fetchCashSessions(client, query),
     listKey,
@@ -95,7 +100,20 @@ export function CashScreen() {
     answer?.status === "ok" ? (answer.items.find((s) => s.id === filters.selected) ?? null) : null;
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          role && canExportCash(role) ? (
+            <CashExportButton
+              key={exportKey}
+              query={filtersToApiQuery(exportFilters)}
+              now={now}
+              disabled={answer?.status !== "ok" || answer.items.length === 0}
+            />
+          ) : null
+        }
+      />
       <FilterBar filters={filters} onChange={go} />
       {notice ? <Alert tone="success">{t(`${notice}.done`)}</Alert> : null}
       {answer === null ? (
@@ -298,7 +316,7 @@ function Row({
       </Td>
       <Td label={t("columns.status")}>
         <div className="flex flex-wrap gap-1">
-          <CashStatusBadge session={session} unanswered={answerOverdue(session, now)} />
+          <CashStatusBadge status={cashStatusKey(session, now)} />
           <CeilingMark session={session} />
         </div>
       </Td>

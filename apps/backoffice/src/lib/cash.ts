@@ -154,6 +154,14 @@ export const answerOverdue = (
   session.driver_answer_due_at !== null &&
   now >= Date.parse(session.driver_answer_due_at);
 
+/** What a row says, on screen and in the export: late first, then an unanswered count, then the status. */
+export type CashStatusKey = CashStatus | "late" | "unanswered";
+export const cashStatusKey = (
+  session: Pick<CashSession, "status" | "late" | "driver_answer_due_at">,
+  now: number,
+): CashStatusKey =>
+  session.late ? "late" : answerOverdue(session, now) ? "unanswered" : session.status;
+
 /** The four tiles, from the sessions of the page shown: the API has no totals, so nothing is guessed beyond the list. */
 export function summarize(items: readonly CashSession[], now: number): CashSummary {
   const summary: CashSummary = {
@@ -190,6 +198,8 @@ export const hasGapToHandle = (
 
 /** DR29: Dir D, Cpt D. */
 export const canResolveRole = (role: BackofficeRole): boolean => rightOf(role, "DR29") === "D";
+/** PROVISIONAL, the cahier is silent: the export of A22 is for who holds "D" on DR29; the V-only roles of DR27 read without a file (as A19, A29). */
+export const canExportCash = (role: BackofficeRole): boolean => canResolveRole(role);
 /** DR28: Cai A. */
 export const canCountRole = (role: BackofficeRole): boolean => rightOf(role, "DR28") === "A";
 

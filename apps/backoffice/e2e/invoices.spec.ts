@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { components } from "@fastgo/contract";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import {
   INVOICES,
@@ -27,6 +28,10 @@ import {
   payment,
 } from "./invoices-fixtures";
 import { TODAY, onToday } from "./today";
+
+type InvoiceDetail = components["schemas"]["InvoiceDetail"];
+type ElFatoora = NonNullable<InvoiceDetail["el_fatoora"]>;
+type CreditNote = components["schemas"]["CreditNote"];
 
 // INV5 FIN-04 FIN-05 FIN-07, T24 T26 CC1, DR25 DR26 (A19 Factures, A20 Fiche facture, A21 Règlements), against a faked /v1. The answers are typed
 // on the contract (invoices-fixtures.ts) and the fake keeps its state, so three sign-ins can work on the same data.
@@ -1759,5 +1764,150 @@ test("R606 A20 refunds screenshots", async ({ browser }) => {
         await context.close();
       }
     }
+  }
+});
+
+// ZB5 FIN-03 R604: the tries of the sending to TTN, on the invoice card and on each credit note of A20.
+const ZB5 = "ZB5 FIN-03 R604";
+const NEXT = "2026-12-12T08:30:00Z"; // 09 h 30 in Africa/Tunis
+type Sending = NonNullable<InvoiceDetail["el_fatoora_sending"]>;
+const sendingOf = (attempts: number, next: string | null = null, code: string | null = null) => ({
+  attempts,
+  next_attempt_at: next,
+  reject_code: code,
+});
+const fatooraOf = (status: ElFatoora["status"]) => ({
+  status,
+  ttn_reference: status === "accepted" ? "TTN-77120" : null,
+  qr_payload: null,
+  accepted_at: status === "accepted" ? "2026-12-11T08:00:00Z" : null,
+});
+/** A20 of the paid invoice with this El Fatoora state and, when given, these credit notes. */
+async function openSending(
+  page: Page,
+  status: ElFatoora["status"],
+  sending: Sending | null | undefined,
+  notes: CreditNote[] = [],
+  locale = "fr",
+) {
+  await onToday(page);
+  const api = invoiceApi({ notes });
+  const found = INVOICES.find((i) => i.id === INV_PAID)!;
+  await fakeApi(page, {
+    me: me("accountant", { name: "Sana B." }),
+    handlers: [
+      (call) =>
+        call.method === "GET" && call.path === `/v1/invoices/${INV_PAID}`
+          ? {
+              status: 200,
+              body: {
+                ...detailOf(found),
+                el_fatoora: fatooraOf(status),
+                ...(sending === undefined ? {} : { el_fatoora_sending: sending }),
+              },
+            }
+          : undefined,
+      api.handler,
+    ],
+  });
+  await page.goto(`/${locale}/factures/${INV_PAID}`);
+  await expect(page.locator("main h1")).toBeVisible();
+}
+const fatooraCard = (page: Page) =>
+  page.locator("main h2", { hasText: /^El Fatoora$/ }).locator("xpath=../..");
+const valueOf = (card: Locator, term: string) =>
+  card.locator("dt", { hasText: term }).locator("xpath=following-sibling::dd[1]");
+const NO_TRY = "Aucune tentative d'envoi pour l'instant.";
+
+test(`${ZB5} a queued invoice gives its tries and the next one, in Tunis time`, async ({
+  page,
+}) => {
+  await openSending(page, "queued", sendingOf(3, NEXT));
+  const card = fatooraCard(page);
+  await expect(valueOf(card, "Tentatives")).toHaveText("3");
+  await expect(valueOf(card, "Tentatives").locator('[dir="ltr"]')).toHaveText("3");
+  await expect(valueOf(card, "Prochaine tentative")).toContainText("12 décembre 2026");
+  await expect(valueOf(card, "Prochaine tentative")).toContainText("09 h 30");
+  await expect(card).not.toContainText(NO_TRY);
+});
+
+test(`${ZB5} queued with no try yet says so`, async ({ page }) => {
+  await openSending(page, "queued", sendingOf(0));
+  await expect(fatooraCard(page)).toContainText(NO_TRY);
+  await expect(fatooraCard(page)).not.toContainText("Tentatives");
+  await expect(fatooraCard(page)).not.toContainText("Prochaine tentative");
+});
+
+test(`${ZB5} accepted after two tries has no next one`, async ({ page }) => {
+  await openSending(page, "accepted", sendingOf(2));
+  await expect(valueOf(fatooraCard(page), "Tentatives")).toHaveText("2");
+  await expect(fatooraCard(page)).toContainText("TTN-77120");
+  await expect(fatooraCard(page)).not.toContainText("Prochaine tentative");
+});
+
+test(`${ZB5} rejected shows TTN's code`, async ({ page }) => {
+  await openSending(page, "rejected", sendingOf(1, null, "TTN-E042"));
+  await expect(valueOf(fatooraCard(page), "Code de TTN")).toHaveText("TTN-E042");
+  await expect(valueOf(fatooraCard(page), "Tentatives")).toHaveText("1");
+});
+
+for (const [title, status, sending] of [
+  ["not sent", "notSent", sendingOf(3, NEXT)],
+  ["no field", "queued", undefined],
+  ["a null field", "queued", null],
+] as const) {
+  test(`${ZB5} ${title}: nothing about the sending`, async ({ page }) => {
+    await openSending(page, status, sending);
+    const card = fatooraCard(page);
+    await expect(card).toBeVisible();
+    await expect(card).not.toContainText("tentative", { ignoreCase: true });
+    await expect(card.locator("dt")).toHaveCount(0);
+  });
+}
+
+const SENDING_NOTES: CreditNote[] = [
+  { ...REJECTED_NOTE },
+  {
+    ...REJECTED_NOTE,
+    id: NOTE_ISSUED,
+    number: "AV-2026-0000004",
+    el_fatoora: fatooraOf("queued"),
+    el_fatoora_sending: sendingOf(3, NEXT),
+  },
+];
+const SENDING_UI = {
+  fr: { attempts: "Tentatives", next: "Prochaine tentative" },
+  ar: { attempts: "محاولات الإرسال", next: "المحاولة الآلية القادمة" },
+  en: { attempts: "Attempts", next: "Next attempt" },
+} as const;
+
+for (const locale of LOCALES) {
+  test(`${ZB5} a waiting and a refused credit note in ${locale.code} at 360 px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openSending(page, "queued", sendingOf(3, NEXT), SENDING_NOTES, locale.code);
+    const ui = SENDING_UI[locale.code];
+    const rows = page.locator("[data-credit-note]");
+    const refused = rows.filter({ hasText: "AV-2026-0000003" });
+    const waiting = rows.filter({ hasText: "AV-2026-0000004" });
+    await expect(waiting).toContainText(`${ui.attempts} 3`);
+    await expect(waiting).toContainText(ui.next);
+    await expect(waiting).toContainText(locale.code === "fr" ? "09 h 30" : "9:30");
+    await expect(refused).toContainText(`${ui.attempts} 1`);
+    await expect(refused).toContainText("TTN-E042");
+    await expect(refused).not.toContainText(ui.next);
+    await checkPage(page, locale);
+  });
+}
+
+test(`${ZB5} A20 screenshots at 1440 px in fr and ar`, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const shots = process.env.SHOTS_DIR ?? "test-results/shots";
+  for (const code of ["fr", "ar"]) {
+    await openSending(page, "queued", sendingOf(3, NEXT), [REJECTED_NOTE], code);
+    await expect(page.locator("[data-credit-note]")).toBeVisible();
+    await page.screenshot({ path: `${shots}/a20-sending-${code}.png`, fullPage: true });
+    await page.unroute("**/v1/**");
   }
 });
