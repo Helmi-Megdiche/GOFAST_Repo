@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
+import { pressBack } from "./back";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
   CASH,
@@ -1485,6 +1486,23 @@ test("LIV-11 A13 #537 Back on changed hours asks before closing", async ({ page 
   await dialog.getByRole("button", { name: hours.leave.confirm }).click();
   await expect(page).toHaveURL(/\/fr\/livreurs$/);
   await expect(dialog).toHaveCount(0);
+});
+
+test("LIV-11 A13 #668 the Back button pressed twice on changed hours keeps them and asks", async ({
+  page,
+}) => {
+  await open(page, "logistics", null);
+  await page.getByRole("link", { name: "Sami T." }).click();
+  await editButton(page).click();
+  const dialog = dialogOf(page);
+  const start = weekday(dialog, 1).locator('input[type="time"]').first();
+  await start.fill("09:00");
+  // The hours are in a dialog already: the page is asked twice, and the question takes the place of the hours.
+  await pressBack(page, 2);
+  await expect(dialog).toContainText(hours.leave.title);
+  await dialog.getByRole("button", { name: hours.leave.keep }).click();
+  await expect(start).toHaveValue("09:00");
+  await expect(page).toHaveURL(new RegExp(`/fr/livreurs/${D_SAMI}$`));
 });
 
 // ZB3: the end of a driver (BO-11, DR19).

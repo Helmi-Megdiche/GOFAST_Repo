@@ -1,5 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
+import { pressBack } from "./back";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me, type Call } from "./helpers";
 import {
   DAY,
@@ -684,6 +685,19 @@ test("BO-15 A07 #537 Back right after stay asks again, before the closed dialog 
   await expect(dialog).toContainText(fr.leave.title);
   await dialog.getByRole("button", { name: fr.leave.confirm }).click();
   await expect(page).toHaveURL(/\/fr\/dispatch$/);
+});
+
+test("BO-15 A07 #668 the Back button pressed twice keeps the draft and asks", async ({ page }) => {
+  await editFromDispatch(page);
+  const name = page.getByRole("textbox", { name: fr.editor.name });
+  await name.fill("Autre");
+  const address = page.url();
+  await pressBack(page, 2);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(fr.leave.title);
+  await dialog.getByRole("button", { name: fr.leave.keep }).click();
+  await expect(name).toHaveValue("Autre");
+  expect(page.url()).toBe(address);
 });
 
 test("BO-15 A07 #537 Back without a change does not ask", async ({ page }) => {
