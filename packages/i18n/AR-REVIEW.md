@@ -1498,6 +1498,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.errors.reasonRequired` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
 | `backoffice.cash.errors.sameActor` | لا يمكنك اعتماد فرق صندوق قمت بعدّه بنفسك. | Vous ne pouvez pas valider l'écart d'une caisse que vous avez comptée. | [ ] |
 | `backoffice.cash.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.cash.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
+| `backoffice.cash.export.button` | تصدير | Exporter | [ ] |
+| `backoffice.cash.export.columns.codMillimes` | الدفع عند الاستلام (مليم) | COD (millimes) | [ ] |
+| `backoffice.cash.export.columns.countedAt` | تاريخ العدّ | Compté le | [ ] |
+| `backoffice.cash.export.columns.countedBy` | عدّه | Compté par | [ ] |
+| `backoffice.cash.export.columns.countedMillimes` | المعدود (مليم) | Compté (millimes) | [ ] |
+| `backoffice.cash.export.columns.decidedAt` | تاريخ القرار | Décidé le | [ ] |
+| `backoffice.cash.export.columns.decidedBy` | قرّره | Décidé par | [ ] |
+| `backoffice.cash.export.columns.decisionReason` | سبب القرار | Motif de la décision | [ ] |
+| `backoffice.cash.export.columns.declaredMillimes` | المبلغ الذي أعلنه السائق (مليم) | Déclaré par le livreur (millimes) | [ ] |
+| `backoffice.cash.export.columns.expectedMillimes` | المتوقّع (مليم) | Attendu (millimes) | [ ] |
+| `backoffice.cash.export.columns.freightMillimes` | رسوم الشحن (مليم) | Frais de port (millimes) | [ ] |
+| `backoffice.cash.export.columns.gapMillimes` | الفرق (مليم) | Écart (millimes) | [ ] |
+| `backoffice.cash.export.columns.opened` | تاريخ الفتح | Ouverte le | [ ] |
+| `backoffice.cash.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
+| `backoffice.cash.export.escalated` | محوَّل إلى الإدارة | Transmis à la direction | [ ] |
+| `backoffice.cash.export.truncated` | اقتصر التصدير على أول <n>{max}</n> صندوق. | Export limité aux <n>{max}</n> premières caisses. | [ ] |
 | `backoffice.cash.filtersLabel` | تصفية الصناديق | Filtrer les caisses | [ ] |
 | `backoffice.cash.late` | متأخر | En retard | [ ] |
 | `backoffice.cash.loading` | جارٍ تحميل الصناديق… | Chargement des caisses… | [ ] |
@@ -3624,6 +3641,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.columns.tracking` | الطرد | Colis | [ ] |
 | `backoffice.invoices.detail.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
 | `backoffice.invoices.detail.elFatoora.acceptedOn` | تاريخ القبول | Acceptée le | [ ] |
+| `backoffice.invoices.detail.elFatoora.attempts` | محاولات الإرسال | Tentatives | [ ] |
+| `backoffice.invoices.detail.elFatoora.nextAttempt` | المحاولة الآلية القادمة | Prochaine tentative | [ ] |
+| `backoffice.invoices.detail.elFatoora.noAttempt` | لا توجد أي محاولة إرسال إلى حد الآن. | Aucune tentative d'envoi pour l'instant. | [ ] |
 | `backoffice.invoices.detail.elFatoora.reference` | معرّف TTN | Identifiant TTN | [ ] |
 | `backoffice.invoices.detail.elFatoora.rejectCode` | رمز TTN | Code de TTN | [ ] |
 | `backoffice.invoices.detail.elFatoora.status.accepted` | مقبولة | Acceptée | [ ] |

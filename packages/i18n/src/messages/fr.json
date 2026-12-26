@@ -4089,6 +4089,27 @@
         "unavailable": "Le service ne répond pas. Réessayez.",
         "awaitingDriver": "Le livreur peut encore répondre. Attendez la fin du délai.",
         "driverAnswered": "Le livreur a répondu entre-temps. Lisez sa réponse avant de décider."
+      },
+      "export": {
+        "button": "Exporter",
+        "busy": "Export en cours…",
+        "error": "L'export a échoué. Aucun fichier n'a été créé.",
+        "truncated": "Export limité aux <n>{max}</n> premières caisses.",
+        "escalated": "Transmis à la direction",
+        "columns": {
+          "opened": "Ouverte le",
+          "freightMillimes": "Frais de port (millimes)",
+          "codMillimes": "COD (millimes)",
+          "expectedMillimes": "Attendu (millimes)",
+          "declaredMillimes": "Déclaré par le livreur (millimes)",
+          "countedMillimes": "Compté (millimes)",
+          "gapMillimes": "Écart (millimes)",
+          "countedAt": "Compté le",
+          "countedBy": "Compté par",
+          "decidedBy": "Décidé par",
+          "decidedAt": "Décidé le",
+          "decisionReason": "Motif de la décision"
+        }
       }
     },
     "invoices": {
@@ -4209,7 +4230,10 @@
           },
           "reference": "Identifiant TTN",
           "acceptedOn": "Acceptée le",
-          "rejectCode": "Code de TTN"
+          "rejectCode": "Code de TTN",
+          "attempts": "Tentatives",
+          "noAttempt": "Aucune tentative d'envoi pour l'instant.",
+          "nextAttempt": "Prochaine tentative"
         },
         "buyerName": "Nom",
         "period": "Mois facturé",

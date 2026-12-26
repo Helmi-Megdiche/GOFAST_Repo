@@ -18,6 +18,7 @@ import {
   needsProof,
   parseAmount,
   proofProblem,
+  elFatooraSending,
   refusalOf,
 } from "./invoices";
 import { todayTunis } from "./dates";
@@ -253,5 +254,32 @@ describe("FIN-03 R604 resend of a refused credit note", () => {
     });
     const cut = { POST: vi.fn().mockRejectedValue(new TypeError("cut")) } as unknown as ApiClient;
     expect((await stepCreditNote(cut, "resend", "n1", "k1")).status).toBe("unavailable");
+  });
+});
+
+describe("ZB5 FIN-03 R604 elFatooraSending", () => {
+  const next = "2026-12-12T08:30:00Z";
+  const facts = { attempts: 3, next_attempt_at: next, reject_code: null };
+  const nothing = { attempts: null, none: false, nextAttemptAt: null, rejectCode: null };
+  it("gives nothing when not sent, or when the API says nothing", () => {
+    expect(elFatooraSending("notSent", facts)).toEqual(nothing);
+    expect(elFatooraSending("queued", null)).toEqual(nothing);
+    expect(elFatooraSending("queued", undefined)).toEqual(nothing);
+  });
+  it("gives the tries and the next one, or says there was no try", () => {
+    expect(elFatooraSending("queued", facts)).toEqual({
+      ...nothing,
+      attempts: 3,
+      nextAttemptAt: next,
+    });
+    expect(elFatooraSending("queued", { ...facts, attempts: 0, next_attempt_at: null })).toEqual({
+      ...nothing,
+      none: true,
+    });
+  });
+  it("gives TTN's code only when rejected", () => {
+    const sending = { attempts: 1, next_attempt_at: null, reject_code: "TTN-E042" };
+    expect(elFatooraSending("rejected", sending).rejectCode).toBe("TTN-E042");
+    expect(elFatooraSending("accepted", sending).rejectCode).toBeNull();
   });
 });

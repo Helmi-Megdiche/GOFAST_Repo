@@ -4,6 +4,8 @@ import {
   answerOverdue,
   hasGapToHandle,
   canCount,
+  canExportCash,
+  cashStatusKey,
   ceilingMark,
   canResolve,
   countCashSession,
@@ -311,5 +313,24 @@ describe("R702 R704 DR29 a gap without the driver's answer", () => {
     expect(
       refusalOf(409, { error: { code: "STATE_CONFLICT", fields: [{ name: "id", reason }] } }),
     ).toBe(reason);
+  });
+});
+
+describe("ZB5 FIN-06 DR27 DR29 export right and status of a row", () => {
+  it("only the accountant and management export", () => {
+    expect(
+      (["management", "accountant", "operations", "logistics", "cashier"] as const).filter(
+        canExportCash,
+      ),
+    ).toEqual(["management", "accountant"]);
+  });
+  it("late comes first, then an unanswered count, then the status", () => {
+    const due = "2026-12-12T16:00:00Z";
+    const after = Date.parse(due);
+    const counted = session({ status: "counted", driver_answer_due_at: due });
+    expect(cashStatusKey(counted, after - 1)).toBe("counted");
+    expect(cashStatusKey(counted, after)).toBe("unanswered");
+    expect(cashStatusKey({ ...counted, late: true }, after)).toBe("late");
+    expect(cashStatusKey(session({ status: "declared", late: true }), after)).toBe("late");
   });
 });

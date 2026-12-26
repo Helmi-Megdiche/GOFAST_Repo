@@ -408,3 +408,20 @@ export const enteredByName = (p: Pick<Payment, "entered_by">): string | null =>
 export const creditNoteDate = (
   n: Pick<CreditNote, "issued_at" | "approved_at" | "proposed_at">,
 ): string => n.issued_at ?? n.approved_at ?? n.proposed_at;
+
+/**
+ * FIN-03 R604: what A20 says about the sending to TTN, for an invoice or a credit note. Nothing when it is not sent or the API gives no
+ * sending. Times are the server's, never compared with the clock.
+ */
+export function elFatooraSending(
+  status: ElFatooraStatus,
+  sending: CreditNote["el_fatoora_sending"],
+) {
+  const sent = status === "notSent" ? null : (sending ?? null);
+  return {
+    attempts: sent && sent.attempts > 0 ? sent.attempts : null,
+    none: status === "queued" && sent?.attempts === 0,
+    nextAttemptAt: sent?.next_attempt_at ?? null,
+    rejectCode: status === "rejected" ? (sent?.reject_code ?? null) : null,
+  };
+}

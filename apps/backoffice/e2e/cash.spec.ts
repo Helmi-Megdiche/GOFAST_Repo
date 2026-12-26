@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
 import {
@@ -10,6 +11,8 @@ import {
   ITEMS,
   cashSession,
 } from "./cash-fixtures";
+import { parseCsv } from "./csv";
+import { onToday } from "./today";
 
 // GH-234 C4 FIN-06, T27, DR27 DR28 DR29, CC2 (A22 Caisses du jour), against a faked /v1. The answers are typed on the contract (cash-fixtures.ts).
 
@@ -81,9 +84,11 @@ test("DR27 A22 screenshots at 1440 px in fr and ar", async ({ page }) => {
   for (const code of ["fr", "ar"]) {
     await page.goto(`/${code}/caisses?caisse=${CASH_GAP}`);
     await expect(page.locator("main aside h2")).toBeVisible();
+    await expect(page.locator("main button[aria-disabled=false]")).toBeVisible();
     await page.screenshot({
       path: `${process.env.SHOTS_DIR ?? "test-results/shots"}/a22-${code}.png`,
       fullPage: true,
+      animations: "disabled", // the button fades in from its disabled colours
     });
   }
 });
@@ -135,7 +140,7 @@ test("T27 the four tiles and the table: expected, counted, gap to handle, closed
   await expect(declared).not.toContainText("COD bloqué");
   await expect(page.getByRole("row", { name: /Walid M\./ })).toContainText("-5,000 TND");
   await expect(page.getByRole("row", { name: /Yosr L\./ })).toContainText("Clôturée");
-  await expect(page.getByRole("button", { name: /export/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Exporter" })).toBeEnabled();
 });
 
 test("T27 filters: status and late go to the address and to the API; a new filter closes the panel and goes back to page 1", async ({
@@ -743,4 +748,220 @@ for (const [locale, title] of [
       await checkPage(page, locale);
     });
   }
+}
+
+// ZB5 FIN-06 DR27 DR29: the CSV of the cash sessions.
+const ZB5 = "ZB5 FIN-06 DR27";
+const escalatedPage = cashSession({
+  id: "9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d60",
+  driver: { id: "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e60", name: "=Maya Z." },
+  status: "closed",
+  opened_at: "2026-12-09T23:30:00Z",
+  declared_millimes: 65000,
+  counted_millimes: 60000,
+  counted_at: "2026-12-10T16:00:00Z",
+  counted_by: COUNTER,
+  count_reason: "- billet manquant",
+  gap_millimes: -5000,
+  driver_agreed: true,
+  driver_reason: "@voir avec moi",
+  escalation: {
+    decision: "unjustified",
+    reason: "+ sans preuve",
+    by: { id: "acc-accountant", name: "Nadia B." },
+    at: "2026-12-11T09:00:00Z",
+  },
+  resolution: {
+    decision: "justified",
+    reason: "Reçu retrouvé",
+    by: { id: "acc-management", name: "Sonia A." },
+    at: "2026-12-12T09:00:00Z",
+  },
+  receipts,
+});
+/** Two pages for the export (limit 100); the screen reads its own page. */
+const exportPages = (query: URLSearchParams) => {
+  if (query.get("limit") !== "100")
+    return { status: 200, body: { items: [ITEMS[0], ITEMS[2], escalatedPage], next_cursor: null } };
+  return query.get("cursor") === null
+    ? { status: 200, body: { items: [ITEMS[0], ITEMS[2]], next_cursor: "p2" } }
+    : { status: 200, body: { items: [escalatedPage], next_cursor: null } };
+};
+const exportButton = (page: Page) => page.getByRole("button", { name: "Exporter" });
+const csvOf = async (page: Page, button = "Exporter") => {
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: button }).click();
+  const file = await download;
+  return {
+    name: file.suggestedFilename(),
+    text: await readFile((await file.path())!, "utf8"),
+  };
+};
+type CashFake = NonNullable<NonNullable<Parameters<typeof fakeApi>[1]>["cash"]>;
+const openExport = async (page: Page, cash: CashFake = exportPages) => {
+  await onToday(page);
+  const api = await fakeApi(page, { me: me("accountant"), cash });
+  await page.goto("/fr/caisses");
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
+  return api;
+};
+const spaces = (text: string) => text.replace(/\s+/g, " ").trim();
+
+test(`${ZB5} the accountant downloads every page of the address filters, with what the screen says`, async ({
+  page,
+}) => {
+  await onToday(page);
+  const api = await fakeApi(page, { me: me("accountant"), cash: exportPages });
+  await page.goto(
+    `/fr/caisses?status=open&status=gapPending&late=true&cursor=cur-1&caisse=${CASH_GAP}`,
+  );
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
+  const { name, text } = await csvOf(page);
+  expect(name).toBe("gofast-caisses-2026-12-23.csv");
+  expect(text.startsWith("\uFEFF")).toBe(true);
+  const asked = api.calls
+    .filter((c) => c.path === "/v1/cash-sessions" && c.search.includes("limit=100"))
+    .map((c) => decodeURIComponent(c.search));
+  expect(asked).toEqual([
+    "?status=open&status=gapPending&late=true&limit=100",
+    "?status=open&status=gapPending&late=true&limit=100&cursor=p2",
+  ]);
+  const [header, ...rows] = parseCsv(text);
+  expect(header!.join(",")).toBe(
+    "Livreur,Ouverte le,Statut,Frais de port (millimes),Frais de port,COD (millimes),COD,Attendu (millimes),Attendu,Déclaré par le livreur (millimes),Déclaré par le livreur,Compté (millimes),Compté,Écart (millimes),Écart,Compté le,Compté par,Motif du comptage,Réponse du livreur,Motif du livreur,Décision,Décidé par,Décidé le,Motif de la décision,Reçu du livreur,Reçu du caissier",
+  );
+  const money = ["16500", "16,500 TND", "48500", "48,500 TND", "65000", "65,000 TND"];
+  expect(rows.map((row) => row.map(spaces))).toEqual([
+    [
+      "Karim T.",
+      "2026-12-10 08:00",
+      "Remise en retard, COD bloqué",
+      ...money,
+      ...Array(17).fill(""),
+    ],
+    [
+      ...["Walid M.", "2026-12-10 08:00", "Écart à justifier", ...money],
+      ...["65000", "65,000 TND", "60000", "60,000 TND", "-5000", "\u22125,000 TND"],
+      ...["2026-12-10 17:00", "Nadia B.", "Billet manquant", "Pas d'accord avec le comptage"],
+      ...["Je conteste", "", "", "", "", "", ""],
+    ],
+    [
+      ...["'=Maya Z.", "2026-12-10 00:30", "Clôturée", ...money],
+      ...["65000", "65,000 TND", "60000", "60,000 TND", "-5000", "\u22125,000 TND"],
+      ...["2026-12-10 17:00", "Nadia B.", "'- billet manquant", "D'accord avec le comptage"],
+      ...["'@voir avec moi", "Transmis à la direction / Écart justifié", "Nadia B. / Sonia A."],
+      "2026-12-11 10:00 / 2026-12-12 10:00",
+      ...["'+ sans preuve / Reçu retrouvé", "RC-2026-0001", "RC-2026-0002"],
+    ],
+  ]);
+  // The same status and amounts as the screen.
+  for (const [driver, , status, , , , , , expected, , , , counted, , gap] of rows.slice(0, 2)) {
+    const shown = spaces(await page.getByRole("row", { name: new RegExp(driver!) }).innerText());
+    for (const value of [status, expected, counted, gap])
+      if (value) expect(shown).toContain(spaces(value).replace("\u2212", "-"));
+  }
+});
+
+test(`${ZB5} the Arabic file has Arabic headers and a BOM`, async ({ page }) => {
+  await onToday(page);
+  await fakeApi(page, { me: me("accountant"), cash: exportPages });
+  await page.goto("/ar/caisses");
+  const { text } = await csvOf(page, "تصدير");
+  expect(text.startsWith("\uFEFF")).toBe(true);
+  const [header, first] = parseCsv(text);
+  expect(header!.slice(0, 4)).toEqual(["السائق", "تاريخ الفتح", "الحالة", "رسوم الشحن (مليم)"]);
+  expect(first![2]).toBe("تسليم متأخر، التحصيل عند الاستلام موقوف");
+});
+
+test(`${ZB5} a failed page downloads nothing and says so`, async ({ page }) => {
+  await openExport(page, (query) =>
+    query.get("cursor") === "p2" ? { status: 500, body: {} as never } : exportPages(query),
+  );
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await exportButton(page).click();
+  await expect(page.getByText("L'export a échoué. Aucun fichier n'a été créé.")).toBeVisible();
+  expect(downloads).toBe(0);
+});
+
+test(`${ZB5} a filter changed during the export: no file of the old filters`, async ({ page }) => {
+  await openExport(page, (query) =>
+    query.get("status") === "closed"
+      ? { status: 200, body: { items: [ITEMS[4]], next_cursor: null } }
+      : exportPages(query),
+  );
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/v1/cash-sessions?*limit=100*", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await exportButton(page).click();
+  await expect(page.getByRole("button", { name: "Export en cours…" })).toBeVisible();
+  await page.getByRole("button", { name: "Clôturée", exact: true }).click();
+  await expect(page).toHaveURL(/status=closed/);
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
+  const lastPage = page.waitForResponse((r) => r.url().includes("cursor=p2"));
+  release();
+  await (await lastPage).finished();
+  // A new export works, and its file is the only one.
+  const { text } = await csvOf(page);
+  expect(
+    parseCsv(text)
+      .slice(1)
+      .map((row) => row[0]),
+  ).toEqual(["Yosr L."]);
+  expect(downloads).toBe(1);
+});
+
+test(`${ZB5} an export stopped at the cap says it is cut`, async ({ page }) => {
+  await openExport(page, (query) => ({
+    status: 200,
+    body: { items: [ITEMS[0]], next_cursor: query.get("limit") === "100" ? "again" : null },
+  }));
+  const { text } = await csvOf(page);
+  expect(parseCsv(text)).toHaveLength(1 + 50);
+  await expect(page.getByText("Export limité aux 5000 premières caisses.")).toBeVisible();
+});
+
+test(`${ZB5} a 401 during the export sends the person to sign-in, with no file`, async ({
+  page,
+}) => {
+  const api = await openExport(page);
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.route("**/v1/cash-sessions?*limit=100*", (route) => {
+    api.me = null; // the session ended: GET /v1/me says 401 from now on
+    return route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
+  await exportButton(page).click();
+  await expect(page).toHaveURL(/\/fr\/connexion/);
+  expect(downloads).toBe(0);
+});
+
+test(`${ZB5} the button is off on an empty list`, async ({ page }) => {
+  await fakeApi(page, {
+    me: me("accountant"),
+    cash: { status: 200, body: { items: [], next_cursor: null } },
+  });
+  await page.goto("/fr/caisses?status=closed");
+  await expect(page.getByText("Aucune caisse ne correspond à ces filtres.")).toBeVisible();
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
+});
+
+test(`${ZB5} DR29 management has the button`, async ({ page }) => {
+  await fakeApi(page, { me: me("management"), cash: pages });
+  await page.goto("/fr/caisses");
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
+});
+
+for (const role of ["operations", "logistics", "cashier"] as const) {
+  test(`${ZB5} DR29 the ${role} reads the list without the button`, async ({ page }) => {
+    await fakeApi(page, { me: me(role), cash: pages });
+    await page.goto("/fr/caisses");
+    await expect(page.getByRole("button", { name: "Ouvrir la caisse de Walid M." })).toBeVisible();
+    await expect(exportButton(page)).toHaveCount(0);
+  });
 }

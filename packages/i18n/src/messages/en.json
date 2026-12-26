@@ -4089,6 +4089,27 @@
         "unavailable": "The service does not answer. Try again.",
         "awaitingDriver": "The driver can still answer. Wait until the time is up.",
         "driverAnswered": "The driver has answered in the meantime. Read the answer before you decide."
+      },
+      "export": {
+        "button": "Export",
+        "busy": "Exporting…",
+        "error": "The export failed. No file was created.",
+        "truncated": "Export limited to the first <n>{max}</n> cash desks.",
+        "escalated": "Sent to management",
+        "columns": {
+          "opened": "Opened on",
+          "freightMillimes": "Freight (millimes)",
+          "codMillimes": "COD (millimes)",
+          "expectedMillimes": "Expected (millimes)",
+          "declaredMillimes": "Declared by the driver (millimes)",
+          "countedMillimes": "Counted (millimes)",
+          "gapMillimes": "Gap (millimes)",
+          "countedAt": "Counted on",
+          "countedBy": "Counted by",
+          "decidedBy": "Decided by",
+          "decidedAt": "Decided on",
+          "decisionReason": "Reason for the decision"
+        }
       }
     },
     "invoices": {
@@ -4209,7 +4230,10 @@
           },
           "reference": "TTN identifier",
           "acceptedOn": "Accepted on",
-          "rejectCode": "TTN code"
+          "rejectCode": "TTN code",
+          "attempts": "Attempts",
+          "noAttempt": "No sending attempt yet.",
+          "nextAttempt": "Next attempt"
         },
         "buyerName": "Name",
         "period": "Billed month",
