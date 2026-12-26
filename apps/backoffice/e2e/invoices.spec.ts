@@ -916,7 +916,7 @@ test("FIN-03 R604 A20: the accountant sends a refused credit note to TTN again, 
   const row = page.locator("[data-credit-note]");
   await expect(row).toContainText("Refusé");
   await expect(row).toContainText("Code de TTN TTN-E042");
-  await expect(row).toContainText("il ne part donc jamais deux fois");
+  await expect(row).toContainText("il n'est donc jamais enregistré deux fois");
   const button = row.getByRole("button", { name: "Renvoyer à TTN l'avoir AV-2026-0000003" });
   await expect(button).toHaveText("Renvoyer à TTN");
   await button.click();

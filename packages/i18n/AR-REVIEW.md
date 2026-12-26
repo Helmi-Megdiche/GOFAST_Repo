@@ -3609,7 +3609,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.creditNotes.reasonLabel` | السبب | Motif | [ ] |
 | `backoffice.invoices.creditNotes.reasonMissing` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
 | `backoffice.invoices.creditNotes.resend` | إعادة الإرسال إلى TTN | Renvoyer à TTN | [ ] |
-| `backoffice.invoices.creditNotes.resendHint` | يبقى الرقم نفسه. تُسأل TTN أولًا، لذلك لا تستلم إشعار الدائن مرتين أبدًا. | Le numéro reste le même. Nous demandons d'abord à TTN si l'avoir lui est parvenu : il ne part donc jamais deux fois. | [ ] |
+| `backoffice.invoices.creditNotes.resendHint` | يبقى الرقم نفسه. نتحقق أولًا من أن TTN لم تقبله من قبل، لذلك لا يُسجَّل مرتين أبدًا. | Le numéro reste le même. Nous vérifions d'abord que TTN ne l'a pas déjà accepté : il n'est donc jamais enregistré deux fois. | [ ] |
 | `backoffice.invoices.creditNotes.resendOf` | إعادة الإرسال إلى TTN لإشعار الدائن {number} | Renvoyer à TTN l'avoir {number} | [ ] |
 | `backoffice.invoices.creditNotes.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.invoices.creditNotes.submit` | إرسال للاعتماد | Envoyer pour validation | [ ] |

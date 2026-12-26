@@ -4214,7 +4214,7 @@
         "claim": "Réclamation <ref></ref>",
         "resend": "Renvoyer à TTN",
         "resendOf": "Renvoyer à TTN l'avoir {number}",
-        "resendHint": "Le numéro reste le même. Nous demandons d'abord à TTN si l'avoir lui est parvenu : il ne part donc jamais deux fois."
+        "resendHint": "Le numéro reste le même. Nous vérifions d'abord que TTN ne l'a pas déjà accepté : il n'est donc jamais enregistré deux fois."
       },
       "errors": {
         "sameActor": "Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé.",

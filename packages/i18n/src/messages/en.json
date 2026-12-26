@@ -4214,7 +4214,7 @@
         "claim": "Claim <ref></ref>",
         "resend": "Send to TTN again",
         "resendOf": "Send to TTN again: credit note {number}",
-        "resendHint": "The number stays the same. TTN is asked first, so it never gets the credit note twice."
+        "resendHint": "The number stays the same. We first check that TTN has not already accepted it, so it is never recorded twice."
       },
       "errors": {
         "sameActor": "You cannot approve or issue a credit note you proposed or approved yourself.",
