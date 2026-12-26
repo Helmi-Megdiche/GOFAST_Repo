@@ -28,6 +28,8 @@ export async function startServiceWorker(reload?: () => void): Promise<void> {
   if (reload) reloadPage = reload;
   // Best effort: without it the browser may clear the storage when the phone runs short of room.
   if (isInstalledApp()) void navigator.storage?.persist?.().catch(() => {});
+  /** The version this page came from, or null at the first visit. */
+  const launchedFrom = navigator.serviceWorker.controller;
   // The browser may let a new version in minutes after it was asked: once the driver has touched the app, it is in service.
   let touched = false;
   for (const type of ["pointerdown", "keydown"])
@@ -51,7 +53,10 @@ export async function startServiceWorker(reload?: () => void): Promise<void> {
   }
   // A version that waited since the last time. Without a controller this is the first install, not an update.
   const { controller } = navigator.serviceWorker;
-  if (controller && !registration.waiting) controller.postMessage({ type: "clean" });
+  if (launchedFrom && controller !== launchedFrom) {
+    // A new version took over meanwhile: this page is of the version before and still needs its files.
+    if (!touched) reloadPage();
+  } else if (controller && !registration.waiting) controller.postMessage({ type: "clean" });
   else if (controller && !touched) activate();
   const follow = () => registration?.installing?.addEventListener("statechange", emit);
   follow();

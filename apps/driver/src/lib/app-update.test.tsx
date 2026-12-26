@@ -116,6 +116,27 @@ describe("ZC2 how a new version reaches the phone", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    "LIV-10 a version that takes over before the worker is registered (touched: %s): the old page never asks for its files to go, %i reload(s)",
+    async (touch, reloads) => {
+      const b = browser();
+      const next = { postMessage: vi.fn() };
+      b.container.register.mockImplementationOnce(async () => {
+        b.container.controller = next;
+        b.takeOver();
+        return b.registration;
+      });
+      const started = (await load()).startServiceWorker(reload);
+      if (touch) window.dispatchEvent(new Event("pointerdown"));
+      await started;
+      expect(next.postMessage).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(reloads);
+    },
+  );
+
   it("LIV-10 a version already installing at launch is applied on the idle PIN screen", async () => {
     const b = browser();
     const installing = Object.assign(new EventTarget(), { state: "installing" });

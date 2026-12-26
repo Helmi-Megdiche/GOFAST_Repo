@@ -173,8 +173,11 @@ export function createOfflineCopy(options: {
     /** Wipes a copy that is another driver's. */
     keepOnly: (driverId: string): Promise<void> =>
       run(async () => {
+        // What is stored, not what this window remembers: another one may have signed that driver in.
+        kept = null;
+        loaded = false;
         await load();
-        if (kept !== null && kept.driverId !== driverId) await wipe();
+        if (kept !== null && (kept as Copy).driverId !== driverId) await wipe();
       }, undefined),
   };
 }

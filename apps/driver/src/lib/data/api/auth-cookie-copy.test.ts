@@ -183,6 +183,20 @@ describe("LIV-01 ZC2 the kept list of the installed web app (cookie)", () => {
     expect(made.kept.state.stored).toEqual(theirs);
   });
 
+  it("LIV-01 another driver signed in in another window: a session read of this one leaves their copy", async () => {
+    const made = await signedIn();
+    const other = app(() => json(204), made.kept);
+    await other.auth.signOut();
+    const them = { ...me, driver_id: OTHER, first_name: "Amine" };
+    other.server.handler = () => json(201, them);
+    await other.auth.signIn(PIN);
+    const theirs = made.kept.state.stored;
+    made.server.handler = () => json(200, them);
+    await made.auth.restore();
+    await made.copy.missions(OTHER);
+    expect(made.kept.state.stored).toEqual(theirs);
+  });
+
   it("LIV-01 a wipe while the copy is being read: the session does not come back", async () => {
     const { kept } = await signedIn();
     const later = app(
