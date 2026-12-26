@@ -591,7 +591,7 @@
    "group": "jan15",
    "title": "Small hardening: production refuses http:// links in SMS and invitations, no text can block the API through a slow pattern, one query at a time on a database connection, and a stricter gate for the security scan",
    "state": "done",
-   "prs": []
+   "prs": [689]
   },
   {
    "id": "S13",
