@@ -2,7 +2,7 @@
 // Usage: node scripts/check-dist-no-dev.mjs [distDir] [--api-auth]   (default: dist). Run after `vite build` without VITE_FG_DEV=1.
 // The markers are `DEV_SCREEN_MARKER` of src/screens/dev.tsx and `DEV_OFFER_TOOL_MARKER` of src/lib/data/mock/dev-offers.ts (the
 // "send a new offer" tool, which is built from the dev screen only). The catalogs are bundled whole, so a catalog text would always be found.
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const MARKERS = [
@@ -51,6 +51,32 @@ if (apiAuth) {
   });
   if (codes.length > 0) leaks.push(`the fixture SMS code (${codes.join(", ")})`);
 }
+// ZC2: the service worker of the installed web app: there, and listing files of this build only, never anything of the API.
+function checkServiceWorker() {
+  let text;
+  try {
+    text = readFileSync(path.join(dist, "sw.js"), "utf8");
+  } catch {
+    return "sw.js is missing";
+  }
+  const list = /^const FILES = (\[.*\]);$/m.exec(text)?.[1];
+  const urls = list === undefined ? [] : JSON.parse(list);
+  if (!urls.includes("/")) return "sw.js holds no file list";
+  const wrong = urls.filter(
+    (url) =>
+      url === "/v1" ||
+      url.startsWith("/v1/") ||
+      !existsSync(path.join(dist, url === "/" ? "index.html" : url)),
+  );
+  return wrong.length > 0
+    ? `sw.js lists what is not a file of the build: ${wrong.join(", ")}`
+    : null;
+}
+const broken = checkServiceWorker();
+if (broken !== null) {
+  console.error(`check-dist-no-dev: ${broken}.`);
+  process.exit(1);
+}
 if (leaks.length > 0) {
   console.error(
     `check-dist-no-dev: dev-only code is in the bundle: ${leaks.join("; ")}. Was it built with VITE_FG_DEV=1, or is it reached from outside the gated dev screen of app.tsx?`,
@@ -58,5 +84,5 @@ if (leaks.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen, no dev offer tool and no dev cash tool${apiAuth ? ", no fixture PIN and no fixture SMS code" : ""}.`,
+  `check-dist-no-dev: ${files.length} file(s) and sw.js checked, no dev enrolment screen, no dev offer tool and no dev cash tool${apiAuth ? ", no fixture PIN and no fixture SMS code" : ""}.`,
 );
