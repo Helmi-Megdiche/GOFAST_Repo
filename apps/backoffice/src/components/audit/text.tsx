@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { formatDateParts, formatMillimes, type Locale } from "@fastgo/i18n";
-import { formatKg, isBackofficeRole } from "@fastgo/domain";
+import { formatKg, formatPhone, isBackofficeRole } from "@fastgo/domain";
 import { Ltr } from "@fastgo/ui";
 import {
   ACTION_KEYS,
@@ -60,6 +60,8 @@ export function useAuditText() {
         return formatMillimes(v.millimes, locale);
       case "clock":
         return v.hhmm;
+      case "phone":
+        return formatPhone(v.phone);
       case "weight":
         return settings.markup("units.kilograms", { n: () => formatKg(v.grams, locale) });
       case "length":
@@ -109,6 +111,7 @@ export function ValueText({ value }: { value: Value }) {
   const settings = useTranslations("backoffice.settings");
   const locale = useLocale();
   if (value.kind === "clock") return <Ltr>{value.hhmm}</Ltr>;
+  if (value.kind === "phone") return <Ltr>{formatPhone(value.phone)}</Ltr>;
   if (value.kind === "weight")
     return (
       <span>

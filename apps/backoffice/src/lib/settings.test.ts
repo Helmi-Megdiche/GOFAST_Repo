@@ -411,3 +411,42 @@ describe("FE-02 FE-03 times, weights and texts", () => {
     ).toEqual({ ok: false, error: "unchanged" });
   });
 });
+
+describe("AL20: the number drivers call", () => {
+  const rules = {
+    unit: "phone",
+    nullable: true,
+    minimum: 21_600_000_000,
+    maximum: 21_699_999_999,
+    current: null,
+  };
+  const value = (text: string, off = false, over: object = {}) =>
+    parseSettingValue(text, off, { ...rules, ...over }, "fr");
+
+  it("reads a Tunisian number, however typed, to its digits", () => {
+    for (const text of ["71 234 567", "+216 71 234 567", "0021671234567", "٧١٢٣٤٥٦٧"])
+      expect(value(text), text).toEqual({ ok: true, value: 21_671_234_567 });
+    for (const text of ["71 234 56", "+33 1 23 45 67 89", "abc"])
+      expect(value(text), text).toEqual({ ok: false, error: "invalidPhone" });
+    expect(value("")).toEqual({ ok: false, error: "required" });
+  });
+
+  it("takes the number away, and refuses the one in force", () => {
+    expect(value("", true, { current: 21_671_234_567 })).toEqual({ ok: true, value: null });
+    expect(value("71234567", false, { current: 21_671_234_567 })).toEqual({
+      ok: false,
+      error: "unchanged",
+    });
+  });
+
+  it("shows the number, or that it is to set, on the dispatch card", () => {
+    expect(displayValue(21_671_234_567, "phone")).toEqual({
+      kind: "phone",
+      phone: "+21671234567",
+    });
+    expect(displayValue(null, "phone")).toEqual({ kind: "toSet" });
+    expect(groupSettings([setting("driver_manager_phone")]).map((g) => g.group)).toEqual([
+      "dispatch",
+    ]);
+  });
+});

@@ -5548,6 +5548,7 @@
         "driver_device_enrolled": "تسجيل هاتف سائق",
         "driver_device_removed": "سحب هاتف سائق",
         "driver_phone_registrationOpened": "فتح تسجيل هاتف سائق",
+        "driver_pin_changed": "تغيير رمز PIN لسائق",
         "driver_name_changed": "تصحيح اسم سائق",
         "driver_phone_registrationClosed": "إغلاق تسجيل هاتف سائق",
         "lossDeclared": "التصريح بضياع",
@@ -5841,7 +5842,8 @@
         "claim_report_delay_hours": "مهلة الإبلاغ عن ضرر أو ضياع",
         "claim_flat_cap_millimes": "أقصى تعويض دون قيمة مصرّح بها",
         "claim_reopen_days": "مهلة إعادة فتح الشكوى (بالأيام)",
-        "claim_answer_hours": "مهلة الرد على الشكوى"
+        "claim_answer_hours": "مهلة الرد على الشكوى",
+        "driver_manager_phone": "الرقم الذي يتصل به السائقون"
       },
       "words": {
         "state_open": "مفتوحة",
@@ -6684,6 +6686,7 @@
           "hours": "القيمة الجديدة (بالساعات)",
           "days": "القيمة الجديدة (بالأيام)",
           "number": "القيمة الجديدة",
+          "phone": "الرقم الجديد",
           "months": "المدة الجديدة (بالأشهر)",
           "time": "الساعة القصوى الجديدة (HH:MM)",
           "grams": "الوزن الأقصى الجديد (كغ)",
@@ -6709,6 +6712,9 @@
         "noTime": "بدون ساعة قصوى",
         "noTexts": "بدون قائمة",
         "invalidTime": "أدخل ساعة صالحة، مثلاً 17:30.",
+        "phoneHint": "مسؤول اللوجستيك. ما دام فارغًا، لا يعرض التطبيق الاتصال.",
+        "invalidPhone": "رقم غير صالح. مثال: 000 000 20 216+.",
+        "noPhone": "بدون رقم: لا يعرض التطبيق الاتصال",
         "texts": {
           "fr": "القائمة بالفرنسية",
           "ar": "القائمة بالعربية",

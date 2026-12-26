@@ -788,6 +788,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_name_changed` | تصحيح اسم سائق | Nom d'un livreur corrigé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
 | `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
+| `backoffice.audit.actions.driver_pin_changed` | تغيير رمز PIN لسائق | Code PIN d'un livreur changé | [ ] |
 | `backoffice.audit.actions.equipment_changed` | تعديل معدّة | Matériel modifié | [ ] |
 | `backoffice.audit.actions.equipment_created` | إضافة معدّة | Matériel ajouté | [ ] |
 | `backoffice.audit.actions.fleetExpense_changed` | تعديل مصروف | Dépense modifiée | [ ] |
@@ -1095,6 +1096,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.document_vehicle_months` | مدة حفظ وثائق المركبات، بالأشهر | Conservation des documents de véhicule, en mois | [ ] |
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
+| `backoffice.audit.settings.driver_manager_phone` | الرقم الذي يتصل به السائقون | Numéro que les livreurs appellent | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
 | `backoffice.audit.settings.forbidden_objects` | الأشياء الممنوعة | Objets interdits | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
@@ -5719,6 +5721,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
 | `backoffice.settings.request.done` | أُرسل الطلب. لا يتغير شيء قبل موافقة الإدارة. | Demande envoyée. Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.invalid` | أدخل عدداً صالحاً. | Saisissez un nombre valide. | [ ] |
+| `backoffice.settings.request.invalidPhone` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
 | `backoffice.settings.request.invalidTime` | أدخل ساعة صالحة، مثلاً 17:30. | Saisissez une heure valide, par exemple 17:30. | [ ] |
 | `backoffice.settings.request.label.centimeters` | أطول ضلع الجديد (سم) | Nouveau plus grand côté (cm) | [ ] |
 | `backoffice.settings.request.label.count` | القيمة الجديدة (العدد) | Nouvelle valeur (nombre) | [ ] |
@@ -5734,15 +5737,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.label.months` | المدة الجديدة (بالأشهر) | Nouvelle durée (mois) | [ ] |
 | `backoffice.settings.request.label.number` | القيمة الجديدة | Nouvelle valeur | [ ] |
 | `backoffice.settings.request.label.percent` | القيمة الجديدة (%) | Nouvelle valeur (%) | [ ] |
+| `backoffice.settings.request.label.phone` | الرقم الجديد | Nouveau numéro | [ ] |
 | `backoffice.settings.request.label.seconds` | القيمة الجديدة (بالثواني) | Nouvelle valeur (secondes) | [ ] |
 | `backoffice.settings.request.label.time` | الساعة القصوى الجديدة (HH:MM) | Nouvelle heure limite (HH:MM) | [ ] |
 | `backoffice.settings.request.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
+| `backoffice.settings.request.noPhone` | بدون رقم: لا يعرض التطبيق الاتصال | Aucun numéro : l'application ne montre pas l'appel | [ ] |
 | `backoffice.settings.request.noTexts` | بدون قائمة | Aucune liste | [ ] |
 | `backoffice.settings.request.noTime` | بدون ساعة قصوى | Aucune heure limite | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
 | `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
+| `backoffice.settings.request.phoneHint` | مسؤول اللوجستيك. ما دام فارغًا، لا يعرض التطبيق الاتصال. | Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |

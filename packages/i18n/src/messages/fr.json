@@ -5548,6 +5548,7 @@
         "driver_device_enrolled": "Téléphone de livreur enregistré",
         "driver_device_removed": "Téléphone de livreur retiré",
         "driver_phone_registrationOpened": "Enregistrement d'un téléphone de livreur ouvert",
+        "driver_pin_changed": "Code PIN d'un livreur changé",
         "driver_name_changed": "Nom d'un livreur corrigé",
         "driver_phone_registrationClosed": "Enregistrement d'un téléphone de livreur fermé",
         "lossDeclared": "Déclaration de perte",
@@ -5841,7 +5842,8 @@
         "claim_report_delay_hours": "Délai pour signaler un dommage ou une perte",
         "claim_flat_cap_millimes": "Indemnisation maximale sans valeur déclarée",
         "claim_reopen_days": "Délai pour rouvrir une réclamation (jours)",
-        "claim_answer_hours": "Délai de réponse à une réclamation"
+        "claim_answer_hours": "Délai de réponse à une réclamation",
+        "driver_manager_phone": "Numéro que les livreurs appellent"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6684,6 +6686,7 @@
           "hours": "Nouvelle valeur (heures)",
           "days": "Nouvelle valeur (jours)",
           "number": "Nouvelle valeur",
+          "phone": "Nouveau numéro",
           "months": "Nouvelle durée (mois)",
           "time": "Nouvelle heure limite (HH:MM)",
           "grams": "Nouveau poids maximal (kg)",
@@ -6709,6 +6712,9 @@
         "noTime": "Aucune heure limite",
         "noTexts": "Aucune liste",
         "invalidTime": "Saisissez une heure valide, par exemple 17:30.",
+        "phoneHint": "Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel.",
+        "invalidPhone": "Numéro invalide. Exemple : +216 20 000 000.",
+        "noPhone": "Aucun numéro : l'application ne montre pas l'appel",
         "texts": {
           "fr": "Liste en français",
           "ar": "Liste en arabe",

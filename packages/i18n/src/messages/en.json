@@ -5548,6 +5548,7 @@
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
         "driver_phone_registrationOpened": "Driver phone registration opened",
+        "driver_pin_changed": "Driver PIN changed",
         "driver_name_changed": "Driver name corrected",
         "driver_phone_registrationClosed": "Driver phone registration closed",
         "lossDeclared": "Loss declared",
@@ -5841,7 +5842,8 @@
         "claim_report_delay_hours": "Time to report a damage or a loss",
         "claim_flat_cap_millimes": "Highest compensation with no declared value",
         "claim_reopen_days": "Time to reopen a claim (days)",
-        "claim_answer_hours": "Time to answer a claim"
+        "claim_answer_hours": "Time to answer a claim",
+        "driver_manager_phone": "Number drivers call"
       },
       "words": {
         "state_open": "Open",
@@ -6684,6 +6686,7 @@
           "hours": "New value (hours)",
           "days": "New value (days)",
           "number": "New value",
+          "phone": "New number",
           "months": "New period (months)",
           "time": "New cut-off time (HH:MM)",
           "grams": "New maximum weight (kg)",
@@ -6709,6 +6712,9 @@
         "noTime": "No cut-off time",
         "noTexts": "No list",
         "invalidTime": "Enter a valid time, for example 17:30.",
+        "phoneHint": "The logistics manager. While it is empty, the app does not show the call.",
+        "invalidPhone": "Invalid number. Example: +216 20 000 000.",
+        "noPhone": "No number: the app does not show the call",
         "texts": {
           "fr": "List in French",
           "ar": "List in Arabic",
