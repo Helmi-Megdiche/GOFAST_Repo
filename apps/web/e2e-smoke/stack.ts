@@ -13,6 +13,7 @@ const SMS_CODE_SH = path.resolve(__dirname, "../../../infra/compose/smoke/sms-co
 const SEED_MJS = path.resolve(__dirname, "../../../infra/compose/smoke/seed.mjs");
 const TOTP_MJS = path.resolve(__dirname, "../../../infra/compose/smoke/totp.mjs");
 const RECIPIENT_LINK_SH = path.resolve(path.dirname(SMS_CODE_SH), "recipient-link.sh");
+const DAYS_AGO_SH = path.resolve(path.dirname(SMS_CODE_SH), "days-ago.sh");
 const COMPOSE_DIR = path.dirname(path.dirname(SMS_CODE_SH));
 /** The env file of the stack, relative to infra/compose (sms-code.sh and docker compose read it from there). */
 const ENV_FILE = process.env.SMOKE_ENV_FILE ?? "smoke/smoke.env";
@@ -69,6 +70,14 @@ export function driverPhone(): string {
   return `+216217${String(Math.floor(Date.now() / 1000) % 100_000).padStart(5, "0")}`;
 }
 
+/**
+ * A phone for this run's new merchant (money.spec.ts): +216218 and five digits of the clock, away from every other range
+ * above. COD payouts and monthly drafts are unique per company and period, so each run needs a company of its own.
+ */
+export function merchantPhone(): string {
+  return `+216218${String(Math.floor(Date.now() / 1000) % 100_000).padStart(5, "0")}`;
+}
+
 /** +21621000090 as a person types it: +216 21 000 090. */
 export const typed = (phone: string) =>
   phone.replace(/^(\+216)(\d{2})(\d{3})(\d{3})$/, "$1 $2 $3 $4");
@@ -111,6 +120,8 @@ export type SmokeStaff = {
   logistics: StaffAccount;
   cashier: StaffAccount;
   accountant: StaffAccount;
+  operations: StaffAccount;
+  customerService: StaffAccount;
 };
 
 /** The back office's own host: staff sign in there only (T60, the smoke stack runs with STAFF_ACCESS=backoffice). */
@@ -144,6 +155,19 @@ function compose(...args: string[]) {
 export const startWorker = () =>
   compose("up", "-d", "--no-build", "--no-deps", "--wait", "--wait-timeout", "90", "worker");
 export const stopWorker = () => compose("stop", "worker");
+
+/** What smoke/days-ago.sh can move back: a counted cash session, a monthly draft's month, or a claim. */
+export type Aged = "cash-session" | "invoice-draft" | "claim";
+
+/** Moves the stored dates of one thing back (smoke/days-ago.sh), as the API's integration tests do. */
+export function daysAgo(kind: Aged, id: string): void {
+  execFileSync("bash", [DAYS_AGO_SH.replace(/\\/g, "/"), kind, id, ENV_FILE], {
+    cwd: COMPOSE_DIR,
+    encoding: "utf8",
+    timeout: 90_000,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
 
 /** The token of a recipient's personal link for this order (smoke/recipient-link.sh, as the worker makes it). */
 export function recipientToken(orderId: string): string {

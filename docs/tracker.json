@@ -524,6 +524,13 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "WC2",
+   "group": "jan15",
+   "title": "Rehearsal of the money and merchant days on the real system: import, failed delivery and return, COD payout, monthly invoice, claim, credit note by three people",
+   "state": "done",
+   "prs": [688]
+  },
+  {
    "id": "WC1",
    "group": "jan15",
    "title": "Rehearsal of a whole delivery day on the real system: order, confirmation, dispatch, delivery with the code, cash with a gap, invoice",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015  # ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
 # Tests sms-code.sh (GH-183) with a stub docker: the shapes it lets into SQL, the production refusals, the output.
-# Also: recipient-link.sh (the same stub), seed.mjs (seed.test.mjs, a stub api) and smoke.env agreeing with .env.example.
+# Also: recipient-link.sh and days-ago.sh (the same stub), seed.mjs (seed.test.mjs, a stub api) and smoke.env agreeing with .env.example.
 # Twin: the same script without its phone check must fail the injection test, or that test proves nothing.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
@@ -11,14 +11,14 @@ bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/compose/smoke"
 cp sms-code.sh "$tmp/compose/smoke/"
-printf 'APP_ENV=development\nFASTGO_WORKER_PASSWORD=fake-worker\n' > "$tmp/compose/dev.env"
+printf 'APP_ENV=development\nFASTGO_WORKER_PASSWORD=fake-worker\nPOSTGRES_PASSWORD=fake-postgres\n' > "$tmp/compose/dev.env"
 printf 'APP_ENV=production\n' > "$tmp/compose/prod.env"
 # stub docker: `exec ... printenv APP_ENV` answers $STUB_ENV; `run ... psql` logs its SQL and answers $STUB_CODE
 cat > "$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
   *printenv*) printf '%s\n' "${STUB_ENV:-development}" ;;
-  *psql*) printf '%s\n' "${@: -1}" >> "$STUB_LOG"; printf '%s\n' "${STUB_CODE:-}" ;;
+  *psql*) printf '%s\n' "${@: -1}" >> "$STUB_LOG"; printf '%s\n' "${STUB_CODE:-}"; exit "${STUB_PSQL_EXIT:-0}" ;;
 esac
 STUB
 chmod +x "$tmp/bin/docker"
@@ -59,6 +59,24 @@ link "$order" prod.env >/dev/null; [ $? = 3 ] && ok "recipient-link.sh: refused 
 STUB_ENV=production link "$order" dev.env >/dev/null; [ $? = 3 ] && ok "recipient-link.sh: refused when the running api is production" || bad "recipient-link.sh: ran against a production api"
 days=$(sed -n 's/^ *recipientLinkDays: *\([0-9]*\).*/\1/p' ../../../apps/api/src/provisional.ts)
 grep -q "interval '$days days'" recipient-link.sh && ok "recipient-link.sh: the life of the link is the api's" || bad "recipient-link.sh: not recipientLinkDays ($days)"
+# days-ago.sh (the money rehearsal): the same guards, three kinds, one id shape each, and a move that changes nothing fails.
+cp days-ago.sh "$tmp/compose/smoke/"
+ago() { (cd "$tmp/compose" && bash smoke/days-ago.sh "$@" 2>/dev/null); }
+for pair in "cash-session $order gestion.cash_entries" "invoice-draft $order gestion.invoice_drafts" "claim T-0001 core.tickets"; do
+  read -r kind id table <<< "$pair"
+  : > "$STUB_LOG"; ago "$kind" "$id" dev.env; rc=$?
+  [ $rc = 0 ] && grep -qF "set local session_replication_role = replica" "$STUB_LOG" && grep -qF "$table" "$STUB_LOG" \
+    && grep -qF "'$id'" "$STUB_LOG" && grep -qF "no row changed" "$STUB_LOG" \
+    && ok "days-ago.sh $kind: moves it in one transaction" || bad "days-ago.sh $kind: wrong SQL ($rc)"
+  : > "$STUB_LOG"; ago "$kind" "$id' or ''='" dev.env; rc=$?
+  [ $rc = 2 ] && [ ! -s "$STUB_LOG" ] && ok "days-ago.sh $kind: an id with SQL in it never reaches psql" || bad "days-ago.sh $kind: injected id"
+  ago "$kind" "$id" prod.env; [ $? = 3 ] && ok "days-ago.sh $kind: refused with APP_ENV=production in the env file" || bad "days-ago.sh $kind: ran with a production env file"
+  STUB_ENV=production ago "$kind" "$id" dev.env; [ $? = 3 ] && ok "days-ago.sh $kind: refused when the running api is production" || bad "days-ago.sh $kind: ran against a production api"
+  STUB_PSQL_EXIT=3 ago "$kind" "$id" dev.env; [ $? = 1 ] && ok "days-ago.sh $kind: fails when the database changed nothing" || bad "days-ago.sh $kind: a failed move passed"
+done
+: > "$STUB_LOG"; ago everything "$order" dev.env; rc=$?
+[ $rc = 2 ] && [ ! -s "$STUB_LOG" ] && ok "days-ago.sh: an unknown kind is refused" || bad "days-ago.sh: unknown kind"
+ago claim "$order" dev.env; [ $? = 2 ] && ok "days-ago.sh claim: a UUID is not a reference" || bad "days-ago.sh claim: took a UUID"
 # smoke.env is .env.example plus the smoke values: every other key must have the same value in both, and the three
 # smoke values must be there. A key added to .env.example and forgotten here would start the stack without it.
 vals() { sed -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$1" | sort; }
