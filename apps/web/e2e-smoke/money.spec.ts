@@ -552,7 +552,7 @@ test.describe("the money rehearsal", () => {
     }
     expect(invoice, "an invoice at the end of the order").toBeDefined();
     expect(invoice!.lines.map((l) => [l.kind, l.net_millimes]).sort()).toEqual([
-      ["freight", expect.any(Number)],
+      ["freight", orderD.total_millimes],
       ["returnFee", fee],
     ]);
     // The freight was paid in cash at the pickup: the return fee is what is left.
@@ -658,6 +658,15 @@ test.describe("the money rehearsal", () => {
     const desk = accountant.page;
     const t = office.payouts.statement.transfer;
     await desk.goto(`${BACKOFFICE_URL}/fr/reversements/${payout.id}`);
+    // What the accountant reads before paying: the same figures.
+    await expect(desk.getByLabel(office.payouts.statement.figures)).toContainText(
+      money(COD.a + COD.b),
+    );
+    for (const [barcode, amount] of [
+      [barcodes[0]!, COD.a],
+      [barcodes[1]!, COD.b],
+    ] as const)
+      await expect(desk.getByRole("row").filter({ hasText: barcode })).toContainText(money(amount));
     await desk.getByRole("textbox", { name: t.reference }).fill("VIR-TEST-001");
     await desk.getByLabel(t.date).fill(today());
     await desk.getByRole("button", { name: t.submit }).click();
@@ -666,7 +675,7 @@ test.describe("the money rehearsal", () => {
     const page = merchant.page;
     await page.goto("/fr/pro/cod");
     const row = page.getByRole("row").filter({ hasText: money(COD.a + COD.b) });
-    await expect(row).toContainText("2");
+    await expect(row.getByRole("cell", { name: "2", exact: true })).toHaveCount(1);
     await page.goto(`/fr/pro/cod/${payout.id}`);
     for (const [order, amount] of [
       [orderA, COD.a],

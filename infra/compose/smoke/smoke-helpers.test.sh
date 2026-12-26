@@ -11,7 +11,7 @@ bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/compose/smoke"
 cp sms-code.sh "$tmp/compose/smoke/"
-printf 'APP_ENV=development\nFASTGO_WORKER_PASSWORD=fake-worker\nPOSTGRES_PASSWORD=fake-postgres\n' > "$tmp/compose/dev.env"
+printf 'APP_ENV=development\nFASTGO_WORKER_PASSWORD=fake-worker\nPOSTGRES_PASSWORD=fake-postgres\nSITE_URL=https://localhost:18443\nCOMPOSE_PROFILES=setup\n' > "$tmp/compose/dev.env"
 printf 'APP_ENV=production\n' > "$tmp/compose/prod.env"
 # stub docker: `exec ... printenv APP_ENV` answers $STUB_ENV; `run ... psql` logs its SQL and answers $STUB_CODE
 cat > "$tmp/bin/docker" <<'STUB'
@@ -73,6 +73,14 @@ for pair in "cash-session $order gestion.cash_entries" "invoice-draft $order ges
   ago "$kind" "$id" prod.env; [ $? = 3 ] && ok "days-ago.sh $kind: refused with APP_ENV=production in the env file" || bad "days-ago.sh $kind: ran with a production env file"
   STUB_ENV=production ago "$kind" "$id" dev.env; [ $? = 3 ] && ok "days-ago.sh $kind: refused when the running api is production" || bad "days-ago.sh $kind: ran against a production api"
   STUB_PSQL_EXIT=3 ago "$kind" "$id" dev.env; [ $? = 1 ] && ok "days-ago.sh $kind: fails when the database changed nothing" || bad "days-ago.sh $kind: a failed move passed"
+done
+# Staging says APP_ENV=development: only its SITE_URL and its profiles tell it from the smoke stack, and each stops the script.
+cp ../.env.staging.example "$tmp/compose/staging.env"
+sed 's#^SITE_URL=.*#SITE_URL=https://staging.example#' "$tmp/compose/dev.env" > "$tmp/compose/site.env"
+sed '/^COMPOSE_PROFILES=/d' "$tmp/compose/dev.env" > "$tmp/compose/profile.env"
+for envf in staging.env site.env profile.env; do
+  : > "$STUB_LOG"; ago claim T-0001 "$envf"; rc=$?
+  [ $rc = 3 ] && [ ! -s "$STUB_LOG" ] && ok "days-ago.sh: refused with $envf (not the smoke stack)" || bad "days-ago.sh: ran with $envf ($rc)"
 done
 : > "$STUB_LOG"; ago everything "$order" dev.env; rc=$?
 [ $rc = 2 ] && [ ! -s "$STUB_LOG" ] && ok "days-ago.sh: an unknown kind is refused" || bad "days-ago.sh: unknown kind"

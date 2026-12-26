@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Moves the stored dates of ONE thing back, for the money rehearsal (money.spec.ts): a weekly payout, a monthly invoice
 # and the archive of a claim cannot be waited for, so the test moves the dates as the API's integration tests do. Fake
-# data only, with the guards of recipient-link.sh: it refuses to run when the env file or the running api says
-# APP_ENV=production. One transaction as the database superuser, with the triggers that freeze history off for it alone
+# data only. It rewrites history, so it runs on the local smoke stack alone, with the guards of seed.mjs: SITE_URL is a
+# localhost origin and COMPOSE_PROFILES has `setup` (staging, whose APP_ENV is development, has neither), and neither the
+# env file nor the running api says APP_ENV=production. One transaction as the database superuser, with the triggers that freeze history off for it alone
 # (session_replication_role = replica; checks and unique constraints still hold). It fails when no row changed.
 #   cash-session <uuid>    that session and its cash entries, 7 days back (always before the latest Tuesday, 00:00 Tunis)
 #   invoice-draft <uuid>   the draft's month, and ended_at of its orders, one month back
@@ -22,6 +23,12 @@ esac
 if grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' "$envf"; then
   echo "days-ago: refused, APP_ENV=production in $envf" >&2; exit 3
 fi
+# The last line wins, as in docker compose; the env file has no spaces around the sign.
+val() { grep -E "^[[:space:]]*$1=" "$envf" | tail -n 1 | cut -d= -f2- | tr -d "\"'\r" || true; }
+[[ $(val SITE_URL) =~ ^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?/?$ ]] \
+  || { echo "days-ago: refused, SITE_URL in $envf is not a localhost origin" >&2; exit 3; }
+[[ ,$(val COMPOSE_PROFILES), == *,setup,* ]] \
+  || { echo "days-ago: refused, COMPOSE_PROFILES in $envf does not include setup (not the smoke stack)" >&2; exit 3; }
 dc() { docker compose --env-file "$envf" "$@"; }
 running=$(dc exec -T api printenv APP_ENV 2>/dev/null || true)
 if [ "$running" = production ]; then echo "days-ago: refused, the running api has APP_ENV=production" >&2; exit 3; fi

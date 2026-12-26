@@ -21,8 +21,8 @@ import {
 } from "./stack";
 
 /**
- * What the real-stack tests do in a browser, shared by smoke.spec.ts, apps.spec.ts and day.spec.ts (GH-183). Nothing
- * here fakes an answer: each step reads what the API said.
+ * What the real-stack tests do in a browser, shared by smoke.spec.ts, apps.spec.ts, day.spec.ts, money.spec.ts
+ * and steps.ts (GH-183). Nothing here fakes an answer: each step reads what the API said.
  */
 
 export type Quote = { id: string; service: string; total_millimes: number };
