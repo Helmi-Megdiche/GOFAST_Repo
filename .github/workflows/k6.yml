@@ -1,0 +1,89 @@
+# k6 load test scripts (#235, ZC5): their tests, then a short real run over the smoke stack on the runner, fake data only.
+# Runs only when the load scripts (or what they lean on) change, or by hand. Not a required check.
+# It never loads staging: the target `local` is the stack this job starts. The staging run is by hand (infra/proof/k6/k6.md).
+name: k6 load test (local stack)
+
+on:
+  pull_request:
+    paths:
+      - infra/proof/k6/**
+      - infra/proof/test/k6*
+      - infra/proof/zap/targets.sh # the guard, shared with the scan
+      - infra/proof/lib/**
+      - apps/api/src/auth/sessions.ts # accounts.sh writes sessions in this format
+      - .github/workflows/k6.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k6-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  load:
+    name: k6 on the local stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # The same mirror as the smoke job of ci.yml: Docker Hub limits anonymous pulls.
+      - name: Pull Docker Hub images through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { sudo cat "$f" 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Shellcheck
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt
+          koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d
+          infra/proof/k6/load.sh infra/proof/k6/accounts.sh infra/proof/zap/targets.sh
+          infra/proof/test/k6.test.sh infra/proof/test/k6-accounts.test.sh
+
+      - name: Tests of the load scripts (guard, accounts, plan, script, report)
+        run: |
+          node --test infra/proof/test/k6-tools.test.mjs
+          bash infra/proof/test/k6.test.sh
+          bash infra/proof/test/k6-accounts.test.sh
+
+      # No worker, so nothing can be sent. No back office and no driver app: the run calls only the api there. Caddy is started
+      # without its dependencies, which include them. The WAF stays On (smoke.env), as for a run on staging.
+      - name: Build and start the stack
+        working-directory: infra/compose
+        run: |
+          docker compose --env-file smoke/smoke.env build api web caddy
+          docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 api web
+          docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --no-deps caddy
+
+      # 600 an hour, 2 minutes, p95 5000 ms: figures of the scripts' own test, not targets. Anything but a pass fails the job:
+      # an error, or 5 seconds on an empty stack, is a fault of the scripts or of the api.
+      - name: Load run
+        run: |
+          rc=0
+          bash infra/proof/k6/accounts.sh on local |
+            bash infra/proof/k6/load.sh local --orders-per-hour 600 --minutes 2 --p95-ms 5000 --out k6-out || rc=$?
+          cat k6-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          [ "$rc" = 0 ]
+
+      # Fails when an order is left open or a sender is no longer fake.
+      - name: Close the accounts, and prove that no order is left open
+        if: ${{ always() }}
+        run: bash infra/proof/k6/accounts.sh off local
+
+      - name: Upload the summary (no address, token or order number in it)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-summary
+          path: k6-out
+          retention-days: 14
