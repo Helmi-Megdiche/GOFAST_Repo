@@ -184,6 +184,10 @@ suite() { # script
   check "killed right after wg0.conf changed: the new file is there, no restart yet" bash -c '[ "$1" != 0 ] && grep -qx "ListenPort = 40000" "$2" && ! grep -q "systemctl restart" "$3"' _ "$RC" "$WG/wg0.conf" "$CALLS"
   setup_ok; check "the next run restarts what the killed one did not" called "systemctl restart wg-quick@wg0"
 
+  ready; EXTRA=("${SETUP[@]}" VPN_PORT=40000 FAKE_MV_KILL=gofast-vpn.env); run setup
+  run add ali-phone "$K1"; : > "$CALLS"; setup_ok
+  check "killed right after the settings changed, then add wrote wg0.conf: the next setup restarts" called "systemctl restart wg-quick@wg0"
+
   new_env; rm "$BIN/wg" "$BIN/wg-quick"; setup_ok
   check "no WireGuard yet: installs wireguard-tools and iptables, then works" bash -c '[ "$1" = 0 ] && grep -qx "apt-get install -y -q wireguard-tools iptables" "$2"' _ "$RC" "$CALLS"
 
@@ -274,6 +278,11 @@ suite() { # script
     setup_ok; check "the setup after it restarts: the interface still ran the old port" called "systemctl restart wg-quick@wg0"
     run add ali-new "$K3"; check "its address is not given again" conf_has "AllowedIPs = 10.20.30.4/32"
   done
+  ready; run add ali-phone "$K1"; rm "$WG/wg0.conf"; printf 'PUBLIC_KEY=%s\n' "$K1" > "$WG/devices/ali-phone"; : > "$CALLS"; run remove ali-phone
+  check "damaged device file and no wg0.conf: remove still cuts it live" called "wg set wg0 peer $K1 remove"
+  ready; run add ali-phone "$K1"; printf 'PUBLIC_KEY=%s\n' "$K1" > "$WG/devices/ali-phone"; : > "$CALLS"; EXTRA=(FAKE_MV_FAIL=devices/ali-phone); run remove ali-phone
+  check "the damaged record cannot be repaired: cut live, non-zero, the record stays" bash -c '[ "$1" != 0 ] && grep -qxF "wg set wg0 peer $2 remove" "$3" && [ -f "$4/devices/ali-phone" ] && [ -z "$(ls "$4/removed")" ]' _ "$RC" "$K1" "$CALLS" "$WG"
+  run remove ali-phone; check "remove again once it can: the record keeps its address" bash -c '[ "$1" = 0 ] && grep -qx "ADDRESS=10.20.30.2" "$2"' _ "$RC" "$WG/removed/ali-phone.2"
   for v in 'VPN_ADDRESS=10.20.30.1$(touch "$FAKE/ran")' "VPN_PORT=" "VPN_ENDPOINT=x y" "BACKOFFICE_PORT=18444;id"; do
     ready; printf '%s\n' "$v" >> "$WG/gofast-vpn.env"; before=$(snapshot)
     run check; check "damaged settings '$v': check refuses, runs nothing" bash -c '[ "$1" != 0 ] && [[ "$2" == *damaged* ]] && [ ! -e "$3/ran" ]' _ "$RC" "$OUT" "$T"
@@ -329,6 +338,8 @@ declare -a TWINS=(
   'boport|:'
   'change|:'
   'recover|      :'
+  'noconf|  sed -n "/^# $1\$/,/^AllowedIPs = /s/^$2 = //p" "$CONF"'
+  'keptrecord|    if true; then'
   'recoveraddress|      :'
   'keepkey|  if true; then'
   'sysctl|  : > "$SYSCTL"'
