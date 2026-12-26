@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015,SC2016  # ${jndi:...} is an attack text, not a variable. ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
-# Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, stub upstreams, the three sites.
+# Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, stub upstreams, the four sites (ZC3: the VPN's gate and the door header).
 # No Docker. Needs python3, curl, and a Caddy binary BUILT WITH coraza-caddy: CADDY_BIN=/path/to/caddy, or Go + xcaddy
 # (the versions are the ones in infra/docker/caddy.Dockerfile; the build takes about 2 minutes the first time).
 # Run: bash infra/compose/waf.test.sh
@@ -33,13 +33,13 @@ if [ -z "${CADDY_BIN:-}" ]; then
   CADDY_BIN="$tmp/caddy"
 fi
 
-# four different free ports (all sockets are held until all numbers are known): sets PORT (website), DPORT (driver), BPORT (back office) and
-# ADM. The stubs already listen on their own ports by then, so they are never one of them (#505).
+# five different free ports (all sockets are held until all numbers are known): sets PORT (website), DPORT (driver), BPORT (back office, tunnel),
+# VPORT (back office, VPN) and ADM. The stubs already listen on their own ports by then, so they are never one of them (#505).
 freeports() {
-  read -r PORT DPORT BPORT ADM < <(python3 -c 'import socket; s=[socket.socket() for _ in range(4)]; [x.bind(("127.0.0.1",0)) for x in s]; print(*[x.getsockname()[1] for x in s])')
+  read -r PORT DPORT BPORT VPORT ADM < <(python3 -c 'import socket; s=[socket.socket() for _ in range(5)]; [x.bind(("127.0.0.1",0)) for x in s]; print(*[x.getsockname()[1] for x in s])')
 }
 
-# --- stub upstreams: 200 (404 on /v1/auth/reset, 500 on /v1/boom), 101 for an upgrade; say their name, which path they saw and how many body bytes ---
+# --- stub upstreams (they also say which X-Gofast-Door they got): 200 (404 on /v1/auth/reset, 500 on /v1/boom), 101 for an upgrade; say their name, which path they saw and how many body bytes ---
 cat > "$tmp/stub.py" <<'PY'
 import os, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,11 +54,12 @@ class H(BaseHTTPRequestHandler):
             got += len(chunk)
         if self.headers.get("Upgrade", "").lower() == "websocket":
             self.send_response(101); self.send_header("Upgrade", "websocket"); self.send_header("Connection", "Upgrade")
-            self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Name", self.server.name); self.end_headers(); self.wfile.flush(); return
+            self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Name", self.server.name); self.door(); self.end_headers(); self.wfile.flush(); return
         body = b"stub"
         code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
-        self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got))
+        self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got)); self.door()
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def door(self): self.send_header("X-Stub-Door", ",".join(self.headers.get_all("X-Gofast-Door") or ["none"]))
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
 # one server per upstream of the Caddyfile; they listen from here on, and the ports go to the file given, in one move
@@ -79,8 +80,14 @@ sed -e "s/api:4000/127.0.0.1:$S_API/" -e "s/ws:4001/127.0.0.1:$S_WS/" -e "s/web:
   -e "s/backoffice:3000/127.0.0.1:$S_BO/" -e "s#root \* /srv#root * $tmp/srv#" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
 mkdir -p "$tmp/srv/tiles"; printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tunisia.pmtiles"; printf 'not public' > "$tmp/srv/tiles/other.txt"
 
-# The three sites on free ports, plain HTTP: never 80, 443 or 8443, and no certificate asked for.
-sites() { SITES=(SITE_ADDRESS="http://localhost:$PORT" DRIVER_ADDRESS="http://driver.localhost:$DPORT" BACKOFFICE_ADDRESS="http://localhost:$BPORT" CADDY_TLS=acme BACKOFFICE_TLS=acme CADDY_MODE=open); }
+# The four sites on free ports, plain HTTP: never 80, 443 or 8443, and no certificate asked for. VPN_SUBNET: the loopback address
+# 127.0.0.2 stands for a VPN device (curl --interface), 127.0.0.1 for anyone else; the entrypoint, which takes a /24 only, is not in
+# the way here. VPN=unset leaves VPN_SUBNET out.
+VPN=127.0.0.2/32
+sites() {
+  SITES=(SITE_ADDRESS="http://localhost:$PORT" DRIVER_ADDRESS="http://driver.localhost:$DPORT" BACKOFFICE_ADDRESS="http://localhost:$BPORT" BACKOFFICE_VPN_ADDRESS="http://localhost:$VPORT" CADDY_TLS=acme BACKOFFICE_TLS=acme CADDY_MODE=open)
+  [ "$VPN" = unset ] || SITES+=(VPN_SUBNET="$VPN")
+}
 start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
   freeports; sites
   sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
@@ -266,6 +273,60 @@ for d in "" "http://localhost:18999"; do
     && bad "caddy accepted DRIVER_ADDRESS='$d'" || ok "caddy refuses DRIVER_ADDRESS='$d'"
 done
 
+# --- ZC3: the door header, written by Caddy over whatever the client sent; the VPN site answers its subnet only ---------------------
+# "<status> <upstream> <door the upstream saw>"; from 127.0.0.1 unless the arguments say otherwise
+door() { curl -4 -s -D - -o /dev/null --max-time 5 -H 'X-Gofast-Door: vpn' "$@" | tr -d '\r' | awk -F': ' 'NR==1{split($0,a," "); c=a[2]} tolower($1)=="x-stub-name"{n=$2} tolower($1)=="x-stub-door"{d=$2} END{print c, n, d}'; }
+upgrade=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(printf 'the sample nonce' | base64)")
+if start On; then
+  for spec in "/ web" "/v1/me api" "/v1/live ws" "/v1/order-imports api" "/ws/orders/1 ws"; do
+    read -r p up <<< "$spec"
+    r=$(door "$(U "$p")"); [ "$r" = "200 $up public" ] && ok "website $p: the upstream sees door public, not the client's" || bad "website $p: $r"
+  done
+  r=$(door "${upgrade[@]}" --max-time 3 "$(U /v1/live)"); [ "$r" = "101 ws public" ] && ok "website /v1/live upgrade: door public" || bad "website /v1/live upgrade: $r"
+  for spec in "/ driver" "/v1/me api" "/v1/live ws"; do
+    read -r p up <<< "$spec"
+    r=$(door "http://driver.localhost:$DPORT$p"); [ "$r" = "200 $up public" ] && ok "driver host $p: door public" || bad "driver host $p: $r"
+  done
+  for spec in "/fr backoffice" "/v1/me api" "/v1/live ws"; do
+    read -r p up <<< "$spec"
+    r=$(door "http://localhost:$BPORT$p"); [ "$r" = "200 $up tunnel" ] && ok "tunnel site $p: door tunnel" || bad "tunnel site $p: $r"
+    r=$(door --interface 127.0.0.2 -H 'X-Gofast-Door: public' "http://localhost:$VPORT$p")
+    [ "$r" = "200 $up vpn" ] && ok "VPN site $p from the subnet: reaches $up, door vpn" || bad "VPN site $p from the subnet: $r"
+    r=$(door --interface 127.0.0.1 "http://localhost:$VPORT$p"); [ "$r" = "403  " ] && ok "VPN site $p from outside the subnet: 403, no upstream" || bad "VPN site $p from outside: $r"
+  done
+  r=$(door --interface 127.0.0.1 -H 'X-Forwarded-For: 127.0.0.2' "http://localhost:$VPORT/fr"); [ "$r" = "403  " ] && ok "VPN site: a claimed address does not open it" || bad "VPN site with X-Forwarded-For: $r"
+  r=$(door --interface 127.0.0.1 "${upgrade[@]}" "http://localhost:$VPORT/v1/live"); [ "$r" = "403  " ] && ok "VPN site: an upgrade from outside is 403" || bad "VPN site upgrade from outside: $r"
+  # the gate comes before the WAF: an attack from outside is refused without being read, from inside the WAF blocks it
+  : > "$tmp/out.log"
+  c=$(code -4 --interface 127.0.0.1 "http://localhost:$VPORT/?q=%27%20OR%201%3D1--"); sleep 1
+  { [ "$c" = 403 ] && ! grep -q '"transaction"' "$tmp/out.log"; } && ok "VPN site: outside is refused before the WAF" || bad "VPN site: an outside attack gave $c or reached the WAF"
+  c=$(code -4 --interface 127.0.0.2 "http://localhost:$VPORT/?q=%27%20OR%201%3D1--"); [ "$c" = 403 ] && ok "VPN site: the WAF blocks an attack from the subnet" || bad "VPN site: SQLi from the subnet gave $c"
+  hdr=$(curl -4 -s -D - -o /dev/null --interface 127.0.0.2 "http://localhost:$VPORT/fr" | tr -d '\r')
+  { grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr" && ! grep -qi '^strict-transport-security:' <<< "$hdr" && ! grep -qi '^www-authenticate:' <<< "$hdr"; } &&
+    ok "VPN site: noindex, no HSTS, no password" || bad "VPN site: headers wrong"
+  stop
+else bad "On (ZC3): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+
+# No VPN_SUBNET, or an empty one: the VPN site answers nobody (or Caddy does not start). The tunnel's site still answers.
+for VPN in unset ""; do
+  if start On; then
+    for from in 127.0.0.1 127.0.0.2; do
+      r=$(door --interface "$from" "http://localhost:$VPORT/fr"); [ "$r" = "403  " ] && ok "VPN_SUBNET '$VPN': refused from $from" || bad "VPN_SUBNET '$VPN' from $from: $r"
+    done
+    r=$(door "http://localhost:$BPORT/fr"); [ "$r" = "200 backoffice tunnel" ] && ok "VPN_SUBNET '$VPN': the tunnel site still answers" || bad "VPN_SUBNET '$VPN': tunnel site $r"
+    stop
+  else ok "VPN_SUBNET '$VPN': caddy does not start"; stop; fi
+done
+VPN=127.0.0.2/32
+
+# twin: without the gate's line, an outside address gets in, so the 403 checks above can fail
+cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i '/# MUT-vpngate$/d' "$tmp/Caddyfile.in"
+if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start On; then
+  r=$(door "http://localhost:$VPORT/fr"); [ "$r" = "200 backoffice vpn" ] && ok "twin: without the gate, the outside address is served" || bad "twin: without the gate: $r"
+  stop
+else bad "twin: no MUT-vpngate line, or caddy did not start"; stop; fi
+mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+
 # --- On: an app 404 or 500 is not an audit line (the query string of a normal request must not reach the logs) ----------
 if start On; then
   c=$(code "$(U "/v1/auth/reset?token=fake-reset-token-789&phone=%2B21620123456")"); [ "$c" = 404 ] && ok "On: upstream 404 reaches the client" || bad "On: upstream 404 gave $c"
@@ -319,6 +380,14 @@ for m in Off DetectionOnly On; do
 done
 # the entrypoint hands over to its command (exec "$@"): it must run it, with its arguments
 out=$(env -i PATH="$PATH" WAF_ENGINE=On sh "$ENTRY" echo handed over 2>&1); [ "$out" = "handed over" ] && ok "entrypoint execs its command" || bad "entrypoint did not run its command ($out)"
+# ZC3: VPN_SUBNET, when set at all, is one 10.x.y.0/24
+for v in "" 10.8.0.0/16 10.8.0.1/24 10.8.0.0 0.0.0.0/0 192.168.1.0/24 10.256.0.0/24 10.08.0.0/24 "10.8.0.0/24 0.0.0.0/0" " 10.8.0.0/24" $'10.8.0.0/24\n0.0.0.0/0'; do
+  env -i PATH="$PATH" WAF_ENGINE=On VPN_SUBNET="$v" sh "$ENTRY" true > /dev/null 2>&1; rc=$?
+  [ "$rc" = 64 ] && ok "entrypoint refuses VPN_SUBNET=$(printf '%q' "$v")" || bad "entrypoint: VPN_SUBNET=$(printf '%q' "$v") gave $rc"
+done
+for v in 10.8.0.0/24 10.0.0.0/24 10.255.255.0/24; do
+  env -i PATH="$PATH" WAF_ENGINE=On VPN_SUBNET="$v" sh "$ENTRY" true > /dev/null 2>&1 && ok "entrypoint accepts VPN_SUBNET=$v" || bad "entrypoint refused VPN_SUBNET=$v"
+done
 # Caddy itself, without the entrypoint, also refuses the typos (second line of defence)
 for v in bogus ""; do
   freeports; sites; sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"

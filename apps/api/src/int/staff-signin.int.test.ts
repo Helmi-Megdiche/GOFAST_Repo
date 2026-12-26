@@ -557,6 +557,37 @@ describe("GH-25 S5: every refusal does the same work (one password check, one se
   });
 });
 
+describe("T60 the audit of a staff sign-in says which door was used", () => {
+  it("T60 keeps the door of a refusal, a lock and a success, and adds nothing without a known one", async () => {
+    ip = "10.30.4.9";
+    const who = await make("accountant");
+    const attempt = (code: string, door?: string) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/staff/sessions",
+        remoteAddress: ip,
+        payload: { identifier: who.email, password: PASSWORD, code },
+        headers: { origin: ORIGIN, ...(door ? { "x-gofast-door": door } : {}) },
+      });
+    const code = codeAt(who);
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await attempt(wrong, "tunnel")).statusCode).toBe(401);
+    expect((await attempt(wrong, "lan")).statusCode).toBe(401);
+    expect((await attempt(code, "vpn")).statusCode).toBe(201);
+    const rows = (
+      await q(
+        "select action, details->>'door' as door from gestion.audit_events where entity_id = $1 and action like 'staff.signin%' order by at, id",
+        [who.id],
+      )
+    ).rows;
+    expect(rows.map((r) => [r.action, r.door])).toEqual([
+      ["staff.signin.refused", "tunnel"],
+      ["staff.signin.refused", null],
+      ["staff.signin", "vpn"],
+    ]);
+  });
+});
+
 describe("GH-25 S2 (#49): no role of STAFF_ROLES gets in on the customer route; a driver gets in on neither", () => {
   it("POST /v1/sessions refuses every role of STAFF_ROLES, and the staff route refuses a driver", async () => {
     ip = "10.33.0.1";

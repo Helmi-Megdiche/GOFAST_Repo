@@ -176,7 +176,7 @@ suite() { # script -> sets pass/fail
   expect "$s" "infra/data is read by an api int test"         "$T $T $F $F" "infra/data/zones/ATTRIBUTION.md$nl"
   expect "$s" "infra/data non-md file"                        "$T $T $F $F" "infra/data/zones/delegations.geojson$nl"
   expect "$s" "docs/ui stays skip"                            "$F $F $F $F" "docs/ui/README.md$nl"
-  expect "$s" "infra/servers stays skip"                      "$F $F $F $F" "infra/servers/setup.sh$nl"
+  expect "$s" "infra/proof stays skip"                        "$F $F $F $F" "infra/proof/backup/backup.sh$nl"
   expect "$s" "a rename lists both paths: old api path counts" "$T $T $F $T" "docs/a.ts${nl}apps/api/a.ts$nl"
 
 
@@ -193,6 +193,10 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: infra/compose/smoke/ is read by a test" "$T $F $F $T" "infra/compose/smoke/sms-code.sh$nl"
   expect "$s" "smoke: infra/servers does not start it"        "$F $F $F $F" "infra/servers/deploy.sh$nl"
   expect "$s" "smoke: infra/servers/db-setup.sql is mounted by compose" "$F $F $F $T" "infra/servers/db-setup.sql$nl"
+  for p in vpn.sh setup.sh offboard.sh test/vpn-net.test.sh; do
+    expect "$s" "smoke: infra/servers/$p is rehearsed by the smoke job" "$F $F $F $T" "infra/servers/$p$nl"
+  done
+  expect "$s" "smoke: the VPN unit test does not start it"    "$F $F $F $F" "infra/servers/test/vpn.test.sh$nl"
   expect "$s" "smoke: root .dockerignore filters the build"   "$T $F $T $T" ".dockerignore$nl"
   expect "$s" "smoke: apps/backoffice starts it, no web shards" "$T $F $F $T" "apps/backoffice/src/x.ts$nl"
   expect "$s" "smoke: apps/driver starts it, no web shards" "$T $F $F $T" "apps/driver/src/x.ts$nl"
@@ -307,6 +311,7 @@ twin no-docker        drop docker
 twin no-db-setup      drop dbsetup
 twin no-dockerignore  drop dockerignore
 twin no-web-app       drop webapp
+twin no-vpn           drop vpn
 
 # Twins for the round 1 holes (RV-26). The sed puts a skip rule back in front of the others / removes the quoted-path rule.
 twin_sed() { # name, sed expression
@@ -321,11 +326,16 @@ twin_sed docs-first-again   '/^  case "\$f" in$/a\    docs/*) ;;'
 twin_sed infra-first-again  '/^  case "\$f" in$/a\    infra/*) ;;'
 twin_sed md-first-again     '/^  case "\$f" in$/a\    *.md) ;;'
 # GH-183: every rule that starts the smoke job, with the smoke output taken away (a rule that forgets it must fail).
-for mark in quoted api backoffice driver packages composesmoke compose docker dbsetup dockerignore webapp turbo pkgjson lock workspace nodever github; do
+for mark in quoted api backoffice driver packages composesmoke compose docker dbsetup vpn dockerignore webapp turbo pkgjson lock workspace nodever github; do
   twin_sed "no-smoke-$mark" "/# MUT-$mark\$/s/ smoke=true//"
 done
 twin_sed no-smoke-on-empty '/# MUT-empty$/s/ smoke=true;//'
 
+# ZC3: each file of that rule.
+twin_sed no-vpn-script  '/# MUT-vpn$/s#infra/servers/vpn\.sh | ##'
+twin_sed no-vpn-setup   '/# MUT-vpn$/s#infra/servers/setup\.sh | ##'
+twin_sed no-vpn-offboard '/# MUT-vpn$/s#infra/servers/offboard\.sh | ##'
+twin_sed no-vpn-nettest '/# MUT-vpn$/s# | infra/servers/test/vpn-net\.test\.sh##'
 twin no-quoted-rule drop quoted
 twin no-docs-spec   drop docsspec
 twin no-claude-md   drop claudemd

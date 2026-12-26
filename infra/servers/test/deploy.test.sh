@@ -39,6 +39,9 @@ new_env() { # fresh server root, fake bin, empty call log
   T=$(mktemp -d "$TMP/t.XXXX"); ROOT="$T/root"; BIN="$T/bin"; CALLS="$T/calls"; : > "$CALLS"
   mkdir -p "$ROOT/secrets" "$ROOT/state" "$ROOT/repo/.git" "$BIN"
   printf 'GHCR_OWNER=owner-x\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/repo.git\n' > "$ROOT/deploy.env"
+  # ZC3: the checkout's VPN file (the fake git writes none), and the kernel setting vpn.sh makes.
+  mkdir -p "$ROOT/repo/infra/compose" "$T/proc/sys/net/ipv4"; : > "$ROOT/repo/infra/compose/compose.vpn.yaml"
+  echo 1 > "$T/proc/sys/net/ipv4/ip_nonlocal_bind"
   printf '%s\n' "$TOKEN" > "$ROOT/secrets/ghcr-token"
   printf '%s\n' "$PW" > "$ROOT/secrets/staging-basic-password"
   staging_env "DRIVER_DOMAIN=$DRIVER"
@@ -48,7 +51,7 @@ echo "docker $*" >> "$CALLS"
 case "$1" in
   login) cat > /dev/null ;;
   pull) if [ -n "${FAKE_PULL_FAIL:-}" ] && [[ "$*" == *"$FAKE_PULL_FAIL"* ]]; then exit 1; fi ;;
-  compose) if [[ " $* " == *" up "* ]]; then up="API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE BACKOFFICE_IMAGE=$BACKOFFICE_IMAGE DRIVER_IMAGE=$DRIVER_IMAGE"; echo "up $up" >> "$CALLS"; echo "$up" > "$FAKE_LAST_UP"; fi ;;
+  compose) if [[ " $* " == *" up "* ]]; then up="API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE BACKOFFICE_IMAGE=$BACKOFFICE_IMAGE DRIVER_IMAGE=$DRIVER_IMAGE"; echo "up $up" >> "$CALLS"; echo "${BACKOFFICE_DOMAIN:-}" > "$FAKE_LAST_UP.bo"; echo "$up" > "$FAKE_LAST_UP"; fi ;;
   # The revision label of an image: the commit its digest was built from (FAKE_REVMAP: "<digest> <sha>" lines).
   # FAKE_MISLABEL="<digest>=<value>" overrides it; an empty value is an image with no label at all.
   # FAKE_SITE: the address label of the web image ("none" = no label).
@@ -85,7 +88,7 @@ EOF
 
 run_deploy() { # script, command ("UNSET" leaves SSH_ORIGINAL_COMMAND unset); sets OUT and RC; extra env via EXTRA
   local script="$1" cmd="$2"
-  local -a envv=(PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" FAKE_LAST_UP="$T/lastup" FAKE_SENT="$T/sent" FAKE_REVMAP="$T/revmap" HEALTH_TRIES=2 HEALTH_SLEEP=0)
+  local -a envv=(PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" FAKE_LAST_UP="$T/lastup" FAKE_SENT="$T/sent" FAKE_REVMAP="$T/revmap" GOFAST_PROC="$T/proc" HEALTH_TRIES=2 HEALTH_SLEEP=0)
   [ "$cmd" = UNSET ] || envv+=("SSH_ORIGINAL_COMMAND=$cmd")
   # shellcheck disable=SC2086
   OUT=$(env -i "${envv[@]}" ${EXTRA:-} bash "$script" 2>&1); RC=$?
@@ -295,10 +298,83 @@ suite() { # script
   check "a deploy already running: refused, zero calls" bash -c '[ "$1" != 0 ] && [ ! -s "$2" ]' _ "$RC" "$CALLS"
 
   # 10. First run clones the repo; later runs do not.
-  new_env; rmdir "$ROOT/repo/.git" "$ROOT/repo"; run_deploy "$s" "deploy $A $DA"
+  new_env; rm -r "$ROOT/repo"; run_deploy "$s" "deploy $A $DA"
   check "no checkout yet: clones once" has_call "git clone"
   new_env; run_deploy "$s" "deploy $A $DA"
   check "checkout present: no clone" bash -c '! grep -q "git clone" "$1"' _ "$CALLS"
+}
+
+# ZC3: the staging.env of a server with the VPN (fake name and addresses). A later line wins.
+VPN_HOST=backoffice.example.invalid; VPN_URL="https://$VPN_HOST:18444/fr"
+vpn_env() { staging_env "DRIVER_DOMAIN=$DRIVER" VPN_ADDRESS=10.20.30.1 VPN_SUBNET=10.20.30.0/24 "BACKOFFICE_DOMAIN=$VPN_HOST:18444" "$@"; }
+# The compose files of the last `up`, in order.
+up_files() { grep '^docker compose .* up -d' "$CALLS" | tail -1 | grep -o 'compose\.[a-z.]*yaml' | tr '\n' ' '; }
+refused_env() { # label, the word the message must hold (the env is already written)
+  run_deploy "$1" "deploy $A $DA"
+  check "$2: refused, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *"$4"* ]]' _ "$RC" "$CALLS" "$OUT" "$3"
+}
+
+vpn_suite() { # script
+  local s="$1" v
+  new_env; run_deploy "$s" "deploy $A $DA"
+  check "no VPN: two compose files, no VPN probe" bash -c '[ "$1" = "compose.yaml compose.staging.yaml " ] && ! grep -q -- "--resolve backoffice" "$2"' _ "$(up_files)" "$CALLS"
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" VPN_ADDRESS= VPN_SUBNET=; run_deploy "$s" "deploy $A $DA"
+  check "both VPN settings empty: today's rule" bash -c '[ "$1" = 0 ] && [ "$2" = "compose.yaml compose.staging.yaml " ]' _ "$RC" "$(up_files)"
+
+  new_env; vpn_env; run_deploy "$s" "deploy $A $DA"
+  check "VPN: deploys, with compose.vpn.yaml after the staging file" bash -c '[ "$1" = 0 ] && [ "$2" = "compose.yaml compose.staging.yaml compose.vpn.yaml " ]' _ "$RC" "$(up_files)"
+  check "VPN: the tunnel is still probed" grep -q "^curl .* https://localhost:18444/fr$" "$CALLS"
+  check "VPN: the VPN address is probed once, by name, -k" bash -c '[ "$(grep -cF -- "--resolve $2:18444:10.20.30.1 $3" "$1")" = 1 ] && grep -F -- "$3" "$1" | grep -q -- " -k "' _ "$CALLS" "$VPN_HOST" "$VPN_URL"
+  check "VPN: no password is sent there" bash -c '! grep -F "$2" "$1" | grep -qF -e "$3" -e "user ="' _ "$T/sent" "$VPN_URL" "$PW"
+  check "VPN answering: no warning, no name in the output" bash -c '[[ "$1" != *warning* && "$1" != *"$2"* ]]' _ "$OUT" "$VPN_HOST"
+
+  # The VPN is never a gate: the deploy stands, with a warning.
+  new_env; vpn_env; set_state current "$RB"; EXTRA="FAKE_HEALTH_FAIL=$CD FAKE_FAIL_URL=$VPN_URL" run_deploy "$s" "deploy $C $DC"
+  check "only the VPN address fails: exit 0, deployed, a warning, no rollback" bash -c '[ "$1" = 0 ] && [[ "$2" == *"warning: the back office does not answer on the VPN address"* && "$2" != *"rolling back"* ]] && [ "$(cat "$3")" = "$4 $5" ]' _ "$RC" "$OUT" "$ROOT/state/current" "$C" "$DC"
+  new_env; vpn_env; set_state current "$RB"; EXTRA="FAKE_HEALTH_FAIL=$CD FAKE_FAIL_URL=https://localhost:18444/fr" run_deploy "$s" "deploy $C $DC"
+  check "VPN set, the tunnel fails: rolled back, and the rollback has the VPN file too" bash -c '[ "$1" = 1 ] && [[ "$2" == *"rolled back"* ]] && [ "$3" = "compose.yaml compose.staging.yaml compose.vpn.yaml " ]' _ "$RC" "$OUT" "$(up_files)"
+  new_env; vpn_env; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "VPN: the rollback command starts with the VPN file" bash -c '[ "$1" = 0 ] && [ "$2" = "compose.yaml compose.staging.yaml compose.vpn.yaml " ]' _ "$RC" "$(up_files)"
+  new_env; vpn_env; rm "$ROOT/repo/infra/compose/compose.vpn.yaml"; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "a release from before the VPN file still starts, with a warning" bash -c '[ "$1" = 0 ] && [ "$2" = "compose.yaml compose.staging.yaml " ] && [[ "$3" == *"no compose.vpn.yaml"* ]]' _ "$RC" "$(up_files)" "$OUT"
+  check "that release gets the tunnel's origin, so the tunnel signs in" test "$(cat "$T/lastup.bo")" = localhost:18444
+  new_env; vpn_env; run_deploy "$s" "deploy $A $DA"
+  check "VPN: the name of staging.env is not overridden" test -z "$(cat "$T/lastup.bo")"
+  # A line compose reads and deploy.sh would not.
+  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
+    new_env; vpn_env "$v"; refused_env "$s" "staging.env line '$v'" "as KEY=value"
+  done
+
+  # One of the two alone.
+  for v in "VPN_ADDRESS=10.20.30.1" "VPN_SUBNET=10.20.30.0/24"; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "$v"; refused_env "$s" "only $v" "both or neither"
+  done
+  for v in 10.20.30.2 10.20.030.1 10.20.256.1 192.168.30.1 10.20.30.1/24 '10.X.Y.1'; do
+    new_env; vpn_env "VPN_ADDRESS=$v" "VPN_SUBNET=${v%.*}.0/24"; refused_env "$s" "VPN_ADDRESS '$v'" "must be 10.x.y.1"
+  done
+  for v in 10.20.31.0/24 10.20.30.0/16 10.20.30.0 0.0.0.0/0; do
+    new_env; vpn_env "VPN_SUBNET=$v"; refused_env "$s" "VPN_SUBNET '$v'" "VPN_SUBNET"
+  done
+  for v in localhost:18444 "$VPN_HOST" "$VPN_HOST:19999" backoffice:18444 10.20.30.1:18444 "Backoffice.example.invalid:18444" "https://$VPN_HOST:18444" "$DOMAIN:18444" "$DRIVER:18444"; do
+    new_env; vpn_env "BACKOFFICE_DOMAIN=$v"; refused_env "$s" "with the VPN, BACKOFFICE_DOMAIN '$v'" "BACKOFFICE_DOMAIN"
+  done
+  # 18443 is HTTPS_PORT here.
+  for v in 80 443 8443 8444 18443; do
+    new_env; vpn_env "BACKOFFICE_PORT=$v" "BACKOFFICE_DOMAIN=$VPN_HOST:$v"; refused_env "$s" "with the VPN, BACKOFFICE_PORT $v" "BACKOFFICE_PORT"
+  done
+  for v in 0 ""; do
+    new_env; vpn_env; echo "$v" > "$T/proc/sys/net/ipv4/ip_nonlocal_bind"; refused_env "$s" "ip_nonlocal_bind '$v'" "run vpn.sh setup first"
+  done
+  new_env; vpn_env; rm -r "$T/proc"; refused_env "$s" "no ip_nonlocal_bind file" "run vpn.sh setup first"
+
+  for v in any backoffice; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAFF_ACCESS=$v"; run_deploy "$s" "deploy $A $DA"
+    check "STAFF_ACCESS=$v: deploys" test "$RC" = 0
+  done
+  for v in "" Any vpn "backoffice "; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAFF_ACCESS=$v"; refused_env "$s" "STAFF_ACCESS '$v'" "STAFF_ACCESS"
+  done
+  new_env; printf 'STAFF_ACCESS=nobody' >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAFF_ACCESS on a last line without a newline" "STAFF_ACCESS"
 }
 
 # ---- twins: broken copies of deploy.sh. Each marker is a comment at the end of the line it breaks.
@@ -313,6 +389,7 @@ mutate() { # marker, replacement line, output file
 
 echo "== deploy.sh against the suite"
 suite "$REAL"
+vpn_suite "$REAL"
 real_fail=$fail
 echo "   $pass ok, $fail failed"
 
@@ -344,11 +421,24 @@ declare -a TWINS=(
   'tokenargv|docker login ghcr.io -u "$GHCR_USER" -p "$(cat "$SEC/ghcr-token")" > /dev/null'
   'nolock|:'
   'owner|:'
+  'staffaccess|:'
+  'vpnpair|  :'
+  'vpnaddr|  :'
+  'vpnsubnet|  :'
+  'vpnsuffix|  :'
+  'vpnhost|  :'
+  'vpnsame|  :'
+  'vpnport|  :'
+  'nonlocal|  :'
+  'oddline|:'
+  'oldorigin|      :'
+  'vpnfile|    if false; then :'
+  'vpnwarn|  [ -z "$VPN_ADDR" ] || [ "$(probe_vpn)" = 200 ]'
 )
 for t in "${TWINS[@]}"; do
   name=${t%%|*}; repl=${t#*|}
   if ! mutate "$name" "$repl" "$TMP/mut-$name.sh"; then echo "  FAIL twin $name: marker MUT-$name not found in deploy.sh"; twin_fail=$((twin_fail+1)); continue; fi
-  pass=0; fail=0; VERBOSE=0; suite "$TMP/mut-$name.sh"; VERBOSE=1
+  pass=0; fail=0; VERBOSE=0; suite "$TMP/mut-$name.sh"; [ "$fail" -gt 0 ] || vpn_suite "$TMP/mut-$name.sh"; VERBOSE=1
   if [ "$fail" -gt 0 ]; then echo "  ok   twin $name fails the suite as it must ($fail checks failed)"
   else echo "  FAIL twin $name: the suite still passes on the broken copy"; twin_fail=$((twin_fail+1)); fi
 done

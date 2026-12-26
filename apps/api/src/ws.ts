@@ -26,6 +26,7 @@ const gateway = startLiveGateway({
   redisSub,
   allowedOrigins: config.allowedOrigins,
   cookieName: cookieNameFor(config.nodeEnv),
+  staffAccess: config.staffAccess,
   onPresent: stampLivePresence(db),
 });
 new Logger("ws").log("live channel on /v1/live");

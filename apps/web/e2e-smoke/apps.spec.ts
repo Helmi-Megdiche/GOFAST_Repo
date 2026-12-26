@@ -2,7 +2,15 @@ import { existsSync } from "node:fs";
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { CODE_LENGTH, DRIVER_PIN_LENGTH } from "@fastgo/domain";
 import fr from "@fastgo/i18n/messages/fr.json";
-import { ADMIN_STATE, driverPhone, ensureAuthDir, seedStaff, smsCode, staffCode } from "./stack";
+import {
+  ADMIN_STATE,
+  BACKOFFICE_URL,
+  driverPhone,
+  ensureAuthDir,
+  seedStaff,
+  smsCode,
+  staffCode,
+} from "./stack";
 
 /**
  * The back office and the driver app against the real stack, each on its own host of Caddy. Nothing is faked. Runs
@@ -11,8 +19,6 @@ import { ADMIN_STATE, driverPhone, ensureAuthDir, seedStaff, smsCode, staffCode 
  * its own browser contexts: localhost:18443 and localhost:18444 would share cookies in one, ports do not count.
  */
 
-const BACKOFFICE_URL = new URL(process.env.SMOKE_BACKOFFICE_URL ?? "https://localhost:18444")
-  .origin;
 const DRIVER_URL = new URL(process.env.SMOKE_DRIVER_URL ?? "https://driver.localhost:18443").origin;
 
 const office = fr.backoffice;

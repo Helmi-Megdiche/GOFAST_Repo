@@ -224,6 +224,8 @@ services:
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
+      # ZC3: `any` (the laptop) or `backoffice` (staging): staff only through the VPN or the SSH tunnel (Caddy's X-Gofast-Door).
+      STAFF_ACCESS: ${STAFF_ACCESS:-any}
       # GH-212: the Google OAuth client ID (not a secret). Empty: the Google sign-in answers 503.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # FE-13: web push, the public key only (the browser gets it). Empty: push is off and its route answers 503.
@@ -273,6 +275,7 @@ services:
       DATABASE_URL: postgres://fastgo_app:${FASTGO_APP_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
+      STAFF_ACCESS: ${STAFF_ACCESS:-any}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
     command: ["node", "dist/ws.js"]
     healthcheck:

@@ -46,15 +46,17 @@ printf '%s\n' "$out" | grep -q 'FAIL  twin: injected phone' && ok "twin: without
 # smoke.env is .env.example plus the smoke values: every other key must have the same value in both, and the three
 # smoke values must be there. A key added to .env.example and forgotten here would start the stack without it.
 vals() { sed -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$1" | sort; }
-drift=$(diff <(vals ../.env.example | grep -v -e '^SITE_URL=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=') <(vals smoke.env | grep -v -e '^SITE_URL=' -e '^API_DOMAINS=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=') || true)
+drift=$(diff <(vals ../.env.example | grep -v -e '^SITE_URL=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=' -e '^STAFF_ACCESS=') <(vals smoke.env | grep -v -e '^SITE_URL=' -e '^API_DOMAINS=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=' -e '^STAFF_ACCESS=') || true)
 [ -z "$drift" ] && ok "smoke.env agrees with .env.example" || { bad "smoke.env drifted from .env.example:"; printf '%s\n' "$drift"; }
 vals smoke.env | grep -qx 'SITE_URL=https://localhost:18443' && vals smoke.env | grep -qx 'ALLOWED_ORIGINS=https://localhost:18443,https://localhost:18444,https://driver.localhost:18443' \
   && vals smoke.env | grep -qx 'API_DOMAINS=auth,orders,pricing,account' && ok "smoke.env: site, origins and api domains" || bad "smoke.env: site, origins or api domains missing"
+# ZC3: the smoke stack closes the public doors to staff, as staging does, so the run exercises it; a laptop keeps them open.
+vals smoke.env | grep -qx 'STAFF_ACCESS=backoffice' && vals ../.env.example | grep -qx 'STAFF_ACCESS=any' && ok "smoke.env: STAFF_ACCESS=backoffice, .env.example: any" || bad "smoke.env or .env.example: STAFF_ACCESS not backoffice / any"
 # GH-235: the smoke run blocks (On); a laptop starts in DetectionOnly. A smoke run in any other mode proves nothing about false positives.
 vals smoke.env | grep -qx 'WAF_ENGINE=On' && vals ../.env.example | grep -qx 'WAF_ENGINE=DetectionOnly' && ok "smoke.env: WAF_ENGINE=On, .env.example: DetectionOnly" || bad "smoke.env or .env.example: WAF_ENGINE not On / DetectionOnly"
 ! grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' smoke.env && ok "smoke.env: not production" || bad "smoke.env says APP_ENV=production"
 
-# ZC1: until the VPN the staging back office has no public address, whatever the server's env file says: a fixed value, not a variable.
+# ZC1, ZC3: the staging back office has no public address, whatever the server's env file says: a fixed value, not a variable.
 grep -Eq '^ +BACKOFFICE_ADDRESS: localhost:8443$' ../compose.staging.yaml && ok "staging: the back office's address is fixed" || bad "compose.staging.yaml does not fix BACKOFFICE_ADDRESS to localhost:8443"
 
 if command -v node > /dev/null 2>&1; then

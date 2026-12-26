@@ -9,4 +9,13 @@ case "${WAF_ENGINE-}" in
     exit 64
     ;;
 esac
+# ZC3: VPN_SUBNET is who the back office answers on the VPN site. Set at all (even empty), it must be one WireGuard /24: a typo must
+# not open the site to a wider range. The line count refuses a value with a newline, which grep would check line by line.
+if [ "${VPN_SUBNET+set}" = set ]; then
+  o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  if [ "$(printf '%s\n' "$VPN_SUBNET" | wc -l)" -ne 1 ] || ! printf '%s\n' "$VPN_SUBNET" | grep -Eqx "10\.$o\.$o\.0/24"; then
+    echo "caddy: VPN_SUBNET must be 10.x.y.0/24 (got: '$VPN_SUBNET'): refusing to start" >&2
+    exit 64
+  fi
+fi
 exec "$@"

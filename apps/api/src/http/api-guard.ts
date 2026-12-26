@@ -8,6 +8,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
+import { type StaffAccess, staffMayEnter, staffRefused } from "./door.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
 import { bearerOf, OwnerCheck, PartnerKeys, SessionResolver, type Actor } from "./session.ts";
@@ -16,6 +17,7 @@ import {
   ON_INVALID_INPUT,
   type Operation as Op,
   OPERATIONS,
+  STAFF_ACCESS,
 } from "./tokens.ts";
 
 export { bearerOf };
@@ -77,6 +79,7 @@ export class ApiGuard implements CanActivate {
     @Optional() @Inject(ON_INVALID_INPUT) private readonly onInvalid?: InvalidInputHooks,
     @Optional() @Inject(CSRF_OPTIONS) private readonly csrf?: CsrfOptions,
     @Optional() @Inject(PartnerKeys) private readonly partnerKeys?: PartnerKeys,
+    @Optional() @Inject(STAFF_ACCESS) private readonly staffAccess: StaffAccess = "any",
   ) {}
 
   /** The role (403), then whether this actor may see what the path names (404). */
@@ -112,7 +115,15 @@ export class ApiGuard implements CanActivate {
       // says it is signed in: a dead bearer is 401, never a guest.
       if (!req.actor && op.roles.includes("guest") && bearer === null) req.actor = null;
       else if (!req.actor) throw new ApiError("AUTH_REQUIRED");
-      else await this.authorize(req, op, req.actor);
+      else {
+        // T60: before the role check, so staff at the wrong door get one answer on every route. The session stays.
+        if (staffRefused(this.staffAccess, req.actor.role, req.headers))
+          throw new ApiError("ACCESS_DENIED");
+        await this.authorize(req, op, req.actor);
+      }
+    } else if (op.path.startsWith("/v1/staff/") && !staffMayEnter(this.staffAccess, req.headers)) {
+      // T60: the public routes of staff (sign-in, invitation) are as closed as the rest.
+      throw new ApiError("ACCESS_DENIED");
     }
 
     const fields: FieldError[] = [];

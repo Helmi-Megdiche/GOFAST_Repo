@@ -190,6 +190,11 @@ export const STAFF_ROLES: ReadonlySet<Role> = new Set([
   "hr",
 ]);
 
+/** The roles of the back-office. A driver has a staff account but signs in to the driver app, never there (cahier p.54). */
+export const BACKOFFICE_ROLES: ReadonlySet<Role> = new Set(
+  [...STAFF_ROLES].filter((r) => r !== "driver"),
+);
+
 /** The actor of a request: the stored session says who, the stored account says what they are now (RV-19). */
 export class RedisSessions extends SessionResolver {
   constructor(

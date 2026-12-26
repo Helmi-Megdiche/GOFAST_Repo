@@ -5,6 +5,7 @@ import type { components } from "@fastgo/contract";
 import { WebSocket, WebSocketServer } from "ws";
 import { sessionKeyOf } from "../auth/crypto.ts";
 import type { Redis } from "../auth/redis.ts";
+import { type StaffAccess, staffRefused } from "../http/door.ts";
 import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
 import { errorMessage } from "../http/messages.ts";
 import type { Actor, Credentials, SessionResolver } from "../http/session.ts";
@@ -31,13 +32,15 @@ export function startLiveGateway(opts: {
   redisSub: Redis;
   allowedOrigins: string[];
   cookieName: string;
+  /** T60: the STAFF_ACCESS setting (door.ts). Required: a caller that forgets it would let staff in by every door. */
+  staffAccess: StaffAccess;
   heartbeatMs?: number;
   maxSocketsPerUser?: number;
   now?: () => Date;
   /** LIVE3: called with the actor when the socket opens and at each heartbeat (a driver's phone is stamped present). A failure is ignored. */
   onPresent?: (actor: Actor) => Promise<void>;
 }): LiveGateway {
-  const { server, sessions, redisSub, allowedOrigins, cookieName } = opts;
+  const { server, sessions, redisSub, allowedOrigins, cookieName, staffAccess } = opts;
   const heartbeatMs = opts.heartbeatMs ?? 25_000;
   const heartbeatSeconds = Math.max(1, Math.round(heartbeatMs / 1000));
   const maxSockets = opts.maxSocketsPerUser ?? PROVISIONAL.liveSocketsPerUser;
@@ -100,6 +103,9 @@ export function startLiveGateway(opts: {
       const actor = await sessions.resolve(credentials);
       const id = hs.kind === "bearer" ? hs.bearer : hs.cookies[cookieName];
       if (!actor || !id) return refuse(socket, "AUTH_REQUIRED", lang);
+      // T60: the door is the one of the upgrade request, so it holds for the life of the socket.
+      if (staffRefused(staffAccess, actor.role, req.headers))
+        return refuse(socket, "ACCESS_DENIED", lang);
       // no await from this count to conns.set: two upgrades cannot both take the last place
       let open = 0;
       for (const c of conns.values()) if (c.actor.userId === actor.userId) open += 1;

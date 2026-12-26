@@ -44,9 +44,9 @@ fi
 left=0
 for f in /etc/sudoers.d/*; do
   [ -f "$f" ] || continue
-  grep -qE "^[[:space:]]*$user[[:space:]]" "$f" || continue
+  grep -qE "^[[:space:]]*${user}[[:space:]]" "$f" || continue
   total=$(grep -cvE '^[[:space:]]*(#|$)' "$f" || true)
-  mine=$(grep -cE "^[[:space:]]*$user[[:space:]]" "$f" || true)
+  mine=$(grep -cE "^[[:space:]]*${user}[[:space:]]" "$f" || true)
   if [ "$total" = "$mine" ]; then
     say "== sudoers file $f names only $user"
     run rm -f "$f"
@@ -56,7 +56,7 @@ for f in /etc/sudoers.d/*; do
     left=1
   fi
 done
-if grep -qE "^[[:space:]]*$user[[:space:]]" /etc/sudoers 2>/dev/null; then
+if grep -qE "^[[:space:]]*${user}[[:space:]]" /etc/sudoers 2>/dev/null; then
   say "!! /etc/sudoers names $user: edit it with visudo, not done automatically"
   left=1
 fi
@@ -69,6 +69,12 @@ if getent group | awk -F: -v u="$user" '{n=split($4,m,","); for(i=1;i<=n;i++) if
 [ ! -e "/home/$user" ] || { say "home directory still exists: /home/$user"; left=1; }
 [ ! -e "/var/mail/$user" ] || { say "mail spool: /var/mail/$user"; left=1; }
 [ ! -e "/var/spool/cron/crontabs/$user" ] || { say "crontab: /var/spool/cron/crontabs/$user"; left=1; }
+# ZC3: the person's VPN devices (vpn.sh names them <login> or <login>-<device>) still reach the back office until removed.
+for f in /etc/wireguard/devices/"$user" /etc/wireguard/devices/"$user"-*; do
+  [ -f "$f" ] || continue
+  say "VPN device: $f (sudo bash vpn.sh remove ${f##*/})"
+  left=1
+done
 if grep -rIlw -- "$user" /etc/ssh /etc/sudoers.d /root/.ssh /opt/gofast 2>/dev/null | grep .; then left=1; fi
 if grep -rIsw -- "$login" /root/.ssh/authorized_keys /opt/gofast 2>/dev/null | grep -i "ssh-" ; then left=1; fi
 # The name no longer resolves once the account is gone, so look by uid (kept before the delete). On a
@@ -79,6 +85,7 @@ owned=$(find / -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -p
 [ -z "$owned" ] || { say "files still owned by the removed uid, or by no user (first 20):"; say "$owned"; left=1; }
 say "-- also by hand: GitHub org membership, repository secrets the person knew, passwords and keys they could read (rotate them)."
 
+# shellcheck disable=SC2015  # say always succeeds
 [ "$left" = 0 ] && say "clean: nothing left for $user" || say "items above need a look"
 [ "$changed" = 0 ] && say "nothing was changed in this run"
 exit 0
