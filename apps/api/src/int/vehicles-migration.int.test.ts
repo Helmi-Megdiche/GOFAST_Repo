@@ -25,15 +25,13 @@ const documents = {} as Record<"kept" | "removed" | "only" | "licence", string>;
 let before: Record<string, unknown>;
 let after: Record<string, unknown>;
 
-const reasons = async () =>
-  Object.fromEntries(
-    await Promise.all(
-      Object.entries(drivers).map(async ([name, id]) => [
-        name,
-        (await one("select core.driver_block_reasons($1, null, $2) as r", [id, AT])).r,
-      ]),
-    ),
-  ) as Record<string, unknown>;
+const reasons = async () => {
+  const out: Record<string, unknown> = {};
+  // #679: one connection, so one query at a time.
+  for (const [name, id] of Object.entries(drivers))
+    out[name] = (await one("select core.driver_block_reasons($1, null, $2) as r", [id, AT])).r;
+  return out;
+};
 
 async function profile(
   driver: string,
@@ -160,8 +158,13 @@ describe("GES-03 R302 0142 on a database with drivers and their papers", () => {
     expect(await link(documents.licence)).toEqual({ driver_id: drivers.all, vehicle_id: null });
   });
 
-  it("T14 R302: each driver is blocked for the same reasons before and after", () => {
-    expect(after).toEqual(before);
+  it("T14 R302: each driver is blocked for the same reasons before and after, those with no vehicle as noVehicle (0201)", () => {
+    expect(after).toEqual({
+      ...before,
+      zoneOnly: (before.zoneOnly as string[]).flatMap((r) =>
+        r === "insuranceExpired" ? ["noVehicle"] : r === "inspectionExpired" ? [] : [r],
+      ),
+    });
     // the seed does tell the cases apart
     expect(before.all).toContain("inspectionExpired");
     expect(before.all).not.toContain("insuranceExpired");

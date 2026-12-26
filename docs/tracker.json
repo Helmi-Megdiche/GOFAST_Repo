@@ -336,7 +336,7 @@
   "FE-09": {
    "state": "done",
    "name": "Audience measurement after consent",
-   "note": "Matomo not deployed yet"
+   "note": "deploy.sh starts Matomo when its four settings are on the server; waits for the staging server"
   },
   "FE-10": {
    "state": "done",
@@ -593,6 +593,27 @@
    "state": "done",
    "prs": [678],
    "note": "Helmi says yes or no to the setting on server day. A real phone against a real server is still to try"
+  },
+  {
+   "id": "WA7",
+   "group": "jan15",
+   "title": "Small hardening: production refuses http:// links in SMS and invitations, three slow text patterns fixed and a check that refuses new ones in the API, one query at a time on a database connection, and a stricter gate for the security scan",
+   "state": "done",
+   "prs": [689]
+  },
+  {
+   "id": "WA4",
+   "group": "jan15",
+   "title": "Dispatch says the true reason: a driver without a vehicle is refused for that, no longer for the insurance, and the zone filter is named after the zone to cover (R302, BO-06)",
+   "state": "done",
+   "prs": [691]
+  },
+  {
+   "id": "WB4",
+   "group": "jan15",
+   "title": "Fleet: a replaced odometer is recorded with the last km of the old one and a reason, and the planned maintenance keeps its km left (GES-07, level 2)",
+   "state": "done",
+   "prs": [691]
   },
   {
    "id": "S13",

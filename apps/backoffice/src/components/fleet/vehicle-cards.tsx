@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Button, Card, Field, Input } from "@fastgo/ui";
+import { Button, Card, Checkbox, Field, Input } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import type { ListAnswer } from "@/lib/answers";
 import { todayTunis } from "@/lib/dates";
@@ -17,6 +17,7 @@ import {
   fetchMileage,
   mileageBody,
   removeMileage,
+  REASON_MAX,
   type MileageForm,
   type MileageReading,
 } from "@/lib/mileage";
@@ -174,6 +175,7 @@ function MileageCard({
       {adding ? (
         <MileageDialog
           vehicleId={vehicle.id}
+          currentKm={vehicle.mileage_km}
           keys={keys}
           onClose={(stale) => {
             setAdding(false);
@@ -246,6 +248,14 @@ function ReadingList({
                 {fleet("actions.remove")}
               </Button>
             ) : null}
+            {reading.replacement ? (
+              <p className="w-full min-w-0 break-words text-2xs text-muted">
+                {t.rich("replacedLine", {
+                  km: () => <Km value={reading.replacement!.previous_km} />,
+                  reason: () => <bdi>{reading.replacement!.reason}</bdi>,
+                })}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -267,11 +277,13 @@ function ReadingList({
 
 function MileageDialog({
   vehicleId,
+  currentKm,
   keys,
   onClose,
   onSaved,
 }: {
   vehicleId: string;
+  currentKm: number | null;
   keys: ReturnType<typeof createDocumentKeys>;
   onClose: (stale: boolean) => void;
   onSaved: () => void;
@@ -298,6 +310,14 @@ function MileageDialog({
     if (answer && (!("failed" in answer) || answer.failed === "refused")) keys.done(fingerprint);
     if (answer && !("failed" in answer)) onSaved();
   }
+  const kmError =
+    !form.replaced && write.errors.km === "mileageBelowEarlier"
+      ? t("belowEarlierHint")
+      : said("km");
+  const previousError =
+    write.errors["replacement.previous_km"] === "mileageBelowEarlier"
+      ? t("belowOld")
+      : said("replacement.previous_km");
   return (
     <FormDialog
       wide={false}
@@ -321,7 +341,38 @@ function MileageDialog({
           onChange={(e) => change({ read_on: e.target.value })}
         />
       </Field>
-      <Field label={t("km")} required error={said("km")}>
+      <Checkbox
+        label={t("replaced")}
+        checked={form.replaced ?? false}
+        onChange={(e) =>
+          change({
+            replaced: e.target.checked,
+            previous_km: form.previous_km || (currentKm === null ? "" : String(currentKm)),
+          })
+        }
+      />
+      {form.replaced ? (
+        <>
+          <Field label={t("previousKm")} required error={previousError}>
+            <Input
+              inputMode="numeric"
+              dir="ltr"
+              autoComplete="off"
+              value={form.previous_km ?? ""}
+              onChange={(e) => change({ previous_km: e.target.value })}
+            />
+          </Field>
+          <Field label={t("reason")} required error={said("replacement.reason")}>
+            <Input
+              maxLength={REASON_MAX}
+              autoComplete="off"
+              value={form.reason ?? ""}
+              onChange={(e) => change({ reason: e.target.value })}
+            />
+          </Field>
+        </>
+      ) : null}
+      <Field label={t(form.replaced ? "newKm" : "km")} required error={kmError}>
         <Input
           inputMode="numeric"
           dir="ltr"

@@ -3148,7 +3148,7 @@
       "counts": "Waiting: <n>{waiting}</n> · On a run: <n>{onRun}</n> · Available: <n>{available}</n>",
       "filters": {
         "label": "Filter the queue",
-        "zone": "Pickup zone",
+        "zone": "Zone to cover",
         "zoneAll": "All zones",
         "zoneOther": "Filtered zone",
         "service": "Service",
@@ -3260,7 +3260,8 @@
         "cashCeiling": "Over the cash ceiling",
         "cashNotRemitted": "Cash not handed in",
         "alreadyAsked": "Already asked for this order",
-        "offerPending": "Already has an unanswered offer"
+        "offerPending": "Already has an unanswered offer",
+        "noVehicle": "No vehicle"
       },
       "confirm": {
         "titleOffer": "Confirm the offer",
@@ -3315,7 +3316,8 @@
         "notAssignableDelivery": "This order has no delivery left to assign.",
         "alreadyAssignedDelivery": "A driver already has this delivery.",
         "zoneNotCoveredDelivery": "This driver does not cover the delivery zone.",
-        "cashApprovalOutdated": "The amount has changed since you read it: check the figures and approve again."
+        "cashApprovalOutdated": "The amount has changed since you read it: check the figures and approve again.",
+        "noVehicle": "This driver has no vehicle in service."
       },
       "map": {
         "title": "Map",
@@ -5828,7 +5830,8 @@
         "missions": "Missions",
         "parcels": "Parcels",
         "expected_millimes": "Expected amount",
-        "order_id": "Order"
+        "order_id": "Order",
+        "replaced_km": "Last reading of the old odometer"
       },
       "roles": {
         "driver": "Driver",
@@ -7950,7 +7953,8 @@
         "alreadyMade": "The round of this day was already made.",
         "recurringDay": "A recurring round stays on its day. Change only the time.",
         "recurringRoundChanged": "Someone else changed the recurring round. The list was reloaded and your changes were not saved.",
-        "notAMerchant": "One of the merchants is no longer active."
+        "notAMerchant": "One of the merchants is no longer active.",
+        "noVehicle": "This driver has no vehicle in service."
       },
       "recurring": {
         "button": "Recurring rounds",
@@ -8233,7 +8237,10 @@
         "supplierRequired": "Enter the supplier.",
         "expenseNotFound": "A ticked expense no longer exists. The list is refreshed: check your selection.",
         "expenseTaken": "A ticked expense is already covered by another purchase. The list is refreshed: check your selection.",
-        "tooManyExpenses": "Tick at most 100 expenses."
+        "tooManyExpenses": "Tick at most 100 expenses.",
+        "reasonRequired": "Give the reason for the replacement.",
+        "replacementSameDay": "The odometer was already replaced on that day.",
+        "laterReadings": "Readings of the new odometer do not fit the old one. Remove or correct them first."
       },
       "maintenance": {
         "add": "Add maintenance",
@@ -8430,7 +8437,14 @@
         "added": "Reading added.",
         "removed": "Reading removed.",
         "loading": "Loading the readings…",
-        "error": "Could not load the readings."
+        "error": "Could not load the readings.",
+        "replaced": "The odometer was replaced",
+        "newKm": "Reading of the new odometer (km)",
+        "previousKm": "Last reading of the old odometer (km)",
+        "reason": "Reason for the replacement",
+        "replacedLine": "Odometer replaced. Old odometer: <km></km>. Reason: <reason></reason>",
+        "belowEarlierHint": "This mileage is below a reading of an earlier day. If the odometer was replaced, tick “The odometer was replaced”.",
+        "belowOld": "This mileage is below a reading of the old odometer."
       },
       "cards": {
         "maintenance": "Maintenance to do",

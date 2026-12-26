@@ -214,12 +214,13 @@ const errOf = (res: Res) => {
 };
 async function snapshot(): Promise<string> {
   return JSON.stringify(
-    await Promise.all([
-      rows("select * from gestion.cash_sessions order by id"),
-      rows("select * from gestion.cash_receipts order by id"),
-      rows("select * from gestion.staff_alerts order by id"),
-      rows("select count(*) from gestion.audit_events"),
-    ]),
+    // #679: one connection, so one query at a time.
+    [
+      await rows("select * from gestion.cash_sessions order by id"),
+      await rows("select * from gestion.cash_receipts order by id"),
+      await rows("select * from gestion.staff_alerts order by id"),
+      await rows("select count(*) from gestion.audit_events"),
+    ],
   );
 }
 const audits = (s: string, action: string) =>

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
+import { analyse } from "scslre";
 import { pbkdf2Sync } from "node:crypto";
 import {
   BANK_LIMITS,
@@ -2523,6 +2524,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     "positionLost",
     "callOnly",
     "zoneNotCovered",
+    "noVehicle",
     "insuranceExpired",
     "inspectionExpired",
     "cashCeiling",
@@ -6672,6 +6674,22 @@ describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR1
     expect(schemas.OdometerKm).toMatchObject({ type: "integer", minimum: 0, maximum: 2_000_000 });
   });
 
+  it("GES-07: a replaced odometer is optional on the way in, required and nullable on the way out, and closed", () => {
+    const shape = schemas.OdometerReplacement!;
+    expect([shape.required, shape.additionalProperties]).toEqual([
+      ["previous_km", "reason"],
+      false,
+    ]);
+    expect((shape.properties as Json).reason).toMatchObject({ minLength: 1, maxLength: 200 });
+    expect(schemas.MileageReading?.required).toContain("replacement");
+    expect(schemas.MileageReadingCreate?.required).not.toContain("replacement");
+    for (const name of ["MileageReading", "MileageReadingCreate"])
+      expect(props(name).replacement?.oneOf, name).toEqual([
+        { $ref: "#/components/schemas/OdometerReplacement" },
+        { type: "null" },
+      ]);
+  });
+
   it("GES-07: the enums, and amounts in millimes, fuel in millilitres, days as dates", () => {
     expect(schemas.FleetExpenseCategory?.enum).toEqual([
       "fuel",
@@ -6884,4 +6902,92 @@ describe("GES-06 DR36: HR files, leave and clocking (screen A26)", () => {
       expect.arrayContaining(["phone", "cin", "salary", "address"]),
     );
   });
+});
+
+describe("GH-682: the expressions of the contract run in linear time", () => {
+  it("the campaign subject rewritten to run in linear time takes the same strings", () => {
+    const before = /^[^\r\n]*\S[^\r\n]*$/u;
+    const { subject } = (schemas.CampaignEmailText as { properties: Record<string, Json> })
+      .properties;
+    const now = new RegExp(String(subject!.pattern), "u");
+    // every string of up to 5 characters: ordinary, spaces, both line ends, and the two Unicode spaces that are not line ends here
+    let strings = [""];
+    const differ: string[] = [];
+    for (let length = 0; length <= 5; length++) {
+      for (const s of strings) if (before.test(s) !== now.test(s)) differ.push(JSON.stringify(s));
+      strings = strings.flatMap((s) =>
+        ["a", " ", "\t", "\r", "\n", "\u00a0", "\u2028"].map((c) => s + c),
+      );
+    }
+    expect(differ.slice(0, 5)).toEqual([]);
+  });
+
+  it("no pattern of the spec, nor of a format it uses, can backtrack in more than linear time", () => {
+    // the analyser sees the fault this test is for
+    expect(analyse(/^[^\r\n]*\S[^\r\n]*$/u).reports.length).toBeGreaterThan(0);
+
+    const patterns = new Set<string>();
+    const formats = new Set<string>();
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== "object") return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === "pattern" && typeof value === "string") patterns.add(value);
+        if (key === "format" && typeof value === "string") formats.add(value);
+        if (key === "patternProperties")
+          for (const p of Object.keys(value as Json)) patterns.add(p);
+        walk(value);
+      }
+    };
+    walk(spec);
+    expect(patterns.size).toBeGreaterThan(30);
+    expect([...formats]).toEqual(expect.arrayContaining(["date", "date-time", "email", "uuid"]));
+    const slow = [...patterns].filter((p) => analyse(new RegExp(p, "u")).reports.length > 0);
+
+    // ajv-formats keeps the expressions of its function formats to itself: they are seen as they run
+    const full = addFormatsModule.default.get;
+    const used = new Map<string, RegExp>();
+    const run = RegExp.prototype.exec;
+    for (const name of formats) {
+      // binary and password only mark a string: nothing to check
+      if (name === "binary" || name === "password") continue;
+      const format = full(name as "date") as unknown;
+      const validate =
+        typeof format === "object" && format && "validate" in format ? format.validate : format;
+      const seen: RegExp[] = [];
+      if (validate instanceof RegExp) seen.push(validate);
+      else {
+        expect(typeof validate, name).toBe("function");
+        RegExp.prototype.exec = function (this: RegExp, text: string) {
+          seen.push(this);
+          return run.call(this, text);
+        };
+        try {
+          (validate as (s: string) => boolean)(
+            name === "date" ? "2026-01-02" : "2026-01-02T03:04:05Z",
+          );
+        } finally {
+          RegExp.prototype.exec = run;
+        }
+      }
+      expect(seen.length, name).toBeGreaterThan(0);
+      // "y" is added by String.split, not by the expression
+      for (const r of seen)
+        used.set(`${name} ${r.source}`, new RegExp(r.source, r.flags.replace("y", "")));
+    }
+    expect(used.size).toBeGreaterThanOrEqual(5);
+    for (const [name, r] of used) if (analyse(r).reports.length > 0) slow.push(name);
+    expect(slow).toEqual([]);
+  });
+
+  it("a long wrong campaign subject is refused at once (Ajv tries the pattern whatever the length)", () => {
+    const { subject } = (schemas.CampaignEmailText as { properties: Record<string, Json> })
+      .properties;
+    // Quadratic time would take minutes here: the limit stops it, it measures nothing.
+    const refused = runInNewContext(
+      "const p = new RegExp(pattern, 'u'); [p.test('a'.repeat(1_000_000) + '\\n'), p.test(' '.repeat(1_000_000))]",
+      { pattern: String(subject!.pattern) },
+      { timeout: 10_000 },
+    ) as boolean[];
+    expect([...refused]).toEqual([false, false]);
+  }, 20_000);
 });

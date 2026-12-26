@@ -248,6 +248,7 @@ describe("R302 R304 R305 actionsOf", () => {
       "offDuty",
       "notAvailable",
       "zoneNotCovered",
+      "noVehicle",
       "insuranceExpired",
       "inspectionExpired",
       "cashCeiling",
@@ -307,6 +308,7 @@ describe("R304 D8 approvalOf", () => {
       "offDuty",
       "notAvailable",
       "zoneNotCovered",
+      "noVehicle",
       "insuranceExpired",
       "inspectionExpired",
     ] as const)

@@ -518,11 +518,12 @@ describe("R603: the numbers", () => {
 describe("R603: concurrency", () => {
   it("R603: concurrent issues get distinct, consecutive AV numbers", async () => {
     const inv = await invoice(cust, "2026-12-01T09:00:00Z");
-    const ids = await Promise.all(
-      Array.from({ length: 8 }, () =>
-        seedNote(inv, { status: "approved", proposed: sc.id, approved: ops.id, total: 1 }),
-      ),
-    );
+    const ids: string[] = [];
+    // #679: one connection, so one query at a time.
+    for (let i = 0; i < 8; i += 1)
+      ids.push(
+        await seedNote(inv, { status: "approved", proposed: sc.id, approved: ops.id, total: 1 }),
+      );
     const res = await Promise.all(ids.map((id) => issue(id)));
     expect(res.map((r) => r.statusCode)).toEqual(ids.map(() => 200));
     const nums = res.map((r) => Number(String(r.json().number).slice(-7))).sort((a, b) => a - b);

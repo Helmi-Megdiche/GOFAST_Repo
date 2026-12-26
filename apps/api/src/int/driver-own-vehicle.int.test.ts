@@ -269,7 +269,7 @@ async function agrees(d: Driver, body: any): Promise<void> {
     ])
   ).r as string[];
   expect(body.papers.slice(1).map((p: any) => p.blocks_missions)).toEqual([
-    reasons.includes("insuranceExpired"),
-    reasons.includes("inspectionExpired"),
+    reasons.includes("noVehicle") || reasons.includes("insuranceExpired"),
+    reasons.includes("noVehicle") || reasons.includes("inspectionExpired"),
   ]);
 }

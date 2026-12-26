@@ -74,6 +74,7 @@ export function base32Decode(text: string): Buffer {
   let bits = 0;
   let value = 0;
   const out: number[] = [];
+  // eslint-disable-next-line regexp/no-super-linear-move -- our own secret
   for (const ch of text.replace(/=+$/, "").toUpperCase()) {
     const index = ALPHABET.indexOf(ch);
     if (index < 0) throw new Error("not base32");

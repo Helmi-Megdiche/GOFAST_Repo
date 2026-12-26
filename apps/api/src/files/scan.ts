@@ -29,6 +29,7 @@ const CHUNK = 64 * 1024;
  * `<message> ERROR`. Anything else is no verdict.
  */
 export function parseClamdAnswer(answer: string): "clean" | "infected" {
+  // eslint-disable-next-line regexp/no-super-linear-move -- one answer of our own clamd, at most MAX_ANSWER_BYTES
   const line = answer.replace(/\0+$/, "").trim();
   if (/^stream: OK$/.test(line)) return "clean";
   if (/^stream: .+ FOUND$/.test(line)) return "infected";

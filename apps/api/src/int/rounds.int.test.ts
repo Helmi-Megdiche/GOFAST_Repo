@@ -415,7 +415,7 @@ describe("BO-15 R302 R304: giving a round", () => {
     const d = await driver();
     await env.q("delete from core.vehicles where driver_id = $1", [d.id]);
     const round = await made([pick(a)]);
-    refused(await give(round, d.id), 422, "stops.0", "insuranceExpired");
+    refused(await give(round, d.id), 422, "stops.0", "noVehicle");
     expect(await count("core.missions", "order_id = $1", [a])).toBe(0);
     expect((await read(round.id)).revision).toBe(1);
   });
@@ -1096,7 +1096,8 @@ describe("BO-15 A07 R303: a refused or expired app offer of an order that waits 
   it("BO-15 R303: during a pause, an order its round lets go alerts ten minutes after that, not at once", async () => {
     await lead(600);
     const a = await waitingPickup();
-    const round = await made([pick(a)]);
+    // of tomorrow: this test moves 40 minutes ahead, and late in the evening a round of today would be over by then
+    const round = await made([pick(a)], { start_at: startAt(1) });
     const pause = await call("POST", "/v1/dispatch/pauses", logistics.cookie);
     expect(pause.statusCode).toBe(200);
     const pass = (s: number) =>

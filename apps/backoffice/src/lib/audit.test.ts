@@ -116,6 +116,7 @@ describe("GES-07 the fleet in the log", () => {
       ...["vehicle_id", "driver_id", "km", "read_on", "due_on", "due_km", "done_on", "done_km"],
       ...["condition", "category", "amount_millimes", "spent_on", "payment_method", "fuel_ml"],
       "mileage_km",
+      "replaced_km",
     ];
     for (const locale of ["fr", "en", "ar"])
       for (const field of fields)

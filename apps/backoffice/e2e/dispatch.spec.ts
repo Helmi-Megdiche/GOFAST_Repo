@@ -161,10 +161,20 @@ test("BO-06 the service and zone filters are in the address and in the query", a
   await page.getByLabel("Offre", { exact: true }).selectOption("express");
   await expect(page).toHaveURL(/service=express/);
   await expect.poll(() => gets(api, "/v1/dispatch/queue").at(-1)?.search).toBe("?service=express");
-  await page.getByLabel("Zone de collecte").selectOption(Z_BARDO);
+  await page.getByLabel("Zone à couvrir").selectOption(Z_BARDO);
   await expect
     .poll(() => gets(api, "/v1/dispatch/queue").at(-1)?.search)
     .toBe(`?zone=${Z_BARDO}&service=express`);
+});
+
+test("BO-06 R302 R501 the zone filter is the zone to cover: the recipient's one for a delivery", async ({
+  page,
+}) => {
+  await setup(page, { queue: { status: 200, body: queue([ITEM_1, ITEM_AGAIN]) } });
+  await open(page, "/fr/dispatch");
+  const filter = page.getByLabel("Zone à couvrir");
+  // the recipient's zone (La Marsa), never the zone the delivery leaves from (Bardo)
+  await expect(filter.getByRole("option")).toHaveText([/./, "Lac 2", "La Marsa"]);
 });
 
 test("BO-06 the queue pages by cursor", async ({ page }) => {
@@ -347,6 +357,22 @@ test("BO-07 a phone assignment without a reason sends no reason", async ({ page 
   expect(posts(api)[0]?.body).toEqual({ order_id: ORD_1, driver_id: DRV_LOST, via: "phone" });
 });
 
+test("BO-06 R302 a driver with no vehicle in service reads one badge, and no paper to renew", async ({
+  page,
+}) => {
+  const onFoot = {
+    ...DRIVERS.items[0]!,
+    vehicle_kind: null,
+    eligible: false,
+    reasons: ["onDuty", "free", "noVehicle"],
+  };
+  await setup(page, { drivers: { status: 200, body: { items: [onFoot] } } });
+  await open(page);
+  const sami = card(page, "Sami T.");
+  await expect(sami).toContainText("Sans véhicule");
+  await expect(sami).not.toContainText("à renouveler");
+});
+
 const REFUSALS = [
   ["R301 notAssignable (409)", conflict("order_id", "notAssignable"), fr.refusals.notAssignable],
   ["alreadyAssigned (409)", conflict("order_id", "alreadyAssigned"), fr.refusals.alreadyAssigned],
@@ -354,6 +380,7 @@ const REFUSALS = [
   ["R302 offDuty (422)", refused("offDuty"), fr.refusals.offDuty],
   ["R302 notAvailable (422)", refused("notAvailable"), fr.refusals.notAvailable],
   ["R302 zoneNotCovered (422)", refused("zoneNotCovered"), fr.refusals.zoneNotCovered],
+  ["R302 noVehicle (422)", refused("noVehicle"), fr.refusals.noVehicle],
   ["R302 insuranceExpired (422)", refused("insuranceExpired"), fr.refusals.insuranceExpired],
   ["R302 inspectionExpired (422)", refused("inspectionExpired"), fr.refusals.inspectionExpired],
   ["R305 positionLost (422)", refused("positionLost"), fr.refusals.positionLost],

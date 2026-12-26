@@ -86,6 +86,8 @@ type Call = { path: string; headers: IncomingHttpHeaders; body: Buffer; openTran
 let calls: Call[] = [];
 let answers: Record<string, number> = {};
 const warnings: string[] = [];
+/** #679: the pushes arrive together and the test has one connection, so the counts below are asked one after the other. */
+let counted: Promise<unknown> = Promise.resolve();
 
 beforeAll(async () => {
   env = await startDelivery({ vapidPublicKey: vapid.publicKey, fcm: true });
@@ -94,9 +96,11 @@ beforeAll(async () => {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
-      void env
-        .one(
-          `select count(*)::int as n from pg_stat_activity where usename = 'fastgo_worker' and xact_start is not null`,
+      counted = counted
+        .then(() =>
+          env.one(
+            `select count(*)::int as n from pg_stat_activity where usename = 'fastgo_worker' and xact_start is not null`,
+          ),
         )
         .then((r) => {
           calls.push({

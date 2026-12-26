@@ -230,6 +230,7 @@ const RULE_RECORD: Record<RuleRefusal, true> = {
   positionLost: true,
   callOnly: true,
   zoneNotCovered: true,
+  noVehicle: true,
   insuranceExpired: true,
   inspectionExpired: true,
   cashCeiling: true,

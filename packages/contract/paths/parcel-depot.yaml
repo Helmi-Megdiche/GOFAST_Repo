@@ -6,7 +6,7 @@ post:
     A parcel to recover from a driver who disappeared (`recover_from`, WA5) arrives the same way: `taken` or `delivery_failed` goes `at_depot`, whatever its
     tries; `returning` keeps its state and only stops being to recover. Until then `retry` and `return` answer 409 `toRecover`.
     A delivery offer nobody accepted, made before any parcel of the order passed through the depot, is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by
-    state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason
+    state: a parcel already `at_depot`, or `returning` and not to recover, answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason
     `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
   tags: [dispatch]
   x-roles: [operations, agent, logistics, admin]

@@ -173,7 +173,7 @@ DriverProfile:
         inspection only: an ended or missing licence is shown to staff and never blocks an assignment.
       oneOf: [{ type: string, format: date }, { type: "null" }]
     vehicle:
-      description: The vehicle the driver has. Null when they have none, which refuses every assignment (`insuranceExpired`, `inspectionExpired`).
+      description: The vehicle the driver has. Null when they have none, which refuses every assignment (`noVehicle`).
       oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }]
 PaperState:
   type: string

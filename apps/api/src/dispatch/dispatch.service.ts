@@ -603,8 +603,14 @@ export class DispatchService {
             parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
-        if (kind === "receive" && f.toRecover && f.parcelStatus === "returning")
-          return { kind: "recover" };
+        // WA5: a parcel on its way back is recovered without a move; sent again after a lost answer, it answers the same
+        if (kind === "receive" && f.parcelStatus === "returning")
+          return f.toRecover
+            ? { kind: "recover" }
+            : {
+                kind: "replay",
+                parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
+              };
         if (kind === "receive" && f.pickupOpen) throw conflict("from", "pickupOpen");
         const checked = checkStaffParcelMove(
           kind,
