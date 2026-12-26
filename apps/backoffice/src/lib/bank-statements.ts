@@ -377,10 +377,11 @@ const DOUBTFUL_DAYS = 400;
  * What the preview warns of: `above`, rows above the first data row that read as bank lines; `dateOrder`, days spread or old enough
  * that day and month may be swapped; `wider`, data rows with more cells than the header (or than most rows), as when the separator
  * is also the decimal mark; `multiline`, rows with a cell over several lines, as when a stray quote took the rows up to the next one;
- * `oneSide`, every amount in or every amount out though one column says both; `decimalDoubt`, amounts whose decimal mark is not clear.
+ * `oneSide`, every amount in or every amount out though one column says both; `decimalDoubt`, amounts whose decimal mark is not clear;
+ * `amountElsewhere`, with a debit and a credit, a data row skipped for its amount that has one in another column named for amounts.
  */
 export function previewWarnings(text: string, columns: BankColumns, today: string) {
-  const all = readBankLines(text, { ...columns, first_row: 1 }, today).lines;
+  const { lines: all, skipped } = readBankLines(text, { ...columns, first_row: 1 }, today);
   const above = all.filter((l) => l.row < columns.first_row).map((l) => l.row);
   const lines = all.filter((l) => l.row >= columns.first_row);
   const days = lines.map((l) => l.day).sort();
@@ -435,7 +436,20 @@ export function previewWarnings(text: string, columns: BankColumns, today: strin
     (marked.length > 0 &&
       marked.length < written.length &&
       marked.every((m) => m[2]!.length === 3));
-  return { above, multiline, dateOrder, wider, oneSide, decimalDoubt };
+  const others = header.flatMap((cell, column) => {
+    const name = fold(cell);
+    return says("amount", name) && !COUNTED.test(name) && !money.includes(column) ? [column] : [];
+  });
+  const amountElsewhere =
+    amount.kind === "split" &&
+    skipped.some(
+      ({ row, reason }) =>
+        reason === "amount" &&
+        row >= columns.first_row &&
+        // Not zero, in Latin or Arabic-Indic digits.
+        others.some((c) => /[1-9١-٩۱-۹]/.test(rows[row - 1]?.[c] ?? "")),
+    );
+  return { above, multiline, dateOrder, wider, oneSide, decimalDoubt, amountElsewhere };
 }
 
 export const sumMillimes = (items: readonly { amount_millimes: number }[]): number =>
