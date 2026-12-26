@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApiClient } from "./api";
 import {
   fetchRecurringOrders,
+  lastMissed,
   lastOrdered,
   reasonKey,
   recurringView,
@@ -23,6 +24,7 @@ describe("CMD-11 BO-10 DR03 the recurring orders of a customer", () => {
   });
   it("filters the views: live keeps the waiting ones", () => {
     const all = [item(), item({ waiting }), item({ stopped_at: "2026-12-01T00:00:00Z" })];
+    expect(recurringView(all, "all")).toEqual(all);
     expect(recurringView(all, "live")).toEqual([all[0], all[1]]);
     expect(recurringView(all, "waiting")).toEqual([all[1]]);
     expect(recurringView(all, "stopped")).toEqual([all[2]]);
@@ -40,8 +42,16 @@ describe("CMD-11 BO-10 DR03 the recurring orders of a customer", () => {
     const ten = Array.from({ length: 10 }, (_, i) => day("skipped", String(i)));
     expect(lastOrdered(item({ recent_days: ten }))).toBe("noneRecently");
   });
+  it("CMD-11: a missed day is told until a later day is decided", () => {
+    const days = [day("waiting", "a"), day("missed", "b"), day("ordered", "c")];
+    expect(lastMissed(item({ recent_days: days }))).toBe(days[1]);
+    expect(
+      lastMissed(item({ recent_days: [day("ordered", "a"), day("missed", "b")] })),
+    ).toBeUndefined();
+    expect(lastMissed(item())).toBeUndefined();
+  });
   it("names a reason for staff, an unknown code as unknown", () => {
-    for (const code of ["priceChanged", "paymentRefused", "holderGone", "phoneRequired"])
+    for (const code of ["priceChanged", "paymentRefused", "holderGone", "phoneRequired", "late"])
       expect(reasonKey(code)).toBe(code);
     expect(reasonKey("somethingNew")).toBe("unknown");
     expect(reasonKey("toString")).toBe("unknown");

@@ -236,7 +236,7 @@ const window = (day: string) => ({
   start_at: `${day}T08:00:00Z`,
   end_at: `${day}T10:00:00Z`,
 });
-const past = (day: string, state: Day["state"], order: string | null = null): Day => ({
+export const past = (day: string, state: Day["state"], order: string | null = null): Day => ({
   day,
   start_at: `${day}T08:00:00Z`,
   state,
@@ -255,7 +255,7 @@ export const recurring = (over: Partial<Recurring> & { id: string }): Recurring 
   service: "standard",
   payment_mode: "cashPickup",
   agreed_total_millimes: 8500,
-  agreed_fees: { return_millimes: 0 } as unknown as Recurring["agreed_fees"],
+  agreed_fees: { retry_fee_millimes: 3000, return_fee_millimes: 4000, travel_fee_millimes: 2000 },
   next_day: window("2026-12-28"),
   waiting: [],
   recent_days: [],

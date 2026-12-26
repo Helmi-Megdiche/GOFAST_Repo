@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Badge, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
@@ -7,6 +8,7 @@ import { todayTunis } from "@/lib/dates";
 import { startInstant } from "@/lib/rounds";
 import {
   fetchRecurringOrders,
+  lastMissed,
   lastOrdered,
   reasonKey,
   RECURRING_LIMIT,
@@ -25,7 +27,7 @@ import { useRead } from "../orders/use-read";
 const LINES = "flex flex-col items-start group-data-stacked/table:@max-[600px]:items-end";
 const STATE_TONE = { active: "success", waiting: "warning", stopped: "neutral" } as const;
 
-/** A11 "Commandes récurrentes" (CMD-11, DR03): one read for the three views; staff change nothing. */
+/** A11 "Commandes récurrentes" (CMD-11, DR03): one read for every view; staff change nothing. */
 export function CustomerRecurring({
   id,
   closed,
@@ -116,6 +118,17 @@ function Time({ value }: { value: string }) {
   return <DateTime value={startInstant(todayTunis(), value)} style="time" />;
 }
 
+/** A day with no order and why, in words for staff. */
+function DayReason({ reason, children }: { reason: string | null; children: ReactNode }) {
+  const t = useTranslations("backoffice.client.recurring");
+  return (
+    <span className={`${LINES} text-sm`}>
+      <span className="font-semibold">{children}</span>
+      <span>{t(`reasons.${reasonKey(reason ?? "")}`)}</span>
+    </span>
+  );
+}
+
 function Row({ item, customerClosed }: { item: RecurringOrder; customerClosed: boolean }) {
   const t = useTranslations("backoffice.client.recurring");
   const weekdays = useTranslations("recurring.weekdays");
@@ -124,6 +137,7 @@ function Row({ item, customerClosed }: { item: RecurringOrder; customerClosed: b
   const closed = useTranslations("account");
   const state = recurringState(item, customerClosed);
   const last = lastOrdered(item);
+  const missed = lastMissed(item);
   return (
     <Tr data-recurring={item.id}>
       <Td label={t("source")}>
@@ -176,15 +190,22 @@ function Row({ item, customerClosed }: { item: RecurringOrder; customerClosed: b
                 date: () => <DateTime value={item.stopped_at!} style="date" />,
               })}
             </span>
-          ) : customerClosed ? null : (
-            item.waiting.map((day) => (
-              <span key={day.day} className={`${LINES} text-sm`}>
-                <span className="font-semibold">
+          ) : null}
+          {state === "stopped" ? null : (
+            <>
+              {item.waiting.map((day) => (
+                <DayReason key={day.day} reason={day.reason}>
                   <DateTime value={day.start_at} style="weekdayDate" />
-                </span>
-                <span>{t(`reasons.${reasonKey(day.reason)}`)}</span>
-              </span>
-            ))
+                </DayReason>
+              ))}
+              {missed ? (
+                <DayReason reason={missed.reason}>
+                  {t.rich("missed", {
+                    date: () => <DateTime value={missed.start_at} style="weekdayDate" />,
+                  })}
+                </DayReason>
+              ) : null}
+            </>
           )}
         </span>
       </Td>

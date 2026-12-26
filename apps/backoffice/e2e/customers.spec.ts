@@ -8,6 +8,7 @@ import {
   YASMINE_ID,
   customerRecord,
   customersApi,
+  past,
   recurring,
   recurringOfYasmine,
 } from "./customers-fixtures";
@@ -1204,7 +1205,7 @@ test("CMD-11 BO-10 DR03 A11: the columns, the waiting days and their reasons, no
     "Prix convenu",
     "État",
   ]);
-  await expect(recurringRows(page)).toHaveCount(2);
+  await expect(recurringRows(page)).toHaveCount(3);
   const first = recurringRows(page).nth(0);
   await expect(first.getByRole("link", { name: "FG-R9XT-4MLA" })).toHaveAttribute(
     "href",
@@ -1242,6 +1243,7 @@ test("CMD-11 BO-10 DR03 A11: the columns, the waiting days and their reasons, no
   await expect(recurringRows(page).getByRole("cell").nth(2)).toContainText("–");
   // Read only: the chips are the only buttons, and nothing but reads leaves the page.
   await expect(page.getByRole("tabpanel").getByRole("button")).toHaveText([
+    "Toutes",
     "En cours",
     "Attend le client",
     "Arrêtées",
@@ -1255,7 +1257,10 @@ test("CMD-11 BO-10 DR03 A11: the chips live in the address, Back works, one read
 }) => {
   const { fake } = await signIn(page, "agent");
   await page.goto(`/fr${RECURRING}`);
-  await expect(viewChip(page, "En cours")).toHaveAttribute("aria-pressed", "true");
+  await expect(viewChip(page, "Toutes")).toHaveAttribute("aria-pressed", "true");
+  await expect(recurringRows(page)).toHaveCount(3);
+  await viewChip(page, "En cours").click();
+  await expect(page).toHaveURL(/\?onglet=recurrentes&vue=live$/);
   await expect(recurringRows(page)).toHaveCount(2);
   await viewChip(page, "Attend le client").click();
   await expect(page).toHaveURL(/\?onglet=recurrentes&vue=waiting$/);
@@ -1265,9 +1270,13 @@ test("CMD-11 BO-10 DR03 A11: the chips live in the address, Back works, one read
   await page.goBack();
   await expect(viewChip(page, "Attend le client")).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
-  await expect(page).toHaveURL(/\?onglet=recurrentes$/);
   await expect(recurringRows(page)).toHaveCount(2);
+  await page.goBack();
+  await expect(page).toHaveURL(/\?onglet=recurrentes$/);
+  await expect(recurringRows(page)).toHaveCount(3);
   expect(recurringCalls(fake)).toHaveLength(1);
+  await page.goForward();
+  await expect(recurringRows(page)).toHaveCount(2);
   await page.goForward();
   await page.reload();
   await expect(viewChip(page, "Attend le client")).toHaveAttribute("aria-pressed", "true");
@@ -1288,6 +1297,8 @@ test("CMD-11 BO-10 A11: a failed read offers a retry, each empty view says so, 5
   api.state.recurringReply = null;
   api.state.recurring[YASMINE_ID] = [];
   await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Aucune commande récurrente.", { exact: true })).toBeVisible();
+  await viewChip(page, "En cours").click();
   await expect(page.getByText("Aucune commande récurrente en cours.")).toBeVisible();
   await viewChip(page, "Attend le client").click();
   await expect(page.getByText("Aucune commande récurrente n'attend le client.")).toBeVisible();
@@ -1302,6 +1313,36 @@ test("CMD-11 BO-10 A11: a failed read offers a retry, each empty view says so, 5
   await expect(page.getByText(only)).toBeVisible();
 });
 
+test("CMD-11 BO-10 A11: a day missed since the last order is told with its reason", async ({
+  page,
+}) => {
+  const api = customersApi();
+  const missed = (day: string, reason: string) => ({ ...past(day, "missed"), reason });
+  api.state.recurring[YASMINE_ID] = [
+    recurring({
+      id: "rec-1",
+      recent_days: [missed("2026-12-23", "accountSuspended"), missed("2026-12-21", "late")],
+    }),
+    recurring({ id: "rec-2", recent_days: [missed("2026-12-23", "late")] }),
+    recurring({
+      id: "rec-3",
+      recent_days: [
+        past("2026-12-23", "ordered", RECURRING_ORDER_ID),
+        missed("2026-12-21", "accountSuspended"),
+      ],
+    }),
+  ];
+  await signIn(page, "operations", api, [merchantApi().handler]);
+  await page.goto(`/fr${RECURRING}`);
+  await expect(recurringRows(page).nth(0)).toContainText("Jour manqué : mercredi 23 décembre");
+  await expect(recurringRows(page).nth(0)).toContainText("Le compte du client est suspendu.");
+  await expect(recurringRows(page).nth(1)).toContainText(
+    "La commande n'a pas pu être passée à temps.",
+  );
+  await expect(recurringRows(page).nth(2)).toContainText("Active");
+  await expect(recurringRows(page).nth(2)).not.toContainText("Jour manqué");
+});
+
 test("CMD-11 BO-10 A11: a closed customer has none running, although nobody stopped them", async ({
   page,
 }) => {
@@ -1309,9 +1350,11 @@ test("CMD-11 BO-10 A11: a closed customer has none running, although nobody stop
   api.state.records.find((r) => r.id === YASMINE_ID)!.status = "closed";
   await signIn(page, "customer_service", api, [merchantApi().handler]);
   await page.goto(`/fr${RECURRING}`);
-  await expect(page.getByText("Aucune commande récurrente en cours.")).toBeVisible();
-  await viewChip(page, "Arrêtées").click();
+  // The mark of an order leads here: every one of them is in the first view.
   await expect(recurringRows(page)).toHaveCount(3);
+  await expect(recurringRows(page).getByText("Arrêtée", { exact: true })).toHaveCount(3);
+  await viewChip(page, "En cours").click();
+  await expect(page.getByText("Aucune commande récurrente en cours.")).toBeVisible();
   await expect(page.getByRole("tabpanel")).not.toContainText("Attend l'accord du client");
 });
 
@@ -1323,7 +1366,7 @@ for (const locale of LOCALES) {
       await page.setViewportSize(viewport);
       const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
       await page.goto(`/${locale.code}${RECURRING}`);
-      await expect(recurringRows(page)).toHaveCount(2);
+      await expect(recurringRows(page)).toHaveCount(3);
       await settled(page);
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });

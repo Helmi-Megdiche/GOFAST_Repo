@@ -168,7 +168,7 @@ export function parseCustomerAddress(
   const tab = parseCustomerTab(params.get("onglet"), role, kind);
   const asked = params.get("vue");
   if (tab === "recurrentes")
-    return { tab, view: RECURRING_VIEWS.find((v) => v === asked) ?? "live" };
+    return { tab, view: RECURRING_VIEWS.find((v) => v === asked) ?? "all" };
   const view = tab === "reclamations" ? asked : null;
   return { tab, view: CUSTOMER_CLAIM_VIEWS.find((v) => v === view) ?? "open" };
 }
@@ -176,7 +176,7 @@ export function parseCustomerAddress(
 export function customerAddressToSearch({ tab, view }: CustomerAddress): string {
   const params = new URLSearchParams({ onglet: tab });
   if (tab === "reclamations" && view !== "open") params.set("vue", view);
-  if (tab === "recurrentes" && (view === "waiting" || view === "stopped")) params.set("vue", view);
+  if (tab === "recurrentes" && view !== "all" && view !== "open") params.set("vue", view);
   return params.toString();
 }
 

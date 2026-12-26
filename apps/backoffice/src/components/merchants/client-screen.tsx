@@ -152,7 +152,7 @@ function ClientView({
       <CustomerRecurring
         id={record.id}
         closed={record.status === "closed"}
-        view={RECURRING_VIEWS.find((v) => v === address.view) ?? "live"}
+        view={RECURRING_VIEWS.find((v) => v === address.view) ?? "all"}
         onView={(view) => go({ tab: "recurrentes", view })}
       />
     ),
@@ -319,7 +319,7 @@ function ClientView({
         value={current}
         // `items` holds these values only. Another tab starts on its default view.
         onChange={(tab) =>
-          go({ tab: tab as CustomerTab, view: tab === "recurrentes" ? "live" : "open" })
+          go({ tab: tab as CustomerTab, view: tab === "recurrentes" ? "all" : "open" })
         }
         className="min-w-0"
       />

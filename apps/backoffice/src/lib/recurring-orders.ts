@@ -26,7 +26,7 @@ export async function fetchRecurringOrders(
   }
 }
 
-export const RECURRING_VIEWS = ["live", "waiting", "stopped"] as const;
+export const RECURRING_VIEWS = ["all", "live", "waiting", "stopped"] as const;
 export type RecurringViewName = (typeof RECURRING_VIEWS)[number];
 
 /** `closed`: the customer is closed, so nothing more is placed although nobody stopped it. */
@@ -39,6 +39,7 @@ export const recurringState = (
 export const recurringView = (items: RecurringOrder[], view: RecurringViewName, closed = false) =>
   items.filter((item) => {
     const state = recurringState(item, closed);
+    if (view === "all") return true;
     return view === "live" ? state !== "stopped" : state === view;
   });
 
@@ -49,6 +50,12 @@ export const recurringView = (items: RecurringOrder[], view: RecurringViewName, 
 export const lastOrdered = (item: RecurringOrder): RecurringPastDay | "none" | "noneRecently" =>
   item.recent_days.find((day) => day.state === "ordered") ??
   (item.recent_days.length < 10 ? "none" : "noneRecently");
+
+/** The newest decided day when it placed no order in time: told until a later day is ordered or skipped. */
+export const lastMissed = (item: RecurringOrder): RecurringPastDay | undefined => {
+  const decided = item.recent_days.find((day) => day.state !== "waiting");
+  return decided?.state === "missed" ? decided : undefined;
+};
 
 /** The reasons with a sentence for staff; any other code reads "unknown". */
 const REASONS = [
@@ -65,6 +72,7 @@ const REASONS = [
   "holderGone",
   "unavailable",
   "paymentRefused",
+  "late",
 ] as const;
 export const reasonKey = (code: string): (typeof REASONS)[number] | "unknown" =>
   REASONS.find((reason) => reason === code) ?? "unknown";

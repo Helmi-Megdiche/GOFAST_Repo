@@ -1883,12 +1883,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.payouts` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
 | `backoffice.client.pickup` | نقطة استلام | Point d'enlèvement | [ ] |
 | `backoffice.client.recurring.caption` | الطلبات المتكررة للعميل | Commandes récurrentes du client | [ ] |
+| `backoffice.client.recurring.empty.all` | لا توجد طلبات متكررة. | Aucune commande récurrente. | [ ] |
 | `backoffice.client.recurring.empty.live` | لا توجد طلبات متكررة جارية. | Aucune commande récurrente en cours. | [ ] |
 | `backoffice.client.recurring.empty.stopped` | لا توجد طلبات متكررة متوقفة. | Aucune commande récurrente arrêtée. | [ ] |
 | `backoffice.client.recurring.empty.waiting` | لا يوجد طلب متكرر في انتظار العميل. | Aucune commande récurrente n'attend le client. | [ ] |
 | `backoffice.client.recurring.error` | تعذر تحميل الطلبات المتكررة. | Impossible de charger les commandes récurrentes. | [ ] |
 | `backoffice.client.recurring.last` | آخر طلب أُرسل | Dernière commande passée | [ ] |
 | `backoffice.client.recurring.loading` | جارٍ تحميل الطلبات المتكررة… | Chargement des commandes récurrentes… | [ ] |
+| `backoffice.client.recurring.missed` | يوم فائت: <date></date> | Jour manqué : <date></date> | [ ] |
 | `backoffice.client.recurring.next` | الموعد القادم | Prochain passage | [ ] |
 | `backoffice.client.recurring.noneRecently` | لا يوجد خلال آخر 10 أيام مبرمجة | Aucune sur les 10 derniers jours prévus | [ ] |
 | `backoffice.client.recurring.noneYet` | لا يوجد إلى حد الآن | Aucune pour l'instant | [ ] |
@@ -1900,10 +1902,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.recurring.reasons.creditLimitExceeded` | سيتجاوز الطلب سقف الدين المسموح. | La commande dépasserait l'encours autorisé. | [ ] |
 | `backoffice.client.recurring.reasons.holderGone` | الشخص الذي وافق لم يعد ضمن الحساب. | La personne qui avait donné son accord n'est plus sur le compte. | [ ] |
 | `backoffice.client.recurring.reasons.invoiceOverdue` | للعميل فاتورة متأخرة. | Une facture du client est en retard. | [ ] |
+| `backoffice.client.recurring.reasons.late` | تعذّر إرسال الطلب في الوقت المناسب. | La commande n'a pas pu être passée à temps. | [ ] |
 | `backoffice.client.recurring.reasons.outOfZone` | أحد العنوانين لم يعد ضمن نطاق الخدمة. | Une des adresses n'est plus desservie. | [ ] |
 | `backoffice.client.recurring.reasons.paymentRefused` | رُفض الدفع: اطلب التفاصيل من موظف الطلبات أو من المحاسب. | Le paiement a été refusé : demandez le détail à un agent ou au comptable. | [ ] |
 | `backoffice.client.recurring.reasons.phoneRequired` | لا يوجد في الحساب رقم هاتف مؤكَّد. | Le compte n'a pas de numéro de téléphone confirmé. | [ ] |
-| `backoffice.client.recurring.reasons.priceChanged` | تغيّر السعر أو الرسوم: في انتظار موافقة العميل. | Le prix ou les frais ont changé : en attente de l'accord du client. | [ ] |
+| `backoffice.client.recurring.reasons.priceChanged` | تغيّر السعر أو الرسوم. | Le prix ou les frais ont changé. | [ ] |
 | `backoffice.client.recurring.reasons.priceUnavailable` | لا يتوفر سعر لهذا الطلب. | Aucun prix n'est disponible pour cette commande. | [ ] |
 | `backoffice.client.recurring.reasons.returnFeeDue` | على العميل رصيد من رسوم الإرجاع. | Le client doit un solde de frais de retour. | [ ] |
 | `backoffice.client.recurring.reasons.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
@@ -1916,6 +1919,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.recurring.status.stopped` | متوقف | Arrêtée | [ ] |
 | `backoffice.client.recurring.status.waiting` | في انتظار موافقة العميل | Attend l'accord du client | [ ] |
 | `backoffice.client.recurring.stoppedOn` | منذ <date></date> | Depuis le <date></date> | [ ] |
+| `backoffice.client.recurring.views.all` | الكل | Toutes | [ ] |
 | `backoffice.client.recurring.views.live` | الجارية | En cours | [ ] |
 | `backoffice.client.recurring.views.stopped` | المتوقفة | Arrêtées | [ ] |
 | `backoffice.client.recurring.views.waiting` | في انتظار العميل | Attend le client | [ ] |

@@ -4920,11 +4920,13 @@
         "note": "The customer manages their recurring orders from their own space: you cannot change them here.",
         "viewsLabel": "Filter recurring orders",
         "views": {
+          "all": "All",
           "live": "Running",
           "waiting": "Waiting for the customer",
           "stopped": "Stopped"
         },
         "empty": {
+          "all": "No recurring order.",
           "live": "No running recurring order.",
           "waiting": "No recurring order is waiting for the customer.",
           "stopped": "No stopped recurring order."
@@ -4946,8 +4948,9 @@
           "stopped": "Stopped"
         },
         "stoppedOn": "Since <date></date>",
+        "missed": "Missed day: <date></date>",
         "reasons": {
-          "priceChanged": "The price or the fees changed: waiting for the customer's yes.",
+          "priceChanged": "The price or the fees changed.",
           "accountSuspended": "The customer's account is suspended.",
           "returnFeeDue": "The customer owes a balance of return fees.",
           "invoiceOverdue": "One of the customer's invoices is overdue.",
@@ -4960,6 +4963,7 @@
           "holderGone": "The person who agreed is no longer on the account.",
           "unavailable": "The source order no longer has all its details.",
           "paymentRefused": "The payment was refused: ask an agent or the accountant for the detail.",
+          "late": "The order could not be placed in time.",
           "unknown": "The order could not be placed."
         }
       }

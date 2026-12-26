@@ -177,15 +177,13 @@ describe("BO-10 DR03 DR12 DR14 DR21 DR25 DR30 tabs of A11", () => {
   const address2 = (search: string) =>
     parseCustomerAddress(new URLSearchParams(search), "agent", "individual");
   it("CMD-11: reads and writes the view of the recurring orders tab", () => {
-    expect(address2("onglet=recurrentes")).toEqual({ tab: "recurrentes", view: "live" });
+    expect(address2("onglet=recurrentes")).toEqual({ tab: "recurrentes", view: "all" });
     expect(address2("onglet=recurrentes&vue=waiting").view).toBe("waiting");
-    expect(address2("onglet=recurrentes&vue=resolved").view).toBe("live");
+    expect(address2("onglet=recurrentes&vue=resolved").view).toBe("all");
     expect(customerAddressToSearch({ tab: "recurrentes", view: "stopped" })).toBe(
       "onglet=recurrentes&vue=stopped",
     );
-    expect(customerAddressToSearch({ tab: "recurrentes", view: "live" })).toBe(
-      "onglet=recurrentes",
-    );
+    expect(customerAddressToSearch({ tab: "recurrentes", view: "all" })).toBe("onglet=recurrentes");
     expect(customerAddressToSearch({ tab: "recurrentes", view: "open" })).toBe(
       "onglet=recurrentes",
     );

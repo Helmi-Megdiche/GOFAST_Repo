@@ -4920,11 +4920,13 @@
         "note": "Le client gère ses commandes récurrentes depuis son espace : vous ne pouvez pas les modifier ici.",
         "viewsLabel": "Filtrer les commandes récurrentes",
         "views": {
+          "all": "Toutes",
           "live": "En cours",
           "waiting": "Attend le client",
           "stopped": "Arrêtées"
         },
         "empty": {
+          "all": "Aucune commande récurrente.",
           "live": "Aucune commande récurrente en cours.",
           "waiting": "Aucune commande récurrente n'attend le client.",
           "stopped": "Aucune commande récurrente arrêtée."
@@ -4946,8 +4948,9 @@
           "stopped": "Arrêtée"
         },
         "stoppedOn": "Depuis le <date></date>",
+        "missed": "Jour manqué : <date></date>",
         "reasons": {
-          "priceChanged": "Le prix ou les frais ont changé : en attente de l'accord du client.",
+          "priceChanged": "Le prix ou les frais ont changé.",
           "accountSuspended": "Le compte du client est suspendu.",
           "returnFeeDue": "Le client doit un solde de frais de retour.",
           "invoiceOverdue": "Une facture du client est en retard.",
@@ -4960,6 +4963,7 @@
           "holderGone": "La personne qui avait donné son accord n'est plus sur le compte.",
           "unavailable": "La commande d'origine n'a plus toutes ses informations.",
           "paymentRefused": "Le paiement a été refusé : demandez le détail à un agent ou au comptable.",
+          "late": "La commande n'a pas pu être passée à temps.",
           "unknown": "La commande n'a pas pu être passée."
         }
       }
