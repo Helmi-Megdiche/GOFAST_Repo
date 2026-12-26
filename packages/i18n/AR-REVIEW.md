@@ -6304,6 +6304,8 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.reopen.notClosed` | لم تعد هذه الشكوى مغلقة. تم تحديث الصفحة. | Cette réclamation n'est plus close. La page a été mise à jour. | [ ] |
 | `claims.detail.reopen.text` | هذه الشكوى مغلقة. يمكنك إعادة فتحها إذا استمرت المشكلة. | Cette réclamation est close. Vous pouvez la rouvrir si le problème continue. | [ ] |
 | `claims.detail.reopen.until` | ممكن حتى | Possible jusqu'au | [ ] |
+| `claims.detail.reply.keptClosed` | نحتفظ بردّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة. | Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation. | [ ] |
+| `claims.detail.reply.keptReopen` | نحتفظ بردّك هنا. لإرساله، أعد فتح الشكوى. | Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation. | [ ] |
 | `claims.detail.reply.label` | ردّك | Votre réponse | [ ] |
 | `claims.detail.reply.refresh` | تحديث المراسلات | Actualiser les échanges | [ ] |
 | `claims.detail.reply.submit` | إرسال | Envoyer | [ ] |
@@ -8612,6 +8614,11 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.weightPrice.refusedTitle` | تم رفض السعر الجديد | Nouveau prix refusé | [ ] |
 | `orders.detail.weightPrice.title` | سعر جديد في انتظار موافقتك | Nouveau prix à accepter | [ ] |
 | `orders.detail.weightPrice.waiting` | {count, plural, one {يوجد طرد وزنه أكبر من المصرَّح به. التسليم في انتظار ردك.} two {يوجد طردان وزنهما أكبر من المصرَّح به. التسليم في انتظار ردك.} few {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} many {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} other {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.}} | {count, plural, one {Un colis pèse plus que déclaré. La livraison attend votre réponse.} other {Des colis pèsent plus que déclaré. La livraison attend votre réponse.}} | [ ] |
+| `orders.ended.delivered` | {count, plural, one {تم تسليم طردك} two {تم تسليم طردَيك} few {تم تسليم # طرود} many {تم تسليم # طردًا} other {تم تسليم # طرد}} | {count, plural, one {Votre colis est livré} other {Vos # colis sont livrés}} | [ ] |
+| `orders.ended.lost` | {count, plural, one {فُقد طردك} two {فُقد طرداك} few {فُقدت # طرود} many {فُقد # طردًا} other {فُقد # طرد}} | {count, plural, one {Votre colis est perdu} other {Vos # colis sont perdus}} | [ ] |
+| `orders.ended.partially_delivered` | تم تسليم جزء من طرودك | Une partie de vos colis est livrée | [ ] |
+| `orders.ended.returned` | {count, plural, one {تمت إعادة طردك إلى المرسل} two {تمت إعادة طردَيك إلى المرسل} few {تمت إعادة # طرود إلى المرسل} many {تمت إعادة # طردًا إلى المرسل} other {تمت إعادة # طرد إلى المرسل}} | {count, plural, one {Votre colis est rendu à l'expéditeur} other {Vos # colis sont rendus à l'expéditeur}} | [ ] |
+| `orders.ended.returnedPartly` | تمت إعادة جزء من طرودك إلى المرسل | Une partie de vos colis est rendue à l'expéditeur | [ ] |
 | `orders.list.allMonths` | كل الأشهر | Tous les mois | [ ] |
 | `orders.list.caption` | قائمة طلباتك | Liste de vos commandes | [ ] |
 | `orders.list.columns.action` | إجراء | Action | [ ] |
@@ -8867,6 +8874,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.keepCopy` | يُنصح بأخذ لقطة شاشة: يتوقف هذا الرابط بعد {hours} ساعة من انتهاء التسليم. | Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison. | [ ] |
 | `recipientLink.metaTitle` | توصيلتك \| GOFAST | Votre livraison \| GOFAST | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
+| `recipientLink.report` | الإبلاغ عن مشكلة | Signaler un problème | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |
 | `recipientLink.share.button` | مشاركة موقعي | Partager ma position | [ ] |
 | `recipientLink.share.confirm` | تأكيد موقعي | Confirmer ma position | [ ] |

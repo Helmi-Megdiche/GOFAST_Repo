@@ -18,6 +18,8 @@ import {
 } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { ArrivalTime } from "@/components/arrival-time";
+import { ORDER_STATUS_LOOK } from "@/components/account/order-status";
+import { EndedSummary } from "@/components/ended-summary";
 import { PageHero } from "@/components/page-hero";
 import { Link, useRouter } from "@/i18n/navigation";
 import { FOUND_TRACKING_CODE } from "@/lib/data/fixtures/tracking";
@@ -175,24 +177,44 @@ export function TrackingView({ code }: { code: string }) {
             {shown?.status === "found" ? (
               <Card className="flex flex-col gap-6">
                 <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-sm text-muted">{t("arrival")}</p>
-                    <p className="font-display text-[44px] leading-tight font-bold">
-                      {shown.tracking.etaUtc ? (
-                        <ArrivalTime value={shown.tracking.etaUtc} />
-                      ) : (
-                        p("time")
-                      )}
-                    </p>
-                  </div>
+                  {FINAL_ORDER_STATES.includes(shown.tracking.status) ? (
+                    <div data-testid="ended-summary" className="flex min-w-0 flex-col gap-1">
+                      <EndedSummary
+                        as="p"
+                        order={{
+                          status: shown.tracking.status,
+                          parcelStatuses: shown.tracking.parcelOutcomes,
+                          history: shown.tracking.history,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-sm text-muted">{t("arrival")}</p>
+                      <p className="font-display text-[44px] leading-tight font-bold">
+                        {shown.tracking.etaUtc ? (
+                          <ArrivalTime value={shown.tracking.etaUtc} />
+                        ) : (
+                          p("time")
+                        )}
+                      </p>
+                    </div>
+                  )}
                   <Badge
                     tone={BADGE_TONE[shown.tracking.status as keyof typeof BADGE_TONE] ?? "info"}
-                    icon="truck"
+                    icon={
+                      FINAL_ORDER_STATES.includes(shown.tracking.status)
+                        ? ORDER_STATUS_LOOK[shown.tracking.status].icon
+                        : "truck"
+                    }
                   >
                     {o(`status.${shown.tracking.status}`)}
                   </Badge>
                 </div>
-                <p className="font-semibold">{clientText(shown.tracking)}</p>
+                {/* Canceled: the line would only repeat the sentence above. */}
+                {shown.tracking.status === "canceled" ? null : (
+                  <p className="font-semibold">{clientText(shown.tracking)}</p>
+                )}
                 {OUTCOMES.includes(shown.tracking.status) ? (
                   <ul className="flex flex-col gap-1 text-sm text-muted">
                     {shown.tracking.parcelOutcomes.map((outcome, index) => (

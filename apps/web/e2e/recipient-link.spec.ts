@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { messages } from "@fastgo/i18n";
-import { axe, LOCALES, noOverflow, shot } from "./helpers";
+import { formatDateParts, messages } from "@fastgo/i18n";
+import { axe, endOrder, ENDED_AT, ENDED_STATES, LOCALES, noOverflow, shot } from "./helpers";
 
 // SUI-02 (R406, T11): the recipient's personal link, on the mock. The fixture token is of the mock order FG-7K4M-2QXP (in transit, code 4827).
 const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";
@@ -307,4 +307,127 @@ test.describe("D2 share the position", () => {
     await expect(page.locator("main")).toContainText("2e étage");
     expect(await axe(page), "axe violations").toEqual([]);
   });
+});
+
+// ── Ended deliveries (D5): no arrival time any more, the outcome and when it happened. ──────────
+const NOW = new Date("2026-12-26T09:00:00.000Z");
+const ALL = ["fr", "ar", "en"] as const;
+type Lang = (typeof ALL)[number];
+
+const endedAt = (lang: Lang) =>
+  formatDateParts(ENDED_AT, lang, "dateTime")
+    .map((part) => part.text)
+    .join("");
+
+/** No arrival label, no time and no [HEURE]. */
+async function expectNoArrival(page: Page, lang: Lang) {
+  const main = page.locator("main");
+  for (const gone of [
+    messages[lang].recipientLink.arrival,
+    messages[lang].recipientLink.arrivalEndOfDay,
+    messages[lang].placeholders.time,
+  ])
+    await expect(main).not.toContainText(gone);
+  await expect(main).not.toContainText(/14[\s\u00a0]?h[\s\u00a0]?20|14:20|2:20/);
+}
+
+for (const lang of ALL) {
+  for (const ended of ENDED_STATES) {
+    test(`D5 SUI-02: a ${ended.status} link says so with no arrival time, ${lang} at 360px`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(NOW);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(`/${lang}/d/${TOKEN}`);
+      await expect(page.getByTestId("delivery-code")).toBeVisible();
+      await endOrder(page, ended.status, [ended.parcel]);
+      await page.reload();
+      const card = page.locator("h1").locator("..");
+      await expect(page.locator("h1")).toHaveText(ended.text[lang]);
+      await expect(card).toContainText(endedAt(lang));
+      await expect(card).toContainText("FG-7K4M-2QXP");
+      await expect(card).toContainText(messages[lang].orders.status[ended.status]);
+      // "Delivery outcome: ... Details per parcel follow." is gone, and one parcel is not listed
+      await expect(page.locator("main")).not.toContainText(
+        /Issue de la livraison|Delivery outcome|نتيجة التوصيل/,
+      );
+      await expect(card.locator("li")).toHaveCount(0);
+      await expectNoArrival(page, lang);
+      await expect(
+        page.locator("main").getByRole("link", { name: messages[lang].recipientLink.report }),
+      ).toHaveAttribute("href", `/${lang}/contact`);
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page), "axe violations").toEqual([]);
+      await shot(page, `D5-link-${ended.status}-${lang}-360`);
+    });
+  }
+
+  test(`D5 SUI-02: a partial delivery of two parcels lists each one, ${lang} at 360px`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${lang}/d/${TOKEN}`);
+    await expect(page.getByTestId("delivery-code")).toBeVisible();
+    await endOrder(page, "partially_delivered", ["handed_over", "returned"]);
+    await page.reload();
+    const line = (n: number, status: "handed_over" | "returned") =>
+      messages[lang].tracking.parcelLine
+        .replace("<n></n>", String(n))
+        .replace("{status}", messages[lang].parcels.status[status]);
+    await expect(page.locator("h1").locator("..").locator("li")).toHaveText([
+      line(1, "handed_over"),
+      line(2, "returned"),
+    ]);
+    await expectNoArrival(page, lang);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+    await shot(page, `D5-link-two-parcels-${lang}-360`);
+  });
+}
+
+test("D5 SUI-02: the count is of the parcels with that outcome; no history entry, no date", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  await endOrder(page, "delivered", ["handed_over", "handed_over"], { history: false });
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Vos 2 colis sont livrés");
+  await expect(page.locator("h1").locator("..")).not.toContainText("2026");
+});
+
+test("D5 SUI-02: one parcel returned and one lost, the sentence speaks for some of them", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  await endOrder(page, "returned", ["returned", "lost"]);
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Une partie de vos colis est rendue à l'expéditeur");
+});
+
+test("D5 SUI-02: an open page whose delivery ends loses the arrival time by itself", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  await page.goto(`/fr/d/${TOKEN}`);
+  const main = page.locator("main");
+  const [, onTheWay] = messages.fr.driverTracking.onTheWay.split("</name>");
+  await expect(main).toContainText(onTheWay!.trim());
+  await expect(main).toContainText(messages.fr.recipientLink.arrival);
+  await endOrder(page, "delivered", ["handed_over"]);
+  await page.clock.fastForward(DRIVER_POLL_MS + 1000);
+  await expect(page.locator("h1")).toHaveText("Votre colis est livré");
+  await expectNoArrival(page, "fr");
+});
+
+test("D5 SUI-02: a delivery under way has no report button", async ({ page }) => {
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.locator("main")).toContainText(messages.fr.recipientLink.arrival);
+  await expect(
+    page.locator("main").getByRole("link", { name: /Signaler un problème/ }),
+  ).toHaveCount(0);
 });

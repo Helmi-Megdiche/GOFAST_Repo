@@ -34,8 +34,6 @@ export function ClaimDetailView({ reference, space }: { reference: string; space
     (session) => claimsPort().get(session, reference),
     reference,
   );
-  // Kept here, not in Found: a reload that fails swaps Found for the error, which would drop it.
-  const [notice, setNotice] = useState<"notClosed" | "closedNow" | null>(null);
 
   if (state.status === "loading") {
     return (
@@ -67,16 +65,7 @@ export function ClaimDetailView({ reference, space }: { reference: string; space
       </Card>
     );
   }
-  return (
-    <Found
-      claim={state.data.claim}
-      space={space}
-      onChanged={reload}
-      onRefresh={refresh}
-      notice={notice}
-      setNotice={setNotice}
-    />
-  );
+  return <Found claim={state.data.claim} space={space} onRefresh={refresh} />;
 }
 
 type Notice = "notClosed" | "closedNow" | null;
@@ -84,18 +73,14 @@ type Notice = "notClosed" | "closedNow" | null;
 function Found({
   claim,
   space,
-  onChanged,
   onRefresh,
-  notice,
-  setNotice,
 }: {
   claim: ClaimDetail;
   space: OrderSpace;
-  onChanged: () => void;
+  /** Behind what is shown. Never a reload: one that fails swaps the page, and the typed reply, for an error. */
   onRefresh: () => Promise<boolean>;
-  notice: Notice;
-  setNotice: (notice: Notice) => void;
 }) {
+  const [notice, setNotice] = useState<Notice>(null);
   const t = useTranslations("claims.detail");
   const c = useTranslations("claims.category");
   const app = useAppFrame();
@@ -143,26 +128,16 @@ function Found({
               ))}
             </ul>
           </Card>
-          {claim.canReply ? (
-            <ReplyForm
-              reference={claim.ref}
-              onChanged={onChanged}
-              onRefresh={onRefresh}
-              onStale={(kind) => {
-                setNotice(kind);
-                onChanged();
-              }}
-            />
-          ) : null}
+          {/* Always there: a claim closed meanwhile must not throw away what was typed. */}
+          <ReplyForm
+            claim={claim}
+            closed={!claim.canReply}
+            canReopen={claim.canReopen}
+            onRefresh={onRefresh}
+            onStale={setNotice}
+          />
           {claim.canReopen ? (
-            <ReopenBlock
-              claim={claim}
-              onChanged={onChanged}
-              onStale={(kind) => {
-                setNotice(kind);
-                onChanged();
-              }}
-            />
+            <ReopenBlock claim={claim} onRefresh={onRefresh} setNotice={setNotice} />
           ) : null}
         </div>
 
@@ -261,16 +236,20 @@ function MessageItem({
 }
 
 function ReplyForm({
-  reference,
-  onChanged,
+  claim,
+  closed,
+  canReopen,
   onRefresh,
   onStale,
 }: {
-  reference: string;
-  onChanged: () => void;
+  claim: ClaimDetail;
+  /** No reply can be sent: the form only keeps what was typed, if anything. */
+  closed: boolean;
+  canReopen: boolean;
   onRefresh: () => Promise<boolean>;
   onStale: (kind: "closedNow") => void;
 }) {
+  const reference = claim.ref;
   const t = useTranslations("claims.detail.reply");
   const d = useTranslations("claims.detail");
   const n = useTranslations("claims.new");
@@ -292,6 +271,9 @@ function ReplyForm({
   const stillHere = useStillHere();
   /** A reply whose answer was lost may be there already. */
   const [maybeSent, setMaybeSent] = useState(false);
+  /** The reply was sent, but the thread could not be read again: what was on screen then. Any good read replaces it. */
+  const [unread, setUnread] = useState<ClaimDetail | null>(null);
+  const sentUnread = unread === claim;
   const lostSend = useLostSend();
   const refreshing = useRef(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -319,9 +301,10 @@ function ReplyForm({
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (inFlight.current || !session) return;
+    if (closed || inFlight.current || !session) return;
     setProblem(null);
     setMaybeSent(false);
+    setUnread(null);
     setRefreshFailed(false);
     if (!message.trim()) {
       setError(e("messageRequired"));
@@ -366,9 +349,14 @@ function ReplyForm({
         keys.forget(fingerprint);
         setMessage("");
         attachments.clear();
-        onChanged();
+        // Not awaited: the next reply can be typed meanwhile.
+        void onRefresh().then((read) => setUnread(read ? null : claim));
       } else if (result.status === "closed" || result.status === "archived") {
-        onStale("closedNow");
+        // Behind what is shown, as onReadAgain: a failed read keeps the page and the text.
+        const read = await onRefresh();
+        if (!stillHere(session.accountId)) return;
+        if (read) onStale("closedNow");
+        else setProblem(d("error.title"));
       } else if (result.status === "refused" && result.error === "attachmentsExpired") {
         if (lostSend.wasSent(files)) setMaybeSent(true);
         else {
@@ -393,17 +381,35 @@ function ReplyForm({
     release();
   };
 
+  if (closed && !message && attachments.rows.length === 0 && !sentUnread) return null;
+
   return (
     <Card>
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Field label={t("label")} error={error} required>
           <Textarea
             value={message}
-            readOnly={busy}
+            readOnly={busy || closed}
             onChange={(event) => setMessage(event.target.value)}
           />
         </Field>
         {problem ? <Alert tone="error">{problem}</Alert> : null}
+        {sentUnread ? (
+          <Alert tone="error">
+            <span className="flex flex-col items-start gap-2">
+              {d("error.title")}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-11"
+                onClick={onReadAgain}
+              >
+                {t("refresh")}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
         {maybeSent ? (
           <Alert tone="error">
             <span className="flex flex-col items-start gap-2">
@@ -424,13 +430,16 @@ function ReplyForm({
         <AttachmentsField
           attachments={attachments}
           blocked={filesBlocked}
-          locked={busy}
+          locked={busy || closed}
           actions={
-            <Button type="submit" aria-disabled={busy || undefined}>
-              {busy && attachments.rows.some(isPendingRow) ? n("sendingFiles") : t("submit")}
-            </Button>
+            closed ? null : (
+              <Button type="submit" aria-disabled={busy || undefined}>
+                {busy && attachments.rows.some(isPendingRow) ? n("sendingFiles") : t("submit")}
+              </Button>
+            )
           }
         />
+        {closed ? <Alert tone="info">{t(canReopen ? "keptReopen" : "keptClosed")}</Alert> : null}
       </form>
     </Card>
   );
@@ -438,14 +447,15 @@ function ReplyForm({
 
 function ReopenBlock({
   claim,
-  onChanged,
-  onStale,
+  onRefresh,
+  setNotice,
 }: {
   claim: ClaimDetail;
-  onChanged: () => void;
-  onStale: (kind: "notClosed") => void;
+  onRefresh: () => Promise<boolean>;
+  setNotice: (notice: Notice) => void;
 }) {
   const t = useTranslations("claims.detail.reopen");
+  const d = useTranslations("claims.detail");
   const e = useTranslations("claims.new.errors");
   const session = useSession();
   const locale = useLocale();
@@ -460,9 +470,14 @@ function ReopenBlock({
     try {
       const result = await claimsPort().reopen(session, claim.ref);
       if (!stillHere(session.accountId)) return;
-      if (result.status === "reopened") onChanged();
-      else if (result.status === "denied") setProblem(e("refused"));
-      else onStale("notClosed");
+      if (result.status === "denied") setProblem(e("refused"));
+      else {
+        // Behind what is shown: a failed read must not swap the page, and the typed reply, for an error.
+        const read = await onRefresh();
+        if (!stillHere(session.accountId)) return;
+        if (read) setNotice(result.status === "reopened" ? null : "notClosed");
+        else setProblem(d("error.title"));
+      }
     } catch (error) {
       if (!stillHere(session.accountId)) return;
       if (error instanceof AuthRequiredError) {

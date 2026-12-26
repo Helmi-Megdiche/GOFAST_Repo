@@ -1805,6 +1805,13 @@
    "prs": [673]
   },
   {
+   "id": "WC4",
+   "group": "clientextras",
+   "title": "The recipient's page and the public tracking say how an ended delivery ended instead of an arrival time, and a typed claim reply is kept when GOFAST closes the claim (SUI-01, SUI-02, ESP-06)",
+   "state": "done",
+   "prs": [683]
+  },
+  {
    "id": "ZC6",
    "group": "clientextras",
    "title": "Android client app: close the account, with the reason when it is refused (ESP-02, R105, APP-06)",
