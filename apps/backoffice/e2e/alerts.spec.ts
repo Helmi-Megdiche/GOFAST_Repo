@@ -292,7 +292,7 @@ test("R604 a TTN alert names its invoice or credit note, in the tray and in the 
     "Facture FAC-2026-0000012 refusée par TTN, à corriger par un avoir",
     "Avoir AV-2026-0000003 refusé par TTN, à vérifier",
     "FAC-2026-0000014 : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN",
-    "FAC-2026-0000015 : TTN refuse de dire s'il a reçu ce document, il attend ; à vérifier auprès de TTN",
+    "FAC-2026-0000015 : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN",
   ];
   for (const text of texts) await expect(rows(page).filter({ hasText: text })).toHaveCount(1);
   await expect(
