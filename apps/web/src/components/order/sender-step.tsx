@@ -129,6 +129,12 @@ function SenderForm({
           address={addressField.value}
           landmark={landmark}
           mayPrefill={() => JSON.stringify(loadDraft()?.sender) === JSON.stringify(draft.sender)}
+          inAddress={() => {
+            const at = document.activeElement;
+            return (
+              addressBox.current?.contains(at) === true || at?.getAttribute("name") === "landmark"
+            );
+          }}
           onFill={(address, mark) => {
             addressField.onChange(address);
             setValue("landmark", mark);

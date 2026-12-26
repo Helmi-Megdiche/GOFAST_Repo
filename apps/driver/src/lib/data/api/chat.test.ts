@@ -26,7 +26,9 @@ function setup(handler: (request: Request) => Promise<Response>) {
   const chat = createApiChat(
     {
       currentSession: () =>
-        current === null ? null : { driverId: current, firstName: "Sami", deviceId: "d" },
+        current === null
+          ? null
+          : { driverId: current, firstName: "Sami", deviceId: "d", managerPhone: null },
     },
     {
       fetch: fetchImpl,

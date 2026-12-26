@@ -81,7 +81,9 @@ function setup(
   const port = createApiMissions(
     {
       currentSession: () =>
-        options.signedIn === false ? null : { driverId: DRIVER, firstName: "Sami", deviceId: "d" },
+        options.signedIn === false
+          ? null
+          : { driverId: DRIVER, firstName: "Sami", deviceId: "d", managerPhone: null },
     },
     { get: dutyGet },
     {
@@ -577,7 +579,14 @@ describe("R502 POST /v1/missions/{id}/photos", () => {
     };
     const make = (uploadTimeoutMs?: number) =>
       createApiMissions(
-        { currentSession: () => ({ driverId: DRIVER, firstName: "Sami", deviceId: "d" }) },
+        {
+          currentSession: () => ({
+            driverId: DRIVER,
+            firstName: "Sami",
+            deviceId: "d",
+            managerPhone: null,
+          }),
+        },
         { get: async () => ({ onDuty: true, since: null }) },
         {
           fetch: slow,

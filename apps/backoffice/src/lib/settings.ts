@@ -1,5 +1,11 @@
 import type { components, paths } from "@fastgo/contract";
-import { parseMillimes, rightOf, toLatinDigits, type BackofficeRole } from "@fastgo/domain";
+import {
+  normalizePhone,
+  parseMillimes,
+  rightOf,
+  toLatinDigits,
+  type BackofficeRole,
+} from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { listAnswer, sendStep, type ListAnswer, type StepAnswerOf } from "./answers";
 import type { ApiClient } from "./api";
@@ -44,6 +50,8 @@ const GROUPS = {
     "mission_offer_seconds",
     "mission_refusals_alert",
     "driver_presence_seconds",
+    // AL20: the number the driver app calls.
+    "driver_manager_phone",
   ],
   alerts: [
     "driver_alerts_escalate_count",
@@ -142,6 +150,8 @@ export type ShownValue =
   | { kind: "noLimit" }
   | { kind: "money"; millimes: number }
   | { kind: "time"; hhmm: string }
+  /** E.164, from the digits the API keeps. */
+  | { kind: "phone"; phone: string }
   | { kind: "kilograms"; grams: number }
   | { kind: (typeof NUMBER_UNITS)[number] | "number"; n: number };
 
@@ -167,10 +177,12 @@ export function parseKgToGrams(input: string): number | null {
 /** How a value reads: whole minutes of seconds as minutes, an unknown unit as the bare number. */
 export function displayValue(value: number | null, unit: string, exact = false): ShownValue {
   if (value === null) {
-    if (unit === "months" || unit === "time" || unit === "texts") return { kind: "toSet" };
+    if (unit === "months" || unit === "time" || unit === "texts" || unit === "phone")
+      return { kind: "toSet" };
     return { kind: unit === "grams" || unit === "centimeters" ? "noLimit" : "off" };
   }
   if (unit === "time") return { kind: "time", hhmm: formatTime(value) };
+  if (unit === "phone") return { kind: "phone", phone: `+${value}` };
   if (unit === "grams") return { kind: "kilograms", grams: value };
   if (unit === "millimes") return { kind: "money", millimes: value };
   if (!exact && unit === "seconds" && value > 0 && value % 60 === 0)
@@ -187,7 +199,10 @@ export type ValueRules = {
 };
 export type ValueParse =
   | { ok: true; value: number | null }
-  | { ok: false; error: "required" | "invalid" | "invalidTime" | "bounds" | "unchanged" };
+  | {
+      ok: false;
+      error: "required" | "invalid" | "invalidTime" | "invalidPhone" | "bounds" | "unchanged";
+    };
 
 export function parseSettingValue(
   text: string,
@@ -205,6 +220,10 @@ export function parseSettingValue(
     } else if (rules.unit === "time") {
       value = parseTime(text);
       if (value === null) return { ok: false, error: "invalidTime" };
+    } else if (rules.unit === "phone") {
+      const phone = normalizePhone(text);
+      if (phone === null) return { ok: false, error: "invalidPhone" };
+      value = Number(phone.slice(1));
     } else if (rules.unit === "grams") {
       value = parseKgToGrams(text);
       if (value === null) return { ok: false, error: "invalid" };

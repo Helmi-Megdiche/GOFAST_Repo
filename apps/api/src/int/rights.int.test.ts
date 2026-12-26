@@ -743,9 +743,13 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.company_members": { t: ["INSERT", "SELECT"] },
   // GH-205 (0022): the pre-session reads of the driver sign-in (the hint, the sign-in row, the session's phone check).
   "core.driver_devices": {
-    c: { SELECT: ["device_hash", "driver_id", "id", "pin_hash", "removed_at"] },
+    c: {
+      SELECT: ["device_hash", "driver_id", "id", "pin_changed_at", "pin_hash", "removed_at"],
+    },
   },
   "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty"] } },
+  // LIV-01 (0197): the number DriverMe gives
+  "core.pricing_settings": { c: { SELECT: ["driver_manager_phone"] } },
 };
 
 // GH-181 (0034): the owner of the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
@@ -1329,11 +1333,19 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "id",
         "last_seen_at",
         "live_seen_at", // LIVE3 (0061)
+        "pin_hash", // LIV-01 (0197): change_driver_pin compares it under its lock
         "platform", // 0106: the drivers list
         "removed_at",
       ],
       INSERT: ["device_hash", "driver_id", "enrolled_at", "label", "pin_hash"],
-      UPDATE: ["last_seen_at", "live_seen_at", "platform", "removed_at"], // GH-293 (0046): the enrolment sets the platform right after the insert
+      UPDATE: [
+        "last_seen_at",
+        "live_seen_at",
+        "pin_changed_at", // LIV-01 (0197), with pin_hash
+        "pin_hash",
+        "platform",
+        "removed_at",
+      ], // GH-293 (0046): the enrolment sets the platform right after the insert
     },
   },
   "gestion.audit_events": { t: ["INSERT"] },
@@ -2175,6 +2187,7 @@ const SETTING_COLUMNS = [
   "claim_flat_cap_millimes",
   "claim_reopen_days",
   "claim_answer_hours",
+  "driver_manager_phone", // AL20 (0197)
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)

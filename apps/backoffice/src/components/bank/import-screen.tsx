@@ -85,8 +85,9 @@ export function ImportScreen() {
   const [newName, setNewName] = useState("");
   const [noAccount, setNoAccount] = useState(false);
   const [edited, setEdited] = useState<BankColumns | null>(null);
-  // The guess made again for the separator the person chose.
-  const [guessedAgain, setGuessedAgain] = useState<ReturnType<typeof guessStatement> | null>(null);
+  // The offer the edits by hand started from: another account offers other columns, never those the edits hold. Another separator
+  // makes a new one.
+  const [base, setBase] = useState<ReturnType<typeof guessStatement> | null>(null);
   // With the lines the import took as already known, as the preview read them.
   const [result, setResult] = useState<{
     statement: BankStatementImported;
@@ -126,7 +127,7 @@ export function ImportScreen() {
     [text, columns, today],
   );
   // Until the person points at another amount column.
-  const offered = guessedAgain ?? preset ?? guess;
+  const offered = base ?? preset ?? guess;
   const uncertain =
     !!offered?.uncertain &&
     JSON.stringify(columns?.amount) === JSON.stringify(offered.columns.amount);
@@ -146,7 +147,7 @@ export function ImportScreen() {
     setPicked(file);
     setLoaded(null);
     setEdited(null);
-    setGuessedAgain(null);
+    setBase(null);
     setFileProblem(null);
     setRemoved(false);
     setNotCompared(false);
@@ -291,9 +292,12 @@ export function ImportScreen() {
               onChange={(next) => {
                 step.setError(null);
                 // Another separator cuts other columns: they are guessed again.
-                if (next.delimiter === columns.delimiter) return setEdited(next);
+                if (next.delimiter === columns.delimiter) {
+                  setBase(offered);
+                  return setEdited(next);
+                }
                 const again = guessStatement(text, next.delimiter);
-                setGuessedAgain(again);
+                setBase(again);
                 setEdited(again.columns);
               }}
             />
@@ -305,7 +309,11 @@ export function ImportScreen() {
 
       <Step title={p("step3")}>
         {warnings ? (
-          <PreviewWarnings {...warnings} uncertain={uncertain} changed={changed} />
+          <PreviewWarnings
+            {...warnings}
+            uncertain={uncertain || warnings.amountElsewhere}
+            changed={changed}
+          />
         ) : null}
         {read ? <Preview read={read} /> : <p className="text-muted">{p("waiting")}</p>}
         {read && read.lines.length > 0 ? (

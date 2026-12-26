@@ -234,7 +234,7 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). Left: a real phone on a real server, and a try on a real iPhone"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). The driver can change their PIN, call the manager and read the help from the profile (ZC11). Left: a real phone on a real server, and a try on a real iPhone"
   },
   "LIV-02": {
    "state": "partial",
@@ -529,6 +529,14 @@
    "state": "done",
    "prs": [670],
    "note": "To try on a real phone with the clock 10 minutes ahead and behind"
+  },
+  {
+   "id": "ZC11",
+   "group": "jan15",
+   "title": "The driver calls the manager, changes their PIN and reads the help from their profile",
+   "state": "done",
+   "prs": [675],
+   "note": "GOFAST gives the number to call; the row is hidden until then. To try on a real phone"
   },
   {
    "id": "ZC9",
@@ -1330,7 +1338,7 @@
    "group": "borest",
    "title": "Import of a bank statement (CSV of any bank, columns chosen on screen), its lines matched to the payments",
    "state": "done",
-   "prs": [607, 629]
+   "prs": [607, 629, 676]
   },
   {
    "id": "ZA1",

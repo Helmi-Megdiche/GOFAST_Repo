@@ -71,6 +71,18 @@ export class DriverController {
     return this.drivers.me(req.actor as Signed);
   }
 
+  @Put("driver/pin")
+  @HttpCode(204)
+  @Operation("changeDriverPin")
+  async changeDriverPin(
+    @Body() body: Schemas["DriverPinChange"],
+    @Req() req: FastifyRequest,
+  ): Promise<void> {
+    // The session this request came with, as the sign-out finds it: the bearer, else the cookie.
+    const id = req.bearerSession ?? (req.cookies ?? {})[this.cookie.cookieName]!;
+    await this.drivers.changePin(req.actor as Signed, id, body);
+  }
+
   @Get("driver/duty")
   @HttpCode(200)
   @Operation("getDriverDuty")

@@ -227,7 +227,14 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     const r = await signIn(d.deviceId);
     expect([r.statusCode, r.json()]).toEqual([
       201,
-      { driver_id: d.driverId, first_name: "Sami", on_duty: false, session_token: null },
+      {
+        driver_id: d.driverId,
+        first_name: "Sami",
+        on_duty: false,
+        manager_phone: null,
+        pin_changed_at: null,
+        session_token: null,
+      },
     ]);
     const set = String([r.headers["set-cookie"]].flat()[0]);
     expect(set).toMatch(/HttpOnly/i);
@@ -236,7 +243,13 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     const me = await call("GET", "/v1/driver/session", { cookie: cookieOf(r) });
     expect([me.statusCode, me.json()]).toEqual([
       200,
-      { driver_id: d.driverId, first_name: "Sami", on_duty: false },
+      {
+        driver_id: d.driverId,
+        first_name: "Sami",
+        on_duty: false,
+        manager_phone: null,
+        pin_changed_at: null,
+      },
     ]);
     expect(me.headers.date).toBeTruthy();
   });

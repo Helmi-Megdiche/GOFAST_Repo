@@ -41,6 +41,7 @@ type FieldProblem =
   | "required"
   | "invalid"
   | "invalidTime"
+  | "invalidPhone"
   | "outOfBounds"
   | "unchanged"
   | "textsRequired"
@@ -59,14 +60,16 @@ const UNITS = [
   "time",
   "grams",
   "centimeters",
+  "phone",
 ] as const;
 /** What the box that takes the value away says, by unit. */
-const OFF_LABELS: Record<string, "noPeriod" | "noLimit" | "noTime" | "noTexts"> = {
+const OFF_LABELS: Record<string, "noPeriod" | "noLimit" | "noTime" | "noTexts" | "noPhone"> = {
   months: "noPeriod",
   grams: "noLimit",
   centimeters: "noLimit",
   time: "noTime",
   texts: "noTexts",
+  phone: "noPhone",
 };
 const NO_TEXTS: SettingTexts = { fr: "", ar: "", en: "" };
 
@@ -203,24 +206,29 @@ export function RequestDialog({
               label={t(`label.${labelKey}`)}
               required
               hint={
-                target.unit === "millimes" || target.unit === "time"
-                  ? undefined
-                  : t.rich("bounds", {
-                      min: () => <Ltr>{bound(target.minimum, target.unit)}</Ltr>,
-                      max: () => <Ltr>{bound(target.maximum, target.unit)}</Ltr>,
-                    })
+                target.unit === "phone"
+                  ? t("phoneHint")
+                  : target.unit === "millimes" || target.unit === "time"
+                    ? undefined
+                    : t.rich("bounds", {
+                        min: () => <Ltr>{bound(target.minimum, target.unit)}</Ltr>,
+                        max: () => <Ltr>{bound(target.maximum, target.unit)}</Ltr>,
+                      })
               }
               error={problem ? t(problem) : undefined}
             >
               <Input
                 ref={input}
                 dir="ltr"
+                type={target.unit === "phone" ? "tel" : undefined}
                 inputMode={
                   target.unit === "millimes" || target.unit === "grams"
                     ? "decimal"
-                    : target.unit === "time"
-                      ? "text"
-                      : "numeric"
+                    : target.unit === "phone"
+                      ? "tel"
+                      : target.unit === "time"
+                        ? "text"
+                        : "numeric"
                 }
                 placeholder={target.unit === "time" ? formatTime(17 * 60 + 30) : undefined}
                 autoComplete="off"

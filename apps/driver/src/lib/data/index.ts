@@ -183,6 +183,7 @@ export type {
   CashSession,
   CashSessionStatus,
   CashTotals,
+  ChangePinResult,
   MissionCashReason,
   MissionCashRecord,
   DeliveryFailure,
