@@ -523,6 +523,13 @@
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
+   "id": "ZC8",
+   "group": "jan15",
+   "title": "The driver sees their vehicle and papers with the end dates, a warning before a paper ends, and a lamp button in the scan",
+   "state": "progress",
+   "note": "The lamp is still to try on a real phone"
+  },
+  {
    "id": "ZC4",
    "group": "jan15",
    "title": "Security scan (OWASP ZAP) of the website, the back office, the driver app and the API, one run per role",
