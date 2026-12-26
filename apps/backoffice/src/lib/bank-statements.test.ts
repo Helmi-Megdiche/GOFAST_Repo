@@ -536,6 +536,16 @@ describe("FIN-11 previewWarnings", () => {
     expect(elsewhere([...sides, "03/12/2026;C;0;0;50"], "Date;Libellé;Débit;Crédit;Montant")).toBe(
       true,
     );
+    expect(
+      elsewhere([...sides, "03/12/2026;C;0;0;50"], "Date;Libellé;Débit;Crédit;Mouvement"),
+    ).toBe(true);
+    // the opening balance left out by hand: the names are still those of the header
+    const opening = [HEADER, "01/12/2026;SOLDE INITIAL;0;0;500", ...sides, "03/12/2026;C;0;0;50"];
+    const below = { ...guessColumns(opening.join("\n")), first_row: 3 };
+    expect(warnings(opening.join("\n"), below).amountElsewhere).toBe(true);
+    expect(warnings(opening.slice(0, -1).join("\n"), below).amountElsewhere).toBe(false);
+    // a dated total has both sides
+    expect(elsewhere([...sides, "03/12/2026;TOTAL;1200;300;900"])).toBe(false);
     expect(elsewhere(sides)).toBe(false);
     expect(elsewhere([...sides, "03/12/2026;C;0;0;0,000"])).toBe(false);
     expect(

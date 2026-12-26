@@ -378,7 +378,8 @@ const DOUBTFUL_DAYS = 400;
  * that day and month may be swapped; `wider`, data rows with more cells than the header (or than most rows), as when the separator
  * is also the decimal mark; `multiline`, rows with a cell over several lines, as when a stray quote took the rows up to the next one;
  * `oneSide`, every amount in or every amount out though one column says both; `decimalDoubt`, amounts whose decimal mark is not clear;
- * `amountElsewhere`, with a debit and a credit, a data row skipped for its amount that has one in another column named for amounts.
+ * `amountElsewhere`, with a debit and a credit, a data row with neither that has an amount in another column named for
+ * amounts.
  */
 export function previewWarnings(text: string, columns: BankColumns, today: string) {
   const { lines: all, skipped } = readBankLines(text, { ...columns, first_row: 1 }, today);
@@ -436,18 +437,23 @@ export function previewWarnings(text: string, columns: BankColumns, today: strin
     (marked.length > 0 &&
       marked.length < written.length &&
       marked.every((m) => m[2]!.length === 3));
-  const others = header.flatMap((cell, column) => {
+  // The row that names the columns, also when the person left out rows below it.
+  const named = findHeader(rows.slice(0, columns.first_row - 1)).header;
+  const others = (rows[named] ?? header).flatMap((cell, column) => {
     const name = fold(cell);
-    return says("amount", name) && !COUNTED.test(name) && !money.includes(column) ? [column] : [];
+    const isAmount = says("amount", name) || (WEAK.amount.test(name) && !notMoney(name));
+    return isAmount && !COUNTED.test(name) && !money.includes(column) ? [column] : [];
   });
+  // Not zero, in Latin or Arabic-Indic digits.
+  const some = (row: number, column: number) => /[1-9١-٩۱-۹]/.test(rows[row - 1]?.[column] ?? "");
   const amountElsewhere =
     amount.kind === "split" &&
     skipped.some(
       ({ row, reason }) =>
         reason === "amount" &&
         row >= columns.first_row &&
-        // Not zero, in Latin or Arabic-Indic digits.
-        others.some((c) => /[1-9١-٩۱-۹]/.test(rows[row - 1]?.[c] ?? "")),
+        !money.some((c) => some(row, c)) &&
+        others.some((c) => some(row, c)),
     );
   return { above, multiline, dateOrder, wider, oneSide, decimalDoubt, amountElsewhere };
 }

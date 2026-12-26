@@ -293,7 +293,7 @@ export function ImportScreen() {
                 step.setError(null);
                 // Another separator cuts other columns: they are guessed again.
                 if (next.delimiter === columns.delimiter) {
-                  setBase(base ?? offered);
+                  setBase(offered);
                   return setEdited(next);
                 }
                 const again = guessStatement(text, next.delimiter);
