@@ -3,7 +3,7 @@
 // RV-12: each guard line has a twin, a copy with that guard broken, which MUST fail the checks. Fake values only.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -230,11 +230,13 @@ test("summary.md: the result first, the figures, no address", () => {
 test("a report that cannot be written is incomplete, not node's own exit 1", () => {
   const dir = mkdtempSync(join(TMP, "full-"));
   mkdirSync(join(dir, "raw"));
-  mkdirSync(join(dir, "summary.md")); // writing it fails, as on a full disk
+  mkdirSync(join(dir, "result.json")); // writing it fails, as on a full disk
+  writeFileSync(join(dir, "summary.md"), "# Load test result: PASS"); // a half-written one
   writeFileSync(join(dir, "raw", "summary.json"), JSON.stringify(good()));
   const args = ["run", dir, "0", JSON.stringify(PLAN), "local", "7", "abc"];
   const exit = (file) => spawnSync(process.execPath, [file, ...args], { encoding: "utf8" }).status;
   assert.equal(exit(join(K6, "report.mjs")), 3);
+  assert.equal(existsSync(join(dir, "summary.md")), false);
   // twin: without the catch it would read as "too slow"
   const broken = source("report.mjs").replace("process.exitCode = 3;", "throw e;");
   mkdirSync(join(dir, "twin"));

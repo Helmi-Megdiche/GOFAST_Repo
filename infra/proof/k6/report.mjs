@@ -2,7 +2,7 @@
 //   node report.mjs run <dir> <k6 exit> <plan json> <target> <orders before> <commit>   writes summary.md and result.json
 //   node report.mjs sweep <dir> <k6 exit>
 // Exit codes: 0 pass   1 too slow or errors   3 incomplete
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LIMITS, MIX } from "./plan.mjs";
 
@@ -126,13 +126,13 @@ function main() {
   } else {
     const plan = JSON.parse(planText);
     const v = verdict({ k6rc, summary, plan });
-    writeFileSync(join(dir, "summary.md"), markdown(v, { plan, target, before, commit }));
     const { orders_per_hour, minutes, p95_ms } = plan;
     const figures = { orders_per_hour, minutes, p95_ms };
     writeFileSync(
       join(dir, "result.json"),
       `${JSON.stringify({ ...v, target, commit, figures, orders_before: Number(before) }, null, 2)}\n`,
     );
+    writeFileSync(join(dir, "summary.md"), markdown(v, { plan, target, before, commit }));
     console.log([`k6: ${v.result}`, ...v.reasons.map((r) => `  ${r}`)].join("\n"));
     process.exitCode = v.exit;
   }
@@ -145,5 +145,8 @@ if (process.argv[1]?.endsWith("report.mjs")) {
     // node's own exit for a crash is 1, which here says "too slow": a report that could not be written is incomplete
     console.error(`k6: the report could not be written (${e.code ?? e.name})`);
     process.exitCode = 3;
+    // no half-written "PASS" for a person to read
+    if (process.argv[2] === "run")
+      rmSync(join(process.argv[3], "summary.md"), { force: true, recursive: true });
   }
 }
