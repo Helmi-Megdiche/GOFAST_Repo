@@ -12,6 +12,7 @@ function world(phoneOut: number) {
   let out = phoneOut;
   /** Stands still while the phone sleeps. */
   let passed = 5_000;
+  let slow = false;
   let network: "up" | "down" | "answerLost" = "up";
   let id = 0;
   const stored = new Map<string, { at: number; taken: number }>();
@@ -55,10 +56,15 @@ function world(phoneOut: number) {
       uuid: () => `e${++id}`,
       send: async (items) => {
         const heard = clock.asking();
-        if (clock.certain() !== "yes") first.add(items[0]!.eventId);
+        if (clock.certain() !== "yes")
+          for (const i of items.length > 2 ? [] : items) first.add(i.eventId);
         if (network === "down") return { kind: "unavailable" };
         const result = answer(items);
         if (network === "answerLost") return { kind: "unavailable" };
+        if (slow) {
+          real += 13_000;
+          passed += 13_000;
+        }
         heard(new Date(Math.floor(real / 1000) * 1000).toUTCString());
         return result;
       },
@@ -80,17 +86,18 @@ function world(phoneOut: number) {
     async flush() {
       await sender.flush();
     },
-    /** Time passes, a fix every 15 s. `dozing`: the count of time passed misses a third of it (screen locked). */
-    async drive(minutes: number, dozing = false) {
+    /** Time passes, a fix every 15 s. `counted`: what the count of time passed sees of it (screen locked: less). */
+    async drive(minutes: number, counted = 15_000) {
       for (let i = 0; i < minutes * 4; i += 1) {
         real += 15_000;
-        passed += dozing ? 10_000 : 15_000;
+        passed += counted;
         await this.fix();
       }
     },
     sleep(minutes: number) {
       real += minutes * MIN;
     },
+    slow: (state: boolean) => (slow = state),
     setPhone: (ms: number) => (out = ms),
     network: (state: typeof network) => (network = state),
     waiting: () => sender.size(),
@@ -98,7 +105,7 @@ function world(phoneOut: number) {
     requests,
     ignored: () => ignored.size,
     made: () => id,
-    /** The points that left while the server's time was in doubt: one per request. */
+    /** The points that left while the server's time was in doubt: two per request at most. */
     first: () => first.size,
     /** R302, R305: dispatch sees no position under 300 s old. */
     lost: () => lastPosition === null || real - lastPosition > 300_000,
@@ -148,7 +155,10 @@ describe("T13 R302 R305 R407 LIV-02 positions of a phone with a wrong clock", ()
     expect(w.waiting()).toBe(0);
     expect(w.ignored()).toBe(0);
     expect(w.points().length).toBeGreaterThanOrEqual(18);
-    expect(w.worst()).toBeLessThanOrEqual(12_000);
+    // The point sent in the first minute of doubt keeps the time it left with.
+    expect(w.points().filter((p) => Math.abs(p.at - p.taken) > 12_000).length).toBeLessThanOrEqual(
+      1,
+    );
     expect(w.lost()).toBe(false);
   });
 
@@ -214,24 +224,70 @@ describe("T13 R302 R305 R407 LIV-02 positions of a phone with a wrong clock", ()
     expect(w.points()).toHaveLength(w.made());
   });
 
-  it("T13 R402 screen locked without network, the wrong clock put right as the network returns: the points taken before keep their real time", async () => {
-    const w = world(-10 * MIN);
+  it.each([
+    [14_000, 0],
+    [10_000, 3],
+    [9_000, 0],
+    [7_000, 20],
+    [5_000, 0],
+    [3_000, 3],
+  ])(
+    "T13 R402 screen locked (%i ms counted of 15 s, a fix %i s late) without network, the wrong clock put right as the network returns: the points taken before keep their real time",
+    async (counted, late) => {
+      const w = world(-10 * MIN);
+      w.open();
+      w.hear();
+      await w.drive(2, counted);
+      w.network("down");
+      await w.drive(40, counted);
+      w.setPhone(0);
+      w.sleep(late / 60);
+      await w.drive(1, counted);
+      w.network("up");
+      await w.drive(4, counted);
+      await w.flush();
+      expect(w.waiting() + w.ignored()).toBe(0);
+      expect(w.requests.filter((r) => r.status !== 200)).toEqual([]);
+      expect(w.points()).toHaveLength(w.made());
+      expect(w.worst()).toBeLessThanOrEqual(30_000);
+      expect(w.lost()).toBe(false);
+    },
+  );
+
+  it("T13 R305 the first answers too slow to set the clock: the other points wait for one that does, three sends at most", async () => {
+    const w = world(0);
+    w.setPhone(-90 * MIN);
+    localStorage.setItem(CLOCK_KEY, JSON.stringify({ offset: 0, floor: 0, sent: 0 }));
+    w.open();
+    w.network("down");
+    await w.drive(20);
+    w.network("up");
+    w.slow(true);
+    await w.flush();
+    expect(w.waiting()).toBe(39);
+    w.slow(false);
+    await w.flush();
+    expect(w.waiting()).toBe(0);
+    const wrong = w.points().filter((p) => Math.abs(p.at - p.taken) > 30_000).length;
+    expect(wrong + w.ignored()).toBeLessThanOrEqual(2);
+
+    localStorage.setItem(CLOCK_KEY, JSON.stringify({ offset: 0, floor: 0, sent: 0 }));
+    w.open();
+    w.network("down");
+    await w.drive(20);
+    w.network("up");
+    w.slow(true);
+    for (let i = 0; i < 3; i += 1) await w.flush();
+    expect(w.waiting()).toBe(0);
+  });
+
+  it("T13 a phone that dozes, its clock right: still one request a minute", async () => {
+    const w = world(0);
     w.open();
     w.hear();
-    await w.drive(2, true);
-    w.network("down");
-    await w.drive(20, true);
-    w.setPhone(0);
-    await w.drive(1, true);
-    w.network("up");
-    await w.drive(2, true);
-    await w.flush();
-    expect(w.waiting() + w.ignored()).toBe(0);
-    expect(w.requests.filter((r) => r.status !== 200)).toEqual([]);
-    expect(w.points().filter((p) => Math.abs(p.at - p.taken) > 15_000).length).toBeLessThanOrEqual(
-      1,
-    );
-    expect(w.lost()).toBe(false);
+    await w.drive(60, 7_000);
+    expect(w.requests.length).toBeLessThanOrEqual(61);
+    expect(w.worst()).toBeLessThanOrEqual(12_000);
   });
 
   /** The order of events is random, from a fixed seed. SEEDS=100 before and after a change of the clock or the sender. */
@@ -253,7 +309,10 @@ describe("T13 R302 R305 R407 LIV-02 positions of a phone with a wrong clock", ()
           if (what < 0.25) w.setPhone(jump());
           else if (what < 0.7) w.network(what < 0.4 ? "down" : what < 0.5 ? "answerLost" : "up");
           else if (what < 0.8 && kind === "asleep") w.sleep(random() * 8);
-          await w.drive(1 + Math.floor(random() * 4));
+          await w.drive(
+            1 + Math.floor(random() * 4),
+            kind === "asleep" ? 3_000 + Math.floor(random() * 12_000) : undefined,
+          );
         }
         w.network("up");
         await w.drive(3);

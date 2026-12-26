@@ -58,6 +58,7 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
   let first = true;
   let generation = 0;
   let inFlight = false;
+  let unheard = 0;
 
   const stop = () => {
     generation += 1;
@@ -80,7 +81,11 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
       while (buffer.length > 0) {
         dateAgain();
         // In doubt, one point goes first: its answer gives the server's time, and the others are dated with it.
-        const probe: boolean = !probed && clock.certain() !== "yes" && buffer.some((p) => p.unsure);
+        const probe: boolean =
+          !probed &&
+          buffer.length > MINUTE &&
+          clock.certain() !== "yes" &&
+          buffer.some((p) => p.unsure);
         probed ||= probe;
         batch = buffer.slice(0, probe ? 1 : BATCH_MAX);
         const result = await options.send(batch.map((p) => p.item));
@@ -89,6 +94,8 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
         const sent = new Set(batch);
         if (result.kind === "ok" || result.kind === "conflict") {
           buffer = buffer.filter((p) => !sent.has(p));
+          if (clock.certain() !== "no") unheard = 0;
+          else if (probe && ++unheard < PROBES_MAX) return;
         } else if (result.kind === "invalid" && result.ahead && !refused) {
           // Nothing of the batch was written, and a time refused now was refused before: these ids are free.
           const from = Math.min(...result.indexes.map((n) => timeOf(batch[n]!)));
@@ -178,8 +185,9 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
       const at = timeOf(p);
       const apart = next.at - at - (next.passed - p.passed);
       next = { at, passed: p.passed };
-      // Set back, or set forward by no more than what is left to explain. The rest was a sleep: those dates are right.
-      if (apart < -JUMP_MS || (apart > JUMP_MS && late > apart - JITTER_MS)) late -= apart;
+      // Set back; or set forward, by what is left to explain at most: the rest of the gap was a sleep, and those dates are right.
+      if (apart < -JUMP_MS) late -= apart;
+      else if (apart > JUMP_MS && late > 0) late -= Math.min(apart, late);
       if (!p.unsure) late = 0;
       if (!p.unsure || p.left) continue;
       p.item = { ...p.item, occurredAt: new Date(at - late).toISOString() };
@@ -188,8 +196,10 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
   }
 }
 
-/** The dates and the time that passed moved apart by this between two points: more than the phone dozing between two fixes. */
+/** The dates and the time that passed moved apart by more than a phone dozing between two fixes. */
 const JUMP_MS = 30_000;
-/** An answer sets the clock to about this. */
-const JITTER_MS = 12_000;
+/** The points of one minute leave together even in doubt: a phone that dozes, its clock right, still sends one request. */
+const MINUTE = SEND_EVERY_MS / KEEP_EVERY_MS;
+/** After as many sends in doubt whose answer was too slow to set the clock, the points leave as they are. */
+const PROBES_MAX = 3;
 const timeOf = (point: Point) => Date.parse(point.item.occurredAt);
