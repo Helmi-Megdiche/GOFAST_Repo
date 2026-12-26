@@ -6,7 +6,7 @@ const PORT = Number(process.env.DRIVER_E2E_PORT ?? 3110);
 /**
  * The driver app e2e (GH-49 D0): a production build with VITE_FG_DEV=1 (it has the dev enrolment screen) served by `vite preview` on its
  * own port. It goes to dist-e2e, never to dist/, which is the folder Capacitor ships (webDir).
- * Phone only: 360 and 412 px wide. No API: the app is mock-first.
+ * Phone only: 360 and 412 px wide. No API: the app is mock-first (offline-start.spec.ts brings its own fake server).
  */
 const phone = (width: number) => ({
   viewport: { width, height: 740 },
@@ -41,7 +41,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm exec vite build --outDir dist-e2e && pnpm exec vite preview --outDir dist-e2e --host 127.0.0.1 --strictPort --port ${PORT}`,
+    // The second build is the API one, without the dev tools, for the specs that run it on `e2e/fake-stack.ts` (ZC2).
+    command: `pnpm exec vite build --outDir dist-e2e && pnpm --filter @fastgo/contract bundle && VITE_FG_DEV= VITE_FG_API_DOMAINS=auth,missions,cash pnpm exec vite build --outDir dist-e2e-api && pnpm exec vite preview --outDir dist-e2e --host 127.0.0.1 --strictPort --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,
     env: { VITE_FG_DEV: "1" },
     reuseExistingServer: false,

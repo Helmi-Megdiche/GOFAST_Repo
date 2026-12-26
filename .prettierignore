@@ -4,6 +4,7 @@ node_modules
 .turbo
 dist
 dist-e2e
+dist-e2e-api
 dist-devapk
 apps/driver/android
 apps/client/android

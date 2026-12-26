@@ -7,6 +7,7 @@ export default [
       "dist/**",
       "dist-e2e/**",
       "dist-api/**",
+      "dist-e2e-api/**",
       "dist-devapk/**",
       "android/**",
       "test-results/**",
