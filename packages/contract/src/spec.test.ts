@@ -519,6 +519,7 @@ describe("GH-49 driver routes", () => {
     ["getDriverDuty", "GET", "/v1/driver/duty", ["driver"], "none", "addition"],
     ["setDriverDuty", "PUT", "/v1/driver/duty", ["driver"], "state", "addition"],
     ["listMissions", "GET", "/v1/missions", ["driver"], "none", "cahier"],
+    ["changeDriverPin", "PUT", "/v1/driver/pin", ["driver"], "none", "addition"],
     ["acceptMission", "POST", "/v1/missions/{id}/accept", ["driver"], "state", "cahier"],
     ["refuseMission", "POST", "/v1/missions/{id}/refuse", ["driver"], "state", "cahier"],
     ["createMissionEvent", "POST", "/v1/missions/{id}/events", ["driver"], "event", "cahier"],
@@ -1131,7 +1132,13 @@ describe("GH-49 driver routes", () => {
     expect(props("DriverSignInRequest").pin).toMatchObject({ type: "string", pattern: "^[0-9]+$" });
     expect(JSON.stringify(props("DriverSignInRequest").pin)).toContain("G-31");
     expect(answerRef("createDriverSession", "201")).toBe(schemaRef("DriverSignedIn"));
-    expect(required("DriverMe")).toEqual(["driver_id", "first_name", "on_duty"]);
+    expect(required("DriverMe")).toEqual([
+      "driver_id",
+      "first_name",
+      "on_duty",
+      "manager_phone",
+      "pin_changed_at",
+    ]);
     const text = description("createDriverSession");
     expect(text).toContain("invalidCredentials");
     expect(text).toMatch(/never by the phone/);
@@ -1345,6 +1352,7 @@ describe("GH-49 driver routes", () => {
     expect(bearer).toEqual(
       [
         "acceptMission",
+        "changeDriverPin", // AL20 (ZC11)
         "confirmCashCount",
         "createMissionEvent",
         "createMissionPhoto",
@@ -1432,6 +1440,17 @@ describe("GH-49 driver routes", () => {
     expect(schemas.PhoneCheckPurpose?.enum).toContain("appSignIn");
   });
 
+  it("AL20 the PIN change: a wrong PIN never ends the session, the count is the sign-in's, no key and no replay", () => {
+    expect(required("DriverPinChange")).toEqual(["current_pin", "new_pin"]);
+    expect(Object.keys(op("changeDriverPin")?.op.responses as Json)).toEqual(
+      expect.arrayContaining(["204", "409", "422", "429"]),
+    );
+    const said = description("changeDriverPin");
+    expect(said).toMatch(/`current_pin`, reason `wrong`, never 401/);
+    expect(said).toMatch(/in one count/);
+    expect(said).toMatch(/ends every other session/);
+  });
+
   it("#186 decisions: Android signs in for a bearer, the iPhone PWA keeps the cookie, both one Redis session", () => {
     const signIn = props("DriverSignInRequest");
     expect(signIn.transport).toMatchObject({
@@ -1444,6 +1463,8 @@ describe("GH-49 driver routes", () => {
       "driver_id",
       "first_name",
       "on_duty",
+      "manager_phone",
+      "pin_changed_at",
       "session_token",
     ]);
     // Ala's review: DriverSignedIn is DriverMe plus session_token, field for field, so the two cannot drift.
@@ -5816,6 +5837,7 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "claim_flat_cap_millimes",
       "claim_reopen_days",
       "claim_answer_hours",
+      "driver_manager_phone", // AL20 (ZC11)
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

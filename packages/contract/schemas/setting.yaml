@@ -56,6 +56,7 @@ SettingName:
     - claim_flat_cap_millimes
     - claim_reopen_days
     - claim_answer_hours
+    - driver_manager_phone
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -105,7 +106,8 @@ SettingName:
     `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets;
     `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the
     report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened.
-    None is ever null. The bounds are PROVISIONAL.
+    None of these eight is ever null. The bounds are PROVISIONAL.
+    Drivers (AL20): `driver_manager_phone`, the number the driver app calls to reach the logistics manager. Null at first: the app hides the call.
 SurchargeSettingName:
   type: string
   enum:
@@ -146,11 +148,13 @@ SettingUnit:
       time,
       grams,
       centimeters,
+      phone,
       texts,
     ]
   description: >-
     What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
-    `time` is a time of day in Africa/Tunis, in minutes after midnight. `texts` is a text in three languages: the integers are null and the
+    `time` is a time of day in Africa/Tunis, in minutes after midnight. `phone` is a Tunisian number written as its digits with the country code and no plus sign
+    (21620000000 is +216 20 000 000). `texts` is a text in three languages: the integers are null and the
     bounds are the length of each text.
 SettingTexts:
   type: object

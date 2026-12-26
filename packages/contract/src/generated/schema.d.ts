@@ -1745,6 +1745,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the signed-in driver's PIN
+         * @description Addition to the cahier (LIV-01 names the PIN; the AL20 mockup shows this action). The PIN of the phone this session is bound to: there is no parameter for another driver or phone. The checks run in this order: the body (400; a `new_pin` that is not the server's PIN length is 400 on `new_pin`, reason `invalid`), the same PIN twice (422 RULE_REFUSED, field `new_pin`, reason `unchanged`), the lock (429 with `Retry-After`), then `current_pin`. A wrong one is 422 RULE_REFUSED, field `current_pin`, reason `wrong`, never 401: the session stays. It counts with the wrong PINs of `createDriverSession`, in one count, and locks both. Two changes at once: one is 409 STATE_CONFLICT, field `request`, reason `busy`. A change ends every other session of the driver, as a password reset does; the session that asked stays open. It is not replayed: after a lost answer, `DriverMe.pin_changed_at` tells whether the change was made. Neither PIN is ever logged or returned; the server keeps only a hash.
+         */
+        put: operations["changeDriverPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/planning": {
         parameters: {
             query?: never;
@@ -1814,7 +1834,7 @@ export interface paths {
         };
         /**
          * Read the signed-in driver
-         * @description LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds. Answers 401 AUTH_REQUIRED when there is no valid session, and also once the device of the session was removed (`DELETE /v1/devices/{id}` ends every session of that device). It carries no phone, no e-mail and no earnings. The sign-out is `DELETE /v1/sessions` (its roles already include `driver`).
+         * @description LIV-01. Addition to the cahier. The app reads the signed-in driver after a restart, with the session cookie it still holds. Answers 401 AUTH_REQUIRED when there is no valid session, and also once the device of the session was removed (`DELETE /v1/devices/{id}` ends every session of that device). It carries no phone of the driver, no e-mail and no earnings. The sign-out is `DELETE /v1/sessions` (its roles already include `driver`).
          */
         get: operations["getDriverSession"];
         put?: never;
@@ -8308,12 +8328,19 @@ export interface components {
             /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). */
             zones: components["schemas"]["ResourceId"][];
         };
-        /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone, no e-mail and no earnings. */
+        /** @description The signed-in driver (`GET /v1/driver/session`). It carries no phone of the driver, no e-mail and no earnings. */
         DriverMe: {
             driver_id: components["schemas"]["ResourceId"];
             first_name: string;
+            /** @description AL20. The number a driver calls to reach the logistics manager (setting `driver_manager_phone`). Null until it is set. */
+            manager_phone: string | null;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+            /**
+             * Format: date-time
+             * @description The last `changeDriverPin` on this phone. Null while the PIN is the one chosen at the enrolment.
+             */
+            pin_changed_at: string | null;
         };
         DriverOwnPaper: {
             /** @description R302: true for an insurance or an inspection that is `expired` or `missing`. Always false for the licence. */
@@ -8391,6 +8418,19 @@ export interface components {
             /** @description The number that receives the code. It becomes the driver's number when it differs. */
             phone: components["schemas"]["PhoneE164"];
         };
+        /** @description The PIN in force and the one that replaces it (`changeDriverPin`). Never logged. */
+        DriverPinChange: {
+            /**
+             * Format: password
+             * @description Digits only. Of another length than the server setting, it is a wrong PIN.
+             */
+            current_pin: string;
+            /**
+             * Format: password
+             * @description Digits only. The number of digits is a server setting (team decision,
+             */
+            new_pin: string;
+        };
         /** @description AL19. The next 14 days, today first. */
         DriverPlanning: {
             days: components["schemas"]["PlanningDay"][];
@@ -8456,12 +8496,19 @@ export interface components {
              */
             platform: "android" | "ios";
         };
-        /** @description The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings. */
+        /** @description The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the session id to send as `Authorization: Bearer`. It carries no phone of the driver, no e-mail and no earnings. */
         DriverSignedIn: {
             driver_id: components["schemas"]["ResourceId"];
             first_name: string;
+            /** @description AL20. The number a driver calls to reach the logistics manager (setting `driver_manager_phone`). Null until it is set. */
+            manager_phone: string | null;
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
+            /**
+             * Format: date-time
+             * @description The last `changeDriverPin` on this phone. Null while the PIN is the one chosen at the enrolment.
+             */
+            pin_changed_at: string | null;
             /** @description The opaque Redis session id, only for `transport: bearer` (null with the cookie). Kept in the Android Keystore, never logged, never in `localStorage`. Not a JWT. */
             session_token: string | null;
         };
@@ -12542,10 +12589,10 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased. Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional). Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no limit. Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling hour (createTicket); staff are not limited. Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left; `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure; `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL. Price (ZA4): `quote_validity_minutes` (R205, 5 to 60, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`. Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss; `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets; `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened. None is ever null. The bounds are PROVISIONAL.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased. Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional). Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no limit. Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling hour (createTicket); staff are not limited. Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left; `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure; `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL. Price (ZA4): `quote_validity_minutes` (R205, 5 to 60, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`. Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss; `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets; `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened. None of these eight is ever null. The bounds are PROVISIONAL. Drivers (AL20): `driver_manager_phone`, the number the driver app calls to reach the logistics manager. Null at first: the app hides the call.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months" | "cutoff_express_time" | "cutoff_standard_time" | "cutoff_scheduled_time" | "parcel_document_max_weight_g" | "parcel_small_max_weight_g" | "parcel_medium_max_weight_g" | "parcel_large_max_weight_g" | "parcel_document_max_side_cm" | "parcel_small_max_side_cm" | "parcel_medium_max_side_cm" | "parcel_large_max_side_cm" | "forbidden_objects" | "claims_per_hour" | "delivery_attempts_max" | "recipient_answer_hours" | "depot_keeping_hours" | "code_value_threshold_millimes" | "quote_validity_minutes" | "weight_tolerance_flat_g" | "weight_tolerance_flat_up_to_g" | "weight_tolerance_percent" | "claim_report_delay_hours" | "claim_flat_cap_millimes" | "claim_reopen_days" | "claim_answer_hours";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months" | "cutoff_express_time" | "cutoff_standard_time" | "cutoff_scheduled_time" | "parcel_document_max_weight_g" | "parcel_small_max_weight_g" | "parcel_medium_max_weight_g" | "parcel_large_max_weight_g" | "parcel_document_max_side_cm" | "parcel_small_max_side_cm" | "parcel_medium_max_side_cm" | "parcel_large_max_side_cm" | "forbidden_objects" | "claims_per_hour" | "delivery_attempts_max" | "recipient_answer_hours" | "depot_keeping_hours" | "code_value_threshold_millimes" | "quote_validity_minutes" | "weight_tolerance_flat_g" | "weight_tolerance_flat_up_to_g" | "weight_tolerance_percent" | "claim_report_delay_hours" | "claim_flat_cap_millimes" | "claim_reopen_days" | "claim_answer_hours" | "driver_manager_phone";
         /** @description One text in the three languages of the platform (R901), each with at least one visible character. */
         SettingTexts: {
             ar: string;
@@ -12553,10 +12600,10 @@ export interface components {
             fr: string;
         };
         /**
-         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations. `time` is a time of day in Africa/Tunis, in minutes after midnight. `texts` is a text in three languages: the integers are null and the bounds are the length of each text.
+         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations. `time` is a time of day in Africa/Tunis, in minutes after midnight. `phone` is a Tunisian number written as its digits with the country code and no plus sign (21620000000 is +216 20 000 000). `texts` is a text in three languages: the integers are null and the bounds are the length of each text.
          * @enum {string}
          */
-        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "texts";
+        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "phone" | "texts";
         /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
         SettingValue: number | null;
         ShopReference: string;
@@ -17086,6 +17133,35 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    changeDriverPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverPinChange"];
+            };
+        };
+        responses: {
+            /** @description The new PIN is in force. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

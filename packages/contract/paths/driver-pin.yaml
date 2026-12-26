@@ -1,0 +1,31 @@
+put:
+  operationId: changeDriverPin
+  summary: Change the signed-in driver's PIN
+  description: >-
+    Addition to the cahier (LIV-01 names the PIN; the AL20 mockup shows this action). The PIN of the phone this session is bound to: there is
+    no parameter for another driver or phone. The checks run in this order: the body (400; a `new_pin` that is not the server's PIN length is 400
+    on `new_pin`, reason `invalid`), the same PIN twice (422 RULE_REFUSED, field `new_pin`, reason `unchanged`), the lock (429 with `Retry-After`),
+    then `current_pin`. A wrong one is 422 RULE_REFUSED, field `current_pin`, reason `wrong`, never 401: the session stays. It counts with the
+    wrong PINs of `createDriverSession`, in one count, and locks both. Two changes at once: one is 409 STATE_CONFLICT, field `request`, reason `busy`.
+    A change ends every other session of the driver, as a password reset does; the session that asked stays open. It is not replayed: after a lost answer,
+    `DriverMe.pin_changed_at` tells whether the change was made. Neither PIN is ever logged or returned; the server keeps only a hash.
+  tags: [driver]
+  x-roles: [driver]
+  x-replay: none
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverPinChange" }
+  responses:
+    "204":
+      description: The new PIN is in force.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
