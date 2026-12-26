@@ -845,7 +845,7 @@ export interface paths {
         };
         /**
          * List merchant contracts
-         * @description MER1 (PRO-01, PRO-05, R104, R211). A merchant sees the contracts of its own company (beyond DR14, which lists staff only: it backs the merchant's authorized outstanding, PRO-05); staff see every company's (DR14 read: Direction, Opérations, Comptable, Admin). Newest first (`created_at`), cursor pagination. `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The cahier names the `contracts` table and R104 but no route: the route is an addition; its roles follow DR14 (read), DR15 (prepare) and DR16 (approve).
+         * @description MER1 (PRO-01, PRO-05, R104, R211). A merchant's `admin` sees the contracts of its own company (beyond DR14, which lists staff only: it backs the merchant's authorized outstanding, PRO-05); a `user` gets 403 ACCESS_DENIED (H5) and reads only the contract state, from `getMe`. Staff see every company's (DR14 read: Direction, Opérations, Comptable, Admin). Newest first (`created_at`), cursor pagination. `company_id` is a staff filter: an `admin` who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The cahier names the `contracts` table and R104 but no route: the route is an addition; its roles follow DR14 (read), DR15 (prepare) and DR16 (approve).
          */
         get: operations["listContracts"];
         put?: never;

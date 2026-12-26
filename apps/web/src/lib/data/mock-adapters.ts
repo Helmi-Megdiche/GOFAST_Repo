@@ -415,8 +415,12 @@ export function createMockMerchant(): MerchantPort {
       return mockCompany(session);
     },
     async getContract(session) {
-      requireMember(session);
+      requireAdmin(session);
       return mockContract(session);
+    },
+    async accountAllowed(session) {
+      requireMember(session);
+      return session.contract === "validated";
     },
     async listMembers(session) {
       requireAdmin(session);

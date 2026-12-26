@@ -4649,6 +4649,13 @@ describe("MER1 PRO-01 R104 T36: merchant contracts", () => {
       expect(op(id)["x-cahier"], id).toBe("addition");
   });
 
+  it("EX12 H5: a merchant's contracts are its admins'; a `user` gets 403 and reads the state from getMe", () => {
+    const description = String(op("listContracts").description);
+    expect(description).toContain("A merchant's `admin`");
+    expect(description).toContain("a `user` gets 403 ACCESS_DENIED (H5)");
+    expect(description).toContain("`getMe`");
+  });
+
   it("the states are draft, approved, ended and the approve route names its 409 reasons", () => {
     expect(schemas.ContractStatus?.enum).toEqual(["draft", "approved", "ended"]);
     for (const reason of ["notDraft", "companyClosed"])

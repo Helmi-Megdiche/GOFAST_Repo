@@ -48,11 +48,16 @@ const ELSEWHERE: Point = {
   pin: null,
 };
 
-const session = (accountId: string, kind: "merchant" | "customer", contract = "validated") =>
+const session = (
+  accountId: string,
+  kind: "merchant" | "customer",
+  contract = "validated",
+  role = "admin",
+) =>
   JSON.stringify({
     accountId,
     userId: accountId,
-    role: kind === "merchant" ? "admin" : null,
+    role: kind === "merchant" ? role : null,
     kind,
     contract: kind === "merchant" ? contract : null,
     phoneVerified: true,
@@ -61,7 +66,13 @@ const session = (accountId: string, kind: "merchant" | "customer", contract = "v
 
 async function fakeApi(
   page: Page,
-  opts: { points?: Point[]; kind?: "merchant" | "customer" | "guest"; copy?: "pending" } = {},
+  opts: {
+    points?: Point[];
+    kind?: "merchant" | "customer" | "guest";
+    copy?: "pending";
+    /** The company role of a merchant. */
+    role?: "user";
+  } = {},
 ) {
   const kind = opts.kind ?? "merchant";
   const state = {
@@ -82,7 +93,7 @@ async function fakeApi(
         sessionStorage.setItem("seeded", "1");
         localStorage.setItem("fg.mock.session", value);
       },
-      session(COMPANY, kind, opts.copy),
+      session(COMPANY, kind, opts.copy, opts.role),
     );
   }
   await page.route("**/v1/**", async (route: Route) => {
@@ -105,6 +116,9 @@ async function fakeApi(
       reply = { status: 200, body: [] };
     } else if (key === "GET /v1/orders") {
       reply = { status: 200, body: { items: [], next_cursor: null } };
+    } else if (key === "GET /v1/contracts" && opts.role === "user") {
+      // H5, as the API: the contracts are the admins'.
+      reply = { status: 403, body: apiError(403) };
     } else if (key === "GET /v1/me" && kind === "guest") {
       reply = { status: 401, body: apiError(401) };
     } else if (key === "GET /v1/me") {
@@ -114,7 +128,7 @@ async function fakeApi(
           account_id: COMPANY,
           user_id: COMPANY,
           kind: kind === "merchant" ? "merchant" : "customer",
-          role: kind === "merchant" ? "admin" : null,
+          role: kind === "merchant" ? (opts.role ?? "admin") : null,
           contract: kind === "merchant" ? "validated" : null,
           phone_verified: true,
           email_verified: false,
@@ -247,6 +261,20 @@ test("T36 R104: a contract validated since the sign-in lets a merchant order on 
   await finishOrder(page, "fr", "account");
   await expect.poll(() => api.state.orders.length).toBe(1);
   expect(api.state.orders[0]!.payment_mode).toBe("account");
+});
+
+test("EX12 H5: an ordinary member orders from a pickup point on account, without the contracts", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { role: "user", copy: "pending" });
+  await start(page);
+  await card(page, SHOP.label).check();
+  await delegation(page).selectOption(ZONES.tunis);
+  await finishOrder(page, "fr", "account");
+  await expect.poll(() => api.state.orders.length).toBe(1);
+  expect(api.state.orders[0]!.payment_mode).toBe("account");
+  expect(api.state.orders[0]!.sender.address.text).toBe(SHOP.text);
+  expect(api.state.calls).not.toContain("GET /v1/contracts");
 });
 
 test("PRO-03: editing by hand shows 'Autre adresse'; choosing it clears a point's address", async ({

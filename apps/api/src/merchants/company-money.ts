@@ -3,8 +3,10 @@ import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
-// GH-600 (ruling H5, EX09, EX11): a company's invoices, statements and COD are for its admins; a `user` only creates, tracks and cancels orders.
-// The one guard of those reads. RLS (0173) is the second line, not the only one.
+// GH-600 (ruling H5, EX09, EX11, EX12): a company's invoices, statements, COD and contracts are for its admins; a `user` only creates, tracks and
+// cancels orders.
+// The one guard of those reads. RLS (0173) is the second line, not the only one; the contracts have none, as `/v1/me` reads their state for
+// every member.
 
 export interface CompanyMoneyPort {
   /** True when the actor is an active `admin` member of their company now (`core.app_money_company_id`, 0173). */

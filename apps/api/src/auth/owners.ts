@@ -313,8 +313,8 @@ const PAYMENTS = new Set([
   "getPaymentProof",
 ]);
 /**
- * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees
- * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
+ * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a member sees
+ * its own company's, the commercial staff see all; H5: `listContracts` refuses a `user` in the service, above the RLS) and the definers of 0068, which read the stored role and answer "not found" otherwise.
  * MER3 (PRO-05, R211): the outstanding balance, checked by `core.credit_balance` (0074): a merchant reads its own company's only.
  */
 const CONTRACTS = new Set([

@@ -764,8 +764,10 @@ export interface MerchantPort {
   readonly kind: "mock" | "api";
   /** PRO-01: the company of the signed-in member. */
   getCompany(session: Session): Promise<CompanyProfile>;
-  /** R104: the approved contract, else whether a draft waits for GOFAST. */
+  /** R104: the approved contract, else whether a draft waits for GOFAST. H5: the company's admins only. */
   getContract(session: Session): Promise<CompanyContract>;
+  /** R104: whether the company has a validated contract, asked now, never its terms. Any member (H5). */
+  accountAllowed(session: Session): Promise<boolean>;
   listMembers(session: Session): Promise<TeamMember[]>;
   /** POST /v1/me/team with an Idempotency-Key (R202). */
   inviteMember(

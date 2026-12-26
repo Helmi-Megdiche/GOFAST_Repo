@@ -764,7 +764,7 @@ export const EXTRA_ROLES: Record<string, { role: string; reason: string }[]> = {
     {
       role: "merchant",
       reason:
-        "MER1 (PRO-05): a merchant reads its own company's contract (its authorized outstanding); DR14 lists staff only and no EX row names it",
+        "MER1 (PRO-05), H5 (EX12): a company's admin reads its own company's contract (its authorized outstanding), a `user` gets 403; DR14 lists staff only",
     },
   ],
   getParcelLabels: [
