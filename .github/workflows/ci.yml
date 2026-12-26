@@ -734,6 +734,23 @@ jobs:
       - name: Run the smoke tests
         run: pnpm --filter @fastgo/web test:e2e:smoke
 
+      # ZC3, T60: the real vpn.sh, kernel WireGuard and the raw-table rules on this runner, two network namespaces as a staff device
+      # and a stranger, and the SSH tunnel with setup.sh's settings. It changes this throwaway machine's firewall and users.
+      - name: Back office through the VPN, and without it (T60)
+        timeout-minutes: 10
+        run: |
+          missing=()
+          command -v wg-quick > /dev/null || missing+=(wireguard-tools)
+          [ -x /usr/sbin/sshd ] || missing+=(openssh-server)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o DPkg::Lock::Timeout=60)
+            for try in 1 2 3; do
+              { timeout 120 sudo apt-get "${opts[@]}" update -q && timeout 180 sudo apt-get "${opts[@]}" install -y -q "${missing[@]}"; } && break
+              [ "$try" -lt 3 ] || exit 1
+            done
+          fi
+          sudo bash infra/servers/test/vpn-net.test.sh
+
       # How many transactions the WAF logged during the run (audit lines on Caddy's stdout). Only WAF hits are logged (blocked 403/413 or a rule matched), not app 4xx/5xx, so the count is WAF hits only. Not a gate: a 403 already fails a test.
       - name: WAF hits in the job summary
         if: ${{ always() }}
@@ -798,6 +815,7 @@ jobs:
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt
           koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d
           infra/servers/deploy.sh infra/servers/setup.sh infra/servers/test/deploy.test.sh infra/servers/test/setup-deploy.test.sh
+          infra/servers/vpn.sh infra/servers/offboard.sh infra/servers/test/vpn.test.sh infra/servers/test/vpn-net.test.sh infra/compose/vpn-config.test.sh
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           .github/scripts/deploy-settings.sh .github/scripts/deploy-settings.test.sh
@@ -818,6 +836,8 @@ jobs:
           bash .github/scripts/deploy-settings.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
+          bash infra/compose/vpn-config.test.sh
+          bash infra/servers/test/vpn.test.sh
           bash infra/proof/test/staging-only.test.sh
           bash infra/proof/test/backup.test.sh
           bash infra/proof/test/restore-test.test.sh

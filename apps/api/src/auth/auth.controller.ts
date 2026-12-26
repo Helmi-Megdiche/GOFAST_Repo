@@ -16,6 +16,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { pickLocale } from "../http/messages.ts";
 import { Operation } from "../http/operation.ts";
 import { AuthService, type Ctx, type SignedIn } from "./auth.service.ts";
+import { doorOf } from "../http/door.ts";
 import { type CsrfOptions, CSRF_OPTIONS } from "./csrf.ts";
 import { sessionCookieOptions } from "./sessions.ts";
 
@@ -34,6 +35,7 @@ const ctxOf = (req: FastifyRequest): Ctx => ({
   ip: req.ip,
   requestId: String(req.id),
   locale: localeOf(req),
+  door: doorOf(req.headers) ?? undefined,
 });
 
 @Controller("v1")

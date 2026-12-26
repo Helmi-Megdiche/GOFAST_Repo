@@ -108,6 +108,10 @@ export type SmokeStaff = {
   agent: StaffAccount;
 };
 
+/** The back office's own host: staff sign in there only (T60, the smoke stack runs with STAFF_ACCESS=backoffice). */
+export const BACKOFFICE_URL = new URL(process.env.SMOKE_BACKOFFICE_URL ?? "https://localhost:18444")
+  .origin;
+
 /** The fake staff the seed creates (GH-224): read from seed.mjs, not copied here. Fake and public values. */
 export async function seedStaff(): Promise<SmokeStaff> {
   const seed = (await import(pathToFileUrl(SEED_MJS))) as { SMOKE_STAFF: SmokeStaff };

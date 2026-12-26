@@ -504,7 +504,15 @@
    "title": "The back office and the driver web app in the deploy: images, hosts, a staff and a driver sign-in checked on the real stack",
    "state": "done",
    "prs": [635],
-   "note": "Until the VPN the back office answers on the server's own address only (SSH tunnel). No real server yet"
+   "note": "No real server yet"
+  },
+  {
+   "id": "ZC3",
+   "group": "jan15",
+   "title": "The back office behind a VPN, with the SSH tunnel as the second way in",
+   "state": "done",
+   "prs": [645],
+   "note": "Rehearsed in CI on the real stack. The T60 run waits on the staging server"
   },
   {
    "id": "ZC2",
@@ -517,7 +525,7 @@
   {
    "id": "S13",
    "group": "jan15",
-   "title": "Staging proofs on the server: ZAP, VPN, k6",
+   "title": "Staging proofs on the server: ZAP, T60, k6",
    "state": "blocked",
    "prs": [],
    "note": "Waits on the staging server and the k6 figures"

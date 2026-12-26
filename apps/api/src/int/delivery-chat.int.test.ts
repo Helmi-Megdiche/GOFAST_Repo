@@ -628,6 +628,7 @@ describe("ESP-07 XC4 nothing leaks", () => {
       allowedOrigins: [ORIGIN],
       cookieName: COOKIE,
       heartbeatMs: 30_000,
+      staffAccess: "any",
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as AddressInfo).port;

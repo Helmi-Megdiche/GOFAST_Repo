@@ -1,13 +1,17 @@
-# Caddy: the only public door of the stack (#14 PR 3). One file for the laptop and for staging. Three sites: the website, the driver web
-# app and the back office. The WAF and the /v1 routes are snippets: the same text for all three.
+# Caddy: the only public door of the stack (#14 PR 3). One file for the laptop and for staging. Four sites: the website, the driver web
+# app and the back office twice (the SSH tunnel and the VPN). The WAF and the /v1 routes are snippets: the same text for all of them.
 #   SITE_ADDRESS  site name. Laptop: localhost (Caddy's own internal certificate). Staging: STAGING_DOMAIN.
 #   DRIVER_ADDRESS  the driver app's name. Laptop: driver.localhost. Staging: DRIVER_DOMAIN. TLS and mode as the site.
-#   BACKOFFICE_ADDRESS  localhost:8443, published on the server's 127.0.0.1 only (SSH tunnel) until the VPN (ZC3). compose.staging.yaml fixes it.
+#   BACKOFFICE_ADDRESS  localhost:8443, published on the server's 127.0.0.1 only (SSH tunnel). compose.staging.yaml fixes it.
+#   BACKOFFICE_VPN_ADDRESS  the back office's name and port on the VPN (ZC3, compose.vpn.yaml). Default: a name that is never published.
+#   VPN_SUBNET    the WireGuard subnet, the only addresses the VPN site answers. Unset or empty: it answers nobody.
 #   BACKOFFICE_TLS  internal (default: Caddy's own certificate, the browser warns once) or acme.
 #   CADDY_MODE    open (laptop) or staging (compose.staging.yaml): basic_auth, noindex, robots.txt, HSTS.
 #   WAF_ENGINE    Off, DetectionOnly or On (Coraza + OWASP CRS, snippet `waf`). The image entrypoint refuses any other value.
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
+# X-Gofast-Door tells the api which way a request came in: public (website, driver app), tunnel or vpn. Caddy always writes it, over
+# whatever the client sent; with STAFF_ACCESS=backoffice the api takes staff from tunnel and vpn only.
 # Website routes: /v1/live -> ws:4001 (the live WebSocket, LIVE1), /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed), everything else -> web:3000.
 # FE-09: /stats/matomo.js and /stats/matomo.php -> matomo:80 (/stats removed; the container exists only with compose.analytics.yaml,
 # without it these two paths answer 502). Everything else under /stats is 404: the Matomo admin is never public.
@@ -126,8 +130,9 @@ Disallow: /
 }
 
 # The client address is written here from the socket; whatever the client sent is dropped. The api
-# (TRUST_PROXY=1: one hop, this one) therefore reads an address nobody but Caddy wrote.
+# (TRUST_PROXY=1: one hop, this one) therefore reads an address nobody but Caddy wrote. Argument: the door (see the header).
 (upstream) {
+	header_up X-Gofast-Door {args[0]}
 	header_up X-Forwarded-For {remote_host}
 	header_up X-Real-IP {remote_host}
 }
@@ -147,11 +152,11 @@ Disallow: /
 	uri @hidden path_regexp (?i)^(/v1/driver/devices|/v1/recipient-links|(?:/(?:fr|ar|en))?/(?:d|stop))/hidden $1/{vars.secret_segment}
 }
 
-# The live WebSocket and the api.
+# The live WebSocket and the api. Argument: the door.
 (v1) {
 	handle /v1/live {
 		reverse_proxy ws:4001 {
-			import upstream
+			import upstream {args[0]}
 		}
 	}
 	handle /v1/* {
@@ -161,7 +166,7 @@ Disallow: /
 			max_size 6MB
 		}
 		reverse_proxy api:4000 {
-			import upstream
+			import upstream {args[0]}
 		}
 	}
 }
@@ -184,13 +189,13 @@ Disallow: /
 			max_size 12MB
 		}
 		reverse_proxy api:4000 {
-			import upstream
+			import upstream public
 		}
 	}
-	import v1
+	import v1 public
 	handle_path /ws/* {
 		reverse_proxy ws:4001 {
-			import upstream
+			import upstream public
 		}
 	}
 	# Read in small ranges by the browser. Only this name: nothing else in the folder is public.
@@ -214,13 +219,13 @@ Disallow: /
 	handle /stats/matomo.js {
 		uri strip_prefix /stats
 		reverse_proxy matomo:80 {
-			import upstream
+			import upstream public
 		}
 	}
 	handle /stats/matomo.php {
 		uri strip_prefix /stats
 		reverse_proxy matomo:80 {
-			import upstream
+			import upstream public
 		}
 	}
 	@stats path /stats /stats/*
@@ -229,7 +234,7 @@ Disallow: /
 	}
 	handle {
 		reverse_proxy web:3000 {
-			import upstream
+			import upstream public
 		}
 	}
 }
@@ -243,29 +248,53 @@ Disallow: /
 		import waf * 5767168
 		import restore_secret
 	}
-	import v1
+	import v1 public
 	handle {
 		reverse_proxy driver:8080 {
-			import upstream
+			import upstream public
 		}
 	}
 }
 
-# The back office, on the server's own address only (compose publishes 8443 on 127.0.0.1): an SSH key and the staff second factor stand
-# in front, so no basic_auth. No HSTS: the name is localhost, and HSTS would spread to every other localhost port.
-{$BACKOFFICE_ADDRESS:localhost:8443} {
+# The back office, twice, with the same body. No basic_auth: a key (SSH or WireGuard) and the staff second factor stand in front.
+# No HSTS: the tunnel's name is localhost, and HSTS would spread to every other localhost port. Argument: the door, tunnel or vpn.
+(backoffice_site) {
 	import {$BACKOFFICE_TLS:internal}
 	import common
 	header X-Robots-Tag "noindex, nofollow"
 	route {
+		# First, before the WAF and every proxy.
+		import door_{args[0]}
 		import hide_secret
 		import waf * 5767168
 		import restore_secret
 	}
-	import v1
+	import v1 {args[0]}
 	handle {
 		reverse_proxy backoffice:3000 {
-			import upstream
+			import upstream {args[0]}
 		}
 	}
+}
+
+# The tunnel's gate is the server's own 127.0.0.1 (compose): nothing to check here.
+(door_tunnel) {
+}
+
+# ZC3: the VPN's gate. The server's firewall (vpn.sh) already keeps other machines away from the VPN address; this is the second
+# lock. An empty VPN_SUBNET matches no address: everything is refused.
+(door_vpn) {
+	@outside not remote_ip {$VPN_SUBNET:192.0.2.0/32}
+	error @outside 403 # MUT-vpngate
+}
+
+# On the server's own address only (compose publishes 8443 on 127.0.0.1): the SSH tunnel.
+{$BACKOFFICE_ADDRESS:localhost:8443} {
+	import backoffice_site tunnel
+}
+
+# On the WireGuard address only (compose.vpn.yaml). Without that file nothing publishes this site, and its default is plain HTTP:
+# a second internal certificate for a local name would make Caddy refuse the file when CADDY_TLS is not set.
+{$BACKOFFICE_VPN_ADDRESS:http://backoffice-vpn.localhost:8444} {
+	import backoffice_site vpn
 }

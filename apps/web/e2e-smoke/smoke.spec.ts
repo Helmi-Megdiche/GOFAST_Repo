@@ -15,6 +15,7 @@ import fr from "@fastgo/i18n/messages/fr.json";
 import { formatMillimes } from "@fastgo/i18n/format";
 import { openForm } from "../e2e/helpers";
 import {
+  BACKOFFICE_URL,
   SEED_STATE,
   SIGNUP_ACCOUNT_FILE,
   SIGNUP_NAME,
@@ -423,18 +424,25 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
   });
 
-  // GH-224: the same order, seen by staff. API level through the site's host; the back office's own screen is SMK-18 (apps.spec.ts).
+  // GH-224: the same order, seen by staff. API level through the back office's host (T60: the site's host refuses staff); the
+  // back office's own screen is SMK-18 (apps.spec.ts).
   test("SMK-09 DR03 T60: the seeded agent signs in with a code from the known secret and lists the customer's order; customers see only their own", async ({
     baseURL,
     browser,
   }) => {
     test.skip(!number, "SMK-04 placed no order");
     const staff = await seedStaff();
-    const origin = new URL(baseURL as string).origin;
+    const site = new URL(baseURL as string).origin;
     const agent = await playwrightRequest.newContext({
-      baseURL,
+      baseURL: BACKOFFICE_URL,
       ignoreHTTPSErrors: true,
-      extraHTTPHeaders: { origin },
+      extraHTTPHeaders: { origin: BACKOFFICE_URL },
+    });
+    // The website's own host, the public door.
+    const outside = await playwrightRequest.newContext({
+      baseURL: site,
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { origin: site },
     });
     try {
       // Before the sign-in the list is closed.
@@ -449,16 +457,31 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
       });
       expect(wrong.status(), "a wrong code is refused").toBe(401);
 
-      const signIn = await agent.post("/v1/staff/sessions", {
-        data: {
-          identifier: staff.agent.email,
-          password: staff.password,
-          code: await staffCode(staff.totpSecret),
-        },
+      // T60: the right password and code are refused on the website's host, also when the client names a door itself (Caddy
+      // replaces the header). Before the real sign-in, with the same code: it then works, so the refusals did not spend it.
+      const right = {
+        identifier: staff.agent.email,
+        password: staff.password,
+        code: await staffCode(staff.totpSecret),
+      };
+      const fromSite = await outside.post("/v1/staff/sessions", { data: right });
+      expect(fromSite.status(), "no staff sign-in on the website's host").toBe(403);
+      const forged = await outside.post("/v1/staff/sessions", {
+        data: right,
+        headers: { "X-Gofast-Door": "vpn" },
       });
+      expect(forged.status(), "a door the client names is not believed").toBe(403);
+
+      const signIn = await agent.post("/v1/staff/sessions", { data: right });
       expect(signIn.status(), "the agent signs in with password and code").toBe(201);
       const who = (await signIn.json()) as { kind: string; role: string; account_id: string };
       expect(who).toMatchObject({ kind: "staff", role: "agent", account_id: staff.agent.id });
+
+      // T60: the working session cookie (cookies ignore the port) is refused on the website's host, and stays alive.
+      expect(
+        (await agent.get(new URL("/v1/orders", site).href)).status(),
+        "the agent's session on the website's host",
+      ).toBe(403);
 
       // DR03 (API side, one role): an agent sees the orders, the customer's included. Canceled orders stay in the list.
       const listed = await agent.get(`/v1/orders?tracking=${number}`);
@@ -474,6 +497,7 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
       ).toBe(true);
     } finally {
       await agent.dispose();
+      await outside.dispose();
     }
 
     // The customer still sees their own order, and another customer (SMK-01's account) does not see it.

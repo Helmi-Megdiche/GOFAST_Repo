@@ -1,6 +1,7 @@
 import { createPrivateKey } from "node:crypto";
 import { z } from "zod";
 import { parseSecretKey, parseTotpKey } from "./auth/totp.ts";
+import type { StaffAccess } from "./http/door.ts";
 import type { Fcm } from "./push/fcm.ts";
 import { isVapidPair, isVapidPublicKey } from "./push/vapid.ts";
 
@@ -35,6 +36,9 @@ const Env = z.object({
   /** The worker's statement limit: its purges work in batches and may run longer than one request. */
   DB_WORKER_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(60000),
   AUTH_SECRET: z.string().min(32).optional(),
+  /** T60: `backoffice` = the api and ws let staff in by the VPN and the SSH tunnel only (the door Caddy names, http/door.ts).
+   * `any` for a laptop and the tests. */
+  STAFF_ACCESS: z.enum(["any", "backoffice"]).default("any"),
   /** Origins that may write with a session cookie (CSRF). Comma separated, e.g. https://gofast.tn. */
   ALLOWED_ORIGINS: z.string().default(""),
   /** The key of the second-factor secrets (T60): 32 bytes in base64. Required in production; a fake one lives in `.env.example`. */
@@ -124,6 +128,8 @@ export type Config = {
   redisUrl?: string;
   authSecret?: string;
   allowedOrigins: string[];
+  /** T60: which door staff may use (http/door.ts). */
+  staffAccess: StaffAccess;
   totpKey?: Buffer;
   /** XA4: undefined when webhooks are off. */
   webhookSecretKey?: Buffer;
@@ -182,6 +188,10 @@ function readFcm(projectId?: string, clientEmail?: string, key?: string): Config
 
 /** Reads the environment once. Throws at start-up, never later. No secret has a default. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  // T60: the one setting where empty is not unset. A blank line must not quietly open the back office to every door.
+  if (env.STAFF_ACCESS === "") {
+    throw new Error("Invalid environment: STAFF_ACCESS: any or backoffice, not an empty value");
+  }
   const parsed = Env.safeParse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== "")));
   if (!parsed.success) {
     const why = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
@@ -356,6 +366,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     redisUrl: e.REDIS_URL,
     authSecret: e.AUTH_SECRET,
     allowedOrigins,
+    staffAccess: e.STAFF_ACCESS,
     totpKey,
     webhookSecretKey,
     publicWebUrl: e.PUBLIC_WEB_URL,

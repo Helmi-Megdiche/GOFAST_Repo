@@ -372,3 +372,115 @@ describe("BO-03 BO-04 DR04 DR12 GH-221: the guard in front of findCustomer and t
     expect([r.statusCode, r.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
   });
 });
+
+/** The three public `/v1/staff/` routes and the two staff-or-not ones the door rule is tried on. */
+@Controller("v1")
+class DoorStubController {
+  @Post("staff/sessions")
+  @Operation("createStaffSession")
+  signIn() {
+    return {};
+  }
+  @Post("staff/invitations/open")
+  @HttpCode(200)
+  @Operation("openStaffInvitation")
+  open() {
+    return {};
+  }
+  @Post("staff/invitations/accept")
+  @HttpCode(204)
+  @Operation("acceptStaffInvitation")
+  accept() {}
+  @Get("me")
+  @HttpCode(200)
+  @Operation("getMe")
+  me() {
+    return { ok: true };
+  }
+}
+
+describe("T60 STAFF_ACCESS: which door staff may use", () => {
+  const apps = {} as Record<"backoffice" | "any", NestFastifyApplication>;
+  beforeAll(async () => {
+    for (const staffAccess of ["backoffice", "any"] as const)
+      apps[staffAccess] = await createApp(
+        { trustProxy: false },
+        { controllers: [DoorStubController], sessions: new FakeSessions(), staffAccess },
+      );
+  });
+  afterAll(async () => {
+    await apps.backoffice.close();
+    await apps.any.close();
+  });
+
+  const STAFF_ROUTES = [
+    ["/v1/staff/sessions", { identifier: "a@b.tn", password: "password-x", code: "123456" }, 201],
+    ["/v1/staff/invitations/open", { token: "t".repeat(43) }, 200],
+    [
+      "/v1/staff/invitations/accept",
+      { token: "t".repeat(43), password: "password-long-enough", code: "123456" },
+      204,
+    ],
+  ] as const;
+  const door = (value?: string): Record<string, string> =>
+    value === undefined ? {} : { "x-gofast-door": value };
+  const me = (access: "backoffice" | "any", role: string, value?: string) =>
+    apps[access].inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { cookie: `session=${role}`, ...door(value) },
+    });
+
+  it.each([undefined, "public", "lan", "public, vpn"])(
+    "T60 a staff session by door %s is 403 ACCESS_DENIED",
+    async (value) => {
+      for (const role of ["agent", "admin"]) {
+        const r = await me("backoffice", role, value);
+        expect([r.statusCode, r.json().error.code]).toEqual([403, "ACCESS_DENIED"]);
+      }
+    },
+  );
+
+  it.each(["vpn", "tunnel"])("T60 a staff session by door %s passes", async (value) => {
+    expect((await me("backoffice", "agent", value)).statusCode).toBe(200);
+  });
+
+  it("T60 drivers, customers and merchants are not staff here: the public door serves them", async () => {
+    for (const role of ["driver", "individual", "merchant"])
+      expect([role, (await me("backoffice", role, "public")).statusCode]).toEqual([role, 200]);
+  });
+
+  it.each(STAFF_ROUTES)(
+    "T60 %s is refused but by the VPN and the tunnel, before its body is read",
+    async (url, payload, ok) => {
+      for (const value of [undefined, "public"]) {
+        const r = await apps.backoffice.inject({
+          method: "POST",
+          url,
+          payload: {},
+          headers: door(value),
+        });
+        expect([r.statusCode, r.json().error.code]).toEqual([403, "ACCESS_DENIED"]);
+      }
+      for (const value of ["vpn", "tunnel"]) {
+        const r = await apps.backoffice.inject({
+          method: "POST",
+          url,
+          payload,
+          headers: door(value),
+        });
+        expect(r.statusCode).toBe(ok);
+      }
+    },
+  );
+
+  it("T60 with `any` nothing changes: every door and no door", async () => {
+    for (const value of [undefined, "public"]) {
+      expect((await me("any", "admin", value)).statusCode).toBe(200);
+      for (const [url, payload, ok] of STAFF_ROUTES) {
+        const r = await apps.any.inject({ method: "POST", url, payload, headers: door(value) });
+        expect(r.statusCode).toBe(ok);
+      }
+    }
+  });
+});

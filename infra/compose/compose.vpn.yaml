@@ -1,0 +1,10 @@
+# ZC3: the back office on the WireGuard VPN. Added after compose.staging.yaml only when staging.env sets VPN_ADDRESS and VPN_SUBNET
+# (deploy.sh does it). The SSH tunnel's port on 127.0.0.1 (compose.yaml) stays.
+services:
+  caddy:
+    environment:
+      BACKOFFICE_VPN_ADDRESS: ${BACKOFFICE_DOMAIN:?set BACKOFFICE_DOMAIN (the back office's VPN name and port) in the env file}
+      VPN_SUBNET: ${VPN_SUBNET:?set VPN_SUBNET (the WireGuard subnet, 10.x.y.0/24) in the env file}
+    ports:
+      # On the WireGuard address only, never on every address. The same port inside, because the site's address carries it.
+      - "${VPN_ADDRESS:?set VPN_ADDRESS (the server's WireGuard address, 10.x.y.1) in the env file}:${BACKOFFICE_PORT:-18444}:${BACKOFFICE_PORT:-18444}"

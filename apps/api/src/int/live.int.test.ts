@@ -42,6 +42,7 @@ const listen = async (
   sub?: Redis,
   onPresent?: Parameters<typeof startLiveGateway>[0]["onPresent"],
   maxSocketsPerUser?: number,
+  staffAccess: Parameters<typeof startLiveGateway>[0]["staffAccess"] = "any",
 ) => {
   server = createServer();
   redisSub = sub ?? createRedis(redisUrl);
@@ -54,6 +55,7 @@ const listen = async (
     heartbeatMs,
     onPresent,
     maxSocketsPerUser,
+    staffAccess,
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   port = (server.address() as AddressInfo).port;
@@ -159,11 +161,13 @@ type Opts = {
   protocols?: string[];
   path?: string;
   autoPong?: boolean;
+  door?: string;
 };
 function open(o: Opts = {}): Promise<Client> {
   const headers: Record<string, string> = {};
   if (o.cookie) headers.cookie = `${COOKIE}=${o.cookie}`;
   if (o.origin !== null && o.origin !== undefined) headers.origin = o.origin;
+  if (o.door) headers["x-gofast-door"] = o.door;
   const ws = new WebSocket(`ws://127.0.0.1:${port}${o.path ?? "/v1/live"}`, o.protocols, {
     headers,
     autoPong: o.autoPong ?? true,
@@ -330,6 +334,38 @@ describe("LIVE1 handshake", () => {
     expect(c.ws.readyState).toBe(WebSocket.OPEN);
     c.ws.send("x".repeat(2000));
     expect(await c.closed).toBe(1009);
+  });
+});
+
+describe("T60 LIVE1 STAFF_ACCESS=backoffice", () => {
+  it("T60 refuses staff but by the VPN and the tunnel; a driver and a customer pass by the public door", async () => {
+    await listen(5000, undefined, undefined, undefined, "backoffice");
+    try {
+      const agent = await account("agent");
+      const cookie = { cookie: agent.session, origin: ORIGIN };
+      for (const door of [undefined, "public", "lan"])
+        expect([door, await refused({ ...cookie, door })]).toEqual([
+          door,
+          expect.objectContaining({ status: 403 }),
+        ]);
+      for (const door of ["vpn", "tunnel"]) {
+        const c = await open({ ...cookie, door });
+        await c.next("ready");
+        c.ws.close();
+      }
+      const d = await driver();
+      const c = await account("individual");
+      for (const o of [
+        { cookie: d.cookie, origin: ORIGIN },
+        { cookie: c.session, origin: ORIGIN },
+      ]) {
+        const client = await open({ ...o, door: "public" });
+        await client.next("ready");
+        client.ws.close();
+      }
+    } finally {
+      await stop();
+    }
   });
 });
 
