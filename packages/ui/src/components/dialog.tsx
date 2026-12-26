@@ -34,12 +34,21 @@ export function Dialog({
   const titleId = useId();
   /** The caller already knows about the closing that the next `close` event reports. */
   const told = useRef(false);
+  const tell = useRef(onClose);
+  useEffect(() => {
+    tell.current = onClose;
+  });
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
+    else if (!open && dialog.open) {
+      // Told at once here too: Back can ask again before the late `close` event, which would then drop the new question (#668).
+      dialog.close();
+      told.current = true;
+      tell.current();
+    }
   }, [open]);
 
   return (

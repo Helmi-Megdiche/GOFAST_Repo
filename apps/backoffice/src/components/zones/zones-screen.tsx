@@ -433,8 +433,7 @@ function Zones({ canWrite }: { canWrite: boolean }) {
         title={t(drawing ? "leave.title" : "leave.editTitle")}
         actions={
           <>
-            {/* Said at once, not at the `close` event: a question asked again in between would be lost with it. */}
-            <Button type="submit" variant="ghost" autoFocus onClick={() => setLeaving(null)}>
+            <Button type="submit" variant="ghost" autoFocus>
               {t(drawing ? "leave.stay" : "leave.editStay")}
             </Button>
             <Button
