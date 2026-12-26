@@ -20,8 +20,9 @@ function RowHeader({ children }: { children: ReactNode }) {
 /** Everything on W02 that comes from the catalog: offers, parcel types, extras, forbidden objects. */
 export function PriceTables({
   catalog,
+  terms,
   unavailable,
-}: Pick<PublicCatalog, "catalog" | "unavailable">) {
+}: Pick<PublicCatalog, "catalog" | "terms" | "unavailable">) {
   const t = useTranslations("services");
   const o = useTranslations("offers");
   const c = useTranslations("common");
@@ -55,7 +56,7 @@ export function PriceTables({
                 <RowHeader>{t(`rows.${row}`)}</RowHeader>
                 {catalog.offers.map((offer) => (
                   <Td key={offer.code}>
-                    <OfferCell row={row} offer={offer} />
+                    <OfferCell row={row} offer={offer} terms={terms} />
                   </Td>
                 ))}
               </Tr>

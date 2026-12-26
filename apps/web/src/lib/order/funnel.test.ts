@@ -41,7 +41,13 @@ const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   retryFeeMillimes: 0,
   returnFeeMillimes: 5_000,
   failedPickupFeeMillimes: 5_000,
-  terms: { quoteValidityMinutes: 15, claimReportDelayHours: 48, claimAnswerHours: 48 },
+  terms: {
+    quoteValidityMinutes: 15,
+    claimReportDelayHours: 48,
+    claimAnswerHours: 48,
+    promiseExpressHours: 12,
+    promiseStandardDays: 1,
+  },
   zones: [
     zone("t2", "La Marsa", "المرسى", "Tunis"),
     zone("a1", "Ariana Ville", "أريانة المدينة", "Ariana"),

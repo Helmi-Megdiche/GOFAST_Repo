@@ -251,7 +251,9 @@ test("W14 shows a price on every card, and the chosen card is the quote (R207 su
   await expect(page.getByRole("radio", { name: /Express.*16,660/ })).toBeVisible();
   await expect(page.getByRole("radio", { name: /Standard.*11,305/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Votre prix" })).toContainText("11,305 TND");
-  await expect(page.getByText(/Standard[\s\S]*avant \[HEURE\]/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Standard[\s\S]*Livré le jour de l'enlèvement/).first(),
+  ).toBeVisible();
   await expect(
     page.getByText(/Majoration pluie de 1,000\sTND incluse, plafonnée à \[PLAFOND\]/),
   ).toBeVisible();
@@ -1063,13 +1065,13 @@ test.describe("languages, focus and mockup", () => {
     for (const text of await summary.allInnerTexts()) expect(text).not.toContain(", ");
   });
 
-  test("W15 reads like the mockup: service with [HEURE], '1 petit colis, 2 kg, fragile' (item 24)", async ({
+  test("W15 reads like the mockup: service with its delay, '1 petit colis, 2 kg, fragile' (item 24)", async ({
     page,
   }) => {
     await start(page);
     await toReview(page);
     const summary = page.locator("main dl").first();
-    await expect(summary).toContainText("Standard, avant [HEURE]");
+    await expect(summary).toContainText("Standard, le jour de l'enlèvement");
     await expect(summary).toContainText("1 petit colis, 2 kg, fragile");
   });
 

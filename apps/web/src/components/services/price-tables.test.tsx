@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import { messages, type Locale } from "@fastgo/i18n";
+import { MOCK_TERMS } from "@/lib/data/mock-rules";
 import type { PublicCatalog } from "@/lib/data/public-catalog";
 import { PriceTables } from "./price-tables";
 
@@ -31,7 +32,7 @@ const catalog = (set: boolean): PublicCatalog["catalog"] => ({
 const text = (locale: Locale, set: boolean) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone="Africa/Tunis">
-      <PriceTables catalog={catalog(set)} unavailable={false} />
+      <PriceTables catalog={catalog(set)} terms={MOCK_TERMS} unavailable={false} />
     </NextIntlClientProvider>,
   )
     .replace(/<[^>]+>/g, "")

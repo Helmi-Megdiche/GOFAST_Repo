@@ -39,6 +39,7 @@ const point = (r: Raw): PickupPoint => ({
   text: r.line as string,
   landmark: r.landmark as string,
   pin: pinOut(r),
+  is_default: r.is_default as boolean,
 });
 
 const members = async (tx: Tx, accountId: string | null): Promise<TeamMember[]> =>
@@ -124,7 +125,7 @@ export class TeamRepo implements TeamPort {
     return this.run(actor, async (tx) => {
       await tx.execute(sql`select core.team_actor(false)`);
       const r = await tx.execute(
-        sql`select a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS} from core.addresses a
+        sql`select a.id, a.label, a.line, a.landmark, a.is_default, ${PIN_COLUMNS} from core.addresses a
              where ${ownPoint(actor)} and a.archived_at is null order by a.created_at, a.id`,
       );
       return r.rows.map((x) => point(x as Raw));
@@ -136,7 +137,7 @@ export class TeamRepo implements TeamPort {
       const r = await tx.execute(
         sql`insert into core.addresses as a (owner_company_id, label, line, landmark, location, is_pickup_point, created_at)
             values (${actor.accountId}::uuid, ${v.label}, ${v.text}, ${v.landmark}, ${pointOf(v.pin)}, true, ${at.toISOString()}::timestamptz)
-            returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
+            returning a.id, a.label, a.line, a.landmark, a.is_default, ${PIN_COLUMNS}`,
       );
       return point(r.rows[0] as Raw);
     });
@@ -148,16 +149,33 @@ export class TeamRepo implements TeamPort {
         sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark},
                    location = ${newLocation(v.pin, v.text)}
              where a.id = ${id}::uuid and ${ownPoint(actor)} and a.archived_at is null
-             returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
+             returning a.id, a.label, a.line, a.landmark, a.is_default, ${PIN_COLUMNS}`,
       );
       return r.rows[0] ? point(r.rows[0] as Raw) : null;
+    });
+  }
+
+  /** Clear, then set: the company lock of asAdmin keeps two of these apart. Nothing changes when the point is not found. */
+  setDefaultPoint(actor: Actor, id: string): Promise<boolean> {
+    return this.asAdmin(actor, async (tx) => {
+      const own = await tx.execute(
+        sql`select 1 from core.addresses a where a.id = ${id}::uuid and ${ownPoint(actor)} and a.archived_at is null`,
+      );
+      if (own.rows.length === 0) return false;
+      await tx.execute(
+        sql`update core.addresses a set is_default = false where ${ownPoint(actor)} and a.is_default and a.id <> ${id}::uuid`,
+      );
+      await tx.execute(
+        sql`update core.addresses a set is_default = true where a.id = ${id}::uuid and ${ownPoint(actor)}`,
+      );
+      return true;
     });
   }
 
   archivePoint(actor: Actor, id: string, at: Date): Promise<boolean> {
     return this.asAdmin(actor, async (tx) => {
       const done = await tx.execute(
-        sql`update core.addresses a set archived_at = ${at.toISOString()}::timestamptz
+        sql`update core.addresses a set archived_at = ${at.toISOString()}::timestamptz, is_default = false
              where a.id = ${id}::uuid and ${ownPoint(actor)} and a.archived_at is null returning a.id`,
       );
       if (done.rows.length > 0) return true;

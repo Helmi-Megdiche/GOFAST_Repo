@@ -8,6 +8,7 @@ import { AuthRequiredError, ServerError, asErrorBody, fieldNamesOf, traceIdOf } 
 
 type Client = ReturnType<typeof createApiClient>;
 type ApiMember = components["schemas"]["TeamMember"];
+type ApiPoint = components["schemas"]["PickupPoint"];
 
 /**
  * MER6: the merchant team and pickup points on the real API (/v1/me/team, /v1/me/pickup-points),
@@ -52,6 +53,15 @@ const toMember = (member: ApiMember): TeamMember => ({
   role: member.role,
   passwordSet: member.password_set,
   joinedAt: member.joined_at,
+});
+
+const toPoint = ({ id, label, text, landmark, pin, is_default }: ApiPoint): PickupPoint => ({
+  id,
+  label,
+  text,
+  landmark,
+  pin,
+  isDefault: is_default,
 });
 
 // An omitted pin stays omitted: the server then decides by the text (CMD-02).
@@ -143,7 +153,7 @@ export function createApiMerchant(client: Client): MerchantPort {
     async listPoints() {
       const { data, error, response } = await client.GET("/v1/me/pickup-points", NO_STORE);
       if (!response.ok || !data) fail(response.status, error);
-      return data as PickupPoint[];
+      return data.map(toPoint);
     },
 
     async createPoint(_session, input) {
@@ -151,7 +161,7 @@ export function createApiMerchant(client: Client): MerchantPort {
         ...NO_STORE,
         body: pointBody(input),
       });
-      if (response.ok && data) return { status: "ok", value: data as PickupPoint };
+      if (response.ok && data) return { status: "ok", value: toPoint(data) };
       return refusal(response.status, error);
     },
 
@@ -161,12 +171,20 @@ export function createApiMerchant(client: Client): MerchantPort {
         params: { path: { id } },
         body: pointBody(input),
       });
-      if (response.ok && data) return { status: "ok", value: data as PickupPoint };
+      if (response.ok && data) return { status: "ok", value: toPoint(data) };
       return refusal(response.status, error);
     },
 
     async deletePoint(_session, id) {
       const { error, response } = await client.DELETE("/v1/me/pickup-points/{id}", {
+        ...NO_STORE,
+        params: { path: { id } },
+      });
+      return done(response.ok, response.status, error);
+    },
+
+    async setDefaultPoint(_session, id) {
+      const { error, response } = await client.POST("/v1/me/pickup-points/{id}/default", {
         ...NO_STORE,
         params: { path: { id } },
       });

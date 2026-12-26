@@ -11,12 +11,16 @@ import {
   type MapPoint,
 } from "@fastgo/ui";
 import { Money } from "@/components/money";
+import { useTerms } from "@/components/order/use-catalog";
 import { devUiFixtures as data } from "@/lib/data/fixtures/dev-ui";
+import { useOfferDelay } from "@/lib/offer-delay";
 
 /** /dev/ui only: the components added for the order flow and sign-in. */
 export function RadioCardDemo() {
   const t = useTranslations("devUi.order");
   const o = useTranslations("offers");
+  const delay = useOfferDelay();
+  const terms = useTerms();
   const [value, setValue] = useState("standard");
   return (
     <fieldset className="flex max-w-[520px] flex-col gap-2">
@@ -29,7 +33,7 @@ export function RadioCardDemo() {
           checked={value === code}
           onChange={() => setValue(code)}
           title={o(`${code}.name`)}
-          description={o(`${code}.delay`)}
+          description={delay(code, terms)}
           end={<Money millimes={data.kpi.fees} />}
         />
       ))}

@@ -682,6 +682,54 @@ for (const [locale, t] of LOCALES) {
       ]);
     });
 
+    test("ESP-06 RV-39: a refresh that fails keeps the typed reply and its file, and says so", async ({
+      page,
+    }) => {
+      let posts = 0;
+      let down = false;
+      let updated = false;
+      const api = await fakeApi(page, {
+        [UPLOAD]: (call) => ({ status: 201, body: meta(1, sentName(call)) }),
+        [REPLY]: () =>
+          ++posts === 1
+            ? { lost: true }
+            : refuse(422, "RULE_REFUSED", "attachment_ids", "attachmentNotFound"),
+        "GET /v1/tickets/T-3001": () => {
+          if (down) return { status: 500, body: err("INTERNAL_ERROR") };
+          const first = message(1, "client", "Colis abîmé.");
+          return ok(detail(updated ? [first, message(2, "client", "Voici la photo.")] : [first]));
+        },
+      });
+      await openThread(page, locale);
+      const box = main(page).getByRole("textbox");
+      await box.fill("Voici la photo.");
+      await picker(page).setInputFiles(picture("colis.png"));
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await reply(page, t).click();
+      await expect(main(page).getByRole("alert")).toContainText(problems.network);
+      await box.fill("Voici la photo, corrigée.");
+      await reply(page, t).click();
+      const alert = main(page).getByRole("alert");
+      await expect(alert).toContainText(problems.maybeSent);
+
+      down = true;
+      const refresh = alert.getByRole("button", { name: t.claims.detail.reply.refresh });
+      await refresh.click();
+      await expect(alert).toContainText(t.claims.detail.error.title);
+      await expect(box).toHaveValue("Voici la photo, corrigée.");
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await expectClean(page);
+
+      down = false;
+      updated = true;
+      await refresh.click();
+      await expect(main(page).getByText("Voici la photo.", { exact: true })).toBeVisible();
+      await expect(main(page).getByText(t.claims.detail.error.title)).toHaveCount(0);
+      await expect(box).toHaveValue("Voici la photo, corrigée.");
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      expect(api.calls(REPLY)).toHaveLength(2);
+    });
+
     for (const space of ["compte", "pro"] as const) {
       test(`EX10 RV-39 ${space}: a new claim whose answer was lost, then edited, warns before it is made twice`, async ({
         page,

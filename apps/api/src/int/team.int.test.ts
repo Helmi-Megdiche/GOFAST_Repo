@@ -752,6 +752,7 @@ describe("PRO-03 EX12 the pickup points", () => {
       text: "3 Rue Fictive",
       landmark: "",
       pin: null,
+      is_default: false,
     });
     expect(await row(id)).toMatchObject({
       owner_company_id: company,
@@ -852,6 +853,65 @@ describe("PRO-03 EX12 the pickup points", () => {
     expect(await list(a.admin)).toEqual([]);
     expect((await row(theirs)).archived_at).toBeNull();
     expect((await row(ordinary)).archived_at).toBeNull();
+  });
+
+  const setDefault = (who: Who, id: string) =>
+    call("POST", `/v1/me/pickup-points/${id}/default`, who.cookie);
+  const defaults = async (who: Who) =>
+    (await list(who)).filter((p) => p.is_default).map((p) => p.id);
+
+  it("EX12 PRO-03: an admin sets the default point, the next one replaces it, and a repeat is 204", async () => {
+    const { admin, user } = await team();
+    const one = (await create(admin)).json().id as string;
+    const two = (await create(admin, { label: "Boutique" })).json().id as string;
+    expect(await defaults(admin)).toEqual([]);
+    expect((await setDefault(admin, one)).statusCode).toBe(204);
+    expect(await defaults(user)).toEqual([one]);
+    for (let i = 0; i < 2; i++) expect((await setDefault(admin, two)).statusCode).toBe(204);
+    expect(await defaults(user)).toEqual([two]);
+    expect((await list(user)).map((p) => p.id)).toEqual([one, two]);
+    const changed = await patch(admin, two, { text: "9 Rue Neuve" });
+    expect(changed.json().is_default).toBe(true);
+  });
+
+  it("EX12 PRO-03: a user (403) and another company (404) move no default", async () => {
+    const a = await team();
+    const b = await team();
+    const kept = (await create(a.admin)).json().id as string;
+    const other = (await create(a.admin)).json().id as string;
+    await setDefault(a.admin, kept);
+    expect(codes(await setDefault(a.user, other)).slice(0, 2)).toEqual([403, "ACCESS_DENIED"]);
+    const theirs = (await create(b.admin)).json().id as string;
+    for (const id of [theirs, randomUUID()])
+      expect((await setDefault(a.admin, id)).statusCode).toBe(404);
+    expect(await defaults(a.admin)).toEqual([kept]);
+    expect((await row(theirs)).is_default).toBe(false);
+  });
+
+  it("EX12 PRO-03: a deleted point is 404 and the default stays; deleting the default leaves none", async () => {
+    const { admin } = await team();
+    const kept = (await create(admin)).json().id as string;
+    const gone = (await create(admin)).json().id as string;
+    await setDefault(admin, kept);
+    await call("DELETE", `/v1/me/pickup-points/${gone}`, admin.cookie);
+    expect((await setDefault(admin, gone)).statusCode).toBe(404);
+    expect(await defaults(admin)).toEqual([kept]);
+    expect((await call("DELETE", `/v1/me/pickup-points/${kept}`, admin.cookie)).statusCode).toBe(
+      204,
+    );
+    expect(await row(kept)).toMatchObject({ is_default: false });
+    expect(await defaults(admin)).toEqual([]);
+  });
+
+  it("EX12 PRO-03: two defaults set at once leave exactly one", async () => {
+    const { admin } = await team();
+    const one = (await create(admin)).json().id as string;
+    const two = (await create(admin)).json().id as string;
+    for (let i = 0; i < 5; i++) {
+      const done = await Promise.all([setDefault(admin, one), setDefault(admin, two)]);
+      expect(done.map((r) => r.statusCode)).toEqual([204, 204]);
+      expect(await defaults(admin)).toHaveLength(1);
+    }
   });
 
   it("a blank text is 400, nothing written", async () => {

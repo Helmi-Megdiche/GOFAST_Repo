@@ -15,6 +15,7 @@ import {
   listTeam,
   removeTeamMember,
   savePickupPoint,
+  setDefaultPickupPoint,
 } from "./team";
 import { createApiKey, listApiKeys, listTestOrders, revokeApiKey } from "./api-keys";
 import { createWebhook, deleteWebhook, listWebhooks } from "./webhooks";
@@ -456,6 +457,10 @@ export function createMockMerchant(): MerchantPort {
     async deletePoint(session, id) {
       requireMember(session);
       return archivePickupPoint(session, id);
+    },
+    async setDefaultPoint(session, id) {
+      requireMember(session);
+      return setDefaultPickupPoint(session, id);
     },
   };
 }

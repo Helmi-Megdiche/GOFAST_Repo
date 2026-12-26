@@ -35,8 +35,12 @@ export function useCatalog() {
   return { api, catalog: read.catalog, failed: read.done && !read.catalog, reload };
 }
 
+/** The terms of a catalog already held: `useTerms` without a second read. */
+export function termsOf({ api, catalog }: { api: boolean; catalog: Catalog | null }): Terms | null {
+  return api ? (catalog?.terms ?? null) : MOCK_TERMS;
+}
+
 /** ZA4: the times the screens announce; on the API, null until the catalog is read (or if it fails). */
 export function useTerms(): Terms | null {
-  const { api, catalog } = useCatalog();
-  return api ? (catalog?.terms ?? null) : MOCK_TERMS;
+  return termsOf(useCatalog());
 }

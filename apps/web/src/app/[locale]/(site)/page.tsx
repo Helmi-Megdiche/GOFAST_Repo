@@ -22,8 +22,14 @@ export const generateMetadata = ({ params }: PageParams) => localizedMetadata(pa
 async function ApiOffers({ locale }: { locale: Locale }) {
   // Outside the read: the client turns every error into "unavailable", Next's signal too.
   await connection();
-  const { catalog, unavailable } = await readPublicCatalog({ locale });
-  return <OffersSection offers={catalog.offers} state={unavailable ? "unavailable" : "ready"} />;
+  const { catalog, terms, unavailable } = await readPublicCatalog({ locale });
+  return (
+    <OffersSection
+      offers={catalog.offers}
+      terms={terms}
+      state={unavailable ? "unavailable" : "ready"}
+    />
+  );
 }
 
 /** Home (FE-01). References: Main, Main-AR, Main-EN. */
@@ -42,12 +48,12 @@ export default async function HomePage({ params }: PageParams) {
       <HomeHero />
       <PromiseStrip />
       {usesApi("pricing") ? (
-        // The names and delays show at once; only the prices wait. The mock's are all empty.
-        <Suspense fallback={<OffersSection offers={offers} state="loading" />}>
+        // The names show at once; the prices and the delays of the settings wait. The mock's are all empty.
+        <Suspense fallback={<OffersSection offers={offers} terms={null} state="loading" />}>
           <ApiOffers locale={locale} />
         </Suspense>
       ) : (
-        <OffersSection offers={offers} />
+        <OffersSection offers={offers} terms={(await readPublicCatalog({ locale })).terms} />
       )}
       <StepsSection />
       <MerchantsBand />

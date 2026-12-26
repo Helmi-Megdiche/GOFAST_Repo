@@ -8659,7 +8659,6 @@ native-speaker review before release (CLAUDE.md).
 | `pickupPoints.removeLabel` | حذف {label} | Supprimer {label} | [ ] |
 | `pickupPoints.removed` | تم حذف نقطة الاستلام. | Point d'enlèvement supprimé. | [ ] |
 | `pickupPoints.setDefault` | تعيين كافتراضية | Définir par défaut | [ ] |
-| `pickupPoints.setDefaultLabel` | تعيين {label} كافتراضية | Définir {label} par défaut | [ ] |
 | `pickupPoints.title` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `placeholders.address` | [العنوان] | [ADRESSE] | [ ] |
 | `placeholders.answer` | [الجواب] | [RÉPONSE] | [ ] |

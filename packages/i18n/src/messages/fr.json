@@ -10273,7 +10273,6 @@
     "notPinned": "Aucun repère sur la carte",
     "default": "Par défaut",
     "setDefault": "Définir par défaut",
-    "setDefaultLabel": "Définir {label} par défaut",
     "defaultSaved": "Point par défaut enregistré.",
     "defaultFailed": "Le point par défaut n'a pas pu être changé. Réessayez."
   },

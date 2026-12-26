@@ -544,6 +544,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "sendMissionChatMessage",
       "sendOrderChatMessage",
       "setAsideBankLine",
+      "setDefaultPickupPoint",
       "setDriverDuty",
       "setDriverUnavailableDays",
       "setDriverWeeklyHours",

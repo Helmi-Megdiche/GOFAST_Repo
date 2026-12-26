@@ -395,6 +395,7 @@ export const addresses = core.table(
     location: geography("location", "Point"),
     zoneId: uuid("zone_id").references(() => zones.id),
     isPickupPoint: boolean("is_pickup_point").notNull().default(false),
+    isDefault: boolean("is_default").notNull().default(false), // 0196: the company's default pickup point
     landmarkByRecipient: boolean("landmark_by_recipient").notNull().default(false), // 0175
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     erasedAt: timestamp("erased_at", { withTimezone: true }),

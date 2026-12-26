@@ -10273,7 +10273,6 @@
     "notPinned": "No pin on the map",
     "default": "Default",
     "setDefault": "Set as default",
-    "setDefaultLabel": "Set {label} as default",
     "defaultSaved": "Default point saved.",
     "defaultFailed": "The default point could not be changed. Try again."
   },

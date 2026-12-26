@@ -52,7 +52,7 @@ import { useSlotLabel } from "./slot-label";
 import { StepActions, useAppChrome } from "./step-chrome";
 import { markStepChange } from "./step-heading";
 import { FeeList, FeeText } from "./fee-list";
-import { useCatalog } from "./use-catalog";
+import { termsOf, useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
 import { usePhoneState } from "./use-phone-state";
@@ -410,14 +410,25 @@ function Review({
   const pinNote = (address: OrderDraft["sender"]["address"]) =>
     api && address.pin ? <dd className="text-xs text-muted">{addressT("pinText")}</dd> : null;
   const count = parseCount(draft.parcel.count) ?? 1;
-  // W15 mockup: "Standard, avant 19 h". The cut-off hour is not sourced yet: [HEURE].
+  // W15: the service and its delay, from the settings; the name alone while they are not known.
   const service = draft.service.code;
+  const times = termsOf({ api, catalog });
   const serviceLine = !service
     ? null
     : service === "express"
-      ? t("serviceLines.express", { service: o("express.name") })
+      ? times
+        ? t("serviceLines.express", {
+            service: o("express.name"),
+            hours: times.promiseExpressHours,
+          })
+        : o("express.name")
       : service === "standard"
-        ? t("serviceLines.standard", { service: o("standard.name"), time: p("time") })
+        ? times
+          ? t("serviceLines.standard", {
+              service: o("standard.name"),
+              days: times.promiseStandardDays,
+            })
+          : o("standard.name")
         : draft.service.slot
           ? t("serviceLines.scheduled", {
               service: o("scheduled.name"),

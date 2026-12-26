@@ -24,6 +24,7 @@ import { PricePending, PriceTotal } from "./price-aside";
 import { PickupSlotField } from "./pickup-slot-field";
 import { useSlotLabel } from "./slot-label";
 import { formClass, StepActions, StepBody, useAppChrome } from "./step-chrome";
+import { useTerms } from "./use-catalog";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
 import { SurchargeNotice } from "./surcharge-notice";
@@ -63,6 +64,7 @@ function ServiceForm({
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
   const app = useAppChrome();
+  const terms = useTerms();
   const [pickupError, setPickupError] = useState<string | undefined>();
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
@@ -82,6 +84,15 @@ function ServiceForm({
     const input = inputFor(service);
     return input ? sumLines(examplePriceLines(input)) : 0;
   };
+
+  // The mock's terms are always known; with none, the sentence without a number.
+  function delayOf(service: ServiceCode) {
+    if (service === "scheduled") return t("delays.scheduled");
+    if (!terms) return o("delayUnknown");
+    return service === "express"
+      ? t("delays.express", { hours: terms.promiseExpressHours })
+      : t("delays.standard", { days: terms.promiseStandardDays });
+  }
 
   async function choose(service: ServiceCode) {
     setError(undefined);
@@ -171,9 +182,7 @@ function ServiceForm({
                     ? lacksPackagingPrice(draft, service)
                       ? t("unavailablePackaging")
                       : t("unavailable")
-                    : service === "standard"
-                      ? t("delays.standard", { time: p("time") })
-                      : t(`delays.${service}`)
+                    : delayOf(service)
                 }
               />
               {service === "scheduled" && draft.service.code === "scheduled" ? (

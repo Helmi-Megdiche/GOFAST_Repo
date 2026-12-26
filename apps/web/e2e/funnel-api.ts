@@ -136,7 +136,13 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   ],
   parcel_types: [{ code: "small", max_weight_g: null, max_side_cm: null }],
   forbidden_objects: null,
-  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
+  terms: {
+    quote_validity_minutes: 15,
+    claim_report_delay_hours: 48,
+    claim_answer_hours: 48,
+    promise_express_hours: 6,
+    promise_standard_days: 3,
+  },
   extras: [
     { code: "fragile", fee_millimes: 1_100 },
     { code: "declaredValue", fee_millimes: null },
