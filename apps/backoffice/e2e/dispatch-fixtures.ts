@@ -59,6 +59,7 @@ export const queue = (items: Item[] = [ITEM_1, ITEM_2], over: Partial<Queue> = {
   counts: { waiting: items.length, drivers_on_run: 14, drivers_available: 5 },
   refusals_alert_after: 3,
   auto_dispatch_lead_minutes: null,
+  auto_dispatch_pause: null,
   ...over,
 });
 
@@ -285,3 +286,10 @@ export const CHOICES: Choice[] = [
     ],
   },
 ];
+
+// BO-15 ZA6: automatic dispatch paused by a person. 09:05 UTC is 10 h 05 in Africa/Tunis, on the day of `TODAY`.
+export const PAUSE: components["schemas"]["AutoDispatchPause"] = {
+  id: "2f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b7001",
+  paused_at: "2026-12-23T09:05:00Z",
+  paused_by_name: "Nadia B.",
+};

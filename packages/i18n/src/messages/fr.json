@@ -3371,7 +3371,22 @@
           "later": "Recherche avant le créneau",
           "manual": "À proposer à la main",
           "recurring": "Attend la tournée récurrente",
-          "slotOver": "Créneau dépassé"
+          "slotOver": "Créneau dépassé",
+          "paused": "En pause"
+        },
+        "pause": {
+          "button": "Mettre en pause",
+          "resume": "Reprendre",
+          "title": "Dispatch automatique en pause",
+          "sinceBy": "Mis en pause par <name></name>, depuis <time></time>.",
+          "since": "En pause depuis <time></time>.",
+          "effect": "Aucune commande n'est plus proposée automatiquement, même après un refus : chaque commande en attente est à proposer à la main. Les offres déjà envoyées restent valables.",
+          "paused": "Dispatch automatique mis en pause.",
+          "resumed": "Dispatch automatique repris.",
+          "off": "Le dispatch automatique est désactivé : il n'y a rien à mettre en pause.",
+          "gone": "Cette pause n'est plus en cours.",
+          "unavailable": "La réponse n'est pas arrivée : l'action a peut-être été faite. Vérifiez l'état affiché avant de recommencer.",
+          "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action."
         }
       },
       "choices": {
@@ -4089,6 +4104,27 @@
         "unavailable": "Le service ne répond pas. Réessayez.",
         "awaitingDriver": "Le livreur peut encore répondre. Attendez la fin du délai.",
         "driverAnswered": "Le livreur a répondu entre-temps. Lisez sa réponse avant de décider."
+      },
+      "export": {
+        "button": "Exporter",
+        "busy": "Export en cours…",
+        "error": "L'export a échoué. Aucun fichier n'a été créé.",
+        "truncated": "Export limité aux <n>{max}</n> premières caisses.",
+        "escalated": "Transmis à la direction",
+        "columns": {
+          "opened": "Ouverte le",
+          "freightMillimes": "Frais de port (millimes)",
+          "codMillimes": "COD (millimes)",
+          "expectedMillimes": "Attendu (millimes)",
+          "declaredMillimes": "Déclaré par le livreur (millimes)",
+          "countedMillimes": "Compté (millimes)",
+          "gapMillimes": "Écart (millimes)",
+          "countedAt": "Compté le",
+          "countedBy": "Compté par",
+          "decidedBy": "Décidé par",
+          "decidedAt": "Décidé le",
+          "decisionReason": "Motif de la décision"
+        }
       }
     },
     "invoices": {
@@ -4209,7 +4245,10 @@
           },
           "reference": "Identifiant TTN",
           "acceptedOn": "Acceptée le",
-          "rejectCode": "Code de TTN"
+          "rejectCode": "Code de TTN",
+          "attempts": "Tentatives",
+          "noAttempt": "Aucune tentative d'envoi pour l'instant.",
+          "nextAttempt": "Prochaine tentative"
         },
         "buyerName": "Nom",
         "period": "Mois facturé",
@@ -5488,6 +5527,8 @@
         "account_email_released": "E-mail non vérifié retiré du compte",
         "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé",
         "autoDispatchOffered": "Mission proposée automatiquement",
+        "autoDispatchPaused": "Dispatch automatique mis en pause",
+        "autoDispatchResumed": "Dispatch automatique repris",
         "promoCodePrepared": "Code promo préparé",
         "promoCodeApproved": "Code promo validé",
         "promoCodeStopped": "Code promo arrêté",
@@ -5552,6 +5593,7 @@
       },
       "entities": {
         "account": "Compte",
+        "autoDispatchPause": "Pause du dispatch automatique",
         "api_key": "Clé API",
         "bankLine": "Ligne bancaire",
         "bankStatement": "Relevé bancaire",

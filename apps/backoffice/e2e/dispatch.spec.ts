@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import {
@@ -20,6 +20,7 @@ import {
   ORD_2,
   OVER_CASH,
   D_OVER,
+  PAUSE,
   Z_BARDO,
   Z_MARSA,
   assignment,
@@ -27,6 +28,7 @@ import {
   queue,
   refused,
 } from "./dispatch-fixtures";
+import { onToday } from "./today";
 
 // 26c-4 BO-06 BO-07 DR07 DR08 (A06): the queue, the drivers of one order and the two ways to assign, against a faked /v1 typed on the contract.
 
@@ -1169,6 +1171,286 @@ test("GES-06 R304 A06 the cash approval of a driver on leave warns too", async (
   await approveOffer(page).click();
   await expect(approvalPanel(page)).toContainText(fr.confirm.onLeave);
 });
+
+// BO-15 ZA6: staff pause automatic dispatch at once; a band on the screen says it is paused.
+type Pause = typeof PAUSE | null;
+type Server = { pause: Pause; minutes: number | null; queueDown: boolean };
+const PAUSES = "/v1/dispatch/pauses";
+const writes = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+  api.calls.filter((c) => c.path.startsWith(PAUSES)).map((c) => `${c.method} ${c.path}`);
+const band = (page: Page, locale: "fr" | "ar" | "en" = "fr") =>
+  page.getByRole("region", { name: messages[locale].backoffice.dispatch.auto.pause.title });
+const pauseButton = (page: Page) => page.getByRole("button", { name: fr.auto.pause.button });
+const resumeButton = (page: Page) => page.getByRole("button", { name: fr.auto.pause.resume });
+
+/** A server with a pause or none: the queue says it, the two calls change it. `reply` overrides what a call answers. */
+async function pausable(
+  page: Page,
+  options: {
+    role?: string;
+    pause?: Pause;
+    minutes?: number | null;
+    reply?: (method: string, server: Server) => unknown;
+  } = {},
+) {
+  await onToday(page);
+  const server: Server = {
+    pause: options.pause ?? null,
+    minutes: options.minutes === undefined ? 30 : options.minutes,
+    queueDown: false,
+  };
+  const api = await setup(page, {
+    me: me(options.role ?? "logistics"),
+    queue: () =>
+      server.queueDown
+        ? "abort"
+        : {
+            status: 200,
+            body: queue([{ ...ITEM_1, auto_dispatch: server.pause ? "paused" : "searching" }], {
+              auto_dispatch_lead_minutes: server.minutes,
+              auto_dispatch_pause: server.pause,
+            }),
+          },
+    handlers: [
+      (call) => {
+        if (!call.path.startsWith(PAUSES)) return undefined;
+        const other = options.reply?.(call.method, server);
+        if (other) return other as never;
+        if (call.method === "POST") {
+          server.pause = PAUSE;
+          return { status: 200, body: PAUSE };
+        }
+        server.pause = null;
+        return { status: 204 };
+      },
+    ],
+  });
+  return { api, server };
+}
+
+for (const role of ["logistics", "operations"] as const) {
+  test(`BO-15 ZA6 ${role} pauses with one click and resumes with one click`, async ({ page }) => {
+    const { api } = await pausable(page, { role });
+    await open(page, "/fr/dispatch");
+    await expect(page.locator("main")).toContainText("Dispatch automatique : activé");
+    await expect(band(page)).toHaveCount(0);
+    await pauseButton(page).dblclick();
+    await expect(band(page)).toContainText("Nadia B.");
+    await expect(band(page)).toContainText(/10\sh\s05/);
+    await expect(band(page)).not.toContainText("déc");
+    await expect(band(page)).toContainText(fr.auto.pause.effect);
+    await expect(page.locator("main")).not.toContainText("Dispatch automatique : activé");
+    await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).toContainText("En pause");
+    await expect(notice(page)).toContainText(fr.auto.pause.paused);
+    await expect(notice(page)).toBeFocused();
+    expect(writes(api)).toEqual([`POST ${PAUSES}`]);
+    expect(api.calls.find((c) => c.path === PAUSES)?.body).toBeFalsy();
+    // above the notice, the counts and the filters: nothing but the title comes before it
+    expect(
+      await page.evaluate(() => {
+        const h1 = document.querySelector("main h1")!;
+        const live = document.querySelector('main [aria-live="polite"]')!;
+        const section = document.querySelector("main section[aria-labelledby]")!;
+        const after = (a: Node, b: Node) =>
+          Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return after(h1, section) && after(section, live);
+      }),
+    ).toBe(true);
+
+    await resumeButton(page).click();
+    await expect(band(page)).toHaveCount(0);
+    await expect(notice(page)).toContainText(fr.auto.pause.resumed);
+    await expect(page.locator("main")).toContainText("Dispatch automatique : activé");
+    await expect(pauseButton(page)).toBeVisible();
+    expect(writes(api)).toEqual([`POST ${PAUSES}`, `DELETE ${PAUSES}/${PAUSE.id}`]);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+test("BO-15 ZA6 the agent sees the band, of another day and with no name, and no button", async ({
+  page,
+}) => {
+  const { api, server } = await pausable(page, {
+    role: "agent",
+    pause: { ...PAUSE, paused_at: "2026-12-22T13:20:00Z", paused_by_name: null },
+    // the band shows whatever the setting says
+    minutes: null,
+  });
+  await open(page, "/fr/dispatch");
+  await expect(band(page)).toContainText(/22.*14\sh\s20/);
+  await expect(band(page)).not.toContainText("Mis en pause par");
+  await expect(band(page).getByRole("button")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Dispatch automatique : désactivé");
+  server.pause = null;
+  server.minutes = 30;
+  await page.getByRole("button", { name: fr.refresh }).click();
+  await expect(band(page)).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("Dispatch automatique : activé");
+  await expect(pauseButton(page)).toHaveCount(0);
+  expect(writes(api)).toEqual([]);
+});
+
+test("BO-15 ZA6 automatic dispatch off: no button to pause it", async ({ page }) => {
+  await pausable(page, { minutes: null });
+  await open(page, "/fr/dispatch");
+  await expect(page.locator("main")).toContainText(fr.auto.off);
+  await expect(pauseButton(page)).toHaveCount(0);
+  await expect(band(page)).toHaveCount(0);
+});
+
+test("BO-15 ZA6 another screen's pause shows on a live event, without a reload", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
+  const { api, server } = await pausable(page);
+  const send = (frame: object) => sockets.at(-1)!.send(JSON.stringify(frame));
+  const at = "2026-12-23T09:05:00Z";
+  await open(page, "/fr/dispatch");
+  await expect(pauseButton(page)).toBeVisible();
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  send({ type: "ready", at, heartbeat_seconds: 25 });
+  server.pause = PAUSE;
+  send({
+    type: "event",
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "dispatch.pause",
+    at,
+    data: {},
+  });
+  await expect(band(page)).toContainText("Nadia B.");
+  expect(writes(api)).toEqual([]);
+});
+
+test("BO-15 ZA6 409 says automatic dispatch is off and reads the queue again", async ({ page }) => {
+  const { api } = await pausable(page, {
+    reply: (_method, server) => {
+      server.minutes = null;
+      return conflict("auto_dispatch", "autoDispatchOff");
+    },
+  });
+  await open(page, "/fr/dispatch");
+  await pauseButton(page).click();
+  await expect(notice(page)).toContainText(fr.auto.pause.off);
+  await expect(page.locator("main")).toContainText(fr.auto.off);
+  await expect(pauseButton(page)).toHaveCount(0);
+  await expect(band(page)).toHaveCount(0);
+  expect(writes(api)).toHaveLength(1);
+});
+
+test("BO-15 ZA6 404 on resume reads the queue again", async ({ page }) => {
+  await pausable(page, {
+    pause: PAUSE,
+    reply: (_method, server) => {
+      server.pause = null;
+      return { status: 404 };
+    },
+  });
+  await open(page, "/fr/dispatch");
+  await resumeButton(page).click();
+  await expect(notice(page)).toContainText(fr.auto.pause.gone);
+  await expect(band(page)).toHaveCount(0);
+});
+
+test("BO-15 ZA6 a cut connection says it may have been done and reads again; a failed read keeps the band", async ({
+  page,
+}) => {
+  const { server } = await pausable(page, {
+    reply: (method, server) => {
+      if (method === "POST") server.pause = PAUSE;
+      else server.queueDown = true;
+      return "abort";
+    },
+  });
+  await open(page, "/fr/dispatch");
+  await pauseButton(page).click();
+  await expect(notice(page)).toContainText(fr.auto.pause.unavailable);
+  await expect(band(page)).toBeVisible();
+  await resumeButton(page).click();
+  await expect(notice(page)).toContainText(fr.auto.pause.unavailable);
+  await expect(resumeButton(page)).toBeEnabled();
+  await expect(band(page)).toBeVisible();
+  // the button "Actualiser" shows a loading state and then an error: the band stays
+  await page.getByRole("button", { name: fr.refresh }).click();
+  await expect(page.getByText(fr.error)).toBeVisible();
+  await expect(band(page)).toBeVisible();
+  server.queueDown = false;
+});
+
+test("BO-15 ZA6 a queue read that started before the pause and lands after it keeps the band", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
+  const { server } = await pausable(page);
+  await open(page, "/fr/dispatch");
+  await expect(pauseButton(page)).toBeVisible();
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  const at = "2026-12-23T09:05:00Z";
+  const send = (frame: object) => sockets.at(-1)!.send(JSON.stringify(frame));
+  // the next queue read is held with the answer of before the pause; the ones after it fail
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let reads = 0;
+  await page.route(/\/v1\/dispatch\/queue/, async (route) => {
+    reads += 1;
+    if (reads > 1) return route.abort();
+    await held;
+    return route.fulfill({
+      json: queue([ITEM_1], { auto_dispatch_lead_minutes: 30, auto_dispatch_pause: null }),
+    });
+  });
+  send({ type: "ready", at, heartbeat_seconds: 25 });
+  send({
+    type: "event",
+    id: "00000000-0000-4000-8000-000000000002",
+    name: "order.status",
+    at,
+    data: {},
+  });
+  await expect.poll(() => reads).toBe(1);
+  await pauseButton(page).click();
+  await expect(band(page)).toBeVisible();
+  expect(server.pause).not.toBeNull();
+  const landed = page.waitForResponse(/\/v1\/dispatch\/queue/);
+  release();
+  await (await landed).finished();
+  // the old answer is drawn: its row says nothing of a pause
+  await expect(page.getByRole("table").getByText(fr.auto.state.searching)).toHaveCount(0);
+  await expect(band(page)).toBeVisible();
+  await expect(pauseButton(page)).toHaveCount(0);
+});
+
+test("BO-15 ZA6 the answer of a pause shows even when the queue cannot be read again", async ({
+  page,
+}) => {
+  await pausable(page, {
+    reply: (_method, server) => {
+      server.queueDown = true;
+      return { status: 200, body: PAUSE };
+    },
+  });
+  await open(page, "/fr/dispatch");
+  await pauseButton(page).click();
+  await expect(band(page)).toContainText("Nadia B.");
+});
+
+for (const code of ["fr", "ar", "en"] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-15 ZA6 A06 paused in ${code} at ${viewport.width}px: band, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      const locale = LOCALES.find((l) => l.code === code)!;
+      await page.setViewportSize(viewport);
+      const { api } = await pausable(page, { pause: PAUSE });
+      await page.goto(`/${code}/dispatch`);
+      await expect(band(page, code)).toContainText("Nadia B.");
+      // both themes (packages/config/e2e/axe.ts)
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
 
 const ROUND = {
   id: "8e1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4001",

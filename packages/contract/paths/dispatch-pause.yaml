@@ -1,0 +1,21 @@
+delete:
+  operationId: resumeAutoDispatch
+  summary: Resume automatic dispatch
+  description: >-
+    BO-15, DR08. Addition to the cahier. Ends this pause: the server offers the waiting orders again at its next pass. Anyone of these roles may
+    end it, not only the person who paused. A pause that is already over answers 204 and nothing is written, also when another one has started
+    since: that one stays. Unknown: 404. Written in the audit log.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/AutoDispatchPauseId"
+  responses:
+    "204":
+      description: This pause is over.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

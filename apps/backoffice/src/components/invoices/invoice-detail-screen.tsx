@@ -24,6 +24,7 @@ import {
   canResend,
   canSeePayments,
   creditStep,
+  elFatooraSending,
   fetchCreditNotes,
   fetchInvoice,
   fetchPayments,
@@ -199,22 +200,44 @@ function ElFatooraCard({ invoice }: { invoice: InvoiceDetail }) {
   const t = useTranslations("backoffice.invoices.detail.elFatoora");
   const fatoora = invoice.el_fatoora;
   if (!fatoora) return null;
+  const sending = elFatooraSending(fatoora.status, invoice.el_fatoora_sending);
+  const rows = [
+    ...(fatoora.status === "accepted" && fatoora.ttn_reference
+      ? [
+          { term: t("reference"), value: <Ltr mono>{fatoora.ttn_reference}</Ltr> },
+          ...(fatoora.accepted_at
+            ? [{ term: t("acceptedOn"), value: <DateTime value={fatoora.accepted_at} /> }]
+            : []),
+        ]
+      : []),
+    ...(sending.rejectCode
+      ? [{ term: t("rejectCode"), value: <Ltr mono>{sending.rejectCode}</Ltr> }]
+      : []),
+    ...(sending.attempts !== null
+      ? [{ term: t("attempts"), value: <Ltr>{sending.attempts}</Ltr> }]
+      : []),
+    ...(sending.nextAttemptAt
+      ? [
+          {
+            term: t("nextAttempt"),
+            // The long term would otherwise squeeze the date to one word a line.
+            value: (
+              <span className="inline-block whitespace-nowrap">
+                <DateTime value={sending.nextAttemptAt} />
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-h4">{t("title")}</h2>
         <ElFatooraBadge status={fatoora.status} />
       </div>
-      {fatoora.status === "accepted" && fatoora.ttn_reference ? (
-        <KeyValue
-          items={[
-            { term: t("reference"), value: <Ltr mono>{fatoora.ttn_reference}</Ltr> },
-            ...(fatoora.accepted_at
-              ? [{ term: t("acceptedOn"), value: <DateTime value={fatoora.accepted_at} /> }]
-              : []),
-          ]}
-        />
-      ) : null}
+      {sending.none ? <p className="text-sm text-muted">{t("noAttempt")}</p> : null}
+      {rows.length > 0 ? <KeyValue items={rows} /> : null}
     </Card>
   );
 }
@@ -271,13 +294,14 @@ function RemindersCard({ invoice }: { invoice: InvoiceDetail }) {
 /** FIN-04: where an issued credit note is with TTN. It is sent after its invoice. A refused one shows TTN's code (R604). */
 function NoteElFatoora({
   fatoora,
-  rejectCode,
+  sending: given,
 }: {
   fatoora: NonNullable<CreditNote["el_fatoora"]>;
-  rejectCode: string | null | undefined;
+  sending: CreditNote["el_fatoora_sending"];
 }) {
   const t = useTranslations("backoffice.invoices.detail.elFatoora");
   const status = useTranslations("backoffice.invoices.creditNotes.elFatoora.status");
+  const sending = elFatooraSending(fatoora.status, given);
   return (
     <div className="flex flex-col gap-1 text-sm">
       <p className="flex flex-wrap items-center gap-2">
@@ -289,9 +313,20 @@ function NoteElFatoora({
           {t("reference")} <Ltr mono>{fatoora.ttn_reference}</Ltr>
         </p>
       ) : null}
-      {fatoora.status === "rejected" && rejectCode ? (
+      {sending.rejectCode ? (
         <p className="break-all text-muted">
-          {t("rejectCode")} <Ltr mono>{rejectCode}</Ltr>
+          {t("rejectCode")} <Ltr mono>{sending.rejectCode}</Ltr>
+        </p>
+      ) : null}
+      {sending.none ? <p className="text-muted">{t("noAttempt")}</p> : null}
+      {sending.attempts !== null ? (
+        <p className="text-muted">
+          {t("attempts")} <Ltr>{sending.attempts}</Ltr>
+        </p>
+      ) : null}
+      {sending.nextAttemptAt ? (
+        <p className="text-muted">
+          {t("nextAttempt")} <DateTime value={sending.nextAttemptAt} />
         </p>
       ) : null}
     </div>
@@ -441,10 +476,7 @@ function NoteRow({
       </p>
       <p className="text-sm text-muted">{t.rich("reason", { reason: note.reason, b: bold })}</p>
       {note.el_fatoora ? (
-        <NoteElFatoora
-          fatoora={note.el_fatoora}
-          rejectCode={note.el_fatoora_sending?.reject_code}
-        />
+        <NoteElFatoora fatoora={note.el_fatoora} sending={note.el_fatoora_sending} />
       ) : null}
       {note.ticket_ref ? (
         <Link href={`/reclamations/${note.ticket_ref}`} className={LINK}>

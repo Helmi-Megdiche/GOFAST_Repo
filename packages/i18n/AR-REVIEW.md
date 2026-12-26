@@ -735,6 +735,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.accountingMonthClosed` | إقفال شهر محاسبي | Mois comptable clôturé | [ ] |
 | `backoffice.audit.actions.accountingMonthReopened` | إعادة فتح شهر محاسبي | Mois comptable rouvert | [ ] |
 | `backoffice.audit.actions.autoDispatchOffered` | مهمة معروضة آليًا | Mission proposée automatiquement | [ ] |
+| `backoffice.audit.actions.autoDispatchPaused` | إيقاف التوزيع الآلي مؤقتًا | Dispatch automatique mis en pause | [ ] |
+| `backoffice.audit.actions.autoDispatchResumed` | استئناف التوزيع الآلي | Dispatch automatique repris | [ ] |
 | `backoffice.audit.actions.bankLineMatched` | مطابقة سطر بنكي | Rapprochement d'une ligne bancaire | [ ] |
 | `backoffice.audit.actions.bankLineReopened` | إعادة فتح سطر بنكي | Réouverture d'une ligne bancaire | [ ] |
 | `backoffice.audit.actions.bankLineSetAside` | وضع سطر بنكي جانبًا | Ligne bancaire mise de côté | [ ] |
@@ -896,6 +898,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
 | `backoffice.audit.entities.api_key` | مفتاح API | Clé API | [ ] |
+| `backoffice.audit.entities.autoDispatchPause` | إيقاف التوزيع الآلي | Pause du dispatch automatique | [ ] |
 | `backoffice.audit.entities.bankLine` | سطر بنكي | Ligne bancaire | [ ] |
 | `backoffice.audit.entities.bankStatement` | كشف حساب بنكي | Relevé bancaire | [ ] |
 | `backoffice.audit.entities.campaign` | حملة | Campagne | [ ] |
@@ -1502,6 +1505,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.errors.reasonRequired` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
 | `backoffice.cash.errors.sameActor` | لا يمكنك اعتماد فرق صندوق قمت بعدّه بنفسك. | Vous ne pouvez pas valider l'écart d'une caisse que vous avez comptée. | [ ] |
 | `backoffice.cash.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.cash.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
+| `backoffice.cash.export.button` | تصدير | Exporter | [ ] |
+| `backoffice.cash.export.columns.codMillimes` | الدفع عند الاستلام (مليم) | COD (millimes) | [ ] |
+| `backoffice.cash.export.columns.countedAt` | تاريخ العدّ | Compté le | [ ] |
+| `backoffice.cash.export.columns.countedBy` | عدّه | Compté par | [ ] |
+| `backoffice.cash.export.columns.countedMillimes` | المعدود (مليم) | Compté (millimes) | [ ] |
+| `backoffice.cash.export.columns.decidedAt` | تاريخ القرار | Décidé le | [ ] |
+| `backoffice.cash.export.columns.decidedBy` | قرّره | Décidé par | [ ] |
+| `backoffice.cash.export.columns.decisionReason` | سبب القرار | Motif de la décision | [ ] |
+| `backoffice.cash.export.columns.declaredMillimes` | المبلغ الذي أعلنه السائق (مليم) | Déclaré par le livreur (millimes) | [ ] |
+| `backoffice.cash.export.columns.expectedMillimes` | المتوقّع (مليم) | Attendu (millimes) | [ ] |
+| `backoffice.cash.export.columns.freightMillimes` | رسوم الشحن (مليم) | Frais de port (millimes) | [ ] |
+| `backoffice.cash.export.columns.gapMillimes` | الفرق (مليم) | Écart (millimes) | [ ] |
+| `backoffice.cash.export.columns.opened` | تاريخ الفتح | Ouverte le | [ ] |
+| `backoffice.cash.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
+| `backoffice.cash.export.escalated` | محوَّل إلى الإدارة | Transmis à la direction | [ ] |
+| `backoffice.cash.export.truncated` | اقتصر التصدير على أول <n>{max}</n> صندوق. | Export limité aux <n>{max}</n> premières caisses. | [ ] |
 | `backoffice.cash.filtersLabel` | تصفية الصناديق | Filtrer les caisses | [ ] |
 | `backoffice.cash.late` | متأخر | En retard | [ ] |
 | `backoffice.cash.loading` | جارٍ تحميل الصناديق… | Chargement des caisses… | [ ] |
@@ -2107,9 +2127,22 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.auto.atSlot` | التوزيع الآلي: مفعّل، عند بداية الفترة. | Dispatch automatique : activé, au début du créneau. | [ ] |
 | `backoffice.dispatch.auto.before` | التوزيع الآلي: مفعّل، ابتداءً من <n>{minutes}</n> د قبل الفترة. | Dispatch automatique : activé, à partir de <n>{minutes}</n> min avant le créneau. | [ ] |
 | `backoffice.dispatch.auto.off` | التوزيع الآلي: غير مفعّل. | Dispatch automatique : désactivé. | [ ] |
+| `backoffice.dispatch.auto.pause.button` | إيقاف مؤقت | Mettre en pause | [ ] |
+| `backoffice.dispatch.auto.pause.effect` | لم يعد أي طلب يُعرض آليًا، حتى بعد الرفض: يجب عرض كل طلب في الانتظار يدويًا. تبقى العروض المرسلة سابقًا صالحة. | Aucune commande n'est plus proposée automatiquement, même après un refus : chaque commande en attente est à proposer à la main. Les offres déjà envoyées restent valables. | [ ] |
+| `backoffice.dispatch.auto.pause.forbidden` | ليس لدورك صلاحية القيام بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.dispatch.auto.pause.gone` | لم يعد هذا الإيقاف ساريًا. | Cette pause n'est plus en cours. | [ ] |
+| `backoffice.dispatch.auto.pause.off` | التوزيع الآلي معطّل: لا يوجد ما يمكن إيقافه. | Le dispatch automatique est désactivé : il n'y a rien à mettre en pause. | [ ] |
+| `backoffice.dispatch.auto.pause.paused` | تم إيقاف التوزيع الآلي مؤقتًا. | Dispatch automatique mis en pause. | [ ] |
+| `backoffice.dispatch.auto.pause.resume` | استئناف | Reprendre | [ ] |
+| `backoffice.dispatch.auto.pause.resumed` | تم استئناف التوزيع الآلي. | Dispatch automatique repris. | [ ] |
+| `backoffice.dispatch.auto.pause.since` | متوقف مؤقتًا منذ <time></time>. | En pause depuis <time></time>. | [ ] |
+| `backoffice.dispatch.auto.pause.sinceBy` | أوقفه <name></name> مؤقتًا، منذ <time></time>. | Mis en pause par <name></name>, depuis <time></time>. | [ ] |
+| `backoffice.dispatch.auto.pause.title` | التوزيع الآلي متوقف مؤقتًا | Dispatch automatique en pause | [ ] |
+| `backoffice.dispatch.auto.pause.unavailable` | لم يصل الرد: ربما تم تنفيذ الإجراء. تحقق من الحالة المعروضة قبل إعادة المحاولة. | La réponse n'est pas arrivée : l'action a peut-être été faite. Vérifiez l'état affiché avant de recommencer. | [ ] |
 | `backoffice.dispatch.auto.state.later` | البحث قبل الفترة | Recherche avant le créneau | [ ] |
 | `backoffice.dispatch.auto.state.manual` | للاقتراح يدويًا | À proposer à la main | [ ] |
 | `backoffice.dispatch.auto.state.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
+| `backoffice.dispatch.auto.state.paused` | متوقف مؤقتًا | En pause | [ ] |
 | `backoffice.dispatch.auto.state.recurring` | في انتظار الجولة المتكررة | Attend la tournée récurrente | [ ] |
 | `backoffice.dispatch.auto.state.searching` | البحث جارٍ | Recherche en cours | [ ] |
 | `backoffice.dispatch.auto.state.slotOver` | انتهت الفترة | Créneau dépassé | [ ] |
@@ -3628,6 +3661,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.columns.tracking` | الطرد | Colis | [ ] |
 | `backoffice.invoices.detail.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
 | `backoffice.invoices.detail.elFatoora.acceptedOn` | تاريخ القبول | Acceptée le | [ ] |
+| `backoffice.invoices.detail.elFatoora.attempts` | محاولات الإرسال | Tentatives | [ ] |
+| `backoffice.invoices.detail.elFatoora.nextAttempt` | المحاولة الآلية القادمة | Prochaine tentative | [ ] |
+| `backoffice.invoices.detail.elFatoora.noAttempt` | لا توجد أي محاولة إرسال إلى حد الآن. | Aucune tentative d'envoi pour l'instant. | [ ] |
 | `backoffice.invoices.detail.elFatoora.reference` | معرّف TTN | Identifiant TTN | [ ] |
 | `backoffice.invoices.detail.elFatoora.rejectCode` | رمز TTN | Code de TTN | [ ] |
 | `backoffice.invoices.detail.elFatoora.status.accepted` | مقبولة | Acceptée | [ ] |

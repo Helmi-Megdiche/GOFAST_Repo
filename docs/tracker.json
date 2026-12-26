@@ -1426,6 +1426,13 @@
    "prs": [523]
   },
   {
+   "id": "ZA6",
+   "group": "borest",
+   "title": "Automatic dispatch can be paused at once by one person, and an order refused while it waits in a round goes to the next driver",
+   "state": "done",
+   "prs": [659]
+  },
+  {
    "id": "XA7",
    "group": "borest",
    "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",
@@ -1480,6 +1487,13 @@
    "title": "A look-up TTN refuses alerts the accountant, a call that hangs is cut, a refused credit note is sent again (fake TTN)",
    "state": "done",
    "prs": [654]
+  },
+  {
+   "id": "ZB5",
+   "group": "borest",
+   "title": "The cash sessions as a file on the cash page, the tries and next try of El Fatoora on the invoice page (FIN-06, FIN-03)",
+   "state": "done",
+   "prs": [661]
   },
   {
    "id": "ZB8",

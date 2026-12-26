@@ -179,6 +179,14 @@ DispatchOrderId:
   schema:
     type: string
     format: uuid
+AutoDispatchPauseId:
+  name: id
+  in: path
+  required: true
+  description: The pause, as `DispatchQueue.auto_dispatch_pause` gives it.
+  schema:
+    type: string
+    format: uuid
 RoundId:
   name: id
   in: path

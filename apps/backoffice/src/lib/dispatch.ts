@@ -320,6 +320,7 @@ export const AUTO_STATE_TONE: Record<AutoState, "info" | "warning" | "neutral"> 
   manual: "neutral",
   recurring: "neutral",
   slotOver: "warning",
+  paused: "warning",
 };
 
 /** The line under the counts. Null or absent is off; 0 starts with the window. */
@@ -360,6 +361,53 @@ export async function fetchChoices(client: ApiClient, orderId: string): Promise<
     if (response.ok && data) return { status: "ok", choices: data.items };
     if (response.status === 404) return { status: "notFound" };
     return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+// ---- BO-15 ZA6: staff pause automatic dispatch and resume it (DR08) ------------------------------------------------------------
+
+export type AutoPause = components["schemas"]["AutoDispatchPause"];
+
+/** `off` is the 409: automatic dispatch is switched off in the settings, so there is nothing to pause. */
+export type PauseAnswer = { status: "paused"; pause: AutoPause } | { status: "off" } | Failure;
+/** `gone` is the 404: this pause is not running any more. `unavailable`: no answer to read, so the call may have been done. */
+export type ResumeAnswer = { status: "resumed" } | { status: "gone" } | Failure;
+
+export function mapPauseAnswer(status: number, body: unknown): PauseAnswer {
+  if (status === 200 && body) return { status: "paused", pause: body as AutoPause };
+  if (
+    status === 409 &&
+    fieldsOf(body).some((f) => f.name === "auto_dispatch" && f.reason === "autoDispatchOff")
+  )
+    return { status: "off" };
+  return { status: failure(status) };
+}
+
+export function mapResumeAnswer(status: number): ResumeAnswer {
+  if (status === 204) return { status: "resumed" };
+  if (status === 404) return { status: "gone" };
+  return { status: failure(status) };
+}
+
+/** POST /v1/dispatch/pauses. */
+export async function pauseAutoDispatch(client: ApiClient): Promise<PauseAnswer> {
+  try {
+    const { data, error, response } = await client.POST("/v1/dispatch/pauses");
+    return mapPauseAnswer(response.status, data ?? error);
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** DELETE /v1/dispatch/pauses/{id}. */
+export async function resumeAutoDispatch(client: ApiClient, id: string): Promise<ResumeAnswer> {
+  try {
+    const { response } = await client.DELETE("/v1/dispatch/pauses/{id}", {
+      params: { path: { id } },
+    });
+    return mapResumeAnswer(response.status);
   } catch {
     return { status: "unavailable" };
   }

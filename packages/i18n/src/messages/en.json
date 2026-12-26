@@ -3371,7 +3371,22 @@
           "later": "Search before the slot",
           "manual": "To offer by hand",
           "recurring": "Waits for the recurring round",
-          "slotOver": "Time slot over"
+          "slotOver": "Time slot over",
+          "paused": "Paused"
+        },
+        "pause": {
+          "button": "Pause",
+          "resume": "Resume",
+          "title": "Automatic dispatch is paused",
+          "sinceBy": "Paused by <name></name>, since <time></time>.",
+          "since": "Paused since <time></time>.",
+          "effect": "No order is offered automatically any more, even after a refusal: each waiting order is to be offered by hand. Offers already sent stay valid.",
+          "paused": "Automatic dispatch paused.",
+          "resumed": "Automatic dispatch resumed.",
+          "off": "Automatic dispatch is off: there is nothing to pause.",
+          "gone": "This pause is no longer running.",
+          "unavailable": "The answer did not arrive: the action may have been done. Check the state shown before trying again.",
+          "forbidden": "Your role is not allowed to do this."
         }
       },
       "choices": {
@@ -4089,6 +4104,27 @@
         "unavailable": "The service does not answer. Try again.",
         "awaitingDriver": "The driver can still answer. Wait until the time is up.",
         "driverAnswered": "The driver has answered in the meantime. Read the answer before you decide."
+      },
+      "export": {
+        "button": "Export",
+        "busy": "Exporting…",
+        "error": "The export failed. No file was created.",
+        "truncated": "Export limited to the first <n>{max}</n> cash desks.",
+        "escalated": "Sent to management",
+        "columns": {
+          "opened": "Opened on",
+          "freightMillimes": "Freight (millimes)",
+          "codMillimes": "COD (millimes)",
+          "expectedMillimes": "Expected (millimes)",
+          "declaredMillimes": "Declared by the driver (millimes)",
+          "countedMillimes": "Counted (millimes)",
+          "gapMillimes": "Gap (millimes)",
+          "countedAt": "Counted on",
+          "countedBy": "Counted by",
+          "decidedBy": "Decided by",
+          "decidedAt": "Decided on",
+          "decisionReason": "Reason for the decision"
+        }
       }
     },
     "invoices": {
@@ -4209,7 +4245,10 @@
           },
           "reference": "TTN identifier",
           "acceptedOn": "Accepted on",
-          "rejectCode": "TTN code"
+          "rejectCode": "TTN code",
+          "attempts": "Attempts",
+          "noAttempt": "No sending attempt yet.",
+          "nextAttempt": "Next attempt"
         },
         "buyerName": "Name",
         "period": "Billed month",
@@ -5488,6 +5527,8 @@
         "account_email_released": "Unverified e-mail removed from the account",
         "cashCeilingApproved": "Cash ceiling excess approved",
         "autoDispatchOffered": "Mission offered automatically",
+        "autoDispatchPaused": "Automatic dispatch paused",
+        "autoDispatchResumed": "Automatic dispatch resumed",
         "promoCodePrepared": "Promo code prepared",
         "promoCodeApproved": "Promo code approved",
         "promoCodeStopped": "Promo code stopped",
@@ -5552,6 +5593,7 @@
       },
       "entities": {
         "account": "Account",
+        "autoDispatchPause": "Automatic dispatch pause",
         "api_key": "API key",
         "bankLine": "Bank line",
         "bankStatement": "Bank statement",

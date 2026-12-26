@@ -90,6 +90,16 @@ describe("labels", () => {
     for (const locale of ["fr", "en", "ar"])
       expect(catalog(locale).settings.auto_dispatch_lead_minutes, locale).toBeTruthy();
   });
+  it("BO-15 ZA6: the pause and the resume of automatic dispatch have a name", () => {
+    expect(ENTITY_KEYS.autoDispatchPause).toBe("autoDispatchPause");
+    for (const code of ["autoDispatchPaused", "autoDispatchResumed"]) {
+      expect(ACTION_KEYS[code]).toBe(code);
+      for (const locale of ["fr", "en", "ar"]) {
+        expect(catalog(locale).actions[code], locale).toBeTruthy();
+        expect(catalog(locale).entities.autoDispatchPause, locale).toBeTruthy();
+      }
+    }
+  });
 });
 
 describe("GES-07 the fleet in the log", () => {

@@ -48,6 +48,10 @@ describe("FIN-09 the accountant export, without a database", () => {
     expect(csvCell("+216")).toBe("'+216");
     expect(csvCell("-5")).toBe("'-5");
     expect(csvCell("@x")).toBe("'@x");
+    expect(csvCell("vu;=1+1")).toBe("vu;'=1+1");
+    expect(csvCell('x;"=1+1;')).toBe(`"x;""'=1+1;"`);
+    expect(csvCell("x;\u00a0=1")).toBe("x;\u00a0'=1");
+    expect(csvCell("vu\n+1")).toBe(`"vu\n'+1"`);
     expect(csvCell('a "b"')).toBe('"a ""b"""');
     expect(csvCell("a\nb")).toBe('"a\nb"');
     expect(csvCell("plain")).toBe("plain");

@@ -149,7 +149,7 @@ export class DispatchReads {
     }
     const at = this.now().toISOString();
     try {
-      const { rows, counts, lead, rounds } = await this.db.withActor(actor, async (tx) => {
+      const { rows, counts, lead, rounds, pause } = await this.db.withActor(actor, async (tx) => {
         const rows = (
           await tx.execute(
             sql`select * from core.dispatch_queue(${q.zone ?? null}::uuid, ${q.service ?? null}::text, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1}, ${at}::timestamptz)`,
@@ -163,6 +163,8 @@ export class DispatchReads {
         return {
           rows,
           rounds: rounds.rows as Row[],
+          // BO-15 (ZA6): the pause in force, whatever the setting
+          pause: (await tx.execute(sql`select core.auto_dispatch_pause() as p`)).rows[0] as Row,
           lead: (
             await tx.execute(sql`select auto_dispatch_lead_minutes as m from core.pricing_settings`)
           ).rows[0] as Row,
@@ -226,6 +228,7 @@ export class DispatchReads {
         refusals_alert_after:
           counts.refusals_alert_after === null ? null : Number(counts.refusals_alert_after),
         auto_dispatch_lead_minutes: lead.m === null ? null : Number(lead.m),
+        auto_dispatch_pause: (pause.p as Schemas["DispatchQueue"]["auto_dispatch_pause"]) ?? null,
       };
     } catch (error) {
       if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
