@@ -274,7 +274,7 @@
   "LIV-10": {
    "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). A wrong phone clock has no action refused (ZC9). Left: trying #612 again on the phone, and a real iPhone"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). A wrong phone clock has no proof refused (ZC9). Left: trying #612 again on the phone, and a real iPhone"
   },
   "FIN-01": {
    "state": "done",

@@ -1244,6 +1244,37 @@ describe("R402 #582 every action is dated in the server's time, whatever the pho
     },
   );
 
+  it.each([
+    ["the server's answer is no use", "unavailable", "unavailable"],
+    ["the answer is lost and the phone cannot check it", "offline", "cannotCheck"],
+  ] as const)(
+    "a code dated again, %s: its screen sends the same event again, with the time it left with, and the cash is asked",
+    async (_name, reason, first) => {
+      const { p, sender, pass } = phone(0);
+      server.state.set("m1", "arrived");
+      p.skew = 600;
+      pass(60);
+      const made = code("m1", "p1", p.real + p.skew, "none");
+      const mission = { parcelIds: ["p1"], cashMillimes: 48_500 };
+      const take = port.submitProof.getMockImplementation()!;
+      port.submitProof.mockImplementationOnce(async (...args: unknown[]) => {
+        await take(...args);
+        return { ok: false, reason, serverNow: NOW };
+      });
+      const one = send(sender, made, { mission });
+      await vi.waitFor(() => expect(one.out).toMatchObject({ kind: first }));
+      pass(5);
+      const two = send(sender, made, { mission });
+      await vi.waitFor(() => expect(two.out).toMatchObject({ kind: "done", due: true }));
+      const [sentFirst, sentThen] = proofs();
+      // Dated again once, before it left.
+      expect(secondsOf(sentFirst!.occurredAt)).toBeLessThan(p.real + 5 * 60);
+      expect(sentThen!.occurredAt).toBe(sentFirst!.occurredAt);
+      expect(server.effects).toEqual(["m1 code p1"]);
+      expect(problems()).toEqual({});
+    },
+  );
+
   it("the phone sleeps while the photo is uploaded, its answer read ten minutes later: the server is asked before the proof leaves", async () => {
     const { p, clock, pass, go } = phone(0);
     await go(arrival("m1", 0));

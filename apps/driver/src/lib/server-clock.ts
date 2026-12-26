@@ -57,8 +57,8 @@ const JITTER_MS = 2_000;
 const DOUBT_MS = 30_000;
 /** An answer that says the clock is at most this far ahead changes nothing: an answer takes up to 10 s, and the time must not wobble. */
 const AHEAD_MS = 12_000;
-/** An answer that took longer than this says nothing about now. */
-const ANSWER_MS = 30_000;
+/** An answer that took longer than this says nothing about now: it would set a right clock back. */
+const ANSWER_MS = AHEAD_MS;
 /** A clock set back by what it had been set forward, give or take this, is where it was before. */
 const UNDONE_MS = 5_000;
 /**

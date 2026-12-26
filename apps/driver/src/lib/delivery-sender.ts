@@ -329,6 +329,11 @@ export class DeliverySender {
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
   private tries = new Map<string, number>();
+  /**
+   * #582: by event id, the time it was sent with. A code whose answer was no use leaves the row, and its screen sends the same event
+   * again: the server may hold it, so it leaves with that time.
+   */
+  private sentWith = new Map<string, string>();
   /** The events dated again with the server's time, until their next answer (`dateAgain`). */
   private redated = new Set<string>();
   /** By mission, when it was last tried (a counter: two tries can share a millisecond). */
@@ -399,17 +404,20 @@ export class DeliverySender {
         parcelIds: waiting.filter((id) => !id.startsWith("#")),
       });
     }
-    const at = pressedAt(action);
     const cash = options.mission?.cashMillimes;
     // Only what has images or a position to wait for is `saving`.
     const slow = action.kind !== "arrival" && action.kind !== "pickup";
-    const item: Action = {
+    const made: Action = {
       ...action,
       ...(action.kind === "proof" && cash !== undefined ? { cashMillimes: cash } : {}),
-      queuedAt: at,
+      queuedAt: pressedAt(action),
       ...(slow ? { saving: true } : {}),
     };
-    const id = itemId(item);
+    const id = itemId(made);
+    const before = this.sentWith.get(id);
+    const item: Action =
+      before === undefined ? made : { ...datedAt(made, before), queuedAt: before, sent: true };
+    const at = pressedAt(item);
     const files = options.files ?? [];
     for (const file of files) this.blobs.set(file.id, file.blob);
     const outcome = this.watch(id, options);
@@ -988,6 +996,7 @@ export class DeliverySender {
     const item = this.find(id);
     if (item === undefined || item.kind === "cash" || item.sent) return;
     this.clock.leaves(pressedAt(item));
+    this.sentWith.set(id, pressedAt(item));
     this.update((s) => ({
       ...s,
       items: s.items.map((i) => (itemId(i) === id ? { ...i, sent: true } : i)),
