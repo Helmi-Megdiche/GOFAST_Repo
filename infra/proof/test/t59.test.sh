@@ -53,6 +53,7 @@ EOF2
   cat > "$BIN/docker" <<'EOF2'
 #!/usr/bin/env bash
 echo "docker $*" >> "$CALLS"
+read -r _ _ _ _ _ sid _ < "/proc/$$/stat"; echo "$sid $*" >> "$ST/sids" # the terminal session of this call
 [ -z "${ENVLOG:-}" ] || env >> "$ENVLOG"
 case " $* " in *" up "* | *" exec -T redis "* | *" -AtqX "*) echo " Container gofast  Running" >&2 || exit 1 ;; esac
 if [ "$1" = logs ]; then cat "$ST/log.${*: -1}" 2> /dev/null; exit 0; fi
@@ -282,6 +283,7 @@ suite() { # script
   check "ok: the basic-auth password reaches curl through -K - only (not in argv, not in the output)" bash -c '! grep -qF -e "fake-basic" "$1" && grep "^curl" "$1" | grep -q -- "-K -" && ! printf "%s" "$2" | grep -qF "fake-basic" && grep -q "user = \"gofast:fake-basic-\\\\\"pw\\\\\"" "$3"' _ "$CALLS" "$OUT$ERR" "$CFGLOG"
   check "ok: the sign-up password never appears in argv" bash -c '! grep "^curl" "$1" | grep -q "t59-fake-password"' _ "$CALLS"
   check "ok: the trap put the stack back (api=1 worker=1 redis up), and said so" bash -c '[ "$(cat "$1/api")" = 1 ] && [ "$(cat "$1/worker")" = 1 ] && [ "$(cat "$1/redis")" = up ] && [[ "$2" == *"putting the stack back"* ]]' _ "$ST" "$ERR"
+  check "ok: the clean-up's docker calls run outside the terminal's session (compose turns Ctrl-C back on), the others inside" awk 'NR == 1 { term = $1 } / --scale api=1 --scale worker=1 / { cleanup = 1 } cleanup { n++ } (cleanup && $1 == term) || (!cleanup && $1 != term) { bad = 1 } END { exit bad || n < 4 }' "$ST/sids"
   check "ok: the work directory is removed" bash -c '! ls "$1"/ | grep -q t59-tmp' _ "$ROOT"
   check "ok: every compose call names the project with -p gofast" bash -c '! grep "^docker compose" "$1" | grep -qv "^docker compose -p gofast --project-directory"' _ "$CALLS"
 
@@ -423,7 +425,7 @@ suite() { # script
     bash "$s" $FLAG 2> "$T/err" |
     while IFS= read -r line; do case "$line" in *screen-open*) break ;; esac; done # read, not awk: it reads line by line
   RC=${PIPESTATUS[0]}
-  check "reader of the rows gone: exit 141, account closed, session deleted, api=1, redis up" bash -c '[ "$1" = 141 ] && [ ! -f "$2/staff_account" ] && [ -z "$(ls "$2/staff_sessions" 2> /dev/null)" ] && [ -f "$2/screen_pid" ] && [ "$(cat "$2/api")" = 1 ] && [ "$(cat "$2/redis")" = up ]' _ "$RC" "$ST"
+  check "reader of the rows gone: exit 141 (1 where SIGPIPE is ignored, as on the CI runner), account closed, session deleted, api=1, redis up" bash -c '{ [ "$1" = 141 ] || [ "$1" = 1 ]; } && [ ! -f "$2/staff_account" ] && [ -z "$(ls "$2/staff_sessions" 2> /dev/null)" ] && [ -f "$2/screen_pid" ] && [ "$(cat "$2/api")" = 1 ] && [ "$(cat "$2/redis")" = up ]' _ "$RC" "$ST"
 
   # 5. Refused before anything runs.
   printf 'command() { if [ "$1 $2" = "-v python3" ]; then return 1; fi; builtin command "$@"; }\n' > "$TMP/nopython"
@@ -626,7 +628,8 @@ if [ "${1:-}" != --no-twins ]; then
   twin redis-not-stopped '/^  gcompose stop redis >&2$/d'
   twin db-count-skipped 's/dbn=\$(sql "select count(\*) from core.orders where id in (\$list)")/dbn=$n201/'
   twin restore-failure-hidden '/# MUT-restore-rc$/d'
-  twin second-signal-cuts "/trap '' HUP INT TERM PIPE/d"
+  twin second-signal-cuts "/trap '' HUP INT QUIT TERM PIPE/d"
+  twin cleanup-in-terminal '/# MUT-setsid$/d'
   twin loose-route-grep "s/grep -c '\"route\":\"\/v1\/me\",\"status\":401'/grep -c '\/v1\/me'/"
   twin no-since-copies 's/docker logs --since "\$since" "\$id" 2>&1 | grep -c .\"route/docker logs "$id" 2>\&1 | grep -c '"'"'"route/'
   twin int-test-pins 's/"x":10.1,"y":36.8/"x":10.05,"y":36.05/'

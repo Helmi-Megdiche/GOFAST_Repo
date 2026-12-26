@@ -61,6 +61,9 @@ M_ROOT=""; M_USER=""; M_PASS=""; M_DB=""; M_PORT=18081; MATOMO=""
 # compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
 odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT)[[:space:]]*[=:]') # MUT-oddnames
 [ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
+# compose replaces $NAME in a value that is not in single quotes: a password would be cut, and the part after the $ printed in the public deploy log.
+dollar=$(grep -Em 1 "^[A-Za-z0-9_]+=([^'].*)?[$]" "$SEC/staging.env" | cut -d= -f1)
+[ -z "$dollar" ] || die "staging.env: write single quotes around the value of $dollar, it holds a dollar sign" # MUT-dollar
 while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
     VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;;

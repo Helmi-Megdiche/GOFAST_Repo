@@ -19,7 +19,7 @@
 # direct writes are that account: written before the screen opens, closed in the trap.
 # The fake customer is made through the API with the worker stopped (the code is read from the outbox, like smoke/seed.mjs).
 # GOFAST_ROOT, T59_STOP_SECONDS, T59_INTERVAL and T59_WAIT (seconds, default 30, 2 and 20) exist for the tests.
-set +x
+set +x +a # no trace, and no variable exported by default
 set -euo pipefail
 # a name the caller exported stays exported when assigned here, and would carry our value into docker's or curl's environment
 unset PW PASSWORD p SCREEN_COOKIE SCREEN_KEYS session value key keys reply code commands # MUT-exported
@@ -80,7 +80,9 @@ cleanup() {
   local rc=$?
   # A dropped SSH session leaves a dead terminal: every write to it fails. No such failure may stop what follows.
   set +e; trap - ERR # MUT-errexit
-  trap '' HUP INT TERM PIPE # a second Ctrl-C must not cut the restore; docker inherits these
+  trap '' HUP INT QUIT TERM PIPE # a second Ctrl-C must not cut the restore
+  # docker compose turns INT and TERM back on: a session of its own keeps the terminal's Ctrl-C away from it.
+  docker() { setsid --wait docker "$@"; } # MUT-setsid
   trap - EXIT
   stop_screen
   if [ "$TOUCHED" = 1 ]; then
@@ -106,7 +108,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
-trap 'exit 130' HUP INT TERM
+trap 'exit 130' HUP INT QUIT TERM
 trap 'echo "t59: a command failed at line $LINENO" >&2' ERR
 
 load_restic_env || exit 2
