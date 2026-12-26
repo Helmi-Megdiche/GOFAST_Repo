@@ -218,6 +218,24 @@ describe("R504 R505 a draft whose API quote lacks the announced fees (saved befo
   });
 });
 
+describe("D8 ZA3 the code threshold of the quote in a draft", () => {
+  const stored = (threshold?: number) => {
+    const draft = apiReadyDraft(T0);
+    const api = { ...draft.quote!.api!, codeValueThresholdMillimes: threshold };
+    store.set(DRAFT_KEY, JSON.stringify({ ...draft, quote: { ...draft.quote!, api } }));
+    return loadDraft(T0)?.quote?.api;
+  };
+
+  it("is kept when read back", () => {
+    expect(stored(20_000)?.codeValueThresholdMillimes).toBe(20_000);
+  });
+
+  it("keeps a quote saved before it: it was made with none", () => {
+    expect(stored()).toBeDefined();
+    expect(stored()?.codeValueThresholdMillimes).toBeUndefined();
+  });
+});
+
 describe("order draft (CMD-07)", () => {
   it("keeps everything under one key", () => {
     saveDraft(emptyDraft(T0), T0);

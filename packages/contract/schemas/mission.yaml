@@ -600,7 +600,7 @@ ParcelFailure:
 ParcelQueueItem:
   type: object
   description: A parcel of the queue of the incidents screen (26c-5, BO-08, BO-09).
-  required: [parcel_id, barcode, order_id, tracking_number, status, attempts, last_failure]
+  required: [parcel_id, barcode, order_id, tracking_number, status, attempts, attempts_max, last_failure]
   additionalProperties: false
   properties:
     parcel_id: { $ref: "common.yaml#/ResourceId" }
@@ -612,6 +612,10 @@ ParcelQueueItem:
       type: integer
       minimum: 0
       description: The delivery attempts that failed so far (R501).
+    attempts_max:
+      type: integer
+      minimum: 1
+      description: The deliveries this order allows (R501), kept from its creation. Once `attempts` reaches it, only a return is left.
     last_failure:
       description: Null when the parcel never failed.
       oneOf: [{ $ref: "#/ParcelFailure" }, { type: "null" }]
@@ -627,8 +631,8 @@ ParcelQueueItem:
     next_action: { $ref: "parcel.yaml#/ParcelNextAction" }
     deadline_at:
       description: >-
-        When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + 24 h (R503). `newAttempt`: the start of the window the
-        recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn` and `awaitMerchant`: the latest failure + 48 h, null when it never failed. Null for the other actions.
+        When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + the order's answer time (R503). `newAttempt`: the start of the window the
+        recipient picked, else the latest failure + the order's keeping time (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn` and `awaitMerchant`: the latest failure + the keeping time, null when it never failed. Null for the other actions.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     claim_ref:
       description: The oldest claim of the order still open about a damage or a loss, by its reference (`T-0001`); null when none.

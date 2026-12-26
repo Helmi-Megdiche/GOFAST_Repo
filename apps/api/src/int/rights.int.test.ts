@@ -677,14 +677,17 @@ const PUBLIC_READER: Record<string, Rights> = {
       SELECT: [
         "arrival_zone_id",
         "created_at",
+        "delivery_attempts_max", // ZA3 (0192): the order's own values
         "delivery_instructions", // GH-38 0053: the instructions (consignes) of the recipient link
         "delivery_slot_end", // GH-272 0051: the promise of core.tracking
         "departure_zone_id",
+        "depot_keeping_hours", // ZA3 (0192): the order's own values
         "ended_at",
         "freight_payer", // GH-38 0053: the amount due of the recipient link
         "id",
         "owner_company_id", // GH-38 0053: the sender's company name
         "pickup_address_id",
+        "recipient_answer_hours", // ZA3 (0192): the order's own values
         "recipient_id",
         "service", // GH-272 0051
         "status",
@@ -1556,9 +1559,11 @@ const ORDER_WRITER: Record<string, Rights> = {
         "created_at",
         "created_by",
         "declared_value_millimes", // BO-12 (0088): the cap of R802 on a claim
+        "delivery_attempts_max", // ZA3 (0192): the order's own values
         "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
         "delivery_slot_start",
         "departure_zone_id", // GH-290 (0044): the pickup délégation, read by driver_block_reasons
+        "depot_keeping_hours", // ZA3 (0192): the order's own values
         "ended_at", // GH-38 SUI-03 (0057): the PATCH of the recipient link refuses a changed address once the order ended
         "fragile", // GH-293 (0046): the dispatch queue
         "id",
@@ -1573,6 +1578,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "pickup_slot_start",
         "price_list_valid_from", // ADM4 (0092): the edit writes it back when only the night moved
         "promo_code_id", // XB5 (0140)
+        "recipient_answer_hours", // ZA3 (0192): the order's own values
         "recipient_id",
         "recipient_locale",
         "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
@@ -2083,6 +2089,10 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const SETTING_COLUMNS = [
   "claims_per_hour", // GH-239 (0168)
+  "delivery_attempts_max", // ZA3 (0192): the delivery values
+  "recipient_answer_hours",
+  "depot_keeping_hours",
+  "code_value_threshold_millimes",
   // FE-02, FE-03 (0162)
   "cutoff_express_time",
   "cutoff_standard_time",
@@ -2458,6 +2468,7 @@ const CASH_WRITER: Record<string, Rights> = {
   "core.orders": {
     c: {
       SELECT: [
+        "delivery_attempts_max", // ZA3 (0192): the order's own values
         "ended_at", // LIV-08 (0166): the live rule of a recipient link
         "id",
         "owner_account_id", // LIV-08 (0166): the owner of the order reads its receipts

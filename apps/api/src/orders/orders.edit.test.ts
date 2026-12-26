@@ -65,6 +65,7 @@ const stored = (over: Partial<EditStored> = {}): EditStored => ({
   ],
   content: "Documents",
   declaredValueMillimes: null,
+  codeValueThresholdMillimes: null,
   fragile: false,
   packaging: false,
   surcharges: [],
@@ -321,8 +322,24 @@ describe("DR06 editOrder: apply and refusals", () => {
         proofLevelFor(
           { fragile: true, codMillimes: null },
           { totalDeclaredValueMillimes: null, strongerProofRequested: false },
+          null,
         ),
       ),
+    );
+  });
+
+  it("R401 D8 an edit judges the proof by the order's own threshold", async () => {
+    const value = 500_001;
+    const { service, written } = build({
+      stored: stored({ declaredValueMillimes: value, codeValueThresholdMillimes: 500_000 }),
+    });
+    await service.edit(
+      staff,
+      "o1",
+      edit({ accepted_total_millimes: 6000, parcel: { content: "Papers" } }),
+    );
+    expect(written()!.parcels.map((p) => p.proofLevel)).toEqual(
+      [0, 1].map(() => "codeOrAgentPhoneWithSignatureAndPhoto"),
     );
   });
 

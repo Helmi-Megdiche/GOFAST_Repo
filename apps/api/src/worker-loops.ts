@@ -373,7 +373,7 @@ export function startWorkerLoops(
       logger.warn(JSON.stringify({ event: "worker_rows_skipped", job: "alerts", count: skipped }));
   });
 
-  // SUI-04 (R503): a failed parcel the recipient did not answer for within 24 h (no chosen window, a try left) goes back.
+  // SUI-04 (R503): a failed parcel the recipient did not answer for within the order's answer time (no chosen window, a try left) goes back.
   loop("recipient_returns", every.recipientReturnsMs, () => runRecipientReturns(db));
 
   // ADM1 (R805): the new audit entries are linked into the chain.

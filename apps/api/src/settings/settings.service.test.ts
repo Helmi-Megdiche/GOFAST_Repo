@@ -12,7 +12,7 @@ import { refusalsOf } from "./settings.service.ts";
 // and in the repo. No database here.
 
 const migration = readFileSync(
-  createRequire(import.meta.url).resolve("../../migrations/0168_claims_paging_limit.sql"),
+  createRequire(import.meta.url).resolve("../../migrations/0192_delivery_settings.sql"),
   "utf8",
 ).replace(/\r\n/g, "\n");
 const quoted = (text: string) => [...text.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]!);
@@ -34,7 +34,7 @@ describe("DR34: one list of settings", () => {
   );
   const ruleNames = [...rules.matchAll(/\('([a-z0-9_]+)',/g)].map((m) => m[1]!);
 
-  // The newest definition is 0168's (`create or replace`, and the CHECK replaced).
+  // The newest definition is 0192's (`create or replace`, and the CHECK replaced).
   it("setting_rule holds the contract's SettingName and SurchargeSettingName, in order, and the credit ceiling", () => {
     expect(ruleNames).toEqual([...contractNames, ...surchargeNames, "credit_limit_millimes"]);
     expect([...SETTING_NAMES]).toEqual(contractNames);

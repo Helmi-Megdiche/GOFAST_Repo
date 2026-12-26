@@ -13,6 +13,7 @@ import {
   fetchSettingChanges,
   type ChangeView,
   type SettingChange,
+  isDeliverySetting,
 } from "@/lib/settings";
 import { ConfirmDialog } from "../confirm-dialog";
 import { DateTime, Name } from "../format";
@@ -113,6 +114,7 @@ export function RequestsTab({
 }
 
 function ApprovalText({ change }: { change: SettingChange }) {
+  const a = useTranslations("backoffice.settings");
   const r = useTranslations("backoffice.settings.requests");
   const request = useTranslations("backoffice.settings.request");
   const company = request("company");
@@ -162,6 +164,7 @@ function ApprovalText({ change }: { change: SettingChange }) {
       <p>{r("now")}</p>
       {change.setting === "credit_limit_millimes" ? <p>{r("creditNote")}</p> : null}
       {change.setting.startsWith("promise_") ? <p>{r("promiseNote")}</p> : null}
+      {isDeliverySetting(change.setting) ? <p>{a("deliveryNote")}</p> : null}
       {change.unit === "months" && change.value_after !== null ? <p>{r("periodNote")}</p> : null}
     </>
   );

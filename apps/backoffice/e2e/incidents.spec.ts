@@ -448,6 +448,7 @@ const failedParcel = (
   tracking_number: "FG-7K4M-2QXP",
   status: "delivery_failed",
   attempts,
+  attempts_max: 2,
   last_failure: failure && {
     reason_code: "recipientAbsent",
     reason_note: null,
@@ -523,6 +524,20 @@ test("T18 BO-09 the failed delivery shows its reason, note, attempts and photo",
   await expect(bare).toContainText("Aucune photo");
   await expect(bare).toContainText("Adresse incorrecte ou introuvable");
   expect(api.calls.find((c) => c.path === "/v1/parcels")?.search).toBe("?status=delivery_failed");
+});
+
+test("R501 ZA3 an order with three tries still offers one after the second", async ({ page }) => {
+  const third = { ...last, attempts_max: 3 };
+  await fakeApi(page, {
+    me: me("agent"),
+    parcels: { status: 200, body: { items: [third], next_cursor: null } },
+  });
+  await page.goto(TAB);
+  const row = rowOf(page, "FG-7K4M-2QXP-02");
+  await expect(row).toContainText("2 sur 3");
+  await expect(
+    row.getByRole("button", { name: "Nouvel essai pour le colis FG-7K4M-2QXP-02" }),
+  ).toBeVisible();
 });
 
 // T12 R503 SUI-03: the window the recipient picked shows on the failed delivery row, in Tunis time (UTC+1).

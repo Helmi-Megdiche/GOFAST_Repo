@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
@@ -349,10 +348,11 @@ describe("R501 T18 no third attempt", () => {
       [order],
     );
 
-  it("R501 the SQL maximum is the domain's DELIVERY_ATTEMPTS_MAX", async () => {
-    expect((await env.one("select core.delivery_attempts_max() as n")).n).toBe(
-      DELIVERY_ATTEMPTS_MAX,
+  it("R501 the maximum is the order's column: no function of the database still reads a fixed one", async () => {
+    const r = await env.one(
+      "select count(*)::int as n from pg_proc where prosrc like '%delivery_attempts_max()%' or proname = 'delivery_attempts_max'",
     );
+    expect(r.n).toBe(0);
   });
 
   it("R501 T18 failed twice: one attemptsExhausted alert, retry 422, assignment and drivers list 409", async () => {

@@ -1,10 +1,4 @@
-import {
-  DELIVERY_ATTEMPTS_MAX,
-  hasAccess,
-  tunisTimeToUtc,
-  type BackofficeRole,
-  type ParcelStatus,
-} from "@fastgo/domain";
+import { hasAccess, tunisTimeToUtc, type BackofficeRole, type ParcelStatus } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { ApiClient } from "./api";
 
@@ -102,7 +96,10 @@ export async function fetchFailedDeliveries(
 export const canMoveParcel = (role: BackofficeRole): boolean => hasAccess(role, ["DR10"]);
 
 /** R501: the parcel failed its last allowed try, so the return is proposed and a new try is not offered. */
-export const returnProposed = (attempts: number): boolean => attempts >= DELIVERY_ATTEMPTS_MAX;
+export const returnProposed = ({
+  attempts,
+  attempts_max,
+}: Pick<FailedParcel, "attempts" | "attempts_max">): boolean => attempts >= attempts_max;
 
 export type ParcelRefusal = "staleFrom" | "notRetryable" | "notReturnable" | "attemptsExhausted";
 export type ParcelMoveAnswer =

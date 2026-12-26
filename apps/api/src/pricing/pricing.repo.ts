@@ -6,6 +6,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type {
   AnnouncedFees,
+  SavedQuote,
   OutlineRow,
   PriceList,
   PriceRow,
@@ -189,7 +190,7 @@ export class PricingRepo implements PricingStore<Tx> {
     return p ? termsOf(p) : null;
   }
 
-  async saveQuote(tx: Tx, q: StoredQuote): Promise<AnnouncedFees> {
+  async saveQuote(tx: Tx, q: StoredQuote): Promise<SavedQuote> {
     const saved = await tx.execute(
       sql`insert into core.quotes
             (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
@@ -204,9 +205,13 @@ export class PricingRepo implements PricingStore<Tx> {
                   ${q.priceListValidFrom.toISOString()}::timestamptz, ${q.quotedAt.toISOString()}::timestamptz,
                   ${q.expiresAt.toISOString()}::timestamptz, ${q.pickupStartAt?.toISOString() ?? null}::timestamptz,
                   ${q.promo?.id ?? null}::uuid)
-          returning retry_fee_millimes, return_fee_millimes, travel_fee_millimes`,
+          returning retry_fee_millimes, return_fee_millimes, travel_fee_millimes, code_value_threshold_millimes`,
     );
-    return announcedFeesOf((saved.rows as Raw[])[0]!);
+    const row = (saved.rows as Raw[])[0]!;
+    return {
+      announcedFees: announcedFeesOf(row),
+      codeValueThresholdMillimes: intOrNull(row.code_value_threshold_millimes),
+    };
   }
 
   async readQuote(tx: Tx, id: string): Promise<ReadQuote | null> {
@@ -249,6 +254,7 @@ export class PricingRepo implements PricingStore<Tx> {
         : null,
       priceListValidFrom: new Date(q.price_list_valid_from as string | Date),
       announcedFees: announcedFeesOf(q),
+      codeValueThresholdMillimes: intOrNull(q.code_value_threshold_millimes),
       quotedAt: new Date(q.quoted_at as string | Date),
       expiresAt: new Date(q.expires_at as string | Date),
     };

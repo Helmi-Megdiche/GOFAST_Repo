@@ -817,7 +817,7 @@ describe("CMD-11: recurring orders", () => {
       [order.id, token],
     );
     await world.q(
-      "select core.recipient_link_apply($1, now(), null, 'Code de porte 9999', null, null, null, 3)",
+      "select core.recipient_link_apply($1, now(), null, 'Code de porte 9999', null, null, null)",
       [token],
     );
     await world.q("update core.orders set status = 'delivered' where id = $1", [order.id]);

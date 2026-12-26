@@ -96,6 +96,7 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
         returnFeeMillimes: data.announced_fees.return_fee_millimes,
         travelFeeMillimes: data.announced_fees.travel_fee_millimes,
       },
+      codeValueThresholdMillimes: data.code_value_threshold_millimes,
     },
   };
 }

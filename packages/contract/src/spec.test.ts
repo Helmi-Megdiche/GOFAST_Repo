@@ -3622,6 +3622,8 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
       expect((fees.properties as Record<string, Json>)[name], name).toMatchObject({
         $ref: "#/components/schemas/Money",
       });
+    // R401 D8: the threshold the quote was made with, always present, null when there is none
+    expect(required("Quote")).toContain("code_value_threshold_millimes");
     expect((schemas.InvoiceLineKind as { enum: string[] }).enum).toEqual([
       "freight",
       "returnFee",
@@ -3662,9 +3664,11 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
         "tracking_number",
         "status",
         "attempts",
+        "attempts_max",
         "last_failure",
       ]),
     );
+    expect(required("ParcelDetail")).toContain("attempts_max");
   });
 });
 
@@ -5773,6 +5777,10 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "parcel_large_max_side_cm",
       "forbidden_objects",
       "claims_per_hour",
+      "delivery_attempts_max",
+      "recipient_answer_hours",
+      "depot_keeping_hours",
+      "code_value_threshold_millimes",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

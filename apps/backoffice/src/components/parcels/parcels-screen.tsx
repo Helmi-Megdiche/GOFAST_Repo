@@ -17,7 +17,6 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { Link, useRouter } from "@/i18n/navigation";
 import { canReadClaims } from "@/lib/claims";
 import { canMoveParcel } from "@/lib/incidents";
@@ -272,7 +271,7 @@ function Row({
       </Td>
       <Td label={t("list.columns.attempts")}>
         <span className="whitespace-nowrap">
-          {t.rich("attempts", { count: row.attempts, max: DELIVERY_ATTEMPTS_MAX, n: ltrNumber })}
+          {t.rich("attempts", { count: row.attempts, max: row.attempts_max, n: ltrNumber })}
         </span>
       </Td>
       <Td label={t("list.columns.next")}>

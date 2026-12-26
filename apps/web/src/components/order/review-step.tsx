@@ -21,7 +21,6 @@ import {
   type PaymentCode,
   isQuoteValid,
   msLeft,
-  proofFor,
   isSlotInFuture,
 } from "@fastgo/domain";
 import { loadDraft, type OrderDraft } from "@/lib/order/draft";
@@ -30,6 +29,7 @@ import { quoteDesk } from "@/lib/order/quotes";
 import { parseCount } from "@/lib/order/schemas";
 import {
   draftPhoneProven,
+  draftProof,
   priceInputOf,
   quoteAskOf,
   STEP_PATHS,
@@ -156,12 +156,7 @@ function Review({
   const quote = draft.quote;
   const accepted = quote != null && draft.acceptedQuoteId === quote.id;
   const locked = problem?.kind === "lost" || busy;
-  const proof = proofFor({
-    fragile: draft.parcel.fragile,
-    // The order form has no COD amount yet: no parcel is treated as COD (answer to question 2).
-    cod: false,
-    declaredValueMillimes: draft.parcel.declaredValueMillimes ?? null,
-  });
+  const proof = draftProof(draft);
 
   // Api: a new quote of the same order, never posted before the customer accepts it.
   async function requote(): Promise<boolean> {

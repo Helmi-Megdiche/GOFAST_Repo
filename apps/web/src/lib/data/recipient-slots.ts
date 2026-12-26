@@ -1,4 +1,5 @@
 import { recipientSlotOffer } from "@fastgo/domain";
+import { MOCK_DELIVERY_ATTEMPTS_MAX } from "./mock-rules";
 
 /**
  * R503 (D3) on the mock only: which windows a recipient may pick after a failed delivery. The rule is the domain's
@@ -8,6 +9,7 @@ import { recipientSlotOffer } from "@fastgo/domain";
 export const MOCK_R503 = {
   answerDelayHours: 24,
   depotKeepingHours: 48,
+  attemptsMax: MOCK_DELIVERY_ATTEMPTS_MAX,
   windows: [
     { start: "08:00", end: "10:00" },
     { start: "10:00", end: "12:00" },

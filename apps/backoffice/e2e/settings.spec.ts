@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { YASMINE, merchantApi } from "./merchant-fixtures";
 import { pricingApi } from "./pricing-fixtures";
@@ -348,6 +349,60 @@ test("BO-15 A33: automatic dispatch has its card, reads off, and says what an em
   await expect(dialog).toContainText("Une valeur vide désactive le dispatch automatique");
   await expect(dialog.getByRole("checkbox", { name: "Désactiver cette règle" })).toBeVisible();
 });
+
+const DELIVERY = [
+  "delivery_attempts_max",
+  "recipient_answer_hours",
+  "depot_keeping_hours",
+  "code_value_threshold_millimes",
+];
+
+for (const locale of LOCALES) {
+  test(`ZA3 DR34 A33 in ${locale.code}: the delivery card, its notes and the refused pair`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+      colorScheme: "light",
+    });
+    const page = await context.newPage();
+    const f = fakes();
+    const fake = await signIn(page, f, "admin");
+    const t = messages[locale.code].backoffice;
+    const shot = (name: string) =>
+      locale.code !== "en" && process.env.SHOTS_DIR
+        ? `${process.env.SHOTS_DIR}/${name}-${locale.code}.png`
+        : null;
+    await page.goto(`/${locale.code}/parametres`);
+    const card = page.getByRole("region", { name: t.settings.groups.delivery, exact: true });
+    await expect(card.locator("li")).toHaveCount(4);
+    expect(
+      await card.locator("li").evaluateAll((rows) => rows.map((r) => r.dataset.setting)),
+    ).toEqual(DELIVERY);
+    for (const name of DELIVERY)
+      await expect(row(page, name)).toContainText(t.audit.settings[name as "depot_keeping_hours"]);
+    await expect(card).toContainText(t.settings.deliveryNote);
+    // No threshold reads as a rule that is off, never as an amount of 0.
+    await expect(row(page, "code_value_threshold_millimes")).toContainText(t.settings.off);
+    await expect(row(page, "code_value_threshold_millimes")).not.toContainText("0,000");
+    await checkPage(page, locale);
+    const cardShot = shot("A33-livraison");
+    if (cardShot) await card.screenshot({ path: cardShot });
+
+    await row(page, "recipient_answer_hours").getByRole("button").click();
+    const dialog = page.getByRole("dialog", { name: t.settings.request.title });
+    await expect(dialog).toContainText(t.settings.deliveryNote);
+    await expect(dialog).toContainText(t.settings.answerKeepNote);
+    await dialog.getByRole("textbox", { name: t.settings.request.label.hours }).fill("72");
+    await dialog.getByRole("button", { name: t.settings.request.submit }).click();
+    await expect(dialog).toContainText(t.settings.errors.invalid);
+    const dialogShot = shot("A33-livraison-demande");
+    if (dialogShot) await page.screenshot({ path: dialogShot });
+    expect(fake.unexpected).toEqual([]);
+    await context.close();
+  });
+}
 
 const FORBIDDEN = {
   fr: "Armes et munitions.\nProduits inflammables, explosifs ou toxiques.\nAnimaux vivants, argent liquide.",
