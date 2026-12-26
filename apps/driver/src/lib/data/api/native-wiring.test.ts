@@ -7,7 +7,9 @@ const plugin = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), remove: vi.fn() }
 vi.mock("@capgo/capacitor-secure-storage", () => ({ SecureStorage: plugin }));
 
 const DRIVER = "22222222-2222-4222-8222-222222222222";
-const auth = { currentSession: () => ({ driverId: DRIVER, firstName: "S", deviceId: "d" }) };
+const auth = {
+  currentSession: () => ({ driverId: DRIVER, firstName: "S", deviceId: "d", managerPhone: null }),
+};
 const item = {
   eventId: "a",
   occurredAt: "2026-12-16T10:00:00.000Z",

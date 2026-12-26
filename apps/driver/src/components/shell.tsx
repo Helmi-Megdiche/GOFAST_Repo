@@ -38,7 +38,12 @@ function ShellFrame() {
   const inPermissions = useMatch("/:locale/autorisations") !== null;
   // AL19 has no tab bar in the mockup, and neither has its step screen.
   const inPlanning = useMatch("/:locale/planning/*") !== null;
+  // The PIN change and the help have their own full-screen frame, with no bar. They stay under the providers above: a driver on duty
+  // keeps sending positions and still gets an offer there.
+  const inPin = useMatch("/:locale/profil/code-pin") !== null;
+  const inHelp = useMatch("/:locale/profil/aide") !== null;
   const isStep = inMission || inHandover || inPermissions || inPlanning;
+  if (inPin || inHelp) return <Outlet />;
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-inverse px-4 pt-[var(--inset-top)] shadow-[inset_0_-1px_0_var(--fg-inverse-edge)]">

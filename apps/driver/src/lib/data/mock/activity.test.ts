@@ -7,7 +7,9 @@ import { OFFLINE_KEY, UNAVAILABLE_KEY } from "./tables";
 let driver: string | null = SAMI_ID;
 const port = createMockActivityPort({
   currentSession: () =>
-    driver === null ? null : { driverId: driver, firstName: "x", deviceId: "d" },
+    driver === null
+      ? null
+      : { driverId: driver, firstName: "x", deviceId: "d", managerPhone: null },
 });
 const value = async <T>(promise: Promise<{ ok: true; value: T } | { ok: false }>) => {
   const result = await promise;

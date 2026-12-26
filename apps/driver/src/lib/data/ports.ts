@@ -11,7 +11,13 @@ import type {
   ServiceCode,
 } from "@fastgo/domain";
 
-export type DriverSession = { driverId: string; firstName: string; deviceId: string };
+export type DriverSession = {
+  driverId: string;
+  firstName: string;
+  deviceId: string;
+  /** AL20: the number that reaches the logistics manager, `+216` and 8 digits. Null until it is set. */
+  managerPhone: string | null;
+};
 
 export type DeviceStatus =
   | { known: false }
@@ -24,6 +30,16 @@ export type SignInResult =
   | { ok: false; reason: "wrong" }
   | { ok: false; reason: "locked"; lockedUntil: number }
   | { ok: false; reason: "unknownDevice" | "badFormat" | "unavailable" };
+
+/** AL20. `unknown`: no usable answer, the PIN may or may not have changed. `lockedUntil` is server time, as in `signIn`. */
+export type ChangePinResult =
+  | { ok: true }
+  | { ok: false; reason: "locked"; lockedUntil: number }
+  | {
+      ok: false;
+      reason:
+        "wrong" | "unchanged" | "badFormat" | "busy" | "signedOut" | "unavailable" | "unknown";
+    };
 
 /** `ok: false`: the server did not confirm the end of the session (lost answer, 403, 5xx), so the driver is still signed in. */
 export type SignOutResult = { ok: true } | { ok: false };
@@ -73,6 +89,8 @@ export interface DriverAuthPort {
    * never in localStorage or Preferences.
    */
   signIn(pin: string): Promise<SignInResult>;
+  /** AL20: changes the signed-in driver's PIN. The PINs are never stored, logged or put in a URL or an error. */
+  changePin(input: { current: string; next: string }): Promise<ChangePinResult>;
   /**
    * The valid session of this device, or null. Mock: read again from the stored device and driver every time (RV-19). API: the answer
    * of the server kept in memory, set by `restore` or `signIn` and cleared by any 401 or by `signOut`. #612: in the Android app a copy
