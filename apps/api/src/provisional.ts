@@ -241,7 +241,7 @@ export const PROVISIONAL = {
   campaignSmsPause: { firstMs: 10 * 60_000, maxMs: 60 * 60_000 },
   /** BO-18 (YB1), PROVISIONAL (team choice): calls of the public way out per IP. Wide: carriers share addresses between subscribers. */
   offerOptOutPerIp: { limit: 30, windowMs: 15 * 60_000 },
-  /** BO-18, PROVISIONAL (team choice): one-click calls per IP. Very wide: a mail provider sends those of all its users. */
+  /** BO-18, PROVISIONAL (team choice): one-click calls per IP. Very wide: a mail provider sends those of all its users, and far fewer campaign e-mails leave in a day. */
   offerOneClickPerIp: { limit: 600, windowMs: 15 * 60_000 },
   /**
    * FE-06, PROVISIONAL (team choice): anyone can type anyone's address on the contact form, so one address gets at most this many receipts;

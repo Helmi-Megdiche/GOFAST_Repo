@@ -68,7 +68,10 @@ create table core.offer_consents (
   agreed boolean not null,
   source text not null constraint offer_consents_source
     check (source in ('profile', 'message_link', 'one_click', 'account_closed', 'other')),
-  at timestamptz not null
+  -- when the choice was made, as the path that knows it says
+  at timestamptz not null,
+  -- the database's own clock: a row dated otherwise shows
+  recorded_at timestamptz not null default now()
 );
 create index offer_consents_account on core.offer_consents (account_id, id desc);
 

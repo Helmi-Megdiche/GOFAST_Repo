@@ -170,6 +170,7 @@ export const offerConsents = core.table("offer_consents", {
     enum: ["profile", "message_link", "one_click", "account_closed", "other"],
   }).notNull(),
   at: timestamp("at", { withTimezone: true }).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**

@@ -225,6 +225,7 @@ describe("BO-18: the date of each agreement", () => {
       "agreed",
       "source",
       "at",
+      "recorded_at",
     ]);
   });
 });

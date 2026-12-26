@@ -7,7 +7,8 @@ import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 export abstract class SmsSender {
   /**
    * What an error means. `MailHeldError` or `ProviderRefusal`: the provider takes no message at all (down, quota, account refused), not
-   * this message's fault. A plain `NotSentError`: this message certainly did not leave. Anything else: it may have left.
+   * this message's fault; also a connection that never opened. A plain `NotSentError`: this message certainly did not leave. Anything
+   * else: it may have left.
    */
   abstract send(phone: string, text: string): Promise<void>;
 }
