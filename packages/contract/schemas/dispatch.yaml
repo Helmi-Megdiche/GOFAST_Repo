@@ -328,7 +328,15 @@ DispatchQueueCounts:
 DispatchQueue:
   type: object
   description: One page of the queue and the counts of the header.
-  required: [items, next_cursor, counts, refusals_alert_after, auto_dispatch_lead_minutes, auto_dispatch_pause]
+  required:
+    [
+      items,
+      next_cursor,
+      counts,
+      refusals_alert_after,
+      auto_dispatch_lead_minutes,
+      auto_dispatch_pause,
+    ]
   additionalProperties: false
   properties:
     items:
