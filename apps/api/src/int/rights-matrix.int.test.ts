@@ -520,6 +520,11 @@ async function roundState(order: string) {
   const missions = await q("select status from core.missions where order_id = $1", [order]);
   return JSON.stringify([rounds.rows, missions.rows]);
 }
+/** What a pause or a resume can change. */
+async function pauseState() {
+  const r = await q("select id, resumed_at from core.auto_dispatch_pauses order by id");
+  return JSON.stringify(r.rows);
+}
 /** A recurring round of one new merchant, as a body and as a row written by operations. */
 async function recurringBody() {
   const company = (
@@ -4133,6 +4138,36 @@ const DEFS: Record<string, Def> = {
     prepare: async () => {
       const order = await confirmedOrder();
       return { method: "GET", url: `/v1/dispatch/choices?order_id=${order}` };
+    },
+  },
+  // BO-15 (ZA6): the pause of automatic dispatch; there is something to pause only when the setting is on.
+  pauseAutoDispatch: {
+    success: 200,
+    prepare: async () => {
+      await q("delete from core.auto_dispatch_pauses");
+      await q("update core.pricing_settings set auto_dispatch_lead_minutes = 60");
+      return {
+        method: "POST",
+        url: "/v1/dispatch/pauses",
+        snapshot: () => pauseState(),
+      };
+    },
+  },
+  resumeAutoDispatch: {
+    success: 204,
+    prepare: async () => {
+      await q("delete from core.auto_dispatch_pauses");
+      const id = (
+        await q(
+          "insert into core.auto_dispatch_pauses (paused_at, paused_by) values (now(), $1) returning id",
+          [actors.operations!.id],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "DELETE",
+        url: `/v1/dispatch/pauses/${id}`,
+        snapshot: () => pauseState(),
+      };
     },
   },
   // BO-15 (A07): the ordered rounds (DR07 reads, DR08 writes).

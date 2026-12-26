@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { Keys } from "../auth/crypto.ts";
@@ -410,6 +411,7 @@ async function pickedUp(orderId: string, d: Driver, status: "taken" | "at_depot"
 }
 
 beforeEach(async () => {
+  await q(`delete from core.auto_dispatch_pauses`);
   await q(`delete from core.auto_dispatch_choices`);
   await q(`delete from gestion.staff_alerts`);
   await q(`update core.missions set expires_at = null where status = 'proposed'`);
@@ -1185,5 +1187,299 @@ describe("BO-15: rights and keeping", () => {
     // whatever the clock it is given, the policy keeps what is younger
     await purgeOldPositions(worker, () => new Date(Date.now() + 365 * 24 * 3600_000));
     expect((await choices(o)).length).toBe(1);
+  });
+});
+
+describe("BO-15 R303 DR08: the pause", () => {
+  const HOUR_S = 3600;
+  const pause = (cookie: string) => call("POST", "/v1/dispatch/pauses", { cookie });
+  const resume = (cookie: string, id: string) =>
+    call("DELETE", `/v1/dispatch/pauses/${id}`, { cookie });
+  async function paused(cookie = logistics.cookie): Promise<Json> {
+    const res = await pause(cookie);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    return res.json() as Json;
+  }
+  const resumed = async (id: string, cookie = logistics.cookie) =>
+    expect((await resume(cookie, id)).statusCode).toBe(204);
+  const inForce = async () =>
+    (await call("GET", "/v1/dispatch/queue?limit=100", { cookie: logistics.cookie })).json()
+      .auto_dispatch_pause as Json | null;
+  const rows = async () =>
+    (await q("select * from core.auto_dispatch_pauses order by paused_at, id")).rows as Json[];
+  /** The audit rows of one pause (the table is append-only: they are never cleaned). */
+  const audits = async (id: string) =>
+    (
+      await q(
+        `select actor_id, actor_role, action from gestion.audit_events
+          where entity = 'autoDispatchPause' and entity_id = $1 order by action`,
+        [id],
+      )
+    ).rows as Json[];
+
+  it("BO-15 DR08: one person of operations or logistics pauses alone and at once; the other roles get 403 and nothing is written", async () => {
+    for (const role of ["agent", "customer_service", "accountant", "management", "individual"]) {
+      const who = await staff(role);
+      expect((await pause(who.cookie)).statusCode, role).toBe(403);
+    }
+    const d = await ready({ name: "Role D" });
+    expect((await pause(d.cookie)).statusCode).toBe(403);
+    expect(await rows()).toEqual([]);
+    for (const role of ["operations", "logistics", "admin"]) {
+      const who = await staff(role);
+      const p = await paused(who.cookie);
+      expect(p).toEqual({
+        id: expect.any(String),
+        paused_at: at(0),
+        paused_by_name: "Compte Test",
+      });
+      for (const other of ["agent", "individual"])
+        expect((await resume((await staff(other)).cookie, p.id)).statusCode, other).toBe(403);
+      expect(await inForce()).toEqual(p);
+      await resumed(p.id, who.cookie);
+    }
+    expect(await rows()).toHaveLength(3);
+  });
+
+  it("BO-15 R303: an order arriving during a pause gets no offer over hours, stays in the queue as `paused`, and raises noDriverFound after 10 minutes, not before", async () => {
+    await paused();
+    await ready({ name: "Pause A" });
+    const o = await order({ confirmedAgo: 0 });
+    expect(await stateOf(o)).toBe("paused");
+    expect(await auto()).toEqual(ZERO);
+    expect(await auto(599)).toEqual(ZERO);
+    expect(await noDriverAlerts(o)).toEqual([]);
+    expect(await auto(600)).toEqual({ ...ZERO, alerts: 1 });
+    expect(await noDriverAlerts(o)).toMatchObject([{ rule: "R303", recipient_role: "logistics" }]);
+    for (const hours of [1, 2, 4]) expect(await auto(hours * HOUR_S)).toEqual(ZERO);
+    expect(await pass(2 * HOUR_S)).toMatchObject({ reoffered: 0 });
+    expect(await legMissions(o)).toEqual([]);
+    expect(await choices(o)).toEqual([]);
+    expect((await queueItem(o)).item).toBeDefined();
+  });
+
+  it("BO-15 R303: the alert of a pause counts from the latest of the pause, the confirmation and the lead time", async () => {
+    await lead(60);
+    // due one hour after the clock: the window starts in two hours, the lead is one
+    const o = await order({ slotHours: 2 });
+    await paused();
+    expect(await stateOf(o)).toBe("later");
+    expect(await auto(HOUR_S + 599)).toEqual(ZERO);
+    expect(await auto(HOUR_S + 600)).toEqual({ ...ZERO, alerts: 1 });
+  });
+
+  it("BO-15: a pause changes only `searching` and `nobody`: later, slotOver, manual and off stay", async () => {
+    await lead(60);
+    const later = await order({ slotHours: 5 });
+    const over = await order({ slotHours: -5 });
+    const large = await order({ slotHours: 1, sizes: ["large"] });
+    await paused();
+    expect(await stateOf(later)).toBe("later");
+    expect(await stateOf(over)).toBe("slotOver");
+    expect(await stateOf(large)).toBe("manual");
+    expect(await auto(600)).toEqual(ZERO);
+    await lead(null);
+    expect(await stateOf(later)).toBeNull();
+    // the pause stays in force whatever the setting
+    expect(await inForce()).not.toBeNull();
+    expect(await auto(HOUR_S)).toEqual(ZERO);
+  });
+
+  it("BO-15 R303: the queue gives the pause and who paused; another person resumes, the next pass offers, and the alert closes on accept", async () => {
+    const who = await staff("operations");
+    await q("update core.accounts set full_name = 'Sonia Exploitation' where id = $1", [who.id]);
+    expect(await inForce()).toBeNull();
+    const p = await paused(who.cookie);
+    expect(await inForce()).toEqual({
+      id: p.id,
+      paused_at: at(0),
+      paused_by_name: "Sonia Exploitation",
+    });
+    const d = await ready({ name: "Resume A" });
+    const o = await order({ confirmedAgo: 0 });
+    expect(await auto(600)).toEqual({ ...ZERO, alerts: 1 });
+    await resumed(p.id);
+    expect(await inForce()).toBeNull();
+    expect(await stateOf(o)).toBe("searching");
+    expect(await auto()).toEqual({ ...ZERO, offered: 1 });
+    expect((await accept(d, (await legMissions(o))[0]!.id)).statusCode).toBe(200);
+    expect(await auto()).toEqual({ ...ZERO, closed: 1 });
+    expect((await noDriverAlerts(o))[0]!.handled_at).not.toBeNull();
+  });
+
+  it("BO-15 R303: an offer already sent can still be accepted during a pause", async () => {
+    const d = await ready({ name: "Sent A" });
+    const o = await order();
+    expect(await auto()).toEqual({ ...ZERO, offered: 1 });
+    await paused();
+    const [m] = await legMissions(o);
+    expect(m!.status).toBe("proposed");
+    expect((await accept(d, m!.id)).statusCode).toBe(200);
+  });
+
+  it("BO-15 R303: an offer that expires or is refused during a pause is not passed on; missionRefusals is still raised; it goes on after the resume", async () => {
+    await q("update core.pricing_settings set mission_refusals_alert = 1");
+    try {
+      const a = await ready({ name: "Exp A" });
+      const b = await ready({ name: "Exp B" });
+      const o = await order({ slotHours: 4 });
+      const r = await order({ slotHours: 5 });
+      expect(await auto()).toEqual({ ...ZERO, offered: 2 });
+      const p = await paused();
+      const mine = (await legMissions(r))[0]!;
+      expect((await refuse(mine.driver_id === a.id ? a : b, mine.id)).statusCode).toBe(200);
+      expect(await pass(121)).toMatchObject({ expired: 1, reoffered: 0, alerts: 2 });
+      expect((await legMissions(o)).map((m) => m.status)).toEqual(["expired"]);
+      expect((await legMissions(r)).map((m) => m.status)).toEqual(["refused"]);
+      expect([await stateOf(o), await stateOf(r)]).toEqual(["paused", "paused"]);
+      expect((await alertsOf(o)).map((x) => x.kind)).toEqual(["missionRefusals"]);
+      // ten minutes after its last offer ended, nobody has the order: the usual alert of R303 (the refusal at the clock, the expiry
+      // two minutes later)
+      expect(await auto(599)).toEqual(ZERO);
+      expect(await auto(600)).toEqual({ ...ZERO, alerts: 1 });
+      expect(await noDriverAlerts(r)).toHaveLength(1);
+      expect(await auto(719)).toEqual(ZERO);
+      expect(await auto(720)).toEqual({ ...ZERO, alerts: 1 });
+      expect(await noDriverAlerts(o)).toHaveLength(1);
+      await resumed(p.id);
+      expect(await pass(122)).toMatchObject({ reoffered: 2 });
+      for (const id of [o, r]) {
+        const list = await legMissions(id);
+        expect(list).toHaveLength(2);
+        expect(list[1]!.driver_id).not.toBe(list[0]!.driver_id);
+      }
+    } finally {
+      await q("update core.pricing_settings set mission_refusals_alert = null");
+    }
+  });
+
+  it("BO-15 R303: a `nobody` from before the pause still alerts", async () => {
+    const o = await order({ confirmedAgo: 0 });
+    expect(await auto()).toEqual({ ...ZERO, nobody: 1 });
+    await paused();
+    expect(await stateOf(o)).toBe("paused");
+    expect(await auto(600)).toEqual({ ...ZERO, alerts: 1 });
+  });
+
+  it("BO-15 ADM3: pausing twice and resuming twice write once; resuming an old pause leaves the one in force; who and when are kept and audited", async () => {
+    const first = await staff("operations");
+    const second = await staff("logistics");
+    const p = await paused(first.cookie);
+    expect(await paused(second.cookie)).toEqual(p);
+    expect(await rows()).toHaveLength(1);
+    await resumed(p.id, second.cookie);
+    await resumed(p.id, first.cookie);
+    expect(await rows()).toMatchObject([{ paused_by: first.id, resumed_by: second.id }]);
+    const [row] = await rows();
+    expect(row!.paused_at.toISOString()).toBe(at(0));
+    expect(row!.resumed_at.toISOString()).toBe(at(0));
+    expect(await audits(p.id)).toEqual([
+      { actor_id: first.id, actor_role: "operations", action: "autoDispatchPaused" },
+      { actor_id: second.id, actor_role: "logistics", action: "autoDispatchResumed" },
+    ]);
+    const next = await paused(first.cookie);
+    expect(next.id).not.toBe(p.id);
+    await resumed(p.id);
+    expect(await inForce()).toEqual(next);
+    expect(await audits(next.id)).toHaveLength(1);
+    expect(await audits(p.id)).toHaveLength(2);
+  });
+
+  it("BO-15: with automatic dispatch off there is nothing to pause (409); an unknown pause is 404", async () => {
+    await lead(null);
+    const res = await pause(logistics.cookie);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: {
+        code: "STATE_CONFLICT",
+        fields: [{ name: "auto_dispatch", reason: "autoDispatchOff" }],
+      },
+    });
+    expect(await rows()).toEqual([]);
+    expect((await resume(logistics.cookie, randomUUID())).statusCode).toBe(404);
+  });
+
+  it("BO-15 LIVE2: pausing and resuming each write one live event for the dispatch roles", async () => {
+    await q("delete from core.outbox");
+    const p = await paused();
+    await paused();
+    await resumed(p.id);
+    await resumed(p.id);
+    const events = (
+      await q(
+        "select payload from core.outbox where topic = 'live' and payload ->> 'name' = 'dispatch.pause' order by payload -> 'data' ->> 'paused' desc",
+      )
+    ).rows.map((r) => r.payload);
+    const audience = { roles: ["agent", "operations", "logistics", "admin"] };
+    expect(events).toEqual([
+      { name: "dispatch.pause", data: { paused: true }, audience },
+      { name: "dispatch.pause", data: { paused: false }, audience },
+    ]);
+  });
+
+  it("BO-15 R303: an offer in flight makes the pause wait, and once it has answered no offer leaves", async () => {
+    await ready({ name: "Race A" });
+    await ready({ name: "Race B" });
+    const o = await order({ slotHours: 4 });
+    const next = await order({ slotHours: 5 });
+    const c = new pg.Client({ connectionString: testDb.url("fastgo_worker") });
+    await c.connect();
+    let answered = false;
+    let pending: Promise<Res> | undefined;
+    try {
+      await c.query("begin");
+      const made = await c.query("select core.dispatch_offer_order($1, 'pickup', false, $2) as r", [
+        o,
+        at(0),
+      ]);
+      expect(made.rows[0].r).toBe("offered");
+      pending = pause(logistics.cookie).then((res) => ((answered = true), res));
+      for (let i = 0; ; i++) {
+        const waiting = await q(
+          "select 1 from pg_stat_activity where usename = 'fastgo_app' and wait_event_type = 'Lock' and wait_event = 'advisory'",
+        );
+        if (waiting.rowCount) break;
+        if (i === 200) throw new Error("the pause never waited");
+        await new Promise((done) => setTimeout(done, 25));
+      }
+      expect(answered).toBe(false);
+      await c.query("commit");
+    } finally {
+      await c.end();
+    }
+    expect((await pending!).statusCode).toBe(200);
+    expect(await auto()).toEqual(ZERO);
+    const direct = await worker.withWorker(async (tx) =>
+      tx.execute(
+        sql`select core.dispatch_offer_order(${next}::uuid, 'pickup', false, ${at(0)}::timestamptz) as r`,
+      ),
+    );
+    expect(direct.rows).toEqual([{ r: "skipped" }]);
+    expect(await legMissions(o)).toHaveLength(1);
+    expect(await legMissions(next)).toEqual([]);
+  });
+
+  it("DR08 BO-15: no app login touches the pauses table or the internal plan", async () => {
+    for (const login of ["fastgo_app", "fastgo_worker", "fastgo_readonly"] as const) {
+      const c = new pg.Client({ connectionString: testDb.url(login) });
+      await c.connect();
+      try {
+        await expectDbError(
+          c.query("select 1 from core.auto_dispatch_pauses"),
+          /permission denied/,
+        );
+        await expectDbError(
+          c.query("select * from core.auto_dispatch_plan($1, 'pickup', now())", [randomUUID()]),
+          /permission denied/,
+        );
+        if (login !== "fastgo_app")
+          await expectDbError(
+            c.query("select core.pause_auto_dispatch(now())"),
+            /permission denied/,
+          );
+      } finally {
+        await c.end();
+      }
+    }
   });
 });

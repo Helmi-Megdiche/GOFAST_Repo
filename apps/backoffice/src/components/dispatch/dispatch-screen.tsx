@@ -40,7 +40,6 @@ import {
   assignBody,
   REASON_MAX,
   atRefusalAlert,
-  autoLine,
   AUTO_STATE_TONE,
   dropsKey,
   fetchQueue,
@@ -60,6 +59,7 @@ import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { isDone } from "../parcels/shared";
 import { AutoChoicesSection } from "./auto-choices";
+import { AutoDispatchLine, PauseBand, useAutoPause } from "./auto-pause";
 import { DriversPanel } from "./drivers-panel";
 import { MapCard, type Selection } from "./map/map-card";
 import { OnDutyList } from "./map/on-duty-list";
@@ -103,7 +103,7 @@ export function DispatchScreen() {
   const queueKey = filtersToSearch({ ...filters, order: null });
   // The zones seen so far: the contract has no list of zones, so the filter offers the ones the queue showed.
   const [zones, setZones] = useState<Record<string, string>>({});
-  const { answer, reload } = useRead(
+  const { answer, reload, refresh } = useRead(
     async (client) => {
       const read = await fetchQueue(client, filtersToQueueQuery(filters));
       if (read.status === "ok")
@@ -116,7 +116,7 @@ export function DispatchScreen() {
       return { ...read, at: Date.now() };
     },
     queueKey,
-    ["order.status", "mission.status"],
+    ["order.status", "mission.status", "dispatch.pause"],
   );
   const now = answer?.at ?? 0;
   const { client, reload: reloadSession } = useSession();
@@ -149,6 +149,14 @@ export function DispatchScreen() {
   useEffect(() => {
     if (notice && !confirm) noticeRef.current?.focus();
   }, [notice, confirm]);
+
+  const autoPause = useAutoPause(answer, {
+    refresh,
+    announce: (next) => {
+      if (!running) setConfirm(null);
+      setNotice(next);
+    },
+  });
 
   const selected: QueueItem | null =
     answer?.status === "ok"
@@ -262,6 +270,13 @@ export function DispatchScreen() {
           </Button>
         }
       />
+      {autoPause.pause ? (
+        <PauseBand
+          pause={autoPause.pause}
+          running={autoPause.running}
+          onResume={canAssign ? autoPause.resume : null}
+        />
+      ) : null}
       <div
         ref={noticeRef}
         tabIndex={-1}
@@ -280,8 +295,12 @@ export function DispatchScreen() {
           })}
         </p>
       ) : null}
-      {answer?.status === "ok" ? (
-        <AutoDispatchLine minutes={answer.queue.auto_dispatch_lead_minutes} />
+      {answer?.status === "ok" && !autoPause.pause ? (
+        <AutoDispatchLine
+          minutes={answer.queue.auto_dispatch_lead_minutes}
+          running={autoPause.running}
+          onPause={canAssign ? autoPause.start : null}
+        />
       ) : null}
       <Card as="section" aria-label={t("filters.label")} className="grid gap-3 sm:grid-cols-2">
         <Field label={t("filters.zone")}>
@@ -474,17 +493,6 @@ export function DispatchScreen() {
   );
 }
 
-/** BO-15: whether the server makes the first offers, and from when. */
-function AutoDispatchLine({ minutes }: { minutes: number | null | undefined }) {
-  const t = useTranslations("backoffice.dispatch.auto");
-  const line = autoLine(minutes);
-  return (
-    <p className="text-sm text-muted">
-      {line.key === "before" ? t.rich("before", { n: ltr, minutes: line.minutes }) : t(line.key)}
-    </p>
-  );
-}
-
 function ServiceField({
   filters,
   onChange,
@@ -583,7 +591,7 @@ function QueueRow({
             {/* BO-15: under the code. It takes the width of the column and no more (two lines if need be), so the table gets no wider. */}
             {item.auto_dispatch ? (
               <span className="w-0 min-w-full group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0">
-                <Badge tone={AUTO_STATE_TONE[item.auto_dispatch]} className="whitespace-normal">
+                <Badge tone={AUTO_STATE_TONE[item.auto_dispatch]} className="whitespace-normal!">
                   {states(item.auto_dispatch)}
                 </Badge>
               </span>

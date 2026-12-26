@@ -77,6 +77,7 @@ LiveEvent:
 #   order.status, parcel.status : agent, operations, logistics, customer_service, admin (GET /v1/orders/{id}, DR09)
 #   mission.status              : agent, operations, logistics, admin (the dispatch queue, DR07)
 #   driver.position             : agent, operations, logistics, admin (the dispatch map, DR07; BOR1)
+#   dispatch.pause              : agent, operations, logistics, admin (the dispatch queue, DR07; ZA6)
 #   alert.created, alert.updated: the role the alert is for (`recipient_role`) only, as the RLS read of gestion.staff_alerts (0035)
 # The data never carries a name, a phone, an address or an amount: the screen reads the rest by REST.
 LiveEventName:
@@ -91,6 +92,7 @@ LiveEventName:
       alert.updated,
       driver.mission,
       driver.position,
+      dispatch.pause,
       order.message,
       driver.message,
     ]
@@ -256,6 +258,15 @@ LiveDriverPosition:
   properties:
     driver_id: { type: string, format: uuid }
     on_duty: { type: boolean }
+
+LiveDispatchPause:
+  type: object
+  description: >-
+    `dispatch.pause` (ZA6, BO-15): automatic dispatch was paused or resumed. The screen reads `GET /v1/dispatch/queue` again.
+  required: [paused]
+  additionalProperties: false
+  properties:
+    paused: { type: boolean }
 
 # ---- LIVE3: the driver's own missions (LIV-03, R303) ----------------------------------------------------------------------------------------
 # Written by the database in the transaction of the change (a trigger on core.missions), for the mission's driver only (his account id), so

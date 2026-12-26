@@ -1,0 +1,24 @@
+post:
+  operationId: pauseAutoDispatch
+  summary: Pause automatic dispatch at once
+  description: >-
+    BO-15, DR08. Addition to the cahier (it names no pause). One person is enough, and it works at once: when this answers, the server makes no
+    offer any more until somebody resumes. PROVISIONAL (the cahier is silent): the pause covers every offer the server makes, the first one of
+    an order and the next one after a refusal or a timeout (R303), which the dispatcher then makes by hand; an offer already sent stays with
+    its driver, who can still accept it until it expires; the orders stay in the queue and the alerts of R303 are still raised; the pause
+    never ends by itself. The delivery that a pickup gives at once to its own driver is not such an offer and goes on. The setting `auto_dispatch_lead_minutes` does not change. Already paused: 200 with the pause in force, nothing is
+    written. 409 STATE_CONFLICT, field `auto_dispatch`, reason `autoDispatchOff`: there is nothing to pause. Written in the audit log.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  responses:
+    "200":
+      description: The pause in force.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch.yaml#/AutoDispatchPause" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

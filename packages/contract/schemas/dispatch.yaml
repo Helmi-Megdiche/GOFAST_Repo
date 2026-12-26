@@ -291,13 +291,13 @@ DispatchQueueItem:
       oneOf: [{ $ref: "round.yaml#/RoundLabel" }, { type: "null" }]
 AutoDispatchState:
   type: string
-  enum: [later, searching, nobody, manual, recurring, slotOver]
+  enum: [later, searching, nobody, manual, recurring, slotOver, paused]
   description: >-
     BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an
     offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying.
     `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup
     still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer
-    for it). `recurring`: GES-09, a recurring round is to collect it, so the server makes no first offer before the start of that round, or before the round has a driver. `slotOver`: the window ended, the server does not start a search.
+    for it). `recurring`: GES-09, a recurring round is to collect it, so the server makes no first offer before the start of that round, or before the round has a driver. `slotOver`: the window ended, the server does not start a search. `paused`: the server would offer it now (`searching` or `nobody`), but automatic dispatch is paused: the dispatcher offers it. An order that waits in a round (`round`) is `manual`, until an offer with an end, made since it joined the round, is refused or expires: it then goes to the next driver (R303).
 ParcelHolder:
   type: object
   description: The driver who has the parcels of a delivery that waits.
@@ -328,7 +328,7 @@ DispatchQueueCounts:
 DispatchQueue:
   type: object
   description: One page of the queue and the counts of the header.
-  required: [items, next_cursor, counts, refusals_alert_after, auto_dispatch_lead_minutes]
+  required: [items, next_cursor, counts, refusals_alert_after, auto_dispatch_lead_minutes, auto_dispatch_pause]
   additionalProperties: false
   properties:
     items:
@@ -348,6 +348,20 @@ DispatchQueue:
         BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server.
         Null when automatic dispatch is off, which is the value the platform comes with.
       oneOf: [{ type: integer, minimum: 0, maximum: 1440 }, { type: "null" }]
+    auto_dispatch_pause:
+      description: BO-15. The pause in force, whatever the setting; null when automatic dispatch is not paused.
+      oneOf: [{ $ref: "#/AutoDispatchPause" }, { type: "null" }]
+AutoDispatchPause:
+  type: object
+  description: BO-15. A pause of automatic dispatch that nobody has ended yet.
+  required: [id, paused_at, paused_by_name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    paused_at: { type: string, format: date-time }
+    paused_by_name:
+      type: [string, "null"]
+      description: The person who paused. Null when the account has no name any more.
 DispatchDriverReason:
   type: string
   description: >-

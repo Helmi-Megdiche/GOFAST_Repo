@@ -1019,3 +1019,111 @@ describe("BO-15: where a stop stands", () => {
     }
   });
 });
+
+describe("BO-15 A07 R303: a refused or expired app offer of an order that waits in a round", () => {
+  /** The dispatcher offers it in the app while it waits in the round. */
+  async function offered(orderId: string, driverId: string): Promise<string> {
+    const res = await call(
+      "POST",
+      "/v1/dispatch/assignments",
+      logistics.cookie,
+      { order_id: orderId, driver_id: driverId, via: "app" },
+      randomUUID(),
+    );
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    return res.json().mission_id as string;
+  }
+  const refuse = async (d: { bearer: string }, mission: string) => {
+    const res = await env.app.inject({
+      method: "POST",
+      url: `/v1/missions/${mission}/refuse`,
+      remoteAddress: "10.26.0.1",
+      payload: { reason: "trop loin" },
+      headers: { authorization: `Bearer ${d.bearer}` },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  const timeouts = (s = 0) => runOfferTimeouts(worker, () => new Date(env.clock.now + s * 1000));
+  const openMissions = (orderId: string) =>
+    count("core.missions", "order_id = $1 and status = 'proposed' and end_reason is null", [
+      orderId,
+    ]);
+
+  beforeEach(async () => {
+    await env.q("update core.pricing_settings set mission_offer_seconds = 120");
+    // the offers of the test before never expire in this one
+    await env.q("update core.missions set expires_at = null where status = 'proposed'");
+  });
+
+  it("BO-15 R303: refused, it goes to the next driver; the next one accepts: the stop is gone and the round still gives its other stops", async () => {
+    const [a, b] = [await waitingPickup(), await waitingPickup()];
+    let round = await made([pick(a), pick(b)]);
+    const first = await driver();
+    const next = await driver();
+    await refuse(first, await offered(a, first.id));
+    expect(states(await read(round.id))).toEqual(["waiting", "waiting"]);
+    await lead(600);
+    expect((await queueItem(a))?.auto_dispatch).toBe("searching");
+    expect((await queueItem(b))?.auto_dispatch).toBe("manual");
+    await lead(null);
+    expect(await timeouts()).toMatchObject({ reoffered: 1 });
+    const m = (await missionOf(a))!;
+    expect(m).toMatchObject({ driver_id: next.id, status: "proposed" });
+    expect(await openMissions(b)).toBe(0);
+    const res = await env.app.inject({
+      method: "POST",
+      url: `/v1/missions/${m.id as string}/accept`,
+      remoteAddress: "10.26.0.1",
+      headers: { authorization: `Bearer ${next.bearer}` },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    round = await read(round.id);
+    expect(states(round)).toEqual(["gone", "waiting"]);
+    const d = await driver();
+    expect(states(await given(round, d.id))).toEqual(["gone", "accepted"]);
+  });
+
+  it("BO-15 R303: an offer that expires goes to the next driver as well", async () => {
+    const a = await waitingPickup();
+    await made([pick(a)]);
+    const first = await driver();
+    const next = await driver();
+    await offered(a, first.id);
+    expect(await timeouts(121)).toMatchObject({ expired: 1, reoffered: 1 });
+    expect(await missionOf(a)).toMatchObject({ driver_id: next.id, status: "proposed" });
+  });
+
+  it("BO-15 R303: an order refused before it joined the round stays held", async () => {
+    const a = await waitingPickup();
+    const first = await driver();
+    await refuse(first, await offered(a, first.id));
+    await made([pick(a)]);
+    await driver();
+    expect(await timeouts()).toMatchObject({ reoffered: 0 });
+    await lead(600);
+    await auto();
+    expect((await queueItem(a))?.auto_dispatch).toBe("manual");
+    expect(await openMissions(a)).toBe(0);
+  });
+
+  it("BO-15 R303: an offer the dispatcher took back leaves the order held, and manual", async () => {
+    const a = await waitingPickup();
+    await made([pick(a)]);
+    const first = await driver();
+    await driver();
+    const mission = await offered(a, first.id);
+    const taken = await call(
+      "DELETE",
+      `/v1/dispatch/assignments?mission_id=${mission}&from=proposed`,
+      logistics.cookie,
+      undefined,
+      randomUUID(),
+    );
+    expect(taken.statusCode).toBe(200);
+    await lead(600);
+    expect(await timeouts()).toMatchObject({ reoffered: 0 });
+    await auto();
+    expect((await queueItem(a))?.auto_dispatch).toBe("manual");
+    expect(await openMissions(a)).toBe(0);
+  });
+});

@@ -507,6 +507,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "openDriverPhoneRegistration",
       "openStaffInvitation",
       "orderRecurringDay",
+      "pauseAutoDispatch", // ZA6 (BO-15)
       "proposeCreditNote",
       "rateOrder",
       "readMissionChat",
@@ -531,6 +532,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "rescheduleOrder",
       "resendStaffInvitation",
       "resolveCashGap",
+      "resumeAutoDispatch", // ZA6 (BO-15)
       "retryParcel",
       "returnParcel",
       "revokeApiKey",

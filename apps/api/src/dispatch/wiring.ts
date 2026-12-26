@@ -3,6 +3,7 @@ import { Keys } from "../auth/crypto.ts";
 import type { Db } from "../db/index.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
+import { AutoDispatchPauses } from "./auto-dispatch-pause.ts";
 import { DispatchReads } from "./dispatch-reads.ts";
 import { DispatchController } from "./dispatch.controller.ts";
 import { DispatchRepo } from "./dispatch.repo.ts";
@@ -37,6 +38,7 @@ export function dispatchOptions(deps: {
     providers: [
       { provide: DispatchService, useValue: service },
       { provide: DispatchReads, useValue: new DispatchReads(deps.db, deps.now) },
+      { provide: AutoDispatchPauses, useValue: new AutoDispatchPauses(deps.db, deps.now) },
       { provide: RoundsService, useValue: new RoundsService({ db: deps.db, keys, now: deps.now }) },
       {
         provide: RecurringRoundsService,

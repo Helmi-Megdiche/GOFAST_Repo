@@ -197,6 +197,9 @@ export const ROWS: Row[] = [
       read("listDispatchDrivers"),
       // BO-15: why automatic dispatch chose; the same three roles.
       read("listDispatchChoices"),
+      // BO-15 (ZA6): pause and resume automatic dispatch.
+      write("pauseAutoDispatch"),
+      write("resumeAutoDispatch"),
       // BO-15 (A07): writing a round, its drivers and giving it.
       write("createRound"),
       write("updateRound"),

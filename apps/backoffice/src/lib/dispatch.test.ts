@@ -13,6 +13,8 @@ import {
   AUTO_REASONS,
   AUTO_STATE_TONE,
   autoLine,
+  mapPauseAnswer,
+  mapResumeAnswer,
   chosenName,
   distanceOf,
   fetchChoices,
@@ -511,5 +513,38 @@ describe("BO-15 XA6 automatic dispatch", () => {
     expect(seen).toEqual([`/v1/dispatch/choices?order_id=${id}`]);
     expect(await fetchChoices(client, "nope")).toEqual({ status: "notFound" });
     expect(seen).toHaveLength(1);
+  });
+});
+
+describe("BO-15 ZA6 pause and resume of automatic dispatch", () => {
+  const pause = { id: "p", paused_at: "2026-12-23T09:05:00Z", paused_by_name: null };
+  const off = {
+    error: {
+      code: "STATE_CONFLICT",
+      fields: [{ name: "auto_dispatch", reason: "autoDispatchOff" }],
+    },
+  };
+
+  it("maps the answer of the pause", () => {
+    expect(mapPauseAnswer(200, pause)).toEqual({ status: "paused", pause });
+    expect(mapPauseAnswer(409, off)).toEqual({ status: "off" });
+    expect(mapPauseAnswer(409, { error: { code: "STATE_CONFLICT" } })).toEqual({
+      status: "unavailable",
+    });
+    expect(mapPauseAnswer(401, null)).toEqual({ status: "unauthorized" });
+    expect(mapPauseAnswer(403, null)).toEqual({ status: "forbidden" });
+    expect(mapPauseAnswer(500, null)).toEqual({ status: "unavailable" });
+  });
+
+  it("maps the answer of the resume", () => {
+    expect(mapResumeAnswer(204)).toEqual({ status: "resumed" });
+    expect(mapResumeAnswer(404)).toEqual({ status: "gone" });
+    expect(mapResumeAnswer(401)).toEqual({ status: "unauthorized" });
+    expect(mapResumeAnswer(403)).toEqual({ status: "forbidden" });
+    expect(mapResumeAnswer(500)).toEqual({ status: "unavailable" });
+  });
+
+  it("is a warning on the row", () => {
+    expect(AUTO_STATE_TONE.paused).toBe("warning");
   });
 });

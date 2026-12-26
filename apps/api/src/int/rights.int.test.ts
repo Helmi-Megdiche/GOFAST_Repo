@@ -115,6 +115,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.delivery_messages": { app: [], ro: "none", rls: true },
   // ZB7 (0186): the staff's internal notes on an order, added and read by the definers of fastgo_order_writer only.
   "core.order_notes": { app: [], ro: "none", rls: true },
+  // ZA6 (0188): the pauses of automatic dispatch, written and read by the definers of fastgo_order_writer only.
+  "core.auto_dispatch_pauses": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -1389,6 +1391,11 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.delivery_messages": { t: ["DELETE", "INSERT", "SELECT"], c: { UPDATE: ["read_at"] } },
   // ZB7 (0186): a note is never changed; R105 deletes.
   "core.order_notes": { t: ["DELETE", "INSERT", "SELECT"] },
+  // ZA6 (0188): a pause is only ever ended.
+  "core.auto_dispatch_pauses": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["resumed_at", "resumed_by"] },
+  },
   // FE-13 (0135): the definers that store, send to and forget the browsers of an account.
   "core.push_subscriptions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // RA7 (0113): the list, the PATCH and the worker's close of the alerts of staff; no insert (the alerts are raised by the cash writer's).
