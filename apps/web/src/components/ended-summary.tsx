@@ -15,7 +15,9 @@ export function EndedSummary({ order, as: Sentence }: { order: EndedOrder; as: "
       <Sentence className="font-display text-2xl leading-tight font-bold">
         {outcome.status === "canceled"
           ? o("client.canceled")
-          : o(`ended.${outcome.status}`, { count: outcome.count })}
+          : outcome.partly
+            ? o("ended.returnedPartly")
+            : o(`ended.${outcome.status}`, { count: outcome.count })}
       </Sentence>
       {outcome.atUtc ? (
         <p className="text-sm">

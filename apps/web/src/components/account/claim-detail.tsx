@@ -34,8 +34,6 @@ export function ClaimDetailView({ reference, space }: { reference: string; space
     (session) => claimsPort().get(session, reference),
     reference,
   );
-  // Kept here, not in Found: a reload that fails swaps Found for the error, which would drop it.
-  const [notice, setNotice] = useState<"notClosed" | "closedNow" | null>(null);
 
   if (state.status === "loading") {
     return (
@@ -67,16 +65,7 @@ export function ClaimDetailView({ reference, space }: { reference: string; space
       </Card>
     );
   }
-  return (
-    <Found
-      claim={state.data.claim}
-      space={space}
-      onChanged={reload}
-      onRefresh={refresh}
-      notice={notice}
-      setNotice={setNotice}
-    />
-  );
+  return <Found claim={state.data.claim} space={space} onRefresh={refresh} />;
 }
 
 type Notice = "notClosed" | "closedNow" | null;
@@ -84,18 +73,14 @@ type Notice = "notClosed" | "closedNow" | null;
 function Found({
   claim,
   space,
-  onChanged,
   onRefresh,
-  notice,
-  setNotice,
 }: {
   claim: ClaimDetail;
   space: OrderSpace;
-  onChanged: () => void;
+  /** Behind what is shown. Never a reload: one that fails swaps the page, and the typed reply, for an error. */
   onRefresh: () => Promise<boolean>;
-  notice: Notice;
-  setNotice: (notice: Notice) => void;
 }) {
+  const [notice, setNotice] = useState<Notice>(null);
   const t = useTranslations("claims.detail");
   const c = useTranslations("claims.category");
   const app = useAppFrame();
@@ -148,7 +133,6 @@ function Found({
             reference={claim.ref}
             closed={!claim.canReply}
             canReopen={claim.canReopen}
-            onChanged={onChanged}
             onRefresh={onRefresh}
             onStale={setNotice}
           />
@@ -255,7 +239,6 @@ function ReplyForm({
   reference,
   closed,
   canReopen,
-  onChanged,
   onRefresh,
   onStale,
 }: {
@@ -263,7 +246,6 @@ function ReplyForm({
   /** No reply can be sent: the form only keeps what was typed, if anything. */
   closed: boolean;
   canReopen: boolean;
-  onChanged: () => void;
   onRefresh: () => Promise<boolean>;
   onStale: (kind: "closedNow") => void;
 }) {
@@ -288,6 +270,8 @@ function ReplyForm({
   const stillHere = useStillHere();
   /** A reply whose answer was lost may be there already. */
   const [maybeSent, setMaybeSent] = useState(false);
+  /** The reply was sent, but the thread could not be read again. */
+  const [sentUnread, setSentUnread] = useState(false);
   const lostSend = useLostSend();
   const refreshing = useRef(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -300,6 +284,7 @@ function ReplyForm({
     const done = await onRefresh();
     refreshing.current = false;
     setRefreshFailed(!done);
+    if (done) setSentUnread(false);
   };
 
   // After a send stopped by a file, the focus goes to that file.
@@ -318,6 +303,7 @@ function ReplyForm({
     if (closed || inFlight.current || !session) return;
     setProblem(null);
     setMaybeSent(false);
+    setSentUnread(false);
     setRefreshFailed(false);
     if (!message.trim()) {
       setError(e("messageRequired"));
@@ -362,7 +348,8 @@ function ReplyForm({
         keys.forget(fingerprint);
         setMessage("");
         attachments.clear();
-        onChanged();
+        // Not awaited: the next reply can be typed meanwhile.
+        void onRefresh().then((read) => setSentUnread(!read));
       } else if (result.status === "closed" || result.status === "archived") {
         // Behind what is shown, as onReadAgain: a failed read keeps the page and the text.
         const read = await onRefresh();
@@ -393,7 +380,7 @@ function ReplyForm({
     release();
   };
 
-  if (closed && !message && attachments.rows.length === 0) return null;
+  if (closed && !message && attachments.rows.length === 0 && !sentUnread) return null;
 
   return (
     <Card>
@@ -406,6 +393,22 @@ function ReplyForm({
           />
         </Field>
         {problem ? <Alert tone="error">{problem}</Alert> : null}
+        {sentUnread ? (
+          <Alert tone="error">
+            <span className="flex flex-col items-start gap-2">
+              {d("error.title")}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-11"
+                onClick={onReadAgain}
+              >
+                {t("refresh")}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
         {maybeSent ? (
           <Alert tone="error">
             <span className="flex flex-col items-start gap-2">

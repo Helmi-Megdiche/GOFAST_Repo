@@ -550,17 +550,17 @@ const conflict = (reason: string): Reply => ({
 });
 const KEPT = {
   fr: {
-    reopen: "Votre texte est gardé ici. Pour l'envoyer, rouvrez la réclamation.",
+    reopen: "Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation.",
     closed:
-      "Votre texte est gardé ici, mais il ne peut plus être envoyé. Copiez-le dans une nouvelle réclamation.",
+      "Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation.",
   },
   ar: {
-    reopen: "نحتفظ بنصّك هنا. لإرساله، أعد فتح الشكوى.",
-    closed: "نحتفظ بنصّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة.",
+    reopen: "نحتفظ بردّك هنا. لإرساله، أعد فتح الشكوى.",
+    closed: "نحتفظ بردّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة.",
   },
   en: {
-    reopen: "Your text is kept here. To send it, reopen the claim.",
-    closed: "Your text is kept here, but it can no longer be sent. Copy it into a new claim.",
+    reopen: "Your reply is kept here. To send it, reopen the claim.",
+    closed: "Your reply is kept here, but it can no longer be sent. Copy it into a new claim.",
   },
 } as const;
 
@@ -674,6 +674,76 @@ test("ESP-06 C07 detail: the read after a 409 fails: the page and the text stay,
   await expect(main(page).getByText(frCatalog.claims.detail.closedNow)).toBeVisible();
   await expect(box).toHaveValue(TYPED);
   expect(api.calls(MESSAGES)).toHaveLength(2);
+});
+
+for (const older of ["fails", "answers the claim still open"] as const) {
+  test(`ESP-06 C07 detail: the read of a first reply ${older} after a second one met a closed claim: the text stays, closed`, async ({
+    page,
+  }) => {
+    let posts = 0;
+    let reads = 0;
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    const api = await fakeApi(page, {
+      [GET]: () => ok(detail(posts > 1 ? { state: "resolved", reopenable_until: REOPEN_BY } : {})),
+      [MESSAGES]: () => {
+        posts += 1;
+        return posts === 1 ? { status: 201, body: detail().messages[0] } : conflict("resolved");
+      },
+    });
+    await page.goto("/fr/compte/reclamations/T-3001");
+    await page.waitForLoadState("networkidle");
+    // Over the fake: only the read that follows the first reply is held.
+    await page.route("**/v1/tickets/T-3001", async (route) => {
+      if (route.request().method() !== "GET" || ++reads > 1) return route.fallback();
+      await held;
+      return route.fulfill(
+        older === "fails"
+          ? { status: 500, json: err("INTERNAL_ERROR") }
+          : { status: 200, json: detail() },
+      );
+    });
+    const box = main(page).getByLabel("Votre réponse");
+    const send = main(page).getByRole("button", { name: "Envoyer", exact: true });
+    await box.fill("Un premier message.");
+    await send.click();
+    await expect(box).toHaveValue("");
+    await expect.poll(() => reads).toBe(1);
+    await box.fill(TYPED);
+    await send.click();
+    await expect(main(page).getByText(KEPT.fr.reopen)).toBeVisible();
+    const answered = page.waitForResponse((r) => r.url().endsWith("/v1/tickets/T-3001"));
+    letGo();
+    await answered;
+    await page.waitForLoadState("networkidle");
+    await expect(main(page).getByText(KEPT.fr.reopen)).toBeVisible();
+    await expect(box).toHaveValue(TYPED);
+    await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toHaveCount(0);
+    expect(api.calls(MESSAGES)).toHaveLength(2);
+  });
+}
+
+test("ESP-06 C07 detail: the read after a sent reply fails: the page stays, and can be read again", async ({
+  page,
+}) => {
+  let down = false;
+  await fakeApi(page, {
+    [GET]: () => (down ? { status: 500, body: err("INTERNAL_ERROR") } : ok(detail())),
+    [MESSAGES]: () => {
+      down = true;
+      return { status: 201, body: detail().messages[0] };
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await typeAndSend(page, frCatalog);
+  const box = main(page).getByLabel("Votre réponse");
+  await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toBeVisible();
+  await expect(main(page).getByText("Nous regardons cela.")).toBeVisible();
+  await box.fill(TYPED);
+  down = false;
+  await main(page).getByRole("button", { name: "Actualiser les échanges" }).click();
+  await expect(main(page).getByText(frCatalog.claims.detail.error.title)).toHaveCount(0);
+  await expect(box).toHaveValue(TYPED);
 });
 
 test("ESP-06 C07 detail: the read after a reopen fails: the text stays, pressing again converges", async ({

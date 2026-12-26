@@ -27,9 +27,12 @@ const isFinal = (status: OrderStatus): status is FinalStatus =>
  */
 export function endedOutcome({ status, parcelStatuses, history }: EndedOrder) {
   if (!isFinal(status)) return null;
+  const count = parcelStatuses.filter((parcel) => parcel === COUNTED[status]).length;
   return {
     status,
-    count: Math.max(1, parcelStatuses.filter((parcel) => parcel === COUNTED[status]).length),
+    count: Math.max(1, count),
+    /** Returned while another parcel was lost: the sentence must not speak for them all. */
+    partly: status === "returned" && parcelStatuses.includes("lost"),
     atUtc: history.findLast((entry) => entry.status === status)?.atUtc ?? null,
   };
 }

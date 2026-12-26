@@ -398,6 +398,17 @@ test("D5 SUI-02: the count is of the parcels with that outcome; no history entry
   await expect(page.locator("h1").locator("..")).not.toContainText("2026");
 });
 
+test("D5 SUI-02: one parcel returned and one lost, the sentence speaks for some of them", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  await endOrder(page, "returned", ["returned", "lost"]);
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Une partie de vos colis est rendue à l'expéditeur");
+});
+
 test("D5 SUI-02: an open page whose delivery ends loses the arrival time by itself", async ({
   page,
 }) => {

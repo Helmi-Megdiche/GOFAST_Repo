@@ -1736,6 +1736,7 @@
       "delivered": "{count, plural, one {Your parcel is delivered} other {Your # parcels are delivered}}",
       "partially_delivered": "Some of your parcels are delivered",
       "returned": "{count, plural, one {Your parcel was returned to the sender} other {Your # parcels were returned to the sender}}",
+      "returnedPartly": "Some of your parcels were returned to the sender",
       "lost": "{count, plural, one {Your parcel is lost} other {Your # parcels are lost}}"
     }
   },
@@ -2103,8 +2104,8 @@
         "label": "Your reply",
         "submit": "Send",
         "refresh": "Refresh the messages",
-        "keptReopen": "Your text is kept here. To send it, reopen the claim.",
-        "keptClosed": "Your text is kept here, but it can no longer be sent. Copy it into a new claim."
+        "keptReopen": "Your reply is kept here. To send it, reopen the claim.",
+        "keptClosed": "Your reply is kept here, but it can no longer be sent. Copy it into a new claim."
       },
       "reopen": {
         "text": "This claim is closed. You can reopen it if the problem continues.",

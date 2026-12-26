@@ -1736,6 +1736,7 @@
       "delivered": "{count, plural, one {Votre colis est livré} other {Vos # colis sont livrés}}",
       "partially_delivered": "Une partie de vos colis est livrée",
       "returned": "{count, plural, one {Votre colis est rendu à l'expéditeur} other {Vos # colis sont rendus à l'expéditeur}}",
+      "returnedPartly": "Une partie de vos colis est rendue à l'expéditeur",
       "lost": "{count, plural, one {Votre colis est perdu} other {Vos # colis sont perdus}}"
     }
   },
@@ -2103,8 +2104,8 @@
         "label": "Votre réponse",
         "submit": "Envoyer",
         "refresh": "Actualiser les échanges",
-        "keptReopen": "Votre texte est gardé ici. Pour l'envoyer, rouvrez la réclamation.",
-        "keptClosed": "Votre texte est gardé ici, mais il ne peut plus être envoyé. Copiez-le dans une nouvelle réclamation."
+        "keptReopen": "Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation.",
+        "keptClosed": "Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation."
       },
       "reopen": {
         "text": "Cette réclamation est close. Vous pouvez la rouvrir si le problème continue.",

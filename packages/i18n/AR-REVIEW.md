@@ -6283,8 +6283,8 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.reopen.notClosed` | لم تعد هذه الشكوى مغلقة. تم تحديث الصفحة. | Cette réclamation n'est plus close. La page a été mise à jour. | [ ] |
 | `claims.detail.reopen.text` | هذه الشكوى مغلقة. يمكنك إعادة فتحها إذا استمرت المشكلة. | Cette réclamation est close. Vous pouvez la rouvrir si le problème continue. | [ ] |
 | `claims.detail.reopen.until` | ممكن حتى | Possible jusqu'au | [ ] |
-| `claims.detail.reply.keptClosed` | نحتفظ بنصّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة. | Votre texte est gardé ici, mais il ne peut plus être envoyé. Copiez-le dans une nouvelle réclamation. | [ ] |
-| `claims.detail.reply.keptReopen` | نحتفظ بنصّك هنا. لإرساله، أعد فتح الشكوى. | Votre texte est gardé ici. Pour l'envoyer, rouvrez la réclamation. | [ ] |
+| `claims.detail.reply.keptClosed` | نحتفظ بردّك هنا، لكن لم يعد بالإمكان إرساله. انسخه في شكوى جديدة. | Votre réponse est gardée ici, mais elle ne peut plus être envoyée. Copiez-la dans une nouvelle réclamation. | [ ] |
+| `claims.detail.reply.keptReopen` | نحتفظ بردّك هنا. لإرساله، أعد فتح الشكوى. | Votre réponse est gardée ici. Pour l'envoyer, rouvrez la réclamation. | [ ] |
 | `claims.detail.reply.label` | ردّك | Votre réponse | [ ] |
 | `claims.detail.reply.refresh` | تحديث المراسلات | Actualiser les échanges | [ ] |
 | `claims.detail.reply.submit` | إرسال | Envoyer | [ ] |
@@ -8554,6 +8554,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.ended.lost` | {count, plural, one {فُقد طردك} two {فُقد طرداك} few {فُقدت # طرود} many {فُقد # طردًا} other {فُقد # طرد}} | {count, plural, one {Votre colis est perdu} other {Vos # colis sont perdus}} | [ ] |
 | `orders.ended.partially_delivered` | تم تسليم جزء من طرودك | Une partie de vos colis est livrée | [ ] |
 | `orders.ended.returned` | {count, plural, one {تمت إعادة طردك إلى المرسل} two {تمت إعادة طردَيك إلى المرسل} few {تمت إعادة # طرود إلى المرسل} many {تمت إعادة # طردًا إلى المرسل} other {تمت إعادة # طرد إلى المرسل}} | {count, plural, one {Votre colis est rendu à l'expéditeur} other {Vos # colis sont rendus à l'expéditeur}} | [ ] |
+| `orders.ended.returnedPartly` | تمت إعادة جزء من طرودك إلى المرسل | Une partie de vos colis est rendue à l'expéditeur | [ ] |
 | `orders.list.allMonths` | كل الأشهر | Tous les mois | [ ] |
 | `orders.list.caption` | قائمة طلباتك | Liste de vos commandes | [ ] |
 | `orders.list.columns.action` | إجراء | Action | [ ] |
