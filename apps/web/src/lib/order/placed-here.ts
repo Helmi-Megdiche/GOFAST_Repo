@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "../storage";
+import { readJson, removeKey, writeJson } from "../storage";
 
 /**
  * CMD-03, R202: the orders this tab placed as a guest and may not be able to read (a replay sets no
@@ -46,4 +46,14 @@ export function rememberKey(key: string, code: string): void {
 
 export function codeOfKey(key: string): string | null {
   return placedKeys().find((item) => item.key === key)?.code ?? null;
+}
+
+/** R105: these are the person's order numbers, so closing the account removes both. */
+export function forgetPlaced(): void {
+  removeKey(KEYS);
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Blocked storage: nothing was kept.
+  }
 }
