@@ -530,6 +530,12 @@ OrderFields:
         (0011 `orders_pickup_slot`).
       x-cahier: addition
       $ref: "common.yaml#/TimeWindow"
+    delivery_slot:
+      description: >-
+        CMD-06: the delivery window the customer chose for a `scheduled` order; null for any other service. Optional until the API sends
+        it (WA3).
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/TimeWindow" }, { type: "null" }]
     status: { $ref: "common.yaml#/OrderStatus" }
     service: { $ref: "common.yaml#/ServiceCode" }
     payment_mode: { $ref: "common.yaml#/PaymentMode" }
@@ -559,6 +565,12 @@ OrderFields:
     lines:
       type: array
       items: { $ref: "quote.yaml#/PriceLine" }
+    surcharges:
+      description: >-
+        R204, R207: the surcharges inside the `surcharge` line, by name, as the price was accepted. Their amounts add up to that line. Empty when the
+        order has none, or when it was made without their names: the line then stands alone. Optional until the API sends it (WA3).
+      x-cahier: addition
+      $ref: "surcharge.yaml#/AppliedSurcharges"
     created_at: { $ref: "common.yaml#/UtcTimestamp" }
     eta_at:
       description: >-

@@ -9159,6 +9159,8 @@ export interface components {
             /** @description The parcel a `returnFee` line is about (1 = first parcel of the order); null for a line of the whole order. */
             parcel_index: number | null;
             service: components["schemas"]["ServiceCode"];
+            /** @description R204, R207. The surcharges of a `freight` line by name, already inside `net_millimes`, as written when the invoice was issued (R602). Empty when there is none, or when the invoice was issued before the names were kept: a screen or PDF then shows the freight alone. Optional until the API sends it (WA3). */
+            surcharges?: components["schemas"]["InvoiceSurcharge"][];
             tracking_number: components["schemas"]["TrackingNumber"];
             vat_rate: components["schemas"]["VatRate"];
         };
@@ -9210,6 +9212,10 @@ export interface components {
             customer_name?: string;
             /** @description RA17 (FIN-03), the same as `el_fatoora.status` of the detail. Optional only until the API sends it (RA17). */
             el_fatoora_status?: components["schemas"]["ElFatooraStatus"];
+        };
+        InvoiceSurcharge: {
+            code: components["schemas"]["SurchargeCode"];
+            millimes: components["schemas"]["Money"];
         };
         /** @description The tiles of A19 (RA17). `overdue` is part of `receivables`. */
         InvoiceTotals: {
@@ -10348,6 +10354,8 @@ export interface components {
             /** @description The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
+            /** @description CMD-06: the delivery window the customer chose for a `scheduled` order; null for any other service. Optional until the API sends it (WA3). */
+            delivery_slot?: components["schemas"]["TimeWindow"] | null;
             /** @description The délégation of the pickup address, copied from the quote. */
             departure: components["schemas"]["QuoteZone"];
             /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. */
@@ -10371,6 +10379,8 @@ export interface components {
             /** @description BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Detail only (`getOrder`), not in list items. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
             staff?: components["schemas"]["OrderStaff"] | null;
             status: components["schemas"]["OrderStatus"];
+            /** @description R204, R207: the surcharges inside the `surcharge` line, by name, as the price was accepted. Their amounts add up to that line. Empty when the order has none, or when it was made without their names: the line then stands alone. Optional until the API sends it (WA3). */
+            surcharges?: components["schemas"]["AppliedSurcharges"];
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
             /** @description R208 (RA9). The new price of a merchant's order after a parcel was weighed above the tolerance: waiting, refused or accepted. Null for a private customer (who is only told, R208), when no price was asked, when the weight was corrected since, and when a price nobody accepted no longer matters (the heavy parcels went back, or the order is over). Only the customer and staff read it. The API always sends it; it stays out of `required` so that older answers remain valid. */

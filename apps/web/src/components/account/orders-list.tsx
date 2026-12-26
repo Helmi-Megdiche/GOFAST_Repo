@@ -3,7 +3,7 @@
 import { Fragment, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { formatDate, type Locale } from "@fastgo/i18n";
+import { formatMonth, type Locale } from "@fastgo/i18n";
 import {
   Alert,
   Badge,
@@ -91,12 +91,6 @@ export function useOrdersList(
   });
   const go = (next: Partial<OrdersQuery>) => router.replace(href(next), { scroll: false });
   return { query, state, reload, href, go };
-}
-
-/** "YYYY-MM" to the middle of that month, so the Tunis time zone cannot move it to another one. */
-export function monthLabel(month: string, locale: Locale): string {
-  const [year, number] = month.split("-").map(Number) as [number, number];
-  return formatDate(Date.UTC(year, number - 1, 15, 12), locale, "month");
 }
 
 /**
@@ -240,7 +234,7 @@ export function MonthSelect({
         <option value="">{anyLabel}</option>
         {options.map((month) => (
           <option key={month} value={month}>
-            {monthLabel(month, locale)}
+            {formatMonth(month, locale)}
           </option>
         ))}
       </Select>

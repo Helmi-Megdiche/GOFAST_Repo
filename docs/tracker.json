@@ -283,7 +283,8 @@
   },
   "FIN-02": {
    "state": "done",
-   "name": "Monthly grouped invoice for merchants"
+   "name": "Monthly grouped invoice for merchants",
+   "note": "The PDF prints the month billed and the due date; each surcharge is a line with its name (WA3)"
   },
   "FIN-03": {
    "state": "partial",
@@ -1818,6 +1819,13 @@
    "title": "A company's tax number and billing address: asked at sign-up, changed by its admin or by staff, printed on the next invoices and sent to El Fatoora (PRO-01, FIN-01, FIN-03)",
    "state": "done",
    "prs": [681]
+  },
+  {
+   "id": "WA3",
+   "group": "merchants",
+   "title": "Complete papers: the month billed and the due date on the monthly invoice, each surcharge by its name on the slip, the invoice and the order page, the delivery window on the slip (FIN-02, CMD-04, CMD-06, R207)",
+   "state": "done",
+   "prs": [687]
   },
   {
    "id": "ZC10",

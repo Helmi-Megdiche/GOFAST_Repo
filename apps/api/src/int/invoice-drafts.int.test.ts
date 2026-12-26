@@ -152,31 +152,37 @@ type OrderOpts = {
   base?: number;
   vat?: number | null;
   parcels?: number;
+  /** R207: inside the total, with their line. */
+  surcharges?: { code: string; millimes: number; ceiling_millimes: number }[];
 };
 async function order(c: Company, o: OrderOpts = {}) {
   seq += 1;
   const base = o.base ?? 10000;
   const vat = o.vat ?? null;
+  const surcharges = o.surcharges ?? [];
+  const extra = surcharges.reduce((sum, s) => sum + s.millimes, 0);
   const tracking = `FG-D${String(seq).padStart(3, "0")}-0000`;
   const id = (
     await q(
       `insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer,
-                                total_millimes, lines, null_lines, pickup_address_id, recipient_id)
-       values ($1, $2, $3, 'standard', $4, 'sender', $5, $6::jsonb, $7, $8, $9) returning id`,
+                                total_millimes, lines, null_lines, pickup_address_id, recipient_id, surcharges)
+       values ($1, $2, $3, 'standard', $4, 'sender', $5, $6::jsonb, $7, $8, $9, $10::jsonb) returning id`,
       [
         tracking,
         c.company,
         c.id,
         o.mode ?? "account",
-        base + (vat ?? 0),
+        base + extra + (vat ?? 0),
         JSON.stringify([
           { kind: "base", millimes: base },
+          ...(extra > 0 ? [{ kind: "surcharge", millimes: extra }] : []),
           { kind: "vat", millimes: vat },
           { kind: "stamp", millimes: null },
         ]),
         vat === null ? ["vat", "stamp"] : ["stamp"],
         c.address,
         c.recipient,
+        JSON.stringify(surcharges),
       ],
     )
   ).rows[0].id as string;
@@ -765,5 +771,37 @@ describe("T22 FIN-02: an order ending while its month is issued", () => {
         "delivered",
       );
     });
+  });
+});
+
+describe("FIN-02 R207: the surcharge names on a monthly invoice", () => {
+  it("FIN-02 R207: the freight line of an order with night and rain names them, the other one none", async () => {
+    const c = await company("Societe Majoration");
+    const night = await order(c, {
+      surcharges: [
+        { code: "night", millimes: 700, ceiling_millimes: 700 },
+        { code: "rain", millimes: 1500, ceiling_millimes: 1500 },
+      ],
+    });
+    const plain = await order(c);
+    await end(night.id, "2026-08-10T10:00:00Z");
+    await end(plain.id, "2026-08-11T10:00:00Z");
+    clock = new Date("2026-09-02T09:00:00Z");
+    const [draft] = await draftsOf(c.company);
+    const issued = await post(`/v1/invoice-drafts/${draft!.id}/issue`, accountant.cookie);
+    expect(issued.statusCode, issued.body).toBe(200);
+    expect(
+      issued.json().lines.map((l: any) => [l.tracking_number, l.net_millimes, l.surcharges]),
+    ).toEqual([
+      [
+        night.tracking,
+        12_200,
+        [
+          { code: "night", millimes: 700 },
+          { code: "rain", millimes: 1500 },
+        ],
+      ],
+      [plain.tracking, 10_000, []],
+    ]);
   });
 });

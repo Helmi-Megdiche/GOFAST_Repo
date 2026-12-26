@@ -26,6 +26,7 @@ import {
   type Parcel,
   type StatusEvent,
 } from "./order-model";
+import type { StoredOrder } from "./account-orders";
 import type { OutboxMessage } from "./outbox";
 import {
   createOrder,
@@ -483,7 +484,7 @@ describe("createOrder: account order, parcels, codes, link, outbox (ESP-00)", ()
     const draft = threeParcelDraft();
     const created = await createOrder(request(draft), "k-three");
     if (created.status !== "created") throw new Error();
-    const order = readTable<AccountOrder>(ACCOUNT_ORDERS)[created.code]!;
+    const order = readTable<StoredOrder>(ACCOUNT_ORDERS)[created.code]!;
     expect(order.status).toBe("received");
     expect(order.totalMillimes).toBe(draft.quote!.totalMillimes);
     expect(order.priceLines.reduce((sum, line) => sum + line.millimes, 0)).toBe(
@@ -494,6 +495,14 @@ describe("createOrder: account order, parcels, codes, link, outbox (ESP-00)", ()
     expect(line("base")).toMatchObject({ unitMillimes: 6_000, count: 3, millimes: 18_000 });
     expect(line("weight")).toMatchObject({ unitMillimes: null, count: 3 });
     expect(line("distance")).toMatchObject({ count: 1 });
+    // R207: the names of the surcharge line, with their amounts.
+    expect(order.surcharges).toEqual(
+      draft.quote!.surcharges.map(({ code, amountMillimes }) => ({
+        code,
+        millimes: amountMillimes,
+      })),
+    );
+    expect(order.surcharges).not.toHaveLength(0);
     expect(order.freightPayerAccepted).toBe(false);
     expect(order.ownerAccountId).toBeNull();
     const parcels = parcelsOf(created.code);

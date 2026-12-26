@@ -1,4 +1,4 @@
-import { formatDate, formatMillimes } from "@fastgo/i18n/format";
+import { formatDate, formatMillimes, formatMonth } from "@fastgo/i18n/format";
 import type { Locale } from "@fastgo/i18n/locales";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
@@ -32,7 +32,7 @@ export type DocumentModel = {
   settlement: Field[];
   /** GES-10: labelled values after the table, two to a line, over as many pages as needed. */
   details?: Field[];
-  /** Tighter table rows, for a document whose table is long (the nine price lines of an order slip). */
+  /** Tighter spacing, for a long document that must hold on one page (the order slip: nine price lines, its surcharges by name). */
   compact?: boolean;
   ttn: { text: string; reference: Field | null; qr: string | null; qrLabel?: string } | null;
   /** The Code 128 of each parcel, on the order slip only. */
@@ -61,6 +61,12 @@ export const money = (millimes: number, lang: Locale): Value =>
   code(formatMillimes(millimes, lang));
 /** Noon keeps a calendar day the same day in Africa/Tunis. */
 export const noon = (day: string): Date => new Date(`${day}T12:00:00Z`);
+
+/** R207: what one surcharge is called on the slip and on the invoice. */
+export const surchargeText = (code: "night" | "rain" | "demand", lang: Locale): string => {
+  const { lines, surchargeNames } = catalogs[lang].order.price;
+  return lines.namedSurcharge.replace("{name}", surchargeNames[code]);
+};
 
 export const seller = (lang: Locale): Party => {
   const c = catalogs[lang];
@@ -122,6 +128,19 @@ export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentM
       return p.lines.returnFee.replace("{index}", String(line.parcel_index ?? 1));
     return p.lines.freight.replace("{service}", p.service[line.service]);
   };
+  // FIN-02 R602: what a monthly invoice adds, stored at issue. An invoice of one order has neither.
+  const monthly: Field[] = [];
+  const { period, due_on: dueOn } = invoice;
+  if (period)
+    monthly.push({
+      label: c.invoices.detail.period,
+      value: { text: formatMonth(period, lang) },
+    });
+  if (dueOn)
+    monthly.push({
+      label: c.invoices.detail.dueOn,
+      value: { text: formatDate(noon(dueOn), lang) },
+    });
   return {
     lang,
     fileName: `${invoice.number}.pdf`,
@@ -131,19 +150,24 @@ export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentM
     date: { label: p.date, value: { text: formatDate(invoice.issued_at, lang) } },
     seller: seller(lang),
     buyer: buyer(invoice, lang),
-    extra: [],
+    extra: monthly,
     table: {
       headers: [p.columns.service, p.columns.amount],
-      // CMD-10: a discounted line prints its price before the discount, then the discount; the totals are the stored ones.
+      // CMD-10: a discounted line prints its price before the discount, then the discount; R207: its surcharges by name come out of it
+      // the same way. The totals are the stored ones.
       rows: invoice.lines.flatMap((l) => {
         const discount = l.discount_millimes ?? 0;
+        const surcharges = l.surcharges ?? [];
+        const own = surcharges.reduce((rest, s) => rest - s.millimes, l.net_millimes + discount);
         const row = (text: string, millimes: number) => [
           [{ text }, code(l.tracking_number)],
           [money(millimes, lang)],
         ];
-        return discount > 0
-          ? [row(label(l), l.net_millimes + discount), row(p.lines.discount, -discount)]
-          : [row(label(l), l.net_millimes)];
+        return [
+          row(label(l), own),
+          ...surcharges.map((s) => row(surchargeText(s.code, lang), s.millimes)),
+          ...(discount > 0 ? [row(p.lines.discount, -discount)] : []),
+        ];
       }),
     },
     totals: [

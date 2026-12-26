@@ -9,6 +9,8 @@ import { authOptions } from "../auth/wiring.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { invoiceModel } from "../invoices/documents/model.ts";
+import { invoicesOptions } from "../invoices/wiring.ts";
 import { OrderImportsRepo } from "../merchants/import/imports.repo.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -62,6 +64,7 @@ beforeAll(async () => {
     pricingOptions(deps),
     ordersOptions(deps),
     merchantsOptions({ ...deps, imports: { redis, authSecret: SECRET } }),
+    invoicesOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -693,5 +696,128 @@ describe("T38 MER5: one set of surcharges for a whole import", () => {
     expect(ok(await send(m, {}, key), 201)).toEqual(sent);
     expect(ok(await call("GET", `/v1/order-imports/${sent.id}`, { who: m }))).toEqual(sent);
     expect(ok(await send(m, { dry_run: "true" }), 201).surcharges).toEqual([]);
+  });
+});
+
+describe("FIN-02 R207 R602: the names on the order and on its invoice", () => {
+  const NAMES = [
+    { code: "night", millimes: 700 },
+    { code: "rain", millimes: 1500 },
+  ];
+  const slotAtNight = () => iso(tunis("23:00", 1));
+  const placed = async () => {
+    clock = NOON;
+    await only("night", "rain");
+    const client = await person("individual");
+    const quote = await quoted(client.id, slotAtNight());
+    const order = ok(await placeAs(client, quote, slotAtNight()), 201);
+    return { client, order, id: order.id as string };
+  };
+  const read = async (id: string, who: Who) => ok(await call("GET", `/v1/orders/${id}`, { who }));
+  const invoiceOf = async (id: string, who: Who) => {
+    await q("update core.parcels set status = 'handed_over' where order_id = $1", [id]);
+    await q("update core.orders set status = 'delivered' where id = $1", [id]);
+    const [row] = (await q("select id from gestion.invoices where source_order_id = $1", [id]))
+      .rows;
+    return ok(await call("GET", `/v1/invoices/${row.id as string}`, { who }));
+  };
+
+  it("R207 CMD-06: the order read names them, and gives its delivery window when scheduled", async () => {
+    const { client, order, id } = await placed();
+    expect(order.surcharges).toEqual([NIGHT, RAIN]);
+    expect(await read(id, client)).toMatchObject({
+      surcharges: [NIGHT, RAIN],
+      delivery_slot: null,
+    });
+    const [listed] = ok(await call("GET", "/v1/orders", { who: client })).items;
+    expect(listed).toMatchObject({ surcharges: [NIGHT, RAIN], delivery_slot: null });
+    const slot = window(iso(clock + 48 * 3_600_000));
+    await q(
+      "update core.orders set service = 'scheduled', delivery_slot_start = $2, delivery_slot_end = $3 where id = $1",
+      [id, slot.start_at, slot.end_at],
+    );
+    expect((await read(id, client)).delivery_slot).toEqual(slot);
+  });
+
+  it("CMD-06 R207: the slip of an order with surcharges and a delivery window downloads as a PDF", async () => {
+    const { client, id } = await placed();
+    const slot = window(iso(clock + 48 * 3_600_000));
+    await q(
+      "update core.orders set service = 'scheduled', delivery_slot_start = $2, delivery_slot_end = $3 where id = $1",
+      [id, slot.start_at, slot.end_at],
+    );
+    expect(await read(id, client)).toMatchObject({
+      surcharges: [NIGHT, RAIN],
+      delivery_slot: slot,
+    });
+    for (const lang of ["fr", "ar", "en"]) {
+      const res = (await call("GET", `/v1/orders/${id}/slip?lang=${lang}`, {
+        who: client,
+      })) as unknown as { statusCode: number; headers: Record<string, string>; rawPayload: Buffer };
+      expect(res.statusCode, lang).toBe(200);
+      expect(res.headers["content-type"]).toBe("application/pdf");
+      expect(res.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+    }
+  });
+
+  it("FIN-02 R207 R602: the invoice of the order names them on its freight line, and they never change", async () => {
+    const { client, order, id } = await placed();
+    const invoice = await invoiceOf(id, client);
+    expect(invoice.lines).toEqual([
+      expect.objectContaining({
+        kind: "freight",
+        net_millimes: order.total_millimes,
+        surcharges: NAMES,
+      }),
+    ]);
+    expect(invoiceModel(invoice, "fr").table.rows).toHaveLength(3);
+    await expectDbError(
+      q("update gestion.invoice_lines set surcharges = null where order_id = $1", [id]),
+      /never|R602/i,
+    );
+  });
+
+  it("R602: an invoice issued before the names were kept reads [] and keeps one freight row", async () => {
+    const { client, id } = await placed();
+    await q("alter table gestion.invoice_lines disable trigger invoice_lines_surcharges");
+    try {
+      const invoice = await invoiceOf(id, client);
+      expect(invoice.lines.map((l: any) => l.surcharges)).toEqual([[]]);
+      expect(invoiceModel(invoice, "fr").table.rows).toHaveLength(1);
+    } finally {
+      await q("alter table gestion.invoice_lines enable trigger invoice_lines_surcharges");
+    }
+  });
+
+  it("R204 R207: names that do not add up to the line are given nowhere", async () => {
+    const { client, id } = await placed();
+    await q("update core.orders set surcharges = $2::jsonb where id = $1", [
+      id,
+      JSON.stringify([NIGHT]),
+    ]);
+    expect((await read(id, client)).surcharges).toEqual([]);
+    expect((await invoiceOf(id, client)).lines.map((l: any) => l.surcharges)).toEqual([[]]);
+  });
+
+  it("R602: the table takes names on a freight line only, and never an empty list", async () => {
+    await q("alter table gestion.invoice_lines disable trigger invoice_lines_surcharges");
+    try {
+      for (const [kind, names] of [
+        ["cancelFee", JSON.stringify(NAMES)],
+        ["freight", "[]"],
+        ["freight", "{}"],
+        ["freight", "null"],
+      ])
+        await expectDbError(
+          q(
+            `insert into gestion.invoice_lines (invoice_id, order_id, tracking_number, kind, service, net_millimes, surcharges)
+             select invoice_id, order_id, tracking_number, $1, service, net_millimes, $2::jsonb from gestion.invoice_lines limit 1`,
+            [kind, names],
+          ),
+          /invoice_lines_surcharges/,
+        );
+    } finally {
+      await q("alter table gestion.invoice_lines enable trigger invoice_lines_surcharges");
+    }
   });
 });

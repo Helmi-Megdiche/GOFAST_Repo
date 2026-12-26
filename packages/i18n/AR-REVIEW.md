@@ -391,6 +391,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.slip.barcodes` | الرموز الشريطية للطرود | Codes-barres des colis | [ ] |
 | `apiPdf.slip.cod` | المبلغ المطلوب تحصيله عند التسليم | Montant à collecter à la livraison | [ ] |
 | `apiPdf.slip.date` | تاريخ الطلب | Date de la commande | [ ] |
+| `apiPdf.slip.delivery` | التسليم المبرمج | Livraison prévue | [ ] |
 | `apiPdf.slip.fragile` | قابل للكسر | Fragile | [ ] |
 | `apiPdf.slip.no` | لا | Non | [ ] |
 | `apiPdf.slip.notInvoice` | هذه الوثيقة ليست فاتورة. | Ce document n'est pas une facture. | [ ] |
@@ -8366,6 +8367,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.lines.base` | الخدمة والمنطقة: {service}، المنطقة {zone} | Service et zone : {service}, zone {zone} | [ ] |
 | `order.price.lines.discount` | تخفيض | Remise | [ ] |
 | `order.price.lines.distance` | المسافة | Distance | [ ] |
+| `order.price.lines.namedSurcharge` | رسوم إضافية: {name} | Majoration {name} | [ ] |
 | `order.price.lines.noSurcharge` | رسوم إضافية | Majoration | [ ] |
 | `order.price.lines.options` | الخيارات | Options | [ ] |
 | `order.price.lines.packaging` | تغليف GOFAST | Emballage GOFAST | [ ] |

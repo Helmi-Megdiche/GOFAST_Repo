@@ -377,15 +377,27 @@ export function PriceCard({ order, merchant }: { order: OrderDetail; merchant: b
       </h2>
       <KeyValue
         items={[
-          ...order.priceLines.map((line) => ({
-            term:
-              line.kind === "discount" && order.promoCode
-                ? price.rich("discountWithCode", {
-                    code: () => <PromoCodeText code={order.promoCode!} />,
-                  })
-                : t(`priceLines.${line.kind}`),
-            value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
-          })),
+          ...order.priceLines.flatMap((line) => {
+            // R207: each surcharge by its name, in place of the line that sums them.
+            if (line.kind === "surcharge" && order.surcharges?.length)
+              return order.surcharges.map((part) => ({
+                term: price("lines.namedSurcharge", {
+                  name: price(`surchargeNames.${part.code}`),
+                }),
+                value: <Money millimes={part.millimes} />,
+              }));
+            return [
+              {
+                term:
+                  line.kind === "discount" && order.promoCode
+                    ? price.rich("discountWithCode", {
+                        code: () => <PromoCodeText code={order.promoCode!} />,
+                      })
+                    : t(`priceLines.${line.kind}`),
+                value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
+              },
+            ];
+          }),
           { term: <b>{t("total")}</b>, value: <Money millimes={order.totalMillimes} /> },
           ...(order.codTotalMillimes > 0
             ? [

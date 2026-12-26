@@ -125,6 +125,7 @@ function Found({
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const lines = useTranslations("orders.detail.priceLines");
+  const price = useTranslations("order.price");
   const travelFees = order.cancel_option.travel_fees_millimes ?? 0;
   const orders = useTranslations("orders");
   const final = FINAL_ORDER_STATES.includes(order.status);
@@ -287,20 +288,32 @@ function Found({
             </h2>
             <KeyValue
               items={[
-                ...order.lines.map((line) => ({
-                  term:
-                    line.kind === "discount" && order.promo_code ? (
-                      <DiscountTerm code={order.promo_code} />
-                    ) : (
-                      lines(line.kind)
-                    ),
-                  value:
-                    line.millimes === null ? (
-                      t("lineNotConfirmed")
-                    ) : (
-                      <Money millimes={line.millimes} />
-                    ),
-                })),
+                ...order.lines.flatMap((line) => {
+                  // R207: each surcharge by its name, in place of the line that sums them.
+                  if (line.kind === "surcharge" && order.surcharges?.length)
+                    return order.surcharges.map((part) => ({
+                      term: price("lines.namedSurcharge", {
+                        name: price(`surchargeNames.${part.code}`),
+                      }),
+                      value: <Money millimes={part.millimes} />,
+                    }));
+                  return [
+                    {
+                      term:
+                        line.kind === "discount" && order.promo_code ? (
+                          <DiscountTerm code={order.promo_code} />
+                        ) : (
+                          lines(line.kind)
+                        ),
+                      value:
+                        line.millimes === null ? (
+                          t("lineNotConfirmed")
+                        ) : (
+                          <Money millimes={line.millimes} />
+                        ),
+                    },
+                  ];
+                }),
                 { term: <b>{t("total")}</b>, value: <Money millimes={order.total_millimes} /> },
                 {
                   term: t("codTotal"),

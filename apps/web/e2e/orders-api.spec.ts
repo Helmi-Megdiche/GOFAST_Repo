@@ -1,6 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import type { components } from "@fastgo/contract";
+import { messages } from "@fastgo/i18n";
 import { CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, loadsSignIn, noOverflow } from "./helpers";
 
@@ -273,6 +274,59 @@ for (const locale of ["fr", "ar"] as const) {
     await expect(term.locator("xpath=..")).toContainText(/-1[.,]250/);
     expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
     expect(await axe(page), "axe violations").toEqual([]);
+  });
+}
+
+for (const [locale, night, rain] of [
+  ["fr", "Majoration nuit", "Majoration pluie"],
+  ["ar", "رسوم إضافية: الليل", "رسوم إضافية: المطر"],
+  ["en", "Night surcharge", "Rain surcharge"],
+] as const) {
+  test(`R207: C03 in ${locale} names each surcharge with its amount, at 360 px`, async ({
+    page,
+  }) => {
+    const line = (kind: "base" | "surcharge", millimes: number) => ({
+      kind,
+      unit_millimes: millimes,
+      count: 1,
+      millimes,
+    });
+    let surcharges: Order["surcharges"] = [
+      { code: "night", millimes: 1_100, ceiling_millimes: 2_000 },
+      { code: "rain", millimes: 800, ceiling_millimes: 1_500 },
+    ];
+    await fakeApi(page, {
+      [`GET /v1/orders/${ID}`]: () => ({
+        status: 200,
+        body: {
+          ...order({
+            total_millimes: 14_400,
+            lines: [line("base", 12_500), line("surcharge", 1_900)],
+            surcharges,
+          }),
+          events: [],
+        },
+      }),
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale}/compte/commandes/${CODE}`);
+    const price = page.locator("main section[aria-labelledby='price-title']");
+    const row = (name: string) =>
+      price.locator("dt", { hasText: name }).locator("xpath=..").first();
+    await expect(row(night)).toContainText(/1[.,]100/);
+    await expect(row(rain)).toContainText(/0[.,]800/);
+    // No lump line beside them, and no ceiling on this page.
+    const lump = messages[locale].orders.detail.priceLines.surcharge;
+    await expect(price.getByText(lump, { exact: true })).toHaveCount(0);
+    await expect(price).not.toContainText(/(?<!\d)2[.,]000|(?<!\d)1[.,]500/);
+    expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+
+    // An order with no name for its surcharge keeps the one line.
+    surcharges = undefined;
+    await page.reload();
+    await expect(row(lump)).toContainText(/1[.,]900/);
+    await expect(price).not.toContainText(night);
   });
 }
 

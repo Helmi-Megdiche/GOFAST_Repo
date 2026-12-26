@@ -303,6 +303,59 @@ test("CMD-10 A20: a discounted line shows the transport before discount, then th
   }
 });
 
+for (const [locale, night, rain, discount] of [
+  ["fr", "Majoration nuit", "Majoration pluie", "Remise (code promo)"],
+  ["ar", "رسوم إضافية: الليل", "رسوم إضافية: المطر", "تخفيض (الرمز الترويجي)"],
+  ["en", "Night surcharge", "Rain surcharge", "Discount (promo code)"],
+] as const) {
+  test(`R207 R602 A20 in ${locale}: the transport, each surcharge by name, then the discount; an older line stays one row`, async ({
+    page,
+  }) => {
+    const api = invoiceApi();
+    await signIn(page, api, "management");
+    await page.route(`**/v1/invoices/${INV_UNPAID}`, (route) => {
+      const body = detailOf(INVOICES.find((i) => i.id === INV_UNPAID)!);
+      body.lines[0]!.discount_millimes = 12000;
+      body.lines[0]!.surcharges = [
+        { code: "night", millimes: 1100 },
+        { code: "rain", millimes: 800 },
+      ];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(body),
+      });
+    });
+    const lines = page.locator("main tbody").first().getByRole("row");
+    // Stacked at 360 px, a table at 1440.
+    for (const width of [360, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${locale}/factures/${INV_UNPAID}`);
+      await expect(lines).toHaveCount(5);
+      // 938,000 net + 12,000 discount - 1,900 of surcharges.
+      await expect(lines.nth(0)).toContainText(/948[,.]100/);
+      for (const [index, name, amount] of [
+        [1, night, /1[,.]100/],
+        [2, rain, /0[,.]800/],
+        [3, discount, /-12[,.]000/],
+      ] as const) {
+        await expect(lines.nth(index)).toContainText(name);
+        await expect(lines.nth(index)).toContainText(amount);
+        await expect(lines.nth(index)).toContainText("FG-7K4M-2QXP");
+      }
+      await expect(page.locator("main dl").filter({ hasText: /1[\s\S]375[,.]630/ })).toBeVisible();
+      await checkPage(
+        page,
+        LOCALES.find((l) => l.code === locale)!,
+      );
+    }
+    // Issued before the names were kept (the other invoice of the fake): no surcharge row.
+    await page.goto(`/${locale}/factures/${INV_PARTIAL}`);
+    await expect(lines).toHaveCount(2);
+    await expect(page.locator("main tbody").first()).not.toContainText(night);
+  });
+}
+
 test("T24 CC1: customer service proposes, operations approves, the accountant issues; the invoice stays unchanged", async ({
   browser,
 }) => {

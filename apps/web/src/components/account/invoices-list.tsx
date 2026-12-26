@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import type { Locale } from "@fastgo/i18n";
+import { formatMonth, type Locale } from "@fastgo/i18n";
 import {
   Alert,
   Badge,
@@ -24,7 +24,6 @@ import { invoicesPort } from "@/lib/data";
 import type { InvoiceRow } from "@/lib/data/invoices";
 import type { InvoiceStatus } from "@/lib/data/invoice-model";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
-import { monthLabel } from "./orders-list";
 import { useLoader } from "./use-loader";
 
 const STATUS_LOOK: Record<InvoiceStatus, { tone: "success" | "warning"; icon: "check" | "clock" }> =
@@ -147,7 +146,7 @@ export function InvoicesTable({
                   </Ltr>
                   {row.period ? (
                     <span className="block text-xs text-muted">
-                      {t("monthly", { month: monthLabel(row.period, locale) })}
+                      {t("monthly", { month: formatMonth(row.period, locale) })}
                     </span>
                   ) : null}
                   {merchant ? (

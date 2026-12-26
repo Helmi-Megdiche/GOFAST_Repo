@@ -3,7 +3,7 @@ import type { components } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { catalog } from "./funnel-api";
-import { VIEWPORTS, checkPage } from "./helpers";
+import { VIEWPORTS, axe, checkPage, noOverflow } from "./helpers";
 
 /**
  * RC4 (ESP-05, EX09): the invoices of a customer (C04, C05) and of a company (/pro/factures) on the API
@@ -278,6 +278,49 @@ test("T02 ESP-05: a customer reads what is due, the list, an invoice, its PDFs a
   await expect(page).toHaveURL(`/fr/compte/factures/${open.number}`);
   expect(api.state.unexpected).toEqual([]);
 });
+
+for (const [locale, freight, night, rain, discount] of [
+  ["fr", "Livraison Express", "Majoration nuit", "Majoration pluie", "Remise"],
+  ["ar", null, "رسوم إضافية: الليل", "رسوم إضافية: المطر", "تخفيض"],
+  ["en", null, "Night surcharge", "Rain surcharge", "Discount"],
+] as const) {
+  test(`R207 R602: C05 in ${locale} shows the transport, each surcharge by name, then the discount`, async ({
+    page,
+  }) => {
+    const named = invoice(1, { total_millimes: 9_500 });
+    named.lines[0] = {
+      ...named.lines[0]!,
+      discount_millimes: 500,
+      surcharges: [
+        { code: "night", millimes: 1_100 },
+        { code: "rain", millimes: 800 },
+      ],
+    };
+    // Issued before the names were kept: one row, as before.
+    const old = invoice(2);
+    await fakeApi(page, { locale, invoices: [named, old] });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale}/compte/factures/${named.number}`);
+    await expect(rows(page)).toHaveCount(4);
+    // 9,500 net + 0,500 discount - 1,900 of surcharges.
+    if (freight) await expect(rows(page).nth(0)).toContainText(freight);
+    await expect(rows(page).nth(0)).toContainText(/8[.,]100/);
+    await expect(rows(page).nth(1)).toContainText(night);
+    await expect(rows(page).nth(1)).toContainText(/1[.,]100/);
+    await expect(rows(page).nth(2)).toContainText(rain);
+    await expect(rows(page).nth(2)).toContainText(/0[.,]800/);
+    await expect(rows(page).nth(3)).toContainText(discount);
+    await expect(rows(page).nth(3)).toContainText(/-0[.,]500/);
+    await expect(main(page)).toContainText(/9[.,]500/);
+    expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+
+    await page.goto(`/${locale}/compte/factures/${old.number}`);
+    await expect(main(page)).toContainText(old.number);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).nth(0)).toContainText(/9[.,]500/);
+  });
+}
 
 test("T02 ESP-05: an unpaid invoice has no receipt", async ({ page }) => {
   const open = invoice(1);

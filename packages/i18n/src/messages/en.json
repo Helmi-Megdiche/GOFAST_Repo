@@ -1244,7 +1244,8 @@
         "vat": "VAT",
         "stamp": "Fiscal stamp",
         "packaging": "GOFAST packaging",
-        "noSurcharge": "Surcharge"
+        "noSurcharge": "Surcharge",
+        "namedSurcharge": "{name} surcharge"
       },
       "surchargeNames": {
         "rain": "Rain",
@@ -10327,6 +10328,7 @@
       "state": "Status",
       "pickup": "Pickup",
       "pickupWindow": "{day}, between {from} and {to}",
+      "delivery": "Planned delivery",
       "payment": "Payment",
       "parcelCount": "Number of parcels",
       "parcelType": "Parcel type",

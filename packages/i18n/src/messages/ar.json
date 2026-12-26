@@ -1244,7 +1244,8 @@
         "vat": "الأداء على القيمة المضافة",
         "stamp": "الطابع الجبائي",
         "packaging": "تغليف GOFAST",
-        "noSurcharge": "رسوم إضافية"
+        "noSurcharge": "رسوم إضافية",
+        "namedSurcharge": "رسوم إضافية: {name}"
       },
       "surchargeNames": {
         "rain": "المطر",
@@ -10327,6 +10328,7 @@
       "state": "الحالة",
       "pickup": "الاستلام",
       "pickupWindow": "{day}، بين {from} و{to}",
+      "delivery": "التسليم المبرمج",
       "payment": "طريقة الدفع",
       "parcelCount": "عدد الطرود",
       "parcelType": "نوع الإرسال",

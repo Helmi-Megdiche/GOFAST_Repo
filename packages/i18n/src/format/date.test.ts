@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDayRange, formatDateParts } from "./date";
+import { formatDate, formatDayRange, formatDateParts, formatMonth } from "./date";
 
 describe("formatDate", () => {
   // Tunisia is UTC+1 all year (no daylight saving time).
@@ -118,5 +118,13 @@ describe("formatDayRange", () => {
     expect(range("2026-11-25", "2026-12-01", "fr")).toBe("25 nov.–1er déc. 2026");
     expect(range("2026-12-28", "2027-01-03", "en")).toBe("28 Dec 2026–3 Jan 2027");
     expect(range("2026-11-30", "2026-12-06", "ar")).toMatch(/^30 نوفمبر–6 ديسمبر/);
+  });
+});
+
+describe("formatMonth", () => {
+  it("writes a billed month out in each language, the month that was given", () => {
+    expect(formatMonth("2026-12", "fr")).toBe("décembre 2026");
+    expect(formatMonth("2026-01", "en")).toBe("January 2026");
+    expect(formatMonth("2026-12", "ar")).toBe("ديسمبر 2026");
   });
 });

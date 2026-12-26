@@ -1244,7 +1244,8 @@
         "vat": "TVA",
         "stamp": "Timbre fiscal",
         "packaging": "Emballage GOFAST",
-        "noSurcharge": "Majoration"
+        "noSurcharge": "Majoration",
+        "namedSurcharge": "Majoration {name}"
       },
       "surchargeNames": {
         "rain": "pluie",
@@ -10327,6 +10328,7 @@
       "state": "État",
       "pickup": "Collecte",
       "pickupWindow": "{day}, entre {from} et {to}",
+      "delivery": "Livraison prévue",
       "payment": "Règlement",
       "parcelCount": "Nombre de colis",
       "parcelType": "Type d'envoi",

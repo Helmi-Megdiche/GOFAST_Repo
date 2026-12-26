@@ -12,6 +12,7 @@ import {
   type Invoice,
   type InvoiceLine,
   type InvoiceStatus,
+  type SurchargePart,
 } from "./invoice-model";
 import { consumeFailNext, readTable } from "./mock-db";
 import { NetworkError } from "./orders";
@@ -181,6 +182,8 @@ export type InvoiceLineView = {
   netMillimes: number;
   /** CMD-10: the promo discount already taken off `netMillimes`; absent or null when none. */
   discountMillimes?: number | null;
+  /** R207: the surcharges inside `netMillimes`; absent on an invoice issued before the names were kept (R602). */
+  surcharges?: SurchargePart[];
   /** null: the VAT rate is not decided ([TVA]). */
   vatRate: number | null;
 };

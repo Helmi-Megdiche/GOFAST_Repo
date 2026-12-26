@@ -122,6 +122,7 @@ const ORDER_COLUMNS = sql`o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
+  o.surcharges, o.delivery_slot_start, o.delivery_slot_end,
   core.weight_price_of(o.id) as weight_price,
   (select t.code from core.promo_terms(o.promo_code_id) t) as promo_code,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
@@ -1347,6 +1348,23 @@ function pickupSlot(r: Raw): OrderOut["pickup_slot"] {
   return { start_at: iso(r.pickup_slot_start), end_at: iso(r.pickup_slot_end) };
 }
 
+/** R204 R207: the surcharges of an order by name, only when they are what its `surcharge` line says; else none, and the line stands alone. */
+export function namedSurcharges(
+  stored: OrderOut["surcharges"] | null,
+  lines: OrderOut["lines"],
+): NonNullable<OrderOut["surcharges"]> {
+  const line = lines.find((l) => l.kind === "surcharge")?.millimes;
+  const list = stored ?? [];
+  return list.reduce((sum, s) => sum + s.millimes, 0) === line ? list : [];
+}
+
+/** CMD-06: the delivery window of a `scheduled` order. */
+function deliverySlot(r: Raw): OrderOut["delivery_slot"] {
+  if (r.service !== "scheduled" || r.delivery_slot_start == null || r.delivery_slot_end == null)
+    return null;
+  return { start_at: iso(r.delivery_slot_start), end_at: iso(r.delivery_slot_end) };
+}
+
 /** The contract's WeightPrice from the JSON of `core.weight_price_of` (its times carry an offset). */
 export function weightPriceOf(json: unknown): WeightPriceOut | null {
   const p = json as Raw | null | undefined;
@@ -1382,6 +1400,10 @@ export function toOrder(
     weight_price: weightPriceOf(r.weight_price),
     promo_code: (r.promo_code as string | null) ?? null,
     lines: (r.lines as OrderOut["lines"] | null) ?? [],
+    surcharges: namedSurcharges(
+      r.surcharges as OrderOut["surcharges"] | null,
+      (r.lines as OrderOut["lines"] | null) ?? [],
+    ),
     created_at: iso(r.created_at),
     eta_at: r.eta_at == null ? null : iso(r.eta_at),
     address_unconfirmed: Boolean(r.address_unconfirmed),
@@ -1389,6 +1411,7 @@ export function toOrder(
     arrival: zone(r.arrival_zone_id, r.arrival_zone_name),
     // Every order the API creates has its window (0011 orders_pickup_slot); a row from before 0011 has none: an error, not a made-up window.
     pickup_slot: pickupSlot(r),
+    delivery_slot: deliverySlot(r),
     sender: {
       name: (r.sender_name as string | null) ?? null,
       phone: (r.sender_phone as string | null) ?? null,

@@ -10,6 +10,7 @@ import {
   type CancelRecord,
 } from "./cancel-option";
 import { mockDelay } from "./delay";
+import type { SurchargePart } from "./invoice-model";
 import { seedOrderFixtures } from "./fixtures/orders";
 import {
   closesAt,
@@ -264,7 +265,10 @@ export type WeightPriceView = {
 };
 
 /** The stored order: only a fixture sets a new price, the mock weighs nothing. */
-type StoredOrder = AccountOrder & { weightPrice?: WeightPriceView };
+export type StoredOrder = AccountOrder & {
+  weightPrice?: WeightPriceView;
+  surcharges?: SurchargePart[];
+};
 
 export type WeightPriceDecision = "accept" | "refuse";
 
@@ -291,6 +295,8 @@ export type OrderDetail = {
   totalMillimes: number;
   /** `millimes` is null for a VAT or stamp line the server has not confirmed yet (shown as [PRIX]). */
   priceLines: PriceLineView[];
+  /** R207: the names of the `surcharge` line; absent when it has none. */
+  surcharges?: SurchargePart[];
   /** CMD-10: the promo code of the discount line. Absent on the mock and without a code. */
   promoCode?: string;
   /** Cash on delivery of the whole order; 0 when there is none. */
@@ -352,6 +358,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
       recipient: { name: order.recipient.name, address: order.recipient.address },
       totalMillimes: order.totalMillimes,
       priceLines: order.priceLines,
+      ...(order.surcharges?.length ? { surcharges: order.surcharges } : {}),
       codTotalMillimes: codTotal(parcels),
       paymentMode: order.paymentMode,
       cancel: mockCancelRecord(order.cancel),

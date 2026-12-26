@@ -264,6 +264,7 @@ describe("getOrderDetail (C03)", () => {
     expect(order.priceLines.reduce((sum, line) => sum + (line.millimes ?? 0), 0)).toBe(
       request.quote.totalMillimes,
     );
+    expect(order.surcharges).toEqual([{ code: "rain", millimes: 1000 }]);
   });
 
   it("R208: both weights with the tolerance flag, in integer grams", async () => {
