@@ -7,7 +7,7 @@ export type LabelFormat = (typeof LABEL_FORMATS)[number];
 
 const KEY = "fg.labelFormat.v1";
 
-/** What was chosen in this tab: it still counts when the storage is full or blocked. */
+/** What was chosen in this tab when the storage is full or blocked; otherwise the storage alone says it. */
 let chosen: LabelFormat | null = null;
 const listeners = new Set<() => void>();
 
@@ -22,10 +22,11 @@ export function readLabelFormat(): LabelFormat {
 }
 
 export function writeLabelFormat(format: LabelFormat): void {
-  chosen = format;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(format));
+    chosen = null;
   } catch {
+    chosen = format;
     // Full or blocked storage: the choice holds until the page is left.
   }
   for (const heard of listeners) heard();

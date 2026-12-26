@@ -51,6 +51,13 @@ describe("PRO-06 BO-08: the label format remembered on this device", () => {
     expect((await page()).readLabelFormat()).toBe("a6");
   });
 
+  it("PRO-06: a choice made in another tab counts once this one comes back to a label button", async () => {
+    const { readLabelFormat, writeLabelFormat } = await page();
+    writeLabelFormat("thermal");
+    store.set(KEY, '"a6"'); // the other tab, while no control listens here
+    expect(readLabelFormat()).toBe("a6");
+  });
+
   it("PRO-06: every control of the page hears of a choice", async () => {
     const { subscribeLabelFormat, writeLabelFormat } = await page();
     const heard = vi.fn();

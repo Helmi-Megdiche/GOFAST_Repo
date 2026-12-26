@@ -241,6 +241,35 @@ test("BO-17: a bad period is refused on the field at fault, with no call", async
   await expect(heading(page)).toHaveText("Du 1er décembre 2026 au 15 décembre 2026");
 });
 
+test("BO-17: another period shown while the Excel file is made: no file of the left one", async ({
+  page,
+}) => {
+  await signIn(page, "management");
+  await page.goto(`/fr/rapports${PERIOD}`);
+  await loaded(page);
+  const downloads = downloadsOf(page);
+  const excel = page.getByRole("button", { name: "Exporter en Excel" });
+  // The code that writes the file is loaded at the first click: that is what is held.
+  const chunk = (url: URL) =>
+    url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js");
+  const release = await hold(page, chunk);
+  const loadedLate = page.waitForResponse((r) => chunk(new URL(r.url())));
+  await excel.click();
+  await expect(excel).toHaveAttribute("aria-busy", "true");
+  await from(page).fill("2026-10-01");
+  await to(page).fill("2026-10-31");
+  await show(page).click();
+  await expect(heading(page)).toHaveText("Du 1er octobre 2026 au 31 octobre 2026");
+  release();
+  await (await loadedLate).finished();
+  const next = page.waitForEvent("download");
+  await excel.click();
+  expect((await next).suggestedFilename()).toBe(
+    "gofast-rapport-commandes-2026-10-01-2026-10-31.xlsx",
+  );
+  expect(downloads).toHaveLength(1);
+});
+
 test("BO-17: another period shown while the PDF is made: no file of the left one", async ({
   page,
 }) => {

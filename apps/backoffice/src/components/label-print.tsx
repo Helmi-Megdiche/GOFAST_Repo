@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Select } from "@fastgo/ui";
 import {
@@ -28,11 +28,13 @@ export function LabelPrint({
   const t = useTranslations("parcelLabels");
   const label = useTranslations("backoffice.orders.list.labels")("format");
   const format = useLabelFormat();
+  const hint = useId();
   return (
     <div className="flex max-w-full flex-col items-start gap-1">
       <div className="flex max-w-full flex-wrap items-center gap-2">
         <Select
           aria-label={label}
+          aria-describedby={format === "thermal" ? hint : undefined}
           value={format}
           disabled={disabled}
           onChange={(event) => writeLabelFormat(event.target.value as LabelFormat)}
@@ -47,7 +49,9 @@ export function LabelPrint({
         {children(format)}
       </div>
       {format === "thermal" ? (
-        <p className="max-w-xs text-xs text-muted">{t("thermalHint")}</p>
+        <p id={hint} className="max-w-xs text-xs text-muted">
+          {t("thermalHint")}
+        </p>
       ) : null}
     </div>
   );

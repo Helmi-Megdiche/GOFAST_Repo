@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input } from "@fastgo/ui";
 import {
@@ -26,8 +26,15 @@ export function ExportCard() {
   const [problem, setProblem] = useState<PeriodProblem | null>(null);
   const [busy, setBusy] = useState<ExportKind | null>(null);
   const [failed, setFailed] = useState(false);
-  // A ref, not the state: two clicks in the same tick must not start two downloads.
-  const running = useRef(false);
+  // The download that counts. A ref, not the state: two clicks in the same tick must not start two. None once the period changes or the
+  // page is left: a file, an error or a sign-in that comes afterwards belongs to a period that is no longer on screen.
+  const running = useRef<object | null>(null);
+  useEffect(
+    () => () => {
+      running.current = null;
+    },
+    [],
+  );
   const toField = useRef<HTMLInputElement>(null);
 
   const refuse = (next: PeriodProblem) => {
@@ -37,6 +44,8 @@ export function ExportCard() {
   const change = (end: "from" | "to", value: string) => {
     setPeriod((current) => ({ ...current, [end]: value }));
     setProblem(null);
+    running.current = null;
+    setBusy(null);
   };
   const run = async (kind: ExportKind) => {
     if (running.current) return;
@@ -44,17 +53,21 @@ export function ExportCard() {
     const bad = periodProblem(period.from, period.to);
     if (bad) return refuse(bad);
     setProblem(null);
-    running.current = true;
+    const mine = {};
+    running.current = mine;
     setBusy(kind);
     try {
       const answer = await downloadAccounting(client, kind, period.from, period.to);
+      if (running.current !== mine) return;
       if (answer.status === "ok") saveFile(answer.blob, answer.fileName);
       else if (answer.status === "period") refuse(answer.problem);
       else if (answer.status === "unauthorized") reloadSession();
       else setFailed(true);
     } finally {
-      running.current = false;
-      setBusy(null);
+      if (running.current === mine) {
+        running.current = null;
+        setBusy(null);
+      }
     }
   };
 

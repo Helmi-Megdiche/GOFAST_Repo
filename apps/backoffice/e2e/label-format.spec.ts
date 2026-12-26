@@ -118,7 +118,9 @@ for (const locale of LOCALES)
           exact: true,
         });
         await select.selectOption("thermal");
-        await expect(page.getByText(messages[locale.code].parcelLabels.thermalHint)).toBeVisible();
+        const hint = messages[locale.code].parcelLabels.thermalHint;
+        await expect(page.getByText(hint)).toBeVisible();
+        await expect(select).toHaveAccessibleDescription(hint);
         await page.screenshot({
           path: `test-results/shots/label-format-${name}-${locale.code}-${viewport.width}.png`,
         });
