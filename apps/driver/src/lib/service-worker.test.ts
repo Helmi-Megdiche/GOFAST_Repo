@@ -29,11 +29,13 @@ function worker(windows = 1, existing: string[] = []) {
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
+    registration: { waiting: null as object | null, installing: null as object | null },
     skipWaiting: vi.fn(),
     clients: {
       claim: vi.fn(),
       matchAll: vi.fn(async (options: unknown) => {
-        expect(options).toEqual({ type: "window", includeUncontrolled: false });
+        // A waiting worker controls no window: it must count them all.
+        expect(options).toEqual({ type: "window", includeUncontrolled: true });
         return Array.from({ length: windows }, () => ({}));
       }),
     },
@@ -107,13 +109,34 @@ describe("ZC2 the service worker of the driver app", () => {
     await expect(w.emit("install")).rejects.toThrow("404");
   });
 
-  it("LIV-10 activation keeps the version before for an app still open on it, and removes the older ones", async () => {
-    const current = `fg-driver-shell-${versionOf(buildServiceWorker(source, files))}`;
-    const w = worker(1, ["fg-driver-shell-older", "fg-driver-shell-before", "other", current]);
+  const current = `fg-driver-shell-${versionOf(buildServiceWorker(source, files))}`;
+  const all = ["fg-driver-shell-v1", "fg-driver-shell-v2", "other", current];
+
+  it("LIV-10 activation takes the pages and removes no version: an app may still be open on any of them", async () => {
+    const w = worker(1, all);
     await w.emit("activate");
-    expect([...w.names].sort()).toEqual([current, "fg-driver-shell-before", "other"].sort());
+    expect([...w.names]).toEqual(all);
     expect(w.self.clients.claim).toHaveBeenCalled();
   });
+
+  it("LIV-10 a launch removes the older versions, with one window open", async () => {
+    const w = worker(1, all);
+    await w.emit("message", { data: { type: "clean" } });
+    expect([...w.names]).toEqual(["other", current]);
+    const two = worker(2, all);
+    await two.emit("message", { data: { type: "clean" } });
+    expect([...two.names]).toEqual(all);
+  });
+
+  it.each(["waiting", "installing"] as const)(
+    "LIV-10 a launch removes nothing while a new version is %s",
+    async (state) => {
+      const w = worker(1, all);
+      w.self.registration[state] = {};
+      await w.emit("message", { data: { type: "clean" } });
+      expect([...w.names]).toEqual(all);
+    },
+  );
 
   it.each(["/v1", "/v1/", "/v1/missions", "/v1/proofs/1/image"])(
     "LIV-10 R402 %s is never answered nor stored",

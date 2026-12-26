@@ -234,6 +234,21 @@ const tookOver = async (context: BrowserContext) => {
   return alive.length > 0 && alive.every(Boolean);
 };
 
+/** The windows of the app, as its workers count them. */
+const windows = async (context: BrowserContext) => {
+  const counts = await Promise.all(
+    context.serviceWorkers().map((worker) =>
+      worker.evaluate(async () => {
+        const { clients } = self as unknown as {
+          clients: { matchAll(options: object): Promise<unknown[]> };
+        };
+        return (await clients.matchAll({ type: "window", includeUncontrolled: true })).length;
+      }),
+    ),
+  );
+  return Math.max(...counts);
+};
+
 /** True once a new worker waits. */
 const waiting = (page: Page) =>
   page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
@@ -261,6 +276,42 @@ test("LIV-10 ZC2: a new version waits while a driver is on the missions, and is 
   await again.goto(`${stack.url}/`);
   await expect(again.locator(NEW_BUILD_META)).toHaveCount(1);
   await expect(again.getByText(FIRST.shop)).toBeVisible();
+});
+
+test("LIV-10 ZC2: a new version that waits at launch is applied at once", async ({
+  page,
+  context,
+  stack,
+}) => {
+  await installed(context);
+  await signInOn(page, stack.url, FIRST);
+  await controlled(page);
+  stack.deploy();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => waiting(page)).toBe(true);
+  await page.reload();
+  await expect(page.locator(NEW_BUILD_META)).toHaveCount(1);
+  await expect(page.getByText(FIRST.shop)).toBeVisible();
+});
+
+test("LIV-10 ZC2: a new version waits while a second window is open", async ({
+  page,
+  context,
+  stack,
+}) => {
+  await installed(context);
+  await page.goto(`${stack.url}/fr/connexion`);
+  await controlled(page);
+  const second = await context.newPage();
+  await second.goto(`${stack.url}/fr/connexion`);
+  await expect(second.getByRole("button", { name: "1", exact: true })).toBeVisible();
+  stack.deploy();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => waiting(page)).toBe(true);
+  // Answered by the worker that waits after the messages it already had.
+  expect(await windows(context)).toBe(2);
+  expect(await waiting(page)).toBe(true);
+  await expect(page.locator(NEW_BUILD_META)).toHaveCount(0);
 });
 
 test("LIV-10 ZC2: on the PIN screen with no digit typed, a new version applies by itself", async ({

@@ -29,6 +29,7 @@ import { createNativeWiring } from "./api/native-wiring";
 import { createSessionToken } from "@fastgo/native/session-token";
 import { createOfflineCopy } from "./api/offline-copy";
 import { createDriverVault, createOfflineVault } from "./api/vault";
+import { cookieMark } from "./api/cookie-mark";
 import { createWebVault } from "./api/web-vault";
 import { isInstalledApp } from "../installed";
 import { now } from "../clock";
@@ -54,7 +55,14 @@ const tokens =
 // home screen, in IndexedDB.
 const installed = tokens !== null || isInstalledApp();
 const vault = tokens ? createOfflineVault() : !native && usesApi("auth") ? createWebVault() : null;
-const stored = vault ? createOfflineCopy({ vault, deviceId: getDeviceId, now }) : null;
+const stored = vault
+  ? createOfflineCopy({
+      vault,
+      deviceId: getDeviceId,
+      now,
+      ...(tokens ? {} : { sessionKey: cookieMark.current }),
+    })
+  : null;
 // A browser tab keeps nothing, but outside the iPhone it shares its storage and its session with the installed app: a sign-in, a sign-out
 // or a 401 in the tab wipes the app's copy.
 const copy =

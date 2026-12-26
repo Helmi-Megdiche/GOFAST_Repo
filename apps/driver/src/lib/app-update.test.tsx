@@ -14,7 +14,7 @@ function browser({ waiting = false, controlled = true } = {}) {
     update: vi.fn(async () => {}),
   });
   const container = Object.assign(new EventTarget(), {
-    controller: controlled ? {} : null,
+    controller: controlled ? { postMessage: vi.fn() } : null,
     register: vi.fn(async () => registration),
   });
   Object.defineProperty(navigator, "serviceWorker", { value: container, configurable: true });
@@ -106,6 +106,32 @@ describe("ZC2 how a new version reaches the phone", () => {
       expect(reload).not.toHaveBeenCalled();
     },
   );
+
+  it("LIV-10 a touch before the worker is registered: nothing is asked", async () => {
+    const b = browser({ waiting: true });
+    const started = (await load()).startServiceWorker(reload);
+    window.dispatchEvent(new Event("pointerdown"));
+    await started;
+    b.takeOver();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("LIV-10 a version already installing at launch is applied on the idle PIN screen", async () => {
+    const b = browser();
+    const installing = Object.assign(new EventTarget(), { state: "installing" });
+    b.registration.installing = installing;
+    await (await load()).startServiceWorker(reload);
+    await mount(true);
+    b.registration.waiting = b.worker;
+    await act(async () => installing.dispatchEvent(new Event("statechange")));
+    expect(b.worker.postMessage).toHaveBeenCalledWith({ type: "activate" });
+  });
+
+  it("LIV-10 a launch with nothing waiting asks the worker to remove the older versions", async () => {
+    const b = browser();
+    await (await load()).startServiceWorker(reload);
+    expect(b.container.controller!.postMessage).toHaveBeenCalledWith({ type: "clean" });
+  });
 
   it("LIV-10 the first install claims the page without a reload", async () => {
     const b = browser({ waiting: true, controlled: false });

@@ -13,6 +13,7 @@ import type {
   SignOutResult,
 } from "../ports";
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
+import { cookieMark } from "./cookie-mark";
 import { NetworkError, asErrorBody } from "./errors";
 import type { OfflineCopy } from "./offline-copy";
 import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
@@ -20,9 +21,6 @@ import { endTurn, whoAsked } from "./session-turn";
 import { createDriverVault } from "./vault";
 
 type DriverMe = components["schemas"]["DriverMe"];
-
-/** ZC2: what the offline copy is bound to with the cookie transport: the cookie is httpOnly, so there is no token to bind to. */
-const COOKIE_SESSION = "cookie";
 
 export type ApiAuthOptions = Omit<ApiClientOptions, "onUnauthorized"> & {
   /** The server's time in epoch ms (lock times are server time, never the phone's). Tests pass one; default the shared server clock. */
@@ -98,11 +96,17 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     : null;
   const { copy } = options;
   const usedToken = () => tokens?.current() ?? null;
+  /** What the offline copy is bound to. */
+  const copyKey = () => (bearer ? usedToken() : cookieMark.current());
+  function wipeCopy(): Promise<void> | undefined {
+    if (!bearer) cookieMark.remove();
+    return copy?.clear();
+  }
   /** The token, the session and the offline copy go together. */
   async function forget() {
     setSession(null);
     // Asked together: a sign-in that comes meanwhile starts its own copy after this one is gone.
-    await Promise.all([tokens?.clear(), copy?.clear()]);
+    await Promise.all([tokens?.clear(), wipeCopy()]);
   }
 
   const client: ApiClient = createApiClient({
@@ -111,7 +115,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     onUnauthorized: () => {
       if (bearer) return;
       setSession(null);
-      void copy?.clear();
+      void wipeCopy();
     },
   });
 
@@ -153,13 +157,15 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         return null;
       }
     }
+    // ZC2: no mark, no session of this browser: a copy still there is what a failed wipe left.
+    if (!bearer && cookieMark.current() === null) void copy?.clear();
     const used = usedToken();
     if (await ask(used)) return session;
     // #612: the server did not say. An app just opened takes who signed in from the copy of this session.
-    const key = bearer ? used : COOKIE_SESSION;
+    const key = copyKey();
     if (copy && key !== null && session === null) {
       const kept = await copy.session(key);
-      if (kept && usedToken() === used && session === null) setSession(kept);
+      if (kept && copyKey() === key && session === null) setSession(kept);
     }
     return session;
   }
@@ -280,7 +286,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
           // #575: every read asked before this sign-in is about an older session, the same driver's too.
           endTurn();
           // Asked before the screens hear of the session, so their first save finds the copy.
-          const started = tokens ? undefined : copy?.start(toSession(data), COOKIE_SESSION);
+          const started = tokens ? undefined : copy?.start(toSession(data), cookieMark.renew());
           setSession(toSession(data));
           await started;
           return { ok: true, session: toSession(data) };
@@ -313,7 +319,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         // Only the server's word signs in here: the copy would let in whoever types any PIN without network.
         const said = await ask(usedToken());
         if (session === null) return unavailable;
-        if (said) await copy?.start(session, COOKIE_SESSION);
+        if (said) await copy?.start(session, cookieMark.renew());
         return { ok: true, session };
       }
     },

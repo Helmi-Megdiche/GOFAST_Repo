@@ -62,8 +62,10 @@ export function createOfflineCopy(options: {
   deviceId: () => string;
   /** The phone's clock (epoch ms), at sign-in and at the reopen: the server's time is not known without network. */
   now: () => number;
+  /** ZC2, the web only: the key of the sign-in now (`cookie-mark.ts`). Another window may have ended the one this copy was read for. */
+  sessionKey?: () => string | null;
 }) {
-  const { vault, deviceId, now } = options;
+  const { vault, deviceId, now, sessionKey } = options;
   let kept: Copy | null = null;
   let loaded = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -142,6 +144,16 @@ export function createOfflineCopy(options: {
       return run(async () => {
         await load();
         if (kept === null || kept.driverId !== driverId) return;
+        if (sessionKey) {
+          const key = sessionKey();
+          const same = key !== null && (await hash(key)) === kept.tokenHash;
+          if (!same || sessionKey() !== key) {
+            // Not this window's copy any more: the next read takes what is stored.
+            kept = null;
+            loaded = false;
+            return;
+          }
+        }
         const under = duty.onDuty
           ? missions.filter((m) => m.status === "accepted" || m.status === "arrived")
           : [];

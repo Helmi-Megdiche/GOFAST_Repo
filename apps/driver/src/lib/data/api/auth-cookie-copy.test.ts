@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryVault } from "@fastgo/native/testing";
 import { createApiAuth } from "./auth";
+import { cookieMark } from "./cookie-mark";
 import { createOfflineCopy } from "./offline-copy";
 import { DEVICE_ID_KEY } from "../device-id";
 import { FIXTURE_MISSIONS } from "../fixtures/missions";
@@ -31,6 +32,7 @@ function app(handler: Handler, kept = memoryVault()) {
     vault: kept.vault,
     deviceId: () => DEVICE,
     now: () => Date.now(),
+    sessionKey: cookieMark.current,
   });
   const auth = createApiAuth({
     fetch: async (request) => server.handler(`${request.method} ${new URL(request.url).pathname}`),
@@ -153,6 +155,55 @@ describe("LIV-01 ZC2 the kept list of the installed web app (cookie)", () => {
     const later = app(() => json(200, me), kept);
     await later.auth.restore();
     expect(await later.copy.missions(DRIVER)).not.toBeNull();
+  });
+
+  it("LIV-01 a wipe that failed opens nothing later, and is done again at the next launch", async () => {
+    const made = await signedIn();
+    const { clear } = made.kept.vault;
+    made.kept.vault.clear = () => Promise.reject(new Error("disk"));
+    made.server.handler = () => json(204);
+    expect(await made.auth.signOut()).toEqual({ ok: true });
+    expect(made.kept.state.stored).not.toBeNull();
+    made.kept.vault.clear = clear;
+    const later = app(lost, made.kept);
+    expect(await later.auth.restore()).toBeNull();
+    expect(made.kept.state.stored).toBeNull();
+  });
+
+  it("LIV-01 another window signed out, and somebody else in: a read of this window writes nothing back", async () => {
+    const made = await signedIn();
+    const other = app(() => json(204), made.kept);
+    await other.auth.signOut();
+    await made.copy.saveMissions(DRIVER, { duty: DUTY, missions: [] });
+    expect(made.kept.state.stored).toBeNull();
+    other.server.handler = () => json(201, { ...me, driver_id: OTHER, first_name: "Amine" });
+    await other.auth.signIn(PIN);
+    const theirs = made.kept.state.stored;
+    await made.copy.saveMissions(DRIVER, { duty: DUTY, missions: accepted });
+    expect(made.kept.state.stored).toEqual(theirs);
+  });
+
+  it("LIV-01 a wipe while the copy is being read: the session does not come back", async () => {
+    const { kept } = await signedIn();
+    const later = app(
+      (route) => (route.includes("/devices/") ? json(404, errorBody("x", "x")) : json(503)),
+      kept,
+    );
+    const { read } = kept.vault;
+    let release!: () => void;
+    kept.vault.read = async () => {
+      const row = await read();
+      await new Promise<void>((resolve) => (release = resolve));
+      return row;
+    };
+    const restored = later.auth.restore();
+    await vi.waitFor(() => expect(release).toBeDefined());
+    const looked = later.auth.deviceStatus();
+    await vi.waitFor(() => expect(cookieMark.current()).toBeNull());
+    release();
+    await looked;
+    expect(await restored).toBeNull();
+    expect(later.auth.currentSession()).toBeNull();
   });
 
   it("LIV-01 a sign-in that lands while a wipe runs keeps its own copy", async () => {

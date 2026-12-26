@@ -20,9 +20,6 @@ function activate(): void {
   const worker = registration?.waiting;
   if (!worker) return;
   asked = true;
-  // The browser may let it in minutes later: once the driver has touched the app, it is in service.
-  for (const type of ["pointerdown", "keydown"])
-    window.addEventListener(type, () => (asked = false), { once: true, capture: true });
   worker.postMessage({ type: "activate" });
 }
 
@@ -31,6 +28,17 @@ export async function startServiceWorker(reload?: () => void): Promise<void> {
   if (reload) reloadPage = reload;
   // Best effort: without it the browser may clear the storage when the phone runs short of room.
   if (isInstalledApp()) void navigator.storage?.persist?.().catch(() => {});
+  // The browser may let a new version in minutes after it was asked: once the driver has touched the app, it is in service.
+  let touched = false;
+  for (const type of ["pointerdown", "keydown"])
+    window.addEventListener(
+      type,
+      () => {
+        touched = true;
+        asked = false;
+      },
+      { capture: true },
+    );
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!asked) return;
     asked = false;
@@ -42,11 +50,12 @@ export async function startServiceWorker(reload?: () => void): Promise<void> {
     return;
   }
   // A version that waited since the last time. Without a controller this is the first install, not an update.
-  if (navigator.serviceWorker.controller) activate();
-  registration.addEventListener("updatefound", () => {
-    const installing = registration?.installing;
-    installing?.addEventListener("statechange", emit);
-  });
+  const { controller } = navigator.serviceWorker;
+  if (controller && !registration.waiting) controller.postMessage({ type: "clean" });
+  else if (controller && !touched) activate();
+  const follow = () => registration?.installing?.addEventListener("statechange", emit);
+  follow();
+  registration.addEventListener("updatefound", follow);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") update();
   });

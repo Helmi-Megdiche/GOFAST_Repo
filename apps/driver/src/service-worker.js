@@ -18,20 +18,8 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          // In the order they were made. The version before stays: an app still open on it asks for its own files later (the scanner).
-          names
-            .filter((name) => name.startsWith(PREFIX) && name !== CACHE)
-            .slice(0, -1)
-            .map((name) => caches.delete(name)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+  // The older versions stay until the next launch (`clean`): an app still open on one asks for its files later (the scanner).
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener("fetch", (event) => {
@@ -46,7 +34,7 @@ self.addEventListener("fetch", (event) => {
     request.mode === "navigate" && !path.slice(path.lastIndexOf("/") + 1).includes(".");
   const key = screen ? "/" : FILES.includes(path) ? path : null;
   if (key === null) {
-    // A file of the version before, for an app still open on it.
+    // A file of an older version, for an app still open on it.
     if (path.startsWith("/assets/"))
       event.respondWith(caches.match(path).then((kept) => kept ?? fetch(request)));
     return;
@@ -59,12 +47,24 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
+/** This runs in a worker that may still wait, so every window of the app is counted, not only the ones it controls. */
+const oneWindow = () =>
+  self.clients
+    .matchAll({ type: "window", includeUncontrolled: true })
+    .then((windows) => windows.length <= 1);
+
+/** At a launch: the page was just loaded from this version, so with no other window nobody needs the older ones. */
+async function clean() {
+  const names = await caches.keys();
+  // Asked after the names: a version that comes later is not among them.
+  if (self.registration.waiting || self.registration.installing || !(await oneWindow())) return;
+  const older = names.filter((name) => name.startsWith(PREFIX) && name !== CACHE);
+  await Promise.all(older.map((name) => caches.delete(name)));
+}
+
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "clean") event.waitUntil(clean());
   if (event.data?.type !== "activate") return;
   // Another open window may be in the middle of a mission: the new version then waits.
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: false }).then((windows) => {
-      if (windows.length <= 1) return self.skipWaiting();
-    }),
-  );
+  event.waitUntil(oneWindow().then((one) => (one ? self.skipWaiting() : undefined)));
 });
