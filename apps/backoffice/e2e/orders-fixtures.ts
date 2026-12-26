@@ -29,6 +29,7 @@ export const CATALOG: components["schemas"]["ServiceCatalog"] = {
   parcel_types: [],
   forbidden_objects: null,
   extras: [],
+  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
   zones: [
     catalogZone(ZONE_LAC, "Lac 2", "البحيرة 2"),
     catalogZone(ZONE_BARDO, "Bardo", "باردو"),
@@ -92,6 +93,7 @@ export const order = (
       type: "small",
       weight_declared_g: 2000,
       weight_measured_g: 2100,
+      weight_tolerance_g: 500,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "in_transit",
@@ -105,6 +107,7 @@ export const order = (
       type: "document",
       weight_declared_g: 500,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       proof_level: "codeOrSignatureAndPhoto",
       proof_at: "2026-12-10T11:00:00Z",
       status: "handed_over",

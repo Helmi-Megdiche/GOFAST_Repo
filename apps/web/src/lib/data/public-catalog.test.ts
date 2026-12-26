@@ -3,6 +3,8 @@ import type { components } from "@fastgo/contract";
 
 type ApiCatalog = components["schemas"]["ServiceCatalog"];
 
+import { MOCK_TERMS } from "./mock-rules";
+
 const API = "auth,orders,pricing";
 
 /** Alphabetical, as the API sorts, with no "scheduled": it has no base price. */
@@ -28,6 +30,7 @@ const body: ApiCatalog = {
     { code: "return", fee_millimes: 5_300 },
     { code: "failedPickup", fee_millimes: 5_400 },
   ],
+  terms: { quote_validity_minutes: 20, claim_report_delay_hours: 72, claim_answer_hours: 24 },
   zones: [],
 };
 
@@ -101,6 +104,28 @@ describe("GH-164 the catalog of the public pages", () => {
     ]);
     expect(catalog.extras.every((extra) => extra.feeMillimes === null)).toBe(true);
     expect(catalog.forbiddenObjects, "FE-03").toBeNull();
+  });
+
+  it("R205 R801: the terms announced are the API's; none when it fails", async () => {
+    const read = await reader();
+    const good = await read({ locale: "fr", flag: API, fetch: async () => ok() });
+    expect(good.terms).toEqual({
+      quoteValidityMinutes: 20,
+      claimReportDelayHours: 72,
+      claimAnswerHours: 24,
+    });
+    const failed = await read({
+      locale: "ar",
+      flag: API,
+      fetch: async () => new Response("{}", { status: 500 }),
+    });
+    expect(failed.terms).toBeNull();
+  });
+
+  it("R205: on the mock the terms are today's values", async () => {
+    const read = await reader();
+    const { terms } = await read({ locale: "fr", flag: "" });
+    expect(terms).toEqual(MOCK_TERMS);
   });
 
   it("gives up after 3 s of silence", async () => {

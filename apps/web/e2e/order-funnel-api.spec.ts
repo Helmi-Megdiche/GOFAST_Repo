@@ -760,6 +760,13 @@ test("RV-39: KEY_REUSED on a retry keeps the key, never a new order", async ({ p
   expect(new Set(orders(api).map((call) => JSON.stringify(call.body))).size).toBe(1);
 });
 
+test("R205: a quote good for 20 minutes is announced with 20, not today's 15", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.quote = { validityMinutes: 20 };
+  await chosen(page);
+  await expect(aside(page)).toContainText("Prix garanti 20 minutes.");
+});
+
 test("R205_T05: after 15 minutes on W15 the new price shows and is accepted again", async ({
   page,
 }) => {

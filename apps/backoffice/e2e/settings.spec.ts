@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { YASMINE, merchantApi } from "./merchant-fixtures";
@@ -262,12 +262,24 @@ for (const [name, path, ready] of [
           [B2B, 2_000_000, "acc-admin"],
           ["promise_express_hours", 6, "acc-management"],
           ["cash_warn_percent", 70, "acc-admin"],
+          ["claim_reopen_days", 45, "acc-admin"],
+          ["claim_answer_hours", 24, "acc-admin"],
         ] as const) {
           const made = f.api.askChange({ setting, value }, by);
           if (made !== "abort" && "setting" in made) f.api.state.changes.push(made);
         }
         f.api.approveChange(f.api.state.changes[2]!);
         f.api.state.changes[1]!.outdated = true;
+        for (const [at, status] of [
+          [3, "refused"],
+          [4, "withdrawn"],
+        ] as const)
+          Object.assign(f.api.state.changes[at]!, {
+            status,
+            closed_by: "acc-admin",
+            closed_by_name: "Nadia B.",
+            closed_at: "2026-12-22T10:30:00Z",
+          });
         const fake = await signIn(page, f, "management");
         await page.goto(`/${locale.code}${path}`);
         await expect(page.locator(ready).first()).toBeVisible();
@@ -527,9 +539,210 @@ for (const locale of LOCALES) {
       await signIn(boss, f, "management");
       await boss.goto(`/${locale.code}/parametres?onglet=demandes`);
       await checkPage(boss, locale);
-      await changes(boss).getByRole("button").click();
+      await changes(boss)
+        .getByRole("button", {
+          name: messages[locale.code].backoffice.settings.requests.approve,
+          exact: false,
+        })
+        .first()
+        .click();
       await expect(boss.getByRole("dialog").locator("[data-lang]")).toHaveCount(3);
       await checkPage(boss, locale);
     });
   }
 }
+
+// ---- ZA4: prices and claims, refuse and withdraw --------------------------------------------------------------------------------
+
+const PRICE = [
+  "quote_validity_minutes",
+  "weight_tolerance_flat_g",
+  "weight_tolerance_flat_up_to_g",
+  "weight_tolerance_percent",
+];
+const CLAIMS = [
+  "claim_report_delay_hours",
+  "claim_flat_cap_millimes",
+  "claim_reopen_days",
+  "claim_answer_hours",
+  "claims_per_hour",
+];
+const shotPath = (name: string) =>
+  process.env.SHOTS_DIR ? `${process.env.SHOTS_DIR}/${name}.png` : null;
+
+/** A context for the screenshots: two locales, both widths, sharp. */
+async function sharp(browser: Browser, width: number) {
+  const context = await browser.newContext({
+    viewport: { width, height: width < 600 ? 800 : 900 },
+    deviceScaleFactor: 2,
+    colorScheme: "light",
+  });
+  return { context, page: await context.newPage() };
+}
+
+function askFor(f: ReturnType<typeof fakes>, setting: string, value: number, by: string) {
+  const made = f.api.askChange({ setting: setting as "claim_reopen_days", value }, by);
+  if (made === "abort" || !("setting" in made)) throw new Error("refused");
+  f.api.state.changes.push(made);
+  return made;
+}
+
+for (const locale of LOCALES) {
+  for (const { width } of VIEWPORTS) {
+    test(`ZA4 R205 R208 R801 R802 R804 A33 in ${locale.code} at ${width}px: the price and claim cards`, async ({
+      browser,
+    }) => {
+      const { context, page } = await sharp(browser, width);
+      const f = fakes();
+      const fake = await signIn(page, f, "admin");
+      const t = messages[locale.code].backoffice;
+      await page.goto(`/${locale.code}/parametres`);
+      for (const [group, names, note] of [
+        ["price", PRICE, t.settings.priceNote],
+        ["claims", CLAIMS, t.settings.claimsNote],
+      ] as const) {
+        const card = page.getByRole("region", { name: t.settings.groups[group], exact: true });
+        await expect(card.locator("li")).toHaveCount(names.length);
+        expect(
+          await card.locator("li").evaluateAll((rows) => rows.map((r) => r.dataset.setting)),
+        ).toEqual(names);
+        for (const name of names)
+          await expect(row(page, name)).toContainText(
+            t.audit.settings[name as "claim_reopen_days"].replace(/ \([^)]*\)$/, ""),
+          );
+        await expect(card).toContainText(note);
+        const path = locale.code !== "en" && shotPath(`A33-${group}-${locale.code}-${width}`);
+        if (path) await card.screenshot({ path });
+      }
+      if (locale.code === "fr") {
+        await expect(row(page, "quote_validity_minutes")).toContainText("15 min");
+        await expect(row(page, "weight_tolerance_flat_g")).toContainText("0,5 kg");
+        await expect(row(page, "weight_tolerance_flat_up_to_g")).toContainText("5 kg");
+        await expect(row(page, "weight_tolerance_percent")).toContainText("10 %");
+        await expect(row(page, "claim_report_delay_hours")).toContainText("48 h");
+        await expect(row(page, "claim_flat_cap_millimes")).toContainText("100,000 TND");
+        await expect(row(page, "claim_reopen_days")).toContainText("30 jours");
+        await expect(row(page, "claim_answer_hours")).toContainText("48 h");
+      }
+      await checkPage(page, locale);
+      // A tolerance is typed in kg, under its own name, and says who keeps the old value.
+      await row(page, "weight_tolerance_flat_g").getByRole("button").click();
+      const dialog = page.getByRole("dialog", { name: t.settings.request.title });
+      await expect(dialog).toContainText(t.settings.keptNote);
+      await dialog.getByRole("textbox", { name: t.settings.request.label.gramsGap }).fill("1");
+      await dialog.getByRole("button", { name: t.settings.request.submit }).click();
+      await expect(dialog).toBeHidden();
+      expect(fake.calls.find((c) => c.method === "POST")!.body).toEqual({
+        setting: "weight_tolerance_flat_g",
+        value: 1000,
+      });
+      expect(fake.unexpected).toEqual([]);
+      await context.close();
+    });
+  }
+}
+
+for (const locale of LOCALES) {
+  for (const { width } of VIEWPORTS) {
+    test(`ZA4 CC3 R805 DR34 (${locale.code}, ${width}px): management refuses, the asker withdraws, another admin has no button`, async ({
+      browser,
+    }) => {
+      const t = messages[locale.code].backoffice;
+      const r = t.settings.requests;
+      const nameOf = (setting: "claim_reopen_days" | "claim_answer_hours") =>
+        t.audit.settings[setting].replace(/ \([^)]*\)$/, "");
+      const f = fakes();
+      // One waiting request, and one outdated one, which can be closed too.
+      askFor(f, "claim_reopen_days", 45, "acc-admin");
+      askFor(f, "claim_answer_hours", 24, "acc-admin").outdated = true;
+      const shot = (name: string) =>
+        locale.code !== "en" ? shotPath(`${name}-${locale.code}-${width}`) : null;
+      const line = (page: Page, id: string) => page.locator(`main tr[data-change="${id}"]`);
+      const button = (page: Page, text: string, setting: "claim_reopen_days") =>
+        page.getByRole("button", { name: text.replace("{name}", nameOf(setting)), exact: true });
+
+      // Another admin reads and has nothing to press.
+      const other = await sharp(browser, width);
+      await onToday(other.page);
+      await fakeApi(other.page, {
+        me: me("admin", { account_id: "acc-admin-2" }),
+        handlers: [f.api.handler, f.merchants.handler],
+      });
+      await other.page.goto(`/${locale.code}/parametres?onglet=demandes`);
+      await expect(changes(other.page)).toHaveCount(2);
+      await expect(other.page.locator("main tr[data-change] button")).toHaveCount(0);
+      await other.context.close();
+
+      const boss = await sharp(browser, width);
+      const bossApi = await signIn(boss.page, f, "management");
+      await boss.page.goto(`/${locale.code}/parametres?onglet=demandes`);
+      await expect(changes(boss.page)).toHaveCount(2);
+      await expect(button(boss.page, r.approveOf, "claim_reopen_days")).toBeVisible();
+      await expect(changes(boss.page).getByRole("button", { name: r.withdraw })).toHaveCount(0);
+      await checkPage(boss.page, locale);
+      let path = shot("A33-demandes-direction");
+      if (path) await boss.page.screenshot({ path, fullPage: true });
+      await button(boss.page, r.refuseOf, "claim_reopen_days").click();
+      let dialog = boss.page.getByRole("dialog", { name: r.refuseTitle });
+      await expect(dialog).toContainText(r.keeps);
+      await expect(dialog).not.toContainText(r.now);
+      path = shot("A33-refuser");
+      if (path) await boss.page.screenshot({ path });
+      await dialog.getByRole("button", { name: r.refuseConfirm }).click();
+      await expect(dialog).toBeHidden();
+      await expect(boss.page.getByText(r.refused)).toBeVisible();
+      await expect(changes(boss.page)).toHaveCount(1);
+      const refusal = bossApi.calls.find((c) => c.method === "POST")!;
+      expect(refusal.path).toBe("/v1/setting-changes/ch-1/refuse");
+      expect(refusal.headers["idempotency-key"]).toBeTruthy();
+      await boss.context.close();
+
+      const admin = await sharp(browser, width);
+      const adminApi = await signIn(admin.page, f, "admin");
+      await admin.page.goto(`/${locale.code}/parametres?onglet=demandes`);
+      await expect(changes(admin.page).getByRole("button", { name: r.refuse })).toHaveCount(0);
+      await expect(line(admin.page, "ch-2")).toContainText(r.states.outdated);
+      path = shot("A33-demandes-admin");
+      if (path) await admin.page.screenshot({ path, fullPage: true });
+      await line(admin.page, "ch-2").getByRole("button").click();
+      dialog = admin.page.getByRole("dialog", { name: r.withdrawTitle });
+      await expect(dialog).toContainText(r.keeps);
+      path = shot("A33-retirer");
+      if (path) await admin.page.screenshot({ path });
+      await dialog.getByRole("button", { name: r.withdrawConfirm }).click();
+      await expect(admin.page.getByText(r.withdrawn)).toBeVisible();
+      await expect(admin.page.getByText(r.empty)).toBeVisible();
+
+      await admin.page.getByRole("button", { name: r.views.closed }).click();
+      await expect(changes(admin.page)).toHaveCount(2);
+      await expect(line(admin.page, "ch-1")).toContainText(r.states.refused);
+      await expect(line(admin.page, "ch-1")).toContainText("Leila M.");
+      await expect(line(admin.page, "ch-2")).toContainText(r.states.withdrawn);
+      await expect(line(admin.page, "ch-2")).toContainText("Nadia B.");
+      await expect(admin.page.locator("main tr[data-change] button")).toHaveCount(0);
+      await checkPage(admin.page, locale);
+      path = shot("A33-demandes-closes");
+      if (path) await admin.page.screenshot({ path, fullPage: true });
+      // Neither value moved.
+      expect(f.api.state.settings.find((s) => s.setting === "claim_reopen_days")!.value).toBe(30);
+      expect(adminApi.unexpected).toEqual([]);
+      await admin.context.close();
+    });
+  }
+}
+
+test("ZA4 CC3: a request decided meanwhile is said, and the list is read again", async ({
+  page,
+}) => {
+  const f = fakes();
+  const change = askFor(f, "claim_reopen_days", 45, "acc-admin");
+  const fake = await signIn(page, f, "management");
+  await page.goto("/fr/parametres?onglet=demandes");
+  await page.getByRole("button", { name: /^Refuser :/ }).click();
+  change.status = "withdrawn";
+  await page.getByRole("dialog").getByRole("button", { name: "Refuser la demande" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Cette demande n'est plus en attente.")).toBeVisible();
+  await expect(page.getByText("Aucune demande.")).toBeVisible();
+  expect(fake.unexpected).toEqual([]);
+});

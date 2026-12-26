@@ -139,6 +139,7 @@ OrderParcel:
       type,
       weight_declared_g,
       weight_measured_g,
+      weight_tolerance_g,
       proof_level,
       proof_at,
       status,
@@ -156,6 +157,13 @@ OrderParcel:
       description: The weight staff measured, in grams. Null until it is measured.
       x-cahier: addition
       type: [integer, "null"]
+    weight_tolerance_g:
+      description: >-
+        R208. The gap tolerated for this declared weight, in grams, by the rule in force when the order was created (ZA4). The parcel is over
+        when the measured weight is above the declared one plus this.
+      x-cahier: addition
+      type: integer
+      minimum: 0
     proof_level:
       description: The proof the delivery of this parcel needs.
       x-cahier: addition

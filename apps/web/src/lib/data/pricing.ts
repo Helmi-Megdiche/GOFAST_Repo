@@ -1,5 +1,6 @@
 import { decideQuote, type PriceInput, type QuoteResult, type ZoneResult } from "@fastgo/domain";
 import { mockDelay } from "./delay";
+import { MOCK_QUOTE_VALIDITY_MS } from "./mock-rules";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 
 /**
@@ -13,5 +14,13 @@ export async function getQuote(
   at: number,
 ): Promise<QuoteResult> {
   await mockDelay(0);
-  return decideQuote(input, departure, arrival, at, EXAMPLE_PRICE_TABLE, () => crypto.randomUUID());
+  return decideQuote(
+    input,
+    departure,
+    arrival,
+    at,
+    EXAMPLE_PRICE_TABLE,
+    () => crypto.randomUUID(),
+    MOCK_QUOTE_VALIDITY_MS,
+  );
 }

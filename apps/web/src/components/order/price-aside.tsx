@@ -13,6 +13,7 @@ import { lowestFromPrice } from "@/lib/order/quotes";
 import { PromoCodeText } from "./promo-code";
 import { useAppChrome } from "./step-chrome";
 import { useCatalog } from "./use-catalog";
+import { quoteMinutes } from "@/lib/order/quote-minutes";
 
 /** Lowest example total, shown as "Dès …" once the delivery address is known (W12, W13). */
 function lowestExample(zone: string): number {
@@ -133,7 +134,9 @@ export function PriceTotal({ quote }: { quote: DraftQuote }) {
           <Money millimes={quote.lines.discount.totalMillimes} />
         </p>
       ) : null}
-      <p className="text-2xs text-muted">{t(quote.api ? "guaranteePlain" : "guarantee")}</p>
+      <p className="text-2xs text-muted">
+        {t(quote.api ? "guaranteePlain" : "guarantee", { minutes: quoteMinutes(quote) })}
+      </p>
     </Card>
   );
 }

@@ -70,4 +70,24 @@ export class SettingsController {
   ): Promise<SettingChangeOut> {
     return this.settings.approve(req.actor!, id);
   }
+
+  @Post("setting-changes/:id/refuse")
+  @HttpCode(200)
+  @Operation("refuseSettingChange")
+  refuseSettingChange(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<SettingChangeOut> {
+    return this.settings.refuse(req.actor!, id);
+  }
+
+  @Post("setting-changes/:id/withdraw")
+  @HttpCode(200)
+  @Operation("withdrawSettingChange")
+  withdrawSettingChange(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<SettingChangeOut> {
+    return this.settings.withdraw(req.actor!, id);
+  }
 }

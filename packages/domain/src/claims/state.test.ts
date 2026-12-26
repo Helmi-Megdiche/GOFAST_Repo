@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  CLAIM_DUE_SOON_HOURS,
-  CLAIM_MESSAGE_MAX_CHARS,
-  CLAIM_REOPEN_WINDOW_MS,
-} from "../order/constants";
+import { CLAIM_DUE_SOON_HOURS, CLAIM_MESSAGE_MAX_CHARS } from "../order/constants";
 import {
   CLAIM_CATEGORIES,
   canReopen,
@@ -18,21 +14,33 @@ import {
 
 // The clock is an argument (RV-08): every instant below is built from one closing time.
 const CLOSED_AT = Date.UTC(2026, 10, 2, 9, 30);
-const resolved = { status: "resolved" as const, closedAt: new Date(CLOSED_AT).toISOString() };
+const WINDOW = 30 * 24 * 3_600_000;
+const resolved = {
+  status: "resolved" as const,
+  closedAt: new Date(CLOSED_AT).toISOString(),
+  reopenDays: 30,
+};
 
 describe("GH-24 R804: the state of a claim", () => {
   it("open and toComplete are what is stored, whatever the time", () => {
     for (const status of ["open", "toComplete"] as const)
       expect(
-        claimStateOf({ status, closedAt: null }, CLOSED_AT + 400 * CLAIM_REOPEN_WINDOW_MS),
+        claimStateOf({ status, closedAt: null, reopenDays: 30 }, CLOSED_AT + 400 * WINDOW),
       ).toBe(status);
   });
 
   it("resolved until the window ends, archived EXACTLY at closed_at + 30 days (one millisecond before is still resolved)", () => {
     expect(claimStateOf(resolved, CLOSED_AT)).toBe("resolved");
-    expect(claimStateOf(resolved, CLOSED_AT + CLAIM_REOPEN_WINDOW_MS - 1)).toBe("resolved");
-    expect(claimStateOf(resolved, CLOSED_AT + CLAIM_REOPEN_WINDOW_MS)).toBe("archived");
-    expect(CLAIM_REOPEN_WINDOW_MS).toBe(30 * 24 * 3_600_000);
+    expect(claimStateOf(resolved, CLOSED_AT + WINDOW - 1)).toBe("resolved");
+    expect(claimStateOf(resolved, CLOSED_AT + WINDOW)).toBe("archived");
+  });
+
+  it("R804: archived at closed_at + the claim's own days (7)", () => {
+    const short = { ...resolved, reopenDays: 7 };
+    const end = CLOSED_AT + 7 * 24 * 3_600_000;
+    expect(claimStateOf(short, end - 1)).toBe("resolved");
+    expect(claimStateOf(short, end)).toBe("archived");
+    expect(reopenableUntilMs(short)).toBe(end);
   });
 
   it("archived_at set means archived (the web mock sets it; the API never does)", () => {
@@ -42,13 +50,15 @@ describe("GH-24 R804: the state of a claim", () => {
   });
 
   it("RV-23: a resolved claim with no closing time never starts its window: it is archived, never reopenable forever", () => {
-    expect(claimStateOf({ status: "resolved", closedAt: null }, CLOSED_AT)).toBe("archived");
-    expect(reopenableUntilMs({ status: "resolved", closedAt: null })).toBeNull();
+    expect(claimStateOf({ status: "resolved", closedAt: null, reopenDays: 30 }, CLOSED_AT)).toBe(
+      "archived",
+    );
+    expect(reopenableUntilMs({ status: "resolved", closedAt: null, reopenDays: 30 })).toBeNull();
   });
 
   it("reopenableUntilMs is the end of the window for a resolved claim, null otherwise", () => {
-    expect(reopenableUntilMs(resolved)).toBe(CLOSED_AT + CLAIM_REOPEN_WINDOW_MS);
-    expect(reopenableUntilMs({ status: "open", closedAt: null })).toBeNull();
+    expect(reopenableUntilMs(resolved)).toBe(CLOSED_AT + WINDOW);
+    expect(reopenableUntilMs({ status: "open", closedAt: null, reopenDays: 30 })).toBeNull();
   });
 
   it("a reply only while open or toComplete; a reopen only while resolved (every state checked)", () => {
@@ -86,9 +96,9 @@ describe("GH-24 B4 RV-22: the message, checked trimmed, smallest breaking input 
 });
 
 describe("BO-12 R804: when an answer is due", () => {
-  it("48 hours after the customer started to wait; nothing once nobody waits", () => {
-    expect(claimAnswerDueMs(CLOSED_AT)).toBe(CLOSED_AT + 48 * 3_600_000);
-    expect(claimAnswerDueMs(null)).toBeNull();
+  it.each([48, 72])("R804: %i hours after the customer started to wait; else nothing", (hours) => {
+    expect(claimAnswerDueMs(CLOSED_AT, hours)).toBe(CLOSED_AT + hours * 3_600_000);
+    expect(claimAnswerDueMs(null, hours)).toBeNull();
   });
 
   it("due soon from 4 hours before (PROVISIONAL, the cahier gives no figure)", () => {

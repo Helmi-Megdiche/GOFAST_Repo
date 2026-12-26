@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { claimReportDeadlineMs, findingProblem, hasReportDelay } from "./report-delay";
+import {
+  claimReportDeadlineMs,
+  findingProblem,
+  hasReportDelay,
+  type ReportFacts,
+} from "./report-delay";
 import { CLAIM_CATEGORIES } from "./state";
 
 // The clock is an argument (RV-08). Tunis is UTC+1: 10:30 there is 09:30 UTC.
@@ -15,27 +20,25 @@ const facts = {
   lossValidatedAtMs: null,
 };
 
+const due = (from: ReportFacts) => claimReportDeadlineMs(from, 48);
+
 describe("T48 R801: until when a loss or a damage can be reported", () => {
   it("only a damage and a loss have the delay", () => {
     expect(CLAIM_CATEGORIES.filter(hasReportDelay)).toEqual(["damage", "loss"]);
     for (const category of ["delay", "billing", "other", "contact"]) {
-      expect(claimReportDeadlineMs({ ...facts, category, deliveredAtMs: 0 })).toBeNull();
+      expect(due({ ...facts, category, deliveredAtMs: 0 })).toBeNull();
     }
   });
 
   it.each(["damage", "loss"])("%s: 48 h after the finding, or after the delivery", (category) => {
-    expect(claimReportDeadlineMs({ ...facts, category, finding: FOUND })).toBe(
-      FOUND_MS + 48 * HOUR,
-    );
-    expect(claimReportDeadlineMs({ ...facts, category, deliveredAtMs: FOUND_MS })).toBe(
-      FOUND_MS + 48 * HOUR,
-    );
+    expect(due({ ...facts, category, finding: FOUND })).toBe(FOUND_MS + 48 * HOUR);
+    expect(due({ ...facts, category, deliveredAtMs: FOUND_MS })).toBe(FOUND_MS + 48 * HOUR);
   });
 
   it("the later date counts, whichever it is", () => {
     for (const shift of [-5 * HOUR, 5 * HOUR]) {
       const deliveredAtMs = FOUND_MS + shift;
-      expect(claimReportDeadlineMs({ ...facts, finding: FOUND, deliveredAtMs })).toBe(
+      expect(due({ ...facts, finding: FOUND, deliveredAtMs })).toBe(
         Math.max(FOUND_MS, deliveredAtMs) + 48 * HOUR,
       );
     }
@@ -43,16 +46,22 @@ describe("T48 R801: until when a loss or a damage can be reported", () => {
 
   it("a loss GOFAST validated later counts for a loss, not for a damage", () => {
     const later = { ...facts, finding: FOUND, lossValidatedAtMs: FOUND_MS + HOUR };
-    expect(claimReportDeadlineMs(later)).toBe(FOUND_MS + 49 * HOUR);
-    expect(claimReportDeadlineMs({ ...later, category: "damage" })).toBe(FOUND_MS + 48 * HOUR);
+    expect(due(later)).toBe(FOUND_MS + 49 * HOUR);
+    expect(due({ ...later, category: "damage" })).toBe(FOUND_MS + 48 * HOUR);
   });
 
   it("a day with no hour counts to its end in Tunis", () => {
-    expect(claimReportDeadlineMs({ ...facts, finding: DAY_ONLY })).toBe(DAY_END + 48 * HOUR);
+    expect(due({ ...facts, finding: DAY_ONLY })).toBe(DAY_END + 48 * HOUR);
+  });
+
+  it("R801: the order's own delay (72 h) counts", () => {
+    expect(claimReportDeadlineMs({ ...facts, deliveredAtMs: FOUND_MS }, 72)).toBe(
+      FOUND_MS + 72 * HOUR,
+    );
   });
 
   it("nothing to count from: no deadline", () => {
-    expect(claimReportDeadlineMs(facts)).toBeNull();
+    expect(due(facts)).toBeNull();
   });
 });
 

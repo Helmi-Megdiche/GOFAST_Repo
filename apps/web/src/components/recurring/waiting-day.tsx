@@ -149,7 +149,7 @@ export function WaitingDay({
         document.getElementById(freightId)?.focus();
         return;
       }
-      // R205: a price past its 15 minutes is asked again, and seen, before a yes.
+      // R205: a price past its validity is asked again, and seen, before a yes.
       if (!isQuoteValid(price, now())) {
         quote.requote();
         setProblem("requote");

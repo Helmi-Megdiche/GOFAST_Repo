@@ -8,6 +8,7 @@ import arCatalog from "@fastgo/i18n/messages/ar.json";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, noOverflow } from "./helpers";
+import { catalog } from "./funnel-api";
 
 /**
  * The files of a claim on the API adapter (ESP-06, EX10, T30): the upload, the send and the reading,
@@ -111,6 +112,8 @@ const detail = (messages: S["TicketMessage"][] = [message(1, "client", "Colis ab
     reopenable_until: null,
     found_on: "2026-12-01",
     found_time: null,
+    report_delay_hours: 48,
+    answer_hours: 48,
   }) satisfies S["TicketDetail"];
 
 const ORDER: S["Order"] = {
@@ -139,6 +142,7 @@ const ORDER: S["Order"] = {
       type: "medium",
       weight_declared_g: 1500,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
       status: "to_collect",
@@ -202,6 +206,7 @@ async function fakeApi(
     },
   );
   const always: Record<string, Handler> = {
+    "GET /v1/services": () => ok(catalog()),
     "GET /v1/me": () => ok(me),
     "GET /v1/orders": () => ok({ items: [ORDER], next_cursor: null }),
     "GET /v1/tickets/T-3001": () => ok(detail()),

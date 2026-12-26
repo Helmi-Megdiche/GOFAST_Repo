@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   CLAIM_MESSAGE_MAX_CHARS,
-  CLAIM_REPORT_DELAY_HOURS,
   findingProblem,
   hasReportDelay,
   isValidTrackingCode,
@@ -20,6 +19,7 @@ import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
 import { FINDING_ERRORS, type ClaimContext, type ClaimError } from "@/lib/data/claims";
 import { useSession } from "@/lib/data/use-session";
+import { useCatalog } from "@/components/order/use-catalog";
 import { todayTunis } from "@/lib/data/orders-page";
 import { now } from "@/lib/order/clock";
 import { useAppFrame, useStillHere } from "./app-frame";
@@ -42,6 +42,7 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
   const t = useTranslations("claims.new");
   const app = useAppFrame();
   const params = useSearchParams();
+  const { catalog } = useCatalog();
   const commande = params.get("commande");
   const facture = params.get("facture");
   const { state, reload } = useLoader(
@@ -94,6 +95,7 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
     );
   }
   const context = state.data;
+  const answerHours = context.answerHours ?? catalog?.terms.claimAnswerHours ?? null;
   return (
     <div className="flex flex-col gap-6">
       {app ? null : (
@@ -113,7 +115,11 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
           <ClaimForm key={context.selected?.code ?? ""} context={context} space={space} />
-          <ClaimRules order={context.selected} />
+          <ClaimRules
+            order={context.selected}
+            reportDelayHours={context.reportDelayHours}
+            answerHours={answerHours}
+          />
         </div>
       )}
     </div>
@@ -215,7 +221,6 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const dated = hasReportDelay(category);
-  const hours = CLAIM_REPORT_DELAY_HOURS;
   /** A send was refused because of a file. */
   const [filesBlocked, setFilesBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -331,7 +336,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         setFilesBlocked(true);
         setFocusNonce((n) => n + 1);
       } else if (isFindingError(result.error)) {
-        setErrors({ foundOn: e(result.error, { hours }) });
+        setErrors({ foundOn: e(result.error) });
         setLate(result.error === "reportedLate");
         setFocusNonce((n) => n + 1);
       } else if (result.error === "messageTooLong") {
@@ -464,7 +469,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         {dated && late ? (
           <Alert tone="error">
             <span className="flex flex-col items-start gap-2">
-              {t("reportedLate", { hours })}
+              {t("reportedLate")}
               <Button as={Link} href="/contact" size="sm" variant="secondary" className="h-11">
                 {t("contact")}
               </Button>

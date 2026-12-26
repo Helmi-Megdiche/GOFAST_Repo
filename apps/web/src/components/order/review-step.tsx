@@ -44,6 +44,7 @@ import {
   resolveLostSubmit,
   submitOrder,
 } from "@/lib/order/submit";
+import { quoteMinutes } from "@/lib/order/quote-minutes";
 import { StepBusy } from "./busy";
 import { PriceLines, TotalAmount } from "./price-aside";
 import { PromoNotice } from "./promo-code";
@@ -423,7 +424,7 @@ function Review({
               slot: slotLabel(draft.service.slot),
             })
           : o("scheduled.name");
-  // Api: a price past its 15 minutes is no price. Nothing of it is shown while the new one is asked.
+  // Api: a price past its validity is no price. Nothing of it is shown while the new one is asked.
   const shownQuote = quote && (!quote.api || isQuoteValid(quote, current)) ? quote : null;
   // Api: the fees are those the shown quote announces (R504, R505), never the catalog's: the order
   // keeps them. With no quote on screen, no fee is drawn.
@@ -612,6 +613,7 @@ function Review({
           {!shownQuote.api ? (
             <span>
               {price.rich("expired.text", {
+                minutes: quoteMinutes(shownQuote),
                 next: () => <Money millimes={shownQuote.totalMillimes} />,
                 previous: () =>
                   draft.previousTotalMillimes != null ? (

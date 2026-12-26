@@ -3,7 +3,7 @@ ServiceCatalog:
   description: >-
     Prices, cut-off times, limits and fees are null until GOFAST sets them; the pages then show the
     placeholder ([PRIX], [HEURE], [LIMITE], [TARIF]). Nothing is invented.
-  required: [offers, parcel_types, forbidden_objects, extras, zones]
+  required: [offers, parcel_types, forbidden_objects, extras, terms, zones]
   additionalProperties: false
   properties:
     offers:
@@ -60,6 +60,22 @@ ServiceCatalog:
             enum: [fragile, declaredValue, retry, return, failedPickup]
           fee_millimes:
             oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    terms:
+      type: object
+      description: ZA4. The times the pages announce, as set today (A33). An order or a claim that exists keeps its own.
+      required: [quote_validity_minutes, claim_report_delay_hours, claim_answer_hours]
+      additionalProperties: false
+      properties:
+        quote_validity_minutes:
+          { type: integer, minimum: 1, description: R205. How long a price is guaranteed. }
+        claim_report_delay_hours:
+          {
+            type: integer,
+            minimum: 1,
+            description: "R801. To report a damage or a loss, after the delivery or the finding.",
+          }
+        claim_answer_hours:
+          { type: integer, minimum: 1, description: R804. Within which GOFAST answers a claim. }
     zones:
       type: array
       description: The active délégations, for the picker. Never a polygon.
@@ -266,7 +282,7 @@ QuoteZone:
     zone_name: { type: string }
 Quote:
   type: object
-  description: R204 and R205. Valid for the time in the settings (15 min), then recalculated and revalidated.
+  description: R204 and R205. Valid until `expires_at` (`quote_validity_minutes`, 15 min at first), then recalculated and revalidated.
   required:
     [
       id,

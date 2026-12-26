@@ -18,7 +18,10 @@ function RowHeader({ children }: { children: ReactNode }) {
 }
 
 /** Everything on W02 that comes from the catalog: offers, parcel types, extras, forbidden objects. */
-export function PriceTables({ catalog, unavailable }: PublicCatalog) {
+export function PriceTables({
+  catalog,
+  unavailable,
+}: Pick<PublicCatalog, "catalog" | "unavailable">) {
   const t = useTranslations("services");
   const o = useTranslations("offers");
   const c = useTranslations("common");

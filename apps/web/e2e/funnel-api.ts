@@ -92,6 +92,7 @@ export function orderFor(body: OrderCreate, over: Partial<Order> = {}): Order {
       type: body.parcel.type,
       weight_declared_g: parcel.weight_g,
       weight_measured_g: null,
+      weight_tolerance_g: 500,
       cod_millimes: 0,
       proof_level: "codeOrPhotoWithPosition",
       proof_at: null,
@@ -135,6 +136,7 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   ],
   parcel_types: [{ code: "small", max_weight_g: null, max_side_cm: null }],
   forbidden_objects: null,
+  terms: { quote_validity_minutes: 15, claim_report_delay_hours: 48, claim_answer_hours: 48 },
   extras: [
     { code: "fragile", fee_millimes: 1_100 },
     { code: "declaredValue", fee_millimes: null },
@@ -224,6 +226,8 @@ export type QuoteOptions = {
   fees?: Quote["announced_fees"];
   /** D8: the declared value above which the quote asks for the code; by default none. */
   codeThreshold?: number;
+  /** R205: how long the quote is good for; today's 15 by default. */
+  validityMinutes?: number;
 };
 
 let quotes = 0;
@@ -287,7 +291,9 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
     },
     code_value_threshold_millimes: options.codeThreshold ?? null,
     quoted_at: MORNING.toISOString(),
-    expires_at: new Date(MORNING.getTime() + 15 * 60_000).toISOString(),
+    expires_at: new Date(
+      MORNING.getTime() + (options.validityMinutes ?? 15) * 60_000,
+    ).toISOString(),
   };
 }
 

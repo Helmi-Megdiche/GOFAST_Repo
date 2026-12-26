@@ -148,6 +148,9 @@ export type Settings = {
   /** R505: the travel fee of a failed pickup the customer caused. */
   travelFeeMillimes: number;
   quoteValidityMs: number;
+  /** R801, R804: the times the pages announce (A33). */
+  claimReportDelayHours: number;
+  claimAnswerHours: number;
   maxParcels: number;
   maxParcelWeightG: number | null;
   /** FE-02: the last time to order each offer, in minutes after midnight in Tunis (`scheduled`: the day before). Shown only. */
@@ -405,6 +408,11 @@ export class PricingService {
           { code: "return", fee_millimes: settings.returnFeeMillimes },
           { code: "failedPickup", fee_millimes: settings.travelFeeMillimes },
         ],
+        terms: {
+          quote_validity_minutes: base.quoteValidityMs / 60_000,
+          claim_report_delay_hours: base.claimReportDelayHours,
+          claim_answer_hours: base.claimAnswerHours,
+        },
         zones: zones.map(zoneOut),
       };
     }, buyer?.actor);

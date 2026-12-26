@@ -3,7 +3,6 @@ import {
   attachmentError,
   CLAIM_ATTACHMENT_MAX_BYTES,
   CLAIM_ATTACHMENT_MAX_FILES,
-  CLAIM_REOPEN_WINDOW_MS,
 } from "@fastgo/domain";
 import { setClock } from "../order/clock";
 import { useMemoryStorage, writeJson } from "../storage";
@@ -23,8 +22,10 @@ import { seedBillingFixtures } from "./fixtures/billing";
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, PARCELS, STATUS_EVENTS } from "./order-model";
 import { NetworkError } from "./orders";
+import { MOCK_CLAIM_REOPEN_DAYS } from "./mock-rules";
 import type { Session } from "./session";
 
+const REOPEN_MS = MOCK_CLAIM_REOPEN_DAYS * 24 * 3_600_000;
 const session = (accountId: string): Session => ({
   accountId,
   userId: accountId,
@@ -56,7 +57,7 @@ const input = (extra: Partial<NewClaim> = {}): NewClaim => ({
 
 describe("R804 reopening", () => {
   it("a closed claim reopens before closedAt + the window, and not after", async () => {
-    setClock(() => CLOSED_AT + CLAIM_REOPEN_WINDOW_MS - 1);
+    setClock(() => CLOSED_AT + REOPEN_MS - 1);
     expect((await reopenClaim(customer, "T-1988")).status).toBe("reopened");
     const reopened = await getClaim(customer, "T-1988");
     if (reopened.status !== "found") throw new Error("not found");
@@ -65,7 +66,7 @@ describe("R804 reopening", () => {
   });
 
   it("at the end of the window the claim is archived and refuses a reopening", async () => {
-    setClock(() => CLOSED_AT + CLAIM_REOPEN_WINDOW_MS);
+    setClock(() => CLOSED_AT + REOPEN_MS);
     expect(await reopenClaim(customer, "T-1988")).toEqual({ status: "archived" });
     const archived = await getClaim(customer, "T-1988");
     if (archived.status !== "found") throw new Error("not found");
@@ -75,7 +76,7 @@ describe("R804 reopening", () => {
   });
 
   it("an archived claim refuses a message, and so does a closed one until it is reopened", async () => {
-    setClock(() => CLOSED_AT + CLAIM_REOPEN_WINDOW_MS + 1);
+    setClock(() => CLOSED_AT + REOPEN_MS + 1);
     seedBillingFixtures();
     const before = Object.keys(readTable(TICKET_MESSAGES)).length;
     expect(
@@ -98,11 +99,18 @@ describe("R804 reopening", () => {
       closedAt: new Date(CLOSED_AT).toISOString(),
       archivedAt: null,
     } as Ticket;
-    expect(claimStateOf(ticket, CLOSED_AT)).toBe("resolved");
-    expect(claimStateOf(ticket, CLOSED_AT + CLAIM_REOPEN_WINDOW_MS)).toBe("archived");
-    expect(claimStateOf({ ...ticket, archivedAt: "2026-12-01T00:00:00.000Z" }, CLOSED_AT)).toBe(
-      "archived",
+    expect(claimStateOf({ ...ticket, reopenDays: MOCK_CLAIM_REOPEN_DAYS }, CLOSED_AT)).toBe(
+      "resolved",
     );
+    expect(
+      claimStateOf({ ...ticket, reopenDays: MOCK_CLAIM_REOPEN_DAYS }, CLOSED_AT + REOPEN_MS),
+    ).toBe("archived");
+    expect(
+      claimStateOf(
+        { ...ticket, reopenDays: MOCK_CLAIM_REOPEN_DAYS, archivedAt: "2026-12-01T00:00:00.000Z" },
+        CLOSED_AT,
+      ),
+    ).toBe("archived");
   });
 });
 

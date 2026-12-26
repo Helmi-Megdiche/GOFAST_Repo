@@ -28,6 +28,8 @@ export interface SettingsPort {
   changes(actor: Actor, q: SettingChangeQuery): Promise<SettingChangePageOut | "badCursor">;
   request(actor: Actor, at: Date, body: SettingChangeCreateIn): Promise<SettingChangeOut>;
   approve(actor: Actor, at: Date, id: string): Promise<SettingChangeOut>;
+  refuse(actor: Actor, at: Date, id: string): Promise<SettingChangeOut>;
+  withdraw(actor: Actor, at: Date, id: string): Promise<SettingChangeOut>;
 }
 
 /** The 400s the body alone decides: a contract goes with the credit ceiling and with nothing else, a text with `forbidden_objects`. */
@@ -73,5 +75,13 @@ export class SettingsService {
 
   approve(actor: Actor, id: string): Promise<SettingChangeOut> {
     return this.d.port.approve(actor, this.now(), id);
+  }
+
+  refuse(actor: Actor, id: string): Promise<SettingChangeOut> {
+    return this.d.port.refuse(actor, this.now(), id);
+  }
+
+  withdraw(actor: Actor, id: string): Promise<SettingChangeOut> {
+    return this.d.port.withdraw(actor, this.now(), id);
   }
 }

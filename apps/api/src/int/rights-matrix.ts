@@ -537,6 +537,9 @@ export const ROWS: Row[] = [
     operations: [
       write("createSettingChange", ["A"]),
       write("approveSettingChange", ["D"]),
+      // ZA4: management refuses, the admin who asked withdraws
+      write("refuseSettingChange", ["D"]),
+      write("withdrawSettingChange", ["A"]),
       read("listSettings"),
       read("listSettingChanges"),
       read("listRoleChanges"),

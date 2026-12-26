@@ -224,6 +224,16 @@ const SETTINGS = [
     nullable: true,
     maximum: Number.MAX_SAFE_INTEGER,
   }),
+  setting("claims_per_hour", "count", 20, { minimum: 1, maximum: 1000 }),
+  // ZA4: today's values, never null.
+  setting("quote_validity_minutes", "minutes", 15, { minimum: 5, maximum: 60 }),
+  setting("weight_tolerance_flat_g", "grams", 500, { minimum: 0, maximum: 5000 }),
+  setting("weight_tolerance_flat_up_to_g", "grams", 5000, { minimum: 0, maximum: 999_900 }),
+  setting("weight_tolerance_percent", "percent", 10, { minimum: 0, maximum: 100 }),
+  setting("claim_report_delay_hours", "hours", 48, { minimum: 24, maximum: 720 }),
+  setting("claim_flat_cap_millimes", "millimes", 100_000, { minimum: 0, maximum: 100_000_000 }),
+  setting("claim_reopen_days", "days", 30, { minimum: 1, maximum: 365 }),
+  setting("claim_answer_hours", "hours", 48, { minimum: 1, maximum: 720 }),
   setting("forbidden_objects", "texts", null, { nullable: true, minimum: 1, maximum: 1000 }),
   setting("brand_new_setting", "furlongs", 7),
 ];
@@ -384,6 +394,9 @@ export function pricingApi(
       approved_by: null,
       approved_by_name: null,
       approved_at: null,
+      closed_by: null,
+      closed_by_name: null,
+      closed_at: null,
     };
   };
 
@@ -609,6 +622,24 @@ export function pricingApi(
       if (made === "abort" || !("setting" in made)) return made;
       state.changes.push(made);
       return keep({ status: 201, body: made });
+    }
+    // ZA4: management refuses, the asker withdraws; neither touches the value.
+    const shut = /^\/v1\/setting-changes\/([^/]+)\/(refuse|withdraw)$/.exec(path);
+    if (method === "POST" && shut) {
+      if (replay) return replay;
+      const found = state.changes.find((c) => c.id === shut[1]);
+      if (!found) return error(404, "NOT_FOUND");
+      const withdrawn = shut[2] === "withdraw";
+      if (withdrawn && found.requested_by !== state.actor) return error(403, "ACCESS_DENIED");
+      if (found.status !== "pending") return error(409, "STATE_CONFLICT", "notPending");
+      Object.assign(found, {
+        status: withdrawn ? "withdrawn" : "refused",
+        outdated: false,
+        closed_by: state.actor,
+        closed_by_name: NAMES[state.actor] ?? null,
+        closed_at: "2026-12-22T10:30:00Z",
+      });
+      return keep({ status: 200, body: found });
     }
     const agree = /^\/v1\/setting-changes\/([^/]+)\/approve$/.exec(path);
     if (method === "POST" && agree) {

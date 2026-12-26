@@ -6,7 +6,7 @@ post:
     that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is
     not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another
     account's order alike. R801: a `damage` or a `loss` states
-    when it was found (`found_on`, and `found_time` when known), and is taken until 48 hours after the latest of that finding, the last
+    when it was found (`found_on`, and `found_time` when known), and is taken until the report delay of the order (48 hours at first) after the latest of that finding, the last
     delivery and, for a loss, its validation by GOFAST. 400 on `found_on`: `required`, `notAllowed` (another category), `invalid`; on
     `found_time`: `invalid`, `notAllowed`. 422 RULE_REFUSED on `found_on`: `inFuture`, `beforePickup` (before GOFAST had the parcel, or
     before the order when no pickup is recorded), `reportedLate`. Staff may take a late one with `late_reason` (PROVISIONAL); without it they
