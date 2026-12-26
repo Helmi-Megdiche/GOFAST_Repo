@@ -56,7 +56,8 @@ import { Km, Litres, Notice, VehicleCell, VehicleOptions, useVehicleChoices } fr
 import { ReceiptPicker, useReceipt } from "./receipt";
 import { useAddressFilters } from "../use-address-filters";
 
-type Done = "added" | "addedWithoutReceipt" | "saved" | "removed" | "receiptAdded";
+type Done =
+  "added" | "addedWithoutReceipt" | "addedCheckReceipt" | "saved" | "removed" | "receiptAdded";
 
 /**
  * A27, tab Dépenses (GES-07, DR31): the expenses of the fleet and their receipts. The filters are in the address; the total and the count

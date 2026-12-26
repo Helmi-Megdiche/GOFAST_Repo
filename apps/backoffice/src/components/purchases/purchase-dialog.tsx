@@ -85,7 +85,7 @@ export function PurchaseDialog({
   onClose: (stale: boolean) => void;
   /** The purchase is stored; its file is still to be sent. */
   onCreated: () => void;
-  onSaved: (what: "added" | "addedWithoutFile" | "saved") => void;
+  onSaved: (what: "added" | "addedWithoutFile" | "addedCheckFile" | "saved") => void;
 }) {
   const t = useTranslations("backoffice.purchases");
   const actions = useTranslations("backoffice.fleet.actions");
@@ -229,11 +229,15 @@ export function PurchaseDialog({
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => (created ? onSaved("addedWithoutFile") : onClose(write.stale.current))}
+      onClose={() =>
+        created
+          ? onSaved(receipt.unsure ? "addedCheckFile" : "addedWithoutFile")
+          : onClose(write.stale.current)
+      }
     >
       {created ? (
         <>
-          <Alert tone="warning">{t("savedNotSent")}</Alert>
+          {receipt.busy ? null : <Alert tone="warning">{t("savedNotSent")}</Alert>}
           <p className="text-ink">
             <Name>{created.supplier}</Name> · <Money millimes={created.amount_millimes} />
           </p>

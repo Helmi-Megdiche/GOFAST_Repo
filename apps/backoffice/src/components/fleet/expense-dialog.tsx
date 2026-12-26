@@ -25,7 +25,7 @@ import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { VehicleOptions } from "./parts";
 import { ReceiptPicker, useReceipt } from "./receipt";
 
-export type ExpenseSaved = "added" | "addedWithoutReceipt" | "saved";
+export type ExpenseSaved = "added" | "addedWithoutReceipt" | "addedCheckReceipt" | "saved";
 
 /**
  * Add (with an optional receipt) or correct an expense. The expense is created first, then the receipt is sent. When the receipt does not
@@ -114,12 +114,16 @@ export function ExpenseDialog({
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => (created ? onSaved("addedWithoutReceipt") : onClose(write.stale.current))}
+      onClose={() =>
+        created
+          ? onSaved(receipt.unsure ? "addedCheckReceipt" : "addedWithoutReceipt")
+          : onClose(write.stale.current)
+      }
       wide={!created}
     >
       {created ? (
         <>
-          <Alert tone="warning">{t("savedNotSent")}</Alert>
+          {receipt.busy ? null : <Alert tone="warning">{t("savedNotSent")}</Alert>}
           <p className="text-ink">
             {t(`categories.${created.category}`)} · <Money millimes={created.amount_millimes} />
           </p>

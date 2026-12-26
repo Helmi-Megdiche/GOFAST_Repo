@@ -87,6 +87,8 @@ export function useReceipt(kind: DocumentUploadKind) {
     file,
     busy,
     error,
+    /** The last answer did not say whether the file is stored. */
+    unsure: problem === "unavailable" || problem === "busy",
     /** A file is chosen and the rule refuses it. */
     refused: refused !== null,
     send,

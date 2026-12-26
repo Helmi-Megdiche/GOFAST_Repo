@@ -615,6 +615,34 @@ test("GES-10 the file can be given up: the purchase stays, once", async ({ page 
   expect(state.writes).toHaveLength(1);
 });
 
+test("GES-10 while the file is on its way nothing says that it was not sent", async ({ page }) => {
+  const { files } = await open(page, "accountant");
+  let release = () => {};
+  files.held = new Promise((done) => (release = done));
+  await fill(page);
+  await pick(page);
+  await inDialog(page, "Ajouter").click();
+  await expect.poll(() => files.uploads.length).toBe(1);
+  await expect(inDialog(page, "Envoi et analyse antivirus…")).toBeVisible();
+  await expect(dialog(page)).not.toContainText("n'a pas été envoyé");
+  release();
+  await expect(said(page, "Achat ajouté.")).toBeFocused();
+});
+
+test("GES-10 R202 a file whose answer was lost, given up: the notice asks to check the list", async ({
+  page,
+}) => {
+  const { files } = await open(page, "accountant");
+  files.answers.push("abort");
+  await fill(page);
+  await pick(page);
+  await inDialog(page, "Ajouter").click();
+  await inDialog(page, "Terminer sans fichier").click();
+  await expect(
+    said(page, "Achat ajouté. Vérifiez dans la liste si le fichier est arrivé."),
+  ).toBeFocused();
+});
+
 test("GES-10 the correction form has no file field", async ({ page }) => {
   await open(page, "accountant");
   await row(page, "Papeterie")

@@ -53,7 +53,7 @@ import { useAddressFilters } from "../use-address-filters";
 import { useSearchField } from "../use-search-field";
 import { PurchaseDialog, PurchaseView } from "./purchase-dialog";
 
-type Done = "added" | "addedWithoutFile" | "saved" | "removed" | "fileAdded";
+type Done = "added" | "addedWithoutFile" | "addedCheckFile" | "saved" | "removed" | "fileAdded";
 
 /**
  * A35 (GES-10, DR02): the supplier purchases. The accountant enters them; Direction, Opérations and Admin read. The filters are in the

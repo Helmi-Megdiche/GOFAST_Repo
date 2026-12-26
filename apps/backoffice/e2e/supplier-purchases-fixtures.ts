@@ -240,7 +240,13 @@ export type Upload = { key: string; body: string };
  * the store.
  */
 export async function purchaseFiles(page: Page, fake: ReturnType<typeof purchasesFake>) {
-  const state = { uploads: [] as Upload[], answers: [] as Reply[], opened: [] as string[] };
+  const state = {
+    uploads: [] as Upload[],
+    answers: [] as Reply[],
+    opened: [] as string[],
+    /** An upload is answered once this is settled. */
+    held: Promise.resolve(),
+  };
   await page.route(/\/v1\/documents(\/|\?|$)/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -256,6 +262,7 @@ export async function purchaseFiles(page: Page, fake: ReturnType<typeof purchase
     }
     const body = request.postDataBuffer()?.toString("latin1") ?? "";
     state.uploads.push({ key: request.headers()["idempotency-key"]!, body });
+    await state.held;
     const answer = state.answers.shift();
     if (answer === "abort") return route.abort("connectionfailed");
     if (answer) return json(answer.status, answer.body);

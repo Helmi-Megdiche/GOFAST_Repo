@@ -1461,10 +1461,11 @@ describe("DR31 GES-02: the cost of the list", () => {
     linkId: string | null,
     text: string | null,
     only?: string,
+    source = "document_proofs",
   ) =>
     db.withActor({ userId: admin.id, accountId: admin.id, role: "admin" }, async (tx) => {
       const r = await tx.execute(
-        sql`explain (analyze, buffers, format json) select * from core.document_proofs(null, ${text}::text, null, ${link}::text,
+        sql`explain (analyze, buffers, format json) select * from ${sql.raw(`core.${source}`)}(null, ${text}::text, null, ${link}::text,
               ${linkId}::uuid, null, null, 51, ${only ?? null}::uuid)`,
       );
       const plan = (r.rows[0] as { "QUERY PLAN": { Plan: Record<string, number> }[] })[
@@ -1538,6 +1539,45 @@ describe("DR31 GES-02: the cost of the list", () => {
     expect((await pagesOf("customer", merchants.userA, null)).pages).toBeLessThan(BOUND);
     // a page of the whole list: 51 images, not all of them
     const page = await pagesOf(null, null, null);
+    expect(page.rows).toBe(51);
+    expect(page.pages).toBeLessThan(BOUND);
+  }, 60_000);
+
+  it("DR31 DR21: a page of the claim files, a claim and one file never walk every claim file", async () => {
+    const order = await orderOf();
+    const claim = await claimFile(order.id, admin.id);
+    await replica(async () => {
+      await q(
+        `create temp table claimed as select n, gen_random_uuid() as t, gen_random_uuid() as m, gen_random_uuid() as f
+           from generate_series(1, $1::int) n`,
+        [ROWS],
+      );
+      await q(
+        "insert into core.tickets (id, order_id, opened_by, category) select t, $1, $2, 'damage' from claimed",
+        [order.id, admin.id],
+      );
+      await q(
+        `insert into core.ticket_messages (id, ticket_id, author_id, body, is_internal, author_kind, created_at)
+         select m, t, $1, 'texte', false, 'staff', now() from claimed`,
+        [admin.id],
+      );
+      await q(
+        `insert into core.files (id, storage_key, mime_type, size_bytes, sha256, scanned_at, created_at, file_name)
+         select f, 'claim/' || f, 'image/jpeg', 1000, repeat('a', 64), now(), now() - n * interval '1 minute', 'constat.jpg' from claimed`,
+      );
+      await q(
+        "insert into core.ticket_files (ticket_id, file_id, message_id, position) select t, f, m, 1 from claimed",
+      );
+      await q("drop table claimed");
+    });
+    await q("analyze core.files, core.tickets, core.ticket_messages, core.ticket_files");
+    const read = (link: string | null, linkId: string | null, only?: string) =>
+      pagesOf(link, linkId, null, only, "document_claim_files");
+    for (const found of [await read("claim", claim.ticket), await read(null, null, claim.id)]) {
+      expect(found.rows).toBe(1);
+      expect(found.pages).toBeLessThan(BOUND);
+    }
+    const page = await read(null, null);
     expect(page.rows).toBe(51);
     expect(page.pages).toBeLessThan(BOUND);
   }, 60_000);

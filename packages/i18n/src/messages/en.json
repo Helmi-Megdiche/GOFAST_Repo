@@ -8210,7 +8210,8 @@
         "correctKm": "Correct the mileage",
         "correctKmOf": "Correct the mileage: {category}, {day}",
         "kmOnly": "The month is closed: only the mileage can still be corrected. Clear the field to remove it.",
-        "purchase": "Purchase: <what></what>"
+        "purchase": "Purchase: <what></what>",
+        "addedCheckReceipt": "Expense added. Check in the list whether the receipt arrived."
       },
       "mileage": {
         "title": "Mileage",
@@ -9129,7 +9130,8 @@
       "savedNotSent": "The purchase is saved, but the file was not sent. Send it again here: the purchase will not be created twice.",
       "skip": "Finish without a file",
       "addedWithoutFile": "Purchase added without a file.",
-      "fileAdded": "File added."
+      "fileAdded": "File added.",
+      "addedCheckFile": "Purchase added. Check in the list whether the file arrived."
     }
   },
   "driverApp": {

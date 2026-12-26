@@ -38,6 +38,9 @@ alter table core.documents add constraint documents_link
     else driver_id is not null end);
 create index documents_purchase on core.documents (purchase_id) where purchase_id is not null;
 
+-- A page of the claim files starts from the newest file (claims/attachments.service.ts stores each under `claim/`).
+create index files_claims_newest on core.files (created_at desc, id desc) where storage_key like 'claim/%';
+
 -- the library (fastgo_order_writer)
 grant select (purchase_id), insert (purchase_id) on core.documents to fastgo_order_writer;
 grant select (id, supplier, reference, bought_on, removed_at) on gestion.supplier_purchases to fastgo_order_writer;
@@ -105,12 +108,13 @@ begin
   return query
     select 'claim_file'::text, x.id, 'claim_file'::text, n.name, x.mime_type, 'claim'::text, t.id, t.ref, x.created_at,
            null::integer, null::date, false
-      from core.ticket_files f
+      from core.files x
+      join core.ticket_files f on f.file_id = x.id
       join core.tickets t on t.id = f.ticket_id and t.category <> 'contact'
-      join core.files x on x.id = f.file_id and x.scanned_at is not null and x.refused_at is null
       left join core.orders o on o.id = t.order_id
      cross join lateral (select coalesce(x.file_name, core.claim_file_name(t.ref, x.mime_type))) n(name)
-     where f.message_id is not null
+     where x.storage_key like 'claim/%' and x.scanned_at is not null and x.refused_at is null
+       and f.message_id is not null
        and exists (select 1 from core.accounts me where me.id = core.app_user_id() and me.status = 'active'
                     and me.role = any (core.document_readers('claim_file')))
        and (p_only is null or x.id = p_only)

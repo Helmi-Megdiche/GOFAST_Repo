@@ -2993,6 +2993,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.errors.workRequired` | حدّد العمل المطلوب. | Indiquez le travail à faire. | [ ] |
 | `backoffice.fleet.expenses.add` | إضافة مصروف | Ajouter une dépense | [ ] |
 | `backoffice.fleet.expenses.added` | تمت إضافة المصروف. | Dépense ajoutée. | [ ] |
+| `backoffice.fleet.expenses.addedCheckReceipt` | تمت إضافة المصروف. تحقّق في القائمة من وصول وثيقة الإثبات. | Dépense ajoutée. Vérifiez dans la liste si le justificatif est arrivé. | [ ] |
 | `backoffice.fleet.expenses.addedWithoutReceipt` | تمت إضافة المصروف دون وثيقة إثبات. | Dépense ajoutée sans justificatif. | [ ] |
 | `backoffice.fleet.expenses.allCategories` | كلّ الأصناف | Toutes les catégories | [ ] |
 | `backoffice.fleet.expenses.allVehicles` | كلّ المركبات | Tous les véhicules | [ ] |
@@ -4963,6 +4964,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
 | `backoffice.purchases.add` | إضافة عملية شراء | Ajouter un achat | [ ] |
 | `backoffice.purchases.added` | تمت إضافة عملية الشراء. | Achat ajouté. | [ ] |
+| `backoffice.purchases.addedCheckFile` | تمت إضافة عملية الشراء. تحقّق في القائمة من وصول الملف. | Achat ajouté. Vérifiez dans la liste si le fichier est arrivé. | [ ] |
 | `backoffice.purchases.addedWithoutFile` | تمت إضافة عملية الشراء دون ملف. | Achat ajouté sans fichier. | [ ] |
 | `backoffice.purchases.amount` | المبلغ باحتساب الأداءات (TND) | Montant TTC (TND) | [ ] |
 | `backoffice.purchases.attachLabel` | إرفاق ملف: {supplier}، {day} | Joindre un fichier : {supplier}, {day} | [ ] |
