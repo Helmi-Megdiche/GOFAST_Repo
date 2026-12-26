@@ -146,7 +146,7 @@ for (const locale of LOCALES) {
 }
 
 /**
- * A camera made from a canvas. `lamp`: the track says it has a torch; `refuses`: switching it fails. The constraints asked for are kept
+ * A camera made from a canvas. `lamp`: the track says it has a torch; `refuses`: switching it fails; `stuck`: it goes on but not off. The constraints asked for are kept
  * in `window.__torch`.
  */
 async function fakeCamera(page: Page, mode: "lamp" | "none" | "refuses" | "stuck") {
