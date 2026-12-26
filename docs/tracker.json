@@ -1672,6 +1672,13 @@
    "prs": [655]
   },
   {
+   "id": "ZC6b",
+   "group": "clientextras",
+   "title": "Public page on how to close an account, asked by Google Play: steps, what is erased, what is kept (ESP-02, R105)",
+   "state": "done",
+   "prs": [657]
+  },
+  {
    "id": "XC9",
    "group": "borest",
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
