@@ -9,6 +9,7 @@ import {
   matchKinds,
   parseDocumentFilters,
   removeRefusalOf,
+  uploadTextKeyOf,
   retentionOf,
   uploadDocumentRefusalOf,
   uploadFieldOf,
@@ -360,5 +361,23 @@ describe("GES-10 GES-02 DR31: purchase files, claim files, payment proofs, COD s
     for (const source of ["cod_statement", "claim_file", "payment_proof"] as const)
       await openLibraryDocument(client, { source, id: "x" }, "ar");
     expect(asked).toEqual([{ lang: "ar" }, {}, {}]);
+  });
+});
+
+describe("the text of an upload that did not succeed", () => {
+  it("R202: a lost answer says that the file may have arrived, never that the upload failed", () => {
+    expect(uploadTextKeyOf("unavailable")).toBe("errors.unsure");
+  });
+
+  it("503 stores nothing and keeps its own text", () => {
+    expect(uploadTextKeyOf("scanDown")).toBe("errors.scanDown");
+  });
+
+  it("the other refusals of the form, and those the file rules say", () => {
+    expect(uploadTextKeyOf("badDate")).toBe("expiryInvalid");
+    expect(uploadTextKeyOf("linkNotFound")).toBe("errors.linkNotFound");
+    expect(uploadTextKeyOf("forbidden")).toBe("errors.forbidden");
+    expect(uploadTextKeyOf("infected")).toBeNull();
+    expect(uploadTextKeyOf("busy")).toBeNull();
   });
 });

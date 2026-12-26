@@ -418,6 +418,27 @@ describe("R707: overdue invoices are taken from the COD when the contract says s
     });
     expect(await state(recent.id)).toEqual({ status: "paid", due_millimes: "0" });
     expect(await state(dueOnTheDay.id)).toEqual({ status: "paid", due_millimes: "0" });
+
+    // FIN-05: the Mode filter of A21 keeps the payments taken from a COD payout, and only them.
+    const manual = await monthlyInvoice(testDb, m, { total: 5_000, dueOn: "2027-01-31" });
+    const entered = await post(
+      "/v1/payments",
+      {
+        invoice_id: manual.id,
+        amount_millimes: 5_000,
+        method: "transfer",
+        reference: "VIR-FILTER",
+        paid_on: TUESDAY,
+      },
+      accountant.cookie,
+    );
+    expect(entered.statusCode, entered.body).toBe(201);
+    const offsets = await get("/v1/payments?method=codOffset&limit=100", accountant.cookie);
+    expect(offsets.statusCode, offsets.body).toBe(200);
+    const items = offsets.json().items as { id: string; method: string }[];
+    expect(items.map((p) => p.id)).toContain(paymentId);
+    expect(items.map((p) => p.id)).not.toContain(entered.json().id);
+    expect(items.filter((p) => p.method !== "codOffset")).toEqual([]);
   });
 
   it("R707 R204: an old invoice of 0 is settled from the start and takes nothing from the COD", async () => {
