@@ -18,8 +18,10 @@ import {
   keepsDocumentKey,
   linkSetOf,
   uploadFieldOf,
+  uploadTextKeyOf,
   type DocumentLinkOption,
   type DocumentRefusal,
+  type FileTextProblem,
 } from "@/lib/documents";
 import { useSession } from "../session";
 import { LinkSearch } from "./link-search";
@@ -116,10 +118,8 @@ export function AddDocumentDialog({
   }
 
   const text = (p: Problem): string => {
-    if (p === "badDate") return t("form.expiryInvalid");
-    return p === "linkNotFound" || p === "forbidden" || p === "scanDown"
-      ? t(`form.errors.${p}`)
-      : files(p, { size: MAX_MB });
+    const own = uploadTextKeyOf(p);
+    return own ? t(`form.${own}`) : files(p as FileTextProblem, { size: MAX_MB });
   };
   const at = problem ? uploadFieldOf(problem) : null;
   const linkProblem =

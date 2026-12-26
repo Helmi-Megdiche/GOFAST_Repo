@@ -8,7 +8,7 @@ import {
   type PaymentCancelIn,
   type PaymentCreateIn,
   type PaymentListOut,
-  type PaymentMethodOut,
+  type PaymentMethodReadOut,
   type PaymentOut,
   type PaymentStatusOut,
 } from "./payments.service.ts";
@@ -18,7 +18,7 @@ type ListParams = {
   customer_id?: string;
   customer_record_id?: string;
   status?: PaymentStatusOut;
-  method?: PaymentMethodOut;
+  method?: PaymentMethodReadOut;
   from?: string;
   to?: string;
   cursor?: string;

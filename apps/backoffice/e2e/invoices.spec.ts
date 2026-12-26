@@ -30,6 +30,8 @@ import {
 } from "./invoices-fixtures";
 import { TODAY, onToday } from "./today";
 
+const PAY_OFFSET = "9f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e09";
+
 type InvoiceDetail = components["schemas"]["InvoiceDetail"];
 type ElFatoora = NonNullable<InvoiceDetail["el_fatoora"]>;
 type CreditNote = components["schemas"]["CreditNote"];
@@ -616,6 +618,113 @@ test("A21: the Mode filter is in the address; entered by is Système for the cas
   ).toBe("check");
   await page.reload();
   await expect(page.getByLabel("Mode", { exact: true })).toHaveValue("check");
+});
+
+const offset = payment({
+  id: PAY_OFFSET,
+  method: "codOffset",
+  source: "codPayout",
+  reference: null,
+  entered_by: null,
+});
+
+test("FIN-08 A21: a payment taken from a COD payout offers its receipt and no cancel (409 codPayout)", async ({
+  page,
+}) => {
+  const api = invoiceApi({ payments: [offset] });
+  await signIn(page, api, "accountant");
+  await page.goto("/fr/reglements");
+  const row = page.locator(`tr[data-payment="${PAY_OFFSET}"]`);
+  await expect(row.getByRole("link", { name: /FAC-2026-0000011/ })).toBeVisible();
+  await expect(row.getByRole("button", { name: /Annuler/ })).toHaveCount(0);
+});
+
+test("FIN-05 FIN-08 A21: Compensation COD filters the list and is not a mode a person enters", async ({
+  page,
+}) => {
+  const api = invoiceApi({ payments: [...PAYMENTS, offset] });
+  const fake = await signIn(page, api, "accountant");
+  await page.goto("/fr/reglements");
+  await page.getByLabel("Mode", { exact: true }).selectOption("codOffset");
+  await expect(page).toHaveURL(/mode=codOffset/);
+  const rows = page.locator("tr[data-payment]");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Compensation COD");
+  const asked = fake.calls.filter((c) => c.path === "/v1/payments").at(-1)!;
+  expect(new URLSearchParams(asked.search).get("method")).toBe("codOffset");
+  await page.reload();
+  await expect(page.getByLabel("Mode", { exact: true })).toHaveValue("codOffset");
+  await expect(page.locator("aside").getByLabel("Mode").locator("option")).toHaveText([
+    "Espèces",
+    "Virement",
+    "Chèque",
+  ]);
+});
+
+const canceledPayment = (n: number) =>
+  payment({
+    id: `9f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c0${n}`,
+    method: "check",
+    reference: `CH-${n}`,
+    status: "canceled",
+    canceled_at: "2026-11-03T10:00:00Z",
+    canceled_by: { id: "acc-accountant", name: "Sana B." },
+    cancel_reason: "Chèque impayé",
+  });
+const olderValid = payment({ id: PAY_VALID, method: "transfer" });
+const receiptLink = (page: Page) => page.getByRole("link", { name: /Reçu.*FAC-2026-0000011/ });
+const validAsks = (calls: { path: string; search: string }[]) =>
+  calls
+    .filter((c) => c.path === "/v1/payments")
+    .map((c) => new URLSearchParams(c.search))
+    .filter((q) => q.get("status") === "valid");
+
+test("FIN-05 A20: a first page of canceled payments does not hide the receipt of an older valid one", async ({
+  page,
+}) => {
+  const api = invoiceApi({ payments: [canceledPayment(1), olderValid], pageSize: 1 });
+  const fake = await signIn(page, api, "accountant");
+  await page.goto(`/fr/factures/${INV_PARTIAL}`);
+  await expect(page.getByText("CH-1")).toBeVisible();
+  await expect(receiptLink(page)).toBeVisible();
+  const asks = validAsks(fake.calls);
+  expect(asks).toHaveLength(1);
+  expect(asks[0]!.get("invoice_id")).toBe(INV_PARTIAL);
+  expect(asks[0]!.get("limit")).toBe("1");
+});
+
+for (const [title, payments, links] of [
+  ["a loaded payment is valid", [olderValid, canceledPayment(1)], 1],
+  ["there is no next page", [canceledPayment(1)], 0],
+] as const)
+  test(`FIN-05 A20: no further read for the receipt when ${title}`, async ({ page }) => {
+    const api = invoiceApi({ payments: [...payments], pageSize: 1 });
+    const fake = await signIn(page, api, "accountant");
+    await page.goto(`/fr/factures/${INV_PARTIAL}`);
+    await expect(page.getByText(payments[0].reference!)).toBeVisible();
+    await expect(receiptLink(page)).toHaveCount(links);
+    expect(validAsks(fake.calls)).toEqual([]);
+  });
+
+test("FIN-05 A20: the receipt read fails: no link, until Afficher plus shows the valid payment", async ({
+  page,
+}) => {
+  const api = invoiceApi({ payments: [canceledPayment(1), olderValid], pageSize: 1 });
+  await signIn(page, api, "accountant");
+  let asked = 0;
+  await page.route(
+    (url) => url.pathname === "/v1/payments" && url.searchParams.get("status") === "valid",
+    (route) => {
+      asked += 1;
+      return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    },
+  );
+  await page.goto(`/fr/factures/${INV_PARTIAL}`);
+  await expect(page.getByText("CH-1")).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  await expect(receiptLink(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(receiptLink(page)).toBeVisible();
 });
 
 test("A21: with no Mode filter an empty list says no payment yet; with a filter it says none matches", async ({

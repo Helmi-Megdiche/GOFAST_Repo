@@ -236,6 +236,24 @@ export function uploadDocumentRefusalOf(status: number, body: unknown): Document
   );
 }
 
+/**
+ * The text of `backoffice.documents.form` for a problem that has one; null when the text is the file's own (`claims.files.problem`).
+ * `unavailable` is no answer, or one that decides nothing: the file may be stored, so it is never said to have failed.
+ */
+export function uploadTextKeyOf(problem: DocumentRefusal | "unavailable") {
+  if (problem === "badDate") return "expiryInvalid" as const;
+  if (problem === "unavailable") return "errors.unsure" as const;
+  return problem === "linkNotFound" || problem === "forbidden" || problem === "scanDown"
+    ? (`errors.${problem}` as const)
+    : null;
+}
+
+/** A problem with no text of the form. */
+export type FileTextProblem = Exclude<
+  DocumentRefusal,
+  "badDate" | "linkNotFound" | "forbidden" | "scanDown"
+>;
+
 /** Where the form shows a refusal; null is the whole form. */
 export function uploadFieldOf(refusal: DocumentRefusal | "unavailable") {
   if (refusal === "linkNotFound") return "link" as const;
