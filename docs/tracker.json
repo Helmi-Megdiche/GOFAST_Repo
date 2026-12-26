@@ -567,7 +567,7 @@
    "group": "jan15",
    "title": "The driver app behind the staging password: the iPhone web app keeps its session, and a setting, off by default, lets the Android app's own calls through",
    "state": "done",
-   "prs": [PRNUM],
+   "prs": [678],
    "note": "Helmi says yes or no to the setting on server day. A real phone against a real server is still to try"
   },
   {
