@@ -50,6 +50,7 @@ import { CustomerClaims } from "../customers/customer-claims";
 import { CustomerRecurring } from "../customers/customer-recurring";
 import { EditCustomer } from "../customers/customer-form-dialog";
 import { CustomerInvoices } from "../customers/customer-invoices";
+import { OfferConsent } from "../customers/offer-consent";
 import { CustomerSuspension } from "../customers/customer-suspension";
 import { CustomerOrders, CustomerPlaces } from "../customers/record-tabs";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
@@ -220,6 +221,7 @@ function ClientView({
                 date: () => <span>{formatDate(record.created_at, locale, "month")}</span>,
               })}
             </p>
+            {record.offers ? <OfferConsent offers={record.offers} /> : null}
           </div>
           {record.status === "active" && record.suspension ? (
             <Badge tone="danger">{t("suspended")}</Badge>

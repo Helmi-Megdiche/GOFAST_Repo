@@ -101,7 +101,13 @@ export class BrevoEmailSender extends EmailSender {
           subject: email.subject,
           htmlContent: html(email),
           textContent: email.text,
-          headers: { idempotencyKey: key },
+          headers: {
+            idempotencyKey: key,
+            ...(email.unsubscribeUrl && {
+              "List-Unsubscribe": `<${email.unsubscribeUrl}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            }),
+          },
         }),
         redirect: "error",
         signal: AbortSignal.timeout(this.timeoutMs),

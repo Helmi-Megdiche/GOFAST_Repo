@@ -697,6 +697,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.proofRejected` | إثبات مرفوض | Preuve refusée | [ ] |
 | `backoffice.alerts.kinds.proofStateChanged` | تغير الحالة بعد الإثبات | État changé après la preuve | [ ] |
 | `backoffice.alerts.kinds.proofTampered` | إثبات معدل | Preuve modifiée | [ ] |
+| `backoffice.alerts.kinds.smsHeld` | رسائل SMS قيد الانتظار | SMS en attente | [ ] |
 | `backoffice.alerts.kinds.ttnCreditNoteRejected` | إشعار دائن مرفوض من TTN | Avoir refusé par TTN | [ ] |
 | `backoffice.alerts.kinds.ttnDown` | تعذر الاتصال بـ TTN | TTN injoignable | [ ] |
 | `backoffice.alerts.kinds.ttnDuplicate` | وثيقة مكررة لا تجدها TTN | Doublon TTN introuvable | [ ] |
@@ -1868,6 +1869,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.noUsers` | لا يوجد مستخدمون. | Aucun utilisateur. | [ ] |
 | `backoffice.client.notFound` | العميل غير موجود | Client introuvable | [ ] |
 | `backoffice.client.notFoundText` | لا يوجد عميل بهذا العنوان. | Aucun client ne correspond à cette adresse. | [ ] |
+| `backoffice.client.offers.agreedSince` | العروض: موافقة منذ <date></date> | Offres : accepte depuis le <date></date> | [ ] |
+| `backoffice.client.offers.agreedUndated` | العروض: موافقة، التاريخ غير مسجَّل | Offres : accepte, date non enregistrée | [ ] |
+| `backoffice.client.offers.never` | العروض: لم تُمنح أي موافقة | Offres : pas d'accord donné | [ ] |
+| `backoffice.client.offers.refusedByLink` | العروض: رفض منذ <date></date> عبر رابط في رسالة | Offres : refuse depuis le <date></date> par le lien d'un message | [ ] |
+| `backoffice.client.offers.refusedByOneClick` | العروض: رفض منذ <date></date> بواسطة الزر في تطبيق البريد | Offres : refuse depuis le <date></date> par le bouton de sa messagerie | [ ] |
+| `backoffice.client.offers.refusedSince` | العروض: رفض منذ <date></date> | Offres : refuse depuis le <date></date> | [ ] |
 | `backoffice.client.orders.caption` | طلبات العميل | Commandes du client | [ ] |
 | `backoffice.client.orders.date` | التاريخ | Date | [ ] |
 | `backoffice.client.orders.empty` | لا توجد طلبات. | Aucune commande. | [ ] |
@@ -5803,6 +5810,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
+| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS للحملة في الانتظار: خدمة الإرسال غير متاحة أو الحساب مرفوض | Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé | [ ] |
 | `backoffice.shell.alerts.kind.ttnCreditNoteRejected` | إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه | Avoir <n></n> refusé par TTN, à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |

@@ -1644,6 +1644,13 @@
    "prs": [597]
   },
   {
+   "id": "ZA8",
+   "group": "borest",
+   "title": "Campaigns before a real provider: a pause that grows while the SMS service is down, the date of each agreement, the mailbox's unsubscribe button",
+   "state": "done",
+   "prs": []
+  },
+  {
    "id": "YC1",
    "group": "clientextras",
    "title": "Order again from a past order, at today's price (CMD-11)",

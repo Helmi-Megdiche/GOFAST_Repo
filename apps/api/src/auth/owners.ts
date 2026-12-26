@@ -378,6 +378,8 @@ const CAMPAIGNS = new Set([
   "approveCampaign",
   "stopCampaign",
   "createOfferOptOut",
+  "openOfferOptOut",
+  "oneClickOfferOptOut",
 ]);
 
 /**

@@ -59,6 +59,11 @@ export type MultipartLimits = {
    * must not share its bucket or its slots (review GH-230 B2).
    */
   ungated?: ReadonlySet<string>;
+  /**
+   * RFC 8058: operations with no request body in the contract that a mail provider may still send a multipart form to. It is read within
+   * `maxFieldBytes` and the read deadline, and thrown away. (Nest's own parser takes the urlencoded one, which no route reads.)
+   */
+  ignoredBody?: ReadonlySet<string>;
 };
 
 /** What the tests read and what the app can log. */
@@ -169,6 +174,45 @@ export function registerMultipart(
     }
   });
 
+  const ignored = new Set(
+    [...operations.values()]
+      .filter((op) => limits.ignoredBody?.has(op.operationId))
+      .map((op) => `${op.method} ${fastifyPath(op.path)}`),
+  );
+  const isIgnored = (req: FastifyRequest) =>
+    ignored.has(`${req.method} ${req.routeOptions.url ?? ""}`);
+  /** Reads the body to its end without keeping it. */
+  const drain = (
+    req: FastifyRequest,
+    payload: NodeJS.ReadableStream,
+    done: (err: Error | null) => void,
+  ) => {
+    let size = 0;
+    let finished = false;
+    const finish = (err: Error | null) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(deadline);
+      if (err) dropBody(payload, req.raw, limits.readDeadlineMs);
+      done(err);
+    };
+    const invalid = () => finish(refuse([{ name: "body", reason: "invalidBody" }]));
+    const deadline = limits.readDeadlineMs
+      ? setTimeout(() => {
+          invalid();
+          req.raw.destroy();
+        }, limits.readDeadlineMs)
+      : undefined;
+    req.raw.once("close", () => {
+      if (!req.raw.complete) invalid();
+    });
+    payload.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limits.maxFieldBytes) invalid();
+    });
+    payload.on("end", () => finish(null));
+    payload.on("error", invalid);
+  };
   fastify.addContentTypeParser(
     "multipart/form-data",
     (
@@ -176,6 +220,7 @@ export function registerMultipart(
       payload: NodeJS.ReadableStream,
       done: (err: Error | null, body?: unknown) => void,
     ) => {
+      if (isIgnored(req)) return drain(req, payload, done);
       const op = routeOf(req);
       if (!op?.multipart) {
         const e = Object.assign(new Error("Unsupported Media Type"), { statusCode: 415 });

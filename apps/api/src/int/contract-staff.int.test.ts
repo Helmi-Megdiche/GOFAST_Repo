@@ -182,6 +182,9 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
     );
   });
   it("finds no difference on the way out of a campaign message (public)", async () => {
-    await schemathesis(["createOfferOptOut"], ["unsupported_method", "positive_data_acceptance"]);
+    await schemathesis(
+      ["createOfferOptOut", "openOfferOptOut", "oneClickOfferOptOut"],
+      ["unsupported_method", "positive_data_acceptance"],
+    );
   });
 });

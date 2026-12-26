@@ -33,6 +33,10 @@ const OWNED: Expect = { app: ["INSERT", "SELECT", "UPDATE"], ro: "no-hash", rls:
 const EXPECTED: Record<string, Expect> = {
   // CLX4 (0159): the count of the e-mails sent, the worker only: no address, no staff role reads it.
   "core.email_sends": { app: [], ro: "none", rls: true },
+  // ZA8 (0195, #603): the pause of the campaign SMS, the worker only.
+  "core.campaign_sms_pause": { app: [], ro: "none", rls: true },
+  // BO-18 (0195): the dated agreements, read under the RLS of the accounts; written by the trigger's definer only.
+  "core.offer_consents": { app: ["SELECT"], ro: "none", rls: true },
   // LIV-07 (0111) RV-04: the requests for an agent's validation: written and read by definers only, nothing for the app or the read-only login.
   "core.agent_validations": { app: [], ro: "none", rls: true },
   // RA9 (0126): the reweighed prices, read under RLS (the customer and staff, never a driver); the definers of fastgo_order_writer write them.
@@ -510,6 +514,7 @@ type Rights = { t?: string[]; c?: Cols };
 const WORKER: Record<string, Rights> = {
   // CLX4 (0159): a send takes its place under the daily limit, gives it back, and the old ones are purged.
   "core.email_sends": { t: ["DELETE", "INSERT", "SELECT"] },
+  "core.campaign_sms_pause": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.zones": { t: ["SELECT"] },
   "core.services": { t: ["SELECT"] },
   "core.pricing_settings": { t: ["SELECT"] },
@@ -747,6 +752,8 @@ const PUBLIC_READER: Record<string, Rights> = {
 // account. It reads no order column but the scope and its owner. MER6 (0076): it writes a status and a phone only to erase a never-used
 // invite; remove_member checks that it is the caller's company (the policy alone does not, #387).
 const ACCOUNT_WRITER: Record<string, Rights> = {
+  // BO-18 (0195): the trigger that dates an agreement to offers.
+  "core.offer_consents": { t: ["INSERT"] },
   // GES-06 (0153): the definers of the HR files, leave and clocking (never a DELETE).
   "gestion.staff_files": {
     t: ["SELECT"],

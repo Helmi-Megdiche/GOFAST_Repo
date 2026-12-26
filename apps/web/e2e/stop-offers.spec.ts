@@ -13,6 +13,13 @@ const clean = async (page: Page) => {
   expect(await axe(page)).toEqual([]);
 };
 
+// ZA8: where GET /v1/offer-opt-outs/{token}, the address of the e-mails' List-Unsubscribe header, sends a person.
+test("BO-18 the link without a language opens the page", async ({ page }) => {
+  await page.goto(`/stop/${TOKEN}`);
+  await expect(page).toHaveURL(new RegExp(`/fr/stop/${TOKEN}$`));
+  await expect(page.locator("h1")).toHaveText(messages.fr.offerOptOut.title);
+});
+
 for (const locale of LOCALES) {
   const t = messages[locale.code].offerOptOut;
   for (const viewport of VIEWPORTS) {

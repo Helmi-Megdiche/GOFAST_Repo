@@ -179,7 +179,9 @@ function readOperations(path: string): Map<string, Operation> {
         }
         multipart = { fileFields, textFields, integerFields };
       }
-      const params = ((op.parameters ?? []) as Json[]).map(deref).map((p) => {
+      // those of the path hold for each of its operations
+      const declared = [...(item.parameters ?? []), ...(op.parameters ?? [])] as Json[];
+      const params = declared.map(deref).map((p) => {
         const validate = once(() =>
           paramAjv.compile({
             type: "object",
